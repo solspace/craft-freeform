@@ -1,4 +1,5 @@
 {% extends 'freeform/_layouts/settings' %}
+{% import "freeform/_components/settings-heading" as heading %}
 {% import '_includes/forms' as forms %}
 {% import 'freeform/_components/measurement' as measurement %}
 {% import 'freeform/_components/settings-cards' as cards %}
@@ -36,7 +37,7 @@
     {{ forms.field({id:'logging-style', fieldset:true, label:'Logging Style'|t('freeform'), instructions:'Choose how Freeform records new logs. Switching styles preserves existing logs and each style’s settings.'|t('freeform'), errors:settings.errors('loggingStyle')}, styleInput) }}
     <hr>
     <div data-logging-panel="activity" {{ loggingStyle != 'activity' ? 'hidden' }}>
-    <div class="ff-activity-settings-intro"><h2>{{ 'Activity recording'|t('freeform') }}</h2><p class="light">{{ 'Choose which events Freeform records and how long to keep them.'|t('freeform') }}</p></div>
+    <div class="ff-activity-settings-intro"><h2>{{ heading.label('Activity recording'|t('freeform'), 'clipboard-list') }}</h2><p class="light">{{ 'Choose which events Freeform records and how long to keep them.'|t('freeform') }}</p></div>
     <div data-recording-options>
     {% set modeInput %}
     <div class="ff-activity-modes">
@@ -119,7 +120,7 @@
     {{ forms.field({id:'activity-events', fieldset:true, label:'Recorded events'|t('freeform'), instructions:eventInstructions, errors:settings.errors('activityEvents')}, eventInput) }}
     </div>
     <hr>
-    <h2>{{ 'Storage limits'|t('freeform') }}</h2><div class="ff-activity-limits">
+    <h2>{{ heading.label('Storage limits'|t('freeform'), 'hard-drive') }}</h2><div class="ff-activity-limits">
         {{ measurement.field({label:'Keep events for'|t('freeform'), id:'activity-retention-days', unit:'days'|t('freeform'), name:'settings[activityRetentionDays]', type:'number', min:1, max:365, value:settings.activityRetentionDays, errors:settings.errors('activityRetentionDays'), disabled:readOnly, instructions:'Choose 1–365 days. Expired events are hidden immediately and removed by background cleanup.'|t('freeform')}) }}
         {{ measurement.field({label:'Event storage limit'|t('freeform'), id:'activity-max-events', unit:'events'|t('freeform'), name:'settings[activityMaxRows]', type:'number', min:1000, max:1000000, value:settings.activityMaxRows, errors:settings.errors('activityMaxRows'), disabled:readOnly, instructions:'Choose 1,000–1,000,000 events. Background cleanup removes the oldest events above this limit. The count can exceed the limit until cleanup runs.'|t('freeform')}) }}
     </div>

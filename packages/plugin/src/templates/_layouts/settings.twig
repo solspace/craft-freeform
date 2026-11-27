@@ -9,6 +9,28 @@
     }) %}
 {% endif %}
 
+{% css %}
+    .ff-settings-heading-label {
+        display: inline-flex;
+        align-items: center;
+        gap: .5em;
+        max-width: 100%;
+        vertical-align: top;
+    }
+
+    .ff-settings-heading-icon {
+        flex: 0 0 1em;
+        color: var(--light-text-color, currentColor);
+    }
+
+    .ff-settings-heading-icon svg {
+        display: block;
+        width: 1em;
+        height: 1em;
+        fill: currentColor;
+    }
+{% endcss %}
+
 {% set navItems = navItems ?? craft.freeform.settingsNavigation %}
 
 {% set segment2 = craft.app.request.getSegment(2) %}

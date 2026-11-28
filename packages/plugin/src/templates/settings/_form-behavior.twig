@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/measurement" as measurement %}
@@ -19,7 +20,7 @@
     {{ redirectInput('freeform/settings/form-behavior') }}
     {{ csrfInput() }}
 
-    <h2 class="first">{{ "Submit Behavior"|t('freeform') }}</h2>
+    <h2 class="first">{{ heading.label("Submit Behavior"|t('freeform'), 'paper-plane') }}</h2>
 
     {{ forms.booleanMenuField({
         includeEnvVars: true,
@@ -89,7 +90,7 @@
 
     <hr>
 
-    <h2>{{ "Freeform Scripts"|t('freeform') }}</h2>
+    <h2>{{ heading.label("Freeform Scripts"|t('freeform'), 'code') }}</h2>
 
     {% set scriptLocations = {
         footer: {label: 'Page Footer', description: 'Inserts scripts at the end of the page body.', path: 'M4 15h16M8 18h8'},
@@ -158,7 +159,7 @@
 
     <hr>
 
-    <h2>{{ "Form Sessions"|t('freeform') }}</h2>
+    <h2>{{ heading.label("Form Sessions"|t('freeform'), 'clock') }}</h2>
 
     {% if settings.sessionContext != "payload" %}
 
@@ -232,7 +233,7 @@
 
         <hr>
 
-        <h2>{{ "Save & Continue Later"|t('freeform') }}</h2>
+        <h2>{{ heading.label("Save & Continue Later"|t('freeform'), 'floppy-disk') }}</h2>
 
         {{ forms.selectField({
             label: "Number of Days to Keep Saved Form Data"|t('freeform'),

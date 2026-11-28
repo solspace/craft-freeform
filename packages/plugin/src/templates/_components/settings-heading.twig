@@ -1,0 +1,8 @@
+{% macro label(text, icon) -%}
+    <span class="ff-settings-heading-label">
+        <span class="ff-settings-heading-icon" aria-hidden="true">
+            {{ svg(icon starts with '@' ? icon : '@app/icons/solid/' ~ icon ~ '.svg')|attr({focusable: 'false'}) }}
+        </span>
+        <span>{{ text }}</span>
+    </span>
+{%- endmacro %}

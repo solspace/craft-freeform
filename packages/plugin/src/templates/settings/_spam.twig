@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/measurement" as measurement %}
@@ -20,7 +21,7 @@
         {{ redirectInput('freeform/settings/spam') }}
         {{ csrfInput() }}
 
-        <h2 class="first">{{ "Spam Behavior"|t('freeform') }}</h2>
+        <h2 class="first">{{ heading.label("Spam Behavior"|t('freeform'), 'shield-halved') }}</h2>
 
         {% set spamBehaviors = {
             simulate_success: {label:'Simulate Success', description:'Show the usual success response without revealing that spam was detected.', path:'M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6ZM8 12l3 3 5-6'},
@@ -54,7 +55,7 @@
 
         <hr>
 
-        <h2>{{ "Spam Folder"|t('freeform') }}</h2>
+        <h2>{{ heading.label("Spam Folder"|t('freeform'), 'folder') }}</h2>
 
         {{ forms.booleanMenuField({
             includeEnvVars: true,
@@ -107,7 +108,7 @@
 
         <hr>
 
-        <h2>{{ "Form Throttling"|t('freeform') }}</h2>
+        <h2>{{ heading.label("Form Throttling"|t('freeform'), 'gauge') }}</h2>
 
         {% set input %}
             <div class="freeform-throttling-inputs">

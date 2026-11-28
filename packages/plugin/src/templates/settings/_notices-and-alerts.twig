@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
 
@@ -20,7 +21,7 @@
     {{ redirectInput('freeform/settings/notices-and-alerts') }}
     {{ csrfInput() }}
 
-    <h2 class="first">{{ "Control Panel Notices"|t('freeform') }}</h2>
+    <h2 class="first">{{ heading.label("Control Panel Notices"|t('freeform'), 'bell') }}</h2>
 
     {{ forms.booleanMenuField({
         includeEnvVars: true,
@@ -36,7 +37,7 @@
 
         <hr />
 
-        <h2>{{ "Email Alerts"|t('freeform') }}</h2>
+        <h2>{{ heading.label("Email Alerts"|t('freeform'), 'envelope') }}</h2>
 
         {{ forms.textField({
             class: "code",
@@ -62,7 +63,7 @@
 
         <hr>
 
-        <h2>{{ "Digest Email Notifications"|t('freeform') }}</h2>
+        <h2>{{ heading.label("Digest Email Notifications"|t('freeform'), 'envelopes-bulk') }}</h2>
 
         {{ forms.textField({
             class: "code",

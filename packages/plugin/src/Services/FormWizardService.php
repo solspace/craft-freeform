@@ -20,6 +20,7 @@ use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\FormWizard\PresetCatalog;
 use Solspace\Freeform\Library\DataObjects\FormWizard\PreviewForm;
+use Solspace\Freeform\Library\FileUploads\UploadVolumePolicy;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
@@ -46,7 +47,7 @@ class FormWizardService
             && $this->limitations->can('layout.quickSetupStartingPoints');
     }
 
-    public function options(): array
+    public function options(?int $uploadVolumeId = null): array
     {
         $available = [];
         $restricted = [];
@@ -60,7 +61,7 @@ class FormWizardService
 
                 continue;
             }
-            if ('file' === $short && !$this->uploadSource()) {
+            if ('file' === $short && !$this->uploadSource($uploadVolumeId)) {
                 continue;
             }
             $editableProperties = [];
@@ -138,9 +139,9 @@ class FormWizardService
     }
 
     /** Only explicit wizard choices are accepted; arbitrary types/settings never reach persistence. */
-    public function payload(array $input, bool $preview = false): \stdClass
+    public function payload(array $input, bool $preview = false, bool $useFieldHandles = false, ?int $uploadVolumeId = null, array $fieldSettings = [], array $pageLabels = []): \stdClass
     {
-        $options = $this->options();
+        $options = $this->options($uploadVolumeId);
         $name = $this->text($input['name'] ?? '', 100);
         if ('' === $name && !$preview) {
             throw new \InvalidArgumentException(Freeform::t('Enter a name for your form.'));
@@ -186,7 +187,7 @@ class FormWizardService
             throw new \InvalidArgumentException(Freeform::t('Choose an available form type.'));
         }
         $general = ['name' => $name, 'handle' => $handle, 'type' => $formType, 'sites' => $siteIds];
-        if (version_compare(\Craft::$app->version, '5.0.0', '>=') && \in_array('icon', $options['editableSettings'], true)) {
+        if (\in_array('icon', $options['editableSettings'], true)) {
             $general['icon'] = $preset['icon'];
         }
         $behavior = [];
@@ -229,14 +230,70 @@ class FormWizardService
                 throw new \InvalidArgumentException(Freeform::t('Enter a redirect URL beginning with /, https://, or http://.'));
             }
         }
-        $layoutUid = StringHelper::UUID();
+        $fieldsByPage = array_fill(0, max(1, \count($pageLabels)), []);
+        foreach ($fields as $field) {
+            $page = $pageLabels ? ($field['page'] ?? 0) : 0;
+            if (!\is_int($page) || !\array_key_exists($page, $fieldsByPage)) {
+                throw new \InvalidArgumentException(Freeform::t('Choose a valid page for every field.'));
+            }
+            $fieldsByPage[$page][] = $field;
+        }
+
+        $layouts = $pages = $rows = $persistFields = [];
+        foreach ($fieldsByPage as $index => $pageFields) {
+            $layoutUid = StringHelper::UUID();
+            [$pageRows, $pagePersistFields] = $this->buildFieldLayout(
+                $pageFields,
+                $layoutUid,
+                $options,
+                $definitions,
+                $useFieldHandles,
+                $uploadVolumeId,
+                $fieldSettings,
+            );
+            $layouts[] = (object) ['uid' => $layoutUid];
+            $pages[] = (object) [
+                'uid' => StringHelper::UUID(),
+                'layoutUid' => $layoutUid,
+                'order' => $index,
+                'label' => $pageLabels[$index] ?? Freeform::t('Page 1'),
+                'buttons' => (object) [
+                    'layout' => $index ? 'back|submit' : 'submit',
+                    'submitLabel' => Freeform::t($index === \count($fieldsByPage) - 1 ? 'Submit' : 'Continue'),
+                    'back' => $index > 0,
+                    'save' => false,
+                ],
+            ];
+            array_push($rows, ...$pageRows);
+            array_push($persistFields, ...$pagePersistFields);
+        }
+
+        $payload = (object) [
+            'form' => (object) ['uid' => StringHelper::UUID(), 'type' => $formType, 'settings' => (object) ['general' => (object) $general, 'behavior' => (object) $behavior]],
+            'layout' => (object) [
+                'layouts' => $layouts,
+                'pages' => $pages,
+                'rows' => $rows, 'fields' => $persistFields,
+            ],
+        ];
+        if (!$preview) {
+            $payload->notifications = $this->notifications($input, $options, $persistFields);
+        }
+
+        return $payload;
+    }
+
+    /** Build the row and field records without persisting a form. */
+    public function buildFieldLayout(array $fields, string $layoutUid, array $options, array $definitions = [], bool $useFieldHandles = false, ?int $uploadVolumeId = null, array $fieldSettings = []): array
+    {
         $rows = [];
         $persistFields = [];
         $keys = [];
-        $explicitRows = (bool) array_filter($input['fields'], static fn ($field) => isset($field['rowId']));
+        $explicitRows = (bool) array_filter($fields, static fn ($field) => isset($field['rowId']));
         $seenRows = [];
         $rowWidth = null;
         $rowSize = 0;
+        $handlePattern = $useFieldHandles ? '/^[a-zA-Z][a-zA-Z0-9_]*$/D' : '/^[a-zA-Z][a-zA-Z0-9]*$/D';
         foreach ($fields as $index => $field) {
             if (!\is_array($field)) {
                 throw new \InvalidArgumentException(Freeform::t('Review the selected fields.'));
@@ -244,7 +301,7 @@ class FormWizardService
             $key = $this->text($field['key'] ?? '', 60);
             $type = $field['type'] ?? '';
             if (!\in_array($type, array_column($options['fieldTypes'], 'value'), true)
-                || !preg_match('/^[a-zA-Z][a-zA-Z0-9]*$/', $key) || isset($keys[$key])) {
+                || !preg_match($handlePattern, $key) || isset($keys[$key])) {
                 throw new \InvalidArgumentException(Freeform::t('A selected field is unavailable. Reopen guided setup and try again.'));
             }
             $keys[$key] = true;
@@ -257,7 +314,7 @@ class FormWizardService
             $suggested = $definitions[$key] ?? [];
             $props = array_replace($props, ['label' => $label, 'handle' => 'field'.$index, 'required' => true === ($field['required'] ?? false)]);
             // Stable preset handles are readable; user-added fields get safe generated handles.
-            $props['handle'] = isset($definitions[$key]) ? $key : 'customField'.$index;
+            $props['handle'] = $useFieldHandles || isset($definitions[$key]) ? $key : 'customField'.$index;
             $props['instructions'] = $this->text($field['instructions'] ?? ($suggested['instructions'] ?? ''), 500);
             $props['browserAutofill'] = match ($key) {
                 'firstName' => 'given-name', 'lastName' => 'family-name', 'email' => 'email',
@@ -283,22 +340,25 @@ class FormWizardService
                 $props['minMaxValues'] = ['attendees' === $key ? 1 : 0, null];
             }
             if ('file' === $type) {
-                $props['assetSourceId'] = $this->uploadSource();
+                $props['assetSourceId'] = $this->uploadSource($uploadVolumeId);
                 $props['fileKinds'] = ['pdf'];
                 $props['maxFileSizeKB'] = 5120;
                 $props['fileCount'] = 1;
                 $props['showUploadRequirements'] = true;
             }
+            $props = array_replace($props, $fieldSettings[$key] ?? []);
             if (\in_array($type, ['dropdown', 'radios', 'checkboxes'], true)) {
-                $choices = $field['options'] ?? [];
-                if (!\is_array($choices) || !\count($choices) || \count($choices) > 50) {
-                    throw new \InvalidArgumentException(Freeform::t('Add between 1 and 50 choices to each choice field.'));
+                if (!isset($fieldSettings[$key]['optionConfiguration'])) {
+                    $choices = $field['options'] ?? [];
+                    if (!\is_array($choices) || !\count($choices) || \count($choices) > 50) {
+                        throw new \InvalidArgumentException(Freeform::t('Add between 1 and 50 choices to each choice field.'));
+                    }
+                    $choices = array_map(fn ($choice) => $this->text($choice, 150), $choices);
+                    if (\in_array('', $choices, true) || \count(array_unique($choices)) !== \count($choices)) {
+                        throw new \InvalidArgumentException(Freeform::t('Give each choice a unique, nonempty label.'));
+                    }
+                    $props['optionConfiguration'] = ['source' => 'custom', 'useCustomValues' => false, 'options' => array_map(static fn ($choice) => ['label' => $choice, 'value' => $choice, 'optgroup' => false], $choices)];
                 }
-                $choices = array_map(fn ($choice) => $this->text($choice, 150), $choices);
-                if (\in_array('', $choices, true) || \count(array_unique($choices)) !== \count($choices)) {
-                    throw new \InvalidArgumentException(Freeform::t('Give each choice a unique, nonempty label.'));
-                }
-                $props['optionConfiguration'] = ['source' => 'custom', 'useCustomValues' => false, 'options' => array_map(static fn ($choice) => ['label' => $choice, 'value' => $choice, 'optgroup' => false], $choices)];
                 if ('dropdown' === $type) {
                     $props['optionConfiguration']['emptyOption'] = Freeform::t('Please select');
                     $props['defaultValue'] = '';
@@ -333,31 +393,25 @@ class FormWizardService
             ++$rowSize;
             $persistFields[] = (object) ['uid' => StringHelper::UUID(), 'rowUid' => end($rows)->uid, 'typeClass' => $class, 'order' => $index, 'properties' => (object) $props];
         }
-        $payload = (object) [
-            'form' => (object) ['uid' => StringHelper::UUID(), 'type' => $formType, 'settings' => (object) ['general' => (object) $general, 'behavior' => (object) $behavior]],
-            'layout' => (object) [
-                'layouts' => [(object) ['uid' => $layoutUid]],
-                'pages' => [(object) ['uid' => StringHelper::UUID(), 'layoutUid' => $layoutUid, 'order' => 0, 'label' => Freeform::t('Page 1'), 'buttons' => (object) ['layout' => 'submit', 'submitLabel' => Freeform::t('Submit'), 'back' => false, 'save' => false]]],
-                'rows' => $rows, 'fields' => $persistFields,
-            ],
-        ];
-        if (!$preview) {
-            $payload->notifications = $this->notifications($input, $options, $persistFields);
-        }
 
-        return $payload;
+        return [$rows, $persistFields];
     }
 
-    public function create(array $input): Form
+    /** @param array<string, array<string, mixed>> $fieldSettings Settings validated by the caller, keyed by field handle. */
+    public function create(array $input, bool $useFieldHandles = false, ?int $uploadVolumeId = null, array $fieldSettings = [], array $pageLabels = []): Form
     {
-        $payload = $this->payload($input);
+        $payload = $this->payload($input, useFieldHandles: $useFieldHandles, uploadVolumeId: $uploadVolumeId, fieldSettings: $fieldSettings, pageLabels: $pageLabels);
         $event = new PersistFormEvent($payload);
         $transaction = \Craft::$app->db->beginTransaction();
         $createdTemplates = [];
+        $requestedHandle = $payload->form->settings->general->handle;
 
         try {
             Event::trigger(FormsController::class, FormsController::EVENT_CREATE_FORM, $event);
             if (!$event->hasErrors() && $event->getForm()) {
+                if ($useFieldHandles && $event->getForm()->getHandle() !== $requestedHandle) {
+                    throw new \InvalidArgumentException(Freeform::t('This form handle already exists. Choose another handle.'));
+                }
                 foreach ($payload->notifications as $notification) {
                     if ($notification->createTemplate ?? false) {
                         $template = $this->notificationTemplates->create($event->getForm(), Admin::class === $notification->className ? 'admin' : 'confirmation');
@@ -488,11 +542,15 @@ class FormWizardService
         return $defaults;
     }
 
-    private function uploadSource(): ?int
+    private function uploadSource(?int $uploadVolumeId = null): ?int
     {
         $defaults = $this->fieldDefaults(PresetCatalog::TYPES['file']);
-        $source = $defaults['assetSourceId'] ?? null;
+        $source = $uploadVolumeId ?? $defaults['assetSourceId'] ?? null;
         $volume = $source ? \Craft::$app->volumes->getVolumeById($source) : null;
+
+        if ($uploadVolumeId && !\Craft::$container->get(UploadVolumePolicy::class)->allowsSource($uploadVolumeId)) {
+            return null;
+        }
 
         return $volume && \Craft::$app->user->checkPermission('saveAssets:'.$volume->uid) ? $volume->id : null;
     }

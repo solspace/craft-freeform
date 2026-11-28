@@ -47,6 +47,12 @@ class SettingsService extends BaseService
         return $this->getSettingsModel()->pluginName;
     }
 
+    public function showMcpSettings(): bool
+    {
+        return \Craft::$app->getUser()->getIsAdmin()
+            && \Craft::$app->get('mcp')->getSettings()->enabled;
+    }
+
     public function isFreeformHoneypotEnabled(?Form $form = null): bool
     {
         if ($this->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
@@ -328,7 +334,7 @@ class SettingsService extends BaseService
             'spam' => ['title' => Freeform::t('Spam Protection')],
             'template-manager' => ['title' => Freeform::t('Template Manager')],
             'statuses' => ['title' => Freeform::t('Statuses')],
-            'content-integrations' => version_compare(\Craft::$app->getVersion(), '5.0', '>=') ? ['title' => Freeform::t('Content Integrations')] : null,
+            'content-integrations' => ['title' => Freeform::t('Content Integrations')],
             'demo-templates' => ['title' => Freeform::t('Demo Templates')],
             'ai' => $solspaceAiNavItem,
             'hdalerts' => ['heading' => Freeform::t('System Health')],
@@ -405,6 +411,9 @@ class SettingsService extends BaseService
 
             [$icon, $description] = $details[$handle] ?? ['settings', null];
             $additionalLabels = [];
+            if ('general' === $handle && $this->showMcpSettings()) {
+                $additionalLabels = ['Require confirmation for destructive MCP actions', 'Allow MCP clients to read submission answers'];
+            }
             if ('form-behavior' === $handle) {
                 $additionalLabels = match ($this->getSettingsModel()->sessionContext) {
                     Settings::CONTEXT_TYPE_SESSION, Settings::CONTEXT_TYPE_DATABASE => ['Freeform Session Context', 'Session Length', 'Amount of active forms per user'],

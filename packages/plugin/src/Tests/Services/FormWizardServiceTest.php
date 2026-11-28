@@ -16,6 +16,7 @@ use Solspace\Freeform\Bundles\Form\Types\Surveys\Survey;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Fields\Properties\Options\Predefined\Types\Countries\Countries;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Library\DataObjects\FormWizard\PresetCatalog;
@@ -49,7 +50,7 @@ class FormWizardServiceTest extends TestCase
         \Craft::$app = $this->previousApp;
     }
 
-    #[TestWith(['Freeform 5.18 Craft 4 compatibility QA'])]
+    #[TestWith(['Freeform 5.19 (QA)'])]
     #[TestWith(['Quote / Event: 5.18'])]
     #[TestWith(['Demande d’inscription – été'])]
     #[TestWith(['!!!'])]
@@ -228,11 +229,9 @@ class FormWizardServiceTest extends TestCase
         self::assertSame('briefcase', array_column($presets, 'icon', 'id')['application']);
     }
 
-    public function testStartingPointIconsRespectCraft4AndLockedSettings(): void
+    public function testStartingPointIconsRespectLockedSettings(): void
     {
         self::assertObjectNotHasProperty('icon', $this->service()->payload($this->input())->form->settings->general);
-        \Craft::$app->version = '4.16.0';
-        self::assertObjectNotHasProperty('icon', $this->service(editable: ['icon'])->payload($this->input())->form->settings->general);
     }
 
     #[TestWith([false])]
@@ -455,6 +454,63 @@ class FormWizardServiceTest extends TestCase
         $this->service()->payload($input);
     }
 
+    public function testValidatedFieldSettingsOverrideWizardDefaults(): void
+    {
+        $input = [
+            'purpose' => 'other',
+            'name' => 'Rating feedback',
+            'siteIds' => [1],
+            'fields' => [
+                ['key' => 'rating', 'type' => 'rating', 'label' => 'Rating', 'width' => 'half'],
+                ['key' => 'feedback', 'type' => 'text', 'label' => 'Feedback', 'width' => 'half'],
+            ],
+        ];
+        $service = $this->service(availableTypes: ['text', 'rating']);
+        $baseline = $service->payload($input);
+        self::assertSame(5, $baseline->layout->fields[0]->properties->maxValue);
+
+        $payload = $service->payload($input, useFieldHandles: true, fieldSettings: [
+            'rating' => ['maxValue' => 10],
+            'feedback' => ['placeholder' => 'Your feedback', 'maxLength' => 120],
+        ]);
+        [$rating, $feedback] = $payload->layout->fields;
+        self::assertSame(10, $rating->properties->maxValue);
+        self::assertSame('Your feedback', $feedback->properties->placeholder);
+        self::assertSame(120, $feedback->properties->maxLength);
+        self::assertSame($rating->rowUid, $feedback->rowUid);
+    }
+
+    public function testLiveDropdownChoicesKeepTheirSourceInTheBuilderPayload(): void
+    {
+        $input = array_replace($this->input(), [
+            'fields' => [['key' => 'country', 'type' => 'dropdown', 'label' => 'Country']],
+        ]);
+        $source = ['source' => 'predefined', 'typeClass' => Countries::class, 'properties' => []];
+        $payload = $this->service(availableTypes: ['dropdown'])->payload($input, useFieldHandles: true, fieldSettings: [
+            'country' => ['optionConfiguration' => $source],
+        ]);
+        self::assertSame($source + ['emptyOption' => 'Please select'], $payload->layout->fields[0]->properties->optionConfiguration);
+    }
+
+    public function testNamedPagesKeepTheirOwnLayoutAndNavigation(): void
+    {
+        $input = $this->input();
+        foreach ($input['fields'] as $index => &$field) {
+            $field['page'] = $index < 2 ? 0 : 1;
+        }
+        unset($field);
+        $payload = $this->service()->payload($input, useFieldHandles: true, pageLabels: ['Contact', 'Feedback']);
+        [$first, $last] = $payload->layout->pages;
+        self::assertSame(['Contact', 'Feedback'], array_column($payload->layout->pages, 'label'));
+        self::assertSame(['Continue', 'Submit'], [$first->buttons->submitLabel, $last->buttons->submitLabel]);
+        self::assertFalse($first->buttons->back);
+        self::assertTrue($last->buttons->back);
+        self::assertNotSame($first->layoutUid, $last->layoutUid);
+        $rowLayouts = array_column($payload->layout->rows, 'layoutUid', 'uid');
+        $fieldLayouts = array_map(static fn ($field) => $rowLayouts[$field->rowUid], $payload->layout->fields);
+        self::assertSame([$first->layoutUid, $first->layoutUid, $last->layoutUid, $last->layoutUid], $fieldLayouts);
+    }
+
     public function testRowsCannotContainMoreThanFourFields(): void
     {
         $input = $this->input();
@@ -562,8 +618,17 @@ class FormWizardServiceTest extends TestCase
             if (PresetCatalog::TYPES['radios'] === $class) {
                 $handles = array_merge($handles, ['oneLine', 'optionConfiguration']);
             }
+            if (PresetCatalog::TYPES['dropdown'] === $class) {
+                $handles[] = 'optionConfiguration';
+            }
             if (PresetCatalog::TYPES['phone'] === $class) {
                 $handles = array_merge($handles, ['international', 'allowedCountries', 'pattern', 'useJsMask']);
+            }
+            if (PresetCatalog::TYPES['rating'] === $class) {
+                $handles[] = 'maxValue';
+            }
+            if (PresetCatalog::TYPES['text'] === $class) {
+                $handles = array_merge($handles, ['placeholder', 'maxLength']);
             }
             foreach ($handles as $handle) {
                 $property = $this->getMockBuilder(Text::class)->onlyMethods(['matchesEdition'])->getMock();

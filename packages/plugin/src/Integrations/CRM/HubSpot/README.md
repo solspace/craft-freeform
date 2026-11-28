@@ -52,8 +52,8 @@ A duplicate check on records is done in the following way:
 
 If you already have a working legacy Private App token for this account, skip this step and use that token.
 
-1. In your [HubSpot account](https://app.hubspot.com/), go to **Development** → **Keys** → **Service keys**.
-2. Click **Create service key**, enter a name, and select **Add new scope**. Add the following CRM scopes:
+1. In your [HubSpot account](https://app.hubspot.com/), go to **Development** → **Keys** → **Service keys**. You can also find **Service keys** under **Settings** → **Integrations**.
+2. Click **Create service key**, enter a name, and select **Add new scope**. Select the read and write scopes for each CRM object you plan to map. Always include `crm.objects.contacts.read` so Freeform can authorize the connection.
 
    | CRM object | Read scope | Write scope |
    | --- | --- | --- |
@@ -64,12 +64,12 @@ If you already have a working legacy Private App token for this account, skip th
 3. Click **Update** to save the scope selection, then **Create** and confirm.
 4. Open the new key. Click **Show**, then **Copy**.
 
-If you do not see the option to create a key, ask a HubSpot super admin or someone with Developer tools access. See [HubSpot's service key documentation](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys) for details.
+A HubSpot super admin or a user with Developer tools access can create service keys. See [HubSpot's service key documentation](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys) for details.
 
 ### 3. Finish the Integration on your site
 
 - Switch back to this integration tab.
-- Paste the service key or your existing legacy Private App token into Freeform’s **Access Token** field. Paste only the credential itself, without a `Bearer` prefix.
+- Paste the service key or your existing legacy Private App token into Freeform’s **Access Token** field. Freeform adds the `Bearer` prefix when it sends the request.
 
 #### Additional Configuration
 
@@ -88,7 +88,7 @@ Click the **Save** button.
 - Click the **Authorize** button.
 - If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
 
-Before relying on a new service key in production, verify the connection in a test environment. After authorizing, check that the HubSpot fields load in the form builder and submit a test entry. Confirm that the expected records and associations appear in HubSpot.
+Authorization checks that Freeform can read contacts. Verify field loading and record writes after configuring the form.
 
 ### 5. Configure the Form
 
@@ -101,6 +101,10 @@ To use this integration on your form(s), you'll need to configure each form indi
     - Enable the integration.
     - Select the API endpoints you wish to map to.
     - Map Freeform fields to the HubSpot fields as needed.
+
+### 6. Test the Integration
+
+In a test environment, confirm that the field lists load for each CRM object you enabled. Save the form, submit a test entry, and check that the expected records and associations appear in HubSpot.
 
 ---
 

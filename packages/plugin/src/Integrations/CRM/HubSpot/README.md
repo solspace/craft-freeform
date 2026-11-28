@@ -6,7 +6,9 @@ This guide assumes you have a [HubSpot](https://www.hubspot.com) account already
 
 ## Compatibility
 
-Uses private app on `v3` of the REST API.
+Freeform connects to the HubSpot CRM REST API using the credential in the **Access Token** field.
+
+[HubSpot removed the option to create legacy Private Apps](https://developers.hubspot.com/changelog/legacy-private-app-creation-sunset). If you already have a working legacy Private App token, you do not need to replace it because of this change. For new connections, HubSpot recommends [service keys](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys).
 
 ### Endpoints
 Maps data to the following endpoints:
@@ -48,27 +50,26 @@ A duplicate check on records is done in the following way:
 
 ### 2. Prepare HubSpot's end for Integration
 
-- Open another browser tab and log into your [HubSpot account](https://app.hubspot.com/).
-- Click on the account name at the top right.
-- Select _Profile & Preferences_ from the menu.
-- On the left navigation, click on _Integrations_, and then select _Private Apps_.
-- On the next page, click the **Create a Private App** button, and then choose **Private** app.
-- You will be taken to a page where you will need to fill out some details:
-    - Enter a name for the app in the **Name** field.
-    - Switch to the **Scopes** tab and add the following:
-        CRM | Read | Write
-        --- | --- | ---
-        `crm.objects.companies` | ✓ | ✓
-        `crm.objects.contacts` | ✓ | ✓
-        `crm.objects.deals` | ✓ | ✓
-- Click the **Create app** button at the top right.
-- After the app saves and reloads the page, copy the token it just created.
-- Click the _Close_ button.
+If you already have a working legacy Private App token for this account, skip this step and use that token.
+
+1. In your [HubSpot account](https://app.hubspot.com/), go to **Development** → **Keys** → **Service keys**. You can also find **Service keys** under **Settings** → **Integrations**.
+2. Click **Create service key**, enter a name, and select **Add new scope**. Select the read and write scopes for each CRM object you plan to map. Always include `crm.objects.contacts.read` so Freeform can authorize the connection.
+
+   | CRM object | Read scope | Write scope |
+   | --- | --- | --- |
+   | Companies | `crm.objects.companies.read` | `crm.objects.companies.write` |
+   | Contacts | `crm.objects.contacts.read` | `crm.objects.contacts.write` |
+   | Deals | `crm.objects.deals.read` | `crm.objects.deals.write` |
+
+3. Click **Update** to save the scope selection, then **Create** and confirm.
+4. Open the new key. Click **Show**, then **Copy**.
+
+A HubSpot super admin or a user with Developer tools access can create service keys. See [HubSpot's service key documentation](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys) for details.
 
 ### 3. Finish the Integration on your site
 
 - Switch back to this integration tab.
-- Paste the HubSpot **Token** value into the **Access Token** field in Freeform.
+- Paste the service key or your existing legacy Private App token into Freeform’s **Access Token** field. Freeform adds the `Bearer` prefix when it sends the request.
 
 #### Additional Configuration
 
@@ -87,6 +88,8 @@ Click the **Save** button.
 - Click the **Authorize** button.
 - If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
 
+Authorization checks that Freeform can read contacts. Verify field loading and record writes after configuring the form.
+
 ### 5. Configure the Form
 
 To use this integration on your form(s), you'll need to configure each form individually.
@@ -98,6 +101,10 @@ To use this integration on your form(s), you'll need to configure each form indi
     - Enable the integration.
     - Select the API endpoints you wish to map to.
     - Map Freeform fields to the HubSpot fields as needed.
+
+### 6. Test the Integration
+
+In a test environment, confirm that the field lists load for each CRM object you enabled. Save the form, submit a test entry, and check that the expected records and associations appear in HubSpot.
 
 ---
 

@@ -5,9 +5,8 @@ namespace Solspace\Freeform\Services\Form;
 use Solspace\Freeform\Attributes\Form\Type;
 use Solspace\Freeform\Events\Forms\Types\RegisterFormTypeEvent;
 use Solspace\Freeform\Form\Types\Regular;
-use Solspace\Freeform\Services\BaseService;
 
-class TypesService extends BaseService
+class TypesService
 {
     public const EVENT_REGISTER_FORM_TYPES = 'register-form-types';
 
@@ -27,7 +26,7 @@ class TypesService extends BaseService
                 $event->addType(Regular::class);
             }
 
-            $this->trigger(self::EVENT_REGISTER_FORM_TYPES, $event);
+            event($event);
 
             $this->typeCache[$key] = $event->getTypes();
         }

@@ -3,7 +3,7 @@
 namespace Solspace\Freeform\Bundles\Attributes\Property;
 
 use Carbon\Carbon;
-use craft\helpers\StringHelper;
+use Illuminate\Support\Str;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
 use Solspace\Freeform\Attributes\Property\DefaultValueGeneratorInterface;
 use Solspace\Freeform\Attributes\Property\Delimiter;
@@ -42,7 +42,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
-use yii\di\Container;
+use Illuminate\Contracts\Container\Container;
 
 /**
  * @template T of object
@@ -159,9 +159,7 @@ class PropertyProvider
             $this->processValue($property, $attribute, $referenceObject, $context);
 
             /** @var Section $section */
-            $fallbackLabel = StringHelper::dasherize($property->getName());
-            $fallbackLabel = StringHelper::replace($fallbackLabel, '-', ' ');
-            $fallbackLabel = StringHelper::toTitleCase($fallbackLabel, \Craft::$app->language ?? 'en');
+            $fallbackLabel = Str::headline($property->getName());
 
             $attribute->section = $section?->handle;
             $attribute->type = $this->processType($property, $attribute);
@@ -252,7 +250,7 @@ class PropertyProvider
 
         if (\is_string($toolbar)) {
             /** @var ToolbarConfigurationInterface $class */
-            $class = $this->getContainer()->get($toolbar);
+            $class = $this->getContainer()->make($toolbar);
             if ($class instanceof ToolbarConfigurationInterface) {
                 $attribute->setToolbar($class->fetchComponents($attribute));
             } else {
@@ -297,7 +295,7 @@ class PropertyProvider
 
         if (\is_string($options)) {
             /** @var OptionsGeneratorInterface $class */
-            $class = $this->getContainer()->get($options);
+            $class = $this->getContainer()->make($options);
 
             if ($class instanceof OptionsGeneratorInterface) {
                 return $class->fetchOptions($attribute);
@@ -365,7 +363,7 @@ class PropertyProvider
         }
 
         /** @var TransformerInterface $transformer */
-        $transformer = $this->getContainer()->get($transformerAttribute->className);
+        $transformer = $this->getContainer()->make($transformerAttribute->className);
         $attribute->transformer = $transformer;
     }
 
@@ -421,7 +419,7 @@ class PropertyProvider
         }
 
         /** @var ValueGeneratorInterface $valueGenerator */
-        $valueGenerator = $this->getContainer()->get($valueGeneratorAttribute->className);
+        $valueGenerator = $this->getContainer()->make($valueGeneratorAttribute->className);
         $attribute->valueGenerator = $valueGenerator;
     }
 
@@ -495,6 +493,6 @@ class PropertyProvider
 
     private function getContainer(): Container
     {
-        return \Craft::$container;
+        return app();
     }
 }

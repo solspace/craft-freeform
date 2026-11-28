@@ -32,12 +32,13 @@ use Solspace\Freeform\Library\Helpers\BooleanHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
 use Solspace\Freeform\Library\Templates\SampleTemplateUpgrade;
-use Solspace\Freeform\Services\Pro\DigestService;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
 
 class Settings extends PluginSettings
 {
+    public const DEFAULT_DIGEST_FREQUENCY = 1; // Monday
+
     public const FORM_CREATION_OPTIONS = ['wizard', 'ai', 'blank'];
 
     public const PROTECTION_SIMULATE_SUCCESS = 'simulate_success';
@@ -123,9 +124,9 @@ class Settings extends PluginSettings
     public ?string $errorNotificationRecipients = null;
 
     public ?string $digestRecipients = null;
-    public int $digestFrequency = DigestService::FREQUENCY_WEEKLY_MONDAYS;
+    public int $digestFrequency = self::DEFAULT_DIGEST_FREQUENCY;
     public ?string $clientDigestRecipients = null;
-    public int $clientDigestFrequency = DigestService::FREQUENCY_WEEKLY_MONDAYS;
+    public int $clientDigestFrequency = self::DEFAULT_DIGEST_FREQUENCY;
 
     public string $digestOnlyOnProduction = 'false';
     public string $badgeType = 'errors';
@@ -187,7 +188,7 @@ class Settings extends PluginSettings
 
     public function prepareFolderStructure(): void
     {
-        $templatesPath = \Craft::$app->path->getSiteTemplatesPath();
+        $templatesPath = \CraftCms\Cms\View\TemplateMode::Site->templatesPath();
 
         if ($this->formTemplateDirectory) {
             $formattingPath = FileHelper::absolutePath($this->formTemplateDirectory, $templatesPath);
@@ -623,7 +624,7 @@ class Settings extends PluginSettings
     {
         $isAbsolute = $this->isFolderAbsolute($path);
 
-        return $isAbsolute ? $path : (\Craft::$app->path->getSiteTemplatesPath().'/'.$path);
+        return $isAbsolute ? $path : (\CraftCms\Cms\View\TemplateMode::Site->templatesPath().'/'.$path);
     }
 
     /**

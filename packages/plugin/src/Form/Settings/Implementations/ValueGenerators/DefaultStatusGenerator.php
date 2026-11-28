@@ -3,14 +3,10 @@
 namespace Solspace\Freeform\Form\Settings\Implementations\ValueGenerators;
 
 use Solspace\Freeform\Attributes\Property\ValueGeneratorInterface;
-use Solspace\Freeform\Services\StatusesService;
+use Illuminate\Support\Facades\DB;
 
 class DefaultStatusGenerator implements ValueGeneratorInterface
 {
-    public function __construct(
-        private StatusesService $statusesService,
-    ) {}
-
     public function generateValue(?object $referenceObject, ?object $context): int
     {
         $path = trim(request()->path(), '/');
@@ -29,16 +25,10 @@ class DefaultStatusGenerator implements ValueGeneratorInterface
         }
 
         try {
-            $status = $this->statusesService->getStatusByHandle('open');
+            $statuses = DB::table('freeform_statuses');
+            $open = (clone $statuses)->where('handle', 'open')->value('id');
 
-            if ($status) {
-                return $status->id;
-            }
-
-            $statuses = $this->statusesService->getAllStatuses();
-            $first = reset($statuses);
-
-            return $first?->id ?? 1;
+            return (int) ($open ?? $statuses->orderBy('sortOrder')->value('id') ?? 1);
         } catch (\Throwable) {
             return 1;
         }

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Form\Settings\Implementations\ValueGenerators;
 
-use craft\services\Sites;
+use CraftCms\Cms\Site\Sites;
 use Solspace\Freeform\Attributes\Property\ValueGeneratorInterface;
 
 class SiteValueGenerator implements ValueGeneratorInterface
@@ -11,14 +11,11 @@ class SiteValueGenerator implements ValueGeneratorInterface
 
     public function generateValue(?object $referenceObject, ?object $context): ?array
     {
-        $isSessionAvailable = !\Craft::$app->getRequest()->getIsConsoleRequest() && \Craft::$app->getSession()->getIsActive();
+        $isSessionAvailable = auth()->check();
         $sites = $isSessionAvailable
             ? $this->sites->getEditableSites()
-            : $this->sites->getAllSites(false); // Passing false tells Craft to skip session checks
+            : $this->sites->getAllSites(false);
 
-        return array_map(
-            static fn ($site) => $site->id,
-            $sites
-        );
+        return $sites->pluck('id')->all();
     }
 }

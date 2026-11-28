@@ -62,7 +62,7 @@ class LimitedUserChecker
     public function getAll(): ?array
     {
         $user = $this->permissions->getCurrentUser();
-        if ($user->admin) {
+        if (!$user || $user->admin) {
             return null;
         }
 

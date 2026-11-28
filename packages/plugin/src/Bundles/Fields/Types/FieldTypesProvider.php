@@ -13,7 +13,7 @@ use Solspace\Freeform\Library\DataObjects\FieldPropertySection;
 use Solspace\Freeform\Library\DataObjects\FieldType;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\InvalidFieldTypeException;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
-use yii\base\Event;
+use Solspace\Freeform\Fields\Implementations\TextField;
 
 class FieldTypesProvider
 {
@@ -35,7 +35,8 @@ class FieldTypesProvider
     public function getRegisteredTypes(): array
     {
         $event = new RegisterFieldTypesEvent();
-        Event::trigger(self::class, self::EVENT_REGISTER_FIELD_TYPES, $event);
+        $event->addBuiltInType(TextField::class);
+        event($event);
 
         return $event->getTypes();
     }

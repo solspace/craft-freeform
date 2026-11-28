@@ -9,7 +9,6 @@
 
 {% block content %}
 
-    <div id="freeform-config" data-config="{{ config|json_encode|e('html_attr') }}" hidden></div>
-    <div id="freeform-client"></div>
+    {% include "freeform/app/_mount" %}
 
 {% endblock %}

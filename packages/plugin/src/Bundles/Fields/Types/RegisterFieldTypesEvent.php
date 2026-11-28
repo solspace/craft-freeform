@@ -5,9 +5,8 @@ namespace Solspace\Freeform\Bundles\Fields\Types;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\ExtraFieldInterface;
 use Solspace\Freeform\Freeform;
-use yii\base\Event;
 
-class RegisterFieldTypesEvent extends Event
+class RegisterFieldTypesEvent
 {
     private array $types = [];
 

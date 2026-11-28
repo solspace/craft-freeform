@@ -2,7 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\Permissions;
 
-use craft\elements\User;
+use CraftCms\Cms\Edition;
+use CraftCms\Cms\User\Elements\User;
+use CraftCms\Cms\User\UserPermissions;
+
+use function CraftCms\Cms\currentUserElement;
 
 class PermissionsProvider
 {
@@ -15,7 +19,7 @@ class PermissionsProvider
 
         $name = strtolower($name);
 
-        $permissionList = \Craft::$app->userPermissions->getPermissionsByUserId($user->getId());
+        $permissionList = app(UserPermissions::class)->getPermissionsByUserId($user->id);
         foreach ($permissionList as $permission) {
             if (str_starts_with($permission, $name)) {
                 if (!str_contains($permission, ':')) {
@@ -33,16 +37,16 @@ class PermissionsProvider
 
     public function isConsole(): bool
     {
-        return \Craft::$app->request->getIsConsoleRequest();
+        return app()->runningInConsole();
     }
 
     public function getCurrentUser(): ?User
     {
-        return \Craft::$app->getUser()->getIdentity();
+        return currentUserElement();
     }
 
     public function permissionsEnabled(): bool
     {
-        return \Craft::Pro === \Craft::$app->getEdition();
+        return Edition::Pro === Edition::get();
     }
 }

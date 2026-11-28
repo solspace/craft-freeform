@@ -6,9 +6,8 @@ use Solspace\Freeform\Attributes\Form\Type;
 use Solspace\Freeform\Library\Exceptions\FormExceptions\InvalidFormTypeException;
 use Solspace\Freeform\Library\FormTypes\FormTypeInterface;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
-use yii\base\Event;
 
-class RegisterFormTypeEvent extends Event
+class RegisterFormTypeEvent
 {
     private array $types = [];
 

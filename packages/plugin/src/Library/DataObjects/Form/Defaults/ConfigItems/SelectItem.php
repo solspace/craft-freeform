@@ -8,7 +8,7 @@ use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionsGenerat
 class SelectItem extends BaseConfigItem
 {
     public ?array $optionsArray = null;
-    public ?OptionsGeneratorInterface $optionsGenerator = null;
+    public OptionsGeneratorInterface|string|null $optionsGenerator = null;
     public ?string $emptyValue = null;
 
     private OptionCollection $options;
@@ -23,7 +23,10 @@ class SelectItem extends BaseConfigItem
     public function getOptions(): OptionCollection
     {
         if ($this->optionsGenerator) {
-            $collection = $this->optionsGenerator->fetchOptions(null);
+            $generator = \is_string($this->optionsGenerator)
+                ? app($this->optionsGenerator)
+                : $this->optionsGenerator;
+            $collection = $generator->fetchOptions(null);
         } elseif ($this->optionsArray) {
             $collection = new OptionCollection();
             $collection->fromArray($this->optionsArray);

@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Library\DataObjects;
 
-use craft\helpers\StringHelper;
+use Illuminate\Support\Str;
 
 class FormTemplate implements \JsonSerializable
 {
@@ -33,7 +33,7 @@ class FormTemplate implements \JsonSerializable
 
         $name = preg_replace('/(?<!^)([A-Z])/', ' $1', $name);
         $name = str_replace(['-', '_'], ' ', $name);
-        $name = StringHelper::titleize($name);
+        $name = Str::title($name);
         $name = str_replace('Daisyui', 'daisyUI', $name);
 
         $this->name = $name;

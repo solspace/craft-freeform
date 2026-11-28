@@ -25,14 +25,13 @@ use craft\services\Sites;
 use craft\web\twig\variables\CraftVariable;
 use CraftCms\Cms\Cp\Data\NavItem;
 use CraftCms\Cms\Cp\Icons;
-use CraftCms\Cms\Database\MigrationRepository;
 use CraftCms\Cms\Plugin\Contracts\PluginInterface;
 use CraftCms\Cms\Plugin\Plugin;
 use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\Twig\Twig;
-use CraftCms\Yii2Adapter\Console\LegacyCommandCompatibility;
-use Illuminate\Database\Migrations\MigrationRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Solspace\Freeform\Attributes\Property\Implementations\Notifications\NotificationTemplates\NotificationTemplateTransformer;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\FieldProvider;
@@ -84,16 +83,12 @@ use Solspace\Freeform\FieldTypes\FormFieldType;
 use Solspace\Freeform\FieldTypes\SubmissionFieldType;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\BundleLoader;
-use Solspace\Freeform\Library\Compatibility\Craft6PluginTrait;
-use Solspace\Freeform\Library\Compatibility\FreeformMigrator;
-use Solspace\Freeform\Library\Compatibility\YiiComponentPluginTrait;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Library\Helpers\SearchHelper;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
 use Solspace\Freeform\Models\Settings;
+use Solspace\Freeform\Native\SubmissionElement;
 use Solspace\Freeform\Notifications\Types\Conditional\NotificationRuleTransformer;
-use Solspace\Freeform\Records\FieldTypeGroupRecord;
-use Solspace\Freeform\Records\StatusRecord;
 use Solspace\Freeform\Resources\Bundles\Pro\Payments\PaymentsBundle;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\Ai\AiService;
@@ -188,9 +183,6 @@ use yii\db\Query;
  */
 class Freeform extends Plugin
 {
-    use Craft6PluginTrait;
-    use YiiComponentPluginTrait;
-
     public const TRANSLATION_CATEGORY = 'freeform';
 
     public const VIEW_FORMS = 'forms';
@@ -249,23 +241,13 @@ class Freeform extends Plugin
 
     public ?string $controllerNamespace = null;
 
-    /** @var class-string[] */
-    protected array $elementTypes = [
-        Submission::class,
-        SpamSubmission::class,
-    ];
+    protected array $elementTypes = [SubmissionElement::class];
 
-    private bool $freeformApplicationBooted = false;
+    protected array $siteTemplateRoots = ['freeform-native' => __DIR__.'/templates/native'];
 
     public function getMigrationPath(): string
     {
         return $this->getMigrationsPath();
-    }
-
-    #[\Override]
-    public function getMigrationsPath(): string
-    {
-        return \dirname(__DIR__).'/migrations';
     }
 
     /**
@@ -326,7 +308,7 @@ class Freeform extends Plugin
 
     public static function t(string $message, array $params = [], ?string $language = null): string
     {
-        return \Craft::t(self::TRANSLATION_CATEGORY, $message, $params, $language);
+        return \CraftCms\Cms\t($message, $params, self::TRANSLATION_CATEGORY, $language);
     }
 
     public function isPro(): bool
@@ -340,64 +322,24 @@ class Freeform extends Plugin
     }
 
     #[\Override]
-    public function createInstallMigration(): ?object
-    {
-        $migration = parent::createInstallMigration();
-
-        return $migration !== null ? $this->wrapCraftMigrationObject($migration) : null;
-    }
-
-    #[\Override]
     public function register(): void
     {
         $this->app->instance(static::class, $this);
-
-        if (!$this->app->bound(FreeformMigrator::class)) {
-            $this->app
-                ->when(FreeformMigrator::class)
-                ->needs(MigrationRepositoryInterface::class)
-                ->give(fn () => $this->app->make(MigrationRepository::class, [
-                    'table' => \CraftCms\Cms\Database\Table::MIGRATIONS,
-                ]))
-            ;
-
-            $this->app->singleton(FreeformMigrator::class, FreeformMigrator::class);
-        }
+        $this->publishables = [
+            __DIR__.'/Resources/js/client' => 'js/client',
+            __DIR__.'/Resources/css/shared' => 'css/shared',
+            __DIR__.'/Resources/css/cp/craft6.css' => 'css/cp/craft6.css',
+            __DIR__.'/Resources/css/cp/tinymce' => 'css/cp/tinymce',
+            __DIR__.'/Resources/js/scripts/cp/craft6' => 'js/scripts/cp/craft6',
+        ];
     }
 
-    public function boot(): void
+    public function getCpNavItem(): NavItem|array|null
     {
-        $this->bootFreeformApplication();
-
-        if ($this->app->runningInConsole()) {
-            // The adapter discovers commands before native plugins have booted.
-            $this->app->booted(static function (): void {
-                new LegacyCommandCompatibility()->boot();
-            });
-        }
-    }
-
-    public function getCpNavItem(): array|NavItem|null
-    {
-        $navItem = parent::getCpNavItem();
-
-        if (!$navItem) {
-            return null;
-        }
-
-        if (!$navItem instanceof NavItem) {
-            $navItem = new NavItem($navItem);
-        }
-
-        $event = new RegisterCpSubnavItemsEvent($navItem, []);
-        $this->triggerPluginEvent(self::EVENT_REGISTER_SUBNAV_ITEMS, $event);
-
-        $navItem = $event->getNav();
-        $navItem->icon = __DIR__.'/icon-mask.svg';
-        $navItem->iconSvg = Icons::svg($navItem->icon);
-        $navItem->subnav = $this->convertSubnavToNavItems($event->getSubnavItems());
-
-        return $navItem;
+        return (new NavItem())
+            ->label($this->name)
+            ->href('freeform/forms')
+            ->icon(__DIR__.'/icon-mask.svg');
     }
 
     public function beforeUninstall(): void
@@ -428,116 +370,85 @@ class Freeform extends Plugin
         return $helper;
     }
 
-    public function beforeInstall(): void
-    {
-        parent::beforeInstall();
-
-        $projectConfig = \Craft::$app->getProjectConfig();
-        $composerPluginInfo = \Craft::$app->getPlugins()->getComposerPluginInfo('freeform');
-        $schemaVersion = $projectConfig->get('plugins.freeform.extra.schemaVersion') ?? $composerPluginInfo['schemaVersion'];
-
-        $this->schemaVersion ??= $schemaVersion;
-    }
-
-    /**
-     * On install - insert default statuses & groups.
-     */
     public function afterInstall(): void
     {
-        $status = StatusRecord::create();
-        $status->name = 'Pending';
-        $status->handle = 'pending';
-        $status->color = 'orange';
-        $status->sortOrder = 1;
-        $status->save();
+        $timestamp = now()->toDateTimeString();
 
-        $status = StatusRecord::create();
-        $status->name = 'Open';
-        $status->handle = 'open';
-        $status->color = 'teal';
-        $status->sortOrder = 2;
-        $status->save();
+        DB::table('freeform_statuses')->insert(array_map(
+            static fn (array $status): array => [
+                'name' => $status[0],
+                'handle' => $status[1],
+                'color' => $status[2],
+                'sortOrder' => $status[3],
+                'dateCreated' => $timestamp,
+                'dateUpdated' => $timestamp,
+                'uid' => Str::uuid()->toString(),
+            ],
+            [
+                ['Pending', 'pending', 'orange', 1],
+                ['Open', 'open', 'teal', 2],
+                ['Closed', 'closed', 'red', 3],
+            ],
+        ));
 
-        $status = StatusRecord::create();
-        $status->name = 'Closed';
-        $status->handle = 'closed';
-        $status->color = 'red';
-        $status->sortOrder = 3;
-        $status->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Text';
-        $group->color = '#007add';
-        $group->types = [
-            TextField::class,
-            TextareaField::class,
-            EmailField::class,
-            NumberField::class,
-            PhoneField::class,
-            DatetimeField::class,
-            WebsiteField::class,
-            RegexField::class,
+        $groups = [
+            ['Text', '#007add', [
+                TextField::class,
+                TextareaField::class,
+                EmailField::class,
+                NumberField::class,
+                PhoneField::class,
+                DatetimeField::class,
+                WebsiteField::class,
+                RegexField::class,
+            ]],
+            ['Options', '#9013fe', [
+                DropdownField::class,
+                MultipleSelectField::class,
+                CheckboxField::class,
+                CheckboxesField::class,
+                RadiosField::class,
+                OpinionScaleField::class,
+                RangeField::class,
+                RatingField::class,
+                CardsField::class,
+            ]],
+            ['Files', '#f5a623', [
+                FileUploadField::class,
+                FileDragAndDropField::class,
+            ]],
+            ['Special', '#5d9901', [
+                GroupField::class,
+                TableField::class,
+                ConfirmationField::class,
+                PasswordField::class,
+                CalculationField::class,
+                SignatureField::class,
+                SummaryField::class,
+                LocationField::class,
+            ]],
+            ['Content', '#000000', [
+                HtmlField::class,
+                RichTextField::class,
+                ImageField::class,
+            ]],
+            ['Hidden', '#9b9b9b', [
+                HiddenField::class,
+                InvisibleField::class,
+            ]],
         ];
-        $group->save();
 
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Options';
-        $group->color = '#9013fe';
-        $group->types = [
-            DropdownField::class,
-            MultipleSelectField::class,
-            CheckboxField::class,
-            CheckboxesField::class,
-            RadiosField::class,
-            OpinionScaleField::class,
-            RangeField::class,
-            RatingField::class,
-            CardsField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Files';
-        $group->color = '#f5a623';
-        $group->types = [
-            FileUploadField::class,
-            FileDragAndDropField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Special';
-        $group->color = '#5d9901';
-        $group->types = [
-            GroupField::class,
-            TableField::class,
-            ConfirmationField::class,
-            PasswordField::class,
-            CalculationField::class,
-            SignatureField::class,
-            SummaryField::class,
-            LocationField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Content';
-        $group->color = '#000000';
-        $group->types = [
-            HtmlField::class,
-            RichTextField::class,
-            ImageField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Hidden';
-        $group->color = '#9b9b9b';
-        $group->types = [
-            HiddenField::class,
-            InvisibleField::class,
-        ];
-        $group->save();
+        DB::table('freeform_fields_type_groups')->insert(array_map(
+            static fn (array $group): array => [
+                'label' => $group[0],
+                'color' => $group[1],
+                'types' => json_encode($group[2], JSON_THROW_ON_ERROR),
+                'dateCreated' => $timestamp,
+                'dateUpdated' => $timestamp,
+                'uid' => Str::uuid()->toString(),
+            ],
+            $groups,
+        ));
     }
 
     public function getSettingsResponse(): RedirectResponse
@@ -591,45 +502,6 @@ class Freeform extends Plugin
         }
 
         return $result;
-    }
-
-    private function bootFreeformApplication(): void
-    {
-        if ($this->freeformApplicationBooted) {
-            return;
-        }
-
-        $this->freeformApplicationBooted = true;
-
-        if (!class_exists(\Craft::class, false)) {
-            app('Craft');
-        }
-
-        \Yii::setAlias('@freeform', __DIR__);
-        \Yii::setAlias('@freeform-resources', '@freeform/Resources');
-        \Yii::setAlias('@freeform-scripts', '@freeform-resources/js/scripts');
-        \Yii::setAlias('@freeform-styles', '@freeform-resources/css');
-        \Yii::setAlias('@freeform-formatting-templates', '@freeform/templates/_templates/formatting');
-
-        // TODO: refactor these into separate bundles
-        $this->initControllerMap();
-        $this->initServices();
-        $this->initTwigVariables();
-        $this->initFieldTypes();
-        $this->initEventListeners();
-        $this->initPaymentAssets();
-        $this->initContainerItems();
-        $this->initBundles();
-
-        $settings = $this->getSettings();
-        $pluginName = trim((string) ($settings->pluginName ?? ''));
-
-        $this->name = $this->isPro() && '' !== $pluginName
-            ? $pluginName
-            : 'Freeform';
-
-        $this->registerFreeformCpTemplateRoots();
-        $this->registerFreeformYiiApplicationModule();
     }
 
     private function deleteAllSubmissionElements(): void

@@ -16,19 +16,19 @@ class SuccessBehaviorOptionsGenerator implements OptionsGeneratorInterface
 
         $collection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_RELOAD,
-            \Craft::t('freeform', 'Reload form with banner')
+            Freeform::t('Reload form with banner')
         );
 
         $this->addSuccessTemplateOption($collection);
 
         $collection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL,
-            \Craft::t('freeform', 'Redirect to another URL')
+            Freeform::t('Redirect to another URL')
         );
 
         $collection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_ENTRY,
-            \Craft::t('freeform', 'Redirect to an entry')
+            Freeform::t('Redirect to an entry')
         );
 
         return $collection;
@@ -36,14 +36,14 @@ class SuccessBehaviorOptionsGenerator implements OptionsGeneratorInterface
 
     private function addSuccessTemplateOption(OptionCollection $optionCollection): void
     {
-        $successTemplates = Freeform::getInstance()->settings->getSuccessTemplates();
+        $successTemplates = app(\Solspace\Freeform\Services\SettingsService::class)->getSuccessTemplates();
         if (empty($successTemplates)) {
             return;
         }
 
         $optionCollection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_LOAD_SUCCESS_TEMPLATE,
-            \Craft::t('freeform', 'Replace with success message')
+            Freeform::t('Replace with success message')
         );
     }
 }

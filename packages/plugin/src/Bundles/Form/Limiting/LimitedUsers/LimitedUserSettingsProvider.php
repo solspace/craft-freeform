@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers;
 
-use Solspace\Freeform\Records\LimitedUsersRecord;
+use Illuminate\Support\Facades\DB;
 
 class LimitedUserSettingsProvider
 {
@@ -17,7 +17,7 @@ class LimitedUserSettingsProvider
                 return null;
             }
 
-            $record = LimitedUsersRecord::findOne(['id' => $id]);
+            $record = DB::table('freeform_limited_users')->find($id);
             if (!$record) {
                 $this->cache[$id] = null;
 

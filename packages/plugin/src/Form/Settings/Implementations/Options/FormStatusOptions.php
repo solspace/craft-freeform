@@ -6,18 +6,18 @@ use Solspace\Freeform\Attributes\Property\Implementations\Options\Option;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionsGeneratorInterface;
 use Solspace\Freeform\Attributes\Property\Property;
-use Solspace\Freeform\Services\StatusesService;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Helpers\ColorHelper;
 
 class FormStatusOptions implements OptionsGeneratorInterface
 {
-    public function __construct(private StatusesService $statusesService) {}
-
     public function fetchOptions(?Property $property): OptionCollection
     {
         $collection = new OptionCollection();
-        $statuses = $this->statusesService->getAllStatuses();
+        $statuses = DB::table('freeform_statuses')->orderBy('sortOrder')->get();
+        $colors = array_change_key_case(array_column(ColorHelper::getPalette(), 'value', 'label'));
         foreach ($statuses as $status) {
-            $collection->add(new Option((string) $status->id, $status->name, color: $status->getColorHex()));
+            $collection->add(new Option((string) $status->id, $status->name, color: $colors[$status->color] ?? null));
         }
 
         return $collection;

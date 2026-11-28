@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use craft\helpers\App;
+use Illuminate\Support\Env;
 
 class BooleanHelper
 {
@@ -23,7 +23,11 @@ class BooleanHelper
 
         // Handle env-style strings: 'true', 'false', '1', '0', 'yes', 'no', etc.
         if (\is_string($value)) {
-            return App::parseBooleanEnv($value) ?? false;
+            if (str_starts_with($value, '$')) {
+                $value = Env::get(substr($value, 1));
+            }
+
+            return filter_var($value, \FILTER_VALIDATE_BOOL);
         }
 
         // Fallback for anything unexpected

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Fields;
 
-use craft\helpers\StringHelper;
+use Illuminate\Support\Str;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\ExtraFieldInterface;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificatorInterface;
@@ -58,10 +58,10 @@ class ImplementationProvider
 
                 if (!empty($matches)) {
                     $match = $matches[1];
-                    $name = str_replace($match, StringHelper::toLowerCase($match, 'en'), $name);
+                    $name = str_replace($match, Str::lower($match), $name);
                 }
 
-                return StringHelper::toCamelCase($name);
+                return Str::camel($name);
             },
             $interfaces
         );

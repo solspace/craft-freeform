@@ -4,11 +4,11 @@ namespace Solspace\Freeform\Services;
 
 use craft\helpers\App;
 use craft\helpers\Html;
-use craft\helpers\Json;
+use CraftCms\Cms\Support\Facades\HtmlStack;
 use craft\web\View;
 use GuzzleHttp\Exception\GuzzleException;
 
-class ClientAssetsService extends BaseService
+class ClientAssetsService
 {
     private const BUILD_DIRECTORY = 'js/client';
     private const ENTRY_FILE = 'src/index.tsx';
@@ -66,10 +66,44 @@ class ClientAssetsService extends BaseService
         // Craft 6's bridge mounts screen fragments after document parsing.
         // Ready callbacks wait for those fragments before the module reads its config.
         $view->registerJs(
-            'import('.Json::encode($this->buildAssetUrl($resourceBaseUrl, $entry['file'])).');',
+            'import('.json_encode($this->buildAssetUrl($resourceBaseUrl, $entry['file'])).');',
             View::POS_READY,
             'ff-client-entry'
         );
+    }
+
+    public function registerNativeAssets(string $resourceBaseUrl, string $resourceSourcePath): void
+    {
+        $manifest = $this->getManifest($resourceSourcePath);
+        $entry = $this->getChunk($manifest, self::ENTRY_FILE);
+        $visited = $preloads = $stylesheets = [];
+        $this->collectChunkGraph($manifest, self::ENTRY_FILE, $visited, $preloads, $stylesheets);
+
+        foreach (array_keys($stylesheets) as $file) {
+            HtmlStack::cssFile($this->buildAssetUrl($resourceBaseUrl, $file));
+        }
+
+        foreach (array_keys($preloads) as $file) {
+            HtmlStack::linkTag([
+                'rel' => 'modulepreload',
+                'href' => $this->buildAssetUrl($resourceBaseUrl, $file),
+            ]);
+        }
+
+        $entryUrl = json_encode($this->buildAssetUrl($resourceBaseUrl, $entry['file']), JSON_THROW_ON_ERROR);
+        HtmlStack::js(<<<JS
+            import('@craftcms/cp').then(({ getCpUrl, t, showSuccess, showNotice, showError }) => {
+                document.body.classList.add("freeform-cp");
+                const craft = window.Craft ??= {};
+                craft.getCpUrl ??= getCpUrl;
+                craft.t ??= (category, message, parameters) => t(message, parameters, category);
+                craft.cp ??= {};
+                craft.cp.displaySuccess ??= showSuccess;
+                craft.cp.displayNotice ??= showNotice;
+                craft.cp.displayError ??= showError;
+                return import({$entryUrl});
+            });
+            JS);
     }
 
     /** Repair incomplete Craft snapshots, including chunks only used on navigation. */
@@ -147,7 +181,7 @@ class ClientAssetsService extends BaseService
         );
 
         $view->registerJs(
-            'import('.Json::encode($origin.'/'.self::ENTRY_FILE).');',
+            'import('.json_encode($origin.'/'.self::ENTRY_FILE).');',
             View::POS_READY,
             'ff-client-entry'
         );
@@ -207,7 +241,7 @@ class ClientAssetsService extends BaseService
         }
 
         $contents = file_get_contents($manifestPath);
-        $manifest = Json::decode($contents);
+        $manifest = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
         if (!\is_array($manifest)) {
             throw new \RuntimeException(\sprintf('Freeform client manifest at "%s" is invalid', $manifestPath));
         }

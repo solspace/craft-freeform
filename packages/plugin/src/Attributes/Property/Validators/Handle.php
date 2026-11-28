@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Attributes\Property\Validators;
 
 use Solspace\Freeform\Attributes\Property\PropertyValidatorInterface;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Services\SettingsService;
 
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::IS_REPEATABLE)]
 class Handle implements PropertyValidatorInterface
@@ -14,7 +15,7 @@ class Handle implements PropertyValidatorInterface
         private string $message = 'Value is not a valid handle.',
     ) {
         $pattern = '/^[a-zA-Z_0-9]+$/u';
-        if (Freeform::getInstance()->settings->isAllowDashesInFieldHandles()) {
+        if (app(SettingsService::class)->isAllowDashesInFieldHandles()) {
             $pattern = '/^[a-zA-Z\-_0-9]+$/u';
         }
 

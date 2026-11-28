@@ -32,7 +32,7 @@ use Solspace\Freeform\Records\IntegrationRecord;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Symfony\Component\Finder\Finder;
 
-class SettingsService extends BaseService
+class SettingsService
 {
     public const CACHE_KEY_PURGE = 'freeform-purge-cache-key';
     public const CACHE_TTL_SECONDS = 60 * 60; // 1 hour
@@ -533,7 +533,7 @@ class SettingsService extends BaseService
             return [];
         }
 
-        $locator = \Craft::$container->get(TemplateLocator::class);
+        $locator = app(TemplateLocator::class);
 
         return $locator->locate($path);
     }

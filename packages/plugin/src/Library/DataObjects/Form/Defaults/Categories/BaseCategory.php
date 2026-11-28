@@ -2,14 +2,13 @@
 
 namespace Solspace\Freeform\Library\DataObjects\Form\Defaults\Categories;
 
-use craft\helpers\StringHelper;
+use Illuminate\Support\Str;
 use Solspace\Freeform\Attributes\Defaults\EmptyValue;
 use Solspace\Freeform\Attributes\Defaults\Label;
 use Solspace\Freeform\Attributes\Defaults\OptionsGenerator;
 use Solspace\Freeform\Attributes\Defaults\SetDefaultValue;
 use Solspace\Freeform\Attributes\Defaults\SetPlaceholder;
 use Solspace\Freeform\Attributes\Defaults\Unit;
-use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionsGeneratorInterface;
 use Solspace\Freeform\Attributes\Property\ValueGenerator;
 use Solspace\Freeform\Attributes\Property\ValueGeneratorInterface;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\ConfigItems\BoolItem;
@@ -42,12 +41,7 @@ abstract class BaseCategory implements CategoryInterface, \IteratorAggregate, \J
                 if ($labelAttribute) {
                     $label = $labelAttribute->label;
                 } else {
-                    $label = StringHelper::titleize(
-                        implode(
-                            ' ',
-                            StringHelper::toWords($property->getName())
-                        )
-                    );
+                    $label = Str::headline($property->getName());
                 }
 
                 $defaultValue = '';
@@ -113,11 +107,7 @@ abstract class BaseCategory implements CategoryInterface, \IteratorAggregate, \J
                         if (\is_array($optionsGenerator->generator)) {
                             $configuration['optionsArray'] = $optionsGenerator->generator;
                         } else {
-                            $generator = app($optionsGenerator->generator);
-
-                            if ($generator instanceof OptionsGeneratorInterface) {
-                                $configuration['optionsGenerator'] = $generator;
-                            }
+                            $configuration['optionsGenerator'] = $optionsGenerator->generator;
                         }
                     }
                 }

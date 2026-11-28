@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{ currentSite.language }}">
+<head>
+    <meta charset="utf-8">
+    <title>{{ form.name }}</title>
+</head>
+<body>
+    <h1>{{ form.name }}</h1>
+    {% if submitted %}
+        <p role="status">{{ form.settings.behavior.successMessage ?? 'Thank you for your submission.' }}</p>
+    {% endif %}
+    <form method="post">
+        {{ csrfInput() }}
+        {% for field in form.layout.fields %}
+            {% set settings = field.properties %}
+            <div>
+                <label for="field-{{ field.id }}">{{ settings.label }}</label>
+                <input type="text" id="field-{{ field.id }}" name="{{ settings.handle }}"
+                    placeholder="{{ settings.placeholder ?? '' }}"
+                    {% if settings.required ?? false %}required{% endif %}>
+                {% for error in errors[settings.handle] ?? [] %}
+                    <p role="alert">{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endfor %}
+        <button type="submit">{{ (form.layout.pages[0].buttons ?? {}).submitLabel ?? 'Submit' }}</button>
+    </form>
+</body>
+</html>

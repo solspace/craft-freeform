@@ -17,18 +17,17 @@ export const FormBody = styled.div`
 `;
 
 export const FormIdentity = styled.div<{
-  $hasBadge: boolean;
   $hasMenu: boolean;
   $hasMonitor: boolean;
 }>`
   flex: 1;
   min-width: 0;
-  --card-title-end-space: ${({ $hasBadge, $hasMenu }) => ($hasMenu ? 28 : 0) + ($hasBadge ? 35 : 0) + ($hasBadge && $hasMenu ? 8 : 0) + ($hasBadge || $hasMenu ? 12 : 0)}px;
+  --card-title-end-space: ${({ $hasMenu }) => ($hasMenu ? 83 : 47)}px;
   --card-header-end-space: ${({ $hasMonitor }) => ($hasMonitor ? "0px" : "var(--card-title-end-space)")};
   h2 { padding-inline-end: var(--card-header-end-space); }
   [data-card-description] { max-width: calc(100% - var(--card-header-end-space)); }
   @media (pointer: coarse) {
-    --card-title-end-space: ${({ $hasBadge, $hasMenu }) => ($hasMenu ? 44 : 0) + ($hasBadge ? 35 : 0) + ($hasBadge && $hasMenu ? 8 : 0) + ($hasBadge || $hasMenu ? 12 : 0)}px;
+    --card-title-end-space: ${({ $hasMenu }) => ($hasMenu ? 99 : 47)}px;
   }
 
 `;
@@ -118,7 +117,7 @@ export const Controls = styled.div`
   }
 `;
 
-export const ControlButton = styled.button`
+export const ControlButton = styled.button<{ $destructive?: boolean }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -131,6 +130,14 @@ export const ControlButton = styled.button`
   background: light-dark(#ffffffed, ${colors.overlay});
   &:hover, &:focus-visible { color: var(--link-color); background: light-dark(#e9f2fc, var(--ui-control-hover-bg-color)); }
 
+  ${({ $destructive }) =>
+    $destructive &&
+    `
+    &:enabled:is(:hover, :focus-visible) {
+      color: var(--fg-error, light-dark(#b91c1c, #f47780));
+      background: color-mix(in srgb, currentColor 13%, var(--pane-bg, #fff));
+    }
+  `}
 
   > svg {
     display: block;

@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% set fullPageForm = false %}
 {% set segment3 = craft.app.request.getSegment(3) %}
@@ -76,20 +77,20 @@
                 {% set configurationSections = [] %}
                 {% for heading, items in configurations %}
                     {% set configurationSections = configurationSections|merge([
-                        {key: 'configurations', title: heading, items: items}
+                        {key: 'configurations', icon: 'sliders', title: heading, items: items}
                     ]) %}
                 {% endfor %}
                 {% set columns = [
                     [
-                        {key: 'server', title: 'Server Checks'|t('freeform'), items: server},
-                        {key: 'site', title: 'Site Settings'|t('freeform'), items: site}
+                        {key: 'server', icon: 'server', title: 'Server Checks'|t('freeform'), items: server},
+                        {key: 'site', icon: 'earth-americas', title: 'Site Settings'|t('freeform'), items: site}
                     ],
                     configurationSections,
                     [
-                        {key: 'stats', title: 'Statistics'|t('freeform'), items: stats},
-                        {key: 'integrations', title: 'Integrations'|t('freeform'), items: integrations},
-                        {key: 'formType', title: 'Form Types'|t('freeform'), items: formType},
-                        {key: 'modules', title: 'Modules'|t('freeform'), items: modules}
+                        {key: 'stats', icon: 'chart-column', title: 'Statistics'|t('freeform'), items: stats},
+                        {key: 'integrations', icon: 'plug', title: 'Integrations'|t('freeform'), items: integrations},
+                        {key: 'formType', icon: 'table-list', title: 'Form Types'|t('freeform'), items: formType},
+                        {key: 'modules', icon: 'puzzle-piece', title: 'Modules'|t('freeform'), items: modules}
                     ]
                 ] %}
                 {% for column in columns %}
@@ -97,7 +98,7 @@
                         {% for section in column %}
                             {% if section.items|length %}
                                 <section class="ff-diag-section">
-                                    <h2>{{ section.title }}</h2>
+                                    <h2>{{ heading.label(section.title, section.icon) }}</h2>
                                     {{ _self.renderItems(section.items, section.key) }}
                                 </section>
                             {% endif %}
@@ -110,7 +111,7 @@
             <p class="light ff-diag-health-intro">{{ 'Run checks to find problems with your database, submissions, uploads, notifications, integrations, and queue. Checks run only when requested and do not change your data.'|t('freeform') }}</p>
             {% set readinessScans = [
                 {
-                    id: 'freeform-upload-scan', action: 'scan-uploaded-files',
+                    id: 'freeform-upload-scan', icon: 'file-arrow-up', action: 'scan-uploaded-files',
                     title: 'Uploaded File Integrity'|t('freeform'),
                     summary: 'Check saved uploads for missing assets and files.'|t('freeform'),
                     description: 'Check saved uploads, including table field uploads, for missing assets and stored files. Encrypted values are decrypted in memory when possible. Values that cannot be decrypted are informational; unavailable storage is reported as unchecked. No files or submissions are changed.'|t('freeform'),
@@ -119,7 +120,7 @@
                     successSingular: 'No missing files found. Checked {scanned} uploaded file reference.'|t('freeform')
                 },
                 {
-                    id: 'freeform-notification-scan', action: 'scan-notifications',
+                    id: 'freeform-notification-scan', icon: 'envelope', action: 'scan-notifications',
                     title: 'Notification Readiness'|t('freeform'),
                     summary: 'Check enabled notifications for configuration issues.'|t('freeform'),
                     description: 'Check enabled notifications on active forms for missing templates, recipient fields, rules, and invalid email settings. This checks saved configuration only; it does not render Twig or test email delivery.'|t('freeform'),
@@ -128,7 +129,7 @@
                     successSingular: 'No notification configuration issues found. Checked {scanned} enabled notification.'|t('freeform')
                 },
                 {
-                    id: 'freeform-integration-scan', action: 'scan-integrations',
+                    id: 'freeform-integration-scan', icon: 'plug', action: 'scan-integrations',
                     title: 'Integration Readiness'|t('freeform'),
                     summary: 'Check enabled integrations for missing settings and broken mappings.'|t('freeform'),
                     description: 'Check saved settings for enabled integrations and their active form connections. Checks required settings, available credentials, OAuth tokens, and field references. Does not contact external services, validate credentials remotely, or render Twig.'|t('freeform'),
@@ -137,7 +138,7 @@
                     successSingular: 'No integration configuration issues found. Checked {scanned} integration configuration.'|t('freeform')
                 },
                 {
-                    id: 'freeform-queue-scan', action: 'scan-queue',
+                    id: 'freeform-queue-scan', icon: 'list-check', action: 'scan-queue',
                     title: 'Queue Health'|t('freeform'),
                     summary: 'Find failed, overdue, and possibly stalled queue jobs.'|t('freeform'),
                     description: 'Check all jobs in the configured Craft queue, including jobs from other plugins. Flags failed jobs, jobs past their allowed run time, and jobs ready to run for at least an hour. Scheduled delays are respected. Does not run, retry, or delete jobs. Custom queue drivers may require developer review.'|t('freeform'),
@@ -148,19 +149,19 @@
             ] %}
             {% set healthChecks = [
                 {
-                    id: 'freeform-database-scan', title: 'Database Integrity'|t('freeform'),
+                    id: 'freeform-database-scan', icon: 'database', title: 'Database Integrity'|t('freeform'),
                     summary: 'Check foreign keys, tables, columns, and indexes.'|t('freeform'),
                     description: 'Check expected database relationships and structure without changing data. Use the other checks to inspect submissions and related records.'|t('freeform'),
                     databaseGuide: true
                 },
                 {
-                    id: 'freeform-orphan-scan', title: 'Orphaned Submissions'|t('freeform'),
+                    id: 'freeform-orphan-scan', icon: 'file-circle-question', title: 'Orphaned Submissions'|t('freeform'),
                     summary: 'Find submissions whose Craft element or form no longer exists.'|t('freeform'),
                     description: 'This read-only scan runs only when requested and may take time on large sites.'|t('freeform'),
                     databaseGuide: true
                 },
                 {
-                    id: 'freeform-related-scan', title: 'Related Data Integrity'|t('freeform'),
+                    id: 'freeform-related-scan', icon: 'link', title: 'Related Data Integrity'|t('freeform'),
                     summary: 'Find missing parent records and duplicate data.'|t('freeform'),
                     description: 'Orphan checks run in batches; duplicate checks may take longer on large tables. No data is changed.'|t('freeform'),
                     databaseGuide: true
@@ -170,7 +171,7 @@
                 <section class="ff-diag-health-check" id="{{ scan.id }}" aria-labelledby="{{ scan.id }}-heading">
                     <div class="ff-diag-health-header">
                         <div class="ff-diag-health-title">
-                            <h2 id="{{ scan.id }}-heading"><button type="button" class="ff-diag-health-toggle" aria-expanded="false" aria-controls="{{ scan.id }}-body">{{ scan.title }}</button></h2>
+                            <h2 id="{{ scan.id }}-heading"><button type="button" class="ff-diag-health-toggle" aria-expanded="false" aria-controls="{{ scan.id }}-body">{{ heading.label(scan.title, scan.icon) }}</button></h2>
                             <p>{{ scan.summary }}</p>
                         </div>
                         <span class="ff-diag-health-status" id="{{ scan.id }}-badge" role="status" aria-live="polite">{{ 'Not checked'|t('freeform') }}</span>

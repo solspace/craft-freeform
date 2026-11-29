@@ -43,10 +43,12 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SearchHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\SpamReasonRecord;
 use Solspace\Freeform\Services\NotesService;
+use Twig\Error\Error as TwigError;
 use yii\base\Event;
 
 class Submission extends Element
@@ -176,16 +178,16 @@ class Submission extends Element
             $data[$field->getHandle()] = $field->getValue();
         }
 
-        return \Craft::$app->view->renderString(
-            $generalSettings->submissionTitle,
-            array_merge(
-                $data,
-                [
-                    'dateCreated' => $submission->dateCreated,
-                    'form' => $form,
-                ]
-            )
-        );
+        try {
+            return FormTemplateTwig::render($generalSettings->submissionTitle, array_merge($data, [
+                'dateCreated' => $submission->dateCreated,
+                'form' => $form,
+            ]));
+        } catch (TwigError $exception) {
+            \Craft::warning('Unable to render the Freeform submission title: '.$exception->getRawMessage(), __METHOD__);
+
+            return $form->getName();
+        }
     }
 
     public static function find(): SubmissionQuery
@@ -586,6 +588,17 @@ class Submission extends Element
         }
 
         if ($isNew) {
+            // Match the shared lock used by the submission FK, but recheck availability
+            // in case the form was moved to merge trash after this request loaded it.
+            $db = \Craft::$app->getDb();
+            $lock = $db->getIsPgsql() ? 'FOR SHARE' : 'LOCK IN SHARE MODE';
+            $formId = $db->createCommand(
+                'SELECT [[id]] FROM '.FormRecord::TABLE.' WHERE [[id]] = :id AND [[dateTrashed]] IS NULL '.$lock,
+                [':id' => $this->formId],
+            )->queryScalar();
+            if (false === $formId) {
+                throw new FreeformException(Freeform::t('This form is no longer available.'));
+            }
             $contentData['id'] = $this->id;
             $insertData['id'] = $this->id;
             $insertData['sourceUrl'] = $this->sourceUrl;
@@ -872,61 +885,6 @@ class Submission extends Element
         return parent::searchKeywords($attribute);
     }
 
-    // Craft 4
-    protected function tableAttributeHtml(string $attribute): string
-    {
-        if ('status' === $attribute) {
-            return $this->statusAttributeHtml(Html::encode($this->getStatusModel()->name));
-        }
-
-        if ('userId' === $attribute) {
-            $user = $this->getAuthor();
-
-            return $user ? \Craft::$app->view->renderTemplate('_elements/element', ['element' => $user]) : '';
-        }
-
-        if ('spamReasons' === $attribute) {
-            $spamReasons = $this->getSpamReasons();
-            if (empty($spamReasons)) {
-                return '';
-            }
-
-            $reasons = [];
-            foreach ($spamReasons as $reason) {
-                $reasons[] = $reason->getType();
-            }
-
-            $translatedReasons = [];
-            $reasons = array_unique($reasons);
-            $reasons = array_filter($reasons);
-            foreach ($reasons as $reason) {
-                $translatedReasons[] = Freeform::t($reason);
-            }
-
-            return StringHelper::implodeRecursively(', ', $translatedReasons);
-        }
-
-        $value = $this->{$attribute};
-
-        if (\is_array($value)) {
-            return Html::decode(StringHelper::implodeRecursively(', ', $value));
-        }
-
-        if ($value instanceof FieldInterface) {
-            $event = new RenderTableValueEvent($value, $this);
-            $this->trigger(self::EVENT_RENDER_TABLE_VALUE, $event);
-
-            if (null !== $event->getOutput()) {
-                return $event->getOutput();
-            }
-
-            return Html::encode($value);
-        }
-
-        return parent::tableAttributeHtml($attribute);
-    }
-
-    // Craft 5
     protected function attributeHtml(string $attribute): string
     {
         if ('status' === $attribute) {

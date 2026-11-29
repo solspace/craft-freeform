@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
 {% import 'freeform/_components/settings-cards' as cards %}
@@ -48,7 +49,7 @@
 
     <div class="ff-template-manager">
 
-    <h2 class="first">{{ "Formatting Templates"|t('freeform') }}</h2>
+    <h2 class="first">{{ heading.label("Formatting Templates"|t('freeform'), 'file-code') }}</h2>
 
     {% set suggestionsData = [] %}
     {% for directory in craft.freeform.getAllSiteTemplatesDirectories() %}
@@ -163,7 +164,7 @@
 
     <hr />
 
-    <h2>{{ "Success Templates"|t('freeform') }}</h2>
+    <h2>{{ heading.label("Success Templates"|t('freeform'), 'circle-check') }}</h2>
 
     {% set suggestionsData = [] %}
     {% for directory in craft.freeform.getAllSiteTemplatesDirectories() %}
@@ -221,7 +222,7 @@
 
     <hr />
 
-    <h2>{{ "Email Notification Templates"|t('freeform') }}</h2>
+    <h2>{{ heading.label("Email Notification Templates"|t('freeform'), 'envelope') }}</h2>
 
     {% set templateMethods = {
         form: {label: 'Form-specific only', description: 'Create email templates for individual forms.', path: 'M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6M9 16h4'},
@@ -404,7 +405,7 @@
 
         <div class="pane">
 
-            <h2>{{ "Template Conversion Utility"|t('freeform') }}</h2>
+            <h2>{{ heading.label("Template Conversion Utility"|t('freeform'), 'arrows-rotate') }}</h2>
 
             <div class="field" id="notifications-migrator">
                 <div class="heading">

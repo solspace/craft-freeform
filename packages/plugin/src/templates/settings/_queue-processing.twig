@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
 
@@ -18,7 +19,7 @@
 
     {{ parent() }}
 
-    <h2 class="first">{{ "Queue Processing"|t('freeform') }}</h2>
+    <h2 class="first">{{ heading.label("Queue Processing"|t('freeform'), 'list-check') }}</h2>
     <p>{{ "The following settings enable Freeform to use Craft's queue to process submissions in the background. This improves performance for users when submitting forms. Enable the free Queue Pinging service to ensure tasks continue running automatically."|t('freeform') }}</p>
 
     {{ forms.booleanMenuField({
@@ -112,7 +113,7 @@
     {% set disabled = not craft.app.config.general.allowAdminChanges ? 'disabled' : '' %}
 
     {% if settings.managedPingerEnabled %}
-        <h3>{{ "Manage Queue Pinging Service"|t('freeform') }}</h3>
+        <h3>{{ heading.label("Manage Queue Pinging Service"|t('freeform'), 'clock-rotate-left') }}</h3>
         <div class="buttons">
             <button type="button" class="btn {{ disabled }}" id="disable-pinger-btn" {{ disabled }}>
                 {{ "Temporarily Disable Service"|t('freeform') }}

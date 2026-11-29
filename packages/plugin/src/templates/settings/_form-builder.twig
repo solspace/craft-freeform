@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/measurement" as measurement %}
@@ -114,10 +115,11 @@
         </div>
     </div>
 
+    {% set categoryIcons = {settings: 'gear', notifications: 'envelope', props: 'table-list'} %}
     {% for catName, category in settings.defaults|filter(def => def.enabled) %}
         <hr>
 
-        <h2>{{ category.label|t('freeform') }}</h2>
+        <h2>{{ heading.label(category.label|t('freeform'), categoryIcons[catName] ?? 'sliders') }}</h2>
         <ul class="categories {{ category.delimited ? 'delimited' }}">
             {% for subName, subCategory in category %}
                 <li>

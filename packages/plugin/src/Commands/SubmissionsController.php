@@ -270,7 +270,7 @@ class SubmissionsController extends Controller
     }
 
     /**
-     * Removes old submissions based on the specified age parameter.
+     * Resaves existing submissions or previews which submissions would be resaved.
      */
     public function actionResave(): int
     {
@@ -360,17 +360,17 @@ class SubmissionsController extends Controller
 
             $baseQuery->andWhere(['>', 'elements.id', $lastId]);
 
-            if ($this->queue) {
-                if ($this->dryRun) {
-                    $processed += $chunkCount;
+            if ($this->dryRun) {
+                $processed += $chunkCount;
 
-                    if ($this->verbose) {
-                        $this->stdout("Queued {$chunkCount} (Queued {$processed}/{$total})\n");
-                    }
-
-                    continue;
+                if ($this->verbose) {
+                    $this->stdout("Matched {$chunkCount} (Matched {$processed}/{$total})\n");
                 }
 
+                continue;
+            }
+
+            if ($this->queue) {
                 // Enqueue ONE job per chunk, with tight criteria
                 $jobCriteria = $criteria;
                 $jobCriteria['id'] = $ids;
@@ -416,7 +416,9 @@ class SubmissionsController extends Controller
             }
         }
 
-        if ($this->queue) {
+        if ($this->dryRun) {
+            $this->stdout("Would resave {$processed} {$elementsText}.\n", Console::FG_YELLOW);
+        } elseif ($this->queue) {
             $this->stdout("Done queueing {$processed} {$elementsText}.\n", Console::FG_YELLOW);
         } else {
             $this->stdout("Done resaving {$processed} {$elementsText}.\n", Console::FG_YELLOW);

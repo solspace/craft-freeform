@@ -12,6 +12,58 @@
 ### Fixed
 - Fixed placement, sizing, and rendering of nested layouts, content, and Form areas across the builder, front end, and submission views.
 
+## 5.19.0 - 2026-11-29
+
+### Added
+- Added **Model Context Protocol (MCP) support** through Craft's authenticated MCP server.
+  - **Form building:** Discover forms and sites, build and edit multipage forms, manage per-site translations, edit layouts and conditional rules, and populate choices from Craft elements or Freeform's predefined lists.
+  - **Launch and delivery:** Audit forms before launch, create test copies with delivery disabled, configure success behavior, preview emails, save disabled notification drafts, and inspect integration field mappings and recent delivery activity.
+  - **Impact previews and approval:** Review the impact of removing fields or choices, switching choice sources, or changing supported field types. These changes require approval in the Craft control panel by default.
+  - **Submission reporting:** Retrieve permission-scoped submission counts, summaries, and metadata. Access to individual submission answers is off by default and can be enabled by an admin.
+
+### Changed
+- **New system requirements:** Freeform 5.19 requires **Craft CMS 5.12.x** and **PHP 8.2 or later**. Support for Craft 4, earlier Craft 5 versions, and PHP versions below 8.2 has ended for this release series.
+
+## 5.18.8 - 2026-11-26
+
+### Fixed
+- Fixed notification rendering when a form has an unanswered multi-select field.
+
+### Security
+- Fixed missing authorization checks in Freeform's Control Panel API. Requests now require Control Panel and Freeform access, with additional checks for form-specific data and changes to global field groups. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+
+## 5.18.7 - 2026-11-25
+
+### Added
+- Added **Merge Forms** under **Import / Export** for Pro. Map compatible fields, add optional fields to another form, or use text rules to split and combine values when moving submissions. Review a preview before applying the merge. Large moves run in the background and can resume from the last completed batch. Empty originals moved to trash can be restored or permanently deleted from **Recently merged forms**.
+- Added **Trash** to the Forms dashboard. Deleted forms and their submissions can be restored or permanently deleted.
+- Added search to the Settings, Import / Export overviews and to the notification template lists.
+
+### Security
+- Restricted notification previews and test emails to users authorized to edit notifications for the relevant form and site. Form-specific notification templates now use sandboxed Twig for previews, test emails, and normal delivery. Custom templates that use Craft globals or unrestricted Twig features may need updates. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+- Fixed SQL injection in generated element option sorting. Freeform validates sort fields and directions for generated, saved, and translated configurations. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+- Fixed arbitrary PHP object construction in generated field options. Freeform accepts only registered option providers and their declared configuration properties. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+
+## 5.18.6 - 2026-11-23
+
+### Fixed
+- Approving spam now refreshes the Spam and Submissions caches without flushing the entire Craft application cache.
+- Newly detected spam now appears on the next load of the Spam folder, including when filtering by reason.
+- Fixed a visible seam between slices in Forms dashboard donut charts at certain sizes and zoom levels.
+
+## 5.18.5 - 2026-11-23
+
+### Added
+- Added a `--form` filter by handle or ID for submission and spam purge console commands. The interactive `--all` option purges submissions, spam, or unfinalized uploads of any age.
+- Added an option in General Settings and Limited Users profiles to start Quick Setup with a blank form.
+
+### Fixed
+- Form managers can now create and edit form-specific notification templates on sites they can edit without access to global Email Templates.
+- Fixed notification template links being rewritten by the editor. Twig errors now identify the affected template field.
+- Fixed Quick Setup and Guided Setup offering starting points with field types disabled for a Limited Users profile. [#2710](https://github.com/solspace/craft-freeform/discussions/2710#discussioncomment-19761081)
+- Fixed server errors during submission, Quick Save, or file uploads when the form hash is missing or invalid. [#2713](https://github.com/solspace/craft-freeform/issues/2713)
+- Fixed manually rendered CAPTCHAs appearing twice. [#2714](https://github.com/solspace/craft-freeform/issues/2714)
+
 ## 5.18.4 - 2026-11-16
 
 ### Added
@@ -208,7 +260,7 @@
 
 ### Added
 - Added live search to the Forms dashboard across form names, handles, and descriptions in Cards and List views, including archived forms.
-- Added an optional **Form Icon** setting on Craft 5, with matching icons for all 12 form starting points. Icons appear in form cards and the Forms list in each form’s color.
+- Added an optional **Form Icon** setting on Craft 5, with matching icons for all 12 form starting points. Icons appear in form cards and the Forms list in each form's color.
 - Added search, filtering, sorting, pagination, and refresh controls to the **Recent Submissions widget**, with settings to toggle search/filter controls and pagination.
 - Added inline success confirmation and a **Submit another** action to the **Quick Form widget**.
 - Added **Customize Appearance** and **Show Pen Cursor** settings for Signature fields, with transparent background and border options. New fields use template defaults, while existing fields retain their configured appearance.

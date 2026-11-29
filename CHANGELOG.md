@@ -1,18 +1,18 @@
 # Solspace Freeform Changelog
 
-## 5.19.0
+## 5.19.0 - 2026-11-29
 
 ### Added
-- Added **Model Context Protocol (MCP) support** through Craft’s authenticated MCP server.
-  - **Form building.** Discover forms and sites, build and edit multipage forms, manage per-site translations, edit layouts and conditional rules, and populate choices from Craft elements or Freeform’s predefined lists.
-  - **Launch and delivery.** Audit forms before launch, create test copies with delivery disabled, configure success behavior, preview emails, save disabled notification drafts, and inspect integration field mappings and recent delivery activity.
-  - **Impact previews and approval.** Review the impact of removing fields or choices, switching choice sources, or changing supported field types. These changes require approval in the Craft control panel by default.
-  - **Submission reporting.** Retrieve permission-scoped submission counts, summaries, and metadata. Access to individual submission answers is off by default and can be enabled by an admin.
+- Added **Model Context Protocol (MCP) support** through Craft's authenticated MCP server.
+  - **Form building:** Discover forms and sites, build and edit multipage forms, manage per-site translations, edit layouts and conditional rules, and populate choices from Craft elements or Freeform's predefined lists.
+  - **Launch and delivery:** Audit forms before launch, create test copies with delivery disabled, configure success behavior, preview emails, save disabled notification drafts, and inspect integration field mappings and recent delivery activity.
+  - **Impact previews and approval:** Review the impact of removing fields or choices, switching choice sources, or changing supported field types. These changes require approval in the Craft control panel by default.
+  - **Submission reporting:** Retrieve permission-scoped submission counts, summaries, and metadata. Access to individual submission answers is off by default and can be enabled by an admin.
 
 ### Changed
-- **New system requirements.** Freeform 5.19 requires **Craft CMS 5.12.x** and **PHP 8.2 or later**. Support for Craft 4, earlier Craft 5 versions, and PHP versions below 8.2 has ended for this release series.
+- **New system requirements:** Freeform 5.19 requires **Craft CMS 5.12.x** and **PHP 8.2 or later**. Support for Craft 4, earlier Craft 5 versions, and PHP versions below 8.2 has ended for this release series.
 
-## 5.18.8 - Unreleased
+## 5.18.8 - 2026-11-26
 
 ### Fixed
 - Fixed notification rendering when a form has an unanswered multi-select field.
@@ -248,7 +248,7 @@
 
 ### Added
 - Added live search to the Forms dashboard across form names, handles, and descriptions in Cards and List views, including archived forms.
-- Added an optional **Form Icon** setting on Craft 5, with matching icons for all 12 form starting points. Icons appear in form cards and the Forms list in each form’s color.
+- Added an optional **Form Icon** setting on Craft 5, with matching icons for all 12 form starting points. Icons appear in form cards and the Forms list in each form's color.
 - Added search, filtering, sorting, pagination, and refresh controls to the **Recent Submissions widget**, with settings to toggle search/filter controls and pagination.
 - Added inline success confirmation and a **Submit another** action to the **Quick Form widget**.
 - Added **Customize Appearance** and **Show Pen Cursor** settings for Signature fields, with transparent background and border options. New fields use template defaults, while existing fields retain their configured appearance.

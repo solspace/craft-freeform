@@ -20,6 +20,8 @@ export function initDemoInstaller(root) {
   const prefix = root.querySelector("#prefix");
   if (!form || !prefix) return;
 
+  // Craft's hidden action input shadows the form.action property.
+  const postUrl = form.getAttribute("action") || window.location.href;
   const submit = form.querySelector('[type="submit"]');
   const prefixError = root.querySelector("[data-prefix-error]");
   if (prefixError) {
@@ -90,7 +92,7 @@ export function initDemoInstaller(root) {
       data.set("action", "freeform/codepack/check-destination");
       data.set("prefix", value);
       try {
-        const response = await fetch(form.action, {
+        const response = await fetch(postUrl, {
           method: "POST",
           body: data,
           credentials: "same-origin",
@@ -154,7 +156,7 @@ export function initDemoInstaller(root) {
     progress.focus();
 
     try {
-      const response = await fetch(form.action, {
+      const response = await fetch(postUrl, {
         method: "POST",
         body: data,
         credentials: "same-origin",

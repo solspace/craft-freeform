@@ -14,6 +14,9 @@
 - Moved **Honeypot** and **Javascript Test** to **Spam Blocking** in the integration settings and form builder, preserving their existing settings.
 - Renamed **General** to **Tracking & Monitoring** for Form Monitor, Google Tag Manager, and URL Parameter Tracking. Moved **Post Forwarding** to **Webhooks**.
 
+### Fixed
+- Fixed folder checks and installation in **Settings → Demo Templates**. [#2719](https://github.com/solspace/craft-freeform/issues/2719)
+
 ## 5.19.0 - 2026-11-29
 
 ### Added

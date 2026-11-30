@@ -1,5 +1,19 @@
 # Solspace Freeform Changelog
 
+## 5.19.1 - Unreleased
+
+### Added
+- Added **Captcha.eu**, **Question**, and **Snaptcha** CAPTCHA integrations. Each can be enabled per form.
+  - **Question** randomly displays one configured prompt and supports multiple accepted answers per prompt. **Sample questions** adds five editable examples. Sample prompts and default errors are available in English, German, French, Italian, and Dutch.
+  - **Snaptcha** requires the Snaptcha Craft plugin.
+  - **Captcha.eu** and **Question** support headless forms.
+- Added **Akismet**, **CleanTalk**, and **OOPSpam** integrations to screen final form submissions for spam. Each can be enabled per form.
+- Added support for sending multiple named CAPTCHA responses in a GraphQL submission.
+
+### Changed
+- Moved **Honeypot** and **Javascript Test** to **Spam Blocking** in the integration settings and form builder, preserving their existing settings.
+- Renamed **General** to **Tracking & Monitoring** for Form Monitor, Google Tag Manager, and URL Parameter Tracking. Moved **Post Forwarding** to **Webhooks**.
+
 ## 5.19.0 - 2026-11-29
 
 ### Added

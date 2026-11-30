@@ -290,18 +290,7 @@ class hCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
     private function getCaptchaResponse(Form $form): ?string
     {
         if ($form->isGraphQLPosted()) {
-            $arguments = $form->getGraphQLArguments();
-
-            if (!isset($arguments['captcha'])) {
-                return null;
-            }
-
-            $property = $arguments['captcha'];
-            if (!\is_array($property) || !\is_string($property['value'] ?? null) || empty($property['value']) || 'h-captcha-response' !== ($property['name'] ?? null)) {
-                return null;
-            }
-
-            return $property['value'];
+            return CaptchasBundle::getGraphQLResponse($form, $this->getCaptchaHandle());
         }
 
         if ($form->isHeadlessPosted()) {

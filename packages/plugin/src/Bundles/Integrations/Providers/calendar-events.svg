@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 82" width="82" height="82">
+  <defs>
+    <linearGradient id="freeform-calendar-events-tile" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#ffad56"/>
+      <stop offset="1" stop-color="#e96922"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#freeform-calendar-events-tile)" d="m41 0c-33.498 0-41 .316-41 41s7.502 41 41 41 41-.316 41-41-7.502-41-41-41z"/>
+  <g fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="18" y="22" width="46" height="43" rx="9"/>
+    <path d="M30 17v10m22-10v10M19 35h44"/>
+    <path d="m33.5 49.5 5 5 10-10"/>
+  </g>
+</svg>

@@ -10,6 +10,26 @@ class CaptchaArguments extends Arguments
     public static function getArguments(): array
     {
         return [
+            'provider' => [
+                'name' => 'provider',
+                'type' => Type::string(),
+                'description' => 'The CAPTCHA provider.',
+            ],
+            'siteKey' => [
+                'name' => 'siteKey',
+                'type' => Type::string(),
+                'description' => 'The public key used by the CAPTCHA provider.',
+            ],
+            'question' => [
+                'name' => 'question',
+                'type' => Type::string(),
+                'description' => 'The prompt shown by the Question CAPTCHA.',
+            ],
+            'challenge' => [
+                'name' => 'challenge',
+                'type' => Type::string(),
+                'description' => 'The signed token for the displayed Question CAPTCHA prompt.',
+            ],
             'verificationMode' => [
                 'name' => 'verificationMode',
                 'type' => Type::string(),
@@ -83,7 +103,7 @@ class CaptchaArguments extends Arguments
             'apiEndpoint' => [
                 'name' => 'apiEndpoint',
                 'type' => Type::string(),
-                'description' => 'Friendly Captcha API endpoint region (e.g. global)',
+                'description' => 'Provider API endpoint or region (e.g. global for Friendly Captcha)',
             ],
 
             /*

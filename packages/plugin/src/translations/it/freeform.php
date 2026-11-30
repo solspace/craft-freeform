@@ -4435,7 +4435,31 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Usato da tutti i moduli con questa integrazione. Aggiungi voci specifiche nel generatore di moduli.',
     'Blocked Emails' => 'E-mail bloccate',
 
+    'Please check your answer to the spam protection question and try again.' => 'Controlla la risposta alla domanda antispam e riprova.',
+
+    // CAPTCHA and spam protection integrations.
+    'CAPTCHAs' => 'CAPTCHA',
+    'Question' => 'Domanda',
+    'Security Questions' => 'Domande di sicurezza',
+    'Freeform shows one question at random. Separate accepted answers with commas.' => 'Freeform mostra una domanda a caso. Separa le risposte accettate con virgole.',
+    'Accepted answers' => 'Risposte accettate',
+    'Add a security question and at least one accepted answer.' => 'Aggiungi una domanda di sicurezza e almeno una risposta accettata.',
+    'REST Key' => 'Chiave REST',
+    'Endpoint' => 'Endpoint',
+    'Use the default unless Captcha.eu provides a different HTTPS endpoint.' => 'Usa il valore predefinito, a meno che Captcha.eu non fornisca un altro endpoint HTTPS.',
+    'Please complete the spam protection check and try again.' => 'Completa il controllo antispam e riprova.',
+    'Spam Score Threshold' => 'Soglia del punteggio di spam',
+    'Flag submissions with this score or higher.' => 'Contrassegna come spam gli invii con un punteggio pari o superiore a questa soglia.',
+    'Your submission has been blocked' => 'Il tuo invio è stato bloccato',
+
     // Optional starter lists.
+    'Tracking & Monitoring' => 'Tracciamento e monitoraggio',
+    'Sample questions' => 'Domande di esempio',
+    'How many days are in a week?' => 'Quanti giorni ci sono in una settimana?',
+    'How many months are in a year?' => 'Quanti mesi ci sono in un anno?',
+    'How many sides does a triangle have?' => 'Quanti lati ha un triangolo?',
+    'What is 2 plus 3?' => 'Quanto fa 2 più 3?',
+    'How many minutes are in an hour?' => 'Quanti minuti ci sono in un’ora?',
     'Add Starter List' => 'Aggiungi una lista iniziale',
     'Starter List Added' => 'Lista iniziale aggiunta',
     'Adds missing entries without replacing your list.' => 'Aggiunge le voci mancanti senza sostituire la lista.',

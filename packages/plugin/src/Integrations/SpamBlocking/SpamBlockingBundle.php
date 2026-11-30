@@ -35,6 +35,8 @@ class SpamBlockingBundle extends FeatureBundle
             [$this, 'validate'],
         );
 
+        Event::on(Form::class, Form::EVENT_AFTER_VALIDATE, [$this, 'validateRemoteFilters'], append: false);
+
         Event::on(
             Form::class,
             Form::EVENT_AFTER_SUBMIT,
@@ -69,12 +71,44 @@ class SpamBlockingBundle extends FeatureBundle
             ->getForForm(
                 $form,
                 SpamBlockingIntegrationInterface::class,
-                filter: static fn ($integration) => !$integration instanceof AsyncSpamBlockingIntegrationInterface
+                filter: static fn ($integration) => !$integration instanceof AsyncSpamBlockingIntegrationInterface && !$integration instanceof RemoteSpamFilter
             )
         ;
 
         foreach ($integrations as $integration) {
             $integration->validate($form, $isDisplayErrors);
+        }
+    }
+
+    public function validateRemoteFilters(ValidationEvent $event): void
+    {
+        $form = $event->getForm();
+        if (!$event->isValid || !$form->isValid() || (!$form->isLastPage() && !$form->isGraphQLPosted()) || $form->isMarkedAsSpam()) {
+            return;
+        }
+
+        if ($form->isHeadlessPosted() && !\in_array($form->getProperties()->get('headlessIntent'), ['submit', 'next'], true)) {
+            return;
+        }
+
+        $settings = $this->plugin()->settings;
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+            return;
+        }
+
+        if (\Craft::$container->get(FormMonitorProvider::class)->isRequestFromFormMonitor($form)) {
+            return;
+        }
+
+        foreach ($this->integrationsProvider->getForForm($form, RemoteSpamFilter::class) as $integration) {
+            $integration->validate($form, $settings->isSpamBehaviorDisplayErrors());
+            if ($form->isMarkedAsSpam()) {
+                break;
+            }
+        }
+
+        if ($form->hasErrors()) {
+            $event->setValidationOverride(false);
         }
     }
 

@@ -48,6 +48,14 @@ export const Content = styled.div`
 
   font-size: 14px;
 
+  && :is(p, li):not(:is(.tip, .danger) *) {
+    color: light-dark(${colors.text}, color-mix(in srgb, ${colors.text} 72%, ${colors.muted}));
+
+    strong:not(a *) {
+      color: ${colors.text};
+    }
+  }
+
   && .readme-code-block {
     margin-bottom: 16px;
     border: 1px solid var(--border-hairline, #cdd8e4);

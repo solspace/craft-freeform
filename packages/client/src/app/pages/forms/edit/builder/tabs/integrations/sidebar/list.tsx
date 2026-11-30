@@ -62,11 +62,15 @@ export const List: React.FC = () => {
 
   const categories: Record<string, IntegrationCategory> = {};
   data.forEach((integration) => {
-    const { type } = integration;
+    const type = integration.navigationGroup ?? integration.type;
     if (!categories[type]) {
       categories[type] = {
         type,
-        label: translate(type.replace("-", " ")),
+        label: translate(
+          type === "tracking-monitoring"
+            ? "Tracking & Monitoring"
+            : type.replace("-", " "),
+        ),
         children: [],
       };
     }

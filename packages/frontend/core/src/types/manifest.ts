@@ -18,6 +18,9 @@ export type ManifestCaptchaProvider =
   | "recaptcha"
   | "hcaptcha"
   | "friendly-captcha"
+  | "captcha-eu"
+  | "question"
+  | "snaptcha"
   | string;
 
 export type ManifestCaptchaSecurity = ManifestSecurityIntegration & {
@@ -36,6 +39,8 @@ export type ManifestCaptchaSecurity = ManifestSecurityIntegration & {
   scoreThreshold?: string | number | null;
   startMode?: string;
   apiEndpoint?: string;
+  question?: string;
+  challenge?: string;
 };
 
 export type ManifestSecurity = {

@@ -267,6 +267,8 @@ export type TabularDataProperty = BaseProperty<
   PropertyType.TabularData
 > & {
   configuration: TabularData;
+  sampleRows?: ColumnValue[];
+  sampleLabel?: string;
 };
 
 export type FieldProperty = BaseProperty<string, PropertyType.Field> & {

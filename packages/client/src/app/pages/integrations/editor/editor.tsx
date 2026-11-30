@@ -31,6 +31,7 @@ import {
   EditorContainer,
   EditorTabsWrapper,
   EditorWrapper,
+  SettingsWarning,
 } from "./editor.styles";
 import type { IntegrationState } from "./editor.types";
 import { Titlebar } from "./titlebar/titlebar";
@@ -273,6 +274,12 @@ export const IntegrationsEditor: FC = () => {
 
       <EditorWrapper>
         <Titlebar integration={data} />
+
+        {data.type.settingsWarning && (
+          <SettingsWarning>
+            {translate(data.type.settingsWarning)}
+          </SettingsWarning>
+        )}
 
         <StringInput
           property={{

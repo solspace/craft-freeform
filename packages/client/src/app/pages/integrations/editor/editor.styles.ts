@@ -34,6 +34,14 @@ export const EditorWrapper = styled.div`
   }
 `;
 
+export const SettingsWarning = styled.p`
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--warning-color);
+  border-radius: 5px;
+  color: var(--warning-color);
+`;
+
 export const ActionsWrapper = styled.div`
   position: absolute;
   right: 0;

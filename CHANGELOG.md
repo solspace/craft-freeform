@@ -9,13 +9,17 @@
   - **Captcha.eu** and **Question** support headless forms.
 - Added **Akismet**, **CleanTalk**, and **OOPSpam** integrations to screen final form submissions for spam. Each can be enabled per form.
 - Added support for sending multiple named CAPTCHA responses in a GraphQL submission.
+- Added **HubSpot (Service Key)** as a CRM integration. Map contacts, companies, and deals, and create associations between the records sent by a submission.
 
 ### Changed
 - Moved **Honeypot** and **Javascript Test** to **Spam Blocking** in the integration settings and form builder, preserving their existing settings.
 - Renamed **General** to **Tracking & Monitoring** for Form Monitor, Google Tag Manager, and URL Parameter Tracking. Moved **Post Forwarding** to **Webhooks**.
+- Updated the **Dotdigital** setup guides and added a warning about the deprecated contact endpoint used by v2.
+- Unified selected-card styling across control panel settings and form setup, and aligned icons with their labels in Guided Setup.
 
 ### Fixed
 - Fixed folder checks and installation in **Settings → Demo Templates**. [#2719](https://github.com/solspace/craft-freeform/issues/2719)
+- Fixed **Dotdigital v3** so it sends the selected email opt-in and format settings. **Verified Double** allows Dotdigital to request confirmation when resubscribing a contact.
 
 ## 5.19.0 - 2026-11-29
 

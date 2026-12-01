@@ -79,6 +79,8 @@ return [
     'A template or included template was unavailable. Check its location and file permissions.' => 'Een template of opgenomen template was niet beschikbaar. Controleer de locatie en bestandsrechten.',
     'AI operation failed' => 'AI-bewerking mislukt',
     'AI processing' => 'AI-verwerking',
+    'AI returned no text' => 'De AI heeft geen tekst teruggegeven',
+    'The AI provider returned no text for the submission field, so no result was saved. Review the model settings and output token limit.' => 'De AI-provider heeft geen tekst teruggegeven voor het inzendingsveld. Daarom is er geen resultaat opgeslagen. Controleer de modelinstellingen en de limiet voor uitvoertokens.',
     'An AI operation reported a failure. Review the AI connection, model settings, and service availability.' => 'Een AI-bewerking is mislukt. Controleer de AI-verbinding, modelinstellingen en beschikbaarheid van de dienst.',
     'An exception interrupted submission storage. Review database availability and the form storage configuration.' => 'Een uitzondering onderbrak het opslaan. Controleer de beschikbaarheid van de database en de opslagconfiguratie van het formulier.',
     'An import or migration operation reported a failure. Review the source configuration and supported data formats.' => 'Een import of migratie is mislukt. Controleer de bronconfiguratie en ondersteunde gegevensformaten.',

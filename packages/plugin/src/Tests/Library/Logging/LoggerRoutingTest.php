@@ -3,31 +3,43 @@
 namespace Solspace\Freeform\Tests\Library\Logging;
 
 use craft\web\Request;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request as HttpRequest;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\controllers\LogsController;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Settings\Implementations\GeneralSettings;
 use Solspace\Freeform\Form\Settings\Settings as FormSettings;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
+use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Activity\ActivityContext;
+use Solspace\Freeform\Library\AI\AiFieldFailures;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
 use Solspace\Freeform\Library\Logging\FreeformLogRecord;
 use Solspace\Freeform\Library\Logging\LoggerFactory;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\ActivityService;
+use Solspace\Freeform\Services\Ai\AiService;
 use Solspace\Freeform\Services\ErrorNotificationsService;
 use Solspace\Freeform\Services\LoggerService;
+use yii\db\Connection;
 use yii\web\Response;
 
 #[CoversClass(LoggerFactory::class)]
 #[CoversClass(FreeformLogger::class)]
 #[CoversClass(LoggerService::class)]
+#[CoversClass(AiService::class)]
+#[CoversClass(AiFieldFailures::class)]
 #[CoversClass(LogsController::class)]
 class LoggerRoutingTest extends TestCase
 {
@@ -52,10 +64,14 @@ class LoggerRoutingTest extends TestCase
         $this->settings->loggingStyle = 'classic';
         $this->settings->errorNotificationRecipients = 'qa@example.test';
         $this->activity = $this->createMock(ActivityService::class);
+        $this->service = new LoggerService();
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get', 'getSettings', 'get'])->getMock();
         $plugin->method('get')->with('activity')->willReturn($this->activity);
         $plugin->method('getSettings')->willReturn($this->settings);
-        $plugin->method('__get')->with('errorNotifications')->willReturn($this->notifications);
+        $plugin->method('__get')->willReturnMap([
+            ['errorNotifications', $this->notifications],
+            ['logger', $this->service],
+        ]);
         \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
         \Craft::$app = (object) ['path' => new class($this->logPath) {
             public function __construct(private string $path) {}
@@ -65,7 +81,6 @@ class LoggerRoutingTest extends TestCase
                 return $this->path;
             }
         }];
-        $this->service = new LoggerService();
     }
 
     protected function tearDown(): void
@@ -240,6 +255,66 @@ class LoggerRoutingTest extends TestCase
         $this->activity->expects(self::once())->method('record')->with('error', null, null, self::callback(static fn ($metadata) => ActivityContext::AI_FAILED === $metadata['reasonCode'] && isset($metadata['diagnostics']['message'])));
         $this->service->getLogger('ai')->error('SECRET provider response');
         self::assertSame([], glob($this->logPath.'/*'));
+    }
+
+    #[TestWith(['', ActivityContext::AI_EMPTY_RESPONSE])]
+    #[TestWith([" \n\t", ActivityContext::AI_EMPTY_RESPONSE])]
+    #[TestWith([null, ActivityContext::AI_FAILED])]
+    #[TestWith([null, ActivityContext::INTEGRATION_TIMEOUT, true])]
+    #[TestWith(['0', null])]
+    public function testSubmissionAiActivityRecordsFailuresWithSubmissionContext(?string $response, ?int $reason, bool $timeout = false): void
+    {
+        $db = new Connection(['dsn' => 'sqlite::memory:']);
+        $db->createCommand('CREATE TABLE freeform_ai_field_failures (submissionId INTEGER, fieldId INTEGER, reasonCode INTEGER, UNIQUE (submissionId, fieldId))')->execute();
+        \Craft::$app = new class($db, \Craft::$app->path) {
+            public function __construct(private Connection $db, public object $path) {}
+
+            public function getDb(): Connection
+            {
+                return $this->db;
+            }
+        };
+        $this->settings->loggingStyle = 'activity';
+        $this->settings->activityMode = 'detailed';
+        $this->settings->errorNotificationRecipients = null;
+        $submission = $this->createStub(Submission::class);
+        $submission->id = 42;
+        $form = $this->createStub(Form::class);
+        $form->method('getId')->willReturn(12);
+        $form->method('getSubmission')->willReturn($submission);
+        $integration = $this->createStub(AiIntegrationInterface::class);
+        $integration->method('isEnabled')->willReturn(true);
+        $integration->method('processAiRequest')->willReturnCallback(static function () use ($response, $timeout) {
+            if ($timeout) {
+                throw new ConnectException('Request timed out', new HttpRequest('POST', 'https://example.test'), null, ['errno' => 28]);
+            }
+
+            return $response ?? throw new \RuntimeException('Provider request failed');
+        });
+        $field = $this->createStub(AiField::class);
+        $field->method('getId')->willReturn(7);
+        $field->method('getIntegration')->willReturn($integration);
+        $provider = $this->createStub(IntegrationClientProvider::class);
+        $provider->method('getAuthorizedClient')->willReturn(new Client());
+
+        if (null === $reason) {
+            $this->activity->expects(self::never())->method('record');
+        } else {
+            $this->activity->expects(self::once())->method('record')->with(
+                'error',
+                12,
+                42,
+                self::callback(static fn ($metadata) => $reason === $metadata['reasonCode'] && !empty($metadata['diagnostics']['message'])),
+                false,
+            );
+        }
+
+        self::assertSame(null === $reason ? $response : null, (new AiService([], $provider))->processAiField($form, $integration, $field));
+        self::assertSame(ActivityContext::REASONS[$reason ?? 0][0] ?? null, AiFieldFailures::message(42, 7));
+        self::assertNull(AiFieldFailures::message(42, 8));
+        AiFieldFailures::save(42, 7, null);
+        self::assertNull(AiFieldFailures::message(42, 7));
+        $db->close();
     }
 
     public function testActivityOnlyLoggingNeverSerializesPayloadsOrCreatesTechnicalFiles(): void

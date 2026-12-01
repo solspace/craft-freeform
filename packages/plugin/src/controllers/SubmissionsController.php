@@ -27,6 +27,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
@@ -272,6 +273,9 @@ class SubmissionsController extends BaseController
         $model->title = $title;
         $model->userId = (int) $userId;
         $model->statusId = $post['statusId'];
+        foreach ($model->getFieldCollection()->getList(AiField::class) as $field) {
+            $post[$field->getHandle()] = $field->getValue();
+        }
         $model->setFormFieldValues($post);
 
         $event = new UpdateEvent($model, $model->getForm());

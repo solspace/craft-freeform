@@ -47,6 +47,7 @@ class ActivityContext
     public const IMPORT_FAILED = 54;
     public const PAYMENT_STORAGE_DISABLED = 55;
     public const PAYMENT_STORAGE_OPT_IN_REQUIRED = 56;
+    public const AI_EMPTY_RESPONSE = 57;
     public const INTEGRATION_CREATED = 60;
     public const INTEGRATION_UPDATED = 61;
     public const INTEGRATION_LINKED = 62;
@@ -90,6 +91,7 @@ class ActivityContext
         54 => ['Import or migration failed', 'An import or migration operation reported a failure. Review the source configuration and supported data formats.', 'Import processing'],
         55 => ['Payment blocked: submission storage disabled', 'Enable Store Submitted Data for this Form under Settings > General > Data Storage before accepting payments. No payment was initiated by this request.', 'Payment storage validation'],
         56 => ['Payment blocked: storage opt-in required', 'The configured data storage opt-in checkbox was not checked. The visitor must check it before payment. Review the checkbox placement in the form. No payment was initiated by this request.', 'Payment storage validation'],
+        57 => ['AI returned no text', 'The AI provider returned no text for the submission field, so no result was saved. Review the model settings and output token limit.', 'AI processing'],
         60 => ['Record creation reported', 'The integration reported creating a record. External record IDs and contents are excluded.', 'Integration action'],
         61 => ['Record update reported', 'The integration reported updating a record. External record IDs and contents are excluded.', 'Integration action'],
         62 => ['Record association reported', 'The integration reported linking related records. External record IDs and contents are excluded.', 'Integration action'],

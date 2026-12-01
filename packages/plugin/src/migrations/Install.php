@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\migrations;
 
 use Solspace\Freeform\Library\Activity\ActivityTable;
+use Solspace\Freeform\Library\AI\AiFieldFailures;
 use Solspace\Freeform\Library\Forms\Merge\BackgroundMergeTables;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 use Solspace\Freeform\Library\Migrations\StreamlinedInstallMigration;
@@ -372,6 +373,8 @@ class Install extends StreamlinedInstallMigration
                 ->addField('submissionId', $this->integer()->notNull())
                 ->addField('note', $this->text())
                 ->addForeignKey('submissionId', 'freeform_submissions', 'id', ForeignKey::CASCADE),
+
+            AiFieldFailures::definition($this),
 
             (new Table('freeform_spam_reason'))
                 ->addField('id', $this->primaryKey())

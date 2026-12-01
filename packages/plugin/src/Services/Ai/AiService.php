@@ -4,11 +4,14 @@ namespace Solspace\Freeform\Services\Ai;
 
 use GuzzleHttp\Client;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
+use Solspace\Freeform\Library\Activity\ActivityContext;
+use Solspace\Freeform\Library\AI\AiFieldFailures;
 use Solspace\Freeform\Services\BaseService;
 
 class AiService extends BaseService
@@ -20,39 +23,30 @@ class AiService extends BaseService
         parent::__construct($config);
     }
 
-    public function processAiFieldsJob(
-        int $formId,
-        ?int $submissionId,
-        array $postedData,
-    ): void {
-        $freeform = Freeform::getInstance();
-
-        $form = $freeform->forms->getFormById($formId);
-        if (!$form) {
+    public function processAiFields(Form $form, Submission $submission): void
+    {
+        if ($submission->isSpam) {
             return;
         }
 
-        $submission = $freeform->submissions->getSubmissionById($submissionId);
-        if ($submission) {
-            if ($submission->isSpam) {
-                return;
-            }
-
-            $form->setSubmission($submission);
-        }
-
-        $form->valuesFromArray($postedData);
+        $form->setSubmission($submission);
 
         $fields = $form->getLayout()->getFields()->getList(AiField::class);
         foreach ($fields as $field) {
             $integration = $field->getIntegration();
+            if (!$integration) {
+                continue;
+            }
+
             $result = $this->processAiField($form, $integration, $field, 6);
 
-            if (null !== $result && '' !== $result) {
+            if (null !== $result) {
                 $submission->setFormFieldValues([$field->getHandle() => $result], false);
                 $form->setFieldValues([$field->getHandle() => $result]);
 
-                \Craft::$app->elements->saveElement($submission, false, false, false);
+                if ($submission->id && $submission->saveFormFields([$field->getHandle()])) {
+                    AiFieldFailures::save($submission->id, $field->getId(), null);
+                }
             }
         }
     }
@@ -63,22 +57,42 @@ class AiService extends BaseService
             return null;
         }
 
-        $client = $this->clientProvider->getAuthorizedClient($integration);
+        $context = [
+            'form' => $form->getHandle(),
+            'field' => $field->getHandle(),
+            'activityFormId' => $form->getId(),
+            'activitySubmissionId' => $form->getSubmission()?->id,
+        ];
 
         try {
-            return $this->callAiApi($client, $form, $field, $timeout);
-        } catch (\Exception $e) {
+            $client = $this->clientProvider->getAuthorizedClient($integration);
+            $result = $this->callAiApi($client, $form, $field, $timeout);
+        } catch (\Throwable $e) {
+            $reason = ActivityContext::integrationFailure($e)['reasonCode'];
+            if (ActivityContext::INTEGRATION_FAILED === $reason) {
+                $reason = ActivityContext::AI_FAILED;
+            }
+
             Freeform::getInstance()->logger->getLogger('ai')->error(
                 'AI processing failed: '.$e->getMessage(),
-                [
-                    'form' => $form->getHandle(),
-                    'field' => $field->getHandle(),
-                    'exception' => $e,
-                ]
+                $context + ['activityReason' => $reason, 'exception' => $e],
             );
+            AiFieldFailures::save($context['activitySubmissionId'], $field->getId(), $reason);
 
             return null;
         }
+
+        if ('' === trim($result)) {
+            Freeform::getInstance()->logger->getLogger('ai')->error(
+                'The AI provider returned no text for the submission field.',
+                $context + ['activityReason' => ActivityContext::AI_EMPTY_RESPONSE],
+            );
+            AiFieldFailures::save($context['activitySubmissionId'], $field->getId(), ActivityContext::AI_EMPTY_RESPONSE);
+
+            return null;
+        }
+
+        return $result;
     }
 
     private function callAiApi(

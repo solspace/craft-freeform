@@ -79,6 +79,8 @@ return [
     'A template or included template was unavailable. Check its location and file permissions.' => 'Un modèle ou modèle inclus était indisponible. Vérifiez son emplacement et les permissions des fichiers.',
     'AI operation failed' => 'Échec d’une opération IA',
     'AI processing' => 'Traitement IA',
+    'AI returned no text' => 'L’IA n’a renvoyé aucun texte',
+    'The AI provider returned no text for the submission field, so no result was saved. Review the model settings and output token limit.' => 'Le fournisseur d’IA n’a renvoyé aucun texte pour le champ de la soumission. Aucun résultat n’a donc été enregistré. Vérifiez les paramètres du modèle et la limite de jetons de sortie.',
     'An AI operation reported a failure. Review the AI connection, model settings, and service availability.' => 'Une opération IA a échoué. Vérifiez la connexion IA, les paramètres du modèle et la disponibilité du service.',
     'An exception interrupted submission storage. Review database availability and the form storage configuration.' => 'Une exception a interrompu l’enregistrement. Vérifiez la disponibilité de la base de données et la configuration du stockage du formulaire.',
     'An import or migration operation reported a failure. Review the source configuration and supported data formats.' => 'Une importation ou migration a échoué. Vérifiez la configuration source et les formats de données pris en charge.',

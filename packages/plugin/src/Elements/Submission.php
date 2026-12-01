@@ -82,6 +82,7 @@ class Submission extends Element
     private static array $deletableTokens = [];
     private array $indexedAttributeCache = [];
     private array $loadedFieldValueMap = [];
+    private ?array $fieldHandlesToSave = null;
 
     /** @var SpamReason[] */
     private ?array $spamReasons = null;
@@ -454,6 +455,23 @@ class Submission extends Element
         return $this;
     }
 
+    /**
+     * Save selected field values even when the submission was only partially loaded.
+     *
+     * @param string[] $handles
+     */
+    public function saveFormFields(array $handles): bool
+    {
+        $previousHandles = $this->fieldHandlesToSave;
+        $this->fieldHandlesToSave = array_fill_keys($handles, true);
+
+        try {
+            return \Craft::$app->getElements()->saveElement($this, false, false, false);
+        } finally {
+            $this->fieldHandlesToSave = $previousHandles;
+        }
+    }
+
     public function getForm(): ?Form
     {
         if (!$this->formId) {
@@ -555,9 +573,10 @@ class Submission extends Element
         ];
 
         $contentData = [];
-        if ($isNew || $this->hasLoadedAllStorableFieldValues()) {
+        $saveAllFields = $isNew || (null === $this->fieldHandlesToSave && $this->hasLoadedAllStorableFieldValues());
+        if ($saveAllFields || $this->fieldHandlesToSave) {
             foreach ($this as $field) {
-                if ($field instanceof NoStorageInterface) {
+                if ($field instanceof NoStorageInterface || (!$saveAllFields && !isset($this->fieldHandlesToSave[$field->getHandle()]))) {
                     continue;
                 }
 

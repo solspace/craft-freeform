@@ -109,13 +109,16 @@ class AiBundle extends FeatureBundle
         $settingsPriority = $this->settingsService->getQueuePriority();
         $priority = null !== $settingsPriority ? $settingsPriority - 20 : 100;
 
-        $this->queueHandler->executeAiFieldsJob(
-            new ProcessAiFieldsJob([
-                'formId' => $form->getId(),
-                'submissionId' => $event->getSubmission()?->getId(),
-                'postedData' => $event->getSubmission()->getFormFieldValues(),
-            ]),
-            $priority,
-        );
+        $submission = $event->getSubmission();
+        $job = new ProcessAiFieldsJob([
+            'formId' => $form->getId(),
+            'siteId' => $submission->siteId ?? $form->getSiteId(),
+            'submissionId' => $submission->id,
+            'postedData' => $submission->getFormFieldValues(),
+        ]);
+        $enqueue = $this->queueHandler->executeOrDeferAiFieldsJob($job, $form, $submission, $priority);
+        if ($enqueue) {
+            $event->deferAiFieldsJob($job, $enqueue);
+        }
     }
 }

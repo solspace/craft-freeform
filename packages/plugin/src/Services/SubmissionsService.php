@@ -33,10 +33,12 @@ use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Jobs\ProcessSpamValidationJob;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
+use Solspace\Freeform\Library\AI\AiFieldFailures;
 use Solspace\Freeform\Library\Database\SubmissionHandlerInterface;
 use Solspace\Freeform\Library\Helpers\FileUploadPreviewHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
@@ -394,7 +396,13 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
     public function postProcessSubmission(Form $form, Submission $submission): void
     {
         $event = new ProcessSubmissionEvent($form, $submission);
-        Event::trigger(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, $event);
+
+        try {
+            Event::trigger(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, $event);
+        } finally {
+            // Capture the dependent notification IDs before a worker can reserve the AI job.
+            $event->enqueueDeferredAiFields();
+        }
     }
 
     public function delete(ElementQueryInterface $query, bool $bypassPermissionCheck = false, bool $hardDelete = false): bool
@@ -495,6 +503,9 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             [
                 'field' => $field,
                 'submission' => $submission,
+                'aiFailure' => $field instanceof AiField && '' === trim((string) $submission->{$field->getHandle()}?->getValue())
+                    ? AiFieldFailures::message($submission->id, $field->getId())
+                    : null,
                 'uploadPreviews' => $field instanceof FileUploadInterface
                     ? FileUploadPreviewHelper::getPreviews($submission->{$field->getHandle()}->getValue())
                     : [],

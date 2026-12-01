@@ -17,7 +17,9 @@ use craft\db\Query;
 use craft\db\Table;
 use craft\helpers\Queue;
 use craft\queue\JobInterface;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Jobs\QueueJobEvent;
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Services\SettingsService;
 use yii\base\Event;
 
@@ -44,8 +46,7 @@ class FreeformQueueHandler
 
     public function queueJob(JobInterface $job, ?int $priority = null, bool $queuedExecution = true): void
     {
-        $event = new QueueJobEvent($job, $priority, $queuedExecution);
-        Event::trigger($this, self::EVENT_BEFORE_QUEUE_JOB, $event);
+        $event = $this->prepareJob($job, $priority, $queuedExecution);
 
         $queue = \Craft::$app->getQueue();
 
@@ -69,6 +70,27 @@ class FreeformQueueHandler
     public function executeAiFieldsJob(AiFieldsJobInterface $job, ?int $priority = null): void
     {
         $this->queueJob($job, $priority, $this->settingsService->isAiFieldQueueEnabled());
+    }
+
+    public function executeOrDeferAiFieldsJob(ProcessAiFieldsJob $job, Form $form, Submission $submission, int $priority): ?\Closure
+    {
+        $event = $this->prepareJob($job, $priority, $this->settingsService->isAiFieldQueueEnabled() && (bool) $submission->id);
+
+        if (!$submission->id || !$event->shouldQueue()) {
+            $job->executeForSubmission($form, $submission);
+
+            return null;
+        }
+
+        return fn () => Queue::push($job, $event->getPriority() ?? $this->queuePriority);
+    }
+
+    private function prepareJob(JobInterface $job, ?int $priority, bool $queuedExecution): QueueJobEvent
+    {
+        $event = new QueueJobEvent($job, $priority, $queuedExecution);
+        Event::trigger($this, self::EVENT_BEFORE_QUEUE_JOB, $event);
+
+        return $event;
     }
 
     private function isJobInQueue(JobInterface $job): bool

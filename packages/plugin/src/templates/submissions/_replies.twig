@@ -1,0 +1,595 @@
+{% import '_includes/forms' as forms %}
+{% set anotherReplyLabel = 'Send another reply'|t('freeform') %}
+{% set replyLabel = 'Reply to submission'|t('freeform') %}
+{% set replyAnywayLabel = 'Reply anyway'|t('freeform') %}
+{% set markReplyUnneededLabel = 'No reply needed'|t('freeform') %}
+{% set restoreReplyFlagLabel = 'Mark as needing a reply'|t('freeform') %}
+{% set showRepliesPanel = history or (canSend and (recipients or expectsReplies)) %}
+{% set showReplyTracking = expectsReplies and (responseSummary.sentCount or recipients or replyState == 'dismissed') %}
+
+{% if showRepliesPanel %}
+  {% set composeAction %}
+    {% if canSend and recipients %}
+      <button type="button" class="btn ff-submission-replies__compose" data-compose-reply>
+        <span class="ff-submission-replies__icon" aria-hidden="true">{{ iconSvg('envelope') }}</span>
+        <span data-compose-label>{{ responseSummary.sentCount ? anotherReplyLabel : (replyState == 'dismissed' ? replyAnywayLabel : replyLabel) }}</span>
+      </button>
+    {% endif %}
+  {% endset %}
+  <section class="ff-submission-replies" id="freeform-submission-replies" aria-label="{{ 'Email replies'|t('freeform') }}"
+           data-submission-id="{{ submission.id }}" data-reply-state="{{ replyState }}"
+           {% if showReplyTracking %}data-reply-tracking{% endif %}>
+    <div class="ff-submission-replies__header">
+      <div class="ff-submission-replies__summary" data-reply-summary>
+        {% include 'freeform/submissions/_reply-summary' with {submittedAt: submission.dateCreated} %}
+      </div>
+      {% if canSend and recipients %}
+        <div class="ff-submission-replies__actions">
+          {% if not responseSummary.sentCount and replyState != 'dismissed' %}{{ composeAction }}{% endif %}
+          <button type="button" class="btn ff-submission-replies__tracking-action" data-reply-needed
+                  {% if not allowsReplyDismissal or replyState == 'replied' %}hidden{% endif %}>
+            <span class="ff-submission-replies__icon ff-submission-replies__tracking-icon" aria-hidden="true">{{ iconSvg('arrow-rotate-left') }}</span>
+            <span data-reply-needed-label>{{ replyState == 'dismissed' ? restoreReplyFlagLabel : markReplyUnneededLabel }}</span>
+          </button>
+          {% if replyState == 'dismissed' %}{{ composeAction }}{% endif %}
+        </div>
+      {% endif %}
+    </div>
+    {% if canSend and not recipients %}
+      <p class="ff-submission-replies__empty">{{ 'This submission has no valid email address in an Email field.'|t('freeform') }}</p>
+    {% endif %}
+    <p class="ff-submission-replies__feedback" data-reply-status role="status"></p>
+    <div class="ff-submission-replies__history" data-reply-history>
+      {% include 'freeform/submissions/_reply-history' %}
+    </div>
+    {% if responseSummary.sentCount %}{{ composeAction }}{% endif %}
+  </section>
+{% endif %}
+
+{% if canSend and recipients %}
+  {% set defaultRecipient = recipients|length == 1 ? recipients|keys|first : '' %}
+  {% set recipientPlaceholder = 'Choose an email address'|t('freeform') %}
+  {% set hasMessageDefaults = messageDefaults.greeting or messageDefaults.signature %}
+
+  <template id="freeform-submission-reply-composer">
+    <header class="pane-header">
+      <div class="so-toolbar ff-submission-reply-composer__toolbar">
+        <h2 id="freeform-reply-title">{{ 'Email reply'|t('freeform') }}</h2>
+      </div>
+    </header>
+    <div class="so-body">
+      <div class="so-content ff-submission-reply-composer__fields">
+        <input type="hidden" name="requestKey" value="{{ requestKey }}">
+        <dl class="ff-submission-reply-composer__sender">
+          <dt>{{ 'From'|t('freeform') }}</dt>
+          <dd>
+            {% if sender.name and sender.name != sender.email %}
+              <strong>{{ sender.name }}</strong>
+            {% endif %}
+            <span>{{ sender.email }}</span>
+          </dd>
+        </dl>
+        {% set copyActions %}
+          <div class="ff-submission-reply-composer__copy-actions">
+            <button type="button" class="btn small prevent-autofocus ff-submission-reply-composer__action" data-show-reply-copy aria-controls="freeform-reply-cc-field" aria-expanded="false">
+              {{ 'Cc'|t('freeform') }}
+            </button>
+            <button type="button" class="btn small prevent-autofocus ff-submission-reply-composer__action" data-show-reply-copy aria-controls="freeform-reply-bcc-field" aria-expanded="false">
+              {{ 'Bcc'|t('freeform') }}
+            </button>
+          </div>
+        {% endset %}
+        {% set recipientInput %}
+          <button type="button" id="freeform-reply-recipient" class="text ff-submission-reply-recipient"
+                  data-reply-recipient aria-labelledby="freeform-reply-recipient-label" aria-required="true"
+                  {% if not defaultRecipient %}data-placeholder{% endif %}>
+            <span data-recipient-value>{{ defaultRecipient ?: recipientPlaceholder }}</span>
+            <span class="ff-submission-reply-recipient__icon" aria-hidden="true">{{ iconSvg('angle-down') }}</span>
+          </button>
+          <div class="menu menu--disclosure ff-submission-reply-recipient-menu">
+            <ul>
+              {% for email, labels in recipients %}
+                <li>
+                  <button type="button" class="menu-option flex{{ email == defaultRecipient ? ' sel' }}" data-email="{{ email }}">
+                    <span class="ff-submission-reply-recipient__icon" aria-hidden="true">{{ iconSvg('check') }}</span>
+                    <span class="ff-submission-reply-recipient-menu__content">
+                      <span>{{ email }}</span>
+                      <small>{{ labels|join(', ') }}</small>
+                    </span>
+                  </button>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+          {{ hiddenInput('recipient', defaultRecipient, {data: {placeholder: recipientPlaceholder}}) }}
+        {% endset %}
+        {{ forms.field({
+          label: 'To'|t('freeform'),
+          labelExtra: copyActions,
+          labelAttributes: {id: 'freeform-reply-recipient-label'},
+          id: 'freeform-reply-recipient',
+          required: true,
+        }, recipientInput) }}
+        <div class="ff-submission-reply-composer__copies">
+          {% for key, label in {cc: 'Cc'|t('freeform'), bcc: 'Bcc'|t('freeform')} %}
+            {{ forms.textField({
+              label: label,
+              id: 'freeform-reply-' ~ key,
+              name: key,
+              autocomplete: 'off',
+              maxlength: 4096,
+              describedBy: 'freeform-reply-copy-help',
+              inputAttributes: {inputmode: 'email'},
+              fieldAttributes: {hidden: true, 'data-reply-copy-field': true},
+            }) }}
+          {% endfor %}
+          <div class="ff-submission-reply-composer__copy-help" id="freeform-reply-copy-help">
+            {{ 'Separate multiple email addresses with commas.'|t('freeform') }}
+          </div>
+        </div>
+        {% for key, label in {subject: 'Subject'|t('freeform'), body: 'Message'|t('freeform')} %}
+          <div data-reply-insert>
+            {% set listId = 'freeform-reply-values-' ~ key %}
+            {% set insertAction %}
+              {% if insertableValues %}
+                <button type="button" class="btn small prevent-autofocus ff-submission-reply-composer__action" data-insert-value
+                        aria-label="{{ 'Insert a submission value into {field}'|t('freeform', {field: label}) }}"
+                        aria-controls="{{ listId }}" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="ff-submission-reply-recipient__icon" aria-hidden="true">{{ iconSvg('at') }}</span>
+                  <span>{{ 'Insert'|t('freeform') }}</span>
+                </button>
+              {% endif %}
+            {% endset %}
+            {% set field = {label: label, id: 'freeform-reply-' ~ key, name: key, required: true, labelExtra: insertableValues ? insertAction : null} %}
+            {% if key == 'subject' %}
+              {{ forms.textField(field|merge({
+                autofocus: not hasMessageDefaults and recipients|length == 1,
+                maxlength: 255,
+                value: messageDefaults.subject,
+              })) }}
+            {% else %}
+              {{ forms.textareaField(field|merge({
+                maxlength: 10000,
+                rows: 10,
+                inputAttributes: {
+                  data: {
+                    'reply-greeting': messageDefaults.greeting,
+                    'reply-signature': messageDefaults.signature,
+                  },
+                },
+              })) }}
+            {% endif %}
+            {% if insertableValues %}
+              <div class="ff-submission-reply-composer__values" id="{{ listId }}" role="listbox"
+                   aria-label="{{ 'Submission values'|t('freeform') }}" hidden>
+                {% for choice in insertableValues %}
+                  <button type="button" role="option" tabindex="-1" id="{{ listId }}-{{ loop.index }}"
+                          aria-selected="false" data-handle="{{ choice.handle }}" data-value="{{ choice.value }}">
+                    <span class="ff-submission-reply-composer__value-label">
+                      <span>{{ choice.label }}</span>
+                      {% if choice.shortcut ?? false %}
+                        <span class="ff-submission-reply-composer__shortcut" role="img"
+                              aria-label="{{ 'Auto-generated shortcut'|t('freeform') }}"
+                              title="{{ 'Auto-generated shortcut'|t('freeform') }}">
+                          {{ iconSvg('sparkles') }}
+                        </span>
+                      {% endif %}
+                    </span>
+                    <span class="ff-submission-reply-composer__value-handle">@{{ choice.handle }}</span>
+                  </button>
+                {% endfor %}
+              </div>
+              <p class="ff-submission-reply-composer__value-count" role="status"
+                 data-value-count="{{ 'Scroll to browse all {count} values'|t('freeform', {count: '__COUNT__'}) }}" hidden></p>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <p class="error ff-submission-reply-composer__error" data-compose-error role="alert"></p>
+      </div>
+    </div>
+    <footer class="so-footer">
+      <div class="buttons rightalign">
+        <button type="button" class="btn" data-close-reply>{{ 'Cancel'|t('app') }}</button>
+        <button type="submit" class="btn submit">{{ 'Send reply'|t('freeform') }}</button>
+      </div>
+    </footer>
+  </template>
+{% endif %}
+
+{% if showRepliesPanel %}
+  {% js %}
+    (() => {
+      const panel = document.querySelector('#freeform-submission-replies');
+      const history = panel.querySelector('[data-reply-history]');
+      const previewObserver = new ResizeObserver((entries) => {
+        for (const {target} of entries) {
+          updatePreviewToggle(target.parentElement);
+        }
+      });
+
+      function updatePreviewToggle(preview) {
+        if (!preview.hasAttribute('data-preview-limited')) return;
+
+        const button = preview.nextElementSibling;
+        button.hidden = !preview.clientHeight || preview.scrollHeight <= preview.clientHeight;
+      }
+
+      function mountReplyPreviews() {
+        previewObserver.disconnect();
+        for (const preview of history.querySelectorAll('[data-reply-preview]')) {
+          preview.setAttribute('data-preview-limited', '');
+          previewObserver.observe(preview.firstElementChild);
+        }
+      }
+
+      mountReplyPreviews();
+      history.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-reply-toggle]');
+        if (!button) return;
+
+        const preview = button.previousElementSibling;
+        const expanding = button.getAttribute('aria-expanded') === 'false';
+        preview.toggleAttribute('data-preview-limited', !expanding);
+        button.setAttribute('aria-expanded', String(expanding));
+        button.firstElementChild.textContent = expanding ? button.dataset.showLess : button.dataset.showMore;
+        if (!expanding) {
+          updatePreviewToggle(preview);
+          button.scrollIntoView({block: 'nearest'});
+        }
+      });
+
+      const template = document.querySelector('#freeform-submission-reply-composer');
+      if (!template) return;
+
+      const status = panel.querySelector('[data-reply-status]');
+      const summary = panel.querySelector('[data-reply-summary]');
+      const composeButton = panel.querySelector('[data-compose-reply]');
+      const trackingButton = panel.querySelector('[data-reply-needed]');
+      let slideout;
+      let sending = false;
+
+      function updateReplyPanel({historyHtml, summaryHtml, replyState, showReplyTracking, showReplyNeededAction}) {
+        history.innerHTML = historyHtml;
+        mountReplyPreviews();
+        summary.innerHTML = summaryHtml;
+        panel.dataset.replyState = replyState;
+        panel.toggleAttribute('data-reply-tracking', showReplyTracking);
+        trackingButton.hidden = !showReplyNeededAction;
+        trackingButton.querySelector('[data-reply-needed-label]').textContent = replyState === 'dismissed'
+          ? {{ restoreReplyFlagLabel|json_encode|raw }}
+          : {{ markReplyUnneededLabel|json_encode|raw }};
+        composeButton.querySelector('[data-compose-label]').textContent = {
+          pending: {{ replyLabel|json_encode|raw }},
+          dismissed: {{ replyAnywayLabel|json_encode|raw }},
+          replied: {{ anotherReplyLabel|json_encode|raw }},
+        }[replyState];
+        if (replyState === 'replied') {
+          panel.append(composeButton);
+        } else if (replyState === 'dismissed') {
+          trackingButton.after(composeButton);
+        } else {
+          trackingButton.before(composeButton);
+        }
+      }
+
+      trackingButton.addEventListener('click', async () => {
+        if (sending) return;
+
+        sending = true;
+        trackingButton.disabled = true;
+        trackingButton.classList.add('loading');
+        status.textContent = '';
+        const needed = panel.dataset.replyState === 'dismissed';
+
+        try {
+          const {data} = await Craft.sendActionRequest('POST', 'freeform/submission-replies/set-reply-needed', {
+            data: {submissionId: panel.dataset.submissionId, needed: needed ? '1' : '0'},
+          });
+          updateReplyPanel(data);
+          status.classList.add('visually-hidden');
+          status.textContent = summary.innerText;
+        } catch (exception) {
+          status.dataset.state = 'failed';
+          status.classList.remove('visually-hidden');
+          status.textContent = exception.response?.data?.message || {{ 'Could not update whether a reply is needed.'|t('freeform')|json_encode|raw }};
+        } finally {
+          sending = false;
+          trackingButton.disabled = false;
+          trackingButton.classList.remove('loading');
+          (trackingButton.hidden ? composeButton : trackingButton).focus();
+        }
+      });
+
+      function clearFieldError(input) {
+        const errorId = input.dataset.replyErrorId;
+        if (!errorId) return;
+
+        Craft.ui.clearErrorsFromField($(input.closest('.field')));
+        const descriptions = (input.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== errorId);
+        if (descriptions.length) input.setAttribute('aria-describedby', descriptions.join(' '));
+        else input.removeAttribute('aria-describedby');
+        input.removeAttribute('aria-invalid');
+        delete input.dataset.replyErrorId;
+      }
+
+      function showFieldErrors(composer, errors) {
+        let first;
+        for (const [name, messages] of Object.entries(errors)) {
+          const input = name === 'recipient' ? composer.querySelector('[data-reply-recipient]') : composer.elements.namedItem(name);
+          const field = input?.closest('.field');
+          if (!field || !Array.isArray(messages) || !messages.length) continue;
+
+          clearFieldError(input);
+          Craft.ui.addErrorsToField($(field), messages);
+          const errorId = field.querySelector('ul.errors').id;
+          input.dataset.replyErrorId = errorId;
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), errorId].filter(Boolean).join(' '));
+          first ??= input;
+        }
+        first?.focus();
+        return Boolean(first);
+      }
+
+      function mountRecipient(composer) {
+        const trigger = composer.querySelector('[data-reply-recipient]');
+        const label = trigger.querySelector('[data-recipient-value]');
+        const recipient = composer.elements.recipient;
+        const defaultRecipient = recipient.value;
+        const menuButton = new Garnish.MenuBtn(trigger, {
+          onOptionSelect(option) {
+            setRecipient(option.dataset.email);
+            clearFieldError(trigger);
+          },
+        });
+        menuButton.menu.on('show', () => {
+          // Craft can mark a fading menu as background content when the slideout reopens.
+          menuButton.menu.$container
+            .removeClass([Garnish.JS_ARIA_CLASS, Garnish.JS_ARIA_TRUE_CLASS, Garnish.JS_ARIA_FALSE_CLASS].filter(Boolean))
+            .removeAttr('aria-hidden');
+        });
+
+        function setRecipient(email) {
+          recipient.value = email;
+          label.textContent = email || recipient.dataset.placeholder;
+          trigger.toggleAttribute('data-placeholder', !email);
+          menuButton.menu.$options.each((_, option) => {
+            option.classList.toggle('sel', option.dataset.email === email);
+          });
+        }
+
+        composer.addEventListener('reset', () => setRecipient(defaultRecipient));
+        trigger.addEventListener('click', (event) => {
+          if (event.detail === 0 && !menuButton.showingMenu) menuButton.showMenu();
+        });
+      }
+
+      function mountInsert(wrapper) {
+        const trigger = wrapper.querySelector('[data-insert-value]');
+        if (!trigger) return;
+
+        const input = wrapper.querySelector('input, textarea');
+        const list = wrapper.querySelector('[role=listbox]');
+        const count = wrapper.querySelector('[data-value-count]');
+        const options = [...list.querySelectorAll('[role=option]')];
+        let matches = [];
+        let active = 0;
+
+        function mention() {
+          if (input.selectionStart !== input.selectionEnd) return null;
+          return input.value.slice(0, input.selectionStart).match(/(?:^|[^\p{L}\p{N}_.+-])@([\p{L}\p{N}_-]*)$/u);
+        }
+
+        function close() {
+          list.hidden = true;
+          count.hidden = true;
+          trigger.setAttribute('aria-expanded', 'false');
+          input.removeAttribute('aria-activedescendant');
+          input.removeAttribute('aria-controls');
+        }
+
+        function highlight(index) {
+          active = index;
+          const option = matches[active];
+          for (const item of matches) item.setAttribute('aria-selected', String(item === option));
+          input.setAttribute('aria-activedescendant', option.id);
+        }
+
+        function show(query) {
+          const term = query.toLowerCase();
+          matches = options.filter((option) => {
+            const matched = option.dataset.handle.toLowerCase().includes(term)
+              || option.firstElementChild.textContent.toLowerCase().includes(term);
+            option.hidden = !matched;
+            return matched;
+          });
+          if (!matches.length) {
+            close();
+            return;
+          }
+          list.hidden = false;
+          trigger.setAttribute('aria-expanded', 'true');
+          input.setAttribute('aria-controls', list.id);
+          list.scrollTop = 0;
+          highlight(0);
+          count.hidden = list.scrollHeight <= list.clientHeight;
+          count.textContent = count.hidden ? '' : count.dataset.valueCount.replace('__COUNT__', matches.length);
+        }
+
+        function insert(option) {
+          const match = mention();
+          const start = input.selectionStart - (match ? match[1].length + 1 : 0);
+          const end = input.selectionEnd;
+          const value = input instanceof HTMLInputElement ? option.dataset.value.replace(/\s+/g, ' ') : option.dataset.value;
+          const remaining = input.maxLength - (input.value.length - (end - start));
+          if (value.length > remaining) {
+            showFieldErrors(input.form, {[input.name]: [{{ 'This value is too long to insert here.'|t('freeform')|json_encode|raw }}]});
+            close();
+            return;
+          }
+
+          input.setRangeText(value, start, end, 'end');
+          clearFieldError(input);
+          close();
+          input.focus({preventScroll: true});
+        }
+
+        trigger.addEventListener('click', () => {
+          input.focus({preventScroll: true});
+          show('');
+          list.scrollIntoView({block: 'nearest'});
+        });
+        input.addEventListener('input', (event) => {
+          if (event.isComposing) return;
+          const match = mention();
+          if (match) show(match[1]);
+          else close();
+        });
+        input.addEventListener('blur', close);
+        input.addEventListener('click', close);
+        input.addEventListener('keydown', (event) => {
+          if (list.hidden || event.isComposing) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const direction = event.key === 'ArrowDown' ? 1 : -1;
+            highlight((active + direction + matches.length) % matches.length);
+            matches[active].scrollIntoView({block: 'nearest'});
+          } else if (event.key === 'Enter') {
+            event.preventDefault();
+            insert(matches[active]);
+          }
+        });
+        list.addEventListener('mousedown', (event) => event.preventDefault());
+        list.addEventListener('click', (event) => {
+          const option = event.target.closest('[role=option]');
+          if (option) insert(option);
+        });
+      }
+
+      async function send(data, button, composer) {
+        if (sending) return;
+        sending = true;
+        button.disabled = true;
+        button.classList.add('loading');
+        status.textContent = '';
+        delete status.dataset.state;
+        status.classList.remove('visually-hidden');
+        const error = composer?.querySelector('[data-compose-error]');
+        if (error) error.textContent = '';
+
+        try {
+          const response = await Craft.sendActionRequest('POST', 'freeform/submission-replies/send', {
+            data: {...data, submissionId: panel.dataset.submissionId},
+          });
+          const {message, requestKey, status: sendStatus} = response.data;
+          updateReplyPanel(response.data);
+          status.dataset.state = sendStatus;
+          status.classList.toggle('visually-hidden', sendStatus === 'sent' || sendStatus === 'test');
+          status.textContent = message;
+          if (composer && sendStatus !== 'sending') {
+            composer.reset();
+            for (const button of composer.querySelectorAll('[data-show-reply-copy]')) {
+              document.getElementById(button.getAttribute('aria-controls')).hidden = true;
+              button.hidden = false;
+              button.setAttribute('aria-expanded', 'false');
+            }
+            composer.elements.requestKey.value = requestKey;
+            slideout.close();
+          } else if (error) {
+            error.textContent = message;
+          }
+          if (!composer) {
+            const reply = Array.from(history.children).find((item) => item.dataset.reply === data.replyId);
+            if (reply) {
+              reply.open = true;
+              reply.querySelector('summary').focus();
+            }
+          }
+        } catch (exception) {
+          const response = exception.response?.data;
+          if (!(composer && response?.errors && showFieldErrors(composer, response.errors))) {
+            if (!error) status.dataset.state = 'failed';
+            (error || status).textContent = response?.message || {{ 'Unable to confirm the reply status. Try again to check.'|t('freeform')|json_encode|raw }};
+          }
+        } finally {
+          sending = false;
+          button.disabled = false;
+          button.classList.remove('loading');
+        }
+      }
+
+      composeButton.addEventListener('click', () => {
+        if (!slideout) {
+          slideout = new Craft.Slideout($(template.innerHTML), {
+            autoOpen: false,
+            containerElement: 'form',
+            containerAttributes: {class: 'ff-submission-reply-composer', novalidate: true},
+          });
+          slideout.$outerContainer.attr('aria-labelledby', 'freeform-reply-title');
+          const composer = slideout.$container[0];
+          mountRecipient(composer);
+          const body = composer.elements.body;
+          const greeting = body.dataset.replyGreeting;
+          const signature = body.dataset.replySignature;
+          const prefix = greeting ? greeting + '\n\n' : '';
+          body.defaultValue = prefix + (signature ? '\n\n' + signature : '');
+          if (body.defaultValue) {
+            slideout.on('open', () => {
+              if (body.value !== body.defaultValue) return;
+              if (!slideout.useMobileStyles && composer.elements.recipient.value) body.focus({preventScroll: true});
+              body.setSelectionRange(prefix.length, prefix.length);
+            });
+          }
+          composer.querySelectorAll('[data-reply-insert]').forEach(mountInsert);
+          for (const button of composer.querySelectorAll('[data-show-reply-copy]')) {
+            button.addEventListener('click', () => {
+              const field = document.getElementById(button.getAttribute('aria-controls'));
+              field.hidden = false;
+              button.setAttribute('aria-expanded', 'true');
+              field.querySelector('input').focus();
+              button.hidden = true;
+            });
+          }
+          composer.querySelector('[data-close-reply]').addEventListener('click', () => slideout.close());
+          composer.addEventListener('input', (event) => clearFieldError(event.target));
+          composer.addEventListener('change', (event) => clearFieldError(event.target));
+          composer.addEventListener('submit', (event) => {
+            event.preventDefault();
+            composer.querySelectorAll('[data-reply-error-id]').forEach(clearFieldError);
+            composer.querySelector('[data-compose-error]').textContent = '';
+            const data = Object.fromEntries(new FormData(composer));
+            const errors = {};
+            if (!data.recipient) errors.recipient = [{{ 'Choose an email address.'|t('freeform')|json_encode|raw }}];
+            if (!data.subject.trim()) errors.subject = [{{ 'Enter a subject.'|t('freeform')|json_encode|raw }}];
+            if (!data.body.trim()) errors.body = [{{ 'Enter a message.'|t('freeform')|json_encode|raw }}];
+            if (!showFieldErrors(composer, errors)) {
+              send(data, event.submitter || composer.querySelector('[type="submit"]'), composer);
+            }
+          });
+        }
+        slideout.$container.toggleClass('ff-submission-reply-composer--from-start', Craft.slideoutPosition === 'start');
+        slideout.open();
+      });
+
+      history.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-reply-id]');
+        if (!button) return;
+        send({
+          replyId: button.dataset.replyId,
+          attempt: button.dataset.replyAttempt,
+        }, button);
+      });
+
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('composeReply') === '1') {
+        composeButton.click();
+        url.searchParams.delete('composeReply');
+        window.history.replaceState(window.history.state, '', url);
+      }
+    })();
+  {% endjs %}
+{% endif %}

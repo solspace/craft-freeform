@@ -1,3 +1,5 @@
+@use "../../shared/submission-replied";
+
 .status {
   &.green {
     background-color: #27ab83 !important;

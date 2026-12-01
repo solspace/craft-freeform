@@ -5319,4 +5319,4 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'No import / export utilities match your search.' => 'Geen import- of exporthulpprogramma’s komen overeen met je zoekopdracht.',
     'Requires permission' => 'Rechten vereist',
     'Available in other editions' => 'Beschikbaar in andere edities',
-]);
+], require __DIR__.'/submission-replies.php');

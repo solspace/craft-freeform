@@ -3,6 +3,7 @@
 ## 5.19.1 - Unreleased
 
 ### Added
+- Added **Reply to submission** on individual submissions in Freeform Pro. New Pro installs default to optional replies. Admins can configure the workflow, default subject, opening greeting, and signature on the **Submission Replies** settings page. Staff can email a saved submitter address with optional Cc and Bcc recipients and insert saved field values into plain-text replies. The optional workflow keeps reply history, the expected workflow flags submissions and lets staff mark exceptions as **No reply needed**, and **Track until replied** keeps flags visible until a reply is sent.
 - Added **Captcha.eu**, **Question**, and **Snaptcha** CAPTCHA integrations. Each can be enabled per form.
   - **Question** randomly displays one configured prompt and supports multiple accepted answers per prompt. **Sample questions** adds five editable examples. Sample prompts and default errors are available in English, German, French, Italian, and Dutch.
   - **Snaptcha** requires the Snaptcha Craft plugin.

@@ -36,6 +36,7 @@ use Solspace\Freeform\Records\UnfinalizedFileRecord;
 use Solspace\Freeform\Resources\Bundles\ExportButtonBundle;
 use Solspace\Freeform\Resources\Bundles\SubmissionEditBundle;
 use Solspace\Freeform\Resources\Bundles\SubmissionIndexBundle;
+use Solspace\Freeform\Services\SubmissionReplyService;
 use Solspace\Freeform\Services\SubmissionUndoService;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
@@ -233,6 +234,29 @@ class SubmissionsController extends BaseController
         ];
 
         $variables = array_merge($variables, $siteVariables, $this->getEditTemplateVariables($submission));
+
+        $replies = new SubmissionReplyService();
+        if ($replies->canView($submission)) {
+            $canSend = $replies->canSend();
+            $recipients = $canSend ? $replies->getRecipients($submission) : [];
+            $insertableValues = $recipients ? $replies->getInsertableValues($submission) : [];
+            $history = $replies->getHistory($submission->id);
+            $responseSummary = $replies->getResponseSummary($history);
+            $variables['submissionReplies'] = [
+                'history' => $history,
+                'senderProfileUrls' => $replies->getSenderProfileUrls($history),
+                'responseSummary' => $responseSummary,
+                'replyState' => $replies->getReplyState($submission, $responseSummary['sentCount'] > 0),
+                'allowsReplyDismissal' => $replies->allowsReplyDismissal(),
+                'expectsReplies' => $replies->expectsReplies(),
+                'canSend' => $canSend,
+                'recipients' => $recipients,
+                'insertableValues' => $insertableValues,
+                'messageDefaults' => $recipients ? $replies->getMessageDefaults($insertableValues, (string) $submission->title) : [],
+                'sender' => $recipients ? $replies->getSender($submission) : null,
+                'requestKey' => bin2hex(random_bytes(16)),
+            ];
+        }
 
         return $this->renderTemplate(
             $this->getTemplateBasePath().'/edit',

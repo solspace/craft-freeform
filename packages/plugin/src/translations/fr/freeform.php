@@ -5318,4 +5318,4 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'No import / export utilities match your search.' => 'Aucun utilitaire d’importation ou d’exportation ne correspond à votre recherche.',
     'Requires permission' => 'Autorisation requise',
     'Available in other editions' => 'Disponible dans d’autres éditions',
-]);
+], require __DIR__.'/submission-replies.php');

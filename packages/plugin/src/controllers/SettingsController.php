@@ -34,6 +34,7 @@ use Solspace\Freeform\Resources\Bundles\CodepackBundle;
 use Solspace\Freeform\Resources\Bundles\SettingsBundle;
 use Solspace\Freeform\Services\SettingsService;
 use yii\web\BadRequestHttpException;
+use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 class SettingsController extends BaseController
@@ -219,6 +220,16 @@ class SettingsController extends BaseController
 
         $postData = \Craft::$app->request->post('settings', []);
 
+        if (!Freeform::getInstance()->isPro() && array_intersect(array_keys($postData), [
+            'allowEmailResponses',
+            'emailResponseWorkflow',
+            'emailResponseSubject',
+            'emailResponseGreeting',
+            'emailResponseSignature',
+        ])) {
+            throw new ForbiddenHttpException();
+        }
+
         foreach (['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'] as $setting) {
             if (!\array_key_exists($setting, $postData)) {
                 continue;
@@ -340,6 +351,10 @@ class SettingsController extends BaseController
         PermissionHelper::requirePermission(Freeform::PERMISSION_SETTINGS_ACCESS);
 
         $section = \Craft::$app->request->getSegment(3);
+        if ('submission-replies' === $section && !Freeform::getInstance()->isPro()) {
+            throw new ForbiddenHttpException();
+        }
+
         if ('external-integrations' === $section) {
             return $this->redirect(UrlHelper::cpUrl('freeform/settings/content-integrations'));
         }

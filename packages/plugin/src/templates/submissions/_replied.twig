@@ -1,0 +1,12 @@
+{% set pending = replyState == 'pending' %}
+{% set dismissed = replyState == 'dismissed' %}
+{% tag (pending ? 'a' : 'span') with {
+  class: [
+    'ff-submission-replied',
+    pending ? 'ff-submission-replied--pending' : (dismissed or not expectsReplies ? 'ff-submission-replied--neutral' : null),
+  ]|filter,
+  href: replyUrl,
+} %}
+  <span class="ff-submission-replied__icon" aria-hidden="true">{{ iconSvg(pending ? 'clock' : (dismissed ? 'minus' : 'check')) }}</span>
+  {{ (pending ? 'Needs reply' : (dismissed ? 'No reply needed' : 'Replied'))|t('freeform') }}
+{% endtag %}

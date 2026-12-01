@@ -92,6 +92,9 @@ class PermissionsBundle extends FeatureBundle
                         'info' => Freeform::t("If you'd like to give users access to manage only some forms' submissions, check off the ones here. These selections will be overridden by the 'Manage All Submissions' checkbox. 'Manage' permissions will also override any 'Read' permissions."),
                         'nested' => $managePermissions,
                     ],
+                    ...($this->plugin()->isPro() ? [
+                        Freeform::PERMISSION_SUBMISSIONS_REPLY => ['label' => Freeform::t('Reply to submissions')],
+                    ] : []),
                 ],
             ],
         ];

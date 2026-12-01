@@ -8,6 +8,7 @@ use Solspace\Freeform\Library\Forms\Merge\BackgroundMergeTables;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 use Solspace\Freeform\Library\Migrations\StreamlinedInstallMigration;
 use Solspace\Freeform\Library\Migrations\Table;
+use Solspace\Freeform\Library\Submissions\SubmissionReplyTable;
 
 /**
  * Install migration.
@@ -278,6 +279,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('sourceUrl', $this->text()->null())
                 ->addField('isSpam', $this->boolean()->defaultValue(false))
                 ->addField('isHidden', $this->boolean()->defaultValue(false))
+                ->addField('replyDismissed', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('idempotencyKey', $this->string(255)->null())
                 ->addField('duplicateCheckIdentity', $this->string(64)->null())
                 ->addField('requestId', $this->string(255)->null())
@@ -374,6 +376,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('note', $this->text())
                 ->addForeignKey('submissionId', 'freeform_submissions', 'id', ForeignKey::CASCADE),
 
+            SubmissionReplyTable::definition($this),
             AiFieldFailures::definition($this),
 
             (new Table('freeform_spam_reason'))

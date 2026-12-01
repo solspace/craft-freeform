@@ -37,6 +37,13 @@ class SettingsSearchIndex
             'Automatically Purge Unfinalized Assets',
             'Time to Wait Before Purging Assets',
         ],
+        'submission-replies' => [
+            'Allow Email Responses in the Control Panel',
+            'Reply workflow',
+            'Default Subject',
+            'Default Opening Greeting',
+            'Default Signature',
+        ],
         'form-behavior' => [
             'Submit Behavior',
             'Disable Submit Button on Form Submit',

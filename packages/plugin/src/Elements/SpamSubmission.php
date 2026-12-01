@@ -42,12 +42,15 @@ class SpamSubmission extends Submission
 
     protected static function defineTableAttributes(): array
     {
-        return ['spamActions' => ['label' => Freeform::t('Actions')]] + parent::defineTableAttributes();
+        $attributes = parent::defineTableAttributes();
+        unset($attributes['replyStatus']);
+
+        return ['spamActions' => ['label' => Freeform::t('Actions')]] + $attributes;
     }
 
     protected static function defineDefaultTableAttributes(string $source): array
     {
-        return ['spamActions', ...parent::defineDefaultTableAttributes($source)];
+        return ['spamActions', ...array_diff(parent::defineDefaultTableAttributes($source), ['replyStatus'])];
     }
 
     protected function tableAttributeHtml(string $attribute): string

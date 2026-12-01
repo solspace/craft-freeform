@@ -5,6 +5,8 @@ namespace Solspace\Freeform\Tests\Services;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
@@ -194,6 +196,55 @@ class MailerTemplateErrorsTest extends TestCase
         $message = $this->mailer->compileMessage($notification, []);
         self::assertSame('<main>Contact: person@example.com</main>', $message->getSymfonyEmail()->getHtmlBody());
         self::assertSame('Contact: person@example.com', $message->getSymfonyEmail()->getTextBody());
+    }
+
+    public function testFormSpecificNotificationRendersLegacyFormToken(): void
+    {
+        $notification = $this->notification();
+        $notification->formId = 7;
+        $notification->subject = '{{ form }} ({{ form.handle }})';
+        $notification->textBody = <<<'TWIG'
+            Section: Technical Support
+            Summary: {{ form }} from {{ firstName }} {{ lastName }}
+            Details:
+            {% for field in allFields %}{{ field.label }}: {{ field.valueAsString }}
+            {% endfor %}
+            Submitted: {{ submission.dateCreated.format('F j, Y H:i:s') }}
+            TWIG;
+        $notification->body = '<p>{{ form }} / {{ form.name }}</p>';
+
+        $form = $this->createStub(Form::class);
+        $form->method('getName')->willReturn('Help & Support');
+        $form->method('getHandle')->willReturn('support');
+
+        $firstName = $this->createStub(FieldInterface::class);
+        $firstName->method('getLabel')->willReturn('First Name');
+        $firstName->method('getValueAsString')->willReturn('Jane');
+        $lastName = $this->createStub(FieldInterface::class);
+        $lastName->method('getLabel')->willReturn('Last Name');
+        $lastName->method('getValueAsString')->willReturn('Doe');
+
+        $submission = $this->createStub(Submission::class);
+        $submission->dateCreated = new \DateTime('2026-12-01 12:00:00 UTC');
+
+        $email = $this->mailer->compileMessage($notification, [
+            'form' => $form,
+            'firstName' => $firstName,
+            'lastName' => $lastName,
+            'allFields' => [$firstName, $lastName],
+            'submission' => $submission,
+        ])->getSymfonyEmail();
+
+        self::assertSame('Help & Support (support)', $email->getSubject());
+        self::assertSame('<p>Help &amp; Support / Help &amp; Support</p>', $email->getHtmlBody());
+        self::assertSame(<<<'TEXT'
+            Section: Technical Support
+            Summary: Help & Support from Jane Doe
+            Details:
+            First Name: Jane
+            Last Name: Doe
+            Submitted: December 1, 2026 12:00:00
+            TEXT, $email->getTextBody());
     }
 
     public function testSendFailureRecordsTheFieldInCustomerDiagnostics(): void

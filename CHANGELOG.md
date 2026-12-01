@@ -18,6 +18,7 @@
 - Unified selected-card styling across control panel settings and form setup, and aligned icons with their labels in Guided Setup.
 
 ### Fixed
+- Fixed form-specific email notification templates failing when `{{ form }}` is used to display the form name. [#2720](https://github.com/solspace/craft-freeform/issues/2720)
 - Fixed folder checks and installation in **Settings → Demo Templates**. [#2719](https://github.com/solspace/craft-freeform/issues/2719)
 - Fixed **Dotdigital v3** so it sends the selected email opt-in and format settings. **Verified Double** allows Dotdigital to request confirmation when resubscribing a contact.
 

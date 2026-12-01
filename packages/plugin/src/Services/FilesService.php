@@ -77,6 +77,10 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
+        if (!UploadedFile::getInstancesByName($field->getHandle(), ensureTempFilesExist: false)) {
+            return null;
+        }
+
         $uploadedFileCount = \count($_FILES[$field->getHandle()]['name']);
 
         $sampleIndexes = [];
@@ -116,7 +120,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             $asset = $this->saveUploadedFileToFolder($uploadedFile, $folder, $errors, $field);
             if ($asset) {
                 $assetId = $asset->id;
-                $this->markAssetUnfinalized($assetId);
+                $this->markAssetUnfinalized($assetId, $field, FormSecret::get($form));
 
                 $uploadedAssetIds[] = $assetId;
             }
@@ -308,7 +312,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
             if ($response) {
                 $assetId = $asset->id;
-                $this->markAssetUnfinalized($assetId);
+                $this->markAssetUnfinalized($assetId, $field, FormSecret::get($form));
 
                 $uploadedAssetIds[] = $assetId;
             } elseif ($asset) {

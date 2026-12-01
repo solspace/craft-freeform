@@ -21,6 +21,9 @@
 - Fixed folder checks and installation in **Settings → Demo Templates**. [#2719](https://github.com/solspace/craft-freeform/issues/2719)
 - Fixed **Dotdigital v3** so it sends the selected email opt-in and format settings. **Verified Double** allows Dotdigital to request confirmation when resubscribing a contact.
 
+### Security
+- Restricted **File Upload** and **File Drag & Drop** fields to files uploaded for the current form session or already attached to the submission being edited.
+
 ## 5.19.0 - 2026-11-29
 
 ### Added

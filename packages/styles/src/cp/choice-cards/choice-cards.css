@@ -1,3 +1,10 @@
+:root {
+  --ff-card-selected-bg: var(
+    --ui-card-selected-bg,
+    light-dark(#e4e7eb, var(--ui-control-hover-bg-color, #30363d))
+  );
+}
+
 .ff-choice-cards {
   display: flex;
   flex-wrap: wrap;
@@ -19,13 +26,6 @@
     --ui-card-selected-border,
     var(--ui-control-selected-border, var(--link-color, #3476b8))
   );
-  --choice-selected-background: var(
-    --ui-card-selected-bg,
-    var(
-      --ui-control-selected-bg,
-      color-mix(in srgb, var(--choice-accent) 4%, var(--pane-bg, #fff))
-    )
-  );
   --choice-selected-heading: var(
     --ui-card-selected-color,
     var(--ui-control-selected-color, var(--text-color, #235b91))
@@ -45,15 +45,6 @@
   background: light-dark(var(--white, #fff), var(--pane-bg, #fff));
   border: 1px solid var(--gray-200, #cdd8e4);
   border-radius: 6px;
-  :root:not([data-dark-mode="dark"]) & {
-    --choice-accent: #3476b8;
-  }
-  :root:not([data-dark-mode="dark"]) & {
-    --choice-selected-background: #edf5fd;
-  }
-  :root:not([data-dark-mode="dark"]) & {
-    --choice-selected-heading: #235b91;
-  }
 }
 
 .ff-choice-card:has(input:checked) {
@@ -61,12 +52,9 @@
     --ui-card-selected-color,
     var(--ui-control-selected-color, var(--text-color, #33404d))
   );
-  background: var(--choice-selected-background);
+  background: var(--ff-card-selected-bg);
   border-color: var(--choice-accent);
   box-shadow: none;
-  :root:not([data-dark-mode="dark"]) & {
-    box-shadow: inset 0 0 0 1px var(--choice-accent);
-  }
 }
 .ff-choice-card:has(input:checked) .choice-heading {
   color: var(--choice-selected-heading);
@@ -155,7 +143,6 @@
 /* Neutral selected cards in Light, with teal reserved for the radio dot. */
 :root:not([data-dark-mode="dark"]) .ff-choice-card {
   --choice-accent: var(--gray-300, #9aa5b1);
-  --choice-selected-background: #e4e7eb;
   --choice-selected-heading: var(--text-color, #3f4d5a);
 }
 
@@ -189,7 +176,6 @@
 
 :root[data-dark-mode="dark"] .ff-choice-card {
   --choice-accent: var(--gray-350);
-  --choice-selected-background: var(--ui-control-hover-bg-color);
   --choice-selected-heading: var(--gray-800);
 }
 :root[data-dark-mode="dark"] .ff-choice-card:has(input:checked) {

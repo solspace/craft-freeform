@@ -515,7 +515,7 @@ const Chooser = styled(ModalContainer)<{ $optionCount: number }>`
   [data-method=blank] { --method-color: light-dark(#2e8b81, #64c9bc);  --method-border: var(--hairline-color); }
   .form-start-card:hover:not(:disabled) { border-color: var(--method-color); transform: translateY(-3px); box-shadow: 0 8px 24px #3f6b9a15; }
   .form-start-card[data-setup=true] .form-start-action { border-top-style: dashed; }
-  .form-start-card[data-selected=true] { border-color: var(--method-color); }
+  .form-start-card[data-selected=true] { border-color: var(--method-color); background: var(--ff-card-selected-bg); }
   button:focus-visible { outline: 2px solid var(--method-color, #387ebf); outline-offset: 3px; }
   .form-start-art { position: relative; display: grid; place-items: center; width: 100%; height: 100px; flex: none; border: 1px solid var(--method-border); border-radius: 8px; color: var(--method-color);
     background: radial-gradient(circle at 1px 1px, var(--method-border) .6px, transparent .9px) 0 0 / 9px 9px, var(--method-wash); overflow: hidden; }

@@ -8,6 +8,7 @@
 ### Fixed
 - Fixed indexing and searching custom submission attributes registered through Craft’s search events. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
 - Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2730](https://github.com/solspace/craft-freeform/issues/2730)
+- Fixed removing and submitting files uploaded through headless File Drag & Drop fields.
 
 ## 5.19.2 - 2026-12-02
 

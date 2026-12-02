@@ -1,6 +1,7 @@
 import type {
   FieldMountContext,
   FreeformExtension,
+  FreeformManifest,
   ManifestFieldDefinition,
 } from "@solspace/freeform-core";
 import { resolveUrl } from "@solspace/freeform-core";
@@ -40,21 +41,11 @@ function supportsFileDnd(field: ManifestFieldDefinition): boolean {
   );
 }
 
-function resolveUploadToken(formHandle: string): string {
-  const key = `ff-upload-token:${formHandle}`;
+function readUploadToken(key: string): string | null {
   try {
-    const existing = sessionStorage.getItem(key);
-    if (existing) {
-      return existing;
-    }
-    const token =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `ff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    sessionStorage.setItem(key, token);
-    return token;
+    return sessionStorage.getItem(key);
   } catch {
-    return `ff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return null;
   }
 }
 
@@ -109,20 +100,46 @@ async function readCsrfToken(
   }
 }
 
-function resolveBaseUrl(context: FieldMountContext): string {
-  if (context.baseUrl) {
-    return context.baseUrl;
-  }
-
-  return context.manifest.site?.baseUrl ?? "";
-}
-
 export function createFileDndExtension(): FreeformExtension {
+  const sessions = new Map<
+    string,
+    { token: string | null; pending: Promise<void> }
+  >();
+
+  const getSession = (manifest: FreeformManifest, baseUrl: string) => {
+    const key = `ff-upload-token:${baseUrl.replace(/\/$/, "")}:${manifest.form.uid}`;
+    let session = sessions.get(key);
+    if (!session) {
+      session = { token: readUploadToken(key), pending: Promise.resolve() };
+      sessions.set(key, session);
+    }
+    return { key, session };
+  };
+
   return {
     name: "file-dnd",
     version: PACKAGE_VERSION,
 
     supports: supportsFileDnd,
+
+    buildPayload({ manifest, baseUrl, values, setMeta }) {
+      const hasUploads = Object.values(manifest.fields).some((field) => {
+        const value = values[field.handle];
+        return (
+          supportsFileDnd(field) && Array.isArray(value) && value.length > 0
+        );
+      });
+      if (!hasUploads) {
+        return;
+      }
+      const { session } = getSession(
+        manifest,
+        baseUrl || manifest.site?.baseUrl || "",
+      );
+      if (session.token) {
+        setMeta({ uploadToken: session.token });
+      }
+    },
 
     async mount(context: FieldMountContext) {
       const { field, element, setValue, value, manifest } = context;
@@ -130,7 +147,7 @@ export function createFileDndExtension(): FreeformExtension {
         return;
       }
 
-      const baseUrl = resolveBaseUrl(context);
+      const baseUrl = context.baseUrl || manifest.site?.baseUrl || "";
       const config = getConfig(field);
       const uploadUrl = config.uploadUrl
         ? resolveUrl(baseUrl, config.uploadUrl)
@@ -148,8 +165,7 @@ export function createFileDndExtension(): FreeformExtension {
         return;
       }
 
-      const formHandle = manifest.form.handle;
-      const uploadToken = resolveUploadToken(formHandle);
+      const { key, session } = getSession(manifest, baseUrl);
       const maxFiles = config.maxFiles ?? 1;
       const maxBytes = config.maxFileSizeBytes ?? 2048 * 1000;
       const uploaded: UploadedFileMeta[] = [];
@@ -350,11 +366,12 @@ export function createFileDndExtension(): FreeformExtension {
               );
               const body = new FormData();
               body.append("id", file.id);
-              body.append("uploadToken", uploadToken);
               const headers: Record<string, string> = {
-                "X-Freeform-Upload-Token": uploadToken,
                 Accept: "application/json",
               };
+              if (session.token) {
+                headers["X-Freeform-Upload-Token"] = session.token;
+              }
               if (csrf) {
                 headers["X-CSRF-Token"] = csrf.value;
                 body.append(csrf.name, csrf.value);
@@ -391,8 +408,7 @@ export function createFileDndExtension(): FreeformExtension {
         }
       };
 
-      const uploadFiles = async (fileList: FileList | File[]) => {
-        const files = Array.from(fileList);
+      const uploadFiles = async (files: File[]) => {
         for (const file of files) {
           if (uploaded.length >= maxFiles) {
             setMessage(`Maximum file upload limit of ${maxFiles} reached`);
@@ -412,12 +428,13 @@ export function createFileDndExtension(): FreeformExtension {
           );
           const body = new FormData();
           body.append(field.handle, file);
-          body.append("uploadToken", uploadToken);
 
           const headers: Record<string, string> = {
-            "X-Freeform-Upload-Token": uploadToken,
             Accept: "application/json",
           };
+          if (session.token) {
+            headers["X-Freeform-Upload-Token"] = session.token;
+          }
           if (csrf) {
             headers["X-CSRF-Token"] = csrf.value;
             body.append(csrf.name, csrf.value);
@@ -434,12 +451,23 @@ export function createFileDndExtension(): FreeformExtension {
             const json = (await response.json()) as {
               success?: boolean;
               data?: UploadedFileMeta;
+              meta?: { uploadToken?: string };
               message?: string;
               errors?: string[];
             };
             if (!response.ok || !json.success || !json.data?.id) {
               setMessage(json.errors?.[0] || json.message || "Upload failed.");
               continue;
+            }
+
+            const token = json.meta?.uploadToken;
+            if (typeof token === "string" && token) {
+              session.token = token;
+              try {
+                sessionStorage.setItem(key, token);
+              } catch {
+                // Keep using the token in memory if storage is unavailable.
+              }
             }
 
             uploaded.push({
@@ -460,6 +488,14 @@ export function createFileDndExtension(): FreeformExtension {
         }
       };
 
+      const queueUpload = (fileList: FileList) => {
+        const files = Array.from(fileList);
+        // Let the first upload establish the token before another field uses it.
+        session.pending = session.pending
+          .then(() => uploadFiles(files))
+          .catch(() => setMessage("Upload failed."));
+      };
+
       const onDrag = (event: DragEvent) => {
         event.preventDefault();
         event.stopPropagation();
@@ -475,7 +511,7 @@ export function createFileDndExtension(): FreeformExtension {
         event.stopPropagation();
         delete dropzone.dataset.dragging;
         if (event.dataTransfer?.files?.length) {
-          void uploadFiles(event.dataTransfer.files);
+          queueUpload(event.dataTransfer.files);
         }
       };
 
@@ -491,7 +527,7 @@ export function createFileDndExtension(): FreeformExtension {
       });
       fileInput.addEventListener("change", () => {
         if (fileInput.files?.length) {
-          void uploadFiles(fileInput.files);
+          queueUpload(fileInput.files);
           fileInput.value = "";
         }
       });

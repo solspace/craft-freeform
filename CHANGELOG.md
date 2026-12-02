@@ -5,6 +5,7 @@
 ### Fixed
 - Restored Craft environment variables (for example `$EMAIL_SYSTEM`) in sandboxed notification From Name, From Email, Reply-To, Cc, and Bcc fields. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
 - Restored `{% extends %}` / `{% block %}` layout support for sandboxed email notification templates, resolving parents from the site templates directory (and the Freeform email template directory when configured). Additional sandbox tags, filters, functions, and template roots can be widened in `config/freeform.php` via `notificationSandbox`. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+- Added sender reference and shared layout checks to **Freeform → Settings → Diagnostics → Notification Readiness**. The check identifies the affected notifications and explains the configuration changes they need. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
 
 ## 5.19.1 - 2026-12-02
 

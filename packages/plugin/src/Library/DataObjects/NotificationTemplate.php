@@ -113,22 +113,7 @@ class NotificationTemplate implements IdentificatorInterface
         $template->replyToEmail = $template->getMetadata('replyToEmail');
         $template->subject = $template->getMetadata('subject', $failOnError) ?? '';
 
-        $body = $text = $template->templateData;
-
-        $textPattern = "/({#\\s*text\\s*#}\n?)([\\s\\S]*)({#\\s*\\/text\\s*#}\n?)/";
-        if (preg_match($textPattern, $body, $textMatches)) {
-            $text = $textMatches[2];
-            $body = preg_replace($textPattern, '', $template->templateData);
-            $template->autoText = false;
-        } else {
-            $template->autoText = true;
-        }
-
-        $body = preg_replace("/{#.*#}\n?/", '', $body);
-        $text = preg_replace("/{#.*#}\n?/", '', $text);
-
-        $template->body = $body;
-        $template->textBody = $text;
+        ['bodyHtml' => $template->body, 'bodyText' => $template->textBody, 'autoText' => $template->autoText] = self::getFileBodies($template->templateData);
 
         $includeAttachments = $template->getMetadata('includeAttachments');
         $template->includeAttachments = $includeAttachments && 'true' === strtolower($includeAttachments);
@@ -160,6 +145,19 @@ class NotificationTemplate implements IdentificatorInterface
         }
 
         return $template;
+    }
+
+    /** Extract the file's message bodies without evaluating notification metadata. */
+    public static function getFileBodies(string $source): array
+    {
+        $textPattern = "/({#\\s*text\\s*#}\n?)([\\s\\S]*)({#\\s*\\/text\\s*#}\n?)/";
+        $hasText = preg_match($textPattern, $source, $textMatches);
+
+        return [
+            'bodyHtml' => preg_replace("/{#.*#}\n?/", '', $hasText ? preg_replace($textPattern, '', $source) : $source),
+            'bodyText' => preg_replace("/{#.*#}\n?/", '', $hasText ? $textMatches[2] : $source),
+            'autoText' => !$hasText,
+        ];
     }
 
     #[Ignore]

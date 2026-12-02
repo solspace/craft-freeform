@@ -1,5 +1,10 @@
 # Solspace Freeform Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed indexing and searching custom submission attributes registered through Craft’s search events. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
+
 ## 5.19.2 - 2026-12-02
 
 ### Fixed

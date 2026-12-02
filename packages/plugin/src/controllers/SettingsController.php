@@ -220,13 +220,13 @@ class SettingsController extends BaseController
 
         $postData = \Craft::$app->request->post('settings', []);
 
-        if (!Freeform::getInstance()->isPro() && array_intersect(array_keys($postData), [
+        if (array_intersect(array_keys($postData), [
             'allowEmailResponses',
             'emailResponseWorkflow',
             'emailResponseSubject',
             'emailResponseGreeting',
             'emailResponseSignature',
-        ])) {
+        ]) && !Freeform::getInstance()->isPro()) {
             throw new ForbiddenHttpException();
         }
 

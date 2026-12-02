@@ -803,14 +803,10 @@ class Submission extends Element
                 unset($titles['userId']);
             }
 
-            if (!Freeform::getInstance()->isPro()) {
-                unset($titles['replyStatus']);
-            }
-
             $attributes = $titles;
         }
 
-        return $attributes;
+        return static::supportsReplyStatusColumn() ? $attributes : array_diff_key($attributes, ['replyStatus' => true]);
     }
 
     protected static function defineDefaultTableAttributes(string $source): array
@@ -819,11 +815,16 @@ class Submission extends Element
             'id',
             'title',
             'status',
-            ...(Freeform::getInstance()->isPro() ? ['replyStatus'] : []),
+            ...(static::supportsReplyStatusColumn() ? ['replyStatus'] : []),
             'dateCreated',
             'form',
             'sourceUrl',
         ];
+    }
+
+    protected static function supportsReplyStatusColumn(): bool
+    {
+        return Freeform::getInstance()->isPro();
     }
 
     protected static function defineSearchableAttributes(): array

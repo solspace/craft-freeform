@@ -3,11 +3,14 @@
 namespace Solspace\Freeform\Integrations\SpamBlocking\OOPSpam;
 
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\SpamBlocking\RemoteSpamFilter;
 
+#[Edition(Edition::LITE)]
+#[Edition(Edition::PRO)]
 #[Type(name: 'OOPSpam', type: Type::TYPE_SPAM_BLOCK, readme: __DIR__.'/README.md', iconPath: __DIR__.'/icon.svg')]
 class OOPSpam extends RemoteSpamFilter
 {

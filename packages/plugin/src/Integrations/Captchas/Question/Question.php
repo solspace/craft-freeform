@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Integrations\Captchas\Question;
 use craft\helpers\Html;
 use craft\services\Security;
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Form\Form;
@@ -12,6 +13,8 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Captchas\CaptchasBundle;
 use Solspace\Freeform\Integrations\Captchas\ChallengeIntegration;
 
+#[Edition(Edition::LITE)]
+#[Edition(Edition::PRO)]
 #[Type(name: 'Question', type: Type::TYPE_CAPTCHAS, readme: __DIR__.'/README.md', iconPath: __DIR__.'/icon.svg')]
 class Question extends ChallengeIntegration
 {

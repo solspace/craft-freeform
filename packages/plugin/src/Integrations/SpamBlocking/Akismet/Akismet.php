@@ -4,9 +4,12 @@ namespace Solspace\Freeform\Integrations\SpamBlocking\Akismet;
 
 use craft\helpers\UrlHelper;
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\SpamBlocking\RemoteSpamFilter;
 
+#[Edition(Edition::LITE)]
+#[Edition(Edition::PRO)]
 #[Type(name: 'Akismet', type: Type::TYPE_SPAM_BLOCK, readme: __DIR__.'/README.md', iconPath: __DIR__.'/icon.svg')]
 class Akismet extends RemoteSpamFilter
 {

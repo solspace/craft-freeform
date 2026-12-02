@@ -20,6 +20,7 @@ use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Models\IntegrationModel;
 use yii\base\Event;
+use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -331,6 +332,11 @@ class IntegrationsController extends BaseCpApiController
 
         $this->getIntegrationsService()->parsePostedModelData($model, array_keys($metadata));
         $integration = $model->getIntegrationObject();
+
+        $edition = Freeform::getInstance()->edition;
+        if (!$integration->getTypeDefinition()->editionCheck($edition)) {
+            throw new ForbiddenHttpException(Freeform::t('Not available for {edition} edition', ['edition' => ucfirst($edition)]));
+        }
 
         try {
             $integration->onBeforeSave();

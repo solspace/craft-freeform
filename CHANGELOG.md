@@ -1,5 +1,10 @@
 # Solspace Freeform Changelog
 
+## 5.19.2 - 2026-12-02
+
+### Fixed
+- Temporarily restored shared notification template rendering from before the 5.19.1 sandbox expansion so env vars, `{% extends %}`, wrappers, and file-based templates work again without extra config. Form-specific templates remain sandboxed. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+
 ## 5.19.1 - 2026-12-02
 
 ### Added

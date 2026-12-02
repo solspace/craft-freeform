@@ -13,7 +13,9 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Models\Eloquent\EloquentFlags;
+use Solspace\Freeform\Models\Eloquent\FavoriteFieldRepository;
 
 /**
  * @property int       $id
@@ -25,9 +27,22 @@ use craft\db\ActiveRecord;
  * @property \DateTime $dateUpdated
  * @property string    $uid
  */
-class FavoriteFieldRecord extends ActiveRecord
+class FavoriteFieldRecord extends Record
 {
     public const TABLE = '{{%freeform_favorite_fields}}';
+
+    /**
+     * Eloquent leaf model.
+     * Prefer {@see SoftFavoriteFieldRecord} when true; keep this AR path when false.
+     */
+    public static function softAvailable(): bool
+    {
+        if (!EloquentFlags::isAvailable(FavoriteFieldRepository::ENV_FLAG)) {
+            return false;
+        }
+
+        return class_exists(SoftFavoriteFieldRecord::class);
+    }
 
     /**
      * Returns the name of the associated database table.

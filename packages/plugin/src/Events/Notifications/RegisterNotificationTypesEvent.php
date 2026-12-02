@@ -5,25 +5,23 @@ namespace Solspace\Freeform\Events\Notifications;
 use Solspace\Freeform\Attributes\Notification\Type;
 use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Notifications\NotificationInterface;
 
-class RegisterNotificationTypesEvent extends ArrayableEvent
+/**
+ * Freeform-owned registration event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class RegisterNotificationTypesEvent
 {
     /** @var Type[] */
     private array $types = [];
 
-    public function __construct(private PropertyProvider $propertyProvider)
-    {
-        parent::__construct();
-    }
+    public function __construct(private PropertyProvider $propertyProvider) {}
 
-    public function fields(): array
-    {
-        return ['types'];
-    }
-
+    /**
+     * @return Type[]
+     */
     public function getTypes(): array
     {
         return $this->types;

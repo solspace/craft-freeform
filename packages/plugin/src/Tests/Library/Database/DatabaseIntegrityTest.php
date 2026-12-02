@@ -2,101 +2,125 @@
 
 namespace Solspace\Freeform\Tests\Library\Database;
 
-use craft\db\Connection;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Database\DatabaseIntegrity;
 use Solspace\Freeform\migrations\Install;
-use yii\db\ColumnSchema;
-use yii\db\Command;
-use yii\db\IndexConstraint;
-use yii\db\mysql\Schema;
-use yii\db\TableSchema;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(DatabaseIntegrity::class)]
 class DatabaseIntegrityTest extends TestCase
 {
-    private const DEFINITION = ['table' => '{{%freeform_forms}}', 'columns' => ['id', 'handle'], 'indexes' => [['columns' => ['handle'], 'unique' => true, 'primary' => false]]];
+    use UsesCraft6Container;
+
+    private const DEFINITION = [
+        'table' => '{{%freeform_forms}}',
+        'columns' => ['id', 'handle'],
+        'indexes' => [['columns' => ['handle'], 'unique' => true, 'primary' => false]],
+    ];
 
     public function testMissingTableAndColumnsAreReportedWithoutRowQueries(): void
     {
-        [$integrity, $table, $db] = $this->fixture();
-        $db->expects($this->never())->method('createCommand');
+        $integrity = new DatabaseIntegrity();
+
         $missing = self::DEFINITION;
         $missing['table'] = '{{%missing}}';
-        $this->assertStringContainsString('required table is missing', $integrity->inspectTable($missing)[0]['message']);
-        unset($table->columns['handle']);
+        $issues = $integrity->inspectTable($missing);
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('required table is missing', $issues[0]['message']);
+
+        Schema::create('freeform_forms', static function (Blueprint $table): void {
+            $table->integer('id', true);
+        });
         $issues = $integrity->inspectTable(self::DEFINITION);
-        $this->assertCount(1, $issues);
-        $this->assertStringContainsString('Required columns are missing: handle', $issues[0]['message']);
+        self::assertCount(1, $issues);
+        self::assertStringContainsString('Required columns are missing: handle', $issues[0]['message']);
     }
 
     public function testIndexNamesAndUniqueColumnOrderDoNotMatter(): void
     {
-        [$integrity] = $this->fixture([new IndexConstraint(['name' => 'old_name', 'columnNames' => ['handle', 'id'], 'isUnique' => true, 'isPrimary' => false])]);
-        $this->assertTrue($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['id', 'handle'], 'unique' => true, 'primary' => false]));
-        $this->assertFalse($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['handle'], 'unique' => true, 'primary' => false]));
-        $this->assertTrue($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['handle'], 'unique' => false, 'primary' => false]));
-        $this->assertFalse($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['id'], 'unique' => false, 'primary' => false]));
+        Schema::create('freeform_forms', static function (Blueprint $table): void {
+            $table->integer('id');
+            $table->string('handle');
+            $table->unique(['handle', 'id'], 'old_name');
+        });
+        $integrity = new DatabaseIntegrity();
+
+        self::assertTrue($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['id', 'handle'], 'unique' => true, 'primary' => false]));
+        self::assertFalse($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['handle'], 'unique' => true, 'primary' => false]));
+        self::assertTrue($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['handle'], 'unique' => false, 'primary' => false]));
+        self::assertFalse($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['id'], 'unique' => false, 'primary' => false]));
     }
 
     public function testMissingUniqueConstraintAndPrimaryKeyAreReported(): void
     {
-        [$integrity] = $this->fixture([new IndexConstraint(['columnNames' => ['id'], 'isUnique' => true, 'isPrimary' => false])]);
-        $this->assertStringContainsString('unique constraint is missing', $integrity->inspectTable(self::DEFINITION)[0]['message']);
-        $this->assertFalse($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['id'], 'unique' => true, 'primary' => true]));
+        Schema::create('freeform_forms', static function (Blueprint $table): void {
+            $table->integer('id');
+            $table->string('handle');
+            $table->unique(['id']);
+        });
+        $integrity = new DatabaseIntegrity();
+
+        $issues = $integrity->inspectTable(self::DEFINITION);
+        self::assertStringContainsString('unique constraint is missing', $issues[0]['message']);
+        self::assertFalse($integrity->hasIndex('{{%freeform_forms}}', ['columns' => ['id'], 'unique' => true, 'primary' => true]));
     }
 
     public function testNotificationLogLookupAcceptsItsHistoricalFreshInstallVariantOnly(): void
     {
-        [$integrity] = $this->fixture([new IndexConstraint(['columnNames' => ['type', 'identifier', 'name', 'dateCreated'], 'isUnique' => false, 'isPrimary' => false])]);
+        Schema::create('freeform_notification_log', static function (Blueprint $table): void {
+            $table->integer('id', true);
+            $table->string('type')->nullable();
+            $table->string('identifier')->nullable();
+            $table->string('name')->nullable();
+            $table->string('dateCreated')->nullable();
+            $table->index(['type', 'identifier', 'name', 'dateCreated']);
+        });
+        $integrity = new DatabaseIntegrity();
+
         $expected = ['columns' => ['type', 'identifier', 'name', 'digestDate'], 'unique' => false, 'primary' => false];
-        $this->assertTrue($integrity->hasIndex('{{%freeform_notification_log}}', $expected));
-        $this->assertFalse($integrity->hasIndex('{{%other}}', $expected));
+        self::assertTrue($integrity->hasIndex('{{%freeform_notification_log}}', $expected));
+        self::assertFalse($integrity->hasIndex('{{%other}}', $expected));
         $expected['unique'] = true;
-        $this->assertFalse($integrity->hasIndex('{{%freeform_notification_log}}', $expected));
+        self::assertFalse($integrity->hasIndex('{{%freeform_notification_log}}', $expected));
     }
 
     public function testExpectedIndexesRespectLaterUpgradeMigrations(): void
     {
-        [$integrity, , $db, $schema] = $this->fixture();
-        $definitions = (new Install(['db' => $db]))->getTableDefinitions();
+        $definitions = (new Install())->getTableDefinitions();
         $byTable = array_column($definitions, null, 'table');
         $notificationIndexes = $byTable['{{%freeform_notification_templates}}']['indexes'];
-        $this->assertSame([], array_values(array_filter($notificationIndexes, static fn ($index) => $index['unique'] && !$index['primary'])));
+        self::assertSame([], array_values(array_filter($notificationIndexes, static fn ($index) => $index['unique'] && !$index['primary'])));
         $idempotency = array_values(array_filter($byTable['{{%freeform_submissions}}']['indexes'], static fn ($index) => ['idempotencyKey', 'formId', 'dateCreated'] === $index['columns']));
-        $this->assertCount(1, $idempotency);
-        $this->assertFalse($idempotency[0]['unique']);
-        $this->assertContains(['columns' => ['type', 'identifier', 'name', 'digestDate'], 'unique' => false, 'primary' => false], $byTable['{{%freeform_notification_log}}']['indexes']);
+        self::assertCount(1, $idempotency);
+        self::assertFalse($idempotency[0]['unique']);
+        self::assertContains(['columns' => ['type', 'identifier', 'name', 'digestDate'], 'unique' => false, 'primary' => false], $byTable['{{%freeform_notification_log}}']['indexes']);
     }
 
-    public function testPerFormStorageCheckReadsOnlyFormIds(): void
+    public function testPerFormStorageCheckReportsMissingSubmissionTables(): void
     {
-        [$integrity, , $db] = $this->fixture();
-        $command = $this->createMock(Command::class);
-        $command->method('queryColumn')->willReturn([1, 2]);
-        $command->expects($this->never())->method('execute');
-        $db->expects($this->once())->method('createCommand')->with('SELECT [[id]] FROM {{%freeform_forms}}')->willReturn($command);
-        $issues = $integrity->inspect();
-        $this->assertSame('Form #2', end($issues)['relationship']);
-        $this->assertStringContainsString('per-form submission table is missing', end($issues)['message']);
-    }
+        foreach (['users', 'sites', 'assets'] as $coreTable) {
+            Schema::create($coreTable, static function (Blueprint $table): void {
+                $table->integer('id', true);
+            });
+        }
+        (new Install())->up();
 
-    private function fixture(array $indexes = []): array
-    {
-        $db = $this->getMockBuilder(Connection::class)->onlyMethods(['getSchema', 'createCommand'])->getMock();
-        $db->tablePrefix = 'craft_';
-        $db->dsn = 'mysql:host=localhost;dbname=test';
-        $schema = $this->getMockBuilder(Schema::class)->onlyMethods(['getTableSchema', 'getTableIndexes', 'getTableNames', 'refresh'])->getMock();
-        $schema->db = $db;
-        $db->method('getSchema')->willReturn($schema);
-        $schema->method('getTableIndexes')->willReturn($indexes);
-        $schema->method('getTableNames')->willReturn(['craft_freeform_submissions_contact_1', 'backup_craft_freeform_submissions_contact_2']);
-        $table = new TableSchema(['name' => 'craft_freeform_forms', 'columns' => ['id' => new ColumnSchema(), 'handle' => new ColumnSchema()]]);
-        $schema->method('getTableSchema')->willReturnCallback(static fn ($name) => $schema->getRawTableName($name) === 'craft_freeform_forms' ? $table : null);
-        $integrity = $this->getMockBuilder(DatabaseIntegrity::class)->setConstructorArgs([$db])->onlyMethods(['getDefinitions'])->getMock();
-        $integrity->method('getDefinitions')->willReturn([self::DEFINITION]);
+        DB::table('freeform_forms')->insert([
+            ['id' => 1, 'type' => 'Standard', 'name' => 'One', 'handle' => 'one', 'spamBlockCount' => 0, 'dateCreated' => '2026-01-01 00:00:00', 'dateUpdated' => '2026-01-01 00:00:00', 'uid' => 'u1'],
+            ['id' => 2, 'type' => 'Standard', 'name' => 'Two', 'handle' => 'two', 'spamBlockCount' => 0, 'dateCreated' => '2026-01-01 00:00:00', 'dateUpdated' => '2026-01-01 00:00:00', 'uid' => 'u2'],
+        ]);
+        Schema::create('freeform_submissions_one_1', static function (Blueprint $table): void {
+            $table->integer('id')->primary();
+        });
 
-        return [$integrity, $table, $db, $schema];
+        $issues = (new DatabaseIntegrity())->inspect();
+        self::assertNotEmpty($issues);
+        $last = end($issues);
+        self::assertSame('Form #2', $last['relationship']);
+        self::assertStringContainsString('per-form submission table is missing', $last['message']);
     }
 }

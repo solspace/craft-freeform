@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Library\DataObjects\Form\Defaults\Categories;
 
-use craft\helpers\StringHelper;
 use Solspace\Freeform\Attributes\Defaults\EmptyValue;
 use Solspace\Freeform\Attributes\Defaults\Label;
 use Solspace\Freeform\Attributes\Defaults\OptionsGenerator;
@@ -16,6 +15,7 @@ use Solspace\Freeform\Library\DataObjects\Form\Defaults\ConfigItems\BoolItem;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\ConfigItems\DefaultConfigInterface;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\ConfigItems\SelectItem;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 
 abstract class BaseCategory implements CategoryInterface, \IteratorAggregate, \JsonSerializable
 {

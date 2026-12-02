@@ -44,10 +44,7 @@
         placeholder: "Leave empty to use the Craft default of 1024."|t('freeform'),
     }) }}
 
-    <hr>
-
-    <input type="hidden" name="action" value="freeform/settings/save-settings">
-    {{ redirectInput('freeform/settings/queue-processing') }}
+    <hr>{{ redirectInput('freeform/settings/queue-processing') }}
     {{ csrfInput() }}
 
     {% set fmReady = craft.freeformServices.settings.isFormMonitorEnabledAndAuthorized() %}
@@ -128,7 +125,7 @@
             }
             
             $.ajax({
-                url: "{{ actionUrl('freeform/settings/disable-pinger') }}",
+                url: "{{ url('freeform/settings/disable-pinger') }}",
                 type: "post",
                 dataType: "json",
                 data: csrfData,
@@ -149,7 +146,7 @@
             }
             
             $.ajax({
-                url: "{{ actionUrl('freeform/settings/delete-pinger') }}",
+                url: "{{ url('freeform/settings/delete-pinger') }}",
                 type: "post",
                 dataType: "json",
                 data: csrfData,

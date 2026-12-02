@@ -4,10 +4,10 @@ namespace Solspace\Freeform\Library\Activity;
 
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
+use Illuminate\Database\QueryException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Twig\Error\LoaderError;
 use Twig\Error\SyntaxError;
-use yii\db\IntegrityException;
 
 /** Stable, non-personal diagnostic codes. Never derive display text from exception messages. */
 class ActivityContext
@@ -137,7 +137,7 @@ class ActivityContext
             \in_array($fallback, [self::MAIL_RENDER_FAILED, self::MAIL_PREPARATION_FAILED], true) && $exception instanceof LoaderError => self::MAIL_TEMPLATE_UNAVAILABLE,
             self::MAIL_SEND_EXCEPTION === $fallback && $exception instanceof TransportExceptionInterface
                 && \in_array($exception->getCode(), [530, 534, 535, 538], true) => self::MAIL_TRANSPORT_AUTH,
-            self::SUBMISSION_SAVE_EXCEPTION === $fallback && $exception instanceof IntegrityException => self::SUBMISSION_CONSTRAINT,
+            self::SUBMISSION_SAVE_EXCEPTION === $fallback && $exception instanceof QueryException => self::SUBMISSION_CONSTRAINT,
             default => $fallback,
         };
     }

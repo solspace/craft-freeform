@@ -16,6 +16,7 @@ namespace Solspace\Freeform\Services\Integrations;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegrationInterface;
+use Solspace\Freeform\Models\Eloquent\IntegrationFieldRepository;
 use Solspace\Freeform\Records\CrmFieldRecord;
 
 class CrmService extends IntegrationsService
@@ -54,6 +55,8 @@ class CrmService extends IntegrationsService
                 $usedFields[$field->getHandle()] = $field;
             }
 
+            $eloquent = IntegrationFieldRepository::isAvailable() ? new IntegrationFieldRepository() : null;
+
             foreach ($newFields as $field) {
                 $record = new CrmFieldRecord();
                 $record->integrationId = $integration->getId();
@@ -63,7 +66,20 @@ class CrmService extends IntegrationsService
                 $record->required = $field->isRequired();
                 $record->category = $category;
                 $record->options = json_encode($field->getOptions()->getIterator()->getArrayCopy());
-                $record->save();
+                if ($eloquent) {
+                    $row = $eloquent->createCrmFieldRow([
+                        'integrationId' => (int) $record->integrationId,
+                        'handle' => $record->handle,
+                        'label' => $record->label,
+                        'type' => $record->type,
+                        'required' => (bool) $record->required,
+                        'category' => $record->category,
+                        'options' => $record->options,
+                    ]);
+                    CrmFieldRecord::hydrateFromRow($record, $row);
+                } else {
+                    $record->save();
+                }
 
                 $existingRecords[$field->getHandle()] = $record;
             }
@@ -79,7 +95,20 @@ class CrmService extends IntegrationsService
                     $record->required = $field->isRequired();
                     $record->category = $category;
                     $record->options = json_encode($field->getOptions()->getIterator()->getArrayCopy());
-                    $record->save();
+                    if ($eloquent) {
+                        $row = $eloquent->updateCrmFieldRow((int) $record->id, [
+                            'label' => $record->label,
+                            'type' => $record->type,
+                            'required' => (bool) $record->required,
+                            'category' => $record->category,
+                            'options' => $record->options,
+                        ]);
+                        if ($row) {
+                            CrmFieldRecord::hydrateFromRow($record, $row);
+                        }
+                    } else {
+                        $record->save();
+                    }
                 }
             }
         }

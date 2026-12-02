@@ -4,9 +4,12 @@ namespace Solspace\Freeform\Integrations\Single\JavascriptTest\EventListeners;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterClosingTagEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterOpenTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Form\Form;
@@ -15,53 +18,44 @@ use Solspace\Freeform\Integrations\Single\JavascriptTest\JavascriptTest;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Services\Headless\HeadlessPayloadHelper;
 use Solspace\Freeform\Services\SettingsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class JavascriptTestBundle extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
         private IntegrationLoggerProvider $loggerProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_OUTPUT_AS_JSON,
-            [$this, 'attachToJson']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(OutputAsJsonEvent::class, [$this, 'attachToJson'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_AFTER_OPEN_TAG,
-            [$this, 'addJavascriptTestInputToForm']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderAfterOpenTagEvent::class, [$this, 'addJavascriptTestInputToForm'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_AFTER_CLOSING_TAG,
-            [$this, 'addJavascriptTestScript']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderAfterClosingTagEvent::class, [$this, 'addJavascriptTestScript'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_COLLECT_SCRIPTS,
-            [$this, 'collectScripts']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CollectScriptsEvent::class, [$this, 'collectScripts'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_BEFORE_VALIDATE,
-            [$this, 'validateJavascript']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'validateJavascript'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD,
-            [$this, 'attachToAjaxPayload']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PrepareAjaxResponsePayloadEvent::class, [$this, 'attachToAjaxPayload'])
+        ;
     }
 
     public function addJavascriptTestInputToForm(RenderTagEvent $event): void
@@ -98,7 +92,7 @@ class JavascriptTestBundle extends FeatureBundle
 
         $javascriptTestInputName = $integration->getInputName();
         $settings = $this->getSettingsService();
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             $logger->debug('Skipping Javascript Test check for logged in user');
 
             return;
@@ -135,7 +129,7 @@ class JavascriptTestBundle extends FeatureBundle
             $postedValue = $values[$javascriptTestInputName] ?? $meta['javascriptTest']['value'] ?? null;
         } else {
             /** @var array $postValues */
-            $postedValue = \Craft::$app->request->post($javascriptTestInputName);
+            $postedValue = request()->post($javascriptTestInputName);
             if ('' === $postedValue) {
                 $logger->debug('Javascript Test passed successfully.');
 

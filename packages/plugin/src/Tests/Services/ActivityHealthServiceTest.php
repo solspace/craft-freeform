@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -14,8 +16,7 @@ use Solspace\Freeform\Services\ActivityHealthService;
 use Solspace\Freeform\Services\LoggerService;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\db\Connection;
-use yii\web\ForbiddenHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 #[CoversClass(ActivityHealthService::class)]
 class ActivityHealthServiceTest extends TestCase
@@ -23,9 +24,7 @@ class ActivityHealthServiceTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYii;
     private Settings $settings;
-    private Connection $db;
     private ActivityHealthService $service;
     private string $path;
     private bool $allowAdminEdit = true;
@@ -33,11 +32,20 @@ class ActivityHealthServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYii = \Yii::$app;
         $this->path = sys_get_temp_dir().'/freeform-health-'.bin2hex(random_bytes(6));
         mkdir($this->path);
-        $this->db = new Connection(['dsn' => 'sqlite::memory:']);
-        $this->db->createCommand('CREATE TABLE freeform_activity (id INTEGER PRIMARY KEY, event TEXT, category TEXT, level TEXT, formId INTEGER, submissionId INTEGER, metadata TEXT, dateCreated TEXT, resolvedAt TEXT)')->execute();
+        Schema::dropIfExists('freeform_activity');
+        Schema::create('freeform_activity', static function ($table): void {
+            $table->increments('id');
+            $table->string('event');
+            $table->string('category');
+            $table->string('level');
+            $table->integer('formId')->nullable();
+            $table->integer('submissionId')->nullable();
+            $table->text('metadata')->nullable();
+            $table->string('dateCreated');
+            $table->string('resolvedAt')->nullable();
+        });
         $this->settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
         $provider = $this->createStub(SettingsService::class);
         $provider->method('getSettingsModel')->willReturn($this->settings);
@@ -47,76 +55,45 @@ class ActivityHealthServiceTest extends TestCase
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->with('logger')->willReturn(new LoggerService());
-        \Craft::$app = \Yii::$app = new class($this->db, $plugin, $this->path) {
-            public array $loadedModules;
-            public object $request;
-            public object $path;
+        \Craft::$app = (object) [
+            'loadedModules' => [Freeform::class => $plugin],
+            'request' => new class {
+                public function getIsConsoleRequest(): bool
+                {
+                    return true;
+                }
+            },
+            'path' => new class($this->path) {
+                public function __construct(private string $path) {}
 
-            public function __construct(private Connection $db, $plugin, string $path)
-            {
-                $this->loadedModules = [Freeform::class => $plugin];
-                $this->request = new class {
-                    public function getIsConsoleRequest(): bool
-                    {
-                        return true;
-                    }
-                };
-                $this->path = new class($path) {
-                    public function __construct(private string $path) {}
-
-                    public function getLogPath(): string
-                    {
-                        return $this->path;
-                    }
-                };
-            }
-
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-
-            public function getRequest(): object
-            {
-                return $this->request;
-            }
-
-            public function getIsInitialized(): bool
-            {
-                return false;
-            }
-
-            public function getUser(): object
-            {
-                return new class {
-                    public function getIsAdmin(): bool
-                    {
-                        return false;
-                    }
-                };
-            }
-
-            public function getConfig(): object
-            {
-                return new class {
-                    public function getGeneral(): object
-                    {
-                        return (object) ['cpTrigger' => 'admin', 'omitScriptNameInUrls' => true, 'baseCpUrl' => 'https://craft5.test', 'pathParam' => 'p', 'securityKey' => 'test'];
-                    }
-                };
-            }
-        };
+                public function getLogPath(): string
+                {
+                    return $this->path;
+                }
+            },
+            'user' => new class {
+                public function getIsAdmin(): bool
+                {
+                    return false;
+                }
+            },
+            'config' => new class {
+                public function getGeneral(): object
+                {
+                    return (object) ['cpTrigger' => 'admin', 'omitScriptNameInUrls' => true, 'baseCpUrl' => 'https://craft5.test', 'pathParam' => 'p', 'securityKey' => 'test'];
+                }
+            },
+        ];
     }
 
     protected function tearDown(): void
     {
-        $this->db->close();
+        Schema::dropIfExists('freeform_activity');
         foreach (glob($this->path.'/*') as $file) {
             unlink($file);
         }
         rmdir($this->path);
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYii;
     }
 
     public function testCountsUseTheSelectedWindowAndKeepResolvedActivityInOptionalTotals(): void
@@ -188,7 +165,7 @@ class ActivityHealthServiceTest extends TestCase
         self::assertSame(0, array_sum(array_column($result['trend'], 'count')));
         self::assertFalse($result['breakdown'][0]['recording']);
         self::assertSame([], $result['recent']);
-        $this->db->createCommand('DROP TABLE freeform_activity')->execute();
+        Schema::dropIfExists('freeform_activity');
         self::assertFalse($this->service->snapshot(7, [])['available']);
     }
 
@@ -242,12 +219,19 @@ class ActivityHealthServiceTest extends TestCase
 
     public function testActivityDataRequiresExplicitLogAccess(): void
     {
-        $this->expectException(ForbiddenHttpException::class);
+        $this->expectException(AccessDeniedHttpException::class);
         PermissionHelper::asAuthenticatedUser(fn () => $this->service->snapshot(7, []), []);
     }
 
     private function seed(string $event, string $category, string $level, string $when, bool $resolved = false): void
     {
-        $this->db->createCommand()->insert('freeform_activity', ['event' => $event, 'category' => $category, 'level' => $level, 'dateCreated' => (new \DateTimeImmutable($when, new \DateTimeZone('UTC')))->format('Y-m-d H:i:s'), 'metadata' => '{"message":"SECRET"}', 'resolvedAt' => $resolved ? gmdate('Y-m-d H:i:s') : null])->execute();
+        DB::table('freeform_activity')->insert([
+            'event' => $event,
+            'category' => $category,
+            'level' => $level,
+            'dateCreated' => (new \DateTimeImmutable($when, new \DateTimeZone('UTC')))->format('Y-m-d H:i:s'),
+            'metadata' => '{"message":"SECRET"}',
+            'resolvedAt' => $resolved ? gmdate('Y-m-d H:i:s') : null,
+        ]);
     }
 }

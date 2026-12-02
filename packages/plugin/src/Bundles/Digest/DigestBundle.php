@@ -3,12 +3,12 @@
 namespace Solspace\Freeform\Bundles\Digest;
 
 use Carbon\Carbon;
-use craft\helpers\Queue;
-use craft\web\Application;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\SendDigestJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
 
 class DigestBundle extends FeatureBundle
 {
@@ -18,16 +18,12 @@ class DigestBundle extends FeatureBundle
 
     public function __construct()
     {
-        if (!$this->plugin()->isInstalled || \Craft::$app->request->getIsConsoleRequest()) {
+        if (!$this->plugin()->isInstalled || app()->runningInConsole()) {
             return;
         }
 
-        // Queue before response preparation so Craft can start its automatic queue runner.
-        Event::on(
-            Application::class,
-            Application::EVENT_AFTER_REQUEST,
-            [$this, 'triggerDigest']
-        );
+        // Craft 6 implementation mirroring Application::EVENT_AFTER_REQUEST — queue before terminate.
+        SoftEvent::listen(RequestHandled::class, [$this, 'triggerDigest']);
     }
 
     public function triggerDigest(): void
@@ -46,6 +42,6 @@ class DigestBundle extends FeatureBundle
         }
 
         $job = new SendDigestJob(new Carbon('now'));
-        Queue::push($job, $settings->getQueuePriority());
+        app(FreeformQueueHandler::class)->push($job, $settings->getQueuePriority());
     }
 }

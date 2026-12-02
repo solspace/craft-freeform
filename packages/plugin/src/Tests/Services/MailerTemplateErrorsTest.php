@@ -65,6 +65,11 @@ class MailerTemplateErrorsTest extends TestCase
                 return $this->twig;
             }
 
+            public function renderString(string $template, array $variables = []): string
+            {
+                return $this->twig->createTemplate($template)->render($variables);
+            }
+
             public function getSites(): self
             {
                 return $this;

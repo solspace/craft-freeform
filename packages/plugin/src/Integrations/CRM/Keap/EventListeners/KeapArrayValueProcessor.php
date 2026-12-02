@@ -16,19 +16,16 @@ namespace Solspace\Freeform\Integrations\CRM\Keap\EventListeners;
 use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Integrations\CRM\Keap\KeapIntegrationInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use yii\base\Event;
 
 class KeapArrayValueProcessor extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'processValue']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'processValue'])
+        ;
     }
 
     public function processValue(ProcessValueEvent $event): void

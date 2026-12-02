@@ -9,6 +9,8 @@ use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Input\Text;
 use Solspace\Freeform\Attributes\Property\Input\TextArea;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
+use Solspace\Freeform\Events\PostForwarding\PostForwardingEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\BaseIntegration;
 use Solspace\Freeform\Library\Integrations\EnabledByDefault\EnabledByDefaultTrait;
 use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
@@ -24,6 +26,9 @@ class PostForwarding extends BaseIntegration implements SingletonIntegrationInte
 {
     use EnabledByDefaultTrait;
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see PostForwardingEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_POST_FORWARDING = 'post-forwarding';
 
     #[VisibilityFilter('enabled')]

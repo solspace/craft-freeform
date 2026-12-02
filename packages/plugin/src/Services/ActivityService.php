@@ -2,17 +2,16 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Connection;
-use craft\db\Query;
-use craft\helpers\Db;
-use craft\helpers\StringHelper;
+use CraftCms\Cms\Support\Query;
 use GuzzleHttp\Exception\RequestException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
-use Solspace\Freeform\Library\Activity\ActivityTable;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Models\Settings;
 
 class ActivityService extends BaseService
@@ -60,7 +59,7 @@ class ActivityService extends BaseService
             if (!\in_array($definition[3], ['error', 'warning'], true)) {
                 unset($metadata['diagnostics']);
             }
-            $now = Db::prepareDateForDb(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+            $now = Query::prepareDateForDb(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
             $row = [
                 'event' => $event,
                 'category' => $definition[4],
@@ -229,9 +228,9 @@ class ActivityService extends BaseService
 
     public function clearBatch(int $throughId): int
     {
-        $ids = (new Query())->select('id')->from(ActivityTable::TABLE)->where(['<=', 'id', $throughId])->orderBy(['id' => \SORT_ASC])->limit(500)->column();
+        $ids = DB::table('freeform_activity')->where('id', '<=', $throughId)->orderBy('id')->limit(500)->pluck('id')->all();
 
-        return $ids ? \Craft::$app->getDb()->createCommand()->delete(ActivityTable::TABLE, ['id' => $ids])->execute() : 0;
+        return $ids ? DB::table('freeform_activity')->whereIn('id', $ids)->delete() : 0;
     }
 
     public function getErrorCount(): int
@@ -239,8 +238,12 @@ class ActivityService extends BaseService
         try {
             $settings = $this->getSettingsService()->getSettingsModel();
 
-            return (int) \Craft::$app->getCache()->getOrSet(['freeform-activity-errors', $settings->activityRetentionDays], static fn () => (new Query())->from(ActivityTable::TABLE)
-                ->where(['level' => 'error', 'resolvedAt' => null])->andWhere(['>=', 'dateCreated', self::cutoff($settings)])->count(), 60);
+            return (int) Cache::remember(
+                'freeform-activity-errors:'.$settings->activityRetentionDays,
+                60,
+                static fn () => DB::table('freeform_activity')
+                    ->where('level', 'error')->whereNull('resolvedAt')->where('dateCreated', '>=', self::cutoff($settings))->count()
+            );
         } catch (\Throwable) {
             return 0;
         }
@@ -250,8 +253,8 @@ class ActivityService extends BaseService
     {
         try {
             $days = $this->getSettingsService()->getSettingsModel()->activityRetentionDays;
-            \Craft::$app->getCache()->delete(['freeform-activity-errors', $days]);
-            \Craft::$app->getCache()->delete(['freeform-activity-operational-warnings', $days]);
+            Cache::forget('freeform-activity-errors:'.$days);
+            Cache::forget('freeform-activity-operational-warnings:'.$days);
         } catch (\Throwable) {
             // A stale badge must never interrupt cleanup.
         }
@@ -262,8 +265,12 @@ class ActivityService extends BaseService
         try {
             $settings = $this->getSettingsService()->getSettingsModel();
 
-            return (int) \Craft::$app->getCache()->getOrSet(['freeform-activity-operational-warnings', $settings->activityRetentionDays], static fn () => (new Query())->from(ActivityTable::TABLE)
-                ->where(['level' => 'warning', 'category' => 'system', 'resolvedAt' => null])->andWhere(['>=', 'dateCreated', self::cutoff($settings)])->count(), 60);
+            return (int) Cache::remember(
+                'freeform-activity-operational-warnings:'.$settings->activityRetentionDays,
+                60,
+                static fn () => DB::table('freeform_activity')
+                    ->where('level', 'warning')->where('category', 'system')->whereNull('resolvedAt')->where('dateCreated', '>=', self::cutoff($settings))->count()
+            );
         } catch (\Throwable) {
             return 0;
         }
@@ -276,13 +283,24 @@ class ActivityService extends BaseService
             $settings = $this->getSettingsService()->getSettingsModel();
             $utc = new \DateTimeZone('UTC');
 
-            return (new Query())->from(ActivityTable::TABLE)
-                ->where(['or', ['level' => 'error'], ['level' => 'warning', 'category' => 'system']])
-                ->andWhere(['resolvedAt' => null])
-                ->andWhere(['>=', 'dateCreated', self::cutoff($settings)])
-                ->andWhere(['>=', 'dateCreated', \DateTimeImmutable::createFromInterface($start)->setTimezone($utc)->format('Y-m-d H:i:s')])
-                ->andWhere(['<=', 'dateCreated', \DateTimeImmutable::createFromInterface($end)->setTimezone($utc)->format('Y-m-d H:i:s')])
-                ->orderBy(['dateCreated' => \SORT_DESC, 'id' => \SORT_DESC])->limit(max(1, min(50, $limit)))->all()
+            return DB::table('freeform_activity')
+                ->where(static function ($q): void {
+                    $q->where('level', 'error')
+                        ->orWhere(static function ($warning): void {
+                            $warning->where('level', 'warning')->where('category', 'system');
+                        })
+                    ;
+                })
+                ->whereNull('resolvedAt')
+                ->where('dateCreated', '>=', self::cutoff($settings))
+                ->where('dateCreated', '>=', \DateTimeImmutable::createFromInterface($start)->setTimezone($utc)->format('Y-m-d H:i:s'))
+                ->where('dateCreated', '<=', \DateTimeImmutable::createFromInterface($end)->setTimezone($utc)->format('Y-m-d H:i:s'))
+                ->orderByDesc('dateCreated')
+                ->orderByDesc('id')
+                ->limit(max(1, min(50, $limit)))
+                ->get()
+                ->map(static fn ($row) => (array) $row)
+                ->all()
             ;
         } catch (\Throwable) {
             return [];
@@ -295,18 +313,37 @@ class ActivityService extends BaseService
         if ($eventId < 1 || $throughId < $eventId) {
             throw new \InvalidArgumentException('Invalid activity resolution target.');
         }
-        $row = (new Query())->from(ActivityTable::TABLE)->where(['id' => $eventId])->one();
+        $row = DB::table('freeform_activity')->where('id', $eventId)->first();
         if (!$row) {
             return 0;
         }
-        $condition = ['and',
-            ['or', ['level' => 'error'], ['level' => 'warning', 'category' => 'system']],
-            ['<=', 'id', $throughId],
-            ['>=', 'dateCreated', self::cutoff($this->getSettingsService()->getSettingsModel())],
-            $submission && $row['submissionId'] ? ['formId' => $row['formId'], 'submissionId' => $row['submissionId']] : ['id' => $eventId],
-            $resolved ? ['resolvedAt' => null] : ['not', ['resolvedAt' => null]],
-        ];
-        $count = \Craft::$app->getDb()->createCommand()->update(ActivityTable::TABLE, ['resolvedAt' => $resolved ? gmdate('Y-m-d H:i:s') : null], $condition)->execute();
+        $row = (array) $row;
+
+        $query = DB::table('freeform_activity')
+            ->where(static function ($builder): void {
+                $builder->where('level', 'error')
+                    ->orWhere(static function ($warning): void {
+                        $warning->where('level', 'warning')->where('category', 'system');
+                    })
+                ;
+            })
+            ->where('id', '<=', $throughId)
+            ->where('dateCreated', '>=', self::cutoff($this->getSettingsService()->getSettingsModel()))
+        ;
+
+        if ($submission && $row['submissionId']) {
+            $query->where('formId', $row['formId'])->where('submissionId', $row['submissionId']);
+        } else {
+            $query->where('id', $eventId);
+        }
+
+        if ($resolved) {
+            $query->whereNull('resolvedAt');
+        } else {
+            $query->whereNotNull('resolvedAt');
+        }
+
+        $count = $query->update(['resolvedAt' => $resolved ? gmdate('Y-m-d H:i:s') : null]);
         $this->invalidateErrorCount();
 
         return $count;
@@ -322,16 +359,16 @@ class ActivityService extends BaseService
         $deleted = 0;
         // Separate indexed ranges: an OR with ORDER BY id can scan the full table on every batch.
         while ($budget > 0) {
-            $ids = (new Query())->select('id')->from(ActivityTable::TABLE)->where(['<', 'dateCreated', $cutoff])->orderBy(['dateCreated' => \SORT_ASC, 'id' => \SORT_ASC])->limit(500)->column();
+            $ids = DB::table('freeform_activity')->where('dateCreated', '<', $cutoff)->orderBy('dateCreated')->orderBy('id')->limit(500)->pluck('id')->all();
             if (!$ids) {
                 break;
             }
             --$budget;
-            $deleted += \Craft::$app->getDb()->createCommand()->delete(ActivityTable::TABLE, ['id' => $ids])->execute();
+            $deleted += DB::table('freeform_activity')->whereIn('id', $ids)->delete();
         }
         if ($budget > 0) {
-            $overflowId = (new Query())->select('id')->from(ActivityTable::TABLE)
-                ->orderBy(['id' => \SORT_DESC])->offset(self::maxRows($settings))->limit(1)->scalar()
+            $overflowId = DB::table('freeform_activity')
+                ->orderByDesc('id')->offset(self::maxRows($settings))->limit(1)->value('id')
             ;
             while ($overflowId && $budget > 0) {
                 $count = $this->clearBatch((int) $overflowId);
@@ -367,41 +404,20 @@ class ActivityService extends BaseService
         return max(1000, min(1000000, $settings->activityMaxRows));
     }
 
+    /**
+     * Illuminate insert + nested transaction savepoint.
+     */
     protected function write(array $rows): void
     {
-        $db = $this->database();
-        $savepoint = null;
-        // PostgreSQL aborts the enclosing transaction after a failed statement. Isolate Activity
-        // using a nested savepoint whenever a caller explicitly flushes inside a transaction.
-        if ($db->getTransaction()) {
-            if (!$db->getSchema()->supportsSavepoint()) {
-                return;
-            }
-            $savepoint = 'freeform_activity_'.bin2hex(random_bytes(6));
-            $db->getSchema()->createSavepoint($savepoint);
-        }
-
-        try {
-            $db->createCommand()->batchInsert(ActivityTable::TABLE, array_keys($rows[0]), array_map('array_values', $rows))->execute();
-            if ($savepoint) {
-                $db->getSchema()->releaseSavepoint($savepoint);
-            }
-        } catch (\Throwable $exception) {
-            if ($savepoint) {
-                $db->getSchema()->rollBackSavepoint($savepoint);
-            }
-
-            throw $exception;
-        }
-    }
-
-    protected function database(): Connection
-    {
-        return \Craft::$app->getDb();
+        // Nested DB::transaction() uses a savepoint when already inside a transaction,
+        // isolating a failed Activity insert from the caller's outer work (PostgreSQL).
+        DB::transaction(static function () use ($rows): void {
+            DB::table('freeform_activity')->insert($rows);
+        });
     }
 
     protected function inTransaction(): bool
     {
-        return null !== $this->database()->getTransaction();
+        return DB::transactionLevel() > 0;
     }
 }

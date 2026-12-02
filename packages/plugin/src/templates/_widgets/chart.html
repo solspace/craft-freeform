@@ -1,4 +1,4 @@
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\Widgets\\Dashboard\\ChartsBundle') %}
+{% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\Widgets\\ChartsLegacyAsset') %}
 {% set ID = 'freeform-chart-' ~ random() %}
 <div id="{{ ID }}" class="freeform-dashboard-chart {{ radial ? 'is-radial' }}" data-chart-size="{{ settings.resolvedChartSize }}" data-chart-submissions-label="{{ 'Submissions'|t('freeform') }}" data-chart-more-forms-label="{{ '{count} more forms in the legend'|t('freeform') }}">
     <div class="freeform-chart-summary">

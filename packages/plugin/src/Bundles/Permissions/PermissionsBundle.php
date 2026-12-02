@@ -2,29 +2,43 @@
 
 namespace Solspace\Freeform\Bundles\Permissions;
 
-use craft\events\RegisterUserPermissionsEvent;
-use craft\services\UserPermissions;
+use CraftCms\Cms\Edition;
+use CraftCms\Cms\User\Data\Permission;
+use CraftCms\Cms\User\Data\PermissionGroup;
+use CraftCms\Cms\User\UserPermissions;
+use Illuminate\Support\Collection;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Models\Eloquent\LimitedUsersRepository;
 use Solspace\Freeform\Records\LimitedUsersRecord;
-use yii\base\Event;
+use Solspace\Freeform\Records\SoftLimitedUsersRecord;
 
+/**
+ * {@see UserPermissions::registerPermissionGroup()} with nested {@see Permission} tree.
+ */
 class PermissionsBundle extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            UserPermissions::class,
-            UserPermissions::EVENT_REGISTER_PERMISSIONS,
-            [$this, 'loadPermissions'],
-        );
+        // Gate: BundleLoader may resolve twice during boot /
+        // Package discover — Craft 6 throws if handle already registered.
+        try {
+            app(UserPermissions::class)->registerPermissionGroup(
+                'plugin:freeform',
+                fn (): ?PermissionGroup => $this->permissionGroup(),
+            );
+        } catch (\InvalidArgumentException $e) {
+            if (!str_contains($e->getMessage(), 'already registered')) {
+                throw $e;
+            }
+        }
     }
 
-    public function loadPermissions(RegisterUserPermissionsEvent $event): void
+    private function permissionGroup(): ?PermissionGroup
     {
-        if (\Craft::Solo === \Craft::$app->getEdition()) {
-            return;
+        if (Edition::Solo === Edition::get()) {
+            return null;
         }
 
         $forms = $this->plugin()->forms->getAllFormNames();
@@ -62,10 +76,31 @@ class PermissionsBundle extends FeatureBundle
             $this->getDelegationPermissions(),
         );
 
-        $event->permissions[] = [
-            'heading' => $this->plugin()->name,
-            'permissions' => $permissions,
-        ];
+        return new PermissionGroup(
+            handle: 'plugin:freeform',
+            heading: $this->plugin()->name,
+            permissions: $this->toPermissions($permissions),
+        );
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $tree
+     *
+     * @return Collection<int, Permission>
+     */
+    private function toPermissions(array $tree): Collection
+    {
+        return collect($tree)->map(
+            fn (array $meta, string $key): Permission => new Permission(
+                key: $key,
+                label: (string) ($meta['label'] ?? $key),
+                info: isset($meta['info']) ? (string) $meta['info'] : null,
+                warning: isset($meta['warning']) ? (string) $meta['warning'] : null,
+                nested: isset($meta['nested']) && \is_array($meta['nested'])
+                    ? $this->toPermissions($meta['nested'])
+                    : collect(),
+            )
+        )->values();
     }
 
     private function getSubmissionPermissions(array $readPermissions, array $managePermissions): array
@@ -225,7 +260,20 @@ class PermissionsBundle extends FeatureBundle
 
     private function getLimitedUsersPermissions(): array
     {
-        $records = LimitedUsersRecord::find()->all();
+        if (LimitedUsersRecord::softAvailable()) {
+            $records = SoftLimitedUsersRecord::find()->all();
+        } else {
+            [$resolved, $rows] = LimitedUsersRepository::gate()->attempt(
+                static fn (LimitedUsersRepository $repository): array => $repository->allRows(),
+                __METHOD__,
+            );
+            if ($resolved) {
+                $records = array_map(LimitedUsersRecord::fromRow(...), $rows);
+            } else {
+                $records = LimitedUsersRecord::find()->all();
+            }
+        }
+
         if (empty($records)) {
             return [];
         }

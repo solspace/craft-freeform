@@ -2,34 +2,25 @@
 
 namespace Solspace\Freeform\Bundles\Submissions;
 
-use craft\elements\db\ElementQuery;
-use craft\events\PopulateElementEvent;
-use Solspace\Freeform\Elements\Db\SubmissionQuery;
-use Solspace\Freeform\Elements\Submission;
+use CraftCms\Cms\Element\Queries\Events\ElementHydrating;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Events\Submissions\ProcessFieldValueEvent;
 use Solspace\Freeform\Fields\Interfaces\EncryptionInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
-use yii\base\Event;
 
 class EncryptionBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Submission::class,
-            Submission::EVENT_PROCESS_FIELD_VALUE,
-            [$this, 'encrypt']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessFieldValueEvent::class, [$this, 'encrypt'])
+        ;
 
-        if (\defined(ElementQuery::class.'::EVENT_BEFORE_POPULATE_ELEMENT')) {
-            Event::on(
-                SubmissionQuery::class,
-                ElementQuery::EVENT_BEFORE_POPULATE_ELEMENT,
-                [$this, 'decrypt']
-            );
-        }
+        // Craft 6 implementation mirroring Yii ElementQuery::EVENT_BEFORE_POPULATE_ELEMENT.
+        SoftEvent::listen(ElementHydrating::class, [$this, 'decrypt']);
     }
 
     public function encrypt(ProcessFieldValueEvent $event): void
@@ -47,9 +38,17 @@ class EncryptionBundle extends FeatureBundle
         $event->setValue($value);
     }
 
-    public function decrypt(PopulateElementEvent $event): void
+    public function decrypt(ElementHydrating $event): void
     {
+        // Submission rows carry formId; other element types skip.
+        if (!isset($event->row['formId'])) {
+            return;
+        }
+
         $form = Freeform::getInstance()->forms->getFormById($event->row['formId']);
+        if (!$form) {
+            return;
+        }
 
         $key = EncryptionHelper::getKey($form->getUid());
 

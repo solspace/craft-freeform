@@ -2,25 +2,25 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Services\QueuedFormGenerationService;
 
-class GenerateFormJob extends BaseJob
+class GenerateFormJob extends FreeformJob
 {
-    public string $generationId;
+    public string $generationId = '';
+
+    public function __construct(array $config = [])
+    {
+        parent::__construct($config);
+        $this->timeout = 240;
+    }
 
     public function execute($queue): void
     {
-        \Craft::$container->get(QueuedFormGenerationService::class)->execute($this->generationId);
+        app(QueuedFormGenerationService::class)->execute($this->generationId);
     }
 
-    public function getTtr(): int
-    {
-        return 240;
-    }
-
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Generating form with AI');
     }

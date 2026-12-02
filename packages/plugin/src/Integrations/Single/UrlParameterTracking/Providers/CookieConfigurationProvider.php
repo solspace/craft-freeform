@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\Integrations\Single\UrlParameterTracking\Providers;
 
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\DTO\UrlParamConfig;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\UrlParameterTracking;
 use Solspace\Freeform\Records\IntegrationRecord;
 use Solspace\Freeform\Services\FormsService;
-use yii\caching\TagDependency;
 
 class CookieConfigurationProvider
 {
@@ -22,58 +22,65 @@ class CookieConfigurationProvider
 
     public function getConfiguration(): UrlParamConfig
     {
-        $cache = \Craft::$app->cache;
-        $dependency = new TagDependency(['tags' => self::CACHE_TAG]);
+        $cached = Cache::get(self::CACHE_KEY);
+        if (!\is_array($cached)) {
+            $cached = $this->computeConfiguration();
+            Cache::put(self::CACHE_KEY, $cached, self::CACHE_TTL);
+        }
 
-        return $cache->getOrSet(
-            self::CACHE_KEY,
-            function (): UrlParamConfig {
-                $parameters = [];
-                $ttlMinutes = UrlParameterTracking::DEFAULT_COOKIE_TTL_MINUTES;
+        $config = new UrlParamConfig();
+        $config->parameters = array_values(array_map('strval', (array) ($cached['parameters'] ?? [])));
+        $config->ttlMinutes = (int) ($cached['ttlMinutes'] ?? UrlParameterTracking::DEFAULT_COOKIE_TTL_MINUTES);
 
-                $hasIntegration = IntegrationRecord::find()
-                    ->where(['class' => UrlParameterTracking::class])
-                    ->exists()
-                ;
-
-                if (!$hasIntegration) {
-                    $config = new UrlParamConfig();
-                    $config->ttlMinutes = $ttlMinutes;
-
-                    return $config;
-                }
-
-                foreach ($this->formsService->getAllForms() as $form) {
-                    $integration = $this->integrationsProvider->getSingleton(
-                        $form,
-                        UrlParameterTracking::class,
-                        static fn ($integration) => $integration->isEnabled() && $integration->isStoreInCookies()
-                    );
-
-                    if (!$integration) {
-                        continue;
-                    }
-
-                    $parameters = array_merge($parameters, $integration->getCombinedParameters());
-                    $ttlMinutes = max($ttlMinutes, $integration->getCookieTtlMinutes());
-                }
-
-                $parameters = array_values(array_unique($parameters));
-                sort($parameters);
-
-                $config = new UrlParamConfig();
-                $config->parameters = $parameters;
-                $config->ttlMinutes = $ttlMinutes;
-
-                return $config;
-            },
-            self::CACHE_TTL,
-            $dependency,
-        );
+        return $config;
     }
 
     public function invalidate(): void
     {
-        TagDependency::invalidate(\Craft::$app->cache, [self::CACHE_TAG]);
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * @return array{parameters: list<string>, ttlMinutes: int}
+     */
+    private function computeConfiguration(): array
+    {
+        $parameters = [];
+        $ttlMinutes = UrlParameterTracking::DEFAULT_COOKIE_TTL_MINUTES;
+
+        $hasIntegration = IntegrationRecord::find()
+            ->where(['class' => UrlParameterTracking::class])
+            ->exists()
+        ;
+
+        if (!$hasIntegration) {
+            return [
+                'parameters' => [],
+                'ttlMinutes' => $ttlMinutes,
+            ];
+        }
+
+        foreach ($this->formsService->getAllForms() as $form) {
+            $integration = $this->integrationsProvider->getSingleton(
+                $form,
+                UrlParameterTracking::class,
+                static fn ($integration) => $integration->isEnabled() && $integration->isStoreInCookies()
+            );
+
+            if (!$integration) {
+                continue;
+            }
+
+            $parameters = array_merge($parameters, $integration->getCombinedParameters());
+            $ttlMinutes = max($ttlMinutes, $integration->getCookieTtlMinutes());
+        }
+
+        $parameters = array_values(array_unique($parameters));
+        sort($parameters);
+
+        return [
+            'parameters' => $parameters,
+            'ttlMinutes' => $ttlMinutes,
+        ];
     }
 }

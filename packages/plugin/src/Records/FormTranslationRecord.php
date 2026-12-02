@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int    $id
@@ -10,7 +10,7 @@ use craft\db\ActiveRecord;
  * @property int    $siteId
  * @property string $translations
  */
-class FormTranslationRecord extends ActiveRecord
+class FormTranslationRecord extends Record
 {
     public static function tableName(): string
     {

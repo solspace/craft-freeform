@@ -2,22 +2,19 @@
 
 namespace Solspace\Freeform\Bundles\Form\Types\Surveys\EventListeners;
 
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Survey;
-use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
 use Solspace\Freeform\Events\Forms\GenerateLinksEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class AttachFormLinks extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FormTransformer::class,
-            FormTransformer::EVENT_ATTACH_LINKS,
-            static function (GenerateLinksEvent $event) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(GenerateLinksEvent::class, static function (GenerateLinksEvent $event) {
                 $form = $event->getForm();
                 if (!$form instanceof Survey) {
                     return;
@@ -28,12 +25,12 @@ class AttachFormLinks extends FeatureBundle
                 $event->add(
                     $label,
                     'survey',
-                    UrlHelper::cpUrl('freeform/surveys/'.$form->getHandle()),
+                    Url::cpUrl('freeform/surveys/'.$form->getHandle()),
                     'linkList',
                     true,
                 );
-            }
-        );
+            })
+        ;
     }
 
     public static function getPriority(): int

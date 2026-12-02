@@ -2,18 +2,19 @@
 
 namespace Solspace\Freeform\Bundles\Form\Context\Request;
 
-use Solspace\Freeform\Events\Fields\TransformValueEvent;
+use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
-use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class PostContext
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'handleRequest']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeHandleRequestEvent::class, [$this, 'handleRequest'])
+        ;
     }
 
     public function handleRequest(HandleRequestEvent $event): void
@@ -25,11 +26,11 @@ class PostContext
             return;
         }
 
-        if ($request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return;
         }
 
-        if ($request->getHeaders()->get('Freeform-Preflight')) {
+        if ($request->headers->get('Freeform-Preflight')) {
             return;
         }
 
@@ -49,8 +50,9 @@ class PostContext
 
             $postedValue = $request->post($field->getHandle());
 
-            $event = new TransformValueEvent($field, $postedValue);
-            Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new TransformFromPostEvent($field, $postedValue)
+            );
 
             if (!$event->isValid) {
                 return;

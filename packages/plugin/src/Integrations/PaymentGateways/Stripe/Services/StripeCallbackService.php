@@ -2,19 +2,24 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services;
 
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Form\Form;
-use Solspace\Freeform\Integrations\PaymentGateways\Events\UpdateMetadataEvent;
+use Solspace\Freeform\Integrations\PaymentGateways\Events\AfterUpdateMetadataEvent;
+use Solspace\Freeform\Integrations\PaymentGateways\Events\BeforeUpdateMetadataEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use Solspace\Freeform\Models\Eloquent\PaymentRepository;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Records\SavedFormRecord;
 use Solspace\Freeform\Services\SubmissionsService;
 use Stripe\PaymentIntent;
-use yii\base\Event;
 
 class StripeCallbackService
 {
@@ -31,10 +36,12 @@ class StripeCallbackService
         PaymentIntent $paymentIntent,
         ?SavedFormRecord $savedForm,
     ): bool {
-        $mutex = \Craft::$app->getMutex();
-        $lock = 'freeform-stripe-payment-'.$integration->getId().'-'.$paymentIntent->id;
+        $lockKey = 'freeform-stripe-payment-'.$integration->getId().'-'.$paymentIntent->id;
+        $lock = Cache::lock($lockKey, 60);
 
-        if (!$mutex->acquire($lock, 30)) {
+        try {
+            $lock->block(30);
+        } catch (LockTimeoutException) {
             $this->loggerProvider->getLogger($integration)->error('Timed out waiting to handle Stripe payment', [
                 'paymentIntent' => $paymentIntent->id,
             ]);
@@ -45,7 +52,7 @@ class StripeCallbackService
         try {
             return $this->processSavedForm($form, $integration, $field, $paymentIntent, $savedForm);
         } finally {
-            $mutex->release($lock);
+            $lock->release();
         }
     }
 
@@ -72,16 +79,16 @@ class StripeCallbackService
         }
 
         if (!$payment && $savedForm) {
-            if (1 !== $savedForm->delete()) {
+            if (1 !== SavedFormRecord::deleteAll(['id' => $savedForm->id])) {
                 $logger->debug('Saved form already handled. Exiting.', ['paymentIntent' => $paymentIntent->id]);
 
                 return false;
             }
 
             $payload = json_decode(
-                \Craft::$app->security->decryptByKey(
-                    base64_decode($savedForm->payload),
-                    $paymentIntent->client_secret
+                EncryptionHelper::decryptByKey(
+                    $paymentIntent->client_secret,
+                    $savedForm->payload
                 ),
                 true
             );
@@ -172,7 +179,13 @@ class StripeCallbackService
         $payment->metadata = $metadata;
 
         try {
-            if (!$payment->save()) {
+            if (PaymentRepository::isAvailable()) {
+                $row = (new PaymentRepository())->persistFromRecord($payment);
+                if (null === $row) {
+                    throw new FreeformException('Failed to save Stripe payment record.');
+                }
+                PaymentRecord::hydrateFromRow($payment, $row);
+            } elseif (!$payment->save()) {
                 throw new FreeformException('Failed to save Stripe payment record.');
             }
         } catch (\Throwable $exception) {
@@ -201,8 +214,9 @@ class StripeCallbackService
             ;
 
             $paymentMetadata = $paymentIntent->metadata->toArray();
-            $event = new UpdateMetadataEvent($form, $integration, $paymentMetadata);
-            Event::trigger(Stripe::class, Stripe::EVENT_UPDATE_PAYMENT_METADATA, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new BeforeUpdateMetadataEvent($form, $integration, $paymentMetadata)
+            );
 
             $paymentMetadata = $event->getCompiledMetadata();
             if (isset($paymentMetadata['description'])) {
@@ -211,11 +225,12 @@ class StripeCallbackService
             }
 
             $submissionMetadata = [
-                'submission' => UrlHelper::cpUrl('freeform/submissions/'.$form->getSubmission()->id),
+                'submission' => Url::cpUrl('freeform/submissions/'.$form->getSubmission()->id),
             ];
 
-            $event = new UpdateMetadataEvent($form, $integration, $submissionMetadata);
-            Event::trigger(Stripe::class, Stripe::EVENT_AFTER_UPDATE_PAYMENT_METADATA, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new AfterUpdateMetadataEvent($form, $integration, $submissionMetadata)
+            );
 
             $submissionMetadata = $event->getCompiledMetadata();
 

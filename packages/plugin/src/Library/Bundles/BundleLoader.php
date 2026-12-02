@@ -43,15 +43,18 @@ class BundleLoader
 
         ksort($loadableClasses, \SORT_NUMERIC);
 
+        // Laravel singleton instead of Yii Container::set.
         foreach ($loadableClasses as $classes) {
             foreach ($classes as $class) {
-                \Craft::$container->set($class);
+                if (!app()->bound($class)) {
+                    app()->singleton($class);
+                }
             }
         }
 
         foreach ($loadableClasses as $classes) {
             foreach ($classes as $class) {
-                \Craft::$container->get($class);
+                app($class);
             }
         }
 

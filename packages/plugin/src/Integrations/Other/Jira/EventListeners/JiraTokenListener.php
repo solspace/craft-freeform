@@ -2,29 +2,23 @@
 
 namespace Solspace\Freeform\Integrations\Other\Jira\EventListeners;
 
+use Solspace\Freeform\Events\Integrations\OAuth2\AfterAuthorizeTokenEvent;
 use Solspace\Freeform\Events\Integrations\OAuth2\InitiateAuthenticationFlowEvent;
-use Solspace\Freeform\Events\Integrations\OAuth2\TokenPayloadEvent;
 use Solspace\Freeform\Integrations\Other\Jira\JiraIntegrationInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
-use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 class JiraTokenListener extends FeatureBundle
 {
-    public function __construct(
-    ) {
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_INITIATE_AUTHENTICATION_FLOW,
-            [$this, 'onInitAuthentication']
-        );
+    public function __construct(?FreeformDispatcher $dispatcher = null)
+    {
+        $bus = $dispatcher ?? app(FreeformDispatcher::class);
 
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_AFTER_AUTHORIZE,
-            [$this, 'onAfterAuthorize']
-        );
+        $bus->listen(InitiateAuthenticationFlowEvent::class, [$this, 'onInitAuthentication']);
+
+        $bus->listen(AfterAuthorizeTokenEvent::class, [$this, 'onAfterAuthorize']);
     }
 
     public static function getPriority(): int
@@ -59,7 +53,7 @@ class JiraTokenListener extends FeatureBundle
         ;
     }
 
-    public function onAfterAuthorize(TokenPayloadEvent $event): void
+    public function onAfterAuthorize(AfterAuthorizeTokenEvent $event): void
     {
         $integration = $event->getIntegration();
         if (!$integration instanceof JiraIntegrationInterface) {
@@ -71,7 +65,7 @@ class JiraTokenListener extends FeatureBundle
         $accessToken = $payload->access_token;
         $instanceUrl = $integration->getInstanceUrl();
 
-        $client = \Craft::createGuzzleClient([
+        $client = GuzzleHelper::client([
             'headers' => [
                 'Authorization' => 'Bearer '.$accessToken,
                 'Accept' => 'application/json',

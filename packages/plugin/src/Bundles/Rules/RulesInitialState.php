@@ -4,29 +4,24 @@ namespace Solspace\Freeform\Bundles\Rules;
 
 use Solspace\Freeform\Events\Fields\CompileButtonAttributesEvent;
 use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
-use Solspace\Freeform\Fields\FieldInterface;
-use Solspace\Freeform\Form\Layout\Page\Buttons\PageButtons;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class RulesInitialState extends FeatureBundle
 {
     public function __construct(
         private RuleValidator $ruleValidator,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_COMPILE_ATTRIBUTES,
-            [$this, 'setInitialState']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CompileFieldAttributesEvent::class, [$this, 'setInitialState'])
+        ;
 
-        Event::on(
-            PageButtons::class,
-            PageButtons::EVENT_COMPILE_ATTRIBUTES,
-            [$this, 'setInitialButtonsState']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CompileButtonAttributesEvent::class, [$this, 'setInitialButtonsState'])
+        ;
     }
 
     public static function getPriority(): int

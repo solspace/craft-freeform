@@ -3,18 +3,18 @@
 namespace Solspace\Freeform\Bundles\Form\Context\Request;
 
 use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
-use Solspace\Freeform\Events\Fields\TransformValueEvent;
+use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
 use Solspace\Freeform\Events\Forms\HeadlessRequestEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
-use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class HeadlessRequestContext
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_HEADLESS_REQUEST, [$this, 'handleRequest']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(HeadlessRequestEvent::class, [$this, 'handleRequest'])
+        ;
     }
 
     public function handleRequest(HeadlessRequestEvent $event): void
@@ -41,8 +41,9 @@ class HeadlessRequestContext
                 continue;
             }
 
-            $transformEvent = new TransformValueEvent($field, $posted);
-            Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, $transformEvent);
+            $transformEvent = app(FreeformDispatcher::class)->dispatch(
+                new TransformFromPostEvent($field, $posted)
+            );
 
             if (!$transformEvent->isValid) {
                 continue;

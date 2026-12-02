@@ -6,15 +6,17 @@ use Faker\Factory;
 use Faker\Generator;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\QuickLoadEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Fields\BaseOptionsField;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Fields\Interfaces\DefaultValueInterface;
 use Solspace\Freeform\Fields\Interfaces\GeneratedOptionsInterface;
-use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Services\OptionSampleDataService;
-use yii\base\Event;
 
 class DefaultValuesContext
 {
@@ -22,10 +24,17 @@ class DefaultValuesContext
 
     public function __construct(
         private TranslationProvider $translationProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'handleDefaultValues']);
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'handleDefaultValues']);
-        Event::on(Form::class, Form::EVENT_QUICK_LOAD, [$this, 'handleDefaultValues']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'handleDefaultValues'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeHandleRequestEvent::class, [$this, 'handleDefaultValues'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(QuickLoadEvent::class, [$this, 'handleDefaultValues'])
+        ;
     }
 
     public function handleDefaultValues(FormEventInterface $event): void
@@ -97,7 +106,7 @@ class DefaultValuesContext
     {
         static $instance;
         if (null === $instance) {
-            $instance = Factory::create(\Craft::$app->getLocale()->id);
+            $instance = Factory::create(app()->getLocale());
         }
 
         return $instance;

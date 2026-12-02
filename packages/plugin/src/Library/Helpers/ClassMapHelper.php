@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Library\Helpers;
 
 use Composer\ClassMapGenerator\ClassMapGenerator;
+use Illuminate\Support\Facades\Cache;
 
 class ClassMapHelper
 {
@@ -14,7 +15,7 @@ class ClassMapHelper
         $cacheKey = 'freeform-class-map-'.$pathHash;
 
         $checksum = self::getFolderChecksum($path);
-        $cache = \Craft::$app->cache->get($cacheKey);
+        $cache = Cache::get($cacheKey, false);
         if (!$cache || !isset($cache['checksum']) || $cache['checksum'] !== $checksum) {
             $classMap = ClassMapGenerator::createMap($path);
             $cache = [
@@ -22,7 +23,7 @@ class ClassMapHelper
                 'map' => $classMap,
             ];
 
-            \Craft::$app->cache->set($cacheKey, $cache);
+            Cache::put($cacheKey, $cache);
         }
 
         return $cache['map'];

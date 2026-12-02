@@ -2,8 +2,9 @@
 
 namespace Solspace\Freeform\Form\Layout\Page\Buttons;
 
-use craft\helpers\Html;
-use craft\helpers\Template;
+use CraftCms\Cms\Support\Facades\Assets;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\Support\Template;
 use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\PageButtonAttributesTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\Field\FieldTransformer;
@@ -23,8 +24,8 @@ use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Twig\Markup;
-use yii\base\Event;
 
 class PageButtons
 {
@@ -318,8 +319,9 @@ class PageButtons
 
     public function getAttributes(): ButtonAttributesCollection
     {
-        $event = new CompileButtonAttributesEvent($this, $this->attributes->clone());
-        Event::trigger($this, self::EVENT_COMPILE_ATTRIBUTES, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(
+            new CompileButtonAttributesEvent($this, $this->attributes->clone())
+        );
 
         return $event->getAttributes();
     }
@@ -524,7 +526,7 @@ class PageButtons
 
         $assetId = reset($assetArray);
 
-        return \Craft::$app->assets->getAssetById($assetId)?->getUrl($this->getIconTransform());
+        return Assets::getAssetById($assetId)?->getUrl($this->getIconTransform());
     }
 
     private function renderButton(

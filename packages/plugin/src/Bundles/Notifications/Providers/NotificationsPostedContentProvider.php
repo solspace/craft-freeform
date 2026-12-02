@@ -32,7 +32,14 @@ class NotificationsPostedContentProvider
 
     public function getConvertedPostWithTwigValues(): array
     {
-        $post = \Craft::$app->request->post();
+        return $this->convertPost(request()->post());
+    }
+
+    /**
+     * Framework-neutral variant: converts an already-parsed request body (used by the native Craft 6 controllers).
+     */
+    public function convertPost(array $post): array
+    {
         foreach (self::CONVERSION_MAP as $convertable => $field) {
             $key = \is_int($convertable) ? $field : $convertable;
             $post[$key] = $this->htmlTemplateParser->toTwig($post[$field] ?? '');

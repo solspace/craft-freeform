@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Resolvers;
 
-use craft\base\ElementInterface;
-use craft\gql\base\Resolver;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Gql\Resolvers\Resolver;
 use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Form\Form;

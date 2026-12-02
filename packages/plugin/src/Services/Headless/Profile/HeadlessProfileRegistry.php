@@ -21,7 +21,7 @@ class HeadlessProfileRegistry
             return $this->profiles;
         }
 
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
+        $config = config('craft.freeform', []);
         $rawProfiles = $config['headless']['profiles'] ?? [];
 
         $this->profiles = [];

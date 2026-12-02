@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Library\Codepack;
 
+use CraftCms\Cms\Support\Facades\Path;
+
 class TemplateReplacer
 {
     private string $sourceDir;
@@ -67,7 +69,7 @@ class TemplateReplacer
 
     private function replaceFilePaths(string $filePath): void
     {
-        $craftTemplateDir = \Craft::$app->path->getSiteTemplatesPath();
+        $craftTemplateDir = Path::siteTemplates();
         $slimTargetDir = str_replace($craftTemplateDir.\DIRECTORY_SEPARATOR, '', $this->targetDir);
 
         $content = file_get_contents($filePath);
@@ -90,17 +92,23 @@ class TemplateReplacer
             $modifiedContent = str_replace('freeform/_templates/formatting/'.$fileName, $targetTemplatePath.'/'.$fileName, $modifiedContent);
         }
 
+        $assetRewrite = <<<EOT
+            {# CSS overrides #}
+            {% set cssPath = view.assetManager.publishedUrl('@templates/{$slimTargetDir}/{$this->targetDirName}/_main.css', true) %}
+            {% do view.registerCssFile(cssPath) %}
+
+            {# JS overrides #}
+            {% set jsPath = view.assetManager.publishedUrl('@templates/{$slimTargetDir}/{$this->targetDirName}/_main.js', true) %}
+            {% do view.registerJsFile(jsPath) %}
+            EOT;
         $modifiedContent = preg_replace(
             '/{% do view\.registerAssetBundle\([^%]+\) %}/',
-            <<<EOT
-                {# CSS overrides #}
-                {% set cssPath = view.assetManager.publishedUrl('@templates/{$slimTargetDir}/{$this->targetDirName}/_main.css', true) %}
-                {% do view.registerCssFile(cssPath) %}
-
-                {# JS overrides #}
-                {% set jsPath = view.assetManager.publishedUrl('@templates/{$slimTargetDir}/{$this->targetDirName}/_main.js', true) %}
-                {% do view.registerJsFile(jsPath) %}
-                EOT,
+            $assetRewrite,
+            $modifiedContent,
+        );
+        $modifiedContent = preg_replace(
+            '/{% do craft\.freeform\.registerFormattingAsset\([^%]+\) %}/',
+            $assetRewrite,
             $modifiedContent,
         );
 

@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Library\Codepack\Components;
 
+use CraftCms\Cms\Support\Facades\Path;
 use Solspace\Freeform\Library\Codepack\Exceptions\FileObject\FileNotFoundException;
 
 class TemplatesFileComponent extends AbstractFileComponent
@@ -57,7 +58,7 @@ class TemplatesFileComponent extends AbstractFileComponent
 
     protected function getInstallDirectory(): string
     {
-        return \Craft::$app->path->getSiteTemplatesPath();
+        return Path::siteTemplates();
     }
 
     protected function getTargetFilesDirectory(): string

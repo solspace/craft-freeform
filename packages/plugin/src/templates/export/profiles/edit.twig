@@ -1,9 +1,12 @@
 {% extends "freeform/export/_layout" %}
 {% import "_includes/forms" as forms %}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\ExportIndexBundle') %}
+{% if not craft.freeform.softCpAssets %}
+    {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\ExportIndexLegacyAsset') %}
+{% endif %}
 
 {% set saveShortcutRedirect = 'freeform/export/profiles/{id}' %}
 {% set fullPageForm = true %}
+{% set mainFormAttributes = { action: cpUrl('freeform/export/profiles/save') } %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -16,7 +19,6 @@
 
 {% block content %}
 
-        <input type="hidden" name="action" value="freeform/export/profiles/save">
         <input type="hidden" name="formId" value="{{ profile.formId }}">
         {{ redirectInput('freeform/export/profiles') }}
         {% if profile.id %}<input type="hidden" name="profileId" value="{{ profile.id }}">{% endif %}

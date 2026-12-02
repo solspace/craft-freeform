@@ -5,15 +5,19 @@ namespace Solspace\Freeform\Bundles\Persistence;
 use Solspace\Freeform\Bundles\Attributes\Form\SettingsProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\FormSchedule;
 use Solspace\Freeform\Bundles\Form\Limiting\SubmissionLimit;
-use Solspace\Freeform\controllers\api\FormsController;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpdatePersistFormEvent;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\FileUploads\UploadVolumePolicy;
+use Solspace\Freeform\Models\Eloquent\FormRepository;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Services\FormsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class FormPersistence extends FeatureBundle
 {
@@ -22,17 +26,9 @@ class FormPersistence extends FeatureBundle
         private SettingsProvider $settingsProvider,
         private UploadVolumePolicy $uploadVolumePolicy,
     ) {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_CREATE_FORM,
-            [$this, 'handleFormCreate']
-        );
+        app(FreeformDispatcher::class)->listen(CreatePersistFormEvent::class, [$this, 'handleFormCreate']);
 
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPDATE_FORM,
-            [$this, 'handleFormUpdate']
-        );
+        app(FreeformDispatcher::class)->listen(UpdatePersistFormEvent::class, [$this, 'handleFormUpdate']);
     }
 
     public static function getPriority(): int
@@ -62,7 +58,7 @@ class FormPersistence extends FeatureBundle
         $record->uid = $payload->uid;
         $record->type = $payload->type;
 
-        $user = \Craft::$app->getUser()->getIdentity();
+        $user = craftAuth()->user();
         $record->createdByUserId = $user->id;
 
         $this->update($event, $record);
@@ -99,7 +95,7 @@ class FormPersistence extends FeatureBundle
         $record->metadata = $metadata;
         $record->type = $metadata['general']->type ?? Regular::class;
 
-        $user = \Craft::$app->getUser()->getIdentity();
+        $user = craftAuth()->user();
         $record->updatedByUserId = $user->id;
 
         if ($event->hasErrors()) {
@@ -107,7 +103,8 @@ class FormPersistence extends FeatureBundle
         }
 
         $record->dateUpdated = new \DateTime();
-        if (!$record->save()) {
+
+        if (!$this->persistFormRecord($record)) {
             $errors = $record->getErrors();
             if (!$errors) {
                 throw new \RuntimeException('Could not save form.');
@@ -130,6 +127,57 @@ class FormPersistence extends FeatureBundle
 
         $form = $this->formsService->getFormById($record->id);
         $event->setForm($form);
+    }
+
+    /**
+     * Flag-gated Eloquent write with ActiveRecord fallback. Validation always runs on the AR record.
+     */
+    private function persistFormRecord(FormRecord $record): bool
+    {
+        if (!FormRepository::isAvailable()) {
+            return (bool) $record->save();
+        }
+
+        if (!$record->validate()) {
+            return false;
+        }
+
+        $attributes = [
+            'type' => $record->type,
+            'name' => $record->name,
+            'handle' => $record->handle,
+            'metadata' => $this->encodeMetadata($record->metadata),
+            'spamBlockCount' => (int) ($record->spamBlockCount ?? 0),
+            'createdByUserId' => $record->createdByUserId,
+            'updatedByUserId' => $record->updatedByUserId,
+            'dateArchived' => $record->dateArchived,
+        ];
+
+        $repository = new FormRepository();
+        $row = $record->getIsNewRecord()
+            ? $repository->createRow($attributes, (string) $record->uid)
+            : $repository->updateRow((int) $record->id, $attributes);
+
+        if (null === $row) {
+            throw new \RuntimeException('Form Eloquent write returned null.');
+        }
+
+        FormRecord::hydrateFromRow($record, $row);
+
+        return true;
+    }
+
+    private function encodeMetadata(mixed $metadata): ?string
+    {
+        if (null === $metadata) {
+            return null;
+        }
+
+        if (\is_string($metadata)) {
+            return $metadata;
+        }
+
+        return json_encode($metadata);
     }
 
     private function getValidatedMetadata(\stdClass $payload, PersistFormEvent $event): array

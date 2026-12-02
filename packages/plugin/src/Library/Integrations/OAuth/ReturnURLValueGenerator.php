@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Integrations\OAuth;
 
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Attributes\Property\ValueGeneratorInterface;
 use Solspace\Freeform\Models\IntegrationModel;
 
@@ -12,10 +12,10 @@ class ReturnURLValueGenerator implements ValueGeneratorInterface
     {
         if ($context instanceof IntegrationModel) {
             if ($context->legacy) {
-                return UrlHelper::cpUrl('freeform/oauth/authorize');
+                return Url::cpUrl('freeform/oauth/authorize');
             }
         }
 
-        return UrlHelper::siteUrl('freeform/oauth/callback');
+        return Url::siteUrl('freeform/oauth/callback');
     }
 }

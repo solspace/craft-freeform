@@ -2,20 +2,22 @@
 
 namespace Solspace\Freeform\Bundles\Form\ElementEdit;
 
-use craft\elements\db\ElementQuery;
-use craft\fields\data\MultiOptionsFieldData;
-use craft\fields\data\SingleOptionFieldData;
+use CraftCms\Cms\Element\Queries\ElementQuery;
+use CraftCms\Cms\Field\Data\MultiOptionsFieldData;
+use CraftCms\Cms\Field\Data\SingleOptionFieldData;
+use CraftCms\Cms\Support\Facades\Elements;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Bundles\Integrations\Elements\AddressFieldMapping;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Fields\Interfaces\BooleanInterface;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegration;
-use yii\base\Event;
 
 class ElementEditBundle extends FeatureBundle
 {
@@ -23,12 +25,11 @@ class ElementEditBundle extends FeatureBundle
 
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_REGISTER_CONTEXT,
-            [$this, 'populateFormWithElementValues']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'populateFormWithElementValues'])
+        ;
     }
 
     public static function getPriority(): int
@@ -69,7 +70,7 @@ class ElementEditBundle extends FeatureBundle
             return;
         }
 
-        $element = \Craft::$app->elements->getElementById($elementId);
+        $element = Elements::getElementById($elementId);
         if (!$element) {
             return;
         }

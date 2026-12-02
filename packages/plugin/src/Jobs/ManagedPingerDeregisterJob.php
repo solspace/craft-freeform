@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
+use Illuminate\Support\Facades\Log;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Records\IntegrationRecord;
 
-class ManagedPingerDeregisterJob extends BaseJob
+class ManagedPingerDeregisterJob extends FreeformJob
 {
     public function execute($queue): void
     {
@@ -30,7 +30,7 @@ class ManagedPingerDeregisterJob extends BaseJob
             return;
         }
 
-        $clientProvider = \Craft::$container->get(IntegrationClientProvider::class);
+        $clientProvider = app(IntegrationClientProvider::class);
         $client = $clientProvider->getAuthorizedClient($formMonitor);
 
         $endpoint = rtrim($formMonitor->getApiRootUrl(), '/').'/pinger/deregister';
@@ -41,11 +41,11 @@ class ManagedPingerDeregisterJob extends BaseJob
                 'timeout' => 5,
             ]);
         } catch (\Throwable $e) {
-            \Craft::warning('ManagedPingerDeregisterJob failed: '.$e->getMessage(), __METHOD__);
+            Log::warning('ManagedPingerDeregisterJob failed: '.$e->getMessage(), ['category' => __METHOD__]);
         }
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Disable Pinging Service');
     }

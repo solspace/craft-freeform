@@ -16,21 +16,23 @@ use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
 use Solspace\Freeform\Bundles\Integrations\IntegrationsBundle;
+use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\EmailMarketing\MailerLite\MailerLite;
 use Solspace\Freeform\Integrations\EmailMarketing\MailerLite\MailerLiteBundle;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\DataObjects\ListObject;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(MailerLite::class)]
 #[CoversClass(MailerLiteBundle::class)]
 class MailerLiteTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     private array $history = [];
     private IntegrationsBundle $valueProcessor;
 
@@ -40,14 +42,7 @@ class MailerLiteTest extends TestCase
 
         $this->history = [];
         $this->valueProcessor = (new \ReflectionClass(IntegrationsBundle::class))->newInstanceWithoutConstructor();
-        Event::on(APIIntegrationInterface::class, APIIntegrationInterface::EVENT_PROCESS_VALUE, [$this->valueProcessor, 'processValue']);
-    }
-
-    protected function tearDown(): void
-    {
-        Event::off(APIIntegrationInterface::class, APIIntegrationInterface::EVENT_PROCESS_VALUE, [$this->valueProcessor, 'processValue']);
-
-        parent::tearDown();
+        $this->dispatcher->listen(ProcessValueEvent::class, [$this->valueProcessor, 'processValue']);
     }
 
     public function testClientAuthenticatesAgainstCurrentApi(): void

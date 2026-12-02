@@ -6,12 +6,14 @@ use CraftCms\Cms\Plugin\Plugins;
 use CraftCms\Cms\Plugin\PluginSettings;
 use CraftCms\Cms\ProjectConfig\ProjectConfig;
 use CraftCms\Cms\ProjectConfig\ProjectConfigHelper;
+use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
+use Illuminate\Support\Facades\Facade;
 use Illuminate\Translation\ArrayLoader;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
@@ -21,22 +23,30 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\SettingsService;
+use Solspace\Freeform\Tests\Helpers\BridgeApplication;
 
 #[CoversClass(SettingsService::class)]
 class SettingsServiceTest extends TestCase
 {
     private Container $previousContainer;
+    private mixed $previousFacadeApp;
     private mixed $previousCraftApp;
 
     protected function setUp(): void
     {
         $this->previousContainer = Container::getInstance();
-        Container::setInstance(new Container());
+        $this->previousFacadeApp = Facade::getFacadeApplication();
+        Container::setInstance(new BridgeApplication(sys_get_temp_dir()));
+        Facade::setFacadeApplication(app());
+        Facade::clearResolvedInstances();
+        app()->instance('config', new Repository(['app' => ['locale' => 'en']]));
         app()->instance('request', Request::create('/login'));
         app()->instance('session', new Store('test', new ArraySessionHandler(120)));
         app()->instance('events', new Dispatcher(app()));
-        app()->instance(ValidationFactory::class, new Factory(new Translator(new ArrayLoader(), 'en'), app()));
-        app()->instance(Plugins::class, new \ReflectionClass(Plugins::class)->newInstanceWithoutConstructor());
+        $translator = new Translator(new ArrayLoader(), 'en');
+        app()->instance('translator', $translator);
+        app()->instance(ValidationFactory::class, new Factory($translator, app()));
+        app()->instance(Plugins::class, (new \ReflectionClass(Plugins::class))->newInstanceWithoutConstructor());
         $this->previousCraftApp = \Craft::$app;
         \Craft::$app = (object) ['plugins' => new \craft\services\Plugins()];
         (new \ReflectionProperty(SettingsService::class, 'settingsModel'))->setValue(null, null);
@@ -46,6 +56,8 @@ class SettingsServiceTest extends TestCase
     {
         (new \ReflectionProperty(SettingsService::class, 'settingsModel'))->setValue(null, null);
         \Craft::$app = $this->previousCraftApp;
+        Facade::clearResolvedInstances();
+        Facade::setFacadeApplication($this->previousFacadeApp);
         Container::setInstance($this->previousContainer);
     }
 
@@ -136,7 +148,7 @@ class SettingsServiceTest extends TestCase
 
     private function plugin(): Freeform
     {
-        $plugin = new \ReflectionClass(Freeform::class)->newInstanceWithoutConstructor();
+        $plugin = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
         $plugin->handle = 'freeform';
         app()->instance(Freeform::class, $plugin);
 

@@ -2,28 +2,33 @@
 
 namespace Solspace\Freeform\Events\Integrations\CrmIntegrations;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Fields\FieldInterface as FreeformFieldInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
-class ProcessValueEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listeners receive every API integration value, so they must check {@see getIntegration()}.
+ */
+class ProcessValueEvent extends CancelableEvent
 {
+    /**
+     * Set to true by a listener that fully converted the value, so that shared/generic
+     * processors can skip it.
+     */
+    public bool $handled = false;
+
     public function __construct(
         private IntegrationInterface $integration,
         private Form $form,
         private FieldObject $integrationField,
         private ?FreeformFieldInterface $freeformField,
         private mixed $value,
-    ) {
-        parent::__construct();
-    }
-
-    public function fields(): array
-    {
-        return ['integration', 'form', 'integrationField', 'freeformField', 'value'];
-    }
+    ) {}
 
     public function getIntegration(): IntegrationInterface
     {

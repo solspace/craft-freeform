@@ -13,10 +13,10 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int    $id
@@ -40,7 +40,7 @@ use Solspace\Freeform\Library\Helpers\TwigHelper;
  * @property string $presetAssets
  * @property bool   $autoText
  */
-class NotificationTemplateRecord extends ActiveRecord
+class NotificationTemplateRecord extends Record
 {
     public const TABLE = '{{%freeform_notification_templates}}';
 
@@ -49,6 +49,21 @@ class NotificationTemplateRecord extends ActiveRecord
     public static function tableName(): string
     {
         return self::TABLE;
+    }
+
+    /**
+     * Builds a persisted (not-new) record from a plain DB row, exactly as `ActiveQuery::populate()` would — used by
+     * the Craft 6 Eloquent read path so consumers keep getting the same record API.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function fromRow(array $row): self
+    {
+        $record = static::instantiate($row);
+        static::populateRecord($record, $row);
+        $record->afterFind();
+
+        return $record;
     }
 
     public static function create(): self

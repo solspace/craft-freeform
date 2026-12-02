@@ -2,15 +2,15 @@
 
 namespace Solspace\Freeform\Events\Fields;
 
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class FieldPropertiesEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class FieldPropertiesEvent
 {
-    public function __construct(private FieldInterface $field)
-    {
-        parent::__construct();
-    }
+    public function __construct(private FieldInterface $field) {}
 
     public function fields(): array
     {

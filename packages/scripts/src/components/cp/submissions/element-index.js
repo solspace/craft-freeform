@@ -8,6 +8,28 @@ if (typeof Craft.Freeform === typeof undefined) {
   Craft.Freeform = {};
 }
 
+/** Native CP URLs (not `/actions/freeform/…`) — same surface Soft `native-index.js` hits. */
+async function freeformCpRequest(method, path, data = {}) {
+  const options = {
+    method,
+    credentials: "same-origin",
+    headers: {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+    },
+  };
+  if (method !== "GET") {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(data)) {
+      body.set(name, value);
+    }
+    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+    options.body = body;
+  }
+  const response = await fetch(Craft.getCpUrl(path), options);
+  return { data: await response.json() };
+}
+
 const getDefaultSourceKey = function () {
   // Did they request a specific category group in the URL?
   var defaultFormHandle = window.defaultFormHandle;
@@ -53,15 +75,15 @@ const initStatusMenus = function () {
     this.submissionUndo = bindSubmissionUndo(button, {
       initialHistory: window.freeformSubmissionUndoHistory || [],
       requestUndo: async (token) => {
-        const response = await Craft.sendActionRequest(
+        const response = await freeformCpRequest(
           "POST",
           "freeform/submissions/undo",
-          { data: { token } },
+          { token },
         );
         return response.data;
       },
       loadHistory: async () => {
-        const response = await Craft.sendActionRequest(
+        const response = await freeformCpRequest(
           "GET",
           "freeform/submissions/undo-history",
         );
@@ -94,11 +116,10 @@ const initStatusMenus = function () {
       createMenu: (button, onOptionSelect) =>
         new Garnish.MenuBtn($(button), { onOptionSelect }),
       saveStatus: async (submissionId, statusId) => {
-        const response = await Craft.sendActionRequest(
-          "POST",
-          this.statusAction,
-          { data: { submissionId, statusId } },
-        );
+        const response = await freeformCpRequest("POST", this.statusAction, {
+          submissionId,
+          statusId,
+        });
         if (!response.data.success) throw new Error("Status update failed");
         this.submissionUndo?.setHistory(response.data.undoHistory);
       },
@@ -122,10 +143,10 @@ const initStatusMenus = function () {
     if (this.spamReview) {
       this.destroySpamReviewActions = bindSpamReviewActions(this.$elements[0], {
         request: async (submissionId, operation) => {
-          const response = await Craft.sendActionRequest(
+          const response = await freeformCpRequest(
             "POST",
             "freeform/spam-submissions/review",
-            { data: { submissionId, operation } },
+            { submissionId, operation },
           );
           if (!response.data.success) throw new Error("Spam review failed");
           this.submissionUndo?.setHistory(response.data.undoHistory);

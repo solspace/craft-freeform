@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Square\EventListeners;
 
-use Solspace\Freeform\Elements\Submission;
+use CraftCms\Cms\Support\Facades\TemplateHooks;
 use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Events\Submissions\RenderSubmissionFieldEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
@@ -10,84 +10,84 @@ use Solspace\Freeform\Integrations\PaymentGateways\Square\Fields\SquareField;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Services\SquarePriceService;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Square;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\PaymentRepository;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\renderString;
 
 class RenderTemplates extends FeatureBundle
 {
     public function __construct(
         private SquarePriceService $priceService,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_RENDER_FIELD,
-            [$this, 'renderSubmissionFieldTemplate']
-        );
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(RenderSubmissionFieldEvent::class, [$this, 'renderSubmissionFieldTemplate']);
+        $dispatcher->listen(RenderTableValueEvent::class, [$this, 'renderTableValue']);
+        $dispatcher->listen(ProcessSubmissionEvent::class, [$this, 'processSquarePayments']);
 
-        Event::on(
-            Submission::class,
-            Submission::EVENT_RENDER_TABLE_VALUE,
-            [$this, 'renderTableValue']
-        );
-
-        \Craft::$app->view->hook(
+        TemplateHooks::register(
             'freeform.submissions.edit.sidepanel',
             [$this, 'renderSubmissionSidePanel']
         );
+    }
 
-        Event::on(
-            Submission::class,
-            Submission::EVENT_PROCESS_SUBMISSION,
-            function (ProcessSubmissionEvent $event) {
-                $form = $event->getForm();
-                $submission = $event->getSubmission();
+    public function processSquarePayments(ProcessSubmissionEvent $event): void
+    {
+        $form = $event->getForm();
+        $submission = $event->getSubmission();
 
-                foreach ($form->getLayout()->getFields() as $field) {
-                    if (!$field instanceof SquareField) {
-                        continue;
-                    }
-
-                    $value = (string) $field->getValue();
-                    if (!$value) {
-                        continue;
-                    }
-
-                    $integration = $field->getIntegration();
-                    if (!$integration) {
-                        continue;
-                    }
-
-                    $existing = PaymentRecord::findOne([
-                        'fieldId' => $field->getId(),
-                        'integrationId' => $integration->getId(),
-                        'resourceId' => $value,
-                    ]);
-
-                    if ($existing) {
-                        continue;
-                    }
-
-                    $record = new PaymentRecord();
-                    $record->integrationId = $integration->getId();
-                    $record->fieldId = $field->getId();
-                    $record->submissionId = $submission->id;
-                    $record->resourceId = $value;
-                    $record->type = 'payment';
-                    $record->currency = $field->getCurrency();
-
-                    try {
-                        $amount = $this->priceService->getAmount($form, $field);
-                    } catch (\Throwable) {
-                        $amount = 0;
-                    }
-
-                    $record->amount = $amount;
-                    $record->status = 'COMPLETED';
-                    $record->save();
-                }
+        foreach ($form->getLayout()->getFields() as $field) {
+            if (!$field instanceof SquareField) {
+                continue;
             }
-        );
+
+            $value = (string) $field->getValue();
+            if (!$value) {
+                continue;
+            }
+
+            $integration = $field->getIntegration();
+            if (!$integration) {
+                continue;
+            }
+
+            $existing = PaymentRecord::findOne([
+                'fieldId' => $field->getId(),
+                'integrationId' => $integration->getId(),
+                'resourceId' => $value,
+            ]);
+
+            if ($existing) {
+                continue;
+            }
+
+            $record = new PaymentRecord();
+            $record->integrationId = $integration->getId();
+            $record->fieldId = $field->getId();
+            $record->submissionId = $submission->id;
+            $record->resourceId = $value;
+            $record->type = 'payment';
+            $record->currency = $field->getCurrency();
+
+            try {
+                $amount = $this->priceService->getAmount($form, $field);
+            } catch (\Throwable) {
+                $amount = 0;
+            }
+
+            $record->amount = $amount;
+            $record->status = 'COMPLETED';
+            if (PaymentRepository::isAvailable()) {
+                $row = (new PaymentRepository())->persistFromRecord($record);
+                if ($row) {
+                    PaymentRecord::hydrateFromRow($record, $row);
+                }
+            } else {
+                $record->save();
+            }
+        }
     }
 
     public function renderSubmissionFieldTemplate(RenderSubmissionFieldEvent $event): void
@@ -113,7 +113,7 @@ class RenderTemplates extends FeatureBundle
         }
 
         $event->setOutput(
-            \Craft::$app->view->renderString(
+            renderString(
                 $template,
                 [
                     'field' => $field,
@@ -155,7 +155,7 @@ class RenderTemplates extends FeatureBundle
 
         $rendered = true;
 
-        return \Craft::$app->view->renderString(
+        return renderString(
             $templateContents,
             $context,
         );

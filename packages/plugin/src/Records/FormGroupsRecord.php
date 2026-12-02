@@ -13,16 +13,18 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveQuery;
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Models\Eloquent\FormGroupModel;
 
 /**
  * @property int    $id
  * @property string $siteId
  * @property int    $order
  * @property string $label
+ *
+ * ActiveQuery typehint → mixed (Eloquent twin {@see FormGroupModel} has `entries()`).
  */
-class FormGroupsRecord extends ActiveRecord
+class FormGroupsRecord extends Record
 {
     public const TABLE = '{{%freeform_forms_groups}}';
 
@@ -34,7 +36,7 @@ class FormGroupsRecord extends ActiveRecord
         return self::TABLE;
     }
 
-    public function getEntries(): ActiveQuery
+    public function getEntries(): mixed
     {
         return $this
             ->hasMany(FormGroupsEntriesRecord::class, ['groupId' => 'id'])

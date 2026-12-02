@@ -2,17 +2,20 @@
 
 namespace Solspace\Freeform\Tests\Library\Activity;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Activity\ActivityExport;
 use Solspace\Freeform\Library\Activity\ActivityInput;
 use Solspace\Freeform\Library\Activity\ActivityQuery;
-use yii\db\Connection;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversNothing]
 class ActivityExportTest extends TestCase
 {
+    use UsesCraft6Container;
+
     public function testBothFormatsOnlyExportAllowedOperationalFacts(): void
     {
         $row = $this->row() + ['message' => 'SECRET', 'formName' => '=DANGEROUS()'];
@@ -66,41 +69,49 @@ class ActivityExportTest extends TestCase
 
     public function testBatchedReadsRespectFiltersExpiryAndTheStartingSnapshot(): void
     {
-        $previousApp = \Craft::$app;
-        $previousYiiApp = \Yii::$app;
-        $db = new Connection(['dsn' => 'sqlite::memory:']);
+        Schema::dropIfExists('freeform_activity');
+        Schema::create('freeform_activity', static function ($table): void {
+            $table->increments('id');
+            $table->string('resolvedAt')->nullable();
+            $table->string('event');
+            $table->string('category');
+            $table->string('level');
+            $table->integer('formId')->nullable();
+            $table->integer('submissionId')->nullable();
+            $table->text('metadata')->nullable();
+            $table->string('dateCreated');
+        });
 
         try {
-            $db->createCommand('CREATE TABLE freeform_activity (id INTEGER PRIMARY KEY, resolvedAt TEXT, event TEXT, category TEXT, level TEXT, formId INTEGER, submissionId INTEGER, metadata TEXT, dateCreated TEXT)')->execute();
-            \Craft::$app = \Yii::$app = new class($db) {
-                public function __construct(private Connection $db) {}
-
-                public function getDb(): Connection
-                {
-                    return $this->db;
-                }
-            };
             for ($id = 1; $id <= 505; ++$id) {
                 $row = $this->row();
-                $db->createCommand()->insert('freeform_activity', array_replace($row, ['id' => $id, 'category' => 'integrations', 'level' => 'error']))->execute();
+                DB::table('freeform_activity')->insert(array_replace($row, [
+                    'id' => $id,
+                    'category' => 'integrations',
+                    'level' => 'error',
+                    'resolvedAt' => null,
+                ]));
             }
-            $db->createCommand()->update('freeform_activity', ['dateCreated' => '2026-09-01 00:00:00'], ['id' => 1])->execute();
-            $db->createCommand()->update('freeform_activity', ['formId' => 99], ['id' => 2])->execute();
+            DB::table('freeform_activity')->where('id', 1)->update(['dateCreated' => '2026-09-01 00:00:00']);
+            DB::table('freeform_activity')->where('id', 2)->update(['formId' => 99]);
             $query = ActivityQuery::filtered(ActivityInput::filters(['formId' => 12, 'level' => 'error']), '2026-10-01 00:00:00');
             $rows = ActivityExport::rows($query);
             $rows->rewind();
             self::assertSame(505, (int) $rows->current()['id']);
-            $db->createCommand()->insert('freeform_activity', array_replace($this->row(), ['id' => 506, 'category' => 'integrations', 'level' => 'error']))->execute();
+            DB::table('freeform_activity')->insert(array_replace($this->row(), [
+                'id' => 506,
+                'category' => 'integrations',
+                'level' => 'error',
+                'resolvedAt' => null,
+            ]));
             $ids = [];
             foreach ($rows as $row) {
                 $ids[] = (int) $row['id'];
             }
             self::assertSame(range(505, 3), $ids);
-            self::assertSame(506, (int) (new Query())->from('freeform_activity')->max('id'));
+            self::assertSame(506, (int) DB::table('freeform_activity')->max('id'));
         } finally {
-            $db->close();
-            \Craft::$app = $previousApp;
-            \Yii::$app = $previousYiiApp;
+            Schema::dropIfExists('freeform_activity');
         }
     }
 

@@ -18,7 +18,7 @@ class EditorFormRenderer
             (string) $content,
         );
 
-        return new Markup($html, \Craft::$app->charset);
+        return new Markup($html, 'UTF-8');
     }
 
     public function renderForm(mixed $id, array $properties = []): string
@@ -27,7 +27,7 @@ class EditorFormRenderer
             return '';
         }
 
-        $provider = \Craft::$container->get(FormLinkProvider::class);
+        $provider = app(FormLinkProvider::class);
         $selected = $provider->getForm('freeform:'.$id);
         if (!$selected) {
             return '';

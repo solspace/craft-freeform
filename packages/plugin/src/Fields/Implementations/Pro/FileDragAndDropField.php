@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
-use craft\helpers\Html;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
 use Solspace\Freeform\Attributes\Property\Input;
@@ -161,7 +161,7 @@ class FileDragAndDropField extends FileUploadField implements ExtraFieldInterfac
             ->setIfEmpty('data-message-files', $messageFiles)
             ->setIfEmpty('data-message-size', $messageSize)
             ->setIfEmpty('data-accent', $this->getAccent())
-            ->setIfEmpty('data-base-url', UrlHelper::siteUrl('/freeform'))
+            ->setIfEmpty('data-base-url', Url::siteUrl('/freeform'))
             ->set('data-confirm-message', $this->getRemoveFileMessage())
         ;
 

@@ -6,6 +6,8 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response as GatewayResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -20,18 +22,18 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Form\Settings\Implementations\GeneralSettings;
 use Solspace\Freeform\Form\Settings\Settings;
+use Solspace\Freeform\Http\Controllers\Payments\Mollie\PaymentController as MolliePaymentController;
+use Solspace\Freeform\Http\Controllers\Payments\PayPal\OrdersController;
+use Solspace\Freeform\Http\Controllers\Payments\Square\PaymentsController;
+use Solspace\Freeform\Http\Controllers\Payments\Stripe\PaymentIntentsController;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
-use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Controllers\MolliePaymentController;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
-use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Controllers\OrdersController;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalOrderService;
-use Solspace\Freeform\Integrations\PaymentGateways\Square\Controllers\PaymentsController;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Fields\SquareField;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Square;
-use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Controllers\PaymentIntentsController;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\EventListeners\RegisterField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCustomerService;
@@ -43,8 +45,6 @@ use Solspace\Freeform\Services\ActivityService;
 use Stripe\PaymentIntent;
 use Stripe\Service\PaymentIntentService;
 use Stripe\StripeClient;
-use yii\web\Request;
-use yii\web\Response;
 
 #[CoversClass(PaymentStorageService::class)]
 #[CoversClass(PaymentIntentsController::class)]
@@ -108,8 +108,7 @@ class PaymentStorageTest extends TestCase
         $this->inject($listener, 'integrationsProvider', $provider);
         $this->inject($listener, 'storageService', $this->storage);
         $this->inject($listener, 'ruleValidator', $rules);
-        $request = $this->createStub(Request::class);
-        $request->method('getBodyParam')->with('action')->willReturn($action);
+        $request = Request::create('/', 'POST', ['action' => $action]);
         $event = new HandleRequestEvent($this->form, $request, $lookup);
         $this->activity->expects($blocked ? $this->once() : $this->never())->method('record');
         if ($blocked) {
@@ -232,8 +231,7 @@ class PaymentStorageTest extends TestCase
         $field = new SquareField($this->form);
         (new \ReflectionProperty($field, 'amount'))->setValue($field, 25.0);
         $controller->method('getRequestItems')->willReturn([$this->form, $integration, $field]);
-        $request = $this->createStub(Request::class);
-        $request->method('getRawBody')->willReturn(json_encode(['nonce' => 'test-nonce', 'values' => ['consent' => 'yes']]));
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['nonce' => 'test-nonce', 'values' => ['consent' => 'yes']]));
         $controller->request = $request;
         $payment = ['id' => 'square_test', 'status' => 'COMPLETED'];
         $client = new Client(['handler' => HandlerStack::create(new MockHandler([new GatewayResponse(201, [], json_encode(['payment' => $payment]))])), 'base_uri' => 'https://square.test']);
@@ -302,9 +300,7 @@ class PaymentStorageTest extends TestCase
         $integration->method('getId')->willReturn(22);
         $field = $this->createMock($fieldClass);
         $controller->method('getRequestItems')->willReturn([$this->form, $integration, $field, 'hash', null]);
-        $request = $this->createStub(Request::class);
-        $request->method('getRawBody')->willReturn(json_encode(['values' => $values]));
-        $request->method('getBodyParams')->willReturn([]);
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['values' => $values]));
         $controller->request = $request;
         $this->inject($controller, 'storageService', $this->storage);
         if ('Stripe' === $gateway) {

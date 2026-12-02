@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\FormPropertiesArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\FormPropertiesType;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\FormPropertiesGenerator;
@@ -30,9 +31,6 @@ class FormPropertiesInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            FormPropertiesArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(FormPropertiesArguments::getArguments(), static::getName());
     }
 }

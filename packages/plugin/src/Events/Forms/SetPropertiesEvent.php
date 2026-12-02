@@ -2,22 +2,19 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class SetPropertiesEvent extends ArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class SetPropertiesEvent implements FormEventInterface
 {
-    private Form $form;
-    private array $properties;
-
-    public function __construct(Form $form, array $properties = [])
-    {
-        $this->form = $form;
-        $this->properties = $properties;
-
-        parent::__construct();
-    }
+    public function __construct(
+        private Form $form,
+        private array $properties = [],
+    ) {}
 
     public function fields(): array
     {

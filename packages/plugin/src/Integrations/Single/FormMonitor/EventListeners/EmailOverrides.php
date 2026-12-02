@@ -2,42 +2,39 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
-use craft\mail\Message;
 use Solspace\Freeform\Events\Jobs\QueueJobEvent;
-use Solspace\Freeform\Events\Mailer\SendEmailEvent;
+use Solspace\Freeform\Events\Mailer\BeforeSendEmailEvent;
 use Solspace\Freeform\Events\Notifications\PrepareSendNotificationEvent;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
-use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Mailing\CraftMessageAdapter;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Services\FormsService;
-use Solspace\Freeform\Services\MailerService;
-use yii\base\Event;
 
+/**
+ * Duck-typed message API (`setTo`/`getHeader`/`setHeader`/…).
+ * Runtime is {@see CraftMessageAdapter}.
+ */
 class EmailOverrides extends FeatureBundle
 {
     public function __construct(
         private FormMonitorProvider $formMonitorProvider,
         private FormsService $formsService,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            SendNotificationsJob::class,
-            SendNotificationsJob::EVENT_PREPARE_NOTIFICATION_JOB,
-            [$this, 'handleJobPreparation'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PrepareSendNotificationEvent::class, [$this, 'handleJobPreparation'])
+        ;
 
-        Event::on(
-            FreeformQueueHandler::class,
-            FreeformQueueHandler::EVENT_BEFORE_QUEUE_JOB,
-            [$this, 'handleQueueJob'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(QueueJobEvent::class, [$this, 'handleQueueJob'])
+        ;
 
-        Event::on(
-            MailerService::class,
-            MailerService::EVENT_BEFORE_SEND,
-            [$this, 'handleEmails'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeSendEmailEvent::class, [$this, 'handleEmails'])
+        ;
     }
 
     public function handleJobPreparation(PrepareSendNotificationEvent $event): void
@@ -67,7 +64,7 @@ class EmailOverrides extends FeatureBundle
             return;
         }
 
-        $isProduction = 'production' === strtolower(\Craft::$app->getConfig()->env);
+        $isProduction = 'production' === strtolower((string) app()->environment());
         if ($formMonitor->getLiveOnly() && !$isProduction) {
             $job->headers = ['X-Form-Monitor' => 'false'];
 
@@ -100,7 +97,7 @@ class EmailOverrides extends FeatureBundle
         $event->bypassQueue();
     }
 
-    public function handleEmails(SendEmailEvent $event): void
+    public function handleEmails(BeforeSendEmailEvent $event): void
     {
         $message = $event->getMessage();
         $formMonitorHeader = $message->getHeader('X-Form-Monitor');
@@ -152,7 +149,11 @@ class EmailOverrides extends FeatureBundle
         return (string) $value;
     }
 
-    private function setHeader(Message $message, $header, mixed $value): void
+    /**
+     * @param object{setHeader(string, mixed): mixed} $message
+     * @param mixed                                   $header
+     */
+    private function setHeader(object $message, $header, mixed $value): void
     {
         if (!$value) {
             return;

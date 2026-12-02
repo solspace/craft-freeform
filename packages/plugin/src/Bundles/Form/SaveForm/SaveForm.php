@@ -3,31 +3,43 @@
 namespace Solspace\Freeform\Bundles\Form\SaveForm;
 
 use Carbon\Carbon;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Form\Context\Session\Bag\SessionBag;
 use Solspace\Freeform\Bundles\Form\SaveForm\Actions\SaveFormAction;
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SavedFormsPurgedEvent;
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SaveFormEvent;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Fields\Implementations\EmailField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
+use Solspace\Freeform\Library\Helpers\EncryptionHelper;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
+use Solspace\Freeform\Models\Eloquent\SavedFormRepository;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\SavedFormRecord;
-use yii\base\Event;
+
+use function CraftCms\Cms\renderString;
 
 class SaveForm extends FeatureBundle
 {
     public const SAVE_ACTION = 'save';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see SaveFormEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_SAVE_FORM = 'save-form';
 
-    /** @event SavedFormsPurgedEvent Fired after a batch of saved forms is purged by TTL or session-limit cleanup. */
+    /**
+     * @deprecated 6.0.0 Listen for {@see SavedFormsPurgedEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_PURGE_SAVED_FORMS = 'after-purge-saved-forms';
 
     public const CLEANUP_CACHE_KEY = 'save-and-continue-cleanup';
@@ -35,11 +47,14 @@ class SaveForm extends FeatureBundle
 
     public function __construct(
         private NotificationLoggerProvider $notificationLoggerProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(Form::class, Form::EVENT_AFTER_HANDLE_REQUEST, [$this, 'handleSave']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterHandleRequestEvent::class, [$this, 'handleSave'])
+        ;
 
         // Let custom modules/plugins register cleanup listeners before the first purge.
-        \Craft::$app->onInit(fn () => $this->cleanup());
+        app()->booted(fn () => $this->cleanup());
     }
 
     public static function getPriority(): int
@@ -49,12 +64,12 @@ class SaveForm extends FeatureBundle
 
     public static function getEncryptionKey(string $key): string
     {
-        return $key.\Craft::$app->getConfig()->getGeneral()->securityKey;
+        return $key.(SecurityHelper::getSecurityKey() ?? '');
     }
 
     public function handleSave(HandleRequestEvent $event): void
     {
-        if ($event->getRequest()->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return;
         }
 
@@ -91,16 +106,16 @@ class SaveForm extends FeatureBundle
             ->remove(SaveFormsHelper::BAG_KEY_LOADED)
         ;
 
-        Event::trigger(self::class, self::EVENT_SAVE_FORM, new SaveFormEvent($form));
+        app(FreeformDispatcher::class)->dispatch(new SaveFormEvent($form));
 
         $bag = new SessionBag($form->getId(), $form->getProperties()->toArray(), $form->getAttributes()->toArray());
         $encryptionKey = $this->getEncryptionKey($key);
 
         $serialized = json_encode($bag);
-        $payload = base64_encode(\Craft::$app->security->encryptByKey($serialized, $encryptionKey));
+        $payload = EncryptionHelper::encryptByKey($encryptionKey, $serialized);
 
-        \Craft::$app->session->open();
-        $sessionId = \Craft::$app->getSession()->getId();
+        session()->start();
+        $sessionId = session()->getId();
 
         if (!$record) {
             $record = new SavedFormRecord();
@@ -110,7 +125,17 @@ class SaveForm extends FeatureBundle
 
         $record->sessionId = $sessionId;
         $record->payload = $payload;
-        $record->save();
+
+        if (SavedFormRepository::isAvailable()) {
+            $row = (new SavedFormRepository())->upsertByToken((string) $record->token, [
+                'sessionId' => $record->sessionId,
+                'formId' => (int) $record->formId,
+                'payload' => $record->payload,
+            ]);
+            SavedFormRecord::hydrateFromRow($record, $row);
+        } else {
+            $record->save();
+        }
 
         $this->cleanupForSession($sessionId);
         $this->sendNotification($form, $token, $key);
@@ -179,7 +204,7 @@ class SaveForm extends FeatureBundle
 
             $logger->info('Sending "Save Form" notification', ['form' => $form->getHandle(), 'recipients' => $recipients]);
 
-            \Craft::$app->mailer->send($message);
+            $message->send();
         } catch (\Exception $exception) {
             Freeform::getInstance()->logger->getLogger(FreeformLogger::EMAIL_NOTIFICATION)->warning(
                 $exception->getMessage(),
@@ -194,8 +219,8 @@ class SaveForm extends FeatureBundle
         if (empty($returnUrl)) {
             $returnUrl = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
             if (empty($returnUrl)) {
-                $currentUrl = \Craft::$app->request->getUrl();
-                $returnUrl = UrlHelper::url($currentUrl, ['session-token' => '{token}', 'key' => '{key}']);
+                $currentUrl = request()->url();
+                $returnUrl = Url::url($currentUrl, ['session-token' => '{token}', 'key' => '{key}']);
             }
         }
 
@@ -205,9 +230,9 @@ class SaveForm extends FeatureBundle
             'key' => $key,
         ];
 
-        $returnUrl = \Craft::$app->view->renderObjectTemplate($returnUrl, $variables, $variables);
+        $returnUrl = renderString($returnUrl, $variables);
 
-        if ($event->getRequest()->getIsAjax()) {
+        if ($event->getRequest()->ajax()) {
             $form->addAction(
                 new SaveFormAction([
                     SaveFormsHelper::PROPERTY_TOKEN => $token,
@@ -216,7 +241,7 @@ class SaveForm extends FeatureBundle
                 ])
             );
         } else {
-            \Craft::$app->response->redirect($returnUrl)->send();
+            redirect($returnUrl)->send();
         }
     }
 
@@ -233,7 +258,7 @@ class SaveForm extends FeatureBundle
             return;
         }
 
-        (new SavedFormCleanup(\Craft::$app->db))->purgeForSession($sessionId, (int) $limit);
+        (new SavedFormCleanup())->purgeForSession($sessionId, (int) $limit);
     }
 
     private function cleanup(): void
@@ -242,7 +267,7 @@ class SaveForm extends FeatureBundle
             return;
         }
 
-        if (!\Craft::$app->db->tableExists(SavedFormRecord::TABLE)) {
+        if (!Schema::hasTable('freeform_saved_forms')) {
             return;
         }
 
@@ -253,6 +278,6 @@ class SaveForm extends FeatureBundle
 
         $expirationTime = new Carbon("now -{$ttl} day", 'UTC');
 
-        (new SavedFormCleanup(\Craft::$app->db))->purgeExpired($expirationTime, $ttl);
+        (new SavedFormCleanup())->purgeExpired($expirationTime, $ttl);
     }
 }

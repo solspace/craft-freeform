@@ -2,6 +2,9 @@
 
 namespace Solspace\Freeform\Services;
 
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Models\Eloquent\SubmissionNoteRepository;
+use Solspace\Freeform\Records\SoftSubmissionNoteRecord;
 use Solspace\Freeform\Records\SubmissionNoteRecord;
 
 class NotesService extends BaseService
@@ -15,17 +18,18 @@ class NotesService extends BaseService
      */
     public function saveNote($submissionId)
     {
-        if (\Craft::$app->request->getIsConsoleRequest()) {
+        if (app()->runningInConsole()) {
             return;
         }
 
-        $note = \Craft::$app->request->post(SubmissionNoteRecord::NOTE_FIELD_NAME);
+        $note = request()->post(SubmissionNoteRecord::NOTE_FIELD_NAME);
 
         if (null === $note) {
             return;
         }
 
-        $record = SubmissionNoteRecord::findOne(['submissionId' => $submissionId]);
+        $soft = SubmissionNoteRecord::softAvailable();
+        $record = $this->findBySubmissionId((int) $submissionId);
 
         if (!$record) {
             // We will not create a new empty note record
@@ -33,7 +37,7 @@ class NotesService extends BaseService
                 return true;
             }
 
-            $record = new SubmissionNoteRecord();
+            $record = $soft ? new SoftSubmissionNoteRecord() : new SubmissionNoteRecord();
             $record->submissionId = $submissionId;
         }
 
@@ -41,25 +45,47 @@ class NotesService extends BaseService
         $record->validate();
 
         if (!$record->hasErrors()) {
-            $transaction = \Craft::$app->getDb()->beginTransaction();
-
-            try {
-                $record->save(false);
-
-                if (null !== $transaction) {
-                    $transaction->commit();
+            DB::transaction(static function () use ($record, $soft): void {
+                if ($soft) {
+                    $record->save(false);
+                } elseif (SubmissionNoteRepository::isAvailable()) {
+                    $repository = new SubmissionNoteRepository();
+                    $attributes = [
+                        'submissionId' => (int) $record->submissionId,
+                        'note' => $record->note,
+                    ];
+                    $row = $record->id
+                        ? $repository->updateRow((int) $record->id, $attributes)
+                        : $repository->createRow($attributes);
+                    if (null === $row) {
+                        throw new \RuntimeException('Submission note Eloquent write returned null.');
+                    }
+                    SubmissionNoteRecord::hydrateFromRow($record, $row);
+                } else {
+                    $record->save(false);
                 }
+            });
 
-                return true;
-            } catch (\Exception $e) {
-                if (null !== $transaction) {
-                    $transaction->rollBack();
-                }
-
-                throw $e;
-            }
+            return true;
         }
 
         return false;
+    }
+
+    private function findBySubmissionId(int $submissionId): ?object
+    {
+        if (SubmissionNoteRecord::softAvailable()) {
+            return SoftSubmissionNoteRecord::findOne(['submissionId' => $submissionId]);
+        }
+
+        [$resolved, $row] = SubmissionNoteRepository::gate()->attempt(
+            static fn (SubmissionNoteRepository $repository): ?array => $repository->findRowBySubmissionId($submissionId),
+            __METHOD__,
+        );
+        if ($resolved) {
+            return $row ? SubmissionNoteRecord::fromRow($row) : null;
+        }
+
+        return SubmissionNoteRecord::findOne(['submissionId' => $submissionId]);
     }
 }

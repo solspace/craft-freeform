@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Services\Ai;
 
+use CraftCms\Cms\Support\Facades\Elements;
 use GuzzleHttp\Client;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Elements\Submission;
@@ -15,8 +16,8 @@ use Solspace\Freeform\Services\BaseService;
 class AiService extends BaseService
 {
     public function __construct(
-        $config,
         private IntegrationClientProvider $clientProvider,
+        $config = [],
     ) {
         parent::__construct($config);
     }
@@ -63,7 +64,7 @@ class AiService extends BaseService
                 $submission->setFormFieldValues([$field->getHandle() => $result], false);
                 $form->setFieldValues([$field->getHandle() => $result]);
 
-                if ($submission->id && !\Craft::$app->elements->saveElement($submission, false, false, false)) {
+                if ($submission->id && !Elements::saveElement($submission, false, false, false)) {
                     throw new \RuntimeException('Unable to save AI field results before submission processing.');
                 }
             }

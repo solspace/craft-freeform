@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Types\ButtonsType;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\ButtonsGenerator;
@@ -30,7 +31,7 @@ class ButtonsInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions([
+        return Gql::prepareFieldDefinitions([
             'layout' => [
                 'name' => 'layout',
                 'type' => Type::string(),

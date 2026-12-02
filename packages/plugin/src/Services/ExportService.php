@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Services;
 
+use CraftCms\Cms\Support\Facades\Plugins;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 
@@ -59,8 +60,8 @@ class ExportService extends BaseService
         }
 
         // ======= IMPORT =========
-        $isInstalled = \Craft::$app->plugins->isPluginInstalled('express-forms');
-        $isEnabled = \Craft::$app->plugins->isPluginEnabled('express-forms');
+        $isInstalled = Plugins::isPluginInstalled('express-forms');
+        $isEnabled = Plugins::isPluginEnabled('express-forms');
         if ($isInstalled && $isEnabled) {
             $importNavigation[] = [
                 'title' => Freeform::t('Express Forms'),
@@ -69,8 +70,8 @@ class ExportService extends BaseService
         }
 
         // Check if Formie is installed and enabled
-        $formieInstalled = \Craft::$app->plugins->isPluginInstalled('formie');
-        $formieEnabled = \Craft::$app->plugins->isPluginEnabled('formie');
+        $formieInstalled = Plugins::isPluginInstalled('formie');
+        $formieEnabled = Plugins::isPluginEnabled('formie');
         if ($formieInstalled && $formieEnabled) {
             $importNavigation[] = [
                 'title' => Freeform::t('Formie (v3)'),

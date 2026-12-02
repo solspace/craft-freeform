@@ -66,8 +66,7 @@
                 {% endfor %}
             </ul>
 
-            <form method="post" id="demo-install-form" data-read-only="{{ readOnly ? 'true' : 'false' }}" data-checked-prefix="{{ prefix }}">
-                <input type="hidden" name="action" value="freeform/codepack/install">
+            <form method="post" id="demo-install-form" action="{{ cpUrl('freeform/settings/demo-templates/install') }}" data-check-url="{{ cpUrl('freeform/settings/demo-templates/check-destination') }}" data-read-only="{{ readOnly ? 'true' : 'false' }}" data-checked-prefix="{{ prefix }}">
                 {{ redirectInput('freeform/settings/demo-templates') }}
                 {{ csrfInput() }}
 

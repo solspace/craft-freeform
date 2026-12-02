@@ -3,10 +3,10 @@
 namespace Solspace\Freeform\Tests\Bundles\GraphQL;
 
 use craft\config\GeneralConfig;
-use craft\gql\GqlEntityRegistry;
-use craft\gql\TypeLoader;
 use craft\services\Config;
 use craft\services\Gql;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\TypeLoader;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Schema;
@@ -57,6 +57,7 @@ class FieldSchemaGenerationTest extends TestCase
         $container = $this->createMock(Container::class);
         $container->method('get')->with(FieldTypesProvider::class)->willReturn($this->provider);
         \Craft::$container = $container;
+        app()->instance(FieldTypesProvider::class, $this->provider);
 
         $gql = $this->createMock(Gql::class);
         $gql->method('prepareFieldDefinitions')->willReturnCallback(static fn ($fields) => $fields);

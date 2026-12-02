@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use yii\web\ForbiddenHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class DefaultViewHelper
 {
@@ -18,6 +18,6 @@ class DefaultViewHelper
             }
         }
 
-        throw new ForbiddenHttpException('You do not have access to a Freeform section.');
+        throw new AccessDeniedHttpException('You do not have access to a Freeform section.');
     }
 }

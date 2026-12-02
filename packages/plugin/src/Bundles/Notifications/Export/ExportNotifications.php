@@ -3,7 +3,10 @@
 namespace Solspace\Freeform\Bundles\Notifications\Export;
 
 use Carbon\Carbon;
-use craft\helpers\StringHelper;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
 use Solspace\Freeform\Freeform;
@@ -11,16 +14,13 @@ use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\CronExpressionHelper;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\NotificationLogRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Twig\Error\LoaderError;
 use Twig\Error\SyntaxError;
-use yii\base\Event;
-use yii\base\Exception;
-use yii\base\InvalidConfigException;
-use yii\web\Response;
 
 class ExportNotifications extends FeatureBundle
 {
@@ -35,25 +35,25 @@ class ExportNotifications extends FeatureBundle
     public function __construct(
         private NotificationLoggerProvider $notificationLoggerProvider,
     ) {
-        if (\Craft::$app->getRequest()->getIsConsoleRequest()) {
+        if (app()->runningInConsole()) {
             return;
         }
 
-        Event::on(Response::class, Response::EVENT_AFTER_SEND, [$this, 'handleNotifications']);
+        // Craft 6 implementation mirroring Response::EVENT_AFTER_SEND — run after the response is sent.
+        app()->terminating([$this, 'handleNotifications']);
     }
 
     /**
      * Handles notifications with a standard frequency.
      *
-     * @throws InvalidConfigException
      * @throws FreeformException
      * @throws LoaderError
      * @throws SyntaxError
-     * @throws Exception|\Throwable
+     * @throws \Throwable
      */
     public function handleNotifications(): void
     {
-        if (!\Craft::$app->db->tableExists(ExportNotificationRecord::TABLE)) {
+        if (!Schema::hasTable('freeform_export_notifications')) {
             return;
         }
 
@@ -100,15 +100,14 @@ class ExportNotifications extends FeatureBundle
     /**
      * Handles notifications with a custom cron schedule frequency.
      *
-     * @throws InvalidConfigException
      * @throws FreeformException
      * @throws LoaderError
      * @throws SyntaxError
-     * @throws Exception|\Throwable
+     * @throws \Throwable
      */
     public function handleNotificationsWithCustomCronSchedule(): void
     {
-        if (!\Craft::$app->db->tableExists(ExportNotificationRecord::TABLE)) {
+        if (!Schema::hasTable('freeform_export_notifications')) {
             return;
         }
 
@@ -172,8 +171,8 @@ class ExportNotifications extends FeatureBundle
         $record->uid = StringHelper::UUID();
         $record->name = 'Export Notification';
         $record->handle = 'export-notification';
-        $record->fromName = \Craft::$app->projectConfig->get('email.fromName');
-        $record->fromEmail = \Craft::$app->projectConfig->get('email.fromEmail');
+        $record->fromName = ProjectConfig::get('email.fromName');
+        $record->fromEmail = ProjectConfig::get('email.fromEmail');
         $record->subject = $mailer->renderString($notification->subject, $variables);
 
         $body = $mailer->renderString($notification->message, $variables);
@@ -190,7 +189,7 @@ class ExportNotifications extends FeatureBundle
             'processedRecipients' => $processedRecipients,
         ];
 
-        if (!\Craft::$app->request->isConsoleRequest) {
+        if (!app()->runningInConsole()) {
             $recipientLogContext += [
                 'notification' => $notification,
                 'form' => $form,
@@ -224,13 +223,13 @@ class ExportNotifications extends FeatureBundle
             'processedRecipients' => $processedRecipients,
         ];
 
-        if (!\Craft::$app->request->isConsoleRequest) {
+        if (!app()->runningInConsole()) {
             $emailLogContext['message'] = $message;
         }
 
         $logger->info("ExportNotifications {$logMethod} - {$notification->name} - Sending email", $emailLogContext);
 
-        Freeform::getInstance()->activity->observeEmail(static fn () => \Craft::$app->mailer->send($message), 3);
+        Freeform::getInstance()->activity->observeEmail(static fn () => $message->send(), 3);
 
         $logger->info("ExportNotifications {$logMethod} - {$notification->name} - Email sent");
         $logger->info("ExportNotifications {$logMethod} - {$notification->name} - Finished processing");
@@ -255,7 +254,7 @@ class ExportNotifications extends FeatureBundle
         $type = self::NOTIFICATION_TYPE;
 
         // Use the Craft site timezone
-        $siteTimezone = new \DateTimeZone(\Craft::$app->getTimeZone());
+        $siteTimezone = new \DateTimeZone(Cms::timezone());
 
         // "Today" at start of day in site timezone
         $lookupStart = (new Carbon('now'))->setTimezone($siteTimezone)->startOfDay();
@@ -296,7 +295,7 @@ class ExportNotifications extends FeatureBundle
         $type = self::NOTIFICATION_TYPE;
 
         // Use the Craft site timezone
-        $siteTimezone = new \DateTimeZone(\Craft::$app->getTimeZone());
+        $siteTimezone = new \DateTimeZone(Cms::timezone());
 
         $now = (new Carbon('now'))->setTimezone($siteTimezone);
         $digestDate = $now->copy()->startOfDay()->toDateString();
@@ -345,26 +344,22 @@ class ExportNotifications extends FeatureBundle
             return false;
         }
 
-        $transaction = \Craft::$app->db->beginTransaction();
-
         try {
-            // Try to write log record to block duplicates
-            $notificationLogRecord = new NotificationLogRecord();
-            $notificationLogRecord->type = $type;
-            $notificationLogRecord->identifier = $identifier;
-            $notificationLogRecord->name = $record->name;
-            $notificationLogRecord->digestDate = $digestDate;
-            $notificationLogRecord->save(false); // skip validation
-
-            $transaction->commit();
+            DB::transaction(static function () use ($type, $identifier, $record, $digestDate): void {
+                // Try to write log record to block duplicates
+                $notificationLogRecord = new NotificationLogRecord();
+                $notificationLogRecord->type = $type;
+                $notificationLogRecord->identifier = $identifier;
+                $notificationLogRecord->name = $record->name;
+                $notificationLogRecord->digestDate = $digestDate;
+                $notificationLogRecord->save(false); // skip validation
+            });
 
             $logger->info("ExportNotifications {$logMethod} - {$record->name} - Notification log record created");
             $logger->info("ExportNotifications {$logMethod} - {$record->name} - Finished processing");
 
             return true;
         } catch (\Throwable $exception) {
-            $transaction->rollBack();
-
             if (str_contains($exception->getMessage(), 'UNIQUE') || str_contains($exception->getMessage(), 'Duplicate')) {
                 $logger->warning("ExportNotifications {$logMethod} - {$record->name} - Skipped - Already sent (duplicate record)");
                 $logger->info("ExportNotifications {$logMethod} - {$record->name} - Finished processing");

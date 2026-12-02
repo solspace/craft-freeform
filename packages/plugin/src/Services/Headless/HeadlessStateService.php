@@ -3,6 +3,8 @@
 namespace Solspace\Freeform\Services\Headless;
 
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Helpers\EncryptionHelper;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 /**
  * Carries headless multi-page navigation state between otherwise stateless requests.
@@ -26,10 +28,10 @@ class HeadlessStateService
         }
 
         try {
-            $payload = \Craft::$app->security->decryptByKey(
-                base64_decode($token, true),
-                $this->getEncryptionKey($form),
-            );
+            $payload = EncryptionHelper::decryptByKey($this->getEncryptionKey($form), $token);
+            if ('' === $payload) {
+                return false;
+            }
             $state = json_decode($payload, true, flags: \JSON_THROW_ON_ERROR);
         } catch (\Throwable) {
             return false;
@@ -82,14 +84,14 @@ class HeadlessStateService
             'pageHistory' => $form->getProperties()->get(Form::PROPERTY_PAGE_HISTORY, []),
         ];
 
-        return base64_encode(\Craft::$app->security->encryptByKey(
-            json_encode($state, \JSON_THROW_ON_ERROR),
+        return EncryptionHelper::encryptByKey(
             $this->getEncryptionKey($form),
-        ));
+            json_encode($state, \JSON_THROW_ON_ERROR),
+        );
     }
 
     private function getEncryptionKey(Form $form): string
     {
-        return \Craft::$app->getConfig()->getGeneral()->securityKey.$form->getUid();
+        return (SecurityHelper::getSecurityKey() ?? '').$form->getUid();
     }
 }

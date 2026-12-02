@@ -2,22 +2,19 @@
 
 namespace Solspace\Freeform\Bundles\Form\Types\Regular;
 
-use craft\helpers\UrlHelper;
-use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Events\Forms\GenerateLinksEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
-use yii\base\Event;
 
 class AttachFormLinks extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FormTransformer::class,
-            FormTransformer::EVENT_ATTACH_LINKS,
-            static function (GenerateLinksEvent $event) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(GenerateLinksEvent::class, static function (GenerateLinksEvent $event) {
                 $form = $event->getForm();
                 $data = $event->getFormData();
 
@@ -69,7 +66,7 @@ class AttachFormLinks extends FeatureBundle
                     $event->add(
                         $form,
                         'formTitle',
-                        UrlHelper::cpUrl('freeform/forms/'.$form->getId()),
+                        Url::cpUrl('freeform/forms/'.$form->getId()),
                         'title'
                     );
                 }
@@ -78,7 +75,7 @@ class AttachFormLinks extends FeatureBundle
                     $event->add(
                         Freeform::t('Form Monitor'),
                         'formMonitor',
-                        UrlHelper::cpUrl('freeform/forms/'.$form->getId().'/form-monitor'),
+                        Url::cpUrl('freeform/forms/'.$form->getId().'/form-monitor'),
                         'formMonitor'
                     );
                 }
@@ -86,7 +83,7 @@ class AttachFormLinks extends FeatureBundle
                 $event->add(
                     $submissions,
                     'submissions',
-                    $canManageSubmissions ? UrlHelper::cpUrl('freeform/submissions?source=form:'.$form->getId()) : null,
+                    $canManageSubmissions ? Url::cpUrl('freeform/submissions?source=form:'.$form->getId()) : null,
                     'linkList',
                     $submissionCount,
                 );
@@ -94,7 +91,7 @@ class AttachFormLinks extends FeatureBundle
                 $event->add(
                     $spam,
                     'spam',
-                    $isSpamEnabled && $canManageSubmissions ? UrlHelper::cpUrl('freeform/spam?source=form:'.$form->getId()) : null,
+                    $isSpamEnabled && $canManageSubmissions ? Url::cpUrl('freeform/spam?source=form:'.$form->getId()) : null,
                     'linkList',
                     $spamCount,
                 );
@@ -108,7 +105,7 @@ class AttachFormLinks extends FeatureBundle
                         $savedCount,
                     );
                 }
-            }
-        );
+            })
+        ;
     }
 }

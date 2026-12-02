@@ -20,9 +20,14 @@ export function mountNativeSubmissionTools(api, root = document) {
   const notify = (type, message) =>
     type === "success" ? api.showSuccess(message) : api.showError(message);
   const refresh = async () => window.location.reload();
-  const post = async (action, data) => {
-    const response = await api.actionClient.post(action, data);
+  /** Soft index mutations are native CP URLs (not `/actions/freeform/…`). */
+  const post = async (path, data) => {
+    const response = await api.http.post(api.getCpUrl(path), data);
     if (!response.data.success) throw new Error("Submission action failed");
+    return response.data;
+  };
+  const get = async (path) => {
+    const response = await api.http.get(api.getCpUrl(path));
     return response.data;
   };
 
@@ -67,10 +72,8 @@ export function mountNativeSubmissionTools(api, root = document) {
       undo = bindSubmissionUndo(button, {
         requestUndo: (token) => post("freeform/submissions/undo", { token }),
         loadHistory: async () => {
-          const response = await api.actionClient.get(
-            "freeform/submissions/undo-history",
-          );
-          return response.data.undoHistory;
+          const data = await get("freeform/submissions/undo-history");
+          return data.undoHistory;
         },
         refresh,
         notify,

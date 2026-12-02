@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Library\DataObjects;
 
-use craft\helpers\StringHelper;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 
 class FormTemplate implements \JsonSerializable
 {

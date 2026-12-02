@@ -2,10 +2,9 @@
 
 namespace Solspace\Freeform\Records\AbTests;
 
-use craft\db\ActiveRecord;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
-use yii\db\ActiveQuery;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int          $id
@@ -14,7 +13,7 @@ use yii\db\ActiveQuery;
  * @property int          $weight
  * @property AbTestRecord $abTest
  */
-class AbTestVariantRecord extends ActiveRecord
+class AbTestVariantRecord extends Record
 {
     public const TABLE = '{{%freeform_ab_tests_variants}}';
 
@@ -32,7 +31,7 @@ class AbTestVariantRecord extends ActiveRecord
         return null;
     }
 
-    public function getAbTest(): ActiveQuery
+    public function getAbTest(): mixed
     {
         return $this->hasOne(AbTestRecord::class, ['id' => 'abTestId']);
     }

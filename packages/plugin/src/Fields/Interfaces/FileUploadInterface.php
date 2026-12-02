@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Fields\Interfaces;
 
-use craft\elements\db\AssetQuery;
+use CraftCms\Cms\Element\Queries\AssetQuery;
 
 interface FileUploadInterface
 {

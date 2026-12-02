@@ -186,9 +186,18 @@
         }
         status.textContent = Craft.t('freeform', 'Loading submissions…');
         try {
-            const response = await Craft.sendActionRequest('POST', 'freeform/pdf/pdf-templates/preview-submissions', {
-                data: { formId: form.value, search: search.value, offset },
+            const listBody = new FormData();
+            listBody.set('formId', form.value);
+            listBody.set('search', search.value);
+            listBody.set('offset', offset);
+            listBody.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+            const listRes = await fetch(Craft.getCpUrl('freeform/notifications/pdf-templates/preview-submissions'), {
+                method: 'POST', body: listBody, credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
+            const listData = await listRes.json();
+            if (!listRes.ok) throw Object.assign(new Error(listData.message || 'Request failed'), { response: { data: listData } });
+            const response = { data: listData };
             if (version !== listVersion || !dialog.open) return;
             const rows = response.data.submissions;
             if (!append) {
@@ -268,14 +277,19 @@
         showError('');
         status.textContent = Craft.t('freeform', 'Generating PDF…');
         try {
-            const response = await Craft.sendActionRequest('POST', 'freeform/pdf/pdf-templates/preview', {
-                data: {
-                    formId: form.value,
-                    submissionId: submission.value,
-                    fileName: document.querySelector('[name="fileName"]').value,
-                    body: ace.edit('editor').getValue(),
-                },
+            const previewBody = new FormData();
+            previewBody.set('formId', form.value);
+            previewBody.set('submissionId', submission.value);
+            previewBody.set('fileName', document.querySelector('[name="fileName"]').value);
+            previewBody.set('body', ace.edit('editor').getValue());
+            previewBody.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+            const previewRes = await fetch(Craft.getCpUrl('freeform/notifications/pdf-templates/preview'), {
+                method: 'POST', body: previewBody, credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
+            const previewData = await previewRes.json();
+            if (!previewRes.ok) throw Object.assign(new Error(previewData.message || 'Request failed'), { response: { data: previewData } });
+            const response = { data: previewData };
             if (version !== previewVersion || !dialog.open) return;
             const bytes = Uint8Array.from(atob(response.data.pdf), character => character.charCodeAt(0));
             pdfUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));

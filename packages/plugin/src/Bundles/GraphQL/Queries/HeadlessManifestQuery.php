@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Queries;
 
-use craft\gql\base\Query;
+use CraftCms\Cms\Gql\Queries\Query;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\HeadlessManifestArguments;
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\HeadlessManifestResolver;
 use Solspace\Freeform\Bundles\GraphQL\Types\FreeformJsonType;

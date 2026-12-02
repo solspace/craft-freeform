@@ -78,7 +78,7 @@ class AssetsFileComponent extends AbstractFileComponent
     }
 
     /**
-     * This pattern matches all url(/images[..]) with or without surrounding quotes
+     * This pattern matches all url(/images[.]) with or without surrounding quotes
      * And replaces it with the prefixed asset path.
      */
     private function updateImagesURL(string $content, string $prefix): string
@@ -90,7 +90,7 @@ class AssetsFileComponent extends AbstractFileComponent
     }
 
     /**
-     * Updates all "../somePath/" urls to "../$prefix_somePath/" urls.
+     * Updates all "./somePath/" urls to "./$prefix_somePath/" urls.
      */
     private function updateRelativePaths(string $content, string $prefix): string
     {

@@ -3,13 +3,14 @@
 namespace Solspace\Freeform\Tests\Library\Compatibility;
 
 use CraftCms\Cms\Cp\Data\NavItem;
-use Illuminate\Container\Container;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Events\Freeform\RegisterCpSubnavItemsEvent;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 /**
  * @coversNothing
@@ -17,32 +18,22 @@ use Solspace\Freeform\Freeform;
 #[CoversNothing]
 class Craft6NavigationTest extends TestCase
 {
-    private Container $previousContainer;
-
-    protected function setUp(): void
-    {
-        $this->previousContainer = Container::getInstance();
-        Container::setInstance(new Container());
-        app()->instance('session', new Store('test', new ArraySessionHandler(120)));
-    }
-
-    protected function tearDown(): void
-    {
-        Container::setInstance($this->previousContainer);
-    }
+    use UsesFreeformDispatcher;
 
     public function testNativeNavigationReceivesListsAndAnInlinePluginIcon(): void
     {
         $plugin = $this->getMockBuilder(Freeform::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['triggerPluginEvent'])
+            ->onlyMethods([])
             ->getMock()
         ;
         $plugin->name = 'Custom Freeform Name';
         $plugin->handle = 'freeform';
-        $plugin->expects(self::once())->method('triggerPluginEvent')->willReturnCallback(
-            static function (string $name, RegisterCpSubnavItemsEvent $event): void {
-                self::assertSame(Freeform::EVENT_REGISTER_SUBNAV_ITEMS, $name);
+        $dispatched = 0;
+        $this->dispatcher->listen(
+            RegisterCpSubnavItemsEvent::class,
+            static function (RegisterCpSubnavItemsEvent $event) use (&$dispatched): void {
+                ++$dispatched;
                 $event->addSubnavItem('forms', 'Forms', 'freeform/forms');
                 $event->addSubnavItem('spam', 'Spam', 'freeform/spam', extraOptions: ['badgeCount' => null]);
                 $event->addSubnavItem('export', 'Import / Export', 'freeform/export/profiles', extraOptions: [
@@ -53,6 +44,7 @@ class Craft6NavigationTest extends TestCase
         );
 
         $nav = $plugin->getCpNavItem();
+        self::assertSame(1, $dispatched);
         self::assertInstanceOf(NavItem::class, $nav);
         self::assertSame('Custom Freeform Name', $nav->label);
         self::assertStringContainsString('<svg', $nav->iconSvg);
@@ -68,5 +60,11 @@ class Craft6NavigationTest extends TestCase
         self::assertIsArray($data->subnav);
         self::assertIsArray($data->subnav[2]->subnav);
         self::assertStringContainsString('<svg', $data->iconSvg);
+    }
+
+    #[Before(priority: -1)]
+    protected function bindSession(): void
+    {
+        app()->instance('session', new Store('test', new ArraySessionHandler(120)));
     }
 }

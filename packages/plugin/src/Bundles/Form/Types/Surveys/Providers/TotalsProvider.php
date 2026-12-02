@@ -2,8 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Form\Types\Surveys\Providers;
 
-use craft\db\Query;
-use craft\db\Table;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\Option;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\DTO\AnswerBreakdown;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\DTO\FieldTotals;
@@ -68,29 +67,23 @@ class TotalsProvider
         if (!isset($this->formTotalsCache[$form->getId()])) {
             $encryptionKey = EncryptionHelper::getKey($form->getUid());
 
-            $submissionsTable = Submission::TABLE;
-            $elementsTable = Table::ELEMENTS;
-            $contentTable = Submission::getContentTableName($form);
+            $contentTable = Submission::getContentTableNameStd($form);
 
             $fields = $this->getProcessableFields($form);
             $searchableFields = array_map(
-                static fn (FieldInterface $field) => 'sc.[['.Submission::getFieldColumnName($field).']]',
+                static fn (FieldInterface $field) => 'sc.'.Submission::getFieldColumnName($field),
                 $fields
             );
 
-            $query = (new Query())
+            $query = DB::table(Submission::TABLE_STD.' as s')
                 ->select(['s.id', ...$searchableFields])
-                ->from($submissionsTable.' s')
-                ->innerJoin("{$contentTable} sc", 'sc.[[id]] = s.[[id]]')
-                ->innerJoin(
-                    $elementsTable,
-                    "{$elementsTable}.[[id]] = s.[[id]] AND {$elementsTable}.[[dateDeleted]] IS NULL"
-                )
-                ->where([
-                    's.[[formId]]' => $form->getId(),
-                    's.[[isSpam]]' => false,
-                ])
-                ->orderBy(['s.[[id]]' => \SORT_DESC])
+                ->join($contentTable.' as sc', 'sc.id', '=', 's.id')
+                ->join('elements as e', static function ($join) {
+                    $join->on('e.id', '=', 's.id')->whereNull('e.dateDeleted');
+                })
+                ->where('s.formId', $form->getId())
+                ->where('s.isSpam', false)
+                ->orderByDesc('s.id')
             ;
 
             $formTotals = new FormTotals($form);
@@ -102,106 +95,105 @@ class TotalsProvider
 
             $textAnswerCount = [];
 
-            foreach ($query->batch() as $results) {
-                foreach ($results as $row) {
-                    foreach ($fields as $field) {
-                        $totals = $fieldTotalsCollection->get($field->getId());
-                        if (!$totals) {
-                            continue;
+            foreach ($query->cursor() as $object) {
+                $row = (array) $object;
+                foreach ($fields as $field) {
+                    $totals = $fieldTotalsCollection->get($field->getId());
+                    if (!$totals) {
+                        continue;
+                    }
+
+                    $column = Submission::getFieldColumnName($field);
+                    $valueArray = $row[$column] ?? null;
+
+                    if ($field instanceof MultiValueInterface) {
+                        $valueArray = json_decode($valueArray, true);
+                    }
+
+                    if (!\is_array($valueArray)) {
+                        $valueArray = [$valueArray];
+                    }
+
+                    foreach ($valueArray as $key => $value) {
+                        if (\is_string($value)) {
+                            $valueArray[$key] = EncryptionHelper::decrypt($encryptionKey, $value);
                         }
+                    }
 
-                        $column = Submission::getFieldColumnName($field);
-                        $valueArray = $row[$column] ?? null;
-
-                        if ($field instanceof MultiValueInterface) {
-                            $valueArray = json_decode($valueArray, true);
-                        }
-
-                        if (!\is_array($valueArray)) {
-                            $valueArray = [$valueArray];
-                        }
-
-                        foreach ($valueArray as $key => $value) {
-                            if (\is_string($value)) {
-                                $valueArray[$key] = EncryptionHelper::decrypt($encryptionKey, $value);
+                    $isText = \in_array($field::class, self::TEXT_FIELD_TYPES, true);
+                    $hasOptions = false;
+                    if ($field instanceof OptionsInterface) {
+                        $hasOptions = true;
+                        foreach ($field->getOptions() as $option) {
+                            if (!$option instanceof Option) {
+                                continue;
                             }
-                        }
 
-                        $isText = \in_array($field::class, self::TEXT_FIELD_TYPES, true);
-                        $hasOptions = false;
-                        if ($field instanceof OptionsInterface) {
-                            $hasOptions = true;
-                            foreach ($field->getOptions() as $option) {
-                                if (!$option instanceof Option) {
-                                    continue;
-                                }
-
-                                $value = $option->getValue();
-                                $label = $option->getLabel();
-                                if ('' === $value || null === $value) {
-                                    continue;
-                                }
-
-                                $breakdown = $totals->getBreakdown()->get($value);
-                                if (null === $breakdown) {
-                                    $totals->getBreakdown()->add(new AnswerBreakdown($totals, $label, $value), $value);
-                                }
-                            }
-                        }
-
-                        if ($field instanceof RatingField) {
-                            $hasOptions = true;
-                            for ($value = 1; $value <= $field->getMaxValue(); ++$value) {
-                                $label = $value;
-
-                                if ('' == $value || null == $value) {
-                                    continue;
-                                }
-
-                                $breakdown = $totals->getBreakdown()->get($value);
-                                if (null === $breakdown) {
-                                    $totals->getBreakdown()->add(new AnswerBreakdown($totals, $label, $value), $value);
-                                }
-                            }
-                        }
-
-                        if (empty($valueArray)) {
-                            $totals->incrementSkipped();
-
-                            continue;
-                        }
-
-                        foreach ($valueArray as $value) {
+                            $value = $option->getValue();
+                            $label = $option->getLabel();
                             if ('' === $value || null === $value) {
-                                $totals->incrementSkipped();
-
-                                continue 2;
+                                continue;
                             }
 
                             $breakdown = $totals->getBreakdown()->get($value);
                             if (null === $breakdown) {
-                                if ($hasOptions) {
-                                    continue 2;
-                                }
+                                $totals->getBreakdown()->add(new AnswerBreakdown($totals, $label, $value), $value);
+                            }
+                        }
+                    }
 
-                                if ($isText) {
-                                    if (!isset($textAnswerCount[$field->getId()])) {
-                                        $textAnswerCount[$field->getId()] = 0;
-                                    }
+                    if ($field instanceof RatingField) {
+                        $hasOptions = true;
+                        for ($value = 1; $value <= $field->getMaxValue(); ++$value) {
+                            $label = $value;
 
-                                    ++$textAnswerCount[$field->getId()];
-
-                                    if ($textAnswerCount[$field->getId()] > self::MAX_TEXT_ANSWERS) {
-                                        continue 2;
-                                    }
-                                }
-
-                                $breakdown = new AnswerBreakdown($totals, $value, $value);
-                                $totals->getBreakdown()->add($breakdown, $value);
+                            if ('' == $value || null == $value) {
+                                continue;
                             }
 
-                            $breakdown->incrementVotes();
+                            $breakdown = $totals->getBreakdown()->get($value);
+                            if (null === $breakdown) {
+                                $totals->getBreakdown()->add(new AnswerBreakdown($totals, $label, $value), $value);
+                            }
                         }
+                    }
+
+                    if (empty($valueArray)) {
+                        $totals->incrementSkipped();
+
+                        continue;
+                    }
+
+                    foreach ($valueArray as $value) {
+                        if ('' === $value || null === $value) {
+                            $totals->incrementSkipped();
+
+                            continue 2;
+                        }
+
+                        $breakdown = $totals->getBreakdown()->get($value);
+                        if (null === $breakdown) {
+                            if ($hasOptions) {
+                                continue 2;
+                            }
+
+                            if ($isText) {
+                                if (!isset($textAnswerCount[$field->getId()])) {
+                                    $textAnswerCount[$field->getId()] = 0;
+                                }
+
+                                ++$textAnswerCount[$field->getId()];
+
+                                if ($textAnswerCount[$field->getId()] > self::MAX_TEXT_ANSWERS) {
+                                    continue 2;
+                                }
+                            }
+
+                            $breakdown = new AnswerBreakdown($totals, $value, $value);
+                            $totals->getBreakdown()->add($breakdown, $value);
+                        }
+
+                        $breakdown->incrementVotes();
                     }
                 }
             }

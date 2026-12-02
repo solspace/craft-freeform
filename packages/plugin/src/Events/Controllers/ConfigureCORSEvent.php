@@ -2,30 +2,21 @@
 
 namespace Solspace\Freeform\Events\Controllers;
 
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class ConfigureCORSEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class ConfigureCORSEvent
 {
-    private $headers;
-
-    public function __construct(array $headers)
-    {
-        $this->headers = $headers;
-
-        parent::__construct([]);
-    }
-
-    public function fields(): array
-    {
-        return ['headers'];
-    }
+    public function __construct(private array $headers) {}
 
     public function getHeaders(): array
     {
         return $this->headers;
     }
 
-    public function add(string $key, $value): self
+    public function add(string $key, mixed $value): self
     {
         $this->headers[$key] = $value;
 

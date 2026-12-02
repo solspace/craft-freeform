@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\CsrfTokenArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\CsrfTokenType;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\CsrfTokenGenerator;
@@ -30,9 +31,6 @@ class CsrfTokenInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            CsrfTokenArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(CsrfTokenArguments::getArguments(), static::getName());
     }
 }

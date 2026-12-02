@@ -2,35 +2,62 @@
 
 namespace Solspace\Freeform\Library\ServerSentEvents;
 
-use yii\web\Response;
-
 class SSE
 {
-    public function __construct()
-    {
-        $response = \Craft::$app->response;
+    /** @var ?callable(string): void */
+    private $writer;
 
-        $response->format = Response::FORMAT_RAW;
-        $response->stream = true;
+    /**
+     * @param null|callable(string): void $writer
+     */
+    public function __construct(?callable $writer = null)
+    {
+        $this->writer = $writer;
+        if (null !== $this->writer) {
+            return;
+        }
 
         while (ob_get_level() > 0) {
             @ob_end_clean();
         }
 
-        header('Content-Type: text/event-stream');
-        header('Cache-Control: no-cache');
+        foreach (self::headers() as $name => $value) {
+            header("{$name}: {$value}");
+        }
         header('Connection: keep-alive');
-        header('X-Accel-Buffering: no');
     }
 
-    public function message(string $event, mixed $message): void
+    /**
+     * @return array<string, string>
+     */
+    public static function headers(): array
+    {
+        return [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ];
+    }
+
+    public static function format(string $event, mixed $message): string
     {
         if (\is_array($message) || \is_object($message)) {
             $message = json_encode($message);
         }
 
-        echo "event: {$event}\n";
-        echo "data: {$message}\n\n";
+        return "event: {$event}\ndata: {$message}\n\n";
+    }
+
+    public function message(string $event, mixed $message): void
+    {
+        $frame = self::format($event, $message);
+        if (null !== $this->writer) {
+            ($this->writer)($frame);
+
+            return;
+        }
+
+        echo $frame;
 
         @ob_flush();
         @flush();

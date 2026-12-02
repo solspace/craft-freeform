@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Services;
 
+use CraftCms\Cms\Support\Facades\Elements;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Events\Submissions\SubmitEvent;
@@ -27,7 +28,7 @@ class RelationsService extends BaseService
             return;
         }
 
-        $integrationsProvider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $integrationsProvider = app(FormIntegrationsProvider::class);
         if ($integrationsProvider->shouldDeferPostProcessForAsyncSpam($form) && !$form->isAsyncSpamValidated()) {
             return;
         }
@@ -36,7 +37,7 @@ class RelationsService extends BaseService
             $elementId = $relationship->getElementId();
             $fieldHandle = $relationship->getFieldHandle();
 
-            $element = \Craft::$app->elements->getElementById($elementId);
+            $element = Elements::getElementById($elementId);
             if ($element) {
                 $layout = $element->getFieldLayout();
                 if (!$layout) {
@@ -60,7 +61,7 @@ class RelationsService extends BaseService
                 $existingRelations[] = $submission->id;
 
                 $element->setFieldValue($fieldHandle, $existingRelations);
-                \Craft::$app->elements->saveElement($element);
+                Elements::saveElement($element);
             }
         }
     }

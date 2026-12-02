@@ -2,22 +2,19 @@
 
 namespace Solspace\Freeform\Integrations\Elements\User\EventListeners;
 
-use craft\fields\Link;
-use craft\fields\Url;
+use CraftCms\Cms\Field\Link;
+use CraftCms\Cms\Field\Url;
 use Solspace\Freeform\Events\Integrations\ElementIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class LinkTransform extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            ElementIntegrationInterface::class,
-            ElementIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'processLink']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'processLink'])
+        ;
     }
 
     public function processLink(ProcessValueEvent $event): void

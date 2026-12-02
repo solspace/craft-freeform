@@ -2,24 +2,23 @@
 
 namespace Solspace\Freeform\Events\Files;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class UploadEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeUploadEvent} and {@see AfterUploadEvent}.
+ * Set `$event->isValid = false` in a before-upload listener to cancel the upload.
+ */
+class UploadEvent extends CancelableEvent
 {
-    /** @var FileUploadField */
-    private $field;
-
-    public function __construct(FileUploadField $field)
-    {
-        $this->field = $field;
-
-        parent::__construct([]);
-    }
+    public function __construct(private FileUploadField $field) {}
 
     public function fields(): array
     {
-        return array_merge(parent::fields(), ['field']);
+        return ['isValid', 'field'];
     }
 
     public function getField(): FileUploadField

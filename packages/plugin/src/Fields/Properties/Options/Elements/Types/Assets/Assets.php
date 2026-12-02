@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Properties\Options\Elements\Types\Assets;
 
-use craft\elements\Asset;
+use CraftCms\Cms\Asset\Elements\Asset;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Validators\Required;
 use Solspace\Freeform\Fields\Implementations\Options\AssetSourceOptions;

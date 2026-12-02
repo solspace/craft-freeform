@@ -8,13 +8,11 @@ use Solspace\Freeform\Bundles\Fields\Validation\FileDragAndDropUploadValidation;
 use Solspace\Freeform\Bundles\Fields\Validation\FileUploadValidation;
 use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Services\FilesService;
 use Solspace\Freeform\Services\SampleFileService;
-use yii\base\Event;
 
 #[CoversClass(SampleFileService::class)]
 class SampleFileServiceTest extends TestCase
@@ -213,11 +211,7 @@ class SampleFileServiceTest extends TestCase
                         ? new FileUploadValidation($files, $helper, sampleFiles: $samples)
                         : new FileDragAndDropUploadValidation($files, $helper, $samples);
 
-                    try {
-                        $validator->validate(new ValidateEvent($form, $field));
-                    } finally {
-                        Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
-                    }
+                    $validator->validate(new ValidateEvent($form, $field));
                 }
             }
         } finally {

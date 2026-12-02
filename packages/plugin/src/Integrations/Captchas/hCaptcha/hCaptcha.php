@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\Captchas\hCaptcha;
 
+use CraftCms\Cms\Support\Facades\I18N;
 use GuzzleHttp\ClientInterface;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Flag;
@@ -14,10 +15,13 @@ use Solspace\Freeform\Integrations\Captchas\CaptchasBundle;
 use Solspace\Freeform\Integrations\Captchas\CaptchaVerificationResult;
 use Solspace\Freeform\Integrations\Captchas\CaptchaVerifier;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\BaseIntegration;
 use Solspace\Freeform\Library\Integrations\EnabledByDefault\EnabledByDefaultTrait;
 use Solspace\Freeform\Library\Integrations\Types\Captchas\CaptchaIntegrationInterface;
 use Solspace\Freeform\Services\Headless\HeadlessPayloadHelper;
+
+use function CraftCms\Cms\craftAuth;
 
 #[Type(
     name: 'hCaptcha',
@@ -192,7 +196,7 @@ class hCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
     public function validate(Form $form): void
     {
         $settings = Freeform::getInstance()->settings;
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return;
         }
 
@@ -239,7 +243,7 @@ class hCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
     {
         $locale = $this->getLocale();
         if (empty($locale)) {
-            $locale = \Craft::$app->locale->getLanguageID();
+            $locale = I18N::getLocale()->getLanguageID();
         }
 
         $attributes = CaptchasBundle::getCaptchaAttributes($form);
@@ -273,7 +277,7 @@ class hCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
 
     protected function createClient(): ClientInterface
     {
-        return \Craft::createGuzzleClient();
+        return GuzzleHelper::client();
     }
 
     private function verifyToken(Form $form): CaptchaVerificationResult
@@ -283,7 +287,7 @@ class hCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
             (string) $this->getSiteKey(),
             (string) $this->getSecretKey(),
             (string) $this->getCaptchaResponse($form),
-            \Craft::$app->request->getUserIP(),
+            request()->ip(),
         );
     }
 
@@ -308,7 +312,7 @@ class hCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
             return HeadlessPayloadHelper::getCaptchaResponse($form, 'h-captcha-response');
         }
 
-        $token = \Craft::$app->request->post('h-captcha-response');
+        $token = request()->post('h-captcha-response');
 
         return \is_string($token) ? $token : null;
     }

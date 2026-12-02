@@ -2,9 +2,13 @@
 
 namespace Solspace\Freeform\Library\Bags;
 
+use Illuminate\Container\Container;
+use Solspace\Freeform\Events\Bags\BagGetEvent;
 use Solspace\Freeform\Events\Bags\BagModificationEvent;
+use Solspace\Freeform\Events\Bags\BagRemoveEvent;
+use Solspace\Freeform\Events\Bags\BagSetEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
-use yii\base\Event;
 
 abstract class AbstractBag implements BagInterface
 {
@@ -39,27 +43,22 @@ abstract class AbstractBag implements BagInterface
     public function get(string $key, $defaultValue = null)
     {
         $value = $this->contents[$key] ?? $defaultValue;
-        $event = new BagModificationEvent($this, $key, $value);
-        Event::trigger(static::class, static::EVENT_ON_GET, $event);
+        $event = $this->dispatchModification(BagGetEvent::class, $key, $value);
 
-        return $event->getValue();
+        return $event ? $event->getValue() : $value;
     }
 
     public function set(string $key, $value): BagInterface
     {
         $this->contents[$key] = $value;
-        Event::trigger(static::class, static::EVENT_ON_SET, new BagModificationEvent($this, $key, $value));
+        $this->dispatchModification(BagSetEvent::class, $key, $value);
 
         return $this;
     }
 
     public function remove(string $key): BagInterface
     {
-        Event::trigger(
-            static::class,
-            static::EVENT_ON_REMOVE,
-            new BagModificationEvent($this, $key, $this->contents[$key] ?? null)
-        );
+        $this->dispatchModification(BagRemoveEvent::class, $key, $this->contents[$key] ?? null);
         unset($this->contents[$key]);
 
         return $this;
@@ -91,5 +90,30 @@ abstract class AbstractBag implements BagInterface
     public function getIterator(): \ArrayIterator
     {
         return new \ArrayIterator($this->contents);
+    }
+
+    /**
+     * Bags are used well before (and outside of) a booted application, so the event is only
+     * constructed and dispatched when a Freeform dispatcher is bound and has listeners for the phase.
+     *
+     * @param class-string<BagModificationEvent> $eventClass
+     */
+    private function dispatchModification(string $eventClass, string $key, mixed $value): ?BagModificationEvent
+    {
+        if (!class_exists(Container::class)) {
+            return null;
+        }
+
+        $container = Container::getInstance();
+        if (!$container->bound(FreeformDispatcher::class)) {
+            return null;
+        }
+
+        $dispatcher = $container->make(FreeformDispatcher::class);
+        if (!$dispatcher->hasListeners($eventClass)) {
+            return null;
+        }
+
+        return $dispatcher->dispatch(new $eventClass($this, $key, $value));
     }
 }

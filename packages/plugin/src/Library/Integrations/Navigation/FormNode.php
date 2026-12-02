@@ -2,9 +2,11 @@
 
 namespace Solspace\Freeform\Library\Integrations\Navigation;
 
-use craft\helpers\Cp;
+use CraftCms\Cms\Support\Facades\InputNamespace;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
 use Solspace\Freeform\Library\Integrations\Links\FormLinkInterface;
 use Solspace\Freeform\Library\Integrations\Links\FormLinkProvider;
@@ -31,7 +33,7 @@ class FormNode extends NodeType implements FormLinkInterface
 
     public static function getAddNodeSchema(array $context): array
     {
-        $site = isset($context['siteId']) ? \Craft::$app->getSites()->getSiteById($context['siteId'])?->handle : null;
+        $site = isset($context['siteId']) ? Sites::getSiteById($context['siteId'])?->handle : null;
 
         return [
             [
@@ -61,7 +63,7 @@ class FormNode extends NodeType implements FormLinkInterface
     // without Navigation can still discover Freeform's feature bundles.
     public function getEditorHtml(): ?string
     {
-        return \Craft::$app->getView()->namespaceInputs(fn () => $this->pickerHtml(), 'data');
+        return InputNamespace::namespaceInputs(fn () => $this->pickerHtml(), 'data');
     }
 
     // Navigation 3 slideout namespaces its node-type data inside the adapter.
@@ -113,7 +115,7 @@ class FormNode extends NodeType implements FormLinkInterface
 
     private static function provider(): FormLinkProvider
     {
-        return \Craft::$container->get(FormLinkProvider::class);
+        return app(FormLinkProvider::class);
     }
 
     private static function instructions(): string
@@ -123,7 +125,7 @@ class FormNode extends NodeType implements FormLinkInterface
 
     private function site(): ?string
     {
-        return $this->node?->siteId ? \Craft::$app->getSites()->getSiteById($this->node->siteId)?->handle : null;
+        return $this->node?->siteId ? Sites::getSiteById($this->node->siteId)?->handle : null;
     }
 
     private function pickerHtml(): string

@@ -4,14 +4,14 @@ namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
-use Solspace\Freeform\controllers\api\FormsController;
+use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Transformers\ManifestTransformer;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\LoggerService;
-use yii\base\Event;
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class SyncListener extends FeatureBundle
 {
@@ -21,11 +21,7 @@ class SyncListener extends FeatureBundle
         private ManifestTransformer $manifestTransformer,
         private LoggerService $loggerService,
     ) {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_AFTER_SAVE_FORM,
-            [$this, 'handleSync']
-        );
+        app(FreeformDispatcher::class)->listen(AfterSavePersistFormEvent::class, [$this, 'handleSync']);
     }
 
     public function handleSync(PersistFormEvent $event): void

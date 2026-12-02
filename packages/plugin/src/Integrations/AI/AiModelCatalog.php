@@ -2,8 +2,9 @@
 
 namespace Solspace\Freeform\Integrations\AI;
 
-use craft\helpers\App;
+use CraftCms\Cms\Support\Env;
 use GuzzleHttp\Client;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 /**
  * Fetches model choices for the AI integration editor. The credentials never leave the server
@@ -19,7 +20,7 @@ class AiModelCatalog
             throw new \InvalidArgumentException('Unknown AI provider');
         }
 
-        $apiKey = App::parseEnv($apiKey);
+        $apiKey = Env::parse($apiKey);
         if (!\is_string($apiKey) || '' === trim($apiKey)) {
             return [];
         }
@@ -33,7 +34,7 @@ class AiModelCatalog
             ],
         };
 
-        $client = \Craft::createGuzzleClient([
+        $client = GuzzleHelper::client([
             'headers' => $headers,
             'connect_timeout' => 5,
             'timeout' => 12,

@@ -41,6 +41,6 @@ class VizyForm extends Node
 
     public static function renderOccurrenceHtml(string $children, array $resolvedAttrs, RenderContext $ctx): ?string
     {
-        return \Craft::$container->get(EditorFormRenderer::class)->renderForm($resolvedAttrs['formId'] ?? null);
+        return app(EditorFormRenderer::class)->renderForm($resolvedAttrs['formId'] ?? null);
     }
 }

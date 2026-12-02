@@ -2,12 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
-use craft\helpers\StringHelper;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Records\Rules\RuleConditionRecord;
 
-class m260629_124043_FixRuleConditionUids extends Migration
+class m260629_124043_FixRuleConditionUids extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -16,14 +17,14 @@ class m260629_124043_FixRuleConditionUids extends Migration
             return true;
         }
 
-        $rows = (new Query())
+        $rows = DB::table(SoftSchema::softName($table))
             ->select(['id', 'uid'])
-            ->from($table)
-            ->all($this->db)
+            ->orderBy('id')
+            ->get()
         ;
 
         foreach ($rows as $row) {
-            $uid = trim((string) ($row['uid'] ?? ''));
+            $uid = trim((string) ($row->uid ?? ''));
 
             // Skip valid UUIDs
             if (1 === preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $uid)) {
@@ -32,8 +33,8 @@ class m260629_124043_FixRuleConditionUids extends Migration
 
             $this->update(
                 $table,
-                ['uid' => StringHelper::UUID()],
-                ['id' => $row['id']],
+                ['uid' => Str::uuid()->toString()],
+                ['id' => $row->id],
                 [],
                 false
             );

@@ -13,8 +13,8 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * Class SpamReasonRecord.
@@ -25,7 +25,7 @@ use Solspace\Freeform\Library\DataObjects\SpamReason;
  * @property string      $reasonMessage
  * @property null|string $reasonValue
  */
-class SpamReasonRecord extends ActiveRecord
+class SpamReasonRecord extends Record
 {
     public const TABLE = '{{%freeform_spam_reason}}';
     public const TABLE_STD = 'freeform_spam_reason';

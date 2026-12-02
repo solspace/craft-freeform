@@ -2,11 +2,12 @@
 
 namespace Solspace\Freeform\Services\Notifications;
 
-use craft\helpers\FileHelper;
-use craft\helpers\StringHelper;
+use CraftCms\Cms\Support\File;
+use CraftCms\Cms\Support\Flash;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\DataObjects\EmailTemplateException;
 use Solspace\Freeform\Library\Exceptions\Notifications\NotificationException;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\BaseService;
 
@@ -23,15 +24,13 @@ class NotificationFilesService extends BaseService implements NotificationsServi
 
                 $notifications[$model->filepath] = $model;
             } catch (EmailTemplateException $exception) {
-                \Craft::$app->session->setError(
-                    Freeform::t(
-                        '{template}: {message}',
-                        [
-                            'template' => $name,
-                            'message' => $exception->getMessage(),
-                        ]
-                    )
-                );
+                Flash::error(Freeform::t(
+                    '{template}: {message}',
+                    [
+                        'template' => $name,
+                        'message' => $exception->getMessage(),
+                    ]
+                ));
             }
         }
 
@@ -50,15 +49,13 @@ class NotificationFilesService extends BaseService implements NotificationsServi
                 try {
                     return NotificationTemplateRecord::createFromTemplate($filePath, $failOnError);
                 } catch (EmailTemplateException $exception) {
-                    \Craft::$app->session->setError(
-                        Freeform::t(
-                            '{template}: {message}',
-                            [
-                                'template' => $name,
-                                'message' => $exception->getMessage(),
-                            ]
-                        )
-                    );
+                    Flash::error(Freeform::t(
+                        '{template}: {message}',
+                        [
+                            'template' => $name,
+                            'message' => $exception->getMessage(),
+                        ]
+                    ));
                 }
             }
         }
@@ -90,7 +87,7 @@ class NotificationFilesService extends BaseService implements NotificationsServi
         }
 
         try {
-            FileHelper::writeToFile($templatePath, $settings->getEmailTemplateContent());
+            File::writeToFile($templatePath, $settings->getEmailTemplateContent());
         } catch (\Exception) {
             throw new NotificationException(
                 'Could not get email template content. Please contact Solspace.',

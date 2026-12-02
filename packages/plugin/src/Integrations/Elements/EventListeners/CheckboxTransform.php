@@ -2,22 +2,19 @@
 
 namespace Solspace\Freeform\Integrations\Elements\EventListeners;
 
-use craft\fields\Checkboxes;
+use CraftCms\Cms\Field\Checkboxes;
 use Solspace\Freeform\Events\Integrations\ElementIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class CheckboxTransform extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            ElementIntegrationInterface::class,
-            ElementIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'processCheckbox']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'processCheckbox'])
+        ;
     }
 
     public function processCheckbox(ProcessValueEvent $event): void

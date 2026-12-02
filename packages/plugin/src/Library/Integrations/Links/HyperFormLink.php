@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Library\Integrations\Links;
 
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use verbb\hyper\base\Link;
@@ -90,11 +91,11 @@ class HyperFormLink extends Link implements FormLinkInterface
 
     protected function provider(): FormLinkProvider
     {
-        return \Craft::$container->get(FormLinkProvider::class);
+        return app(FormLinkProvider::class);
     }
 
     private function siteHandle(): ?string
     {
-        return $this->siteId ? \Craft::$app->getSites()->getSiteById($this->siteId)?->handle : null;
+        return $this->siteId ? Sites::getSiteById($this->siteId)?->handle : null;
     }
 }

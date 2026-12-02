@@ -2,21 +2,18 @@
 
 namespace Solspace\Freeform\Integrations\EmailMarketing\Dotdigital\EventListeners;
 
+use Solspace\Freeform\Events\Integrations\BeforeSaveEvent;
 use Solspace\Freeform\Events\Integrations\SaveEvent;
 use Solspace\Freeform\Integrations\EmailMarketing\Dotdigital\DotdigitalIntegrationInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 class DotdigitalAccountInfoListener extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            IntegrationsService::class,
-            IntegrationsService::EVENT_BEFORE_SAVE,
-            [$this, 'processAccountInfo']
-        );
+        app(FreeformDispatcher::class)->listen(BeforeSaveEvent::class, [$this, 'processAccountInfo']);
     }
 
     public function processAccountInfo(SaveEvent $event): void
@@ -26,7 +23,7 @@ class DotdigitalAccountInfoListener extends FeatureBundle
             return;
         }
 
-        $client = \Craft::createGuzzleClient([
+        $client = GuzzleHelper::client([
             'headers' => [
                 'Content-Type' => 'application/json',
             ],

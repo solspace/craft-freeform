@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\Providers;
 
-use craft\helpers\StringHelper;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
 class IntegrationLoggerProvider

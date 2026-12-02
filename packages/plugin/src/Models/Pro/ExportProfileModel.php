@@ -3,8 +3,10 @@
 namespace Solspace\Freeform\Models\Pro;
 
 use Carbon\Carbon;
-use craft\base\Model;
-use craft\helpers\Db;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Flash;
+use CraftCms\Cms\Support\Query;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
@@ -13,9 +15,15 @@ use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Configuration\ExportFormatting;
+use Solspace\Freeform\Library\Models\SoftModelBag;
 
-class ExportProfileModel extends Model
+/** Plain DTO + SoftModelBag. */
+class ExportProfileModel
 {
+    use SoftModelBag {
+        setAttributes as private softSetAttributes;
+    }
+
     public const RANGE_TODAY = 'today';
     public const RANGE_YESTERDAY = 'yesterday';
     public const RANGE_CUSTOM = 'custom';
@@ -34,6 +42,25 @@ class ExportProfileModel extends Model
     /** Null preserves unrestricted formats for existing profiles. */
     public ?array $allowedExportTypes = null;
     public array $formatting = ExportFormatting::DEFAULTS;
+
+    public function setAttributes($values, $safeOnly = true): void
+    {
+        if (\is_array($values)) {
+            foreach (['fields', 'filters', 'allowedExportTypes'] as $jsonColumn) {
+                if (\array_key_exists($jsonColumn, $values) && \is_string($values[$jsonColumn])) {
+                    $raw = $values[$jsonColumn];
+                    if ('' === $raw) {
+                        $values[$jsonColumn] = null;
+                    } else {
+                        $decoded = json_decode($raw, true);
+                        $values[$jsonColumn] = \is_array($decoded) ? $decoded : null;
+                    }
+                }
+            }
+        }
+
+        $this->softSetAttributes($values, $safeOnly);
+    }
 
     public static function create(Form $form): self
     {
@@ -58,7 +85,7 @@ class ExportProfileModel extends Model
         try {
             return $query->count();
         } catch (\Exception $e) {
-            \Craft::$app->session->setError($e->getMessage());
+            Flash::error($e->getMessage());
 
             return 0;
         }
@@ -126,16 +153,16 @@ class ExportProfileModel extends Model
         if (0 === $collection->count()) {
             $collection
                 ->add(new FieldDescriptor('id', Freeform::t('ID')))
-                ->add(new FieldDescriptor('title', \Craft::t('app', 'Title')))
+                ->add(new FieldDescriptor('title', \CraftCms\Cms\t('Title', [], 'app')))
                 ->add(new FieldDescriptor('ip', Freeform::t('IP Address')))
-                ->add(new FieldDescriptor('dateCreated', \Craft::t('app', 'Date Created')))
-                ->add(new FieldDescriptor('status', \Craft::t('app', 'Status')))
+                ->add(new FieldDescriptor('dateCreated', \CraftCms\Cms\t('Date Created', [], 'app')))
+                ->add(new FieldDescriptor('status', \CraftCms\Cms\t('Status', [], 'app')))
                 ->add(new FieldDescriptor('sourceUrl', Freeform::t('Source URL')))
             ;
         }
 
         if (!$collection->has('userId')) {
-            $collection->add(new FieldDescriptor('userId', \Craft::t('app', 'Author')));
+            $collection->add(new FieldDescriptor('userId', \CraftCms\Cms\t('Author', [], 'app')));
         }
 
         foreach ($form->getLayout()->getFields() as $field) {
@@ -187,12 +214,12 @@ class ExportProfileModel extends Model
 
         $dateRangeStart = $this->getDateRangeStart();
         if ($dateRangeStart) {
-            $query->andWhere(['>=', $table.'.[[dateCreated]]', Db::prepareDateForDb($dateRangeStart)]);
+            $query->andWhere(['>=', $table.'.[[dateCreated]]', Query::prepareDateForDb($dateRangeStart)]);
         }
 
         $dateRangeEnd = $this->getDateRangeEnd();
         if ($dateRangeEnd) {
-            $query->andWhere(['<=', $table.'.[[dateCreated]]', Db::prepareDateForDb($dateRangeEnd)]);
+            $query->andWhere(['<=', $table.'.[[dateCreated]]', Query::prepareDateForDb($dateRangeEnd)]);
         }
 
         if ($this->filters) {
@@ -245,7 +272,7 @@ class ExportProfileModel extends Model
     {
         static $timezone;
         if (null === $timezone) {
-            $timezone = \Craft::$app->projectConfig->get('plugins.freeform.export.timezone') ?? new \DateTimeZone(\Craft::$app->getTimeZone());
+            $timezone = ProjectConfig::get('plugins.freeform.export.timezone') ?? new \DateTimeZone(Cms::timezone());
         }
 
         return $timezone ?: null;

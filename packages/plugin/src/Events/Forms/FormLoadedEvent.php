@@ -4,19 +4,14 @@ namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class FormLoadedEvent extends Event implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class FormLoadedEvent implements FormEventInterface
 {
-    /** @var Form */
-    private $form;
-
-    public function __construct(Form $form)
-    {
-        $this->form = $form;
-
-        parent::__construct([]);
-    }
+    public function __construct(private Form $form) {}
 
     public function getForm(): Form
     {

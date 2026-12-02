@@ -2,33 +2,29 @@
 
 namespace Solspace\Freeform\Bundles\Form\Types\Surveys;
 
-use craft\web\View;
+use CraftCms\Cms\View\TemplateMode;
+use CraftCms\Cms\View\TemplateRoots;
 use Solspace\Freeform\Events\Forms\Types\RegisterFormTypeEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\Form\TypesService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class SurveysBundle extends FeatureBundle
 {
     public const PERMISSION_SURVEYS_ACCESS = 'freeform-surveys-access';
     public const PERMISSION_REPORTS_MANAGE = 'freeform-reports-manage';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            TypesService::class,
-            TypesService::EVENT_REGISTER_FORM_TYPES,
-            static function (RegisterFormTypeEvent $event) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterFormTypeEvent::class, static function (RegisterFormTypeEvent $event) {
                 $event->addType(Survey::class);
-            }
-        );
+            })
+        ;
 
-        Event::on(
-            View::class,
-            View::EVENT_REGISTER_CP_TEMPLATE_ROOTS,
-            static function ($event) {
-                $event->roots['freeform-surveys'] = __DIR__.'/Templates';
-            }
+        app(TemplateRoots::class)->register(
+            TemplateMode::Cp,
+            'freeform-surveys',
+            __DIR__.'/Templates',
         );
     }
 

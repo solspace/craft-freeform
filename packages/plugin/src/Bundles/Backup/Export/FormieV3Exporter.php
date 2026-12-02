@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Collections\FavoritesCollection;
 use Solspace\Freeform\Bundles\Backup\Collections\FormCollection;
@@ -53,11 +53,12 @@ class FormieV3Exporter extends BaseExporter
             }
 
             // Get submissions count for each form
-            $submissionsData = (new Query())
-                ->select(['f.uid', 'f.id', 'COUNT(s.id) as count'])
-                ->from('{{%formie_submissions}} s')
-                ->innerJoin('{{%formie_forms}} f', 'f.id = s.formId')
-                ->groupBy('s.formId')
+            $submissionsData = DB::table('formie_submissions as s')
+                ->join('formie_forms as f', 'f.id', '=', 's.formId')
+                ->selectRaw('f.uid, f.id, COUNT(s.id) as count')
+                ->groupBy('s.formId', 'f.uid', 'f.id')
+                ->get()
+                ->map(static fn ($row) => (array) $row)
                 ->all()
             ;
 
@@ -72,12 +73,12 @@ class FormieV3Exporter extends BaseExporter
 
                 // If the form name is "Unknown", try to get the form title from the database
                 if ('Unknown' === $formName) {
-                    $dbForm = (new Query())
+                    $dbForm = DB::table('formie_forms')
                         ->select(['id', 'uid'])
-                        ->from('{{%formie_forms}}')
-                        ->where(['uid' => $uid])
-                        ->one()
+                        ->where('uid', $uid)
+                        ->first()
                     ;
+                    $dbForm = $dbForm ? (array) $dbForm : null;
 
                     if ($dbForm) {
                         // Try to get the form via ElementQuery

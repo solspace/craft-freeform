@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\mail\Message;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -10,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Logging\FreeformLogRecord;
 use Solspace\Freeform\Library\Logging\Handlers\ErrorNotificationHandler;
+use Solspace\Freeform\Library\Mailing\CraftMessageAdapter;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Services\ActivityService;
@@ -84,10 +84,12 @@ class ActivityErrorNotificationsTest extends TestCase
         $service->method('getLogReview')->willReturn(null);
         $record = new FreeformLogRecord('A test error', 'test', new \DateTimeImmutable(), [], [], 400, 'ERROR');
         $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()->onlyMethods(['compileMessage', 'processRecipients'])->getMock();
+        $message = $this->createStub(CraftMessageAdapter::class);
+        $message->method('setTo')->willReturnSelf();
         if ($fail) {
             $mailer->expects(self::once())->method('compileMessage')->willThrowException(new \RuntimeException('Compile failure'));
         } else {
-            $mailer->expects(self::once())->method('compileMessage')->willReturn($this->createStub(Message::class));
+            $mailer->expects(self::once())->method('compileMessage')->willReturn($message);
         }
         $mailer->method('processRecipients')->willReturn(['qa@example.test']);
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
@@ -115,6 +117,7 @@ class ActivityErrorNotificationsTest extends TestCase
                 return true;
             }
         };
+        $message->method('send')->willReturnCallback(static fn () => $transport->send($message));
         \Craft::$app = \Yii::$app = new class($plugin, $view, $transport) {
             public array $loadedModules;
             private ArrayCache $cache;

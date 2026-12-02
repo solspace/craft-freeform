@@ -2,14 +2,20 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\records\Element;
+use CraftCms\Cms\Element\Models\Element;
+use CraftCms\Cms\Support\Facades\ElementCaches;
+use CraftCms\Cms\Support\Facades\Elements;
+use CraftCms\Cms\Support\Facades\Search;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\SpamSubmission;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
-use yii\web\ConflictHttpException;
-use yii\web\ForbiddenHttpException;
-use yii\web\GoneHttpException;
-use yii\web\UnprocessableEntityHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\GoneHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
+
+use function CraftCms\Cms\craftAuth;
 
 /** Session-bound receipts for reversible submission actions and bulk operations. */
 class SubmissionUndoService extends BaseService
@@ -95,7 +101,7 @@ class SubmissionUndoService extends BaseService
             if (!$submission->getIsEditable()) {
                 $this->discardLatest($history);
 
-                throw new ForbiddenHttpException(Freeform::t('You no longer have permission to undo this action.'));
+                throw new AccessDeniedHttpException(Freeform::t('You no longer have permission to undo this action.'));
             }
 
             $matches = match ($item['operation']) {
@@ -111,24 +117,17 @@ class SubmissionUndoService extends BaseService
             $submissions[] = $submission;
         }
 
-        $transaction = \Craft::$app->getDb()->beginTransaction();
-
-        try {
+        DB::transaction(function () use ($items, $submissions): void {
             foreach ($items as $index => $item) {
                 if (!$this->applyUndo($submissions[$index], $item)) {
                     throw new UnprocessableEntityHttpException(Freeform::t('Could not undo this action. Please try again.'));
                 }
             }
-            $transaction->commit();
-        } catch (\Throwable $exception) {
-            $transaction->rollBack();
-
-            throw $exception;
-        }
+        });
 
         // Restoring an element can leave the other submission type's cached index stale.
-        \Craft::$app->getElements()->invalidateCachesForElementType(Submission::class);
-        \Craft::$app->getElements()->invalidateCachesForElementType(SpamSubmission::class);
+        ElementCaches::invalidateForElementType(Submission::class);
+        ElementCaches::invalidateForElementType(SpamSubmission::class);
         $this->discardLatest($history);
 
         return $entry['operation'];
@@ -136,7 +135,7 @@ class SubmissionUndoService extends BaseService
 
     protected function findSubmission(array $entry): ?Submission
     {
-        $element = \Craft::$app->getElements()->getElementById($entry['id'], null, $entry['siteId'], ['trashed' => null, 'isSpam' => null]);
+        $element = Elements::getElementById($entry['id'], null, $entry['siteId'], ['trashed' => null, 'isSpam' => null]);
 
         return $element instanceof Submission ? $element : null;
     }
@@ -144,12 +143,12 @@ class SubmissionUndoService extends BaseService
     protected function applyUndo(Submission $submission, array $entry): bool
     {
         if ('delete' === $entry['operation']) {
-            return \Craft::$app->getElements()->restoreElement($submission);
+            return Elements::restoreElement($submission);
         }
         if ('status' === $entry['operation']) {
             $currentStatusId = $submission->statusId;
             $submission->statusId = $entry['previousStatusId'];
-            if (!\Craft::$app->getElements()->saveElement($submission)) {
+            if (!Elements::saveElement($submission)) {
                 $submission->statusId = $currentStatusId;
 
                 return false;
@@ -159,7 +158,7 @@ class SubmissionUndoService extends BaseService
         }
 
         $submission->isSpam = true;
-        if (!\Craft::$app->getElements()->saveElement($submission, false, false, false)) {
+        if (!Elements::saveElement($submission, false, false, false)) {
             $submission->isSpam = false;
 
             return false;
@@ -171,16 +170,16 @@ class SubmissionUndoService extends BaseService
 
     protected function convertToSpam(Submission $submission): void
     {
-        $record = Element::findOne($submission->id);
+        $record = Element::find($submission->id);
         $record->type = SpamSubmission::class;
-        if (!$record->save(false)) {
+        if (!$record->save()) {
             throw new \RuntimeException('Could not return the submission to Spam.');
         }
         if ($this->getSettingsService()->isUpdateSearchIndexes()) {
-            \Craft::$app->getSearch()->indexElementAttributes($submission);
+            Search::indexElementAttributes($submission);
         }
-        \Craft::$app->getElements()->invalidateCachesForElementType(Submission::class);
-        \Craft::$app->getElements()->invalidateCachesForElementType(SpamSubmission::class);
+        ElementCaches::invalidateForElementType(Submission::class);
+        ElementCaches::invalidateForElementType(SpamSubmission::class);
     }
 
     protected function getStatusesService(): StatusesService
@@ -190,12 +189,12 @@ class SubmissionUndoService extends BaseService
 
     protected function readHistory(): array
     {
-        return \Craft::$app->getSession()->get($this->storageKey(), []);
+        return session($this->storageKey(), []);
     }
 
     protected function writeHistory(array $history): void
     {
-        \Craft::$app->getSession()->set($this->storageKey(), $history);
+        session([$this->storageKey() => $history]);
     }
 
     protected function now(): int
@@ -205,9 +204,9 @@ class SubmissionUndoService extends BaseService
 
     private function storageKey(): string
     {
-        $userId = \Craft::$app->getUser()->getId();
+        $userId = craftAuth()->id();
         if (!$userId) {
-            throw new ForbiddenHttpException('An authenticated user is required.');
+            throw new AccessDeniedHttpException('An authenticated user is required.');
         }
 
         return 'freeform.submissionUndo.'.$userId;

@@ -2,35 +2,64 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Query;
+use CraftCms\Cms\Support\Facades\Sites;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
+use Solspace\Freeform\Models\Eloquent\FormGroupRepository;
 use Solspace\Freeform\Records\FormGroupsEntriesRecord;
 use Solspace\Freeform\Records\FormGroupsRecord;
 
 class FormGroupsService extends BaseService
 {
+    /** Craft 6 Eloquent read path. Lazily created. */
+    private ?EloquentReadGate $eloquent = null;
+
     public function getAllFormGroupsBySiteId(int $siteId): array
     {
-        $query = $this->getGroupQuery();
-        $query
-            ->where(['groups.siteId' => $siteId])
-            ->orderBy(['groups.order' => \SORT_ASC])
-            ->indexBy('id')
-        ;
+        [$resolved, $groups] = $this->eloquent()->attempt(
+            static fn (FormGroupRepository $repository): array => $repository->groupsForSite($siteId),
+            __METHOD__,
+        );
 
-        $groupRecords = $query->all();
+        if ($resolved) {
+            return $groups;
+        }
 
-        $groupedFormIds = (new Query())
-            ->select(['groupId', 'formId'])
-            ->from(FormGroupsEntriesRecord::TABLE)
-            ->where(['groupId' => array_column($groupRecords, 'id')])
+        $groupRecords = DB::table('freeform_forms_groups as groups')
+            ->select([
+                'groups.id',
+                'groups.siteId',
+                'groups.label',
+                'groups.uid',
+                'groups.order',
+                'groups.dateCreated',
+                'groups.dateUpdated',
+            ])
+            ->where('groups.siteId', $siteId)
+            ->orderBy('groups.order')
+            ->get()
+            ->mapWithKeys(static function ($row) {
+                $data = (array) $row;
+                $data['formIds'] = [];
+
+                return [(int) $row->id => $data];
+            })
             ->all()
         ;
 
-        foreach ($groupedFormIds as $row) {
-            $groupId = (int) $row['groupId'];
-            $formId = (int) $row['formId'];
+        $groupIds = array_keys($groupRecords);
+        if ($groupIds) {
+            $groupedFormIds = DB::table('freeform_forms_groups_entries')
+                ->select(['groupId', 'formId'])
+                ->whereIn('groupId', $groupIds)
+                ->get()
+            ;
 
-            $groupRecords[$groupId]['formIds'][] = $formId;
+            foreach ($groupedFormIds as $row) {
+                $groupId = (int) $row->groupId;
+                $formId = (int) $row->formId;
+                $groupRecords[$groupId]['formIds'][] = $formId;
+            }
         }
 
         return array_values($groupRecords);
@@ -38,7 +67,7 @@ class FormGroupsService extends BaseService
 
     public function getUnusedFormIds(): array
     {
-        $siteId = \Craft::$app->sites->currentSite->id;
+        $siteId = Sites::getCurrentSite()->id;
         $groups = $this->getAllFormGroupsBySiteId($siteId);
 
         $allFormIds = $this->getFormsService()->getAllFormIds();
@@ -52,44 +81,36 @@ class FormGroupsService extends BaseService
 
     public function deleteById(int $formId): bool
     {
-        $siteId = \Craft::$app->sites->currentSite->id;
+        $siteId = Sites::getCurrentSite()->id;
 
-        $transaction = \Craft::$app->db->beginTransaction();
-
-        try {
+        DB::transaction(static function () use ($formId, $siteId): void {
             FormGroupsEntriesRecord::deleteAll([
                 'formId' => $formId,
                 'groupId' => FormGroupsRecord::find()
                     ->select('id')
                     ->where(['siteId' => $siteId]),
             ]);
+        });
 
-            $transaction->commit();
-
-            return true;
-        } catch (\Exception $e) {
-            if (null !== $transaction) {
-                $transaction->rollBack();
-            }
-
-            throw $e;
-        }
+        return true;
     }
 
-    private function getGroupQuery(): Query
+    /**
+     * Test seam / manual override for the Eloquent reader. Pass null to re-evaluate availability.
+     */
+    public function setEloquentRepository(?FormGroupRepository $repository): void
     {
-        return (new Query())
-            ->select([
-                'groups.id',
-                'groups.siteId',
-                'groups.label',
-                'groups.uid',
-                'groups.order',
-                'groups.dateCreated',
-                'groups.dateUpdated',
-            ])
-            ->from(FormGroupsRecord::TABLE.' groups')
-            ->orderBy(['groups.order' => \SORT_ASC])
-        ;
+        $this->eloquent()->set($repository);
+    }
+
+    /**
+     * @return EloquentReadGate<FormGroupRepository>
+     */
+    private function eloquent(): EloquentReadGate
+    {
+        return $this->eloquent ??= new EloquentReadGate(
+            FormGroupRepository::isAvailable(...),
+            static fn (): FormGroupRepository => new FormGroupRepository(),
+        );
     }
 }

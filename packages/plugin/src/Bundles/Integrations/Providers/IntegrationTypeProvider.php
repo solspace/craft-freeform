@@ -42,7 +42,7 @@ class IntegrationTypeProvider
             $eventListeners = $reflectionClass->getAttributes(EventListener::class);
             foreach ($eventListeners as $listener) {
                 $listenerClass = $listener->newInstance()->class;
-                \Craft::$container->get($listenerClass);
+                app($listenerClass);
             }
 
             self::$types[$integrationClass] = $type;

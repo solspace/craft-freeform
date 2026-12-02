@@ -11,10 +11,12 @@ use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(FieldContainerBundle::class)]
 class FieldContainerBundleTest extends TestCase
 {
+    use UsesCraft6Container;
     private mixed $previousApp;
 
     protected function setUp(): void
@@ -75,9 +77,9 @@ class FieldContainerBundleTest extends TestCase
         $request = new class($cp, $widget) {
             public function __construct(public bool $isCpRequest, private bool $widget) {}
 
-            public function getSegment(int $index): ?string
+            public function getPathInfo(): string
             {
-                return [1 => 'freeform', 2 => 'api', 3 => 'forms', 4 => $this->widget ? 'widgets' : '13'][$index] ?? null;
+                return $this->widget ? '/freeform/api/forms/widgets' : '/freeform/api/forms/13';
             }
         };
         \Craft::$app = (object) ['request' => $request];

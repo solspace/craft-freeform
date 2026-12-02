@@ -2,17 +2,19 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class DisableFunctionalityEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class DisableFunctionalityEvent implements FormEventInterface
 {
     public function __construct(
         private Form $form,
-        private array|bool|null $settings = []
-    ) {
-        parent::__construct();
-    }
+        private array|bool|null $settings = [],
+    ) {}
 
     public function fields(): array
     {

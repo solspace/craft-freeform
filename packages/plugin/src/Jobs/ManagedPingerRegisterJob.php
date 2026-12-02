@@ -2,14 +2,15 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\helpers\UrlHelper;
-use craft\queue\BaseJob;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Url;
+use Illuminate\Support\Facades\Log;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Records\IntegrationRecord;
 
-class ManagedPingerRegisterJob extends BaseJob
+class ManagedPingerRegisterJob extends FreeformJob
 {
     public function execute($queue): void
     {
@@ -19,8 +20,8 @@ class ManagedPingerRegisterJob extends BaseJob
             return;
         }
 
-        $siteUrl = \Craft::$app->getSites()->getCurrentSite()->getBaseUrl();
-        $pingUrl = UrlHelper::siteUrl('freeform/queue/ping', $settings->queuePingToken ? ['token' => $settings->queuePingToken] : []);
+        $siteUrl = Sites::getCurrentSite()->getBaseUrl();
+        $pingUrl = Url::siteUrl('freeform/queue/ping', $settings->queuePingToken ? ['token' => $settings->queuePingToken] : []);
 
         // Locate Form Monitor integration to reuse its authorized client (customer-scoped)
         $record = IntegrationRecord::find()->where(['class' => FormMonitor::class])->one();
@@ -38,7 +39,7 @@ class ManagedPingerRegisterJob extends BaseJob
             return;
         }
 
-        $clientProvider = \Craft::$container->get(IntegrationClientProvider::class);
+        $clientProvider = app(IntegrationClientProvider::class);
         $client = $clientProvider->getAuthorizedClient($formMonitor);
 
         $endpoint = rtrim($formMonitor->getApiRootUrl(), '/').'/pinger/register';
@@ -53,11 +54,11 @@ class ManagedPingerRegisterJob extends BaseJob
                 'timeout' => 5,
             ]);
         } catch (\Throwable $e) {
-            \Craft::warning('ManagedPingerRegisterJob failed: '.$e->getMessage(), __METHOD__);
+            Log::warning('ManagedPingerRegisterJob failed: '.$e->getMessage(), ['category' => __METHOD__]);
         }
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Enable Pinging Service');
     }

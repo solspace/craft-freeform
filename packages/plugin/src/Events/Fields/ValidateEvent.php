@@ -2,19 +2,21 @@
 
 namespace Solspace\Freeform\Events\Fields;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class ValidateEvent extends CancelableArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class ValidateEvent extends CancelableEvent implements FormEventInterface
 {
     public function __construct(
         private Form $form,
-        private FieldInterface $field
-    ) {
-        parent::__construct();
-    }
+        private FieldInterface $field,
+    ) {}
 
     public function fields(): array
     {

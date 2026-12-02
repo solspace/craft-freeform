@@ -248,7 +248,23 @@
                     container.appendChild(details);
                 }
             };
-            const createFeedback = (id) => {
+            
+                const ffPostCp = async (path, data = {}) => {
+                    const body = new FormData();
+                    for (const [k, v] of Object.entries(data)) {
+                        if (v !== undefined && v !== null) body.set(k, v);
+                    }
+                    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+                    const res = await fetch(Craft.getCpUrl(path), {
+                        method: 'POST', body, credentials: 'same-origin',
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    const payload = await res.json();
+                    if (!res.ok) throw Object.assign(new Error(payload.error || 'Request failed'), { response: { data: payload } });
+                    return { data: payload };
+                };
+
+                const createFeedback = (id) => {
                 const feedback = document.getElementById(id + '-feedback');
                 const progress = document.getElementById(id + '-progress');
                 const status = document.getElementById(id + '-status');
@@ -295,7 +311,7 @@
                     updateFeedback('running', messages.starting);
                     updateReport(messages.starting);
                     try {
-                        const response = await Craft.sendActionRequest('POST', 'freeform/diagnostics/check-database-integrity');
+                        const response = await ffPostCp('freeform/settings/diagnostics/check-database-integrity');
                         const data = response.data;
                         if (data.error || typeof data.needsAttention !== 'boolean' || typeof data.html !== 'string' || typeof data.report !== 'string') throw new Error('Database check failed');
                         results.innerHTML = data.html;
@@ -338,9 +354,7 @@
 
                     try {
                         while (true) {
-                            const response = await Craft.sendActionRequest('POST', 'freeform/diagnostics/scan-orphaned-submissions', {
-                                data: { cursor, maxId }
-                            });
+                            const response = await ffPostCp('freeform/settings/diagnostics/scan-orphaned-submissions', { cursor, maxId });
                             const batch = response.data;
                             if (batch.error || !Number.isInteger(batch.scanned) || !Number.isInteger(batch.affected)) {
                                 throw new Error('Scan failed');
@@ -393,7 +407,7 @@
                     let scanId = null;
                     try {
                         while (true) {
-                            const response = await Craft.sendActionRequest('POST', 'freeform/diagnostics/scan-related-data', { data: { scanId } });
+                            const response = await ffPostCp('freeform/settings/diagnostics/scan-related-data', { scanId });
                             const batch = response.data;
                             if (!Array.isArray(batch.results) || !Number.isInteger(batch.completedChecks) || !Number.isInteger(batch.totalChecks) || !Number.isInteger(batch.scanned)) throw new Error('Scan failed');
                             scanId = batch.scanId;
@@ -461,7 +475,7 @@
                     let scanId = null;
                     try {
                         while (true) {
-                            const response = await Craft.sendActionRequest('POST', 'freeform/diagnostics/' + scan.action, { data: { scanId } });
+                            const response = await ffPostCp('freeform/settings/diagnostics/' + scan.action, { scanId });
                             const batch = response.data;
                             const info = batch.info ?? 0;
                             if (!Number.isInteger(info) || info < 0 || batch.error || typeof batch.complete !== 'boolean' || !/^[a-f0-9]{32}$/.test(batch.scanId)

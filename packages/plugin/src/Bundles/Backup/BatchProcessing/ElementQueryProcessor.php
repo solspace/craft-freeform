@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Backup\BatchProcessing;
 
-use craft\elements\db\ElementQuery;
+use CraftCms\Cms\Element\Queries\ElementQuery;
 
 class ElementQueryProcessor implements BatchProcessInterface
 {

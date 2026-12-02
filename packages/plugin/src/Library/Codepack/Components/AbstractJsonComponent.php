@@ -56,7 +56,7 @@ abstract class AbstractJsonComponent implements ComponentInterface
 
     /**
      * This is the method that sets all vital properties
-     * ::$fileName.
+     *::$fileName.
      */
     abstract protected function setProperties();
 

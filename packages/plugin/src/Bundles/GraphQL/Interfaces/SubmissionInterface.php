@@ -2,11 +2,12 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
-use craft\gql\GqlEntityRegistry;
-use craft\gql\interfaces\Element;
-use craft\gql\interfaces\elements\Asset;
-use craft\gql\interfaces\elements\User;
-use craft\gql\types\DateTime;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\Interfaces\Element;
+use CraftCms\Cms\Gql\Interfaces\Elements\Asset;
+use CraftCms\Cms\Gql\Interfaces\Elements\User;
+use CraftCms\Cms\Gql\Types\DateTime;
+use CraftCms\Cms\Support\Facades\Gql;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\CaptchaResolver;
@@ -176,9 +177,6 @@ class SubmissionInterface extends Element
             ],
         ], parent::getFieldDefinitions());
 
-        return \Craft::$app->getGql()->prepareFieldDefinitions(
-            $fieldDefinitions,
-            self::getName()
-        );
+        return Gql::prepareFieldDefinitions($fieldDefinitions, self::getName());
     }
 }

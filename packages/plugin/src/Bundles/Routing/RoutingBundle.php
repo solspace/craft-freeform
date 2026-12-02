@@ -2,51 +2,19 @@
 
 namespace Solspace\Freeform\Bundles\Routing;
 
-use craft\events\RegisterUrlRulesEvent;
-use craft\web\UrlManager;
-use craft\web\View;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Symfony\Component\Finder\Finder;
-use yii\base\Event;
 
+/**
+ * Yii UrlManager Event::on removed.
+ *
+ * FREEFORM_NATIVE_CP / FREEFORM_NATIVE_API default on → every routes/cp|site file returns []
+ * or is skipped (NATIVE_CP_COVERED_FILES). Rollback via FREEFORM_NATIVE_CP=0 /
+ * FREEFORM_NATIVE_API=0 needs git restore of this UrlManager registrar + deleted Yii controllers.
+ *
+ * Site template root `freeform-embed` is registered via Freeform::$siteTemplateRoots → HasViews.
+ * Route PHP files under routes/ are retained for rollback / inventory (never wiped).
+ */
 class RoutingBundle extends FeatureBundle
 {
-    public function __construct()
-    {
-        Event::on(
-            UrlManager::class,
-            UrlManager::EVENT_REGISTER_CP_URL_RULES,
-            fn (RegisterUrlRulesEvent $event) => $this->registerRoutesIn(__DIR__.'/routes/cp', $event)
-        );
-
-        Event::on(
-            UrlManager::class,
-            UrlManager::EVENT_REGISTER_SITE_URL_RULES,
-            fn (RegisterUrlRulesEvent $event) => $this->registerRoutesIn(__DIR__.'/routes/site', $event)
-        );
-
-        Event::on(
-            View::class,
-            View::EVENT_REGISTER_SITE_TEMPLATE_ROOTS,
-            static function ($event) {
-                $event->roots['freeform-embed'] = __DIR__.'/Templates';
-            }
-        );
-    }
-
-    private function registerRoutesIn(string $directory, RegisterUrlRulesEvent $event): void
-    {
-        $routeFiles = (new Finder())
-            ->files()
-            ->ignoreDotFiles(true)
-            ->name('*.php')
-            ->in($directory)
-            ->sortByName()
-        ;
-
-        foreach ($routeFiles as $file) {
-            $routes = include $file->getRealPath();
-            $event->rules = array_merge($event->rules, $routes);
-        }
-    }
+    public function __construct() {}
 }

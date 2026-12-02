@@ -2,21 +2,16 @@
 
 namespace Solspace\Freeform\Bundles\Form\SaveForm\Events;
 
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class LoadFormEvent extends ArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class LoadFormEvent implements FormEventInterface
 {
-    /** @var Form */
-    private $form;
-
-    public function __construct(Form $form)
-    {
-        $this->form = $form;
-
-        parent::__construct([]);
-    }
+    public function __construct(private Form $form) {}
 
     public function fields(): array
     {

@@ -13,36 +13,25 @@
 
 namespace Solspace\Freeform\Integrations\CRM\Zoho\EventListeners;
 
+use Solspace\Freeform\Events\Integrations\OAuth2\AfterAuthorizeTokenEvent;
 use Solspace\Freeform\Events\Integrations\OAuth2\FetchTokenEvent;
 use Solspace\Freeform\Events\Integrations\OAuth2\InitiateAuthenticationFlowEvent;
-use Solspace\Freeform\Events\Integrations\OAuth2\TokenPayloadEvent;
 use Solspace\Freeform\Integrations\CRM\Zoho\ZohoIntegrationInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\CRMIntegrationNotFoundException;
-use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
-use yii\base\Event;
 
 class ZohoTokenListener extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_INITIATE_AUTHENTICATION_FLOW,
-            [$this, 'onInitAuthentication']
-        );
+        $bus = $dispatcher ?? app(FreeformDispatcher::class);
 
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_BEFORE_AUTHORIZE,
-            [$this, 'onBeforeAuthorize']
-        );
+        $bus->listen(InitiateAuthenticationFlowEvent::class, [$this, 'onInitAuthentication']);
 
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_AFTER_AUTHORIZE,
-            [$this, 'onAfterAuthorize']
-        );
+        $bus->listen(FetchTokenEvent::class, [$this, 'onBeforeAuthorize']);
+
+        $bus->listen(AfterAuthorizeTokenEvent::class, [$this, 'onAfterAuthorize']);
     }
 
     public function onInitAuthentication(InitiateAuthenticationFlowEvent $event): void
@@ -69,7 +58,7 @@ class ZohoTokenListener extends FeatureBundle
         $integration->setLocation($_GET['location'] ?? '');
     }
 
-    public function onAfterAuthorize(TokenPayloadEvent $event): void
+    public function onAfterAuthorize(AfterAuthorizeTokenEvent $event): void
     {
         $integration = $event->getIntegration();
         if (!$integration instanceof ZohoIntegrationInterface) {

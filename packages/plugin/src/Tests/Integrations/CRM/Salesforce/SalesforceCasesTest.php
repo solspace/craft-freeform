@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Integrations\CRM\Salesforce;
 
-use craft\elements\Asset;
-use craft\elements\db\AssetQuery;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Element\Queries\AssetQuery;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Handler\MockHandler;
@@ -28,12 +28,14 @@ use Solspace\Freeform\Integrations\CRM\Salesforce\Versions\SalesforceV58;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(BaseSalesforceIntegration::class)]
 #[CoversClass(SalesforceV58::class)]
 class SalesforceCasesTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     private array $history = [];
 
     public function testCaseFieldsUseCreatePermissionsDefaultsAndActivePicklists(): void
@@ -185,6 +187,10 @@ class SalesforceCasesTest extends TestCase
     {
         $categories = [];
         $before = static function (PushEvent $event) use (&$categories): void {
+            if (!$event->getIntegration() instanceof SalesforceV58) {
+                return;
+            }
+
             $categories[] = $event->getCategory();
             $event->addValue('Description', 'Added by event');
         };
@@ -192,19 +198,14 @@ class SalesforceCasesTest extends TestCase
             $categories[] = $event->getCategory();
             self::assertSame(201, $event->getResponse()->getStatusCode());
         };
-        Event::on(SalesforceV58::class, SalesforceV58::EVENT_ON_PUSH, $before);
-        Event::on(SalesforceV58::class, SalesforceV58::EVENT_AFTER_RESPONSE, $after);
+        $this->dispatcher->listen(PushEvent::class, $before);
+        $this->dispatcher->listen(IntegrationResponseEvent::class, $after);
 
-        try {
-            $this->integration(['mapCases' => true, 'caseMapping' => $this->mapping(['Subject' => 'Support'])])
-                ->push($this->form(), $this->client([$this->created('case-1')]))
-            ;
-            self::assertSame(['Case', 'Case'], $categories);
-            self::assertSame('Added by event', $this->body(0)['Description']);
-        } finally {
-            Event::off(SalesforceV58::class, SalesforceV58::EVENT_ON_PUSH, $before);
-            Event::off(SalesforceV58::class, SalesforceV58::EVENT_AFTER_RESPONSE, $after);
-        }
+        $this->integration(['mapCases' => true, 'caseMapping' => $this->mapping(['Subject' => 'Support'])])
+            ->push($this->form(), $this->client([$this->created('case-1')]))
+        ;
+        self::assertSame(['Case', 'Case'], $categories);
+        self::assertSame('Added by event', $this->body(0)['Description']);
     }
 
     public function testRejectedCasesPropagateApiErrorsWithoutUploadingFiles(): void

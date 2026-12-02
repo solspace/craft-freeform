@@ -54,9 +54,9 @@ class TableValidationTest extends TestCase
 
         yield 'too many decimals' => ['10.501', ['decimalCount' => 2], ['2 decimal places allowed']];
 
-        yield 'too short' => ['1', ['minLength' => 2], ['Value must be at least {minLength} characters']];
+        yield 'too short' => ['1', ['minLength' => 2], ['Value must be at least 2 characters']];
 
-        yield 'too long' => ['100', ['maxLength' => 2], ['Value must be no more than {maxLength} characters']];
+        yield 'too long' => ['100', ['maxLength' => 2], ['Value must be no more than 2 characters']];
 
         yield 'below minimum' => ['9', ['minMaxValues' => [10, null]], ['The value must be no less than 10']];
 

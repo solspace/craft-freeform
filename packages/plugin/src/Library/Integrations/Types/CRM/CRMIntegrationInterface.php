@@ -14,12 +14,16 @@
 namespace Solspace\Freeform\Library\Integrations\Types\CRM;
 
 use GuzzleHttp\Client;
+use Solspace\Freeform\Events\Integrations\PushEvent;
 use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\PushableInterface;
 
 interface CRMIntegrationInterface extends APIIntegrationInterface, PushableInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see PushEvent} via FreeformDispatcher
+     */
     public const EVENT_ON_PUSH = 'on-push';
 
     /**

@@ -8,6 +8,7 @@ use Solspace\Freeform\Events\Notifications\PrepareNotificationEvent;
 use Solspace\Freeform\Fields\Interfaces\RecipientInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
@@ -17,7 +18,6 @@ use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
 use Twig\Error\Error;
-use yii\base\Event;
 
 class AdditionalNotificationRecipientsProvider
 {
@@ -80,8 +80,9 @@ class AdditionalNotificationRecipientsProvider
                 continue;
             }
 
-            $event = new PrepareNotificationEvent($form, $configuration['notification'], $configuration['recipients'], $configuration['template']);
-            Event::trigger($configuration['notification'], NotificationInterface::PREPARE_NOTIFICATION, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new PrepareNotificationEvent($form, $configuration['notification'], $configuration['recipients'], $configuration['template']),
+            );
             $template = $event->getTemplate();
             if (!$template) {
                 continue;

@@ -14,10 +14,7 @@
 
 {% block content %}
 
-    {{ parent() }}
-
-    <input type="hidden" name="action" value="freeform/settings/save-settings">
-    {{ redirectInput('freeform/settings/form-builder') }}
+    {{ parent() }}{{ redirectInput('freeform/settings/form-builder') }}
     {{ csrfInput() }}
 
     <div class="field smart-switch first">

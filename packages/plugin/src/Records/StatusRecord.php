@@ -13,7 +13,9 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Models\Eloquent\EloquentFlags;
+use Solspace\Freeform\Models\Eloquent\StatusRepository;
 
 /**
  * @property int    $id
@@ -23,10 +25,23 @@ use craft\db\ActiveRecord;
  * @property int    $isDefault
  * @property int    $sortOrder
  */
-class StatusRecord extends ActiveRecord
+class StatusRecord extends Record
 {
     public const TABLE = '{{%freeform_statuses}}';
     public const TABLE_STD = 'freeform_statuses';
+
+    /**
+     * Eloquent leaf model.
+     * Prefer {@see SoftStatusRecord} when true; keep this AR path when false.
+     */
+    public static function softAvailable(): bool
+    {
+        if (!EloquentFlags::isAvailable(StatusRepository::ENV_FLAG)) {
+            return false;
+        }
+
+        return class_exists(SoftStatusRecord::class);
+    }
 
     public static function getAllowedColors(): array
     {

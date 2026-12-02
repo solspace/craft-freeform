@@ -3,14 +3,14 @@
 namespace Solspace\Freeform\Bundles\Fields\Implementations\FileUpload;
 
 use Carbon\Carbon;
-use craft\helpers\StringHelper;
+use CraftCms\Cms\Support\Facades\Assets;
+use CraftCms\Cms\Support\Facades\Elements;
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SaveFormEvent;
-use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
-use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
@@ -18,18 +18,32 @@ use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Records\SoftUnfinalizedFileRecord;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
-use yii\base\Event;
+
+use function CraftCms\Cms\template;
 
 class FileUploadBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_AFTER_SUBMIT, [$this, 'finalizeFiles']);
-        Event::on(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, [$this, 'handleDnDPost']);
-        Event::on(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, [$this, 'handleBasicUploadPost']);
-        Event::on(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$this, 'renderTableValue']);
-        Event::on(SaveForm::class, SaveForm::EVENT_SAVE_FORM, [$this, 'prolongUnfinalizedAssets']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'finalizeFiles'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(TransformFromPostEvent::class, [$this, 'handleDnDPost'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(TransformFromPostEvent::class, [$this, 'handleBasicUploadPost'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderTableValueEvent::class, [$this, 'renderTableValue'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SaveFormEvent::class, [$this, 'prolongUnfinalizedAssets'])
+        ;
     }
 
     public function prolongUnfinalizedAssets(SaveFormEvent $event): void
@@ -93,9 +107,9 @@ class FileUploadBundle extends FeatureBundle
         $ids = [];
         foreach ($uids as $uid) {
             if (StringHelper::isUUID($uid)) {
-                $asset = \Craft::$app->getElements()->getElementByUid($uid);
+                $asset = Elements::getElementByUid($uid);
             } else {
-                $asset = \Craft::$app->assets->getAssetById($uid);
+                $asset = Assets::getAssetById($uid);
             }
 
             if ($asset) {
@@ -115,13 +129,10 @@ class FileUploadBundle extends FeatureBundle
 
         $output = '<div class="inline-chips">';
         foreach ($field->getValue() as $assetId) {
-            $asset = \Craft::$app->assets->getAssetById((int) $assetId);
+            $asset = Assets::getAssetById((int) $assetId);
 
             if ($asset) {
-                $output .= \Craft::$app->view->renderTemplate(
-                    'freeform/_components/fields/file.html',
-                    ['asset' => $asset]
-                );
+                $output .= template('freeform/_components/fields/file.html', ['asset' => $asset]);
             }
         }
         $output .= '</div>';
@@ -130,7 +141,7 @@ class FileUploadBundle extends FeatureBundle
     }
 
     /**
-     * @return UnfinalizedFileRecord[]
+     * @return array<int, SoftUnfinalizedFileRecord|UnfinalizedFileRecord>
      */
     private function getUnfinalizedFileRecords(Form $form): array
     {
@@ -157,7 +168,9 @@ class FileUploadBundle extends FeatureBundle
             return [];
         }
 
-        return UnfinalizedFileRecord::findAll(['assetId' => $assetIds]);
+        return UnfinalizedFileRecord::softAvailable()
+            ? SoftUnfinalizedFileRecord::findAll(['assetId' => $assetIds])
+            : UnfinalizedFileRecord::findAll(['assetId' => $assetIds]);
     }
 
     private function extractTableFileAssetIds(TableField $field): array

@@ -2,20 +2,26 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\elements\User;
-use craft\helpers\Queue;
-use craft\services\UserPermissions;
-use Solspace\Freeform\controllers\api\FormsController;
-use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use CraftCms\Cms\Support\Facades\Path;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Facades\UserPermissions;
+use CraftCms\Cms\Support\Facades\Users;
+use CraftCms\Cms\User\Elements\User;
+use Illuminate\Support\Facades\Log;
+use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\OpenAI\Versions\OpenAIV1;
+use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\GenerateFormJob;
 use Solspace\Freeform\Library\AI\FormGenerationException;
 use Solspace\Freeform\Library\AI\FormGenerationStore;
 use Solspace\Freeform\Library\AI\ReferenceFile;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class QueuedFormGenerationService
 {
@@ -35,9 +41,12 @@ class QueuedFormGenerationService
                 if ($background) {
                     return;
                 }
-                // Craft 6 dispatches through Laravel and intentionally returns
-                // null. Dispatch failures are reported by exceptions.
-                Queue::push(new GenerateFormJob(['generationId' => $id]), ttr: 240);
+                // ShouldQueue via FreeformQueueHandler (Craft 6 dispatch).
+                // Dispatch failures are reported by exceptions.
+                app(FreeformQueueHandler::class)->push(
+                    new GenerateFormJob(['generationId' => $id]),
+                    ttr: 240,
+                );
             });
         } catch (\Throwable) {
             throw new FormGenerationException(Freeform::t('Could not queue form generation. Check the Queue Manager before starting another request.'));
@@ -60,7 +69,7 @@ class QueuedFormGenerationService
         try {
             $this->store()->prune();
         } catch (\Throwable) {
-            \Craft::warning('Could not prune expired AI generation files.', __METHOD__);
+            Log::warning('Could not prune expired AI generation files.', ['category' => __METHOD__]);
         }
     }
 
@@ -78,23 +87,25 @@ class QueuedFormGenerationService
 
     protected function permissionsForUser(User $user): array
     {
-        // A persistent worker may otherwise retain revoked permissions from an earlier job.
-        return $user->admin ? [] : (new UserPermissions())->getPermissionsByUserId((int) $user->id);
+        // UserPermissions facade.
+        // Lowercase for the strtolower() in_array check below.
+        return $user->admin
+            ? []
+            : array_map('strtolower', UserPermissions::getPermissionsByUserId((int) $user->id)->all());
     }
 
     protected function store(): FormGenerationStore
     {
         return new FormGenerationStore(
-            \Craft::$app->getPath()->getStoragePath().'/runtime/freeform-ai-generation',
-            \Craft::$app->getConfig()->getGeneral()->securityKey,
-            \Craft::$app->getSecurity(),
+            Path::storage().'/runtime/freeform-ai-generation',
+            SecurityHelper::getSecurityKey(),
         );
     }
 
     private function generate(): \Closure
     {
         return function (array $request, callable $onResponseReady): int {
-            $user = \Craft::$app->getUsers()->getUserById($request['userId']);
+            $user = Users::getUserById($request['userId']);
             $permissions = $user ? $this->permissionsForUser($user) : [];
             $can = static fn (string $permission) => $user && ($user->admin || \in_array(strtolower($permission), $permissions, true));
             if (!$user || !$user->active || $user->suspended || $user->locked
@@ -104,14 +115,13 @@ class QueuedFormGenerationService
             ) {
                 throw new FormGenerationException(Freeform::t('Form generation is no longer permitted for this user.'));
             }
-            $component = \Craft::$app->getUser();
-            $previous = $component->getIdentity();
-            $component->setIdentity($user);
+            $previous = craftAuth()->user();
+            craftAuth()->setUser($user);
 
             try {
                 // Avoid cached editable-site IDs from a previous user/job, and never
                 // expand the site scope accepted when this request was queued.
-                $sites = array_filter(\Craft::$app->getSites()->getAllSites(true), static fn ($site) => \in_array((int) $site->id, $request['siteIds'], true) && (!\Craft::$app->getIsMultiSite() || $can('editSite:'.$site->uid)));
+                $sites = array_filter(Sites::getAllSites(true)->all(), static fn ($site) => \in_array((int) $site->id, $request['siteIds'], true) && (!Sites::isMultiSite() || $can('editSite:'.$site->uid)));
                 $siteIds = array_map(static fn ($site) => (int) $site->id, array_values($sites));
                 if (!$siteIds) {
                     throw new FormGenerationException(Freeform::t('Form generation is no longer permitted for this user.'));
@@ -127,20 +137,24 @@ class QueuedFormGenerationService
                     } catch (\InvalidArgumentException $exception) {
                         throw new FormGenerationException($exception->getMessage());
                     }
-                    $event = new PersistFormEvent((object) ['form' => (object) []], $form->getId());
+                    $event = new AfterSavePersistFormEvent((object) ['form' => (object) []], $form->getId());
                     $event->setForm($form);
 
                     try {
-                        Event::trigger(FormsController::class, FormsController::EVENT_AFTER_SAVE_FORM, $event);
+                        app(FreeformDispatcher::class)->dispatch($event);
                     } catch (\Throwable) {
                         // The form was saved; a third-party after-save hook must not invite a duplicate retry.
-                        \Craft::warning('An AI-generated form was saved, but an after-save handler failed.', __METHOD__);
+                        Log::warning('An AI-generated form was saved, but an after-save handler failed.', ['category' => __METHOD__]);
                     }
 
                     return $form->getId();
                 }, $permissions);
             } finally {
-                $component->setIdentity($previous);
+                if ($previous) {
+                    craftAuth()->setUser($previous);
+                } else {
+                    craftAuth()->logout();
+                }
             }
         };
     }

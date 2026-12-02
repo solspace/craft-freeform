@@ -8,11 +8,15 @@ use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Cache\Memo;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
+use Solspace\Freeform\Models\Eloquent\FavoriteFieldRepository;
+use Solspace\Freeform\Models\Eloquent\FormFieldRepository;
 use Solspace\Freeform\Records\FavoriteFieldRecord;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormRowRecord;
-use yii\base\Event;
+use Solspace\Freeform\Records\SoftFavoriteFieldRecord;
 
 class FieldProvider
 {
@@ -25,6 +29,12 @@ class FieldProvider
     private Memo $cache;
     private bool $warming;
     private array $warmingForms = [];
+
+    /** Craft 6 Eloquent read path. Lazily created. */
+    private ?EloquentReadGate $eloquent = null;
+
+    /** Craft 6 Eloquent read path for favorites. Lazily created. */
+    private ?EloquentReadGate $favoritesEloquent = null;
 
     public function __construct(private PropertyProvider $propertyProvider)
     {
@@ -103,12 +113,44 @@ class FieldProvider
 
     public function getAllFieldCount(): int
     {
-        return FormFieldRecord::find()->count();
+        [$resolved, $count] = $this->eloquent()->attempt(
+            static fn (FormFieldRepository $repository): int => $repository->count(),
+            __METHOD__,
+        );
+
+        return $resolved ? $count : (int) FormFieldRecord::find()->count();
+    }
+
+    /**
+     * Test seam / manual override for the Eloquent reader. Pass null to re-evaluate availability.
+     */
+    public function setEloquentRepository(?FormFieldRepository $repository): void
+    {
+        $this->eloquent()->set($repository);
     }
 
     public function getFavoriteFieldCount(): int
     {
-        return FavoriteFieldRecord::find()->count();
+        [$resolved, $count] = $this->favoritesEloquent()->attempt(
+            static fn (FavoriteFieldRepository $repository): int => $repository->count(),
+            __METHOD__,
+        );
+
+        if ($resolved) {
+            return $count;
+        }
+
+        return FavoriteFieldRecord::softAvailable()
+            ? SoftFavoriteFieldRecord::find()->count()
+            : (int) FavoriteFieldRecord::find()->count();
+    }
+
+    /**
+     * Test seam / manual override for the favorites Eloquent reader. Pass null to re-evaluate availability.
+     */
+    public function setFavoritesEloquentRepository(?FavoriteFieldRepository $repository): void
+    {
+        $this->favoritesEloquent()->set($repository);
     }
 
     private function warmCache(): void
@@ -140,7 +182,16 @@ class FieldProvider
     {
         return $this->cache->getOrSet(
             null === $formId ? self::KEY_ALL : (string) $formId,
-            static function () use ($formId): array {
+            function () use ($formId): array {
+                [$resolved, $rows] = $this->eloquent()->attempt(
+                    static fn (FormFieldRepository $repository): array => $repository->rows($formId),
+                    __METHOD__,
+                );
+
+                if ($resolved) {
+                    return $rows;
+                }
+
                 $rowsTable = FormRowRecord::TABLE;
 
                 /** @var FormFieldRecord $records */
@@ -163,6 +214,15 @@ class FieldProvider
 
     private function getRowByUid(string $fieldUid, int $formId): ?array
     {
+        [$resolved, $row] = $this->eloquent()->attempt(
+            static fn (FormFieldRepository $repository): ?array => $repository->findRowByUid($fieldUid, $formId),
+            __METHOD__,
+        );
+
+        if ($resolved) {
+            return $row;
+        }
+
         $rowsTable = FormRowRecord::TABLE;
 
         return FormFieldRecord::find()
@@ -176,6 +236,28 @@ class FieldProvider
             ->asArray()
             ->one()
         ;
+    }
+
+    /**
+     * @return EloquentReadGate<FormFieldRepository>
+     */
+    private function eloquent(): EloquentReadGate
+    {
+        return $this->eloquent ??= new EloquentReadGate(
+            FormFieldRepository::isAvailable(...),
+            static fn (): FormFieldRepository => new FormFieldRepository(),
+        );
+    }
+
+    /**
+     * @return EloquentReadGate<FavoriteFieldRepository>
+     */
+    private function favoritesEloquent(): EloquentReadGate
+    {
+        return $this->favoritesEloquent ??= new EloquentReadGate(
+            FavoriteFieldRepository::isAvailable(...),
+            static fn (): FavoriteFieldRepository => new FavoriteFieldRepository(),
+        );
     }
 
     private function createField(array $row, ?Form $form = null, bool $cacheGlobally = true): ?FieldInterface
@@ -222,11 +304,7 @@ class FieldProvider
             $this->cacheFieldInForm($field, $form);
         }
 
-        Event::trigger(
-            FieldInterface::class,
-            FieldInterface::EVENT_AFTER_SET_PROPERTIES,
-            new FieldPropertiesEvent($field)
-        );
+        app(FreeformDispatcher::class)->dispatch(new FieldPropertiesEvent($field));
 
         return $field;
     }

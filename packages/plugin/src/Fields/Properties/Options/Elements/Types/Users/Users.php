@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Properties\Options\Elements\Types\Users;
 
-use craft\elements\User;
+use CraftCms\Cms\User\Elements\User;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Validators\Required;
 use Solspace\Freeform\Fields\Properties\Options\Elements\Types\BaseOptionProvider;

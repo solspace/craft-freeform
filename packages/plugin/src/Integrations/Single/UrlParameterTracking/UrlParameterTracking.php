@@ -10,6 +10,8 @@ use Solspace\Freeform\Attributes\Property\Message;
 use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Attributes\Property\ValueTransformers\SeparatedStringToArrayTransformer;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
+use Solspace\Freeform\Events\Integrations\UrlParameterTracking\PrepareParametersEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\BaseIntegration;
 use Solspace\Freeform\Library\Integrations\EnabledByDefault\EnabledByDefaultTrait;
 use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
@@ -26,6 +28,10 @@ class UrlParameterTracking extends BaseIntegration implements SingletonIntegrati
     use EnabledByDefaultTrait;
 
     public const TEMPLATE_KEY = 'url_parameters';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see PrepareParametersEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PREPARE_PARAMETERS = 'prepare-parameters';
     public const DEFAULT_COOKIE_TTL_MINUTES = 60 * 24 * 2; // 2 days
 

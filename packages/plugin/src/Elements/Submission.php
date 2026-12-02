@@ -2,19 +2,25 @@
 
 namespace Solspace\Freeform\Elements;
 
-use craft\base\Element;
-use craft\base\ElementInterface;
-use craft\db\Query;
-use craft\elements\actions\Restore;
-use craft\elements\Asset;
-use craft\elements\User;
-use craft\events\RegisterElementActionsEvent;
-use craft\helpers\Cp as CraftCp;
-use craft\helpers\Db;
-use craft\helpers\Html;
-use craft\helpers\StringHelper as CraftStringHelper;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Edition;
 use CraftCms\Cms\Element\Actions\ClientAction;
+use CraftCms\Cms\Element\Actions\Restore;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Element\Element;
+use CraftCms\Cms\Element\Events\ElementActionsResolving;
+use CraftCms\Cms\Support\Facades\Assets;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Facades\Users;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\Support\Str;
+use CraftCms\Cms\Support\Url;
+use CraftCms\Cms\User\Elements\User;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Elements\Actions\DeleteAllSubmissionsAction;
 use Solspace\Freeform\Elements\Actions\DeleteSubmissionAction;
@@ -22,8 +28,9 @@ use Solspace\Freeform\Elements\Actions\ExportCSVAction;
 use Solspace\Freeform\Elements\Actions\Pro\ResendNotificationsAction;
 use Solspace\Freeform\Elements\Actions\SetSubmissionStatusAction;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
-use Solspace\Freeform\Events\Fields\TransformValueEvent;
+use Solspace\Freeform\Events\Fields\TransformForStorageEvent;
 use Solspace\Freeform\Events\Submissions\ProcessFieldValueEvent;
+use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Events\Submissions\SetSubmissionFieldValueEvent;
 use Solspace\Freeform\Fields\FieldInterface;
@@ -34,6 +41,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\ColorHelper;
 use Solspace\Freeform\Library\Helpers\Cp;
@@ -47,7 +55,10 @@ use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\SpamReasonRecord;
 use Solspace\Freeform\Services\NotesService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
+use function CraftCms\Cms\renderString;
+use function CraftCms\Cms\t;
 
 class Submission extends Element
 {
@@ -55,12 +66,31 @@ class Submission extends Element
     public const TABLE = '{{%freeform_submissions}}';
     public const FIELD_COLUMN_PREFIX = 'field_';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see ProcessSubmissionEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PROCESS_SUBMISSION = 'process-submission';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see ProcessFieldValueEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PROCESS_FIELD_VALUE = 'process-field-value';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderTableValueEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_TABLE_VALUE = 'render-submission-table-field';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SetSubmissionFieldValueEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_SET_FIELD_VALUE = 'set-field-value';
 
     public const OPT_IN_DATA_TOKEN_LENGTH = 100;
+
+    private const INCREMENTAL_ID_LOCK = 'freeform-submission-incremental-id';
+    private const INCREMENTAL_ID_LOCK_TTL = 120;
+    private const INCREMENTAL_ID_LOCK_TIMEOUT = 30;
 
     public ?int $formId = null;
     public ?int $userId = null;
@@ -78,6 +108,7 @@ class Submission extends Element
     private ?FieldCollection $fieldCollection = null;
     private static array $permissionCache = [];
     private static array $deletableTokens = [];
+    private static ?Lock $incrementalIdLock = null;
     private array $indexedAttributeCache = [];
     private array $loadedFieldValueMap = [];
 
@@ -148,8 +179,9 @@ class Submission extends Element
                     $value = json_decode($value, true);
                 }
 
-                $event = new SetSubmissionFieldValueEvent($field, $this, $value);
-                Event::trigger($this, self::EVENT_SET_FIELD_VALUE, $event);
+                $event = app(FreeformDispatcher::class)->dispatch(
+                    new SetSubmissionFieldValueEvent($field, $this, $value)
+                );
 
                 $field->setValue($event->getValue());
                 $this->markFieldValueAsLoaded($field);
@@ -189,16 +221,13 @@ class Submission extends Element
             $data[$field->getHandle()] = $field->getValue();
         }
 
-        return \Craft::$app->view->renderString(
-            $generalSettings->submissionTitle,
-            array_merge(
-                $data,
-                [
-                    'dateCreated' => $submission->dateCreated,
-                    'form' => $form,
-                ]
-            )
-        );
+        return renderString($generalSettings->submissionTitle, array_merge(
+            $data,
+            [
+                'dateCreated' => $submission->dateCreated,
+                'form' => $form,
+            ]
+        ));
     }
 
     public static function find(): SubmissionQuery
@@ -300,7 +329,7 @@ class Submission extends Element
             'siteId' => $siteId,
         ]);
         $submission->generateToken();
-        $submission->userId = \Craft::$app->user->getId() ?: null;
+        $submission->userId = craftAuth()->id() ?: null;
 
         return $submission;
     }
@@ -310,9 +339,23 @@ class Submission extends Element
         return self::generateContentTableName($form->getId(), $form->getHandle());
     }
 
+    /**
+     * The content table's name without Craft's `{{%…}}` table-prefix token, as expected by `DB::table()`
+     * (Laravel applies the connection's table prefix itself).
+     */
+    public static function getContentTableNameStd(Form $form): string
+    {
+        return self::stripTablePrefixToken(self::getContentTableName($form));
+    }
+
+    public static function stripTablePrefixToken(string $table): string
+    {
+        return preg_replace('/^\{\{%?(.+)\}\}$/', '$1', $table);
+    }
+
     public static function generateContentTableName(int $id, string $handle): string
     {
-        $prefix = \Craft::$app->db->tablePrefix;
+        $prefix = (string) DB::getTablePrefix();
         $prefixLength = \strlen($prefix);
 
         $maxHandleSize = 36 - $prefixLength;
@@ -323,7 +366,7 @@ class Submission extends Element
         $handle = preg_replace('/[^a-z0-9]+/i', '_', $handle);          // non-alphanumeric
         $handle = strtolower($handle);
         $handle = trim($handle, '_');
-        $handle = CraftStringHelper::truncate($handle, $maxHandleSize, '');
+        $handle = StringHelper::truncate($handle, $maxHandleSize, '');
         $handle = trim($handle, '-_');
 
         return "{{%freeform_submissions_{$handle}_{$id}}}";
@@ -335,8 +378,8 @@ class Submission extends Element
             $handle = HashHelper::sha1($id, 10);
         }
 
-        $handle = CraftStringHelper::toKebabCase($handle, '_');
-        $handle = CraftStringHelper::truncate($handle, 50, '');
+        $handle = StringHelper::toKebabCase($handle, '_');
+        $handle = StringHelper::truncate($handle, 50, '');
         $handle = trim($handle, '-_');
 
         return $handle.'_'.$id;
@@ -353,16 +396,15 @@ class Submission extends Element
     public function getSpamReasons(): array
     {
         if (null === $this->spamReasons) {
-            $data = (new Query())
+            $data = DB::table(SpamReasonRecord::TABLE_STD)
                 ->select(['reasonType', 'reasonMessage', 'reasonValue'])
-                ->from(SpamReasonRecord::TABLE)
-                ->where(['submissionId' => $this->id])
-                ->all()
+                ->where('submissionId', $this->id)
+                ->get()
             ;
 
             $reasons = [];
             foreach ($data as $item) {
-                $reasons[] = new SpamReason($item['reasonType'], $item['reasonMessage'], $item['reasonValue']);
+                $reasons[] = new SpamReason($item->reasonType, $item->reasonMessage, $item->reasonValue);
             }
 
             $this->spamReasons = $reasons;
@@ -388,7 +430,7 @@ class Submission extends Element
 
     public function getUser(): ?User
     {
-        return $this->userId ? \Craft::$app->users->getUserById($this->userId) : null;
+        return $this->userId ? Users::getUserById($this->userId) : null;
     }
 
     public function getStatus(): string
@@ -429,7 +471,7 @@ class Submission extends Element
         $assets = [];
         foreach ($value as $assetId) {
             if ((int) $assetId > 0) {
-                $assets[] = \Craft::$app->assets->getAssetById((int) $assetId);
+                $assets[] = Assets::getAssetById((int) $assetId);
             }
         }
 
@@ -480,7 +522,7 @@ class Submission extends Element
         }
 
         $formService = Freeform::getInstance()->forms;
-        $site = $this->siteId ? \Craft::$app->getSites()->getSiteById($this->siteId) : null;
+        $site = $this->siteId ? Sites::getSiteById($this->siteId) : null;
 
         $form = $formService->getFormById((int) $this->formId, $site?->handle);
         if ($form) {
@@ -526,34 +568,7 @@ class Submission extends Element
 
     public function getCpEditUrl(): ?string
     {
-        return $this->getIsEditable() ? UrlHelper::cpUrl('freeform/submissions/'.$this->id) : false;
-    }
-
-    public function getEditorHtml(): string
-    {
-        $html = \Craft::$app->getView()
-            ->renderTemplateMacro(
-                '_includes/forms',
-                'textField',
-                [
-                    [
-                        'label' => Freeform::t('Title'),
-                        'siteId' => $this->siteId,
-                        'id' => 'title',
-                        'name' => 'title',
-                        'value' => $this->title,
-                        'errors' => $this->getErrors('title'),
-                        'first' => true,
-                        'autofocus' => true,
-                        'required' => true,
-                    ],
-                ]
-            )
-        ;
-
-        $html .= parent::getEditorHtml();
-
-        return $html;
+        return $this->getIsEditable() ? Url::cpUrl('freeform/submissions/'.$this->id) : false;
     }
 
     public function afterSave(bool $isNew): void
@@ -580,8 +595,9 @@ class Submission extends Element
                     continue;
                 }
 
-                $event = new TransformValueEvent($field, $field->getValue());
-                Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FOR_STORAGE, $event);
+                $event = app(FreeformDispatcher::class)->dispatch(
+                    new TransformForStorageEvent($field, $field->getValue())
+                );
 
                 $value = $event->getValue();
 
@@ -590,17 +606,18 @@ class Submission extends Element
                 }
 
                 if (\PHP_VERSION_ID >= 50400 && null !== $value) {
-                    $value = CraftStringHelper::emojiToShortcodes($value);
+                    $value = Str::emojiToShortcodes($value);
                 }
 
-                $event = new ProcessFieldValueEvent($field, $value);
-                Event::trigger(self::class, self::EVENT_PROCESS_FIELD_VALUE, $event);
+                $event = app(FreeformDispatcher::class)->dispatch(
+                    new ProcessFieldValueEvent($field, $value)
+                );
 
                 $contentData[self::getFieldColumnName($field)] = $event->getValue();
             }
         }
 
-        $contentTable = self::getContentTableName($this->getForm());
+        $contentTable = self::getContentTableNameStd($this->getForm());
         if (null === $insertData['incrementalId']) {
             $this->lockIncrementalId();
             $insertData['incrementalId'] = $this->getNewIncrementalId();
@@ -610,31 +627,18 @@ class Submission extends Element
             $contentData['id'] = $this->id;
             $insertData['id'] = $this->id;
             $insertData['sourceUrl'] = $this->sourceUrl;
-            $insertData['dateCreated'] = Db::prepareDateForDb($this->dateCreated);
-            $insertData['dateUpdated'] = Db::prepareDateForDb($this->dateUpdated);
+            $insertData['dateCreated'] = Query::prepareDateForDb($this->dateCreated);
+            $insertData['dateUpdated'] = Query::prepareDateForDb($this->dateUpdated);
 
-            \Craft::$app->db->createCommand()
-                ->insert(self::TABLE, $insertData)
-                ->execute()
-            ;
-
-            \Craft::$app->db->createCommand()
-                ->insert($contentTable, $contentData)
-                ->execute()
-            ;
+            DB::table(self::TABLE_STD)->insert($insertData);
+            DB::table($contentTable)->insert($contentData);
         } else {
             if (!empty($insertData)) {
-                \Craft::$app->db->createCommand()
-                    ->update(self::TABLE, $insertData, ['id' => $this->id])
-                    ->execute()
-                ;
+                DB::table(self::TABLE_STD)->where('id', $this->id)->update($insertData);
             }
 
             if (!empty($contentData)) {
-                \Craft::$app->db->createCommand()
-                    ->update($contentTable, $contentData, ['id' => $this->id])
-                    ->execute()
-                ;
+                DB::table($contentTable)->where('id', $this->id)->update($contentData);
             }
 
             $notesService = $this->getNotesService();
@@ -702,13 +706,12 @@ class Submission extends Element
     {
         $actions = static::defineActions($source);
 
-        // Give plugins a chance to modify them
-        $event = new RegisterElementActionsEvent([
-            'source' => $source,
-            'actions' => $actions,
-        ]);
-
-        Event::trigger(static::class, self::EVENT_REGISTER_ACTIONS, $event);
+        // Give plugins a chance to modify them (legacy `EVENT_REGISTER_ACTIONS` listeners are bridged by the adapter)
+        event($event = new ElementActionsResolving(
+            elementType: static::class,
+            source: $source,
+            actions: $actions,
+        ));
 
         return $event->actions;
     }
@@ -772,10 +775,10 @@ class Submission extends Element
 
         if (null === $attributes) {
             $titles = [
-                'userId' => ['label' => \Craft::t('app', 'Author')],
-                'status' => ['label' => \Craft::t('app', 'Status')],
+                'userId' => ['label' => t('Author')],
+                'status' => ['label' => t('Status')],
                 'form' => ['label' => Freeform::t('Form')],
-                'dateCreated' => ['label' => \Craft::t('app', 'Date Created')],
+                'dateCreated' => ['label' => t('Date Created')],
                 'id' => ['label' => Freeform::t('ID')],
                 'incrementalId' => ['label' => Freeform::t('Freeform ID')],
                 'sourceUrl' => ['label' => Freeform::t('Source URL')],
@@ -784,7 +787,7 @@ class Submission extends Element
             ];
 
             // Hide Author from Craft Personal/Client
-            if (\Craft::$app->getEdition() < \Craft::Pro) {
+            if (Edition::get()->value < Edition::Pro->value) {
                 unset($titles['userId']);
             }
 
@@ -832,30 +835,27 @@ class Submission extends Element
             $message = Freeform::t('Are you sure you want to delete all submissions for this form?');
         }
 
+        // Actions are returned as configs; the native element index creates them with the element type.
         $actions = [
-            \Craft::$app->elements->createAction(
-                [
-                    'type' => DeleteSubmissionAction::class,
-                    'confirmationMessage' => Freeform::t('Are you sure you want to delete the selected submissions?'),
-                    'successMessage' => Freeform::t('Submissions deleted.'),
-                ]
-            ),
-            \Craft::$app->elements->createAction(
-                [
-                    'type' => DeleteAllSubmissionsAction::class,
-                    'confirmationMessage' => $message,
-                    'successMessage' => Freeform::t('Submissions deleted.'),
-                ]
-            ),
-            \Craft::$app->elements->createAction(['type' => SetSubmissionStatusAction::class]),
+            [
+                'type' => DeleteSubmissionAction::class,
+                'confirmationMessage' => Freeform::t('Are you sure you want to delete the selected submissions?'),
+                'successMessage' => Freeform::t('Submissions deleted.'),
+            ],
+            [
+                'type' => DeleteAllSubmissionsAction::class,
+                'confirmationMessage' => $message,
+                'successMessage' => Freeform::t('Submissions deleted.'),
+            ],
+            ['type' => SetSubmissionStatusAction::class],
         ];
 
         if (PermissionHelper::checkPermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT)) {
-            $actions[] = \Craft::$app->elements->createAction(['type' => ExportCSVAction::class]);
+            $actions[] = ['type' => ExportCSVAction::class];
         }
 
         if (Freeform::getInstance()->isPro()) {
-            $actions[] = \Craft::$app->elements->createAction(['type' => ResendNotificationsAction::class]);
+            $actions[] = ['type' => ResendNotificationsAction::class];
             $actions[] = new ClientAction(
                 key: 'freeform:send-notifications',
                 label: Freeform::t('Send Notifications...'),
@@ -863,12 +863,8 @@ class Submission extends Element
             );
         }
 
-        $actions[] = \Craft::$app->elements->createAction([
-            'type' => Restore::class,
-            'successMessage' => \Craft::t('app', 'Submissions restored.'),
-            'partialSuccessMessage' => \Craft::t('app', 'Some submissions restored.'),
-            'failMessage' => \Craft::t('app', 'Submissions not restored.'),
-        ]);
+        // Native Restore defaults its messages from the pluralized display names ("Submissions restored." …).
+        $actions[] = ['type' => Restore::class];
 
         return $actions;
     }
@@ -876,13 +872,13 @@ class Submission extends Element
     protected function searchKeywords(string $attribute): string
     {
         // If this was likely truncated, find all the keywords that would end up here
-        if (25 === CraftStringHelper::length($attribute)) {
+        if (25 === StringHelper::length($attribute)) {
             // In case multiple fields truncate to same prefix, concatenate all of that
             $return = [];
 
             foreach ($this->getFieldCollection() as $field) {
                 $handle = $field->getHandle();
-                if (CraftStringHelper::length($handle) >= 25 && CraftStringHelper::startsWith($handle, $attribute)) {
+                if (StringHelper::length($handle) >= 25 && StringHelper::startsWith($handle, $attribute)) {
                     $return[] = $field->getValueAsString();
                 }
             }
@@ -897,61 +893,6 @@ class Submission extends Element
         return parent::searchKeywords($attribute);
     }
 
-    // Craft 4
-    protected function tableAttributeHtml(string $attribute): string
-    {
-        if ('status' === $attribute) {
-            return $this->statusAttributeHtml(Html::encode($this->getStatusModel()->name));
-        }
-
-        if ('userId' === $attribute) {
-            $user = $this->getAuthor();
-
-            return $user ? \Craft::$app->view->renderTemplate('_elements/element', ['element' => $user]) : '';
-        }
-
-        if ('spamReasons' === $attribute) {
-            $spamReasons = $this->getSpamReasons();
-            if (empty($spamReasons)) {
-                return '';
-            }
-
-            $reasons = [];
-            foreach ($spamReasons as $reason) {
-                $reasons[] = $reason->getType();
-            }
-
-            $translatedReasons = [];
-            $reasons = array_unique($reasons);
-            $reasons = array_filter($reasons);
-            foreach ($reasons as $reason) {
-                $translatedReasons[] = Freeform::t($reason);
-            }
-
-            return StringHelper::implodeRecursively(', ', $translatedReasons);
-        }
-
-        $value = $this->{$attribute};
-
-        if (\is_array($value)) {
-            return Html::decode(StringHelper::implodeRecursively(', ', $value));
-        }
-
-        if ($value instanceof FieldInterface) {
-            $event = new RenderTableValueEvent($value, $this);
-            Event::trigger($this, self::EVENT_RENDER_TABLE_VALUE, $event);
-
-            if (null !== $event->getOutput()) {
-                return $event->getOutput();
-            }
-
-            return Html::encode($value);
-        }
-
-        return parent::tableAttributeHtml($attribute);
-    }
-
-    // Craft 5
     protected function attributeHtml(string $attribute): string
     {
         if ('status' === $attribute) {
@@ -961,7 +902,7 @@ class Submission extends Element
         if ('userId' === $attribute) {
             $user = $this->getAuthor();
 
-            return $user ? CraftCp::elementHtml($user) : '';
+            return $user ? Cp::elementHtml($user) : '';
         }
 
         if ('spamReasons' === $attribute) {
@@ -992,8 +933,9 @@ class Submission extends Element
         }
 
         if ($value instanceof FieldInterface) {
-            $event = new RenderTableValueEvent($value, $this);
-            Event::trigger($this, self::EVENT_RENDER_TABLE_VALUE, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new RenderTableValueEvent($value, $this)
+            );
 
             if (null !== $event->getOutput()) {
                 return $event->getOutput();
@@ -1068,16 +1010,12 @@ class Submission extends Element
 
     private function lockIncrementalId(): void
     {
-        $db = \Craft::$app->getDb();
-        $mutex = \Craft::$app->getMutex();
-        $lock = 'freeform-submission-incremental-id';
-
         // Multiple elements can be saved within the same outer transaction.
-        if ($mutex->isAcquired($lock)) {
+        if (null !== self::$incrementalIdLock) {
             return;
         }
 
-        $connection = $db->getLaravelConnection();
+        $connection = DB::connection();
         $transaction = app('db.transactions')->getPendingTransactions()->first(
             static fn ($transaction) => $transaction->connection === $connection->getName() && 1 === $transaction->level
         );
@@ -1085,28 +1023,39 @@ class Submission extends Element
             throw new FreeformException('Submission incremental ID allocation requires an active transaction.');
         }
 
-        if (!$mutex->acquire($lock, 30)) {
+        // The TTL only guards against a crashed process; the lock is released with the transaction.
+        $lock = Cache::lock(self::INCREMENTAL_ID_LOCK, self::INCREMENTAL_ID_LOCK_TTL);
+
+        try {
+            $lock->block(self::INCREMENTAL_ID_LOCK_TIMEOUT);
+        } catch (LockTimeoutException) {
             throw new FreeformException('Could not acquire the submission incremental ID lock.');
         }
+
+        self::$incrementalIdLock = $lock;
 
         // afterSave() runs before Craft commits its element-save transaction.
         // Releasing here would let another request allocate an uncommitted ID.
         // Register on Laravel's root transaction: Craft 6 saves elements through
         // native transactions, which do not emit the Yii adapter's DB events.
-        $release = static fn () => $mutex->release($lock);
+        $release = static function () use ($lock): void {
+            self::$incrementalIdLock = null;
+            $lock->release();
+        };
         $transaction->addCallback($release);
         $transaction->addCallbackForRollback($release);
     }
 
     private function getNewIncrementalId(): int
     {
-        $db = \Craft::$app->getDb();
-
-        // A locking read sees the latest committed ID even when MySQL's outer
-        // transaction established a repeatable-read snapshot before the lock.
-        $maxIncrementalId = $db->useMaster(static fn () => $db->createCommand(
-            'SELECT [[incrementalId]] FROM '.self::TABLE.' ORDER BY [[incrementalId]] DESC LIMIT 1 FOR UPDATE'
-        )->queryScalar());
+        // A locking read always hits the primary connection and sees the latest committed ID
+        // even when MySQL's outer transaction established a repeatable-read snapshot before the lock.
+        $maxIncrementalId = DB::table(self::TABLE_STD)
+            ->lockForUpdate()
+            ->orderByDesc('incrementalId')
+            ->limit(1)
+            ->value('incrementalId')
+        ;
 
         return (int) $maxIncrementalId + 1;
     }

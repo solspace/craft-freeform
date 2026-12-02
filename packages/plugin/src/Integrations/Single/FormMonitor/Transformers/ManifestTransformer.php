@@ -2,14 +2,13 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\Transformers;
 
-use craft\db\Query;
+use CraftCms\Cms\Support\Facades\Sites;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificationNormalizer;
-use Solspace\Freeform\Records\FormGroupsEntriesRecord;
-use Solspace\Freeform\Records\FormGroupsRecord;
 use Symfony\Component\Serializer\Serializer;
 
 class ManifestTransformer
@@ -109,10 +108,11 @@ class ManifestTransformer
         }
 
         // Get the site ID from the form, fallback to current site
-        $siteId = $form->siteId ?? \Craft::$app->sites->currentSite->id;
+        $siteId = $form->siteId ?? Sites::getCurrentSite()->id;
 
         // Query to find all groups that contain this form
-        $groups = (new Query())
+        $groups = DB::table('freeform_forms_groups_entries as entries')
+            ->join('freeform_forms_groups as groups', 'groups.id', '=', 'entries.groupId')
             ->select([
                 'groups.id',
                 'groups.uid',
@@ -120,13 +120,11 @@ class ManifestTransformer
                 'groups.siteId',
                 'groups.order',
             ])
-            ->from(['entries' => FormGroupsEntriesRecord::TABLE])
-            ->innerJoin(['groups' => FormGroupsRecord::TABLE], 'groups.id = entries.groupId')
-            ->where([
-                'entries.formId' => $formId,
-                'groups.siteId' => $siteId,
-            ])
-            ->orderBy(['groups.order' => \SORT_ASC])
+            ->where('entries.formId', $formId)
+            ->where('groups.siteId', $siteId)
+            ->orderBy('groups.order')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
 

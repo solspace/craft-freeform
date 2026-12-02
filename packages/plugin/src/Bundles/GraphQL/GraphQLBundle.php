@@ -2,11 +2,12 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL;
 
-use craft\events\RegisterGqlMutationsEvent;
-use craft\events\RegisterGqlQueriesEvent;
-use craft\events\RegisterGqlSchemaComponentsEvent;
-use craft\events\RegisterGqlTypesEvent;
-use craft\services\Gql;
+use CraftCms\Cms\Gql\Events\GqlSchemaComponentsResolving;
+use CraftCms\Cms\Gql\GqlMutations;
+use CraftCms\Cms\Gql\GqlQueries;
+use CraftCms\Cms\Gql\GqlTypes;
+use CraftCms\Cms\Support\Facades\Gql as GqlFacade;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\AttributeInterface;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\AttributesInterface;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\ButtonsAttributesInterface;
@@ -37,20 +38,24 @@ use Solspace\Freeform\Bundles\GraphQL\Mutations\HeadlessSubmitMutation;
 use Solspace\Freeform\Bundles\GraphQL\Mutations\SubmissionMutation;
 use Solspace\Freeform\Bundles\GraphQL\Queries\FreeformQuery;
 use Solspace\Freeform\Bundles\GraphQL\Queries\HeadlessManifestQuery;
-use Solspace\Freeform\controllers\api\FormsController;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
+/**
+ * GraphQL registration: {@see GqlTypes} / {@see GqlQueries} / {@see GqlMutations}
+ * + {@see GqlSchemaComponentsResolving}.
+ */
 class GraphQLBundle extends FeatureBundle
 {
     public function __construct()
     {
         // Skip DB work on CP GraphQL explorer
-        $request = \Craft::$app->getRequest();
-        if ($request->getIsCpRequest()) {
-            $path = '/'.ltrim($request->getPathInfo(), '/');
+        if (request()->isCpRequest()) {
+            $path = '/'.ltrim((string) request()->path(), '/');
             if (preg_match('#(^|/)graphiql(/|$)#', $path)) {
                 return;
             }
@@ -65,67 +70,47 @@ class GraphQLBundle extends FeatureBundle
             return;
         }
 
-        Event::on(
-            Gql::class,
-            Gql::EVENT_REGISTER_GQL_TYPES,
-            static function (RegisterGqlTypesEvent $event) {
-                $event->types[] = FreeformInterface::class;
-                $event->types[] = FormInterface::class;
-                $event->types[] = FieldInterface::class;
-                $event->types[] = PageInterface::class;
-                $event->types[] = RowInterface::class;
-                $event->types[] = OptionInterface::class;
-                $event->types[] = OpinionScaleInterface::class;
-                $event->types[] = HoneypotInterface::class;
-                $event->types[] = CsrfTokenInterface::class;
-                $event->types[] = CaptchaInterface::class;
-                $event->types[] = AttributeInterface::class;
-                $event->types[] = AttributesInterface::class;
-                $event->types[] = SubmissionInterface::class;
-                $event->types[] = ButtonsInterface::class;
-                $event->types[] = ButtonsAttributesInterface::class;
-                $event->types[] = NotificationTemplateInterface::class;
-                $event->types[] = RuleConditionInterface::class;
-                $event->types[] = PageRuleInterface::class;
-                $event->types[] = FieldRuleInterface::class;
-                $event->types[] = RulesInterface::class;
-                $event->types[] = FormPropertiesInterface::class;
-                $event->types[] = DynamicNotificationInterface::class;
-                $event->types[] = PostForwardingInterface::class;
-                $event->types[] = GoogleTagManagerInterface::class;
-                $event->types[] = JavascriptTestInterface::class;
-                $event->types[] = UrlParameterTrackingInterface::class;
-            }
+        app(GqlTypes::class)->register(
+            FreeformInterface::class,
+            FormInterface::class,
+            FieldInterface::class,
+            PageInterface::class,
+            RowInterface::class,
+            OptionInterface::class,
+            OpinionScaleInterface::class,
+            HoneypotInterface::class,
+            CsrfTokenInterface::class,
+            CaptchaInterface::class,
+            AttributeInterface::class,
+            AttributesInterface::class,
+            SubmissionInterface::class,
+            ButtonsInterface::class,
+            ButtonsAttributesInterface::class,
+            NotificationTemplateInterface::class,
+            RuleConditionInterface::class,
+            PageRuleInterface::class,
+            FieldRuleInterface::class,
+            RulesInterface::class,
+            FormPropertiesInterface::class,
+            DynamicNotificationInterface::class,
+            PostForwardingInterface::class,
+            GoogleTagManagerInterface::class,
+            JavascriptTestInterface::class,
+            UrlParameterTrackingInterface::class,
         );
 
-        Event::on(
-            Gql::class,
-            Gql::EVENT_REGISTER_GQL_QUERIES,
-            static function (RegisterGqlQueriesEvent $event) {
-                $event->queries = array_merge(
-                    $event->queries,
-                    FreeformQuery::getQueries(),
-                    HeadlessManifestQuery::getQueries()
-                );
-            }
+        app(GqlQueries::class)->register(
+            FreeformQuery::class,
+            HeadlessManifestQuery::class,
         );
 
-        Event::on(
-            Gql::class,
-            Gql::EVENT_REGISTER_GQL_MUTATIONS,
-            static function (RegisterGqlMutationsEvent $event) {
-                $event->mutations = array_merge(
-                    $event->mutations,
-                    SubmissionMutation::getMutations(),
-                    HeadlessSubmitMutation::getMutations()
-                );
-            }
+        app(GqlMutations::class)->register(
+            SubmissionMutation::class,
+            HeadlessSubmitMutation::class,
         );
 
-        Event::on(
-            Gql::class,
-            Gql::EVENT_REGISTER_GQL_SCHEMA_COMPONENTS,
-            static function (RegisterGqlSchemaComponentsEvent $event) use ($freeform) {
+        SoftEvent::listen(
+            static function (GqlSchemaComponentsResolving $event) use ($freeform) {
                 $group = $freeform->name;
                 $forms = $freeform->forms->getAllForms();
 
@@ -169,9 +154,8 @@ class GraphQLBundle extends FeatureBundle
             }
         );
 
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_CREATE_FORM,
+        app(FreeformDispatcher::class)->listen(
+            CreatePersistFormEvent::class,
             function (PersistFormEvent $event) {
                 if (!$event->hasErrors()) {
                     $this->flushCaches();
@@ -179,9 +163,8 @@ class GraphQLBundle extends FeatureBundle
             }
         );
 
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
+        app(FreeformDispatcher::class)->listen(
+            UpsertPersistFormEvent::class,
             function (PersistFormEvent $event) {
                 if (!$event->hasErrors()) {
                     $this->flushCaches();
@@ -192,6 +175,6 @@ class GraphQLBundle extends FeatureBundle
 
     private function flushCaches(): void
     {
-        \Craft::$app->gql->flushCaches();
+        GqlFacade::flushCaches();
     }
 }

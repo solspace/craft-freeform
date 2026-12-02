@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m261022_055826_FixLegacyStatusColorColumn extends Migration
+class m261022_055826_FixLegacyStatusColorColumn extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

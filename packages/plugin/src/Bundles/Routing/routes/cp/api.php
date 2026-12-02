@@ -1,5 +1,16 @@
 <?php
 
+use Solspace\Freeform\Http\Controllers\Api\NativeApiRoutes;
+
+/*
+ * Yii fallback JSON API rules for the builder/CP client.
+ * Native twins live under `freeform/api/native/…` (`packages/plugin/routes/cp.php`).
+ * With FREEFORM_NATIVE_API=1 the client rewrites to those URLs — skip Yii registration.
+ */
+if (NativeApiRoutes::isEnabled()) {
+    return [];
+}
+
 return [
     // FIELDS
     'freeform/api/fields/forms' => 'freeform/api/fields/forms',

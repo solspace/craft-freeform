@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Services\Headless;
 
-use craft\web\Request;
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Services\Headless\MultipartRequestParser;
@@ -25,11 +25,10 @@ class MultipartRequestParserTest extends TestCase
 
     public function testParseMetadataReturnsDecodedJson(): void
     {
-        $request = $this->createMock(Request::class);
-        $request->method('post')->with('_freeform')->willReturn(json_encode([
+        $request = Request::create('/', 'POST', ['_freeform' => json_encode([
             'values' => ['email' => 'a@b.com'],
             'intent' => 'submit',
-        ]));
+        ])]);
 
         $result = $this->parser->parseMetadata($request);
 
@@ -39,32 +38,28 @@ class MultipartRequestParserTest extends TestCase
 
     public function testParseMetadataReturnsNullWhenMissing(): void
     {
-        $request = $this->createMock(Request::class);
-        $request->method('post')->with('_freeform')->willReturn(null);
+        $request = Request::create('/', 'POST');
 
         self::assertNull($this->parser->parseMetadata($request));
     }
 
     public function testParseMetadataReturnsNullWhenEmptyString(): void
     {
-        $request = $this->createMock(Request::class);
-        $request->method('post')->with('_freeform')->willReturn('');
+        $request = Request::create('/', 'POST', ['_freeform' => '']);
 
         self::assertNull($this->parser->parseMetadata($request));
     }
 
     public function testParseMetadataReturnsNullWhenInvalidJson(): void
     {
-        $request = $this->createMock(Request::class);
-        $request->method('post')->with('_freeform')->willReturn('{not-json');
+        $request = Request::create('/', 'POST', ['_freeform' => '{not-json']);
 
         self::assertNull($this->parser->parseMetadata($request));
     }
 
     public function testParseMetadataReturnsNullWhenJsonIsNotObject(): void
     {
-        $request = $this->createMock(Request::class);
-        $request->method('post')->with('_freeform')->willReturn('"string"');
+        $request = Request::create('/', 'POST', ['_freeform' => '"string"']);
 
         self::assertNull($this->parser->parseMetadata($request));
     }
@@ -94,7 +89,7 @@ class MultipartRequestParserTest extends TestCase
             ],
         ];
 
-        $request = $this->createMock(Request::class);
+        $request = Request::create('/', 'POST');
         $byHandle = $this->parser->extractFilesByHandle($request);
 
         self::assertArrayHasKey('cover', $byHandle);
@@ -105,7 +100,7 @@ class MultipartRequestParserTest extends TestCase
 
     public function testExtractFilesByHandleReturnsEmptyWithoutNamespace(): void
     {
-        $request = $this->createMock(Request::class);
+        $request = Request::create('/', 'POST');
 
         self::assertSame([], $this->parser->extractFilesByHandle($request));
     }
@@ -120,7 +115,7 @@ class MultipartRequestParserTest extends TestCase
             'size' => ['bookCoverImage' => [100]],
         ];
 
-        $request = $this->createMock(Request::class);
+        $request = Request::create('/', 'POST');
         $byHandle = $this->parser->remapFilesToFieldHandles($request);
 
         self::assertArrayHasKey('bookCoverImage', $byHandle);
@@ -163,7 +158,7 @@ class MultipartRequestParserTest extends TestCase
             ],
         ];
 
-        $request = $this->createMock(Request::class);
+        $request = Request::create('/', 'POST');
         $byHandle = $this->parser->remapFilesToFieldHandles($request);
 
         self::assertArrayHasKey('guests', $byHandle);

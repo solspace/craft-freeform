@@ -13,24 +13,35 @@
 
 namespace Solspace\Freeform\Variables;
 
+use CraftCms\Cms\Support\Facades\Path;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\View\LegacyAssets\LegacyAssetInterface;
 use Solspace\Freeform\Bundles\ABTesting\ABTestingBundle;
 use Solspace\Freeform\Bundles\ABTesting\Providers\ABTestVariantProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\Event;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
-use Solspace\Freeform\Events\Forms\RenderTagEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterClosingTagEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterOpenTagEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeOpenTagEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\NativeCpRoutes;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldInterface;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripePaymentService;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\Editors\EditorFormRenderer;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Links\FormLinkProvider;
+use Solspace\Freeform\Library\Resources\Formatting\FormattingTemplateAssets;
+use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Payments\PaymentModel;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
@@ -38,9 +49,8 @@ use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\LoggerService;
 use Solspace\Freeform\Services\NotificationsService;
 use Solspace\Freeform\Services\SettingsService;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Twig\Markup;
-use yii\db\Exception;
-use yii\web\NotFoundHttpException;
 
 class FreeformVariable
 {
@@ -48,7 +58,7 @@ class FreeformVariable
 
     public function renderContent(mixed $content, array $properties = []): Markup
     {
-        return \Craft::$container->get(EditorFormRenderer::class)->renderContent($content, $properties);
+        return app(EditorFormRenderer::class)->renderContent($content, $properties);
     }
 
     public function formIcon(?string $name): ?Markup
@@ -58,7 +68,7 @@ class FreeformVariable
 
     public function formFromLink(mixed $link, ?array $properties = null): ?Form
     {
-        return \Craft::$container->get(FormLinkProvider::class)->fromLink($link)?->setProperties($properties);
+        return app(FormLinkProvider::class)->fromLink($link)?->setProperties($properties);
     }
 
     public function form(int|string $handleOrId, mixed $properties = null, ?string $uniqueId = null): ?Form
@@ -126,7 +136,7 @@ class FreeformVariable
     public function formGroups(): array
     {
         $service = $this->plugin()->formGroups;
-        $siteId = \Craft::$app->getSites()->getCurrentSite()->id;
+        $siteId = Sites::getCurrentSite()->id;
 
         return array_map(
             static fn ($row) => [
@@ -141,8 +151,8 @@ class FreeformVariable
 
     public function abTest(string $handle, ?array $renderProperties = null): ?Form
     {
-        $provider = \Craft::$container->get(ABTestVariantProvider::class);
-        $testingBundle = \Craft::$container->get(ABTestingBundle::class);
+        $provider = app(ABTestVariantProvider::class);
+        $testingBundle = app(ABTestingBundle::class);
 
         $variant = $provider->getVariant($handle);
         if (!$variant) {
@@ -161,9 +171,8 @@ class FreeformVariable
         $form = $variant->getForm();
         $form->setProperties($renderProperties);
 
-        Event::once(
-            Form::class,
-            Form::EVENT_RENDER_AFTER_OPEN_TAG,
+        app(FreeformDispatcher::class)->once(
+            RenderAfterOpenTagEvent::class,
             [$testingBundle, 'registerTest'],
         );
 
@@ -193,15 +202,12 @@ class FreeformVariable
         }
 
         if ($attributes) {
-            \Craft::configure($query, $attributes);
+            GuzzleHelper::configure($query, $attributes);
         }
 
         return $query;
     }
 
-    /**
-     * @throws Exception
-     */
     public function deleteSubmissionByToken(string $token): bool
     {
         if (empty($token) || Submission::OPT_IN_DATA_TOKEN_LENGTH !== \strlen($token)) {
@@ -215,7 +221,7 @@ class FreeformVariable
 
     public function integration(Form $form, string $handle): ?IntegrationInterface
     {
-        $provider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $provider = app(FormIntegrationsProvider::class);
 
         return $provider->getFirstForForm(
             $form,
@@ -238,6 +244,35 @@ class FreeformVariable
         return Freeform::getInstance()->name;
     }
 
+    /**
+     * When true, native CP LegacyAssets cover Freeform CP CSS/JS — Twig must not call
+     * `view.registerAssetBundle` for those twins (keeps Yii AssetBundle off the path).
+     */
+    public function softCpAssets(): bool
+    {
+        return NativeCpRoutes::isEnabled();
+    }
+
+    /**
+     * Register a Solspace sample formatting template's CSS/JS (site + CP form preview).
+     *
+     * @param string $directory Template directory under `_templates/formatting` (e.g. `freeform-light`)
+     */
+    public function registerFormattingAsset(string $directory): void
+    {
+        FormattingTemplateAssets::register($directory);
+    }
+
+    /**
+     * Register Freeform CP LegacyAssets from Twig (replaces `view.registerAssetBundle`).
+     *
+     * @param class-string<LegacyAssetInterface>.$assets
+     */
+    public function registerSoftAssets(string ...$assets): void
+    {
+        SoftAssetRegistrar::register(...$assets);
+    }
+
     public function getSettingsNavigation(): array
     {
         return $this->getSettingsService()->getSettingsNavigation();
@@ -245,8 +280,7 @@ class FreeformVariable
 
     public function loadScripts(array $scripts = []): Markup
     {
-        $event = new CollectScriptsEvent($scripts);
-        Event::trigger(Form::class, Form::EVENT_COLLECT_SCRIPTS, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(new CollectScriptsEvent($scripts));
 
         return new Markup($event->getHtml(), 'utf-8');
     }
@@ -261,15 +295,23 @@ class FreeformVariable
             throw new NotFoundHttpException('Form not found');
         }
 
-        $event = new RenderTagEvent($form, collectScripts: true);
+        $dispatcher = app(FreeformDispatcher::class);
+        $scripts = [];
+        $styles = [];
 
-        Event::trigger(Form::class, Form::EVENT_RENDER_BEFORE_OPEN_TAG, $event);
-        Event::trigger(Form::class, Form::EVENT_RENDER_AFTER_OPEN_TAG, $event);
-        Event::trigger(Form::class, Form::EVENT_RENDER_BEFORE_CLOSING_TAG, $event);
-        Event::trigger(Form::class, Form::EVENT_RENDER_AFTER_CLOSING_TAG, $event);
+        foreach ([
+            RenderBeforeOpenTagEvent::class,
+            RenderAfterOpenTagEvent::class,
+            RenderBeforeClosingTagEvent::class,
+            RenderAfterClosingTagEvent::class,
+        ] as $phase) {
+            $event = $dispatcher->dispatch(new $phase($form, collectScripts: true));
+            $scripts = array_merge($scripts, $event->getScripts());
+            $styles = array_merge($styles, $event->getStyles());
+        }
 
-        $scripts = $event->getScripts();
-        $styles = $event->getStyles();
+        $scripts = array_unique($scripts);
+        $styles = array_unique($styles);
 
         $output = '';
 
@@ -340,7 +382,7 @@ class FreeformVariable
     {
         $this->siteTemplatesDirectories = [];
 
-        $siteTemplatesPath = \Craft::$app->getPath()->getSiteTemplatesPath();
+        $siteTemplatesPath = Path::siteTemplates();
 
         $this->getSiteTemplatesDirectories($siteTemplatesPath, $siteTemplatesPath);
 
@@ -383,7 +425,7 @@ class FreeformVariable
             ->all()
         ;
 
-        $paymentService = \Craft::$container->get(StripePaymentService::class);
+        $paymentService = app(StripePaymentService::class);
         $payments = array_map(
             static fn (PaymentRecord $record) => $paymentService->recordToModel($record),
             $records
@@ -421,7 +463,7 @@ class FreeformVariable
     private function getFreeformPluginJs(?string $scriptAttributes = null): string
     {
         $jsPath = $this->getSettingsService()->getPluginJsPath();
-        $js = \Craft::$app->assetManager->getPublishedUrl('@freeform-resources', true, $jsPath);
+        $js = ResourceUrlHelper::publishedUrl('@freeform-resources', true, $jsPath);
 
         return '<script type="text/javascript" src="'.$js.'" '.$scriptAttributes.'></script>'.\PHP_EOL;
     }
@@ -429,7 +471,7 @@ class FreeformVariable
     private function getFreeformPluginCss(?string $styleAttributes = null): string
     {
         $cssPath = $this->getSettingsService()->getPluginCssPath();
-        $css = \Craft::$app->assetManager->getPublishedUrl('@freeform-resources', true, $cssPath);
+        $css = ResourceUrlHelper::publishedUrl('@freeform-resources', true, $cssPath);
 
         return '<link rel="stylesheet" href="'.$css.'" '.$styleAttributes.' />';
     }

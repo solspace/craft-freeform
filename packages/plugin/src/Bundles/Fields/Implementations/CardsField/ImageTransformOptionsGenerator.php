@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Implementations\CardsField;
 
+use CraftCms\Cms\Support\Facades\ImageTransforms;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionsGeneratorInterface;
 use Solspace\Freeform\Attributes\Property\Property;
@@ -12,7 +13,7 @@ class ImageTransformOptionsGenerator implements OptionsGeneratorInterface
     {
         $collection = new OptionCollection();
 
-        $transforms = \Craft::$app->imageTransforms->getAllTransforms();
+        $transforms = ImageTransforms::getAllTransforms();
         foreach ($transforms as $transform) {
             $collection->add($transform->handle, $transform->name);
         }

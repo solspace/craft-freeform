@@ -14,7 +14,7 @@
 namespace Solspace\Freeform\Integrations\CRM\Salesforce\Versions;
 
 use Carbon\Carbon;
-use craft\elements\Asset;
+use CraftCms\Cms\Asset\Elements\Asset;
 use GuzzleHttp\Client;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Delimiter;

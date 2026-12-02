@@ -8,19 +8,21 @@ use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\NoEmailPresenceInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Collections\FieldCollection;
-use Solspace\Freeform\Services\MailerService;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Twig\Markup;
-use yii\base\Event;
 
 class NotificationLoopVariables extends FeatureBundle
 {
     public function __construct(
         private RuleValidator $validator,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(MailerService::class, MailerService::EVENT_BEFORE_RENDER, [$this, 'attachAll']);
-        Event::on(MailerService::class, MailerService::EVENT_BEFORE_RENDER, [$this, 'attachWithHtml']);
-        Event::on(MailerService::class, MailerService::EVENT_BEFORE_RENDER, [$this, 'attachNonEmpty']);
-        Event::on(MailerService::class, MailerService::EVENT_BEFORE_RENDER, [$this, 'attachWithRules']);
+        $dispatcher ??= app(FreeformDispatcher::class);
+
+        $dispatcher->listen(RenderEmailEvent::class, [$this, 'attachAll']);
+        $dispatcher->listen(RenderEmailEvent::class, [$this, 'attachWithHtml']);
+        $dispatcher->listen(RenderEmailEvent::class, [$this, 'attachNonEmpty']);
+        $dispatcher->listen(RenderEmailEvent::class, [$this, 'attachWithRules']);
     }
 
     public function attachAll(RenderEmailEvent $event): void

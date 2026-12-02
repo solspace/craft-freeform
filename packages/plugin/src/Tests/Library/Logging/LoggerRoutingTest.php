@@ -182,7 +182,7 @@ class LoggerRoutingTest extends TestCase
         $this->notifications->expects(self::once())->method('handle')->willReturnCallback(static function (FreeformLogRecord $record) {
             self::assertStringNotContainsString('jane@example.com', $record->message);
             self::assertSame('[redacted]', $record->context['password']);
-            self::assertArrayNotHasKey('response_body', $record->context);
+            self::assertSame('[content omitted]', $record->context['response_body']);
             self::assertNotEmpty($record->extra['requestId']);
         });
         $this->service->getLogger('sanitized-'.$style, 'email')

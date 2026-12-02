@@ -2,22 +2,21 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Validation;
 
-use craft\helpers\Assets;
+use CraftCms\Cms\Asset\AssetsHelper;
+use CraftCms\Cms\Support\File;
 use Solspace\Freeform\Bundles\Fields\Implementations\FileUpload\FileUploadAssetBundle;
 use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\FileHelper;
 use Solspace\Freeform\Library\Security\RemoteUrlValidator;
 use Solspace\Freeform\Services\FilesService;
 use Solspace\Freeform\Services\SampleFileService;
-use yii\base\Event;
-use yii\base\InvalidArgumentException;
 
 class FileUploadValidation extends FeatureBundle
 {
@@ -26,15 +25,14 @@ class FileUploadValidation extends FeatureBundle
         private FileUploadValidationHelper $validationHelper,
         private ?RemoteUrlValidator $remoteUrlValidator = null,
         private ?SampleFileService $sampleFiles = null,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
         $this->remoteUrlValidator ??= new RemoteUrlValidator();
         $this->sampleFiles ??= new SampleFileService($filesService);
 
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validate']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validate'])
+        ;
     }
 
     public function validate(ValidateEvent $event): void
@@ -133,8 +131,8 @@ class FileUploadValidation extends FeatureBundle
 
                             if (FileHelper::isMimeTypeCheckEnabled() && !empty($matches['type'])) {
                                 try {
-                                    $extension = FileHelper::getExtensionByMimeType($matches['type']);
-                                } catch (InvalidArgumentException) {
+                                    $extension = File::getExtensionByMimeType($matches['type']);
+                                } catch (\InvalidArgumentException) {
                                 }
 
                                 if (!$extension) {
@@ -150,7 +148,7 @@ class FileUploadValidation extends FeatureBundle
                             $fileUpload['filename'] = 'Upload.'.$extension;
                         }
 
-                        $filename = Assets::prepareAssetName($fileUpload['filename']);
+                        $filename = AssetsHelper::prepareAssetName($fileUpload['filename']);
                         $extension = pathinfo($filename, \PATHINFO_EXTENSION);
 
                         // Valid the extension

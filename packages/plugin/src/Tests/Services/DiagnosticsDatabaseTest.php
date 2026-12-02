@@ -2,30 +2,35 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\db\Connection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Database\DatabaseIntegrity;
 use Solspace\Freeform\Library\Database\ForeignKeyRepair;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Services\DiagnosticsService;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\TwigFilter;
-use yii\db\ColumnSchema;
-use yii\db\Command;
-use yii\db\ForeignKeyConstraint;
-use yii\db\IndexConstraint;
-use yii\db\mysql\Schema;
-use yii\db\TableSchema;
 
 #[CoversClass(DiagnosticsService::class)]
 class DiagnosticsDatabaseTest extends TestCase
 {
+    use UsesCraft6Container;
+
     private mixed $previousApp;
 
     protected function setUp(): void
     {
+        if (!\in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
+            $this->markTestSkipped('PDO SQLite is required.');
+        }
+
         $this->previousApp = \Craft::$app;
+        config(['database.connections.testing.prefix' => 'craft_']);
+        DB::purge('testing');
     }
 
     protected function tearDown(): void
@@ -35,12 +40,23 @@ class DiagnosticsDatabaseTest extends TestCase
 
     public function testHealthyMetadataPassesWithoutSubmissionQueries(): void
     {
-        $items = $this->fixture()->getDatabaseChecks();
+        $service = $this->fixture();
+        $queries = [];
+        DB::listen(static function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+
+        $items = $service->getDatabaseChecks();
         $item = $items[0];
         $this->assertSame([], $item->getWarnings());
         $this->assertStringContainsString('All expected keys present', (string) $item->getMarkup());
         $this->assertSame([], $items[1]->getWarnings());
         $this->assertStringContainsString('All expected tables, columns, and indexes present', (string) $items[1]->getMarkup());
+        foreach ($queries as $sql) {
+            if (!str_contains($sql, 'sqlite_master') && !str_contains($sql, 'pragma_')) {
+                $this->assertStringNotContainsString('craft_freeform_submissions', $sql);
+            }
+        }
     }
 
     public function testMissingKeyRendersWarningAndConsoleInstructions(): void
@@ -72,53 +88,81 @@ class DiagnosticsDatabaseTest extends TestCase
 
     private function fixture(bool $missingContentKey = false, array $translations = []): DiagnosticsService
     {
-        $db = $this->getMockBuilder(Connection::class)->onlyMethods(['getSchema', 'createCommand'])->getMock();
-        $db->tablePrefix = 'craft_';
-        $db->dsn = 'mysql:host=localhost;dbname=test';
-        $command = $this->createMock(Command::class);
-        $command->method('queryColumn')->willReturn([1]);
-        $command->expects($this->never())->method('execute');
-        $db->expects($this->once())->method('createCommand')->with('SELECT [[id]] FROM {{%freeform_forms}}')->willReturn($command);
-        $schema = $this->getMockBuilder(Schema::class)->onlyMethods(['getTableSchema', 'getTableForeignKeys', 'getTableIndexes', 'getTableNames', 'refresh'])->getMock();
-        $schema->db = $db;
-        $db->method('getSchema')->willReturn($schema);
-        $schema->method('getTableNames')->willReturn(['craft_freeform_submissions_contact_1']);
+        DB::statement('CREATE TABLE craft_freeform_submissions_contact_1 (id INTEGER PRIMARY KEY)');
 
-        $tables = $keys = $indexes = [];
-        foreach ((new DatabaseIntegrity($db))->getDefinitions() as $definition) {
-            $name = $schema->getRawTableName($definition['table']);
-            $tables[$name] = new TableSchema(['name' => $name, 'fullName' => $name, 'primaryKey' => ['id']]);
-            foreach ($definition['columns'] as $column) {
-                $tables[$name]->columns[$column] = new ColumnSchema(['name' => $column]);
-            }
+        $tables = [];
+        $indexes = [];
+        foreach ((new DatabaseIntegrity())->getDefinitions() as $definition) {
+            $name = SoftSchema::rawName($definition['table']);
+            $tables[$name] ??= [];
+            $tables[$name] = array_values(array_unique(array_merge($tables[$name], $definition['columns'])));
             foreach ($definition['indexes'] as $index) {
-                $indexes[$name][] = new IndexConstraint(['columnNames' => $index['columns'], 'isUnique' => $index['unique'], 'isPrimary' => $index['primary']]);
+                $indexes[$name][] = [
+                    'name' => implode('_', $index['columns']).($index['primary'] ? '_pk' : ''),
+                    'columns' => $index['columns'],
+                    'type' => $index['primary'] ? 'primary' : 'btree',
+                    'unique' => $index['unique'],
+                    'primary' => $index['primary'],
+                ];
             }
         }
-        foreach ((new ForeignKeyRepair($db))->getDefinitions() as $definition) {
+
+        $keys = [];
+        foreach ((new ForeignKeyRepair())->getDefinitions() as $definition) {
             [, $source, $columns, $target, $referenceColumns, $onDelete, $onUpdate] = $definition;
-            $source = $schema->getRawTableName($source);
-            $target = $schema->getRawTableName($target);
+            $source = SoftSchema::rawName($source);
+            $target = SoftSchema::rawName($target);
             foreach ([$source => $columns, $target => $referenceColumns] as $name => $tableColumns) {
-                $tables[$name] ??= new TableSchema(['name' => $name, 'fullName' => $name]);
-                foreach ((array) $tableColumns as $column) {
-                    $tables[$name]->columns[$column] = new ColumnSchema(['name' => $column]);
-                }
+                $tables[$name] ??= [];
+                $tables[$name] = array_values(array_unique(array_merge($tables[$name], (array) $tableColumns)));
             }
             if ($missingContentKey && 'craft_freeform_submissions_contact_1' === $source) {
                 continue;
             }
-            $keys[$source][] = new ForeignKeyConstraint([
-                'columnNames' => (array) $columns,
-                'foreignTableName' => $target,
-                'foreignColumnNames' => (array) $referenceColumns,
-                'onDelete' => $onDelete,
-                'onUpdate' => $onUpdate,
-            ]);
+            $keys[$source][] = [
+                'name' => 'fk_'.\count($keys),
+                'columns' => (array) $columns,
+                'foreign_schema' => null,
+                'foreign_table' => $target,
+                'foreign_columns' => (array) $referenceColumns,
+                'on_delete' => $onDelete,
+                'on_update' => $onUpdate,
+            ];
         }
-        $schema->method('getTableSchema')->willReturnCallback(static fn ($name) => $tables[$schema->getRawTableName($name)] ?? null);
-        $schema->method('getTableForeignKeys')->willReturnCallback(static fn ($name) => $keys[$schema->getRawTableName($name)] ?? []);
-        $schema->method('getTableIndexes')->willReturnCallback(static fn ($name) => $indexes[$schema->getRawTableName($name)] ?? []);
+
+        foreach ($tables as $rawName => $columns) {
+            if ('craft_freeform_submissions_contact_1' === $rawName) {
+                continue;
+            }
+            DB::statement('CREATE TABLE '.$rawName.' ('.implode(', ', array_map(static fn ($c) => SoftSchema::quoteColumn($c).' INTEGER', $columns)).')');
+            if ('craft_freeform_forms' === $rawName) {
+                DB::table('freeform_forms')->insert(['id' => 1]);
+            }
+        }
+
+        $builder = DB::connection()->getSchemaBuilder();
+        Schema::swap(new class($builder, $indexes, $keys) {
+            public function __construct(
+                private object $builder,
+                private array $indexes,
+                private array $keys,
+            ) {}
+
+            public function getIndexes(string $table): array
+            {
+                return $this->indexes[SoftSchema::rawName($table)] ?? [];
+            }
+
+            public function getForeignKeys(string $table): array
+            {
+                return $this->keys[SoftSchema::rawName($table)] ?? [];
+            }
+
+            public function __call(string $name, array $arguments): mixed
+            {
+                return $this->builder->{$name}(...$arguments);
+            }
+        });
 
         $twig = new Environment(new ArrayLoader(), ['autoescape' => 'html']);
         $twig->addFilter(new TwigFilter('t', static function ($message, $category = null, array $params = []) use ($translations) {
@@ -132,17 +176,22 @@ class DiagnosticsDatabaseTest extends TestCase
         $view = new class($twig) {
             public function __construct(private Environment $twig) {}
 
-            public function renderString($template, $variables): string
+            public function renderString(string $template, array $variables = []): string
             {
                 return $this->twig->createTemplate($template)->render($variables);
             }
-        };
-        \Craft::$app = new class($db, $view) {
-            public function __construct(private Connection $db, public object $view) {}
 
-            public function getDb(): Connection
+            public function renderTwigString(string $template, array $variables = []): string
             {
-                return $this->db;
+                return $this->renderString($template, $variables);
+            }
+        };
+        \Craft::$app = new class($view) {
+            public function __construct(public object $view) {}
+
+            public function getView(): object
+            {
+                return $this->view;
             }
         };
 

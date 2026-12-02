@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Services\Form;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\FieldProvider;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
@@ -15,9 +15,6 @@ use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Form\Layout\Row;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
-use Solspace\Freeform\Records\Form\FormLayoutRecord;
-use Solspace\Freeform\Records\Form\FormPageRecord;
-use Solspace\Freeform\Records\Form\FormRowRecord;
 use Solspace\Freeform\Services\BaseService;
 
 class LayoutsService extends BaseService
@@ -94,20 +91,21 @@ class LayoutsService extends BaseService
     public function getPages(Form $form): array
     {
         if (!\array_key_exists($form->getId(), $this->pages)) {
-            $this->pages[$form->getId()] = (new Query())
+            $this->pages[$form->getId()] = DB::table('freeform_forms_pages as p')
+                ->join('freeform_forms_layouts as l', 'l.id', '=', 'p.layoutId')
                 ->select([
-                    'p.[[id]]',
-                    'p.[[uid]]',
-                    'p.[[label]]',
-                    'p.[[order]]',
-                    'p.[[layoutId]]',
-                    'p.[[metadata]]',
-                    'l.[[uid]] as layoutUid',
+                    'p.id',
+                    'p.uid',
+                    'p.label',
+                    'p.order',
+                    'p.layoutId',
+                    'p.metadata',
+                    'l.uid as layoutUid',
                 ])
-                ->from(FormPageRecord::TABLE.' p')
-                ->innerJoin(FormLayoutRecord::TABLE.' l', 'p.[[layoutId]] = l.[[id]]')
-                ->where(['p.[[formId]]' => $form->getId()])
-                ->orderBy(['p.[[order]]' => \SORT_ASC])
+                ->where('p.formId', $form->getId())
+                ->orderBy('p.order')
+                ->get()
+                ->map(static fn ($row) => (array) $row)
                 ->all()
             ;
 
@@ -123,10 +121,11 @@ class LayoutsService extends BaseService
     public function getLayouts(Form $form): array
     {
         if (!\array_key_exists($form->getId(), $this->layouts)) {
-            $this->layouts[$form->getId()] = (new Query())
+            $this->layouts[$form->getId()] = DB::table('freeform_forms_layouts')
                 ->select(['id', 'uid'])
-                ->from(FormLayoutRecord::TABLE)
-                ->where(['formId' => $form->getId()])
+                ->where('formId', $form->getId())
+                ->get()
+                ->map(static fn ($row) => (array) $row)
                 ->all()
             ;
         }
@@ -137,18 +136,19 @@ class LayoutsService extends BaseService
     public function getRows(Form $form): array
     {
         if (!\array_key_exists($form->getId(), $this->rows)) {
-            $this->rows[$form->getId()] = (new Query())
+            $this->rows[$form->getId()] = DB::table('freeform_forms_rows as r')
+                ->join('freeform_forms_layouts as l', 'l.id', '=', 'r.layoutId')
                 ->select([
-                    'r.[[id]]',
-                    'r.[[uid]]',
-                    'r.[[order]]',
-                    'r.[[layoutId]]',
-                    'l.[[uid]] as layoutUid',
+                    'r.id',
+                    'r.uid',
+                    'r.order',
+                    'r.layoutId',
+                    'l.uid as layoutUid',
                 ])
-                ->from(FormRowRecord::TABLE.' r')
-                ->innerJoin(FormLayoutRecord::TABLE.' l', 'r.[[layoutId]] = l.[[id]]')
-                ->where(['r.[[formId]]' => $form->getId()])
-                ->orderBy(['r.[[order]]' => \SORT_ASC])
+                ->where('r.formId', $form->getId())
+                ->orderBy('r.order')
+                ->get()
+                ->map(static fn ($row) => (array) $row)
                 ->all()
             ;
         }

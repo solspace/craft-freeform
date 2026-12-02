@@ -2,8 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types\Generators;
 
-use craft\gql\GqlEntityRegistry;
-use craft\helpers\StringHelper;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Attributes\Property\Input\Attributes;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\AttributesArguments;
@@ -11,6 +10,7 @@ use Solspace\Freeform\Bundles\GraphQL\FieldTypeMetadata;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\AttributeInterface;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\AttributesInterface;
 use Solspace\Freeform\Bundles\GraphQL\Types\AttributesType;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 
 class AttributesGenerator extends AbstractGenerator
 {

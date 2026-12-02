@@ -2,10 +2,9 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
 use Solspace\Freeform\Freeform;
 
-class ProcessIntegrationsJob extends BaseJob implements IntegrationJobInterface
+class ProcessIntegrationsJob extends FreeformJob implements IntegrationJobInterface
 {
     public ?int $formId = null;
     public ?int $submissionId = null;
@@ -25,7 +24,7 @@ class ProcessIntegrationsJob extends BaseJob implements IntegrationJobInterface
         ;
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Processing Integrations');
     }

@@ -3,6 +3,8 @@
 namespace Solspace\Freeform\Tests\Bundles\Form\Limiting;
 
 use craft\web\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +34,6 @@ use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Models\Settings as PluginSettings;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
 use yii\base\Security;
 use yii\db\Connection;
 use yii\mutex\Mutex;
@@ -75,14 +76,35 @@ class ScopedDuplicateCheckTest extends TestCase
         $request->method('getCookies')->willReturn($cookies);
         $user = $this->createMock(User::class);
         $user->method('getId')->willReturnCallback(fn () => $this->app->userId);
+        $user->method('getIdentity')->willReturnCallback(function () {
+            if (null === $this->app->userId) {
+                return null;
+            }
+
+            return (object) ['id' => $this->app->userId];
+        });
         $mutex = $this->createMock(Mutex::class);
         $mutex->method('acquire')->willReturn(true);
         $mutex->method('release')->willReturn(true);
         $this->app = new ScopedDuplicateAppStub($db, $request, $user, $mutex);
         \Craft::$app = \Yii::$app = $this->app;
-        $db->createCommand('CREATE TABLE elements (id INTEGER PRIMARY KEY, dateDeleted TEXT)')->execute();
-        $db->createCommand('CREATE TABLE freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER, userId INTEGER, isSpam INTEGER, ip TEXT, duplicateCheckIdentity TEXT)')->execute();
-        $db->createCommand('CREATE TABLE freeform_submissions_ratings_1 (id INTEGER PRIMARY KEY, product_id_10 TEXT COLLATE NOCASE, email_11 TEXT, other_email_12 TEXT)')->execute();
+
+        Schema::dropIfExists('freeform_submissions_ratings_1');
+        Schema::dropIfExists('freeform_submissions');
+        Schema::dropIfExists('elements');
+        Schema::create('elements', static function ($table): void {
+            $table->increments('id');
+            $table->string('dateDeleted')->nullable();
+        });
+        Schema::create('freeform_submissions', static function ($table): void {
+            $table->integer('id')->primary();
+            $table->integer('formId')->nullable();
+            $table->integer('userId')->nullable();
+            $table->integer('isSpam')->default(0);
+            $table->string('ip')->nullable();
+            $table->string('duplicateCheckIdentity')->nullable();
+        });
+        DB::statement('CREATE TABLE freeform_submissions_ratings_1 (id INTEGER PRIMARY KEY, product_id_10 TEXT COLLATE NOCASE, email_11 TEXT, other_email_12 TEXT)');
 
         $this->behavior = new BehaviorSettings();
         $this->behavior->duplicateCheck = FormLimiting::LIMIT_ONCE_PER_USER_OR_COOKIE;
@@ -126,17 +148,6 @@ class ScopedDuplicateCheckTest extends TestCase
     protected function tearDown(): void
     {
         $this->bundle->afterSubmit(new SubmitEvent($this->form));
-        foreach ([
-            Form::EVENT_FORM_LOADED => 'prepareVisitor',
-            Form::EVENT_CHECK_DUPLICATE => 'handleDuplicateCheck',
-            Form::EVENT_REGISTER_CONTEXT => 'handleDuplicateCheck',
-            Form::EVENT_PERSIST_STATE => 'handleDuplicateCheck',
-            Form::EVENT_BEFORE_VALIDATE => 'handleDuplicateCheck',
-            Form::EVENT_SUBMIT => 'beforeSubmit',
-            Form::EVENT_AFTER_SUBMIT => 'afterSubmit',
-        ] as $event => $handler) {
-            Event::off(Form::class, $event, [$this->bundle, $handler]);
-        }
         $this->app->db->close();
         \Craft::$app = $this->previousApp;
         \Yii::$app = $this->previousYiiApp;
@@ -170,23 +181,23 @@ class ScopedDuplicateCheckTest extends TestCase
     public function testCookieIdentityIsStoredHashedAndReusedAcrossProductsAndRequests(): void
     {
         $this->bundle->prepareVisitor(new FormLoadedEvent($this->form));
-        $cookie = $this->app->responseCookies->get('freeform_voter_1');
+        $cookie = app('cookie')->queued('freeform_voter_1');
         self::assertNotNull($cookie);
-        self::assertTrue($cookie->httpOnly);
-        self::assertTrue($cookie->secure);
+        self::assertTrue($cookie->isHttpOnly());
+        self::assertTrue($cookie->isSecure());
         $event = new SubmitEvent($this->form);
         $this->bundle->beforeSubmit($event);
         self::assertTrue($event->isValid);
-        self::assertSame(hash('sha256', $cookie->value), $this->submission->duplicateCheckIdentity);
+        self::assertSame(hash('sha256', $cookie->getValue()), $this->submission->duplicateCheckIdentity);
         $this->storeVote('product-a', identity: $this->submission->duplicateCheckIdentity);
         $this->bundle->afterSubmit($event);
         self::assertTrue($this->form->isDuplicate());
         $this->scope->setValue('product-b');
         self::assertFalse($this->form->isDuplicate());
-        self::assertCount(1, $this->app->responseCookies);
+        self::assertCount(1, app('cookie')->getQueuedCookies());
 
-        // A new request resolves the same identity from the validated incoming cookie.
-        $this->app->request->getCookies()->add(new Cookie(['name' => $cookie->name, 'value' => $cookie->value]));
+        // A new request resolves the same identity from the incoming cookie.
+        app('request')->cookies->set($cookie->getName(), $cookie->getValue());
         $nextRequest = (new \ReflectionClass(ScopedDuplicateCheck::class))->newInstanceWithoutConstructor();
         $this->scope->setValue('product-a');
         $nextRequest->handleDuplicateCheck(new ValidationEvent($this->form));
@@ -439,16 +450,16 @@ class ScopedDuplicateCheckTest extends TestCase
 
     private function storeVote(string $scope, ?int $userId = null, ?string $identity = null, ?string $ip = null, ?string $email = null, ?string $otherEmail = null, bool $spam = false, bool $deleted = false, int $formId = 1): void
     {
-        $db = $this->app->db;
-        $db->createCommand()->insert('elements', ['dateDeleted' => $deleted ? '2026-10-14' : null])->execute();
-        $id = $db->getLastInsertID();
-        $db->createCommand()->insert('freeform_submissions', [
+        $id = DB::table('elements')->insertGetId([
+            'dateDeleted' => $deleted ? '2026-10-14' : null,
+        ]);
+        DB::table('freeform_submissions')->insert([
             'id' => $id, 'formId' => $formId, 'userId' => $userId, 'isSpam' => (int) $spam,
             'ip' => $ip, 'duplicateCheckIdentity' => $identity,
-        ])->execute();
-        $db->createCommand()->insert('freeform_submissions_ratings_1', [
+        ]);
+        DB::table('freeform_submissions_ratings_1')->insert([
             'id' => $id, 'product_id_10' => $scope, 'email_11' => $email, 'other_email_12' => $otherEmail,
-        ])->execute();
+        ]);
     }
 }
 

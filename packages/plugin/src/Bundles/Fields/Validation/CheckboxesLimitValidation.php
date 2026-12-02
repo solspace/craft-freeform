@@ -3,21 +3,18 @@
 namespace Solspace\Freeform\Bundles\Fields\Validation;
 
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxesField;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class CheckboxesLimitValidation extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validate']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validate'])
+        ;
     }
 
     public function validate(ValidateEvent $event): void

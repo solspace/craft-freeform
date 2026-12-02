@@ -35,7 +35,9 @@
     "custom": 'Custom Cron Schedule'|t('freeform'),
 } %}
 
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\ExportIndexBundle') %}
+{% if not craft.freeform.softCpAssets %}
+    {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\ExportIndexLegacyAsset') %}
+{% endif %}
 
 {% set content %}
     <div>

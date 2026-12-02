@@ -2,10 +2,9 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
 use Solspace\Freeform\Freeform;
 
-class ProcessAiFieldsJob extends BaseJob implements AiFieldsJobInterface
+class ProcessAiFieldsJob extends FreeformJob implements AiFieldsJobInterface
 {
     public ?int $formId = null;
     public ?int $submissionId = null;
@@ -23,7 +22,7 @@ class ProcessAiFieldsJob extends BaseJob implements AiFieldsJobInterface
         ;
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Processing AI Fields');
     }

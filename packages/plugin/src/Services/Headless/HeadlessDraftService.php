@@ -10,9 +10,12 @@ use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
 use Solspace\Freeform\Fields\Implementations\EmailField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
+use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Records\SavedFormRecord;
-use yii\base\Event;
+
+use function CraftCms\Cms\renderString;
 
 /**
  * Headless save-and-continue using the same encrypted SavedFormRecord storage
@@ -97,16 +100,16 @@ class HeadlessDraftService
             ->remove(SaveFormsHelper::BAG_KEY_LOADED)
         ;
 
-        Event::trigger(SaveForm::class, SaveForm::EVENT_SAVE_FORM, new SaveFormEvent($form));
+        app(FreeformDispatcher::class)->dispatch(new SaveFormEvent($form));
 
         $bag = new SessionBag($form->getId(), $form->getProperties()->toArray(), $form->getAttributes()->toArray());
         $encryptionKey = SaveForm::getEncryptionKey($key);
 
         $serialized = json_encode($bag);
-        $payload = base64_encode(\Craft::$app->security->encryptByKey($serialized, $encryptionKey));
+        $payload = EncryptionHelper::encryptByKey($encryptionKey, $serialized);
 
-        \Craft::$app->session->open();
-        $sessionId = \Craft::$app->getSession()->getId();
+        session()->start();
+        $sessionId = session()->getId();
 
         if (!$record) {
             $record = new SavedFormRecord();
@@ -139,7 +142,7 @@ class HeadlessDraftService
 
         $bag = new SessionBag($form->getId(), $form->getProperties()->toArray(), $form->getAttributes()->toArray());
         $serialized = json_encode($bag);
-        $payload = base64_encode(\Craft::$app->security->encryptByKey($serialized, $clientSecret));
+        $payload = EncryptionHelper::encryptByKey($clientSecret, $serialized);
 
         $record = SavedFormRecord::findOne([
             'token' => $paymentIntentId,
@@ -148,8 +151,8 @@ class HeadlessDraftService
 
         $record->formId = $form->getId();
         $record->token = $paymentIntentId;
-        \Craft::$app->session->open();
-        $record->sessionId = \Craft::$app->getSession()->getId();
+        session()->start();
+        $record->sessionId = session()->getId();
         $record->payload = $payload;
 
         return $record->save();
@@ -218,7 +221,7 @@ class HeadlessDraftService
             'key' => $key,
         ];
 
-        return \Craft::$app->view->renderObjectTemplate($returnUrl, $variables, $variables);
+        return renderString($returnUrl, $variables);
     }
 
     private function cleanupForSession(?string $sessionId): void
@@ -232,6 +235,6 @@ class HeadlessDraftService
             return;
         }
 
-        (new SavedFormCleanup(\Craft::$app->db))->purgeForSession($sessionId, (int) $limit);
+        (new SavedFormCleanup())->purgeForSession($sessionId, (int) $limit);
     }
 }

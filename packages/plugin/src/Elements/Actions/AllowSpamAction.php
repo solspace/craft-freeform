@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Elements\Actions;
 
-use craft\base\ElementAction;
-use craft\elements\db\ElementQueryInterface;
+use CraftCms\Cms\Element\Actions\ElementAction;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
 use Solspace\Freeform\Elements\SpamSubmission;
 use Solspace\Freeform\Freeform;
 

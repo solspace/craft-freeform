@@ -4,7 +4,10 @@ namespace Solspace\Freeform\Integrations\Captchas;
 
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\CaptchaResolver;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
+use Solspace\Freeform\Events\Forms\RenderCaptchasEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Forms\SetPropertiesEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
@@ -17,10 +20,11 @@ use Solspace\Freeform\Integrations\Captchas\Turnstile\Turnstile;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\Types\Captchas\CaptchaIntegrationInterface;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\SettingsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class CaptchasBundle extends FeatureBundle
 {
@@ -33,48 +37,35 @@ class CaptchasBundle extends FeatureBundle
         private FormIntegrationsProvider $formIntegrationsProvider,
         private SettingsService $settingsService,
         private FormMonitorProvider $formMonitorProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_CAPTCHAS,
-            [$this, 'renderCaptchaManually'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderCaptchasEvent::class, [$this, 'renderCaptchaManually'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_BEFORE_CLOSING_TAG,
-            [$this, 'attachHtmlElement'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachHtmlElement'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_BEFORE_CLOSING_TAG,
-            [$this, 'attachScripts'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachScripts'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_BEFORE_VALIDATE,
-            [$this, 'triggerValidation']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'triggerValidation'])
+        ;
 
-        Event::on(
-            IntegrationsService::class,
-            IntegrationsService::EVENT_REGISTER_INTEGRATION_TYPES,
-            [$this, 'registerTypes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterIntegrationTypesEvent::class, [$this, 'registerTypes'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_SET_PROPERTIES,
-            [$this, 'processOptions']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SetPropertiesEvent::class, [$this, 'processOptions'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_OUTPUT_AS_JSON,
-            [$this, 'attachToJson']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(OutputAsJsonEvent::class, [$this, 'attachToJson'])
+        ;
     }
 
     public function renderCaptchaManually(RenderTagEvent $event): void
@@ -145,7 +136,7 @@ class CaptchasBundle extends FeatureBundle
         }
 
         $settings = $this->settingsService;
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return;
         }
 

@@ -2,27 +2,33 @@
 
 namespace Solspace\Freeform\Bundles\Form\HiddenInputs;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Facades\ResponseHeaders;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterOpenTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Models\Settings;
-use yii\base\Event;
 
 class CsrfInput extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        $isCsrfEnabled = \Craft::$app->getConfig()->getGeneral()->enableCsrfProtection;
-        if (!$isCsrfEnabled) {
+        if (!$this->isCSRFEnabled()) {
             return;
         }
 
-        Event::on(Form::class, Form::EVENT_RENDER_AFTER_OPEN_TAG, [$this, 'attachInput']);
-        Event::on(Form::class, Form::EVENT_ATTACH_TAG_ATTRIBUTES, [$this, 'attachCsrfAttribute']);
-        Event::on(Form::class, Form::EVENT_OUTPUT_AS_JSON, [$this, 'attachToJson']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderAfterOpenTagEvent::class, [$this, 'attachInput'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AttachFormAttributesEvent::class, [$this, 'attachCsrfAttribute'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(OutputAsJsonEvent::class, [$this, 'attachToJson'])
+        ;
     }
 
     public function attachInput(RenderTagEvent $event): void
@@ -31,13 +37,11 @@ class CsrfInput extends FeatureBundle
             return;
         }
 
-        $isCSRFEnabled = $this->isCSRFEnabled();
-        $isAsyncCSRFEnabled = $this->isAsyncCSRFEnabled();
-        if (!$isCSRFEnabled) {
+        if (!$this->isCSRFEnabled()) {
             return;
         }
 
-        if ($isAsyncCSRFEnabled) {
+        if ($this->isAsyncCSRFEnabled()) {
             $refresh = $this->plugin()->settings->getSettingsModel()->csrfRefresh ?? Settings::CSRF_REFRESH_ONCE;
             if (Settings::CSRF_REFRESH_NONE !== $refresh) {
                 return;
@@ -55,17 +59,14 @@ class CsrfInput extends FeatureBundle
             return;
         }
 
-        $isCSRFEnabled = $this->isCSRFEnabled();
-        $isAsyncEnabled = $this->isAsyncCSRFEnabled();
-
-        if (!$isCSRFEnabled) {
+        if (!$this->isCSRFEnabled()) {
             return;
         }
 
         $attributes = $event->getForm()->getAttributes();
 
-        if (!$isAsyncEnabled) {
-            $attributes->set('data-csrf-name', \Craft::$app->getRequest()->csrfParam);
+        if (!$this->isAsyncCSRFEnabled()) {
+            $attributes->set('data-csrf-name', $this->csrfParam());
 
             return;
         }
@@ -81,8 +82,7 @@ class CsrfInput extends FeatureBundle
             return;
         }
 
-        $isCSRFEnabled = $this->isCSRFEnabled();
-        if (!$isCSRFEnabled) {
+        if (!$this->isCSRFEnabled()) {
             return;
         }
 
@@ -90,8 +90,8 @@ class CsrfInput extends FeatureBundle
             $this->setNoCacheHeaders();
         }
 
-        $csrfTokenName = \Craft::$app->getRequest()->csrfParam;
-        $csrfTokenValue = \Craft::$app->getRequest()->getCsrfToken();
+        $csrfTokenName = $this->csrfParam();
+        $csrfTokenValue = csrf_token();
 
         $event->add('csrfToken', [
             'name' => $csrfTokenName,
@@ -112,24 +112,27 @@ class CsrfInput extends FeatureBundle
 
     private function isCSRFEnabled(): bool
     {
-        return \Craft::$app->getConfig()->getGeneral()->enableCsrfProtection;
+        // Craft 6 validates CSRF through Laravel middleware; front-end forms always get a token.
+        return true;
     }
 
     private function isAsyncCSRFEnabled(): bool
     {
-        return \Craft::$app->getConfig()->getGeneral()->asyncCsrfInputs;
+        // Deprecated in Craft 6 — front-end forms always need a CSRF input.
+        return false;
     }
 
-    /**
-     * Craft 5.2.6/4.10.5+ does this for us, but doesn't hurt to do it manually here for prior versions.
-     */
+    private function csrfParam(): string
+    {
+        return (string) config('session.csrf_token_name', '_token');
+    }
+
     private function setNoCacheHeaders(): void
     {
-        if (\Craft::$app->request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return;
         }
 
-        // Prevent response from being cached with token
-        \Craft::$app->getResponse()->setNoCacheHeaders();
+        ResponseHeaders::noCache();
     }
 }

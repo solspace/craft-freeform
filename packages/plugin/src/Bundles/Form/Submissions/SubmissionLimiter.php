@@ -3,23 +3,31 @@
 namespace Solspace\Freeform\Bundles\Form\Submissions;
 
 use Carbon\Carbon;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Bundles\Form\Limiting\SubmissionLimit;
+use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class SubmissionLimiter extends FeatureBundle
 {
     public const BAG_KEY = 'submissionLimit';
 
+    /** @var array<int, Lock> */
     private array $locks = [];
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_SUBMIT, [$this, 'handleLimit']);
-        Event::on(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, [$this, 'releaseLock']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SubmitEvent::class, [$this, 'handleLimit'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitAttemptEvent::class, [$this, 'releaseLock'])
+        ;
     }
 
     public static function getPriority(): int
@@ -44,22 +52,22 @@ class SubmissionLimiter extends FeatureBundle
         }
 
         $key = 'freeform-submission-limit-'.$form->getId();
-        if (!\Craft::$app->getMutex()->acquire($key, 10)) {
+        $lock = Cache::lock($key, 10);
+        if (!$lock->get()) {
             $form->addError(Freeform::t('Another submission is being processed. Please try again.'));
             $event->isValid = false;
 
             return;
         }
 
-        $this->locks[spl_object_id($form)] = $key;
+        $this->locks[spl_object_id($form)] = $lock;
 
         try {
-            // Recheck on the primary database while holding the form lock until
-            // persistence finishes, so simultaneous requests cannot take the last slot.
+            // Recheck while holding the form lock until persistence finishes, so
+            // simultaneous requests cannot take the last slot.
             $submission = $event->getSubmission();
             $submission->dateCreated ??= Carbon::now('UTC');
-            $db = \Craft::$app->getDb();
-            $count = $db->useMaster(static fn () => $db->noCache(static fn () => SubmissionLimit::getCount($form, $submission->dateCreated)));
+            $count = SubmissionLimit::getCount($form, $submission->dateCreated);
             if ($count >= $config['limit']) {
                 $form->addError($form->getSubmissionLimitMessage() ?: Freeform::t('Submission limit reached'));
                 $event->isValid = false;
@@ -76,7 +84,7 @@ class SubmissionLimiter extends FeatureBundle
     {
         $id = spl_object_id($event->getForm());
         if (isset($this->locks[$id])) {
-            \Craft::$app->getMutex()->release($this->locks[$id]);
+            $this->locks[$id]->release();
             unset($this->locks[$id]);
         }
     }

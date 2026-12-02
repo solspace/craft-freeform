@@ -4,12 +4,14 @@ namespace Solspace\Freeform\Events\Fields;
 
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Library\Attributes\Attributes;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 /**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
  * @template T of Attributes
  */
-class CompileFieldAttributesEvent extends Event
+class CompileFieldAttributesEvent
 {
     /**
      * @param T               $attributes
@@ -19,9 +21,7 @@ class CompileFieldAttributesEvent extends Event
         private FieldInterface $field,
         private Attributes $attributes,
         private string $class,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getField(): FieldInterface
     {

@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Options;
 
+use CraftCms\Cms\Support\Facades\Volumes;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionsGeneratorInterface;
 use Solspace\Freeform\Attributes\Property\Property;
@@ -23,7 +24,7 @@ class AssetSourceOptions implements OptionsGeneratorInterface
     {
         $options = new OptionCollection();
 
-        $volumes = \Craft::$app->getVolumes()->getViewableVolumes();
+        $volumes = Volumes::getViewableVolumes()->all();
 
         foreach ($volumes as $volume) {
             $options->add($volume->id, $volume->name);

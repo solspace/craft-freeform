@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Elements\Actions;
 
-use craft\base\ElementAction;
-use craft\elements\db\ElementQueryInterface;
-use craft\helpers\Json;
+use CraftCms\Cms\Element\Actions\ElementAction;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use CraftCms\Cms\Support\Facades\HtmlStack;
 use Solspace\Freeform\Freeform;
 
 class SendNotificationAction extends ElementAction
@@ -16,7 +16,7 @@ class SendNotificationAction extends ElementAction
 
     public function getTriggerHtml(): ?string
     {
-        $type = Json::encode(static::class);
+        $type = json_encode(static::class);
 
         $js = <<<EOT
             (function()
@@ -38,7 +38,7 @@ class SendNotificationAction extends ElementAction
             })();
             EOT;
 
-        \Craft::$app->view->registerJs($js);
+        HtmlStack::js($js);
 
         return null;
     }

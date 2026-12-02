@@ -2,40 +2,34 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Mollie\EventListeners;
 
-use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
 use Solspace\Freeform\Bundles\Fields\Types\RegisterFieldTypesEvent;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class RegisterField extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            FieldTypesProvider::class,
-            FieldTypesProvider::EVENT_REGISTER_FIELD_TYPES,
-            [$this, 'registerFieldTypes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterFieldTypesEvent::class, [$this, 'registerFieldTypes'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_BEFORE_CLOSING_TAG,
-            [$this, 'attachMollieScripts']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachMollieScripts'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_COLLECT_SCRIPTS,
-            [$this, 'collectScripts']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CollectScriptsEvent::class, [$this, 'collectScripts'])
+        ;
     }
 
     public function registerFieldTypes(RegisterFieldTypesEvent $event): void

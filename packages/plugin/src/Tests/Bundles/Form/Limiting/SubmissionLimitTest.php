@@ -3,6 +3,8 @@
 namespace Solspace\Freeform\Tests\Bundles\Form\Limiting;
 
 use Carbon\Carbon;
+use CraftCms\Cms\Cms;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -12,6 +14,7 @@ use Solspace\Freeform\Bundles\Form\Limiting\SubmissionLimit;
 use Solspace\Freeform\Bundles\Form\Submissions\SubmissionLimiter;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Form\Bags\PropertyBag;
 use Solspace\Freeform\Form\Form;
@@ -20,12 +23,12 @@ use Solspace\Freeform\Form\Settings\Implementations\GeneralSettings;
 use Solspace\Freeform\Form\Settings\Settings;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Database\FormHandlerInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Twig\Markup;
-use yii\base\Event;
 use yii\db\Connection;
 use yii\mutex\Mutex;
 
@@ -68,8 +71,8 @@ class SubmissionLimitTest extends TestCase
         $plugin->method('__get')->willReturnCallback(fn ($name) => ['submissions' => $this->submissions, 'settings' => $settingsService][$name] ?? null);
         $this->app->loadedModules = [Freeform::class => $plugin];
 
-        $db->createCommand('CREATE TABLE elements (id INTEGER PRIMARY KEY, dateCreated TEXT, dateDeleted TEXT)')->execute();
-        $db->createCommand('CREATE TABLE freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER, isSpam INTEGER, statusId INTEGER)')->execute();
+        DB::statement('CREATE TABLE elements (id INTEGER PRIMARY KEY, dateCreated TEXT, dateDeleted TEXT)');
+        DB::statement('CREATE TABLE freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER, isSpam INTEGER, statusId INTEGER)');
         $this->behavior = new BehaviorSettings();
         $this->general = new GeneralSettings();
         $this->general->storeData = true;
@@ -103,8 +106,6 @@ class SubmissionLimitTest extends TestCase
     protected function tearDown(): void
     {
         $this->limiter->releaseLock(new SubmitEvent($this->form));
-        Event::off(Form::class, Form::EVENT_SUBMIT);
-        Event::off(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT);
         Carbon::setTestNow();
         $this->app->db->close();
         \Craft::$app = $this->previousApp;
@@ -183,9 +184,9 @@ class SubmissionLimitTest extends TestCase
         $this->store(5, formId: 2);
         self::assertSame(2, $this->form->getSubmissionLimitCount());
         self::assertTrue($this->form->isSubmissionLimitReached());
-        $this->app->db->createCommand()->update('elements', ['dateDeleted' => '2026-10-14 18:00:00'], ['id' => 1])->execute();
+        DB::table('elements')->where('id', 1)->update(['dateDeleted' => '2026-10-14 18:00:00']);
         self::assertFalse($this->form->isSubmissionLimitReached());
-        $this->app->db->createCommand()->update('elements', ['dateDeleted' => null], ['id' => 1])->execute();
+        DB::table('elements')->where('id', 1)->update(['dateDeleted' => null]);
         self::assertTrue($this->form->isSubmissionLimitReached());
     }
 
@@ -215,10 +216,17 @@ class SubmissionLimitTest extends TestCase
 
     public function testWeeklyPeriodsHonorConfiguredSundayStart(): void
     {
-        $this->app->weekStart = 0;
-        [$start, $end] = SubmissionLimit::getPeriodRange('week');
-        self::assertSame('2026-10-11', $start->format('Y-m-d'));
-        self::assertSame('2026-10-18', $end->format('Y-m-d'));
+        $config = Cms::config();
+        $previous = $config->defaultWeekStartDay;
+        $config->defaultWeekStartDay = 0;
+
+        try {
+            [$start, $end] = SubmissionLimit::getPeriodRange('week');
+            self::assertSame('2026-10-11', $start->format('Y-m-d'));
+            self::assertSame('2026-10-18', $end->format('Y-m-d'));
+        } finally {
+            $config->defaultWeekStartDay = $previous;
+        }
     }
 
     #[TestWith(['2025-03-09T12:00:00-05:00', 23])]
@@ -288,7 +296,7 @@ class SubmissionLimitTest extends TestCase
         $event = new SubmitEvent($this->form);
         $this->limiter->handleLimit($event);
         self::assertTrue($event->isValid);
-        Event::trigger(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, $event);
+        app(FreeformDispatcher::class)->dispatch(new AfterSubmitAttemptEvent($this->form));
     }
 
     public function testQuotaUsesTheStoredCreationPeriodWhenRequestCrossesMidnight(): void
@@ -311,7 +319,7 @@ class SubmissionLimitTest extends TestCase
         $this->app->mutex = $this->createMock(Mutex::class);
         $this->app->mutex->method('acquire')->willReturn(true);
         $this->app->mutex->expects(self::once())->method('release')->willReturn(true);
-        Event::on(Form::class, Form::EVENT_SUBMIT, static function (SubmitEvent $event) use ($throws) {
+        app(FreeformDispatcher::class)->listen(SubmitEvent::class, static function (SubmitEvent $event) use ($throws) {
             if ($throws) {
                 throw new \RuntimeException('Later listener failed');
             }
@@ -395,8 +403,8 @@ class SubmissionLimitTest extends TestCase
 
     private function store(int $id, string $date = '2026-10-14 17:00:00', bool $spam = false, bool $deleted = false, int $formId = 1, int $status = 1): void
     {
-        $this->app->db->createCommand()->insert('elements', ['id' => $id, 'dateCreated' => $date, 'dateDeleted' => $deleted ? $date : null])->execute();
-        $this->app->db->createCommand()->insert('freeform_submissions', ['id' => $id, 'formId' => $formId, 'isSpam' => (int) $spam, 'statusId' => $status])->execute();
+        DB::table('elements')->insert(['id' => $id, 'dateCreated' => $date, 'dateDeleted' => $deleted ? $date : null]);
+        DB::table('freeform_submissions')->insert(['id' => $id, 'formId' => $formId, 'isSpam' => (int) $spam, 'statusId' => $status]);
     }
 }
 

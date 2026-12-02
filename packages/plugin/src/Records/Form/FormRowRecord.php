@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Records\Form;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int       $id
@@ -24,13 +24,25 @@ use craft\db\ActiveRecord;
  * @property \DateTime $dateUpdated
  * @property string    $uid
  */
-class FormRowRecord extends ActiveRecord
+class FormRowRecord extends Record
 {
     public const TABLE = '{{%freeform_forms_rows}}';
 
     public static function tableName(): string
     {
         return self::TABLE;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    public static function fromRow(array $row): self
+    {
+        $record = static::instantiate($row);
+        static::populateRecord($record, $row);
+        $record->afterFind();
+
+        return $record;
     }
 
     public function rules(): array

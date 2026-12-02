@@ -2,34 +2,29 @@
 
 namespace Solspace\Freeform\Bundles\Form\SuccessBehavior;
 
+use CraftCms\Cms\Support\Facades\Entries;
 use Solspace\Freeform\Events\Forms\ReturnUrlEvent;
 use Solspace\Freeform\Events\Forms\SubmitResponseEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class SuccessBehaviorBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_ON_SUBMIT_RESPONSE,
-            [$this, 'handleSuccessBehavior']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SubmitResponseEvent::class, [$this, 'handleSuccessBehavior'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_GENERATE_RETURN_URL,
-            [$this, 'generateReturnUrl']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ReturnUrlEvent::class, [$this, 'generateReturnUrl'])
+        ;
     }
 
     public function handleSuccessBehavior(SubmitResponseEvent $event): void
     {
         $form = $event->getForm();
-        $request = \Craft::$app->request;
 
         $behaviorSettings = $form->getSettings()->getBehavior();
 
@@ -37,7 +32,7 @@ class SuccessBehaviorBundle extends FeatureBundle
             case BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL:
                 $returnUrl = $this->plugin()->forms->getReturnUrl($form);
 
-                $event->getResponse()->redirect($returnUrl);
+                $event->setResponse(redirect($returnUrl));
 
                 break;
 
@@ -48,20 +43,20 @@ class SuccessBehaviorBundle extends FeatureBundle
                     return;
                 }
 
-                $entry = \Craft::$app->entries->getEntryById($entryId);
+                $entry = Entries::getEntryById((int) $entryId);
                 if (!$entry) {
                     return;
                 }
 
-                $event->getResponse()->redirect($entry->getUrl());
+                $event->setResponse(redirect($entry->getUrl()));
 
                 break;
 
             case BehaviorSettings::SUCCESS_BEHAVIOR_LOAD_SUCCESS_TEMPLATE:
             case BehaviorSettings::SUCCESS_BEHAVIOR_RELOAD:
             default:
-                $url = $request->getUrl();
-                $event->getResponse()->redirect($url);
+                $url = request()->getRequestUri();
+                $event->setResponse(redirect($url));
 
                 break;
         }
@@ -82,7 +77,7 @@ class SuccessBehaviorBundle extends FeatureBundle
             return;
         }
 
-        $entry = \Craft::$app->entries->getEntryById($entryId);
+        $entry = Entries::getEntryById((int) $entryId);
         if (!$entry) {
             return;
         }

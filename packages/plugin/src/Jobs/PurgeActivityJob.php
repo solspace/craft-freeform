@@ -2,10 +2,9 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
 use Solspace\Freeform\Freeform;
 
-class PurgeActivityJob extends BaseJob
+class PurgeActivityJob extends FreeformJob
 {
     public ?int $throughId = null;
 
@@ -37,7 +36,7 @@ class PurgeActivityJob extends BaseJob
         }
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Purging Activity');
     }

@@ -2,14 +2,15 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Arguments\Inputs;
 
-use craft\gql\base\Arguments;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Gql\Arguments\Arguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\Inputs\CsrfTokenInputType;
 
 class CsrfTokenInputArguments extends Arguments
 {
     public static function getArguments(): array
     {
-        $generalConfig = \Craft::$app->getConfig()->getGeneral();
+        $generalConfig = Cms::config();
         $csrfTokenName = $generalConfig->csrfTokenName;
         $isCsrfEnabled = $generalConfig->enableCsrfProtection;
 

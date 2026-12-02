@@ -9,15 +9,21 @@ use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\BannerColorHelper;
-use yii\base\Event;
 
 class FormAttributesBundle extends FeatureBundle
 {
-    public function __construct(private TranslationProvider $translationProvider)
-    {
-        Event::on(Form::class, Form::EVENT_SET_PROPERTIES, [$this, 'separateAttributesFromProperties']);
-        Event::on(Form::class, Form::EVENT_ATTACH_TAG_ATTRIBUTES, [$this, 'setConditionalAttributes']);
+    public function __construct(
+        private TranslationProvider $translationProvider,
+        ?FreeformDispatcher $dispatcher = null,
+    ) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SetPropertiesEvent::class, [$this, 'separateAttributesFromProperties'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AttachFormAttributesEvent::class, [$this, 'setConditionalAttributes'])
+        ;
     }
 
     public function separateAttributesFromProperties(SetPropertiesEvent $event): void

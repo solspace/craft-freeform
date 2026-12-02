@@ -4,8 +4,10 @@ namespace Solspace\Freeform\Integrations\Single\Honeypot\EventListeners;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterOpenTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Events\Honeypot\RenderHoneypotEvent;
@@ -15,39 +17,34 @@ use Solspace\Freeform\Integrations\Single\Honeypot\Honeypot;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Services\SettingsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class HoneypotBundle extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
         private IntegrationLoggerProvider $loggerProvider,
+        private ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_OUTPUT_AS_JSON,
-            [$this, 'attachToJson']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(OutputAsJsonEvent::class, [$this, 'attachToJson'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_AFTER_OPEN_TAG,
-            [$this, 'addHoneyPotInputToForm']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderAfterOpenTagEvent::class, [$this, 'addHoneyPotInputToForm'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_BEFORE_VALIDATE,
-            [$this, 'validateFormHoneypot']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'validateFormHoneypot'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD,
-            [$this, 'attachToAjaxPayload']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PrepareAjaxResponsePayloadEvent::class, [$this, 'attachToAjaxPayload'])
+        ;
     }
 
     public function addHoneyPotInputToForm(RenderTagEvent $event): void
@@ -84,13 +81,13 @@ class HoneypotBundle extends FeatureBundle
 
         $honeypotName = $integration->getInputName();
         $settings = $this->getSettingsService();
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             $logger->debug('Skipping honeypot check for logged in user');
 
             return;
         }
 
-        $postedValue = \Craft::$app->request->post($honeypotName);
+        $postedValue = request()->post($honeypotName);
 
         if ($form->isGraphQLPosted()) {
             $arguments = $form->getGraphQLArguments();
@@ -166,8 +163,7 @@ class HoneypotBundle extends FeatureBundle
             .'<input'.$attributes.' />'
             .'</div>';
 
-        $event = new RenderHoneypotEvent($output);
-        Event::trigger(Honeypot::class, Honeypot::EVENT_RENDER_HONEYPOT, $event);
+        $event = $this->dispatcher()->dispatch(new RenderHoneypotEvent($output));
 
         return $event->getOutput();
     }
@@ -215,5 +211,10 @@ class HoneypotBundle extends FeatureBundle
     private function getSettingsService(): SettingsService
     {
         return $this->plugin()->settings;
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 }

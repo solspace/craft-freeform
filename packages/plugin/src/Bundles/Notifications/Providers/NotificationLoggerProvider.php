@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\Notifications\Providers;
 
-use craft\helpers\StringHelper;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\NotificationInterface;
 
 class NotificationLoggerProvider

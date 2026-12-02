@@ -2,20 +2,22 @@
 
 namespace Solspace\Freeform\Events\Export\Notifications;
 
-use craft\events\CancelableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
-use Solspace\Freeform\Records\Pro\ExportProfileRecord;
 
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeSaveEvent} and {@see AfterSaveEvent}.
+ */
 class SaveEvent extends CancelableEvent
 {
-    /** @var ExportProfileRecord */
-    private $record;
+    public function __construct(private ExportNotificationRecord $record) {}
 
-    public function __construct(ExportNotificationRecord $record)
+    public function fields(): array
     {
-        $this->record = $record;
-
-        parent::__construct();
+        return ['isValid', 'record'];
     }
 
     public function getRecord(): ExportNotificationRecord

@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Records\Rules;
 
 use Solspace\Freeform\Records\Form\FormFieldRecord;
-use yii\db\ActiveQuery;
 
 /**
  * @property int             $id
@@ -67,12 +66,12 @@ class FieldRuleRecord extends RuleRecord
         ;
     }
 
-    public function getRule(): ActiveQuery
+    public function getRule(): mixed
     {
         return $this->hasOne(RuleRecord::class, ['id' => 'id']);
     }
 
-    public function getField(): ActiveQuery
+    public function getField(): mixed
     {
         return $this->hasOne(FormFieldRecord::class, ['id' => 'fieldId']);
     }

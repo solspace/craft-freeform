@@ -2,56 +2,81 @@
 
 namespace Solspace\Freeform\Bundles\Activity;
 
-use craft\services\Gc;
-use Solspace\Freeform\controllers\api\FormsController;
+use CraftCms\Cms\GarbageCollection\Events\RunningGarbageCollection;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event as SoftEvent;
+use Solspace\Freeform\Events\Forms\AfterAsyncSpamValidationEvent;
+use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
+use Solspace\Freeform\Events\Forms\AfterValidateEvent;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpdatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Events\Integrations\IntegrationResponseEvent;
+use Solspace\Freeform\Events\Submissions\AfterSubmitEvent;
 use Solspace\Freeform\Events\Submissions\SubmitEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\PurgeActivityJob;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\Activity\FormChangeSummary;
 use Solspace\Freeform\Library\Activity\SpamChecks;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\ActivityService;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Application;
-use yii\base\Event;
-use yii\queue\Queue;
 
 class ActivityBundle extends FeatureBundle
 {
     private \WeakMap $spamRecorded;
     private \WeakMap $formSnapshots;
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
         $this->spamRecorded = new \WeakMap();
         $this->formSnapshots = new \WeakMap();
-        Event::on(FormsController::class, FormsController::EVENT_UPDATE_FORM, [$this, 'beforeFormSaved']);
-        Event::on(FormsController::class, FormsController::EVENT_CREATE_FORM, [$this, 'beforeFormSaved']);
-        Event::on(SubmissionsService::class, SubmissionsService::EVENT_AFTER_SUBMIT, [$this, 'submissionSaved']);
-        Event::on(Form::class, Form::EVENT_AFTER_VALIDATE, [$this, 'validated']);
-        Event::on(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, [$this, 'spamChecked']);
-        Event::on(Form::class, Form::EVENT_AFTER_ASYNC_SPAM_VALIDATION, [$this, 'spamChecked']);
-        Event::on(FormsController::class, FormsController::EVENT_AFTER_SAVE_FORM, [$this, 'formSaved']);
-        Event::on(IntegrationInterface::class, IntegrationInterface::EVENT_AFTER_RESPONSE, [$this, 'integrationResponse']);
-        Event::on(IntegrationInterface::class, IntegrationInterface::EVENT_ON_FAILED_REQUEST, [$this, 'integrationFailed']);
-        Event::on(Queue::class, Queue::EVENT_BEFORE_EXEC, function () { $this->service()->reset(); });
-        Event::on(Queue::class, Queue::EVENT_AFTER_EXEC, [$this, 'flush']);
-        Event::on(Queue::class, Queue::EVENT_AFTER_ERROR, [$this, 'flush']);
-        Event::on(Application::class, Application::EVENT_AFTER_REQUEST, [$this, 'flush']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(UpdatePersistFormEvent::class, [$this, 'beforeFormSaved'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CreatePersistFormEvent::class, [$this, 'beforeFormSaved'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'submissionSaved'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterValidateEvent::class, [$this, 'validated'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitAttemptEvent::class, [$this, 'spamChecked'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterAsyncSpamValidationEvent::class, [$this, 'spamChecked'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSavePersistFormEvent::class, [$this, 'formSaved'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(IntegrationResponseEvent::class, [$this, 'integrationResponse'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FailedRequestEvent::class, [$this, 'integrationFailed'])
+        ;
+        SoftEvent::listen(JobProcessing::class, function () { $this->service()->reset(); });
+        SoftEvent::listen([JobProcessed::class, JobFailed::class], [$this, 'flush']);
+        SoftEvent::listen(RequestHandled::class, [$this, 'flush']);
         // Other bundles can log during their own after-request callbacks. Drain any remainder
         // without repeating a successful batch, including normal framework error exits.
         register_shutdown_function([$this, 'flush']);
-        Event::on(Gc::class, Gc::EVENT_RUN, function () { $this->scheduleCleanup(); });
-        if (!\Craft::$app->getRequest()->getIsConsoleRequest()) {
-            Event::on(Application::class, Application::EVENT_AFTER_REQUEST, [$this, 'scheduleCleanup']);
+        SoftEvent::listen(RunningGarbageCollection::class, function () { $this->scheduleCleanup(); });
+        if (!app()->runningInConsole()) {
+            SoftEvent::listen(RequestHandled::class, [$this, 'scheduleCleanup']);
         }
     }
 
@@ -143,15 +168,14 @@ class ActivityBundle extends FeatureBundle
     public function scheduleCleanup(): void
     {
         try {
-            $cache = \Craft::$app->getCache();
-            if ($cache->get('freeform-activity-cleanup')) {
+            if (Cache::get('freeform-activity-cleanup')) {
                 return;
             }
-            if ($cache->add('freeform-activity-cleanup', true, 3600)) {
+            if (Cache::add('freeform-activity-cleanup', true, 3600)) {
                 try {
-                    \Craft::$app->getQueue()->push(new PurgeActivityJob());
+                    app(FreeformQueueHandler::class)->push(new PurgeActivityJob());
                 } catch (\Throwable) {
-                    $cache->delete('freeform-activity-cleanup');
+                    Cache::forget('freeform-activity-cleanup');
                 }
             }
         } catch (\Throwable) {

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
+use CraftCms\Cms\Support\Facades\Path;
 use Solspace\Freeform\Services\FormIconService;
 
 class OptionTypeIconHelper
@@ -46,13 +47,13 @@ class OptionTypeIconHelper
             return null;
         }
         [$icon, $legacyIcon] = $icons[$name];
-        $svg = \Craft::$container->get(FormIconService::class)->getSvg($icon);
+        $svg = app(FormIconService::class)->getSvg($icon);
         if ($svg) {
             return $svg;
         }
 
-        // Craft 4 ships its system icons as standalone SVGs.
-        $path = \Craft::getAlias('@app/icons/'.$legacyIcon.'.svg');
+        // Craft 6 publishes system icons under the assets icons path.
+        $path = Path::assetsIcons($legacyIcon.'.svg');
 
         return is_file($path) ? file_get_contents($path) : null;
     }

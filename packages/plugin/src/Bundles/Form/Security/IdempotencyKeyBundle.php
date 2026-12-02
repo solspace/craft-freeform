@@ -2,40 +2,30 @@
 
 namespace Solspace\Freeform\Bundles\Form\Security;
 
-use craft\helpers\Db;
+use CraftCms\Cms\Support\Query;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
-use yii\db\Query;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class IdempotencyKeyBundle extends FeatureBundle
 {
     private const KEY = 'idempotencyKey';
     private const TTL_MINUTES = 1;
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_ATTACH_TAG_ATTRIBUTES,
-            [$this, 'attachIdempotencyKeyAttribute'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AttachFormAttributesEvent::class, [$this, 'attachIdempotencyKeyAttribute'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_BEFORE_VALIDATE,
-            [$this, 'validateIdempotency'],
-        );
-
-        Event::on(
-            Form::class,
-            Form::EVENT_SUBMIT,
-            [$this, 'storeIdempotencyKey'],
-        );
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(BeforeValidateEvent::class, [$this, 'validateIdempotency']);
+        $dispatcher->listen(SubmitEvent::class, [$this, 'storeIdempotencyKey']);
     }
 
     public function attachIdempotencyKeyAttribute(AttachFormAttributesEvent $event): void
@@ -64,18 +54,11 @@ class IdempotencyKeyBundle extends FeatureBundle
 
         try {
             $ttl = self::TTL_MINUTES;
-            $exists = (new Query())
-                ->select(self::KEY)
-                ->from(Submission::TABLE)
-                ->where([self::KEY => $idempotencyKey])
-                ->andWhere(['formId' => $event->getForm()->getId()])
-                ->andWhere(
-                    Db::parseDateParam(
-                        'dateCreated',
-                        new \DateTime("-{$ttl} minute"),
-                        '>='
-                    )
-                )
+            $cutoff = Query::prepareDateForDb(new \DateTime("-{$ttl} minute"));
+            $exists = DB::table(Submission::TABLE_STD)
+                ->where(self::KEY, $idempotencyKey)
+                ->where('formId', $event->getForm()->getId())
+                ->where('dateCreated', '>=', $cutoff)
                 ->limit(1)
                 ->exists()
             ;
@@ -112,7 +95,7 @@ class IdempotencyKeyBundle extends FeatureBundle
 
     public function getPostedKey(): ?string
     {
-        return \Craft::$app->request->getBodyParam(self::KEY);
+        return request()->post(self::KEY);
     }
 
     public function isIdempotencyDisabled(): bool

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportSubmissions } from "./export-csv";
 
-const request = vi.fn();
+const fetchMock = vi.fn();
 const displayError = vi.fn();
 
 beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("Craft", {
-    sendActionRequest: request,
+    getCpUrl: (path: string) => `https://example.test/admin/${path}`,
     cp: { displayError },
     t: (_category: string, message: string) => message,
     csrfTokenName: "CRAFT_CSRF_TOKEN",
@@ -17,7 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  request.mockReset();
+  fetchMock.mockReset();
   displayError.mockReset();
   document.body.replaceChildren();
 });
@@ -26,7 +27,9 @@ describe("selected submission CSV export", () => {
   it("shows mixed-form validation in a toast without submitting a download", async () => {
     const message =
       "Please select submissions from a single form and try again.";
-    request.mockResolvedValue({ data: { success: false, message } });
+    fetchMock.mockResolvedValue({
+      json: async () => ({ success: false, message }),
+    });
     const submit = vi.spyOn(HTMLFormElement.prototype, "submit");
 
     await exportSubmissions([101, 102]);
@@ -37,13 +40,17 @@ describe("selected submission CSV export", () => {
   });
 
   it("downloads the same selection with CSRF protection after validation", async () => {
-    request.mockResolvedValue({ data: { success: true } });
+    fetchMock.mockResolvedValue({
+      json: async () => ({ success: true }),
+    });
     const submit = vi
       .spyOn(HTMLFormElement.prototype, "submit")
       .mockImplementation(function (this: HTMLFormElement) {
         expect(this.method).toBe("post");
+        expect(this.action).toBe(
+          "https://example.test/admin/freeform/submissions/export",
+        );
         expect(Object.fromEntries(new FormData(this))).toEqual({
-          action: "freeform/submissions/export",
           submissionIds: "101,102",
           CRAFT_CSRF_TOKEN: "test-csrf",
         });
@@ -51,10 +58,9 @@ describe("selected submission CSV export", () => {
 
     await exportSubmissions([101, 102]);
 
-    expect(request).toHaveBeenCalledWith(
-      "POST",
-      "freeform/submissions/validate-export",
-      { data: { submissionIds: "101,102" } },
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://example.test/admin/freeform/submissions/validate-export",
+      expect.objectContaining({ method: "POST" }),
     );
     expect(submit).toHaveBeenCalledOnce();
     expect(displayError).not.toHaveBeenCalled();
@@ -63,22 +69,27 @@ describe("selected submission CSV export", () => {
 
   it("waits for validation and ignores duplicate clicks while it is pending", async () => {
     let resolve!: (value: unknown) => void;
-    request.mockReturnValue(new Promise((done) => (resolve = done)));
+    fetchMock.mockReturnValue(new Promise((done) => (resolve = done)));
     const submit = vi.spyOn(HTMLFormElement.prototype, "submit");
 
     const exportRequest = exportSubmissions([101, 102]);
     await exportSubmissions([101, 102]);
-    expect(request).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
     expect(submit).not.toHaveBeenCalled();
 
-    resolve({ data: { success: false, message: "Select a single form." } });
+    resolve({
+      json: async () => ({
+        success: false,
+        message: "Select a single form.",
+      }),
+    });
     await exportRequest;
     expect(displayError).toHaveBeenCalledWith("Select a single form.");
     expect(submit).not.toHaveBeenCalled();
   });
 
   it("shows a toast after a failed request and permits a retry", async () => {
-    request.mockRejectedValueOnce(new Error("Connection interrupted"));
+    fetchMock.mockRejectedValueOnce(new Error("Connection interrupted"));
     const submit = vi.spyOn(HTMLFormElement.prototype, "submit");
     await exportSubmissions([101]);
     expect(displayError).toHaveBeenCalledWith(
@@ -86,11 +97,14 @@ describe("selected submission CSV export", () => {
     );
     expect(submit).not.toHaveBeenCalled();
 
-    request.mockResolvedValue({
-      data: { success: false, message: "No submissions found" },
+    fetchMock.mockResolvedValue({
+      json: async () => ({
+        success: false,
+        message: "No submissions found",
+      }),
     });
     await exportSubmissions([101]);
-    expect(request).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(displayError).toHaveBeenLastCalledWith("No submissions found");
   });
 });

@@ -96,22 +96,19 @@ class ExternalIntegrationsTest extends TestCase
 
     public function testNativeIntegrationRegistrationRespectsCraftVersions(): void
     {
-        $previous = \Craft::$app;
+        foreach (['4.16.0' => false, '5.2.0' => false, '5.3.0' => false, '5.12.0.1' => false, '6.0.0-alpha.18' => false, '6.0.0-alpha.19' => false, '6.0.0-alpha.20' => false, '6.0.0-beta.1' => true, '6.0.0' => true, '7.0.0' => false] as $version => $supported) {
+            $service = new class($version) extends ExternalIntegrations {
+                public function __construct(private string $version)
+                {
+                    parent::__construct();
+                }
 
-        try {
-            foreach (['4.16.0' => false, '5.2.0' => false, '5.3.0' => false, '5.12.0.1' => false, '6.0.0-alpha.18' => false, '6.0.0-alpha.19' => false, '6.0.0-alpha.20' => false, '6.0.0-beta.1' => true, '6.0.0' => true, '7.0.0' => false] as $version => $supported) {
-                \Craft::$app = new class($version) {
-                    public function __construct(private string $version) {}
-
-                    public function getVersion(): string
-                    {
-                        return $this->version;
-                    }
-                };
-                self::assertSame($supported, (new ExternalIntegrations())->canRegister('craft-link'));
-            }
-        } finally {
-            \Craft::$app = $previous;
+                protected function craftVersion(): string
+                {
+                    return $this->version;
+                }
+            };
+            self::assertSame($supported, $service->canRegister('craft-link'));
         }
     }
 

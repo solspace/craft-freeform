@@ -29,16 +29,11 @@ class FormIconServiceTest extends TestCase
 
     public function testCraft4IgnoresEvenSavedIcons(): void
     {
-        $previous = \Craft::$app;
-        \Craft::$app = (object) ['version' => '4.16.0'];
-        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['renderIcon'])->getMock();
+        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['isSupported', 'renderIcon'])->getMock();
+        $service->method('isSupported')->willReturn(false);
         $service->expects(self::never())->method('renderIcon');
 
-        try {
-            self::assertNull($service->getSvg('envelope'));
-        } finally {
-            \Craft::$app = $previous;
-        }
+        self::assertNull($service->getSvg('envelope'));
     }
 
     public function testOnlySystemIconNamesAreResolvedAndRepeatedIconsAreCached(): void

@@ -1,10 +1,12 @@
 {% import '_includes/forms' as forms %}
 {% import 'freeform/spam/index' as spamUi %}
-{% set indexAssets = view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\SubmissionIndexBundle') %}
-{% set bridgeAssets = view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\Craft6CpBundle') %}
 {% set isSpam = elementType == 'Solspace\\Freeform\\Elements\\SpamSubmission' %}
-<link rel="stylesheet" href="{{ bridgeAssets.baseUrl }}/css/cp/craft6.css">
-<link rel="stylesheet" href="{{ indexAssets.baseUrl }}/css/cp/submissions/index.css">
+{% if not craft.freeform.softCpAssets %}
+    {% do craft.freeform.registerSoftAssets(
+        'Solspace\\Freeform\\Library\\Resources\\SubmissionIndexLegacyAsset',
+        'Solspace\\Freeform\\Library\\Resources\\Craft6CpLegacyAsset'
+    ) %}
+{% endif %}
 {% set statusOptions = [] %}
 {% for status in statuses %}
     {% set statusOptions = statusOptions|merge([{id: status.id, name: status.name, color: status.color}]) %}
@@ -30,4 +32,3 @@
         </craft-button>
     {% endif %}
 </div>
-<script src="{{ indexAssets.baseUrl }}/js/scripts/cp/submissions/native-index.js"></script>

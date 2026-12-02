@@ -13,34 +13,30 @@
 
 namespace Solspace\Freeform\Bundles\Notifications;
 
-use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTypesProvider;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
 use Solspace\Freeform\Events\Notifications\RegisterNotificationTypesEvent;
 use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
-use yii\base\Event;
 
 class NotificationsBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Submission::class,
-            Submission::EVENT_PROCESS_SUBMISSION,
-            [$this, 'sendNotifications']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessSubmissionEvent::class, [$this, 'sendNotifications'])
+        ;
 
-        Event::on(
-            NotificationTypesProvider::class,
-            NotificationTypesProvider::EVENT_REGISTER_NOTIFICATION_TYPES,
-            [$this, 'registerNotificationTypes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterNotificationTypesEvent::class, [$this, 'registerNotificationTypes'])
+        ;
     }
 
     public function sendNotifications(ProcessSubmissionEvent $event): void
@@ -58,8 +54,9 @@ class NotificationsBundle extends FeatureBundle
 
         $siteId = $this->getNotificationSiteId($form, $submission);
 
-        $event = new SendNotificationsEvent($form, $submission, $this->plugin()->mailer, $siteId);
-        Event::trigger(Form::class, Form::EVENT_SEND_NOTIFICATIONS, $event);
+        app(FreeformDispatcher::class)->dispatch(
+            new SendNotificationsEvent($form, $submission, $this->plugin()->mailer, $siteId)
+        );
     }
 
     public function registerNotificationTypes(RegisterNotificationTypesEvent $event): void
@@ -80,6 +77,6 @@ class NotificationsBundle extends FeatureBundle
             return $form->getSiteId();
         }
 
-        return \Craft::$app->getSites()->getCurrentSite()->id;
+        return Sites::getCurrentSite()->id;
     }
 }

@@ -2,20 +2,20 @@
 
 namespace Solspace\Freeform\Events\Integrations;
 
-use craft\helpers\ArrayHelper;
+use CraftCms\Cms\Support\Arr;
 use GuzzleHttp\HandlerStack;
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
-class GetAuthorizedClientEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class GetAuthorizedClientEvent
 {
     private array $config = [];
     private ?HandlerStack $stack = null;
 
-    public function __construct(private IntegrationInterface $integration)
-    {
-        parent::__construct();
-    }
+    public function __construct(private IntegrationInterface $integration) {}
 
     public function getIntegration(): IntegrationInterface
     {
@@ -36,7 +36,7 @@ class GetAuthorizedClientEvent extends ArrayableEvent
 
     public function addConfig(array $config): self
     {
-        $this->config = ArrayHelper::merge($this->config, $config);
+        $this->config = Arr::merge($this->config, $config);
 
         return $this;
     }
@@ -55,10 +55,5 @@ class GetAuthorizedClientEvent extends ArrayableEvent
         $this->stack->push($middleware, $name);
 
         return $this;
-    }
-
-    public function fields(): array
-    {
-        return ['integration', 'config'];
     }
 }

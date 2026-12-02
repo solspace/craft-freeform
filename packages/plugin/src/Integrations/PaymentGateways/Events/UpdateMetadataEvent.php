@@ -4,19 +4,22 @@ namespace Solspace\Freeform\Integrations\PaymentGateways\Events;
 
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class UpdateMetadataEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeUpdateMetadataEvent} and {@see AfterUpdateMetadataEvent}.
+ */
+class UpdateMetadataEvent
 {
     private array $optionalData = [];
 
     public function __construct(
         private Form $form,
         private Stripe $integration,
-        private array $mandatoryData = []
-    ) {
-        parent::__construct();
-    }
+        private array $mandatoryData = [],
+    ) {}
 
     public function getForm(): Form
     {

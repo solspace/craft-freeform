@@ -3,6 +3,7 @@ import {
   createSemverCompare,
   type SemverCompare,
 } from "@ff-client/utils/comparison";
+import type { NativeApiConfig } from "@ff-client/utils/native-api";
 
 export enum Edition {
   Pro = "pro",
@@ -19,6 +20,8 @@ export enum TemplateMethod {
 export type Permission = "access" | "manage" | "none";
 
 type Config = {
+  /** Native Craft 6 API switch (`FREEFORM_NATIVE_API`); default on, `=0` = legacy Yii API. */
+  api?: NativeApiConfig;
   templates: {
     native: boolean;
     canCreate: boolean;

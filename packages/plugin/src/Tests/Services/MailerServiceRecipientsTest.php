@@ -109,6 +109,10 @@ class MailerServiceRecipientsTest extends TestCase
 
     private function setTestToEmailAddress(array $addresses): void
     {
+        if (\function_exists('config')) {
+            config(['mail.to' => $addresses ? ['address' => $addresses[0]] : null]);
+        }
+
         \Craft::$app = new class($addresses) {
             public function __construct(private array $addresses) {}
 

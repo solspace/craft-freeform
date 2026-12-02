@@ -2,9 +2,10 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use yii\base\Event;
-
-class RegisterRenderObjectOptionsEvent extends Event
+/**
+ * Freeform-owned event (no Yii base).
+ */
+class RegisterRenderObjectOptionsEvent
 {
     /** @var array */
     private $options;
@@ -12,8 +13,6 @@ class RegisterRenderObjectOptionsEvent extends Event
     public function __construct(array $options)
     {
         $this->options = $options;
-
-        parent::__construct([]);
     }
 
     public function getOptions(): array

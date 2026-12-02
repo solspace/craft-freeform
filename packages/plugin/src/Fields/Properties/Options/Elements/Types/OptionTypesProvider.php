@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Fields\Properties\Options\Elements\Types;
 
-use Solspace\Freeform\Events\Forms\RegisterOptionTypesEvent;
+use Solspace\Freeform\Events\Forms\RegisterElementOptionTypesEvent;
+use Solspace\Freeform\Events\Forms\RegisterPredefinedOptionTypesEvent;
 use Solspace\Freeform\Fields\Properties\Options\Elements\Types\Assets\Assets;
 use Solspace\Freeform\Fields\Properties\Options\Elements\Types\Categories\Categories;
 use Solspace\Freeform\Fields\Properties\Options\Elements\Types\Entries\Entries;
@@ -28,12 +29,23 @@ use Solspace\Freeform\Fields\Properties\Options\Predefined\Types\SurveyScales\Su
 use Solspace\Freeform\Fields\Properties\Options\Predefined\Types\TimeIntervals\TimeIntervals;
 use Solspace\Freeform\Fields\Properties\Options\Predefined\Types\Timezones\Timezones;
 use Solspace\Freeform\Fields\Properties\Options\Predefined\Types\Years\Years;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class OptionTypesProvider
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see RegisterElementOptionTypesEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REGISTER_ELEMENT_TYPES = 'register-element-types';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RegisterPredefinedOptionTypesEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REGISTER_PREDEFINED_TYPES = 'register-predefined-types';
+
+    public function __construct(
+        private ?FreeformDispatcher $dispatcher = null,
+    ) {}
 
     public function getElementTypes(): array
     {
@@ -45,8 +57,7 @@ class OptionTypesProvider
             new Tags(),
         ];
 
-        $event = new RegisterOptionTypesEvent($types);
-        Event::trigger(self::class, self::EVENT_REGISTER_ELEMENT_TYPES, $event);
+        $event = $this->dispatcher()->dispatch(new RegisterElementOptionTypesEvent($types));
 
         return $event->getTypes();
     }
@@ -76,9 +87,13 @@ class OptionTypesProvider
             new TimeIntervals(),
         ];
 
-        $event = new RegisterOptionTypesEvent($types);
-        Event::trigger(self::class, self::EVENT_REGISTER_PREDEFINED_TYPES, $event);
+        $event = $this->dispatcher()->dispatch(new RegisterPredefinedOptionTypesEvent($types));
 
         return $event->getTypes();
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 }

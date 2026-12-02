@@ -6,6 +6,7 @@ use Illuminate\Container\Container;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
+use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -35,17 +36,23 @@ class Craft6TemplateErrorsTest extends TestCase
     use UsesCraft6Container;
 
     private Container $previousContainer;
+    private mixed $previousFacadeApp;
 
     protected function setUp(): void
     {
         $this->previousContainer = Container::getInstance();
+        $this->previousFacadeApp = Facade::getFacadeApplication();
         Container::setInstance(new Container());
+        Facade::setFacadeApplication(app());
+        Facade::clearResolvedInstances();
         app()->instance('request', Request::create('/login'));
         app()->instance('session', new Store('test', new ArraySessionHandler(120)));
     }
 
     protected function tearDown(): void
     {
+        Facade::clearResolvedInstances();
+        Facade::setFacadeApplication($this->previousFacadeApp);
         Container::setInstance($this->previousContainer);
     }
 
@@ -216,7 +223,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $source = str_replace(['{% js %}', '{% endjs %}'], ['{% block script %}', '{% endblock %}'], $source);
         $twig->getLoader()->addLoader(new ArrayLoader([
             'wrapper-edit.twig' => $source,
-            'freeform/notifications/_layout' => '{% block content %}{% endblock %}{% block script %}{% endblock %}',
+            'freeform/notifications/_layout' => '{{ mainFormAttributes.action ?? "" }}{% block content %}{% endblock %}{% block script %}{% endblock %}',
         ]));
         $twig->addFilter(new TwigFilter('hash', static fn ($value) => $value));
         $html = $twig->render('wrapper-edit.twig', [
@@ -238,7 +245,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig = $this->twig();
         $source = file_get_contents(\dirname(__DIR__, 3).'/templates/pdf-templates/edit.twig');
         $source = str_replace(['{% js %}', '{% endjs %}'], ['{% block script %}', '{% endblock %}'], $source);
-        $twig->getLoader()->addLoader(new ArrayLoader(['pdf-edit.twig' => $source, 'freeform/notifications/_layout' => '{% block actionButton %}{% endblock %}{% block content %}{% endblock %}{% block script %}{% endblock %}']));
+        $twig->getLoader()->addLoader(new ArrayLoader(['pdf-edit.twig' => $source, 'freeform/notifications/_layout' => '{{ mainFormAttributes.action ?? "" }}{% block actionButton %}{% endblock %}{% block content %}{% endblock %}{% block script %}{% endblock %}']));
         $twig->addFilter(new TwigFilter('hash', static fn ($value) => $value));
         $html = $twig->render('pdf-edit.twig', [
             'template' => $template,
@@ -246,7 +253,7 @@ class Craft6TemplateErrorsTest extends TestCase
             'craft' => ['freeform' => ['name' => 'Freeform']],
         ]);
 
-        self::assertStringContainsString('freeform/pdf/pdf-templates/save', $html);
+        self::assertStringContainsString('freeform/notifications/pdf-templates/save', $html);
         self::assertStringContainsString('name="id" value=""', $html);
         self::assertSame([], $this->readErrors($html)['fileName']);
     }
@@ -262,7 +269,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $source = str_replace(['{% js %}', '{% endjs %}'], ['{% block script %}', '{% endblock %}'], $source);
         $twig->getLoader()->addLoader(new ArrayLoader([
             'export-notification-edit.twig' => $source,
-            'freeform/export/_layout' => '{% block content %}{% endblock %}{% block script %}{% endblock %}',
+            'freeform/export/_layout' => '{{ mainFormAttributes.action ?? "" }}{% block content %}{% endblock %}{% block script %}{% endblock %}',
         ]));
         $twig->addFilter(new TwigFilter('hash', static fn ($value) => $value));
         $html = $twig->render('export-notification-edit.twig', [

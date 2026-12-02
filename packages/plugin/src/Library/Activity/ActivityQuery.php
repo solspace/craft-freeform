@@ -2,31 +2,38 @@
 
 namespace Solspace\Freeform\Library\Activity;
 
-use craft\db\Query;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Freeform;
 
 /** The feed and downloads share one validated filter contract. */
 class ActivityQuery
 {
-    public static function filtered(array $filters, string $cutoff): Query
+    public static function filtered(array $filters, string $cutoff): Builder
     {
-        $query = (new Query())->from(ActivityTable::TABLE)->where(['>=', 'dateCreated', $cutoff]);
+        $query = DB::table('freeform_activity')->where('dateCreated', '>=', $cutoff);
         if (!empty($filters['days'])) {
-            $query->andWhere(['>=', 'dateCreated', gmdate('Y-m-d H:i:s', time() - 86400 * $filters['days'])]);
+            $query->where('dateCreated', '>=', gmdate('Y-m-d H:i:s', time() - 86400 * $filters['days']));
         }
         if ('open' === ($filters['resolution'] ?? '')) {
-            $query->andWhere(['resolvedAt' => null])->andWhere(['or', ['level' => 'error'], ['level' => 'warning', 'category' => 'system']]);
+            $query->whereNull('resolvedAt')->where(static function (Builder $open): void {
+                $open->where('level', 'error')
+                    ->orWhere(static function (Builder $warning): void {
+                        $warning->where('level', 'warning')->where('category', 'system');
+                    })
+                ;
+            });
         } elseif ('resolved' === ($filters['resolution'] ?? '')) {
-            $query->andWhere(['not', ['resolvedAt' => null]]);
+            $query->whereNotNull('resolvedAt');
         }
         foreach (['category', 'level', 'formId', 'submissionId'] as $column) {
             if ($filters[$column]) {
-                $query->andWhere([$column => $filters[$column]]);
+                $query->where($column, $filters[$column]);
             }
         }
         if ('' !== $filters['q']) {
             if (ctype_digit(ltrim($filters['q'], '#'))) {
-                $query->andWhere(['submissionId' => (int) ltrim($filters['q'], '#')]);
+                $query->where('submissionId', (int) ltrim($filters['q'], '#'));
             } else {
                 $matches = [];
                 foreach (ActivityPolicy::EVENTS as $key => $definition) {
@@ -34,7 +41,7 @@ class ActivityQuery
                         $matches[] = $key;
                     }
                 }
-                $query->andWhere(['event' => $matches]);
+                $query->whereIn('event', $matches);
             }
         }
 

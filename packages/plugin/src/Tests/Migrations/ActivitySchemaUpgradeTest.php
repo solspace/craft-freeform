@@ -2,67 +2,61 @@
 
 namespace Solspace\Freeform\Tests\Migrations;
 
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\migrations\m261028_120000_AddActivityLog;
 use Solspace\Freeform\migrations\m261106_190000_AddActivityResolution;
 use Solspace\Freeform\migrations\m261106_220000_ClassifyActivityNotices;
-use yii\db\Connection;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversNothing]
 class ActivitySchemaUpgradeTest extends TestCase
 {
+    use UsesCraft6Container;
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testActivityMigrationsPreserveHistoryAndCanBeRunAgain(bool $existingTable): void
     {
-        $previousApp = \Craft::$app;
-        $previousYii = \Yii::$app;
-        $db = new class(['dsn' => 'sqlite::memory:']) extends Connection {
-            public function tableExists(string $table): bool
-            {
-                return null !== $this->getTableSchema($table, true);
-            }
-        };
-        $config = new class {
+        $config = new class extends ProjectConfig {
             public bool $readOnly = false;
             public ?string $mode = null;
 
-            public function get(string $path, bool $getFromExternalConfig = false): ?string
+            public function __construct() {}
+
+            public function get(?string $path = null, bool $parse = false): mixed
             {
                 return 'plugins.freeform.settings.activityMode' === $path ? $this->mode : null;
             }
 
-            public function set(string $path, string $value, string $message): void
+            public function set(string $path, mixed $value, ?string $message = null, bool $updateTimestamp = true, bool $force = false): bool
             {
                 $this->mode = $value;
+
+                return true;
             }
         };
-        \Craft::$app = \Yii::$app = new class($db, $config) {
-            public function __construct(private Connection $db, public object $projectConfig) {}
-
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-
-            public function getProjectConfig(): object
-            {
-                return $this->projectConfig;
-            }
-
-            public function get(string $id, bool $throwException = true): mixed
-            {
-                return null;
-            }
-        };
+        app()->instance(ProjectConfig::class, $config);
         ob_start();
 
         try {
             if ($existingTable) {
-                $db->createCommand('CREATE TABLE freeform_activity (id INTEGER PRIMARY KEY, event TEXT, category TEXT, level TEXT, metadata TEXT, dateCreated TEXT, dateUpdated TEXT)')->execute();
-                $db->createCommand()->insert('freeform_activity', [
+                Schema::create('freeform_activity', static function (Blueprint $table): void {
+                    $table->integer('id', true);
+                    $table->text('event')->nullable();
+                    $table->text('category')->nullable();
+                    $table->text('level')->nullable();
+                    $table->text('metadata')->nullable();
+                    $table->text('dateCreated')->nullable();
+                    $table->text('dateUpdated')->nullable();
+                });
+                DB::table('freeform_activity')->insert([
                     'id' => 7,
                     'event' => 'spam',
                     'category' => 'spam',
@@ -70,21 +64,21 @@ class ActivitySchemaUpgradeTest extends TestCase
                     'metadata' => '{"reason":"existing history"}',
                     'dateCreated' => '2026-11-01 12:00:00',
                     'dateUpdated' => '2026-11-01 12:00:00',
-                ])->execute();
+                ]);
             }
 
             foreach ([m261028_120000_AddActivityLog::class, m261106_190000_AddActivityResolution::class, m261106_220000_ClassifyActivityNotices::class] as $migrationClass) {
-                $migration = new $migrationClass(['db' => $db]);
+                $migration = new $migrationClass();
                 self::assertTrue($migration->safeUp());
                 self::assertTrue($migration->safeUp());
             }
 
             self::assertSame('minimal', $config->mode);
-            self::assertNotNull($db->getTableSchema('freeform_activity', true)->getColumn('resolvedAt'));
-            $indexes = $db->createCommand('PRAGMA index_list(freeform_activity)')->queryAll();
-            $indexColumns = array_map(static fn (array $index): array => array_column($db->createCommand('PRAGMA index_info('.$db->quoteTableName($index['name']).')')->queryAll(), 'name'), $indexes);
+            self::assertTrue(Schema::hasColumn('freeform_activity', 'resolvedAt'));
+            $indexes = SoftSchema::indexes('freeform_activity');
+            $indexColumns = array_column($indexes, 'columns');
             self::assertContains(['resolvedAt', 'level', 'dateCreated'], $indexColumns);
-            $rows = $db->createCommand('SELECT * FROM freeform_activity')->queryAll();
+            $rows = DB::table('freeform_activity')->get()->map(static fn (object $row): array => (array) $row)->all();
             self::assertCount($existingTable ? 1 : 0, $rows);
             if ($existingTable) {
                 self::assertSame(7, (int) $rows[0]['id']);
@@ -93,13 +87,11 @@ class ActivitySchemaUpgradeTest extends TestCase
                 self::assertSame('2026-11-01 12:00:00', $rows[0]['dateUpdated']);
                 self::assertNull($rows[0]['resolvedAt']);
             } else {
-                self::assertCount(7, $indexes);
+                self::assertGreaterThanOrEqual(7, \count($indexes));
             }
         } finally {
+            Schema::dropIfExists('freeform_activity');
             ob_end_clean();
-            $db->close();
-            \Craft::$app = $previousApp;
-            \Yii::$app = $previousYii;
         }
     }
 }

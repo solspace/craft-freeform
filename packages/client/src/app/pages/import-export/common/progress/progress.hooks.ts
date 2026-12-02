@@ -1,3 +1,4 @@
+import { nativeEventSourceUrl } from "@ff-client/utils/native-request";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Callback = (event: MessageEvent) => void;
@@ -121,7 +122,7 @@ export const useProgressEvent = (): ProgressEvent => {
       return;
     }
 
-    source.current = new EventSource(url);
+    source.current = new EventSource(nativeEventSourceUrl(url));
     attachListeners(source.current);
   }, [url, attachListeners]);
 

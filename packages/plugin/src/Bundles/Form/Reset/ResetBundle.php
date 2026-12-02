@@ -2,20 +2,22 @@
 
 namespace Solspace\Freeform\Bundles\Form\Reset;
 
+use Solspace\Freeform\Events\Forms\BeforeResetEvent;
 use Solspace\Freeform\Events\Forms\ResetEvent;
 use Solspace\Freeform\Fields\Implementations\HiddenField;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Fields\Interfaces\StaticValueInterface;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class ResetBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_BEFORE_RESET, [$this, 'resetFieldValues']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeResetEvent::class, [$this, 'resetFieldValues'])
+        ;
     }
 
     public function resetFieldValues(ResetEvent $event): void

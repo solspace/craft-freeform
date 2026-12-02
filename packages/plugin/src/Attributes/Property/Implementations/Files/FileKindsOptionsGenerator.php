@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Attributes\Property\Implementations\Files;
 
-use craft\helpers\Assets;
+use CraftCms\Cms\Asset\AssetsHelper;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionsGeneratorInterface;
 use Solspace\Freeform\Attributes\Property\Property;
@@ -13,7 +13,7 @@ class FileKindsOptionsGenerator implements OptionsGeneratorInterface
     {
         $options = new OptionCollection();
 
-        $fileKinds = Assets::getAllowedFileKinds();
+        $fileKinds = AssetsHelper::getAllowedFileKinds();
         foreach ($fileKinds as $key => $fileKind) {
             $options->add($key, $fileKind['label']);
         }

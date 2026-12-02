@@ -27,7 +27,17 @@ class SubmissionCheckboxLabelTest extends TestCase
         $this->originalApp = \Yii::$app;
         $this->originalCraftApp = \Craft::$app;
         \Craft::$app = \Yii::$app = new class {
+            public function getPath(): object
+            {
+                return $this;
+            }
+
             public function getRuntimePath(): string
+            {
+                return sys_get_temp_dir();
+            }
+
+            public function getHtmlPurifierCachePath(): string
             {
                 return sys_get_temp_dir();
             }

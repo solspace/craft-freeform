@@ -13,22 +13,32 @@
 
 namespace Solspace\Freeform\Events\Jobs;
 
-use craft\events\CancelableEvent;
-use craft\queue\JobInterface;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}
+ * before a job is queued, so listeners can change its priority or bypass the queue.
+ *
+ * Replaces the legacy `FreeformQueueHandler::EVENT_BEFORE_QUEUE_JOB` Yii event.
+ */
 class QueueJobEvent extends CancelableEvent
 {
     private bool $bypassQueue = false;
 
     public function __construct(
-        private JobInterface $job,
+        private ShouldQueue $job,
         private ?int $priority = null,
         private bool $queuedExecution = true
-    ) {
-        parent::__construct();
+    ) {}
+
+    public function fields(): array
+    {
+        return ['isValid', 'job', 'priority', 'queuedExecution', 'bypassQueue'];
     }
 
-    public function getJob(): JobInterface
+    public function getJob(): ShouldQueue
     {
         return $this->job;
     }

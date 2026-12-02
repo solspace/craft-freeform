@@ -2,21 +2,23 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Implementations\RatingField;
 
-use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class RatingFieldBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$this, 'renderTableValue']);
-        Event::on(FieldInterface::class, FieldInterface::EVENT_COMPILE_ATTRIBUTES, [$this, 'compileAttributes']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderTableValueEvent::class, [$this, 'renderTableValue'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CompileFieldAttributesEvent::class, [$this, 'compileAttributes'])
+        ;
     }
 
     public function compileAttributes(CompileFieldAttributesEvent $event): void

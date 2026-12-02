@@ -2,9 +2,8 @@
 
 namespace Solspace\Freeform\Library\Diagnostics;
 
-use craft\db\Connection;
-use craft\db\Query;
-use craft\helpers\App;
+use CraftCms\Cms\Support\Env;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input\Boolean;
 use Solspace\Freeform\Attributes\Property\Input\BooleanEnv;
@@ -13,38 +12,57 @@ use Solspace\Freeform\Attributes\Property\Input\Special\Properties\FieldMapping;
 use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Attributes\Property\Validators\Required;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
 
-/** Reads saved settings; never instantiates integrations, builds clients, or renders Twig. */
+/**
+ * Reads saved settings; never instantiates integrations, builds clients, or renders Twig.
+ *
+ * Illuminate DB (no Yii Connection / craft\db\Query).
+ */
 class IntegrationReadinessScan
 {
     private \Closure $decrypt;
 
-    public function __construct(private Connection $db, ?\Closure $decrypt = null)
+    public function __construct(?\Closure $decrypt = null)
     {
         $this->decrypt = $decrypt ?? static function (string $value): false|string {
             $decoded = base64_decode($value, true);
 
-            return false === $decoded ? false : \Craft::$app->getSecurity()->decryptByKey($decoded, \Craft::$app->getConfig()->getGeneral()->securityKey);
+            return false === $decoded ? false : SecurityHelper::decryptByKey($decoded, SecurityHelper::getSecurityKey());
         };
     }
 
     public function getTasks(): array
     {
         // Keep credentials out of cached scan tasks/results.
-        $tasks = (new Query())->select(['id'])->from('{{%freeform_integrations}}')->where(['enabled' => true])->orderBy(['id' => \SORT_ASC])->all($this->db);
+        $tasks = DB::table('freeform_integrations')
+            ->select(['id'])
+            ->where('enabled', true)
+            ->orderBy('id')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
+        ;
         foreach ($tasks as &$task) {
             $task['scope'] = 'global';
         }
         unset($task);
-        $instances = (new Query())->select(['instance.id'])->from('{{%freeform_forms_integrations}} instance')
-            ->innerJoin('{{%freeform_forms}} form', '[[form.id]] = [[instance.formId]]')
-            ->leftJoin('{{%freeform_integrations}} integration', '[[integration.id]] = [[instance.integrationId]]')
-            ->where(['instance.enabled' => true, 'form.dateArchived' => null])
-            ->andWhere(['or', ['integration.enabled' => true], ['integration.id' => null]])
-            ->orderBy(['instance.id' => \SORT_ASC])->all($this->db)
+        $instances = DB::table('freeform_forms_integrations as instance')
+            ->select(['instance.id'])
+            ->join('freeform_forms as form', 'form.id', '=', 'instance.formId')
+            ->leftJoin('freeform_integrations as integration', 'integration.id', '=', 'instance.integrationId')
+            ->where('instance.enabled', true)
+            ->whereNull('form.dateArchived')
+            ->where(static function ($query) {
+                $query->where('integration.enabled', true)->orWhereNull('integration.id');
+            })
+            ->orderBy('instance.id')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
         ;
         foreach ($instances as $instance) {
             $tasks[] = $instance + ['scope' => 'form'];
@@ -61,16 +79,22 @@ class IntegrationReadinessScan
 
         try {
             if ('form' === $task['scope']) {
-                $instance = (new Query())->select(['instance.*', 'form.name AS formName'])->from('{{%freeform_forms_integrations}} instance')
-                    ->innerJoin('{{%freeform_forms}} form', '[[form.id]] = [[instance.formId]]')
-                    ->where(['instance.id' => $task['id'], 'instance.enabled' => true, 'form.dateArchived' => null])->one($this->db)
+                $row = DB::table('freeform_forms_integrations as instance')
+                    ->select(['instance.*', 'form.name as formName'])
+                    ->join('freeform_forms as form', 'form.id', '=', 'instance.formId')
+                    ->where('instance.id', $task['id'])
+                    ->where('instance.enabled', true)
+                    ->whereNull('form.dateArchived')
+                    ->first()
                 ;
+                $instance = $row ? (array) $row : null;
                 if (!$instance) {
                     return $result;
                 }
                 $context = ['formId' => (int) $instance['formId'], 'form' => $instance['formName'], 'integration' => (int) $instance['integrationId']];
             }
-            $integration = (new Query())->from('{{%freeform_integrations}}')->where(['id' => $context['integration']])->one($this->db);
+            $integrationRow = DB::table('freeform_integrations')->where('id', $context['integration'])->first();
+            $integration = $integrationRow ? (array) $integrationRow : null;
             if (!$integration) {
                 $result['scanned'] = 1;
                 $result['results'][] = $this->issue($context, 'The configured integration no longer exists.');
@@ -92,9 +116,14 @@ class IntegrationReadinessScan
             if ($instance) {
                 $metadata = array_merge($metadata, $this->metadata($instance['metadata']));
             }
-            $fields = $instance ? (new Query())->select(['field.uid', 'field.type'])->from('{{%freeform_forms_fields}} field')
-                ->innerJoin('{{%freeform_forms_rows}} row', '[[row.id]] = [[field.rowId]]')
-                ->where(['field.formId' => $instance['formId']])->indexBy('uid')->all($this->db) : [];
+            $fields = $instance ? DB::table('freeform_forms_fields as field')
+                ->select(['field.uid', 'field.type'])
+                ->join('freeform_forms_rows as row', 'row.id', '=', 'field.rowId')
+                ->where('field.formId', $instance['formId'])
+                ->get()
+                ->keyBy('uid')
+                ->map(static fn ($row) => (array) $row)
+                ->all() : [];
             $result['results'] = $this->check($integration['class'], $metadata, $fields, $context, (bool) $instance);
         } catch (\Throwable) {
             $result['results'][] = $this->issue($context, 'The saved integration settings could not be checked. Review its configuration.', skipped: true);
@@ -230,7 +259,7 @@ class IntegrationReadinessScan
     {
         // Craft 4 preserves an unresolved $VARIABLE, while Craft 5 returns null.
         // Read exact environment references consistently before checking readiness.
-        return StringHelper::isEnvVariable($value) ? App::env(substr($value, 1)) : App::parseEnv($value);
+        return StringHelper::isEnvVariable($value) ? Env::get(substr($value, 1)) : Env::parse($value);
     }
 
     /** Evaluates only the simple saved-setting predicates used by integration editors. */

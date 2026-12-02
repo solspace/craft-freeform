@@ -2,55 +2,38 @@
 
 namespace Solspace\Freeform\Bundles\ABTesting;
 
-use craft\events\RegisterUrlRulesEvent;
-use craft\web\UrlManager;
-use Solspace\Freeform\Bundles\ABTesting\Endpoints\StatisticsTracker;
-use Solspace\Freeform\Events\Event;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
+use Solspace\Freeform\Events\Forms\AfterValidateEvent;
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\AbTestRepository;
 use Solspace\Freeform\Records\AbTests\AbTestStatisticsRecord;
 use Solspace\Freeform\Records\AbTests\AbTestVariantRecord;
-use yii\web\UrlRule;
 
+/**
+ * Craft 6 controller for: `Http\Controllers\AbTesting\StatisticsTrackerController` + `routes/web.php`.
+ * Yii StatisticsTracker deleted; UrlManager rules removed.
+ */
 class ABTestingBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        $this->registerController('ab-test-statistics', StatisticsTracker::class);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AttachFormAttributesEvent::class, [$this, 'attachAttribute'])
+        ;
 
-        Event::on(
-            UrlManager::class,
-            UrlManager::EVENT_REGISTER_SITE_URL_RULES,
-            static function (RegisterUrlRulesEvent $event) {
-                $event->rules[] = new UrlRule([
-                    'pattern' => 'freeform/ab-test/tracker',
-                    'route' => 'freeform/ab-test-statistics/track',
-                    'verb' => ['POST'],
-                ]);
-            }
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->once(AfterSubmitEvent::class, [$this, 'registerSubmit'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_ATTACH_TAG_ATTRIBUTES,
-            [$this, 'attachAttribute'],
-        );
-
-        Event::once(
-            Form::class,
-            Form::EVENT_AFTER_SUBMIT,
-            [$this, 'registerSubmit'],
-        );
-
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_VALIDATE,
-            [$this, 'registerFailedSubmit'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterValidateEvent::class, [$this, 'registerFailedSubmit'])
+        ;
     }
 
     public function attachAttribute(AttachFormAttributesEvent $event): void
@@ -93,7 +76,18 @@ class ABTestingBundle extends FeatureBundle
         $record->abVariantId = $variant->id;
         $record->status = AbTestStatisticsRecord::STATUS_SERVED;
         $record->sessionId = $sessionId;
-        $record->save();
+        if (AbTestRepository::isAvailable()) {
+            $row = (new AbTestRepository())->createStatisticsRow([
+                'formId' => (int) $record->formId,
+                'abTestId' => (int) $record->abTestId,
+                'abVariantId' => (int) $record->abVariantId,
+                'status' => $record->status,
+                'sessionId' => $record->sessionId,
+            ]);
+            AbTestStatisticsRecord::hydrateFromRow($record, $row);
+        } else {
+            $record->save();
+        }
     }
 
     public function registerSubmit(SubmitEvent $event): void
@@ -116,7 +110,17 @@ class ABTestingBundle extends FeatureBundle
 
         $record->status = AbTestStatisticsRecord::STATUS_COMPLETED;
         $record->lastError = null;
-        $record->save();
+        if (AbTestRepository::isAvailable()) {
+            $row = (new AbTestRepository())->updateStatisticsRow((int) $record->id, [
+                'status' => $record->status,
+                'lastError' => $record->lastError,
+            ]);
+            if ($row) {
+                AbTestStatisticsRecord::hydrateFromRow($record, $row);
+            }
+        } else {
+            $record->save();
+        }
     }
 
     public function registerFailedSubmit(ValidationEvent $event): void
@@ -148,7 +152,17 @@ class ABTestingBundle extends FeatureBundle
 
         $record->status = AbTestStatisticsRecord::STATUS_FAILED;
         $record->lastError = json_encode($error);
-        $record->save();
+        if (AbTestRepository::isAvailable()) {
+            $row = (new AbTestRepository())->updateStatisticsRow((int) $record->id, [
+                'status' => $record->status,
+                'lastError' => $record->lastError,
+            ]);
+            if ($row) {
+                AbTestStatisticsRecord::hydrateFromRow($record, $row);
+            }
+        } else {
+            $record->save();
+        }
     }
 
     /**

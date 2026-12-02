@@ -6,17 +6,15 @@ use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveysBundle;
 use Solspace\Freeform\Events\Freeform\RegisterSettingsNavigationEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
-use Solspace\Freeform\Services\SettingsService;
-use yii\base\Event;
 
 class RegisterSettings extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            SettingsService::class,
-            SettingsService::EVENT_REGISTER_SETTINGS_NAVIGATION,
+        ($dispatcher ?? app(FreeformDispatcher::class))->listen(
+            RegisterSettingsNavigationEvent::class,
             static function (RegisterSettingsNavigationEvent $event) {
                 if (!PermissionHelper::checkPermission(SurveysBundle::PERMISSION_SURVEYS_ACCESS)) {
                     return;

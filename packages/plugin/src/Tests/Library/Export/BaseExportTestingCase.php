@@ -12,9 +12,12 @@ use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 abstract class BaseExportTestingCase extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     protected Form|MockObject $formMock;
     protected MockObject|SubmissionQuery $queryMock;
     protected $resourceMock;

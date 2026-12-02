@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types\Generators;
 
-use craft\gql\base\GeneratorInterface;
-use craft\gql\base\ObjectType;
-use craft\gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\Contracts\GeneratorInterface;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\Types\ObjectType;
 use Solspace\Freeform\Bundles\GraphQL\Types\AbstractObjectType;
 
 abstract class AbstractGenerator implements GeneratorInterface

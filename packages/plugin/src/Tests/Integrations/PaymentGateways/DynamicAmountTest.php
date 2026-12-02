@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Integrations\PaymentGateways;
 
+use Illuminate\Http\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +18,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\CalculationField;
 use Solspace\Freeform\Fields\Implementations\Pro\RangeField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Http\Controllers\Payments\Stripe\PaymentIntentsController;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\DynamicAmountService;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
@@ -25,14 +27,11 @@ use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPriceService;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Fields\SquareField;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Services\SquarePriceService;
-use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Controllers\PaymentIntentsController;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripePriceService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Translations\TranslationTable;
-use yii\base\Event;
-use yii\web\Response;
 
 #[CoversClass(DynamicAmountService::class)]
 #[CoversClass(MolliePriceService::class)]
@@ -59,13 +58,6 @@ class DynamicAmountTest extends TestCase
             return null;
         });
         $this->validators = [new NumericFieldValidation(), new RangeFieldValidation()];
-    }
-
-    protected function tearDown(): void
-    {
-        foreach ($this->validators as $validator) {
-            Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
-        }
     }
 
     #[DataProvider('gateways')]

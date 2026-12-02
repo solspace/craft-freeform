@@ -2,30 +2,22 @@
 
 namespace Solspace\Freeform\Events\Integrations;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
-class PushEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Dispatched for every CRM integration, so listeners must check {@see getIntegration()}.
+ */
+class PushEvent extends CancelableEvent
 {
     public function __construct(
         private IntegrationInterface $integration,
         private string $category,
         private array $values
-    ) {
-        parent::__construct();
-    }
-
-    public function fields(): array
-    {
-        return array_merge(
-            parent::fields(),
-            [
-                'integration',
-                'category',
-                'values',
-            ]
-        );
-    }
+    ) {}
 
     public function getIntegration(): IntegrationInterface
     {

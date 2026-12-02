@@ -1,5 +1,16 @@
 <?php
 
+use Solspace\Freeform\Http\Controllers\Api\NativeApiRoutes;
+
+/*
+ * Yii fallback for public headless API paths.
+ * Native twins live under `freeform/api/native/…` and, when FREEFORM_NATIVE_API is on,
+ * are remounted at these same public paths (`packages/plugin/routes/web.php`).
+ */
+if (NativeApiRoutes::isEnabled()) {
+    return [];
+}
+
 return [
     'freeform/api/forms/<handle:[\w\-]+>/manifest' => 'freeform/api/headless/manifest/get',
     'freeform/api/forms/<handle:[\w\-]+>/submit' => 'freeform/api/headless/submit/post',

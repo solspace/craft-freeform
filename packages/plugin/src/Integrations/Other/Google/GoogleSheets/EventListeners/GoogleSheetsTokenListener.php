@@ -4,19 +4,16 @@ namespace Solspace\Freeform\Integrations\Other\Google\GoogleSheets\EventListener
 
 use Solspace\Freeform\Events\Integrations\OAuth2\InitiateAuthenticationFlowEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\Types\Other\GoogleSheetsIntegrationInterface;
-use yii\base\Event;
 
 class GoogleSheetsTokenListener extends FeatureBundle
 {
-    public function __construct(
-    ) {
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_INITIATE_AUTHENTICATION_FLOW,
-            [$this, 'onInitAuthentication']
-        );
+    public function __construct(?FreeformDispatcher $dispatcher = null)
+    {
+        $bus = $dispatcher ?? app(FreeformDispatcher::class);
+
+        $bus->listen(InitiateAuthenticationFlowEvent::class, [$this, 'onInitAuthentication']);
     }
 
     public function onInitAuthentication(InitiateAuthenticationFlowEvent $event): void

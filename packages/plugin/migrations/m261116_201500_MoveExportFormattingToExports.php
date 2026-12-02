@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\migrations;
 
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
 use Solspace\Freeform\Library\Configuration\ExportFormatting;
 use Solspace\Freeform\Library\Configuration\ExportFormattingUpgrade;
 use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
@@ -12,11 +13,11 @@ class m261116_201500_MoveExportFormattingToExports extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $config = \Craft::$app->projectConfig;
+        $config = app(ProjectConfig::class);
         // Loaded database config retains the old values even when a deployment's
         // incoming YAML has already removed the retired settings.
         $stored = $config->get('plugins.freeform.settings') ?? [];
-        $overrides = \Craft::$app->config->getConfigFromFile('freeform');
+        $overrides = config('freeform') ?? config('craft.plugins.freeform') ?? [];
         $legacy = array_replace($stored, \is_array($overrides) ? $overrides : []);
 
         foreach ([ExportProfileRecord::TABLE, ExportSettingRecord::TABLE] as $table) {

@@ -16,7 +16,10 @@ use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\PaymentGateways\Events\AfterUpdateMetadataEvent;
+use Solspace\Freeform\Integrations\PaymentGateways\Events\BeforeUpdateMetadataEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Properties\WebhookUrlGenerator;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\Types\PaymentGateways\PaymentGatewayIntegration;
@@ -34,8 +37,14 @@ class Stripe extends PaymentGatewayIntegration
 {
     public const LOG_CATEGORY = 'Stripe';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeUpdateMetadataEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_UPDATE_PAYMENT_METADATA = 'update-payment-metadata';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterUpdateMetadataEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_UPDATE_PAYMENT_METADATA = 'after-update-payment-metadata';
 
     public const CATEGORY_CUSTOMER = 'customer';

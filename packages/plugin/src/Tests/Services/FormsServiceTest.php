@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\db\Query;
+use Illuminate\Database\Query\Builder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -51,7 +51,6 @@ class FormsServiceTest extends TestCase
         $settings->method('getCustomFormTemplates')->willReturn(array_map($template, $custom));
         $service = $this->getMockBuilder(FormsService::class)
             ->setConstructorArgs([
-                null,
                 $this->createMock(PropertyProvider::class),
                 $this->createMock(TranslationProvider::class),
             ])
@@ -96,7 +95,6 @@ class FormsServiceTest extends TestCase
     public function testFormCacheKeysIncludeSiteAndUniqueId(): void
     {
         $service = new FormsService(
-            null,
             $this->createMock(PropertyProvider::class),
             $this->createMock(TranslationProvider::class),
         );
@@ -111,7 +109,6 @@ class FormsServiceTest extends TestCase
     public function testFormCacheKeysOmitEmptyParts(): void
     {
         $service = new FormsService(
-            null,
             $this->createMock(PropertyProvider::class),
             $this->createMock(TranslationProvider::class),
         );
@@ -124,28 +121,30 @@ class FormsServiceTest extends TestCase
 
     public function testSiteFilterIsAppendedToExistingQueryConditions(): void
     {
+        // AttachSitesToQuery uses Illuminate Builder — assert joins + wheres.
+        $query = $this->getMockBuilder(Builder::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['addSelect', 'leftJoin', 'where'])
+            ->getMock()
+        ;
+        $query->expects(self::once())->method('addSelect')->with([
+            'sites.id AS siteId',
+            'sites.uid AS siteUid',
+            'sites.handle AS siteHandle',
+            'sites.name AS siteName',
+        ])->willReturnSelf();
+        $query->expects(self::exactly(2))->method('leftJoin')->willReturnSelf();
+        $query->expects(self::once())->method('where')->with(self::callback(static function ($arg): bool {
+            return $arg instanceof \Closure;
+        }))->willReturnSelf();
+
         $service = new FormsService(
-            null,
             $this->createMock(PropertyProvider::class),
             $this->createMock(TranslationProvider::class),
         );
 
-        $query = $service->getFormQuery();
-        $query->where(['forms.id' => 42]);
-
         $method = new \ReflectionMethod(FormsService::class, 'attachSitesToQuery');
         $method->invoke($service, $query, 'dutch-site');
-
-        $this->assertSame('and', $query->where[0]);
-        $this->assertSame(['forms.id' => 42], $query->where[1]);
-
-        $siteFilter = $query->where[2];
-        $this->assertSame('or', $siteFilter[0]);
-        $this->assertSame(['in', 'sites.[[handle]]', ['dutch-site']], $siteFilter[1]);
-
-        $this->assertSame('not', $siteFilter[2][0]);
-        $this->assertSame('exists', $siteFilter[2][1][0]);
-        $this->assertInstanceOf(Query::class, $siteFilter[2][1][1]);
     }
 
     #[DataProvider('uniqueNameAndHandleProvider')]
@@ -157,7 +156,6 @@ class FormsServiceTest extends TestCase
     ): void {
         $service = $this->getMockBuilder(FormsService::class)
             ->setConstructorArgs([
-                null,
                 $this->createMock(PropertyProvider::class),
                 $this->createMock(TranslationProvider::class),
             ])

@@ -15,19 +15,21 @@ namespace Solspace\Freeform\Bundles\Notifications\SendListeners;
 
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
-use yii\base\Event;
 
 class AdminNotifications extends NotificationListener
 {
     public function __construct(
         private NotificationsProvider $notificationsProvider,
         private FreeformQueueHandler $queueHandler,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(Form::class, Form::EVENT_SEND_NOTIFICATIONS, [$this, 'sendToRecipients']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SendNotificationsEvent::class, [$this, 'sendToRecipients'])
+        ;
     }
 
     public function sendToRecipients(SendNotificationsEvent $event): void

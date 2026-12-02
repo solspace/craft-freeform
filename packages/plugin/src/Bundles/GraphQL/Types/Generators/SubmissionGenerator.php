@@ -2,11 +2,12 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types\Generators;
 
-use craft\gql\base\Generator;
-use craft\gql\base\GeneratorInterface;
-use craft\gql\base\SingleGeneratorInterface;
-use craft\gql\GqlEntityRegistry;
-use craft\helpers\Gql;
+use CraftCms\Cms\Gql\Contracts\GeneratorInterface;
+use CraftCms\Cms\Gql\Contracts\SingleGeneratorInterface;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\GqlHelper;
+use CraftCms\Cms\Gql\Types\Generators\Generator;
+use CraftCms\Cms\Support\Facades\Gql as GqlFacade;
 use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\SubmissionInterface;
 use Solspace\Freeform\Bundles\GraphQL\Types\SubmissionType;
@@ -34,7 +35,7 @@ class SubmissionGenerator extends Generator implements GeneratorInterface, Singl
         foreach ($forms as $form) {
             $requiredContexts = Submission::gqlScopesByContext($form);
 
-            if (!Gql::isSchemaAwareOf($requiredContexts) && !Gql::isSchemaAwareOf(GqlPermissions::CATEGORY_SUBMISSIONS.'.all')) {
+            if (!GqlHelper::isSchemaAwareOf($requiredContexts) && !GqlHelper::isSchemaAwareOf(GqlPermissions::CATEGORY_SUBMISSIONS.'.all')) {
                 continue;
             }
 
@@ -56,7 +57,7 @@ class SubmissionGenerator extends Generator implements GeneratorInterface, Singl
         }
 
         $fields = array_merge(self::getResolverFields(), SubmissionInterface::getFieldDefinitions());
-        $fields = \Craft::$app->getGql()->prepareFieldDefinitions($fields, $typeName);
+        $fields = GqlFacade::prepareFieldDefinitions($fields, $typeName);
 
         return GqlEntityRegistry::createEntity($typeName, new SubmissionType([
             'name' => $typeName,

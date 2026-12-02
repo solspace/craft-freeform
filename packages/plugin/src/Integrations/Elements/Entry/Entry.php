@@ -2,9 +2,11 @@
 
 namespace Solspace\Freeform\Integrations\Elements\Entry;
 
-use craft\base\Element;
-use craft\elements\Entry as CraftEntry;
-use craft\models\Section;
+use CraftCms\Cms\Element\Element;
+use CraftCms\Cms\Entry\Elements\Entry as CraftEntry;
+use CraftCms\Cms\Section\Data\Section;
+use CraftCms\Cms\Support\Facades\Sections;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Attributes\Property\Flag;
@@ -93,7 +95,7 @@ class Entry extends ElementIntegration
             $entry = new CraftEntry([
                 'sectionId' => $sectionId,
                 'typeId' => $entryTypeId,
-                'siteId' => $this->getSectionSiteId(\Craft::$app->getEntries()->getSectionById($sectionId)),
+                'siteId' => $this->getSectionSiteId(Sections::getSectionById($sectionId)),
             ]);
         }
 
@@ -131,7 +133,7 @@ class Entry extends ElementIntegration
     {
         $sectionSiteIds = $section->getSiteIds();
 
-        $currentSiteId = \Craft::$app->getSites()->getCurrentSite()->getId();
+        $currentSiteId = Sites::getCurrentSite()->id;
 
         if (\in_array($currentSiteId, $sectionSiteIds)) {
             return $currentSiteId;

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
@@ -29,8 +29,8 @@ use Solspace\Freeform\Fields\Traits\MultipleValueTrait;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Attributes\TableAttributesCollection;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Symfony\Component\Serializer\Attribute\Ignore;
-use yii\base\Event;
 
 #[Type(
     name: 'Table',
@@ -329,13 +329,11 @@ class TableField extends AbstractField implements MultiValueInterface, MultiDime
 
     public function getTableAttributes(): TableAttributesCollection
     {
-        $event = new CompileFieldAttributesEvent(
+        $event = app(FreeformDispatcher::class)->dispatch(new CompileFieldAttributesEvent(
             $this,
             $this->tableAttributes->clone(),
             TableAttributesCollection::class
-        );
-
-        Event::trigger($this, self::EVENT_COMPILE_ATTRIBUTES, $event);
+        ));
 
         return $event->getAttributes();
     }

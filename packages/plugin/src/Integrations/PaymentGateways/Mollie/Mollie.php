@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Mollie;
 
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
 use GuzzleHttp\Client;
 use Mollie\Api\MollieApiClient;
 use Solspace\Freeform\Attributes\Integration\Type;
@@ -84,7 +84,7 @@ class Mollie extends PaymentGatewayIntegration
             return $this->webhookUrl;
         }
 
-        return UrlHelper::siteUrl('freeform/payments/mollie/webhook');
+        return Url::siteUrl('freeform/payments/mollie/webhook');
     }
 
     public function checkConnection(Client $client): bool

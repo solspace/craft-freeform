@@ -3,12 +3,20 @@
 namespace Solspace\Freeform\Events\Integrations\ElementIntegrations;
 
 use CraftCms\Cms\Field\Contracts\FieldInterface as CraftFieldInterface;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Fields\FieldInterface as FreeformFieldInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
-class ProcessValueEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Separate from the CRM {@see \Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent}.
+ * Listeners receive every element integration value, so they must check {@see getIntegration()}.
+ * Set `$event->isValid = false` to skip the value entirely.
+ */
+class ProcessValueEvent extends CancelableEvent
 {
     public function __construct(
         private IntegrationInterface $integration,
@@ -17,9 +25,7 @@ class ProcessValueEvent extends CancelableArrayableEvent
         private ?FreeformFieldInterface $freeformField,
         private string $handle,
         private mixed $value,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function fields(): array
     {

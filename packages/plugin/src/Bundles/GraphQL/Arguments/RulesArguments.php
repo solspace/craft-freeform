@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Arguments;
 
-use craft\gql\base\Arguments;
+use CraftCms\Cms\Gql\Arguments\Arguments;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\FieldRuleInterface;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\PageRuleInterface;

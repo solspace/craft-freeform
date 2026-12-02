@@ -14,32 +14,46 @@
 namespace Solspace\Freeform\Form;
 
 use Carbon\Carbon;
-use craft\db\Query;
-use craft\elements\User;
-use craft\helpers\Template;
+use CraftCms\Cms\Support\Template;
+use CraftCms\Cms\User\Elements\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Form\Type;
 use Solspace\Freeform\Bundles\Form\FormUserProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\FormSchedule;
 use Solspace\Freeform\Bundles\Form\Limiting\SubmissionLimit;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\Fields\TransformValueEvent;
+use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
+use Solspace\Freeform\Events\Forms\AfterAsyncSpamValidationEvent;
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\AfterResetEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
+use Solspace\Freeform\Events\Forms\AfterValidateEvent;
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\BeforeResetEvent;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
+use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\CreateSubmissionEvent;
 use Solspace\Freeform\Events\Forms\DisableFunctionalityEvent;
 use Solspace\Freeform\Events\Forms\DuplicateCheckEvent;
 use Solspace\Freeform\Events\Forms\FormLoadedEvent;
 use Solspace\Freeform\Events\Forms\GetCustomPropertyEvent;
-use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\PersistStateEvent;
 use Solspace\Freeform\Events\Forms\QuickLoadEvent;
 use Solspace\Freeform\Events\Forms\RegisterContextEvent;
-use Solspace\Freeform\Events\Forms\RenderTagEvent;
-use Solspace\Freeform\Events\Forms\ResetEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterClosingTagEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterOpenTagEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeOpenTagEvent;
+use Solspace\Freeform\Events\Forms\RenderCaptchasEvent;
 use Solspace\Freeform\Events\Forms\SetFieldValuesEvent;
 use Solspace\Freeform\Events\Forms\SetPropertiesEvent;
-use Solspace\Freeform\Events\Forms\ValidationEvent;
+use Solspace\Freeform\Events\Forms\StoreSubmissionEvent;
+use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
@@ -61,17 +75,14 @@ use Solspace\Freeform\Library\Database\SubmissionHandlerInterface;
 use Solspace\Freeform\Library\DataObjects\DisabledFunctionality;
 use Solspace\Freeform\Library\DataObjects\FormActionInterface;
 use Solspace\Freeform\Library\DataObjects\Relations;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FormTypes\FormTypeInterface;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
-use Solspace\Freeform\Records\Form\FormIntegrationRecord;
-use Solspace\Freeform\Records\IntegrationRecord;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Twig\Markup;
-use yii\base\Event;
-use yii\web\Request;
 
 abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregate, CustomNormalizerInterface, \JsonSerializable
 {
@@ -79,41 +90,184 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     public const ACTION_KEY = 'freeform-action';
     public const SUBMISSION_FLASH_KEY = 'freeform_submission_flash';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see GraphQLRequestEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_GRAPHQL_REQUEST = 'graphql-request';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see HeadlessRequestEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_HEADLESS_REQUEST = 'headless-request';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see FormLoadedEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_FORM_LOADED = 'form-loaded';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see DuplicateCheckEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_CHECK_DUPLICATE = 'check-duplicate';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see StoreSubmissionEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_ON_STORE_SUBMISSION = 'on-store-submission';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RegisterContextEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REGISTER_CONTEXT = 'register-context';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderBeforeOpenTagEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_BEFORE_OPEN_TAG = 'render-before-opening-tag';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderAfterOpenTagEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_AFTER_OPEN_TAG = 'render-after-opening-tag';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderBeforeClosingTagEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_BEFORE_CLOSING_TAG = 'render-before-closing-tag';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderAfterClosingTagEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_AFTER_CLOSING_TAG = 'render-after-closing-tag';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderCaptchasEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_CAPTCHAS = 'render-captchas';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see CollectScriptsEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_COLLECT_SCRIPTS = 'collect-scripts';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see OutputAsJsonEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_OUTPUT_AS_JSON = 'output-as-json';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SetPropertiesEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_SET_PROPERTIES = 'set-properties';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SetFieldValuesEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_SET_FIELD_VALUES = 'set-field-values';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SubmitEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_SUBMIT = 'submit';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SubmitResponseEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_ON_SUBMIT_RESPONSE = 'on-submit-response';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterSubmitEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_SUBMIT = 'after-submit';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterSubmitAttemptEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_SUBMIT_ATTEMPT = 'after-submit-attempt';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterAsyncSpamValidationEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_ASYNC_SPAM_VALIDATION = 'after-async-spam-validation';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeValidateEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_VALIDATE = 'before-validate';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterValidateEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_VALIDATE = 'after-validate';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AttachFormAttributesEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_ATTACH_TAG_ATTRIBUTES = 'attach-tag-attributes';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeHandleRequestEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_HANDLE_REQUEST = 'before-handle-request';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterHandleRequestEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_HANDLE_REQUEST = 'after-handle-request';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeResetEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_RESET = 'before-reset-form';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterResetEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_RESET = 'after-reset-form';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see PersistStateEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PERSIST_STATE = 'persist-state';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see ReturnUrlEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_GENERATE_RETURN_URL = 'generate-return-url';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see PrepareAjaxResponsePayloadEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD = 'prepare-ajax-response-payload';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see CreateSubmissionEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_CREATE_SUBMISSION = 'create-submission';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SendNotificationsEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_SEND_NOTIFICATIONS = 'send-notifications';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see GetCustomPropertyEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_GET_CUSTOM_PROPERTY = 'get-custom-property';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see QuickLoadEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_QUICK_LOAD = 'quick-load';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see ContextRetrievalEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_CONTEXT_RETRIEVAL = 'context-retrieval';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see DisableFunctionalityEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_DISABLE_FUNCTIONALITY = 'disable-functionality';
 
     public const PROPERTY_STORED_VALUES = 'storedValues';
@@ -201,7 +355,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         $this->siteName = $config['siteName'] ?? null;
         $this->siteHandle = $config['siteHandle'] ?? null;
 
-        Event::trigger(self::class, self::EVENT_FORM_LOADED, new FormLoadedEvent($this));
+        $this->dispatcher()->dispatch(new FormLoadedEvent($this));
     }
 
     public function __toString(): string
@@ -216,8 +370,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             return $this->accessor->getValue($generalSettings, $name);
         }
 
-        $event = new GetCustomPropertyEvent($this, $name);
-        Event::trigger(self::class, self::EVENT_GET_CUSTOM_PROPERTY, $event);
+        $event = $this->dispatcher()->dispatch(new GetCustomPropertyEvent($this, $name));
 
         if ($event->getIsSet()) {
             return $event->getValue();
@@ -226,8 +379,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function __isset(string $name): bool
     {
-        $event = new GetCustomPropertyEvent($this, $name);
-        Event::trigger(self::class, self::EVENT_GET_CUSTOM_PROPERTY, $event);
+        $event = $this->dispatcher()->dispatch(new GetCustomPropertyEvent($this, $name));
 
         return $event->getIsSet();
     }
@@ -381,13 +533,11 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         static $integrationStateMap = [];
 
         if (!isset($integrationStateMap[$this->getId()])) {
-            $integrationStateMap[$this->getId()] = (new Query())
-                ->select('fi.[[enabled]]')
-                ->from(FormIntegrationRecord::TABLE.' fi')
-                ->innerJoin(IntegrationRecord::TABLE.' i', 'fi.[[integrationId]] = i.[[id]]')
-                ->indexBy('i.handle')
-                ->where(['fi.[[formId]]' => $this->getId()])
-                ->column()
+            $integrationStateMap[$this->getId()] = DB::table('freeform_forms_integrations as fi')
+                ->join('freeform_integrations as i', 'i.id', '=', 'fi.integrationId')
+                ->where('fi.formId', $this->getId())
+                ->pluck('fi.enabled', 'i.handle')
+                ->all()
             ;
         }
 
@@ -624,7 +774,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function isDuplicate(): bool
     {
-        Event::trigger(self::class, self::EVENT_CHECK_DUPLICATE, new DuplicateCheckEvent($this));
+        $this->dispatcher()->dispatch(new DuplicateCheckEvent($this));
 
         return $this->duplicate;
     }
@@ -667,7 +817,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             return null;
         }
 
-        return \Craft::$container->get(FormUserProvider::class)->getUser($this->createdByUserId);
+        return app(FormUserProvider::class)->getUser($this->createdByUserId);
     }
 
     public function getUpdatedBy(): ?User
@@ -676,7 +826,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             return null;
         }
 
-        return \Craft::$container->get(FormUserProvider::class)->getUser($this->updatedByUserId);
+        return app(FormUserProvider::class)->getUser($this->updatedByUserId);
     }
 
     public function getDateArchived(): ?Carbon
@@ -732,8 +882,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             return false;
         }
 
-        $event = new HandleRequestEvent($this, $request, $lookupCall);
-        Event::trigger(self::class, self::EVENT_BEFORE_HANDLE_REQUEST, $event);
+        $event = $this->dispatcher()->dispatch(new BeforeHandleRequestEvent($this, $request, $lookupCall));
 
         if (!$event->isValid) {
             return false;
@@ -743,8 +892,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             $this->validate();
         }
 
-        $event = new HandleRequestEvent($this, $request, $lookupCall);
-        Event::trigger(self::class, self::EVENT_AFTER_HANDLE_REQUEST, $event);
+        $event = $this->dispatcher()->dispatch(new AfterHandleRequestEvent($this, $request, $lookupCall));
 
         return $event->isValid;
     }
@@ -772,11 +920,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
         $this->createSubmission();
 
-        Event::trigger(
-            self::class,
-            self::EVENT_QUICK_LOAD,
-            new QuickLoadEvent($this, $payload)
-        );
+        $this->dispatcher()->dispatch(new QuickLoadEvent($this, $payload));
     }
 
     public function persistState(): void
@@ -785,7 +929,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             return;
         }
 
-        Event::trigger(self::class, self::EVENT_PERSIST_STATE, new PersistStateEvent($this));
+        $this->dispatcher()->dispatch(new PersistStateEvent($this));
     }
 
     public function registerContext(?array $renderProperties = null): void
@@ -804,7 +948,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             return;
         }
 
-        Event::trigger(self::class, self::EVENT_REGISTER_CONTEXT, new RegisterContextEvent($this));
+        $this->dispatcher()->dispatch(new RegisterContextEvent($this));
     }
 
     public function render(?array $renderProperties = null): ?Markup
@@ -905,20 +1049,19 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
         $output = '';
 
-        $beforeTag = new RenderTagEvent($this);
+        $beforeTag = new RenderBeforeOpenTagEvent($this);
         if (!$this->preview) {
-            Event::trigger(self::class, self::EVENT_RENDER_BEFORE_OPEN_TAG, $beforeTag);
+            $this->dispatcher()->dispatch($beforeTag);
         }
         $output .= $beforeTag->getChunksAsString();
 
-        $event = new AttachFormAttributesEvent($this);
-        Event::trigger(self::class, self::EVENT_ATTACH_TAG_ATTRIBUTES, $event);
+        $this->dispatcher()->dispatch(new AttachFormAttributesEvent($this));
 
         $output .= '<form'.$this->getAttributes().$this->getAttributes()->getForm().'>'.\PHP_EOL;
 
-        $afterTag = new RenderTagEvent($this);
+        $afterTag = new RenderAfterOpenTagEvent($this);
         if (!$this->preview) {
-            Event::trigger(self::class, self::EVENT_RENDER_AFTER_OPEN_TAG, $afterTag);
+            $this->dispatcher()->dispatch($afterTag);
         }
         $output .= $afterTag->getChunksAsString();
 
@@ -929,14 +1072,12 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     {
         $output = '';
 
-        $beforeTag = new RenderTagEvent($this, $generateTag);
-        Event::trigger(self::class, self::EVENT_RENDER_BEFORE_CLOSING_TAG, $beforeTag);
+        $beforeTag = $this->dispatcher()->dispatch(new RenderBeforeClosingTagEvent($this, $generateTag));
         $output .= $beforeTag->getChunksAsString();
 
         $output .= $generateTag ? '</form>' : '';
 
-        $afterTag = new RenderTagEvent($this, $generateTag);
-        Event::trigger(self::class, self::EVENT_RENDER_AFTER_CLOSING_TAG, $afterTag);
+        $afterTag = $this->dispatcher()->dispatch(new RenderAfterClosingTagEvent($this, $generateTag));
         $output .= $afterTag->getChunksAsString();
 
         return Template::raw($output);
@@ -944,8 +1085,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function renderCaptchas(): Markup
     {
-        $event = new RenderTagEvent($this);
-        Event::trigger(self::class, self::EVENT_RENDER_CAPTCHAS, $event);
+        $event = $this->dispatcher()->dispatch(new RenderCaptchasEvent($this));
 
         return Template::raw($event->getChunksAsString());
     }
@@ -969,8 +1109,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     {
         $disableSettings = $this->disableFunctionality ?: $this->getProperties()->get(self::DATA_DISABLE);
 
-        $event = new DisableFunctionalityEvent($this, $disableSettings);
-        Event::trigger($this, self::EVENT_DISABLE_FUNCTIONALITY, $event);
+        $event = $this->dispatcher()->dispatch(new DisableFunctionalityEvent($this, $disableSettings));
 
         $disableSettings = $event->getSettings();
 
@@ -995,8 +1134,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function setFieldValues(array $values): self
     {
-        $event = new SetFieldValuesEvent($this, $values);
-        Event::trigger($this, self::EVENT_SET_FIELD_VALUES, $event);
+        $event = $this->dispatcher()->dispatch(new SetFieldValuesEvent($this, $values));
 
         $properties = $this->getProperties();
         $storedValues = $properties->get(self::PROPERTY_STORED_VALUES, []);
@@ -1016,12 +1154,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function setProperties(?array $properties = null): self
     {
-        $event = new SetPropertiesEvent($this, $properties ?? []);
-        Event::trigger(
-            $this,
-            self::EVENT_SET_PROPERTIES,
-            $event
-        );
+        $event = $this->dispatcher()->dispatch(new SetPropertiesEvent($this, $properties ?? []));
 
         $this->propertyBag->merge($event->getProperties());
 
@@ -1066,14 +1199,13 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function reset(): void
     {
-        $event = new ResetEvent($this);
-        Event::trigger(self::class, self::EVENT_BEFORE_RESET, $event);
+        $event = $this->dispatcher()->dispatch(new BeforeResetEvent($this));
 
         if (!$event->isValid) {
             return;
         }
 
-        Event::trigger(self::class, self::EVENT_AFTER_RESET, $event);
+        $this->dispatcher()->dispatch(new AfterResetEvent($this));
     }
 
     public function getFieldPrefix(): ?string
@@ -1153,8 +1285,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             'siteHandle' => $this->getSiteHandle(),
         ];
 
-        $event = new OutputAsJsonEvent($this, $object);
-        Event::trigger(self::class, self::EVENT_OUTPUT_AS_JSON, $event);
+        $event = $this->dispatcher()->dispatch(new OutputAsJsonEvent($this, $object));
 
         return $event->getJsonObject();
     }
@@ -1226,8 +1357,9 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
                 continue;
             }
 
-            $event = new TransformValueEvent($field, $fields->get($field)->getValue());
-            Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new TransformFromPostEvent($field, $fields->get($field)->getValue())
+            );
 
             if (!$event->isValid) {
                 continue;
@@ -1257,24 +1389,22 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         return $this->siteHandle;
     }
 
+    private function dispatcher(): FreeformDispatcher
+    {
+        return app(FreeformDispatcher::class);
+    }
+
     private function createSubmission(): void
     {
         $submission = Submission::create($this);
-        $event = new CreateSubmissionEvent($this, $submission);
-
-        Event::trigger(
-            self::class,
-            self::EVENT_CREATE_SUBMISSION,
-            $event,
-        );
+        $event = $this->dispatcher()->dispatch(new CreateSubmissionEvent($this, $submission));
 
         $this->setSubmission($event->getSubmission());
     }
 
     private function validate(): void
     {
-        $event = new ValidationEvent($this);
-        Event::trigger(self::class, self::EVENT_BEFORE_VALIDATE, $event);
+        $event = $this->dispatcher()->dispatch(new BeforeValidateEvent($this));
 
         if (!$event->isValid) {
             $this->valid = $event->getValidationOverride();
@@ -1315,8 +1445,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
         $this->valid = $isFormValid;
 
-        $event = new ValidationEvent($this);
-        Event::trigger(self::class, self::EVENT_AFTER_VALIDATE, $event);
+        $event = $this->dispatcher()->dispatch(new AfterValidateEvent($this));
 
         if (!$event->isValid) {
             $this->valid = $event->getValidationOverride();

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Arguments\Inputs;
 
-use craft\gql\base\Arguments;
+use CraftCms\Cms\Gql\Arguments\Arguments;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Types\Inputs\UrlParameterTrackingInputType;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
@@ -20,7 +20,7 @@ class UrlParameterTrackingInputArguments extends Arguments
 
     public static function getArguments(): array
     {
-        $integrationProvider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $integrationProvider = app(FormIntegrationsProvider::class);
         $urlParameterTracking = $integrationProvider->getSingleton(self::$form, UrlParameterTracking::class);
 
         if (!$urlParameterTracking) {

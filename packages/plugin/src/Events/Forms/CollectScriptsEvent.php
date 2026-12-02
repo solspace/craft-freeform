@@ -3,20 +3,22 @@
 namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Library\Attributes\Attributes;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\FileHelper;
-use yii\base\Event;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 
-class CollectScriptsEvent extends Event
+/**
+ * Freeform-owned script collection event (no Yii base).
+ * Dispatched via {@see FreeformDispatcher}.
+ */
+class CollectScriptsEvent
 {
     private const ELEMENT_SCRIPT = 'script';
     private const ELEMENT_STYLE = 'style';
 
     private array $chunks = [];
 
-    public function __construct(private array $manifest)
-    {
-        parent::__construct();
-    }
+    public function __construct(private array $manifest) {}
 
     public function getHtml(): string
     {
@@ -51,13 +53,13 @@ class CollectScriptsEvent extends Event
         if ($isAbsolute) {
             $fullPath = $filePath;
         } else {
-            $fullPath = \Craft::getAlias('@freeform/Resources/'.$filePath);
+            $fullPath = ResourceUrlHelper::alias('@freeform/Resources/'.$filePath);
         }
 
         if ($isAbsolute) {
-            $url = \Craft::$app->assetManager->getPublishedUrl($fullPath, true);
+            $url = ResourceUrlHelper::publishedUrl($fullPath, true);
         } else {
-            $url = \Craft::$app->assetManager->getPublishedUrl('@freeform-resources', true, $filePath);
+            $url = ResourceUrlHelper::publishedUrl('@freeform-resources', true, $filePath);
         }
 
         $attributes = new Attributes($attributes ?? []);

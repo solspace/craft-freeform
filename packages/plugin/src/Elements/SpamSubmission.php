@@ -2,14 +2,17 @@
 
 namespace Solspace\Freeform\Elements;
 
-use craft\elements\actions\Restore;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Element\Actions\Restore;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Elements\Actions\AllowSpamAction;
 use Solspace\Freeform\Elements\Actions\DeleteAllSubmissionsAction;
 use Solspace\Freeform\Elements\Actions\DeleteSubmissionAction;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+
+use function CraftCms\Cms\template;
 
 class SpamSubmission extends Submission
 {
@@ -38,17 +41,17 @@ class SpamSubmission extends Submission
 
     public function getCpEditUrl(): ?string
     {
-        return $this->getIsEditable() ? UrlHelper::cpUrl('freeform/spam/'.$this->id) : false;
+        return $this->getIsEditable() ? Url::cpUrl('freeform/spam/'.$this->id) : false;
     }
 
     protected static function defineSources(?string $context = null): array
     {
         $sources = parent::defineSources($context);
-        if (version_compare(\Craft::$app->version, '6.0.0-dev', '<')) {
+        if (version_compare(Cms::version(), '6.0.0-dev', '<')) {
             return $sources;
         }
 
-        $reason = \Craft::$app->request->getQueryParam('spamReason');
+        $reason = request()->query('spamReason');
         if (!\is_string($reason) || !\in_array($reason, SpamReason::getReasons(), true)) {
             return $sources;
         }
@@ -72,11 +75,6 @@ class SpamSubmission extends Submission
         return ['spamActions', ...parent::defineDefaultTableAttributes($source)];
     }
 
-    protected function tableAttributeHtml(string $attribute): string
-    {
-        return 'spamActions' === $attribute ? $this->spamActionsHtml() : parent::tableAttributeHtml($attribute);
-    }
-
     protected function attributeHtml(string $attribute): string
     {
         return 'spamActions' === $attribute ? $this->spamActionsHtml() : parent::attributeHtml($attribute);
@@ -90,36 +88,27 @@ class SpamSubmission extends Submission
             $message = Freeform::t('Are you sure you want to delete all submissions for this form?');
         }
 
+        // Actions are returned as configs; the native element index creates them with the element type.
         $actions = [
-            \Craft::$app->elements->createAction(
-                [
-                    'type' => AllowSpamAction::class,
-                    'confirmationMessage' => Freeform::t('Are you sure you want allow the selected spam submissions?'),
-                    'successMessage' => Freeform::t('Submissions no longer marked as spam.'),
-                ]
-            ),
-            \Craft::$app->elements->createAction(
-                [
-                    'type' => DeleteSubmissionAction::class,
-                    'confirmationMessage' => Freeform::t('Are you sure you want to delete the selected submissions?'),
-                    'successMessage' => Freeform::t('Submissions deleted.'),
-                ]
-            ),
-            \Craft::$app->elements->createAction(
-                [
-                    'type' => DeleteAllSubmissionsAction::class,
-                    'confirmationMessage' => $message,
-                    'successMessage' => Freeform::t('Submissions deleted.'),
-                ]
-            ),
+            [
+                'type' => AllowSpamAction::class,
+                'confirmationMessage' => Freeform::t('Are you sure you want allow the selected spam submissions?'),
+                'successMessage' => Freeform::t('Submissions no longer marked as spam.'),
+            ],
+            [
+                'type' => DeleteSubmissionAction::class,
+                'confirmationMessage' => Freeform::t('Are you sure you want to delete the selected submissions?'),
+                'successMessage' => Freeform::t('Submissions deleted.'),
+            ],
+            [
+                'type' => DeleteAllSubmissionsAction::class,
+                'confirmationMessage' => $message,
+                'successMessage' => Freeform::t('Submissions deleted.'),
+            ],
         ];
 
-        $actions[] = \Craft::$app->elements->createAction([
-            'type' => Restore::class,
-            'successMessage' => \Craft::t('app', 'Submissions restored.'),
-            'partialSuccessMessage' => \Craft::t('app', 'Some submissions restored.'),
-            'failMessage' => \Craft::t('app', 'Submissions not restored.'),
-        ]);
+        // Native Restore defaults its messages from the pluralized display names.
+        $actions[] = ['type' => Restore::class];
 
         return $actions;
     }
@@ -130,6 +119,6 @@ class SpamSubmission extends Submission
             return '';
         }
 
-        return \Craft::$app->getView()->renderTemplate('freeform/spam/_actions', ['submission' => $this]);
+        return template('freeform/spam/_actions', ['submission' => $this]);
     }
 }

@@ -2,14 +2,19 @@
 
 namespace Solspace\Freeform\Bundles\Export;
 
-use craft\elements\db\ElementQueryInterface;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
+use Solspace\Freeform\Bundles\Export\Events\PrepareExportValueEvent;
 use Solspace\Freeform\Bundles\Export\Objects\Column;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 interface SubmissionExportInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see PrepareExportValueEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PREPARE_EXPORT_VALUE = 'prepare-export-value';
 
     public function __construct(

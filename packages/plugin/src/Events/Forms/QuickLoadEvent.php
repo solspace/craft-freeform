@@ -2,16 +2,20 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class QuickLoadEvent extends CancelableArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class QuickLoadEvent extends CancelableEvent implements FormEventInterface
 {
-    public function __construct(private Form $form, private array $payload)
-    {
-        parent::__construct();
-    }
+    public function __construct(
+        private Form $form,
+        private array $payload,
+    ) {}
 
     public function fields(): array
     {

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Fields;
 
-use craft\web\Request;
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +16,6 @@ use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\FileUploads\FileUploadResponse;
 use Solspace\Freeform\Services\FilesService;
-use yii\base\Event;
 
 #[CoversClass(FileUploadAssetBundle::class)]
 class FileUploadAssetBundleTest extends TestCase
@@ -27,9 +26,6 @@ class FileUploadAssetBundleTest extends TestCase
     {
         FileUploadAssetBundle::$filesUploaded = [];
         FileUploadAssetBundle::$filesUploadedErrors = [];
-        if ($this->bundle) {
-            Event::off(Form::class, Form::EVENT_AFTER_HANDLE_REQUEST, [$this->bundle, 'uploadFiles']);
-        }
     }
 
     #[TestWith([[]])]
@@ -49,7 +45,7 @@ class FileUploadAssetBundleTest extends TestCase
         $this->bundle = new FileUploadAssetBundle($service);
 
         try {
-            $this->bundle->uploadFiles(new HandleRequestEvent($form, $this->createMock(Request::class)));
+            $this->bundle->uploadFiles(new HandleRequestEvent($form, Request::create('/')));
             self::fail('A failed photo conversion must prevent submission.');
         } catch (FileUploadException $exception) {
             self::assertSame($message, $exception->getMessage());

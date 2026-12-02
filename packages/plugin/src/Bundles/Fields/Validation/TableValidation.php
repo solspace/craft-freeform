@@ -4,13 +4,12 @@ namespace Solspace\Freeform\Bundles\Fields\Validation;
 
 use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\ArrayHelper;
-use yii\base\Event;
 
 class TableValidation extends FeatureBundle
 {
@@ -18,36 +17,27 @@ class TableValidation extends FeatureBundle
 
     public function __construct(
         private FileUploadValidationHelper $fileValidationHelper,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validateRowLimit']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validateRowLimit'])
+        ;
 
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validateRequired']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validateRequired'])
+        ;
 
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validateRequiredColumns']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validateRequiredColumns'])
+        ;
 
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validateFileColumns']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validateFileColumns'])
+        ;
 
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validateNumberColumns']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validateNumberColumns'])
+        ;
     }
 
     public function validateRowLimit(ValidateEvent $event): void

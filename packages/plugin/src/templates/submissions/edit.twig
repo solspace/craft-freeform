@@ -10,6 +10,7 @@
 {% set saveShortcutRedirect = saveShortcutRedirect|default('freeform/submissions/{id}') %}
 {% set fullPageForm = fullPageForm|default(true) %}
 {% set actionUrl = actionUrl|default('freeform/submissions/save') %}
+{% set mainFormAttributes = mainFormAttributes|default({ action: cpUrl(actionUrl) }) %}
 
 {% if selectableSites is defined and selectableSites|length %}
   {% set rootCrumb = {
@@ -68,7 +69,6 @@
     {{ ui('tabs', {label: 'Submission pages'|t('freeform'), tabs: pageTabs, attributes: {'data-freeform-page-tabs': true}}) }}
   {% endif %}
 
-  <input type="hidden" name="action" value="{{ actionUrl }}">
   <input type="hidden" name="submissionId" value="{{ submission.id }}">
   {{ redirectInput(redirectUrl is defined ? redirectUrl : 'freeform/submissions') }}
   {{ csrfInput() }}

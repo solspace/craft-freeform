@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Library\Diagnostics;
 
-use craft\db\Connection;
-use craft\db\Query;
-use craft\helpers\App;
+use CraftCms\Cms\Support\Env;
+use CraftCms\Cms\Support\Facades\Fields;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Fields\Interfaces\OptionsInterface;
 use Solspace\Freeform\Fields\Interfaces\RecipientInterface;
 use Solspace\Freeform\Fields\Properties\Options\Elements\Types\BaseOptionProvider;
@@ -19,29 +19,33 @@ use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
 
 /**
  * Static configuration checks only: never renders Twig or sends a notification.
+ *
+ * Illuminate DB (no Yii Connection / craft\db\Query).
  */
 class NotificationReadinessScan
 {
     private \Closure $loadTemplate;
     private \Closure $elementFieldExists;
 
-    public function __construct(private Connection $db, ?\Closure $loadTemplate = null, ?\Closure $elementFieldExists = null)
+    public function __construct(?\Closure $loadTemplate = null, ?\Closure $elementFieldExists = null)
     {
         $this->loadTemplate = $loadTemplate ?? \Closure::fromCallable([$this, 'loadTemplate']);
         $this->elementFieldExists = $elementFieldExists ?? static function (string $value): bool {
-            $fields = \Craft::$app->getFields();
-
-            return null !== (ctype_digit($value) ? $fields->getFieldById((int) $value) : $fields->getFieldByHandle($value));
+            return null !== (ctype_digit($value) ? Fields::getFieldById((int) $value) : Fields::getFieldByHandle($value));
         };
     }
 
     public function getTasks(): array
     {
-        return (new Query())->select(['notification.*', 'form.name AS formName'])
-            ->from('{{%freeform_forms_notifications}} notification')
-            ->innerJoin('{{%freeform_forms}} form', '[[form.id]] = [[notification.formId]]')
-            ->where(['notification.enabled' => true, 'form.dateArchived' => null])
-            ->orderBy(['notification.id' => \SORT_ASC])->all($this->db)
+        return DB::table('freeform_forms_notifications as notification')
+            ->select(['notification.*', 'form.name as formName'])
+            ->join('freeform_forms as form', 'form.id', '=', 'notification.formId')
+            ->where('notification.enabled', true)
+            ->whereNull('form.dateArchived')
+            ->orderBy('notification.id')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
         ;
     }
 
@@ -50,18 +54,23 @@ class NotificationReadinessScan
         $result = ['cursor' => 0, 'maxId' => null, 'offset' => 0, 'scanned' => 1, 'complete' => true, 'results' => []];
 
         try {
-            $fields = (new Query())->select(['field.uid', 'field.type', 'field.metadata'])->from('{{%freeform_forms_fields}} field')
-                ->innerJoin('{{%freeform_forms_rows}} row', '[[row.id]] = [[field.rowId]]')
-                ->where(['field.formId' => $task['formId']])->indexBy('uid')->all($this->db)
+            $fields = DB::table('freeform_forms_fields as field')
+                ->select(['field.uid', 'field.type', 'field.metadata'])
+                ->join('freeform_forms_rows as row', 'row.id', '=', 'field.rowId')
+                ->where('field.formId', $task['formId'])
+                ->get()
+                ->keyBy('uid')
+                ->map(static fn ($row) => (array) $row)
+                ->all()
             ;
-            $ruleExists = $task['class'] !== Conditional::class || (new Query())
-                ->select(['rule.id'])->from('{{%freeform_rules_notifications}} notificationRule')
-                ->innerJoin('{{%freeform_rules}} rule', '[[rule.id]] = [[notificationRule.id]]')
-                ->innerJoin('{{%freeform_forms_notifications}} owner', '[[owner.id]] = [[notificationRule.notificationId]]')
-                ->where(['owner.formId' => $task['formId'], 'rule.uid' => $this->metadata($task)['rule'] ?? null])
-                ->limit(1)->scalar($this->db)
+            $ruleExists = $task['class'] !== Conditional::class || null !== DB::table('freeform_rules_notifications as notificationRule')
+                ->join('freeform_rules as rule', 'rule.id', '=', 'notificationRule.id')
+                ->join('freeform_forms_notifications as owner', 'owner.id', '=', 'notificationRule.notificationId')
+                ->where('owner.formId', $task['formId'])
+                ->where('rule.uid', $this->metadata($task)['rule'] ?? null)
+                ->value('rule.id')
             ;
-            $result['results'] = $this->check($task, $fields, $ruleExists);
+            $result['results'] = $this->check($task, $fields, (bool) $ruleExists);
         } catch (\Throwable) {
             $result['results'][] = ['message' => 'The notification configuration could not be checked.', 'skipped' => true];
         }
@@ -244,7 +253,7 @@ class NotificationReadinessScan
 
         // Resolve any Craft environment reference, as the mailer does. Findings
         // retain the configured reference, never the resolved environment value.
-        $email = App::parseEnv(trim($value));
+        $email = Env::parse(trim($value));
 
         return \is_string($email) && false !== filter_var(trim($email), \FILTER_VALIDATE_EMAIL);
     }
@@ -252,7 +261,9 @@ class NotificationReadinessScan
     private function loadTemplate(int|string $identifier): array|false
     {
         if (is_numeric($identifier)) {
-            return (new Query())->from('{{%freeform_notification_templates}}')->where(['id' => $identifier])->one($this->db);
+            $row = DB::table('freeform_notification_templates')->where('id', $identifier)->first();
+
+            return $row ? (array) $row : false;
         }
 
         // Use the same filename lookup as NotificationFilesService, but do not

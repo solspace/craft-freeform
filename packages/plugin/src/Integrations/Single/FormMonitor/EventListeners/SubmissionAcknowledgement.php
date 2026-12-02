@@ -3,12 +3,12 @@
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\LoggerService;
-use yii\base\Event;
 
 class SubmissionAcknowledgement extends FeatureBundle
 {
@@ -16,12 +16,11 @@ class SubmissionAcknowledgement extends FeatureBundle
         private FormMonitorProvider $formMonitorProvider,
         private IntegrationClientProvider $clientProvider,
         private LoggerService $loggerService,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_SUBMIT,
-            [$this, 'acknowledge']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'acknowledge'])
+        ;
     }
 
     public function acknowledge(SubmitEvent $event): void

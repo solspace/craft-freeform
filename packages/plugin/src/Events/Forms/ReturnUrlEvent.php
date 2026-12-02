@@ -3,18 +3,19 @@
 namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class ReturnUrlEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class ReturnUrlEvent
 {
     public function __construct(
         private Form $form,
         private ?Submission $submission = null,
-        private ?string $returnUrl = null
-    ) {
-        parent::__construct();
-    }
+        private ?string $returnUrl = null,
+    ) {}
 
     public function fields(): array
     {

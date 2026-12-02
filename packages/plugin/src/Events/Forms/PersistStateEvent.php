@@ -2,22 +2,18 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class PersistStateEvent extends ArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class PersistStateEvent implements FormEventInterface
 {
-    private $form;
+    public function __construct(private Form $form) {}
 
-    public function __construct(Form $form)
-    {
-        $this->form = $form;
-
-        parent::__construct([]);
-    }
-
-    public function fields()
+    public function fields(): array
     {
         return ['form'];
     }

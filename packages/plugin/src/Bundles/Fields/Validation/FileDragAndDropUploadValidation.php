@@ -4,18 +4,17 @@ namespace Solspace\Freeform\Bundles\Fields\Validation;
 
 use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\FilesService;
 use Solspace\Freeform\Services\SampleFileService;
-use yii\base\Event;
 
 class FileDragAndDropUploadValidation extends FeatureBundle
 {
     /**
-     * Cache for handles meant for preventing duplicate file uploads when calling ::validate() and ::uploadFile()
+     * Cache for handles meant for preventing duplicate file uploads when calling::validate() and::uploadFile()
      * Stores the assetID once as value for handle key.
      */
     private static array $filesUploaded = [];
@@ -29,13 +28,12 @@ class FileDragAndDropUploadValidation extends FeatureBundle
         private FilesService $filesService,
         private FileUploadValidationHelper $validationHelper,
         private ?SampleFileService $sampleFiles = null,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
         $this->sampleFiles ??= new SampleFileService($filesService);
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validate']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validate'])
+        ;
     }
 
     public function validate(ValidateEvent $event): void

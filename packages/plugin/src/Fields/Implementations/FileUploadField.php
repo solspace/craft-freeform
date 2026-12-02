@@ -13,11 +13,12 @@
 
 namespace Solspace\Freeform\Fields\Implementations;
 
-use craft\elements\Asset;
-use craft\elements\db\AssetQuery;
-use craft\gql\interfaces\elements\Asset as FileUploadType;
-use craft\helpers\Assets;
-use craft\helpers\Html;
+use CraftCms\Cms\Asset\AssetsHelper;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Element\Queries\AssetQuery;
+use CraftCms\Cms\Gql\Interfaces\Elements\Asset as FileUploadType;
+use CraftCms\Cms\Support\Facades\I18N;
+use CraftCms\Cms\Support\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
@@ -125,7 +126,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
     protected int $imageMaxSizeKB = 2048;
 
     /**
-     * Cache for handles meant for preventing duplicate file uploads when calling ::validate() and ::uploadFile()
+     * Cache for handles meant for preventing duplicate file uploads when calling::validate() and::uploadFile()
      * Stores the assetID once as value for handle key.
      */
     private static array $filesUploaded = [];
@@ -233,7 +234,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
             return '';
         }
 
-        $allowedKinds = Assets::getAllowedFileKinds();
+        $allowedKinds = AssetsHelper::getAllowedFileKinds();
         $friendlyKinds = [
             'image' => Freeform::t('Images'),
             'pdf' => Freeform::t('PDFs'),
@@ -243,7 +244,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
         $kinds = [];
         foreach ($this->getFileKinds() as $kind) {
             if (isset($allowedKinds[$kind])) {
-                $kinds[] = $friendlyKinds[$kind] ?? \Craft::t('app', $allowedKinds[$kind]['label']);
+                $kinds[] = $friendlyKinds[$kind] ?? \CraftCms\Cms\t($allowedKinds[$kind]['label'], [], 'app');
             }
         }
 
@@ -257,7 +258,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
             ? Freeform::t('1 file')
             : Freeform::t('Up to {count} files', ['count' => $count]);
         $requirements[] = Freeform::t('Up to {size} KB per file', [
-            'size' => \Craft::$app->getFormatter()->asInteger($this->getMaxFileSizeKB()),
+            'size' => I18N::getFormatter()->asInteger($this->getMaxFileSizeKB()),
         ]);
 
         return implode(' · ', $requirements);

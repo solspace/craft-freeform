@@ -190,8 +190,15 @@
                 button.disabled = true;
                 button.setAttribute('aria-busy', 'true');
                 try {
-                    const response = await Craft.sendActionRequest('POST', 'freeform/pdf/pdf-templates/' + action, { data: { id: row.dataset.id } });
-                    if (!response.data.success) throw new Error(response.data.message || Craft.t('freeform', 'Unable to update this PDF template.'));
+                    const body = new FormData();
+                    body.set('id', row.dataset.id);
+                    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+                    const response = await fetch(Craft.getCpUrl('freeform/notifications/pdf-templates/' + action), {
+                        method: 'POST', body, credentials: 'same-origin',
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    const data = await response.json();
+                    if (!data.success) throw new Error(data.message || Craft.t('freeform', 'Unable to update this PDF template.'));
                     if (action === 'duplicate') {
                         window.location.reload();
                     } else {
@@ -208,7 +215,7 @@
                         }
                     }
                 } catch (exception) {
-                    Craft.cp.displayError(exception.response?.data?.message || exception.message || Craft.t('freeform', 'Unable to update this PDF template. Please try again.'));
+                    Craft.cp.displayError(exception.message || Craft.t('freeform', 'Unable to update this PDF template. Please try again.'));
                 } finally {
                     pending = false;
                     button.disabled = false;

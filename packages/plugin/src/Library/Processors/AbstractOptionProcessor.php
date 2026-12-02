@@ -6,7 +6,6 @@ use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Library\Helpers\ReflectionHelper;
-use yii\di\Container;
 
 abstract class AbstractOptionProcessor
 {
@@ -96,8 +95,8 @@ abstract class AbstractOptionProcessor
         }
     }
 
-    protected function getContainer(): Container
+    protected function getContainer(): mixed
     {
-        return \Craft::$container;
+        return app();
     }
 }

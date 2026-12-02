@@ -3,19 +3,18 @@
 namespace Solspace\Freeform\Bundles\Integrations\OAuth;
 
 use GuzzleHttp\Exception\RequestException;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
-use Solspace\Freeform\Events\Integrations\OAuth2\TokenPayloadEvent;
+use Solspace\Freeform\Events\Integrations\OAuth2\AfterAuthorizeTokenEvent;
+use Solspace\Freeform\Events\Integrations\OAuth2\AfterRefreshTokenEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
-use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2IssuedAtMilliseconds;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2RefreshTokenInterface;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
-use yii\base\Event;
 
 class OAuth2RefreshTokenBundle extends FeatureBundle
 {
@@ -24,31 +23,15 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
 
     private static array $refreshedTokens = [];
 
-    public function __construct()
+    private FreeformDispatcher $dispatcher;
+
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_AFTER_AUTHORIZE,
-            [$this, 'onFetchTokens']
-        );
-
-        Event::on(
-            OAuth2RefreshTokenInterface::class,
-            OAuth2RefreshTokenInterface::EVENT_AFTER_REFRESH,
-            [$this, 'onAfterRefresh']
-        );
-
-        Event::on(
-            IntegrationClientProvider::class,
-            IntegrationClientProvider::EVENT_GET_CLIENT,
-            [$this, 'refreshIfExpired']
-        );
-
-        Event::on(
-            IntegrationInterface::class,
-            IntegrationInterface::EVENT_ON_FAILED_REQUEST,
-            [$this, 'forceRefresh']
-        );
+        $this->dispatcher = $dispatcher ?? app(FreeformDispatcher::class);
+        $this->dispatcher->listen(AfterAuthorizeTokenEvent::class, [$this, 'onFetchTokens']);
+        $this->dispatcher->listen(AfterRefreshTokenEvent::class, [$this, 'onAfterRefresh']);
+        $this->dispatcher->listen(GetAuthorizedClientEvent::class, [$this, 'refreshIfExpired']);
+        $this->dispatcher->listen(FailedRequestEvent::class, [$this, 'forceRefresh']);
     }
 
     public static function getPriority(): int
@@ -56,7 +39,7 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
         return 500;
     }
 
-    public function onFetchTokens(TokenPayloadEvent $event): void
+    public function onFetchTokens(AfterAuthorizeTokenEvent $event): void
     {
         $integration = $event->getIntegration();
         if (!$integration instanceof OAuth2RefreshTokenInterface) {
@@ -78,7 +61,7 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
         $integration->setExpiresIn($payload->expires_in ?? self::DEFAULT_TOKEN_DURATION);
     }
 
-    public function onAfterRefresh(TokenPayloadEvent $event): void
+    public function onAfterRefresh(AfterRefreshTokenEvent $event): void
     {
         $integration = $event->getIntegration();
         if (!$integration instanceof OAuth2RefreshTokenInterface) {
@@ -159,7 +142,7 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
             throw new IntegrationException('Some or all of the configuration values are missing');
         }
 
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
 
         $payload = [
             'refresh_token' => $refreshToken,
@@ -172,11 +155,7 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
             $response = $client->post($integration->getAccessTokenUrl(), ['form_params' => $payload]);
             $responsePayload = json_decode($response->getBody(), false);
 
-            Event::trigger(
-                OAuth2RefreshTokenInterface::class,
-                OAuth2RefreshTokenInterface::EVENT_AFTER_REFRESH,
-                new TokenPayloadEvent($integration, $responsePayload)
-            );
+            $this->dispatcher->dispatch(new AfterRefreshTokenEvent($integration, $responsePayload));
 
             self::$refreshedTokens[] = $integration->getId();
 

@@ -3,23 +3,20 @@
 namespace Solspace\Freeform\Events\Submissions;
 
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class DeleteEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ * Prefer listening for {@see BeforeDeleteEvent} / {@see AfterDeleteEvent} phase subclasses.
+ */
+class DeleteEvent extends CancelableEvent
 {
-    /** @var Submission */
-    private $element;
-
-    public function __construct(Submission $element)
-    {
-        $this->element = $element;
-
-        parent::__construct();
-    }
+    public function __construct(private Submission $element) {}
 
     public function fields(): array
     {
-        return array_merge(parent::fields(), ['element']);
+        return ['element'];
     }
 
     public function getSubmission(): Submission

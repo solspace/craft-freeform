@@ -2,8 +2,12 @@
 
 namespace Solspace\Freeform\Integrations\Elements\User;
 
-use craft\base\Element;
-use craft\elements\User as CraftUser;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Element\Element;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Facades\UserGroups;
+use CraftCms\Cms\Support\Facades\Users;
+use CraftCms\Cms\User\Elements\User as CraftUser;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Attributes\Property\Flag;
@@ -15,6 +19,8 @@ use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegration;
+
+use function CraftCms\Cms\craftAuth;
 
 #[Edition(Edition::PRO)]
 #[Type(
@@ -107,18 +113,18 @@ class User extends ElementIntegration
     public function buildElement(Form $form): Element
     {
         $element = $this->getAssignedFormElement($form);
-        $currentUser = \Craft::$app->getUser();
+        $currentUser = craftAuth()->user();
 
-        $isGuest = $currentUser->isGuest;
+        $isGuest = null === $currentUser;
         $canEditUsers = PermissionHelper::checkPermission('editUsers');
-        $isAdmin = $currentUser->getIsAdmin();
-        $isOwnAccount = $element && $element->id === $currentUser->id;
+        $isAdmin = $currentUser?->isAdmin() ?? false;
+        $isOwnAccount = $element && $currentUser && $element->id === $currentUser->id;
 
         $canEdit = !$isGuest && ($isOwnAccount || $isAdmin || $canEditUsers);
 
         $user = null;
         $isExistingUser = false;
-        if ($element instanceof CraftUser && $canEdit && !$currentUser->getIsGuest()) {
+        if ($element instanceof CraftUser && $canEdit && $currentUser) {
             $user = $element;
             $isExistingUser = true;
             self::$existingUserCache[$user->id] = $user;
@@ -140,7 +146,7 @@ class User extends ElementIntegration
         if (!$user) {
             $user = new CraftUser();
 
-            $deactivateByDefault = \Craft::$app->projectConfig->get('users.deactivateByDefault');
+            $deactivateByDefault = ProjectConfig::get('users.deactivateByDefault');
             if ($deactivateByDefault) {
                 $user->pending = false;
                 $user->active = false;
@@ -166,7 +172,7 @@ class User extends ElementIntegration
             $user->photoId = null;
         }
 
-        if (\Craft::$app->getConfig()->getGeneral()->useEmailAsUsername) {
+        if (Cms::config()->useEmailAsUsername) {
             $user->username = $user->email;
         }
 
@@ -180,14 +186,14 @@ class User extends ElementIntegration
 
             $groupIds = $this->getUserGroupIds();
             foreach ($groupIds as $groupId) {
-                $group = \Craft::$app->userGroups->getGroupById((int) $groupId);
+                $group = UserGroups::getGroupById((int) $groupId);
                 if ($group) {
                     $validGroupIds[] = $group->id;
                 }
             }
 
             if ($validGroupIds) {
-                \Craft::$app->getUsers()->assignUserToGroups($element->id, $validGroupIds);
+                Users::assignUserToGroups($element->id, $validGroupIds);
             }
         }
 
@@ -197,25 +203,21 @@ class User extends ElementIntegration
 
         if ($isDisabled && $isSendActivation && $isInPendingState) {
             try {
-                \Craft::$app->getUsers()->sendActivationEmail($element);
+                Users::sendActivationEmail($element);
             } catch (\Throwable $e) {
-                \Craft::$app->getErrorHandler()->logException($e);
-                \Craft::$app->getSession()
-                    ->setError(
-                        \Craft::t(
-                            'app',
-                            'User saved, but couldn’t send verification email. Check your email settings.'
-                        )
-                    )
-                ;
+                report($e);
+                session()->flash(
+                    'error',
+                    \CraftCms\Cms\t('User saved, but couldn’t send verification email. Check your email settings.', [], 'app')
+                );
             }
         }
 
         if ($this->isActive()) {
-            \Craft::$app->users->activateUser($element);
+            Users::activateUser($element);
 
-            if (\Craft::$app->getConfig()->getGeneral()->autoLoginAfterAccountActivation) {
-                \Craft::$app->getUser()->login($element);
+            if (Cms::config()->autoLoginAfterAccountActivation) {
+                craftAuth()->login($element);
             }
         }
     }

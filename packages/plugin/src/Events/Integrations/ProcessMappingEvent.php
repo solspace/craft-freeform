@@ -2,25 +2,24 @@
 
 namespace Solspace\Freeform\Events\Integrations;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
-class ProcessMappingEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Dispatched as {@see BeforeProcessMappingEvent} and {@see AfterProcessMappingEvent}.
+ */
+class ProcessMappingEvent extends CancelableEvent
 {
     public function __construct(
         private IntegrationInterface $integration,
         private Form $form,
         private array $fields,
         private array $mappedValues = [],
-    ) {
-        parent::__construct();
-    }
-
-    public function fields(): array
-    {
-        return ['integration', 'form', 'fields', 'mappedValues'];
-    }
+    ) {}
 
     public function getIntegration(): IntegrationInterface
     {

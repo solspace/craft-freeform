@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Services\Integrations;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Attributes\Property\TransformerInterface;
@@ -22,18 +22,20 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Bundles\Rules\Types\IntegrationRuleValidator;
-use Solspace\Freeform\Events\Integrations\DeleteEvent;
+use Solspace\Freeform\Events\Integrations\AfterDeleteEvent;
+use Solspace\Freeform\Events\Integrations\AfterSaveEvent;
+use Solspace\Freeform\Events\Integrations\BeforeDeleteEvent;
+use Solspace\Freeform\Events\Integrations\BeforeSaveEvent;
 use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Events\Integrations\ProcessPostedValuesEvent;
 use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
-use Solspace\Freeform\Events\Integrations\SaveEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
-use Solspace\Freeform\Jobs\FormJobInterface;
 use Solspace\Freeform\Library\Cache\Memo;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundException;
 use Solspace\Freeform\Library\Helpers\HashHelper;
@@ -42,19 +44,38 @@ use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\PushableInterface;
+use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
+use Solspace\Freeform\Models\Eloquent\IntegrationRepository;
 use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\IntegrationRecord;
 use Solspace\Freeform\Services\BaseService;
-use yii\base\Event;
 
 class IntegrationsService extends BaseService
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see RegisterIntegrationTypesEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REGISTER_INTEGRATION_TYPES = 'register-integration-types';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeSaveEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_SAVE = 'before-save';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterSaveEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_SAVE = 'after-save';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_DELETE = 'before-delete';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_DELETE = 'after-delete';
 
     private const PREFIX_ID = 'id';
@@ -66,13 +87,16 @@ class IntegrationsService extends BaseService
     private ?array $installedIntegrationClassMap = null;
     private ?array $enabledIntegrationTypeMap = null;
 
+    /** Craft 6 Eloquent read path. Lazily created. */
+    private ?EloquentReadGate $eloquent = null;
+
     public function __construct(
-        $config,
         protected IntegrationClientProvider $clientProvider,
         protected IntegrationTypeProvider $typeProvider,
         protected IntegrationLoggerProvider $loggerProvider,
         private PropertyProvider $propertyProvider,
         private IntegrationRuleValidator $integrationRuleValidator,
+        $config = [],
     ) {
         parent::__construct($config);
 
@@ -82,10 +106,17 @@ class IntegrationsService extends BaseService
     public function isIntegrationInstalled(string $integrationClass): bool
     {
         if (null === $this->installedIntegrationClassMap) {
-            $classes = IntegrationRecord::find()
-                ->select(['class'])
-                ->column()
-            ;
+            [$resolved, $classes] = $this->eloquent()->attempt(
+                static fn (IntegrationRepository $repository): array => $repository->installedClasses(),
+                __METHOD__,
+            );
+
+            if (!$resolved) {
+                $classes = IntegrationRecord::find()
+                    ->select(['class'])
+                    ->column()
+                ;
+            }
 
             $this->installedIntegrationClassMap = array_fill_keys($classes, true);
         }
@@ -96,12 +127,19 @@ class IntegrationsService extends BaseService
     public function isIntegrationTypeEnabled(string $type): bool
     {
         if (null === $this->enabledIntegrationTypeMap) {
-            $types = IntegrationRecord::find()
-                ->select(['type'])
-                ->where(['enabled' => true])
-                ->distinct()
-                ->column()
-            ;
+            [$resolved, $types] = $this->eloquent()->attempt(
+                static fn (IntegrationRepository $repository): array => $repository->enabledTypes(),
+                __METHOD__,
+            );
+
+            if (!$resolved) {
+                $types = IntegrationRecord::find()
+                    ->select(['type'])
+                    ->where(['enabled' => true])
+                    ->distinct()
+                    ->column()
+                ;
+            }
 
             $this->enabledIntegrationTypeMap = array_fill_keys($types, true);
         }
@@ -118,7 +156,7 @@ class IntegrationsService extends BaseService
             'types',
             static function () {
                 $event = new RegisterIntegrationTypesEvent();
-                Event::trigger(self::class, self::EVENT_REGISTER_INTEGRATION_TYPES, $event);
+                app(FreeformDispatcher::class)->dispatch($event);
 
                 $types = $event->getTypes();
                 usort($types, static fn (Type $a, Type $b) => strcmp($a->name, $b->name));
@@ -166,7 +204,7 @@ class IntegrationsService extends BaseService
         $integrations = $this->cache->getOrSet(
             'all',
             function () {
-                $results = $this->getQuery()->all();
+                $results = $this->fetchAllRows();
 
                 $models = [];
                 foreach ($results as $result) {
@@ -363,9 +401,9 @@ class IntegrationsService extends BaseService
             }
         }
 
-        $beforeSaveEvent = new SaveEvent($model, $integration, $isNew);
+        $beforeSaveEvent = new BeforeSaveEvent($model, $integration, $isNew);
         if ($triggerEvents) {
-            $this->trigger(self::EVENT_BEFORE_SAVE, $beforeSaveEvent);
+            app(FreeformDispatcher::class)->dispatch($beforeSaveEvent);
         }
 
         $this->updateModelFromIntegration($model, $integration);
@@ -395,10 +433,31 @@ class IntegrationsService extends BaseService
         $model->addErrors($record->getErrors());
 
         if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
-            $transaction = \Craft::$app->getDb()->beginTransaction();
-
-            try {
-                $record->save(false);
+            DB::transaction(static function () use ($record, $model, $integration, $isNew): void {
+                if (IntegrationRepository::isAvailable()) {
+                    $repository = new IntegrationRepository();
+                    $attributes = [
+                        'enabled' => (bool) $record->enabled,
+                        'legacy' => (bool) $record->legacy,
+                        'connectionEstablished' => (bool) $record->connectionEstablished,
+                        'name' => $record->name,
+                        'handle' => $record->handle,
+                        'type' => $record->type,
+                        'class' => $record->class,
+                        'metadata' => \is_string($record->metadata)
+                            ? $record->metadata
+                            : json_encode($record->metadata),
+                    ];
+                    $row = $isNew
+                        ? $repository->createRow($attributes, $record->uid ? (string) $record->uid : null)
+                        : $repository->updateRow((int) $record->id, $attributes);
+                    if (null === $row) {
+                        throw new \RuntimeException('Integration Eloquent write returned null.');
+                    }
+                    IntegrationRecord::hydrateFromRow($record, $row);
+                } else {
+                    $record->save(false);
+                }
 
                 $model->uid = $record->uid;
 
@@ -407,21 +466,15 @@ class IntegrationsService extends BaseService
                     $model->uid = $record->uid;
                     $integration->setId($record->id);
                 }
+            });
 
-                $transaction?->commit();
-
-                if ($triggerEvents) {
-                    $this->trigger(self::EVENT_AFTER_SAVE, new SaveEvent($model, $integration, $isNew));
-                }
-
-                $this->cacheIntegrationModel($model);
-
-                return true;
-            } catch (\Exception $e) {
-                $transaction?->rollBack();
-
-                throw $e;
+            if ($triggerEvents) {
+                app(FreeformDispatcher::class)->dispatch(new AfterSaveEvent($model, $integration, $isNew));
             }
+
+            $this->cacheIntegrationModel($model);
+
+            return true;
         }
 
         return false;
@@ -434,34 +487,22 @@ class IntegrationsService extends BaseService
             return false;
         }
 
-        $beforeDeleteEvent = new DeleteEvent($model);
-        $this->trigger(self::EVENT_BEFORE_DELETE, $beforeDeleteEvent);
+        $beforeDeleteEvent = new BeforeDeleteEvent($model);
+        app(FreeformDispatcher::class)->dispatch($beforeDeleteEvent);
 
         if (!$beforeDeleteEvent->isValid) {
             return false;
         }
 
-        $transaction = \Craft::$app->getDb()->beginTransaction();
+        $affectedRows = DB::transaction(static function () use ($model): int {
+            return DB::table('freeform_integrations')->where('id', $model->id)->delete();
+        });
 
-        try {
-            $affectedRows = \Craft::$app->getDb()
-                ->createCommand()
-                ->delete(IntegrationRecord::TABLE, ['id' => $model->id])
-                ->execute()
-            ;
+        app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($model));
 
-            $transaction?->commit();
+        $this->clearIntegrationModelCache();
 
-            $this->trigger(self::EVENT_AFTER_DELETE, new DeleteEvent($model));
-
-            $this->clearIntegrationModelCache();
-
-            return (bool) $affectedRows;
-        } catch (\Exception $exception) {
-            $transaction?->rollBack();
-
-            throw $exception;
-        }
+        return (bool) $affectedRows;
     }
 
     public function decryptModelValues(IntegrationModel $model): void
@@ -720,8 +761,9 @@ class IntegrationsService extends BaseService
             $form->setSubmission($submission);
         }
 
-        $event = new ProcessPostedValuesEvent($form, $submission, $postedData);
-        Event::trigger(FormJobInterface::class, FormJobInterface::EVENT_PROCESS_POSTED_DATA, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(
+            new ProcessPostedValuesEvent($form, $submission, $postedData),
+        );
 
         $form->valuesFromArray($event->getValues());
 
@@ -748,11 +790,8 @@ class IntegrationsService extends BaseService
                 $logger->info('Pushing data to '.$type->shortName, ['form' => $form->getHandle()]);
                 $freeform->activity->observeIntegration($form, static fn () => $integration->push($form, $client), $integration->getId());
             } catch (\Exception $exception) {
-                $event = new FailedRequestEvent($form, $integration, $exception);
-                Event::trigger(
-                    IntegrationInterface::class,
-                    IntegrationInterface::EVENT_ON_FAILED_REQUEST,
-                    $event,
+                $event = app(FreeformDispatcher::class)->dispatch(
+                    new FailedRequestEvent($form, $integration, $exception),
                 );
 
                 if (!$event->isValid) {
@@ -772,37 +811,72 @@ class IntegrationsService extends BaseService
         }
     }
 
-    protected function getQuery(?string $type = null): Query
+    /**
+     * Test seam / manual override for the Eloquent reader. Pass null to re-evaluate availability.
+     */
+    public function setEloquentRepository(?IntegrationRepository $repository): void
     {
-        $query = (new Query())
-            ->select(
-                [
-                    'integration.id',
-                    'integration.uid',
-                    'integration.enabled',
-                    'integration.legacy',
-                    'integration.connectionEstablished',
-                    'integration.name',
-                    'integration.handle',
-                    'integration.type',
-                    'integration.class',
-                    'integration.metadata',
-                ]
-            )
-            ->from(IntegrationRecord::TABLE.' integration')
-            ->orderBy(['id' => \SORT_ASC])
+        $this->eloquent()->set($repository);
+    }
+
+    /**
+     * Rows for {@see getAllIntegrations()}: the Craft 6 Eloquent repository when enabled, otherwise (or when it
+     * throws) the Yii query.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function fetchAllRows(): array
+    {
+        [$resolved, $rows] = $this->eloquent()->attempt(
+            static fn (IntegrationRepository $repository): array => $repository->allRows(),
+            __METHOD__,
+        );
+
+        return $resolved ? $rows : $this->integrationRows();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function integrationRows(?string $type = null): array
+    {
+        $query = DB::table('freeform_integrations as integration')
+            ->select([
+                'integration.id',
+                'integration.uid',
+                'integration.enabled',
+                'integration.legacy',
+                'integration.connectionEstablished',
+                'integration.name',
+                'integration.handle',
+                'integration.type',
+                'integration.class',
+                'integration.metadata',
+            ])
+            ->orderBy('id')
         ;
 
         if ($type) {
-            $query->andWhere(['type' => $type]);
+            $query->where('type', $type);
         }
 
-        return $query;
+        return $query->get()->map(static fn ($row) => (array) $row)->all();
     }
 
     protected function createIntegrationModel(array $data): IntegrationModel
     {
         return new IntegrationModel($data);
+    }
+
+    /**
+     * @return EloquentReadGate<IntegrationRepository>
+     */
+    private function eloquent(): EloquentReadGate
+    {
+        return $this->eloquent ??= new EloquentReadGate(
+            IntegrationRepository::isAvailable(...),
+            static fn (): IntegrationRepository => new IntegrationRepository(),
+        );
     }
 
     private function cacheIntegrationModel(IntegrationModel $model): void

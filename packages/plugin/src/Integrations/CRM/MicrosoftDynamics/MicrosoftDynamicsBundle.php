@@ -4,19 +4,22 @@ namespace Solspace\Freeform\Integrations\CRM\MicrosoftDynamics;
 
 use GuzzleHttp\Client;
 use Psr\Http\Message\RequestInterface;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
-use yii\base\Event;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 class MicrosoftDynamicsBundle extends FeatureBundle
 {
-    public function __construct(private MicrosoftDynamicsTokenProvider $tokenProvider)
-    {
-        Event::on(IntegrationClientProvider::class, IntegrationClientProvider::EVENT_GET_CLIENT, [$this, 'configureClient']);
-        Event::on(MicrosoftDynamics::class, MicrosoftDynamics::EVENT_PROCESS_VALUE, [$this, 'processValue']);
+    public function __construct(
+        private MicrosoftDynamicsTokenProvider $tokenProvider,
+        ?FreeformDispatcher $dispatcher = null,
+    ) {
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(GetAuthorizedClientEvent::class, [$this, 'configureClient']);
+        $dispatcher->listen(ProcessValueEvent::class, [$this, 'processValue']);
     }
 
     public static function isProOnly(): bool
@@ -65,6 +68,10 @@ class MicrosoftDynamicsBundle extends FeatureBundle
 
     public function processValue(ProcessValueEvent $event): void
     {
+        if (!$event->getIntegration() instanceof MicrosoftDynamics) {
+            return;
+        }
+
         $event->setValue(MicrosoftDynamicsValueConverter::convert(
             $event->getIntegrationField(),
             $event->getValue(),
@@ -77,6 +84,6 @@ class MicrosoftDynamicsBundle extends FeatureBundle
 
     protected function createTokenClient(): Client
     {
-        return \Craft::createGuzzleClient();
+        return GuzzleHelper::client();
     }
 }

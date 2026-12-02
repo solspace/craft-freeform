@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\Captchas\ReCaptcha;
 
+use CraftCms\Cms\Support\Facades\I18N;
 use GuzzleHttp\ClientInterface;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Flag;
@@ -14,10 +15,13 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Captchas\CaptchasBundle;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\BaseIntegration;
 use Solspace\Freeform\Library\Integrations\EnabledByDefault\EnabledByDefaultTrait;
 use Solspace\Freeform\Library\Integrations\Types\Captchas\CaptchaIntegrationInterface;
 use Solspace\Freeform\Services\Headless\HeadlessPayloadHelper;
+
+use function CraftCms\Cms\craftAuth;
 
 #[Type(
     name: 'reCAPTCHA',
@@ -367,7 +371,7 @@ class ReCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
     public function validate(Form $form): void
     {
         $settings = Freeform::getInstance()->settings;
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return;
         }
 
@@ -389,8 +393,8 @@ class ReCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
         $result = (new ReCaptchaVerifier($this->createClient()))->verify(
             $this,
             $this->getCaptchaResponse($form),
-            \Craft::$app->request->getUserIP(),
-            (string) \Craft::$app->request->getUserAgent(),
+            request()->ip(),
+            (string) request()->userAgent(),
         );
         $errors = $result->errors;
         if ($result->serviceError) {
@@ -423,7 +427,7 @@ class ReCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
 
         $locale = $this->getLocale();
         if (empty($locale)) {
-            $locale = \Craft::$app->locale->getLanguageID();
+            $locale = I18N::getLocale()->getLanguageID();
         }
 
         $attributes = CaptchasBundle::getCaptchaAttributes($form);
@@ -464,7 +468,7 @@ class ReCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
 
     protected function createClient(): ClientInterface
     {
-        return \Craft::createGuzzleClient();
+        return GuzzleHelper::client();
     }
 
     private function getCaptchaResponse(Form $form): ?string
@@ -488,7 +492,7 @@ class ReCaptcha extends BaseIntegration implements CaptchaIntegrationInterface
             return HeadlessPayloadHelper::getCaptchaResponse($form, 'g-recaptcha-response');
         }
 
-        $token = \Craft::$app->request->post('g-recaptcha-response');
+        $token = request()->post('g-recaptcha-response');
 
         return \is_string($token) ? $token : null;
     }

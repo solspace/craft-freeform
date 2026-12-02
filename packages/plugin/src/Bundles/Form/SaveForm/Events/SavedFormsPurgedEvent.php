@@ -2,9 +2,12 @@
 
 namespace Solspace\Freeform\Bundles\Form\SaveForm\Events;
 
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class SavedFormsPurgedEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class SavedFormsPurgedEvent
 {
     public const REASON_TTL_EXPIRED = 'ttl_expired';
     public const REASON_SESSION_LIMIT = 'session_limit';
@@ -19,12 +22,20 @@ class SavedFormsPurgedEvent extends ArrayableEvent
         public string $reason,
         public ?string $cutoff = null,
         public ?int $ttlDays = null,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function fields(): array
     {
         return ['records', 'reason', 'cutoff', 'ttlDays'];
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'records' => $this->records,
+            'reason' => $this->reason,
+            'cutoff' => $this->cutoff,
+            'ttlDays' => $this->ttlDays,
+        ];
     }
 }

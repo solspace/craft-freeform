@@ -6,7 +6,7 @@ import { SurveyResults } from "./results";
 
 const state = vi.hoisted(() => ({ highlightHighest: false, fetching: false }));
 vi.mock("./results.queries", () => ({
-  useQuerySurveyChart: () => ({ data: [], isFetching: false }),
+  useQuerySurveyChart: () => ({ data: [] as unknown[], isFetching: false }),
   useQuerySurveyResults: () => ({ data: {}, isFetching: false }),
   useQuerySurveyPreferences: () => ({
     data: state.fetching
@@ -16,12 +16,12 @@ vi.mock("./results.queries", () => ({
   }),
 }));
 vi.mock("@components/breadcrumbs/breadcrumbs", () => ({
-  Breadcrumb: () => null,
+  Breadcrumb: (): null => null,
 }));
 vi.mock("@ff-client/utils/translations", () => ({
   default: (text: string) => text,
 }));
-vi.mock("./chart/chart", () => ({ Chart: () => null }));
+vi.mock("./chart/chart", () => ({ Chart: (): null => null }));
 vi.mock("./result-list/result-list", () => ({
   ResultList: () => <div>Answers</div>,
 }));

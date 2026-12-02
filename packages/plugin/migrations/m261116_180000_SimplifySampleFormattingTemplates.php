@@ -2,7 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Query;
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Templates\SampleTemplateUpgrade;
 use Solspace\Freeform\Records\FormRecord;
@@ -11,7 +13,7 @@ class m261116_180000_SimplifySampleFormattingTemplates extends Craft6SchemaMigra
 {
     public function safeUp(): bool
     {
-        $projectConfig = \Craft::$app->projectConfig;
+        $projectConfig = app(ProjectConfig::class);
         $path = 'plugins.freeform.settings';
         $stored = $projectConfig->get($path) ?? [];
         $directory = $stored['formTemplateDirectory'] ?? null;
@@ -23,14 +25,15 @@ class m261116_180000_SimplifySampleFormattingTemplates extends Craft6SchemaMigra
             }
         }
 
-        foreach ((new Query())->select(['id', 'metadata'])->from(FormRecord::TABLE)->each() as $row) {
-            $metadata = \is_array($row['metadata']) ? $row['metadata'] : json_decode($row['metadata'] ?: '{}', true, flags: \JSON_THROW_ON_ERROR);
+        foreach (DB::table(SoftSchema::softName(FormRecord::TABLE))->select(['id', 'metadata'])->orderBy('id')->cursor() as $row) {
+            $metadataRaw = $row->metadata ?? null;
+            $metadata = \is_array($metadataRaw) ? $metadataRaw : json_decode($metadataRaw ?: '{}', true, flags: \JSON_THROW_ON_ERROR);
             if (!\is_array($metadata)) {
                 continue;
             }
             $updated = SampleTemplateUpgrade::metadata($metadata, $directory);
             if ($metadata !== $updated) {
-                $this->update(FormRecord::TABLE, ['metadata' => json_encode($updated, \JSON_THROW_ON_ERROR)], ['id' => $row['id']]);
+                $this->update(FormRecord::TABLE, ['metadata' => json_encode($updated, \JSON_THROW_ON_ERROR)], ['id' => $row->id]);
             }
         }
 

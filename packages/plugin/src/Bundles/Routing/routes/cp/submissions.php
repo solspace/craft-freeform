@@ -1,5 +1,16 @@
 <?php
 
+use Solspace\Freeform\Http\Controllers\Cp\NativeCpRoutes;
+
+/*
+ * Submissions CP HTML + export/save/delete have native twins under NativeCpRoutes.
+ * index mutations (set-status / undo / undo-history) are also native.
+ * Skipped when FREEFORM_NATIVE_CP=1 so Laravel serves the URLs.
+ */
+if (NativeCpRoutes::isEnabled()) {
+    return [];
+}
+
 return [
     'freeform/submissions' => 'freeform/submissions/index',
     'freeform/submissions/export' => 'freeform/submissions/export',

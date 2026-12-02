@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Mutations;
 
-use craft\errors\GqlException;
-use craft\gql\base\ElementMutationResolver;
-use craft\gql\base\Mutation;
+use CraftCms\Cms\Gql\Exceptions\GqlException;
+use CraftCms\Cms\Gql\Mutations\Mutation;
+use CraftCms\Cms\Gql\Resolvers\ElementMutationResolver;
 use CraftCms\Cms\Gql\Resolvers\MutationResolver;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\Inputs\CaptchaInputArguments;
@@ -18,13 +18,11 @@ use Solspace\Freeform\Bundles\GraphQL\Resolvers\Mutations\SubmissionMutationReso
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\SubmissionGenerator;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
-use yii\base\InvalidConfigException;
 
 class SubmissionMutation extends Mutation
 {
     /**
      * @throws GqlException
-     * @throws InvalidConfigException
      */
     public static function getMutations(): array
     {
@@ -37,7 +35,7 @@ class SubmissionMutation extends Mutation
                 $mutationName = Submission::gqlMutationNameByContext($form);
                 $mutationType = SubmissionGenerator::generateType($form);
 
-                $mutationResolver = \Craft::createObject(SubmissionMutationResolver::class);
+                $mutationResolver = app(SubmissionMutationResolver::class);
                 $mutationResolver->setResolutionData('form', $form);
 
                 $mutationInputFields = SubmissionGenerator::getInputFields();

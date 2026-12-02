@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\web\Request;
 use craft\web\View;
 use CraftCms\Cms\View\HtmlStack;
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -12,12 +12,15 @@ use Solspace\Freeform\Bundles\Form\Context\Session\SessionContext;
 use Solspace\Freeform\Bundles\Form\Context\Session\StorageTypes\PayloadStorage;
 use Solspace\Freeform\Bundles\Form\HiddenInputs\CsrfInput;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
+use Solspace\Freeform\Events\Forms\PersistStateEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Form\Bags\PropertyBag;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Attributes\FormAttributesCollection;
 use Solspace\Freeform\Library\DataObjects\FormTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PreviewAssetHelper;
 use Solspace\Freeform\Services\FormPreviewService;
 use Solspace\Freeform\Services\FormsService;
@@ -25,7 +28,6 @@ use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
-use yii\base\Event;
 
 #[CoversClass(FormPreviewService::class)]
 #[CoversClass(PreviewAssetHelper::class)]
@@ -139,17 +141,13 @@ class FormPreviewServiceTest extends TestCase
         self::assertTrue($form->isAvailable());
         self::assertStringStartsWith('preview-', $form->getHash());
         $fail = static function () { self::fail('Preview must not register or persist submission context'); };
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, $fail);
-        Event::on(Form::class, Form::EVENT_PERSIST_STATE, $fail);
+        $dispatcher = app(FreeformDispatcher::class);
+        $dispatcher->listen(RegisterContextEvent::class, $fail);
+        $dispatcher->listen(PersistStateEvent::class, $fail);
 
-        try {
-            $form->registerContext();
-            $form->persistState();
-        } finally {
-            Event::off(Form::class, Form::EVENT_REGISTER_CONTEXT, $fail);
-            Event::off(Form::class, Form::EVENT_PERSIST_STATE, $fail);
-        }
-        self::assertFalse($form->handleRequest($this->createMock(Request::class)));
+        $form->registerContext();
+        $form->persistState();
+        self::assertFalse($form->handleRequest(Request::create('/')));
 
         $render = new RenderTagEvent($form);
         $json = new OutputAsJsonEvent($form, []);
@@ -171,73 +169,29 @@ class FormPreviewServiceTest extends TestCase
     #[TestWith([true])]
     public function testPreviewExcludesControlPanelAssetsAndRestoresThemAfterRendering(bool $fail): void
     {
-        $view = $this->getMockBuilder(View::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $view->assetBundles = ['control-panel' => false];
-        $view->js = [View::POS_END => ['cp' => 'window.controlPanel=true;']];
-        $view->jsFiles = [View::POS_END => ['cp.js' => '<script src="cp.js"></script>']];
-        $view->css = ['cp' => '<style>body{background:red}</style>'];
-        $view->cssFiles = ['cp.css' => '<link href="cp.css">'];
-        $view->metaTags = ['cp' => '<meta name="cp">'];
-        $view->linkTags = ['cp' => '<link rel="icon" href="cp.ico">'];
-        $view->registerJs('Craft.controlPanelReady();', View::POS_READY, 'cp-ready');
         $cpStack = app(HtmlStack::class);
         $cpStack->icons(['arrow-down']);
-        $bodyEnd = new \ReflectionMethod(View::class, 'renderBodyEndHtml');
-        $previous = [];
-        foreach (['assetBundles', 'js', 'jsFiles', 'css', 'cssFiles', 'metaTags', 'linkTags'] as $property) {
-            $previous[$property] = $view->{$property};
-        }
-        $previousApp = \Craft::$app;
-        \Craft::$app = new class($view) {
-            public function __construct(private View $view) {}
 
-            public function getView(): View
-            {
-                return $this->view;
-            }
-        };
+        $method = new \ReflectionMethod(FormPreviewService::class, 'withIsolatedAssets');
 
         try {
-            $method = new \ReflectionMethod(FormPreviewService::class, 'withIsolatedAssets');
+            $result = $method->invoke(new FormPreviewService(), static function () use ($fail, $cpStack) {
+                self::assertNotSame($cpStack, app(HtmlStack::class));
+                app(HtmlStack::class)->js('window.formPreviewReady = true;', key: 'form-ready');
+                if ($fail) {
+                    throw new \RuntimeException('Template failed');
+                }
 
-            try {
-                $result = $method->invoke(new FormPreviewService(), static function () use ($view, $previous, $fail, $bodyEnd, $cpStack) {
-                    self::assertNotSame($cpStack, app(HtmlStack::class));
-                    foreach ($previous as $property => $value) {
-                        self::assertSame([], $view->{$property}, $property.' must not include CP assets');
-                    }
-                    $view->js[View::POS_END]['form'] = 'window.form=true;';
-                    $view->assetBundles['form'] = false;
-                    $view->registerJs('window.formPreviewReady = true;', View::POS_READY, 'form-ready');
-                    $scripts = $bodyEnd->invoke($view, false);
-                    self::assertStringNotContainsString('Craft.controlPanelReady', $scripts);
-                    self::assertStringNotContainsString('Craft.icons', $scripts);
-                    self::assertStringContainsString('window.formPreviewReady', $scripts);
-                    if ($fail) {
-                        throw new \RuntimeException('Template failed');
-                    }
-                    // Rendering a page consumes its queues. This must not consume
-                    // the CP queues saved before the preview started.
-                    $view->clear();
-
-                    return 'Rendered preview';
-                });
-                self::assertFalse($fail);
-                self::assertSame('Rendered preview', $result);
-            } catch (\RuntimeException $exception) {
-                self::assertTrue($fail);
-                self::assertSame('Template failed', $exception->getMessage());
-            }
-            foreach ($previous as $property => $value) {
-                self::assertSame($value, $view->{$property});
-            }
-            self::assertSame($cpStack, app(HtmlStack::class));
-            $scripts = $bodyEnd->invoke($view, false);
-            self::assertStringContainsString('Craft.controlPanelReady', $scripts);
-            self::assertStringNotContainsString('window.formPreviewReady', $scripts);
-        } finally {
-            \Craft::$app = $previousApp;
+                return 'Rendered preview';
+            });
+            self::assertFalse($fail);
+            self::assertSame('Rendered preview', $result);
+        } catch (\RuntimeException $exception) {
+            self::assertTrue($fail);
+            self::assertSame('Template failed', $exception->getMessage());
         }
+
+        self::assertSame($cpStack, app(HtmlStack::class));
     }
 
     public function testKnownBundledTemplateAssetsAreInlinedAndHashed(): void

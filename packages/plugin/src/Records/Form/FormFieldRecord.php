@@ -13,9 +13,9 @@
 
 namespace Solspace\Freeform\Records\Form;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Models\Eloquent\FormFieldModel;
 use Solspace\Freeform\Records\FormRecord;
-use yii\db\ActiveQuery;
 
 /**
  * @property int           $id
@@ -29,8 +29,10 @@ use yii\db\ActiveQuery;
  * @property string        $uid
  * @property FormRecord    $form
  * @property FormRowRecord $row
+ *
+ * ActiveQuery typehints → mixed (Eloquent twin {@see FormFieldModel} has `form()`).
  */
-class FormFieldRecord extends ActiveRecord
+class FormFieldRecord extends Record
 {
     public const TABLE = '{{%freeform_forms_fields}}';
 
@@ -49,12 +51,26 @@ class FormFieldRecord extends ActiveRecord
         return self::TABLE;
     }
 
-    public function getForm(): ActiveQuery
+    /**
+     * Hydrates a record from a raw row (e.g. Eloquent repository) like `find()` would.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function fromRow(array $row): self
+    {
+        $record = static::instantiate($row);
+        static::populateRecord($record, $row);
+        $record->afterFind();
+
+        return $record;
+    }
+
+    public function getForm(): mixed
     {
         return $this->hasOne(FormRecord::class, ['id' => 'formId']);
     }
 
-    public function getRow(): ActiveQuery
+    public function getRow(): mixed
     {
         return $this->hasOne(FormRowRecord::class, ['id' => 'rowId']);
     }

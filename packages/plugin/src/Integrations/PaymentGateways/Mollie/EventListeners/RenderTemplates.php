@@ -5,19 +5,18 @@ namespace Solspace\Freeform\Integrations\PaymentGateways\Mollie\EventListeners;
 use Solspace\Freeform\Events\Submissions\RenderSubmissionFieldEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\renderString;
 
 class RenderTemplates extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_RENDER_FIELD,
-            [$this, 'renderSubmissionFieldTemplate']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderSubmissionFieldEvent::class, [$this, 'renderSubmissionFieldTemplate'])
+        ;
     }
 
     public function renderSubmissionFieldTemplate(RenderSubmissionFieldEvent $event): void
@@ -46,18 +45,15 @@ class RenderTemplates extends FeatureBundle
         $status = $payment->status ?? 'unknown';
 
         $event->setOutput(
-            \Craft::$app->view->renderString(
-                $template,
-                [
-                    'field' => $field,
-                    'submission' => $event->getSubmission(),
-                    'payment' => $payment,
-                    'amount' => $amount,
-                    'currency' => $currency,
-                    'status' => $status,
-                    'method' => $metadata['method'] ?? null,
-                ]
-            )
+            renderString($template, [
+                'field' => $field,
+                'submission' => $event->getSubmission(),
+                'payment' => $payment,
+                'amount' => $amount,
+                'currency' => $currency,
+                'status' => $status,
+                'method' => $metadata['method'] ?? null,
+            ])
         );
     }
 }

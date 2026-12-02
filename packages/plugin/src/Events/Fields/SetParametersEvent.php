@@ -3,16 +3,17 @@
 namespace Solspace\Freeform\Events\Fields;
 
 use Solspace\Freeform\Fields\FieldInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class SetParametersEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class SetParametersEvent
 {
     public function __construct(
         private FieldInterface $field,
         private array $parameters,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getField(): FieldInterface
     {

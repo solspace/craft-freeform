@@ -16,13 +16,12 @@ use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\ProcessSubmissionJob;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\DataObjects\DisabledFunctionality;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\Ai\AiService;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Services\SubmissionProcessingService;
 use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
-use yii\di\Container;
 
 #[CoversNothing]
 class SubmissionProcessingServiceTest extends TestCase
@@ -44,19 +43,17 @@ class SubmissionProcessingServiceTest extends TestCase
             $values['analysis'] = 'AI result';
             $order[] = 'AI completed';
         });
-        $listener = static function (ProcessSubmissionEvent $event) use (&$order, &$values) {
-            self::assertSame('AI result', $values['analysis']);
-            self::assertSame(['AI started', 'AI completed'], $order);
-            $order[] = 'notifications and integrations';
-        };
-        Event::on(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, $listener);
+        app(FreeformDispatcher::class)->listen(
+            ProcessSubmissionEvent::class,
+            static function (ProcessSubmissionEvent $event) use (&$order, &$values) {
+                self::assertSame('AI result', $values['analysis']);
+                self::assertSame(['AI started', 'AI completed'], $order);
+                $order[] = 'notifications and integrations';
+            }
+        );
 
-        try {
-            (new SubmissionProcessingService($ai))->process($form, $submission);
-            self::assertSame(['AI started', 'AI completed', 'notifications and integrations'], $order);
-        } finally {
-            Event::off(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, $listener);
-        }
+        (new SubmissionProcessingService($ai))->process($form, $submission);
+        self::assertSame(['AI started', 'AI completed', 'notifications and integrations'], $order);
     }
 
     public function testAiFailureDoesNotDispatchDependentWork(): void
@@ -67,20 +64,18 @@ class SubmissionProcessingServiceTest extends TestCase
         $ai = $this->createMock(AiService::class);
         $ai->method('processAiFields')->willThrowException(new \RuntimeException('AI failed'));
         $calls = 0;
-        $listener = static function () use (&$calls) { ++$calls; };
-        Event::on(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, $listener);
+        app(FreeformDispatcher::class)->listen(
+            ProcessSubmissionEvent::class,
+            static function () use (&$calls) { ++$calls; }
+        );
 
         try {
-            try {
-                (new SubmissionProcessingService($ai))->process($form, $submission);
-                self::fail('The failed processing step must be retried by the queue.');
-            } catch (\RuntimeException $e) {
-                self::assertSame('AI failed', $e->getMessage());
-            }
-            self::assertSame(0, $calls);
-        } finally {
-            Event::off(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, $listener);
+            (new SubmissionProcessingService($ai))->process($form, $submission);
+            self::fail('The failed processing step must be retried by the queue.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('AI failed', $e->getMessage());
         }
+        self::assertSame(0, $calls);
     }
 
     #[TestWith([true, 123, false, true])]
@@ -112,17 +107,11 @@ class SubmissionProcessingServiceTest extends TestCase
         $submission = $this->createMock(Submission::class);
         $submission->id = $id;
         $submission->siteId = 7;
-        $before = \Craft::$container;
-        \Craft::$container = new Container();
-        \Craft::$container->set(FormMonitorProvider::class, $monitor);
-        \Craft::$container->set(SubmissionProcessingService::class, $processor);
-        \Craft::$container->set(FreeformQueueHandler::class, $queue);
+        app()->instance(FormMonitorProvider::class, $monitor);
+        app()->instance(SubmissionProcessingService::class, $processor);
+        app()->instance(FreeformQueueHandler::class, $queue);
 
-        try {
-            $service->postProcessSubmission($form, $submission);
-        } finally {
-            \Craft::$container = $before;
-        }
+        $service->postProcessSubmission($form, $submission);
     }
 
     public function testUnstoredAiResultsUpdateBothFormAndSubmissionWithoutWritingARow(): void

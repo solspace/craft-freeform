@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Arguments\Inputs;
 
-use craft\gql\base\Arguments;
+use CraftCms\Cms\Gql\Arguments\Arguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\Inputs\FormPropertiesInputType;
 
 class FormPropertiesInputsArguments extends Arguments

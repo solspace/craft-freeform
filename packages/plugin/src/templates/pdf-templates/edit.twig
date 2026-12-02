@@ -11,6 +11,7 @@
 ] %}
 
 {% set fullPageForm = true %}
+{% set mainFormAttributes = { action: cpUrl('freeform/notifications/pdf-templates/save') } %}
 
 {% set additionalButtons %}
     {% if previewForms|length %}
@@ -38,7 +39,6 @@
 
 {% block content %}
 
-    <input type="hidden" name="action" value="freeform/pdf/pdf-templates/save">
     <input type="hidden" name="id" value="{{ template.getAttribute('id') }}" />
     {{ redirectInput('freeform/notifications/pdf-templates') }}
     {{ csrfInput() }}

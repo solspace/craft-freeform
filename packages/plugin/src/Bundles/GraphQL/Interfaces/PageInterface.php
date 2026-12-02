@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\PageGenerator;
 use Solspace\Freeform\Bundles\GraphQL\Types\PageType;
@@ -30,7 +31,7 @@ class PageInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions([
+        return Gql::prepareFieldDefinitions([
             'index' => [
                 'name' => 'index',
                 'type' => Type::int(),

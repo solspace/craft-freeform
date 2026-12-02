@@ -14,27 +14,27 @@ class FormLimitingOptions implements OptionsGeneratorInterface
         return (new OptionCollection())
             ->add(
                 FormLimiting::NO_LIMIT,
-                \Craft::t('freeform', 'No restrictions'),
+                \CraftCms\Cms\t('No restrictions', [], 'freeform'),
             )
             ->add(
                 FormLimiting::NO_LIMIT_LOGGED_IN_USERS_ONLY,
-                \Craft::t('freeform', 'Logged-in users — unlimited'),
+                \CraftCms\Cms\t('Logged-in users — unlimited', [], 'freeform'),
             )
             ->add(
                 FormLimiting::LIMIT_ONCE_PER_LOGGED_IN_USERS_ONLY,
-                \Craft::t('freeform', 'Logged-in users — once per form'),
+                \CraftCms\Cms\t('Logged-in users — once per form', [], 'freeform'),
             )
             ->add(
                 FormLimiting::LIMIT_ONCE_PER_EMAIL,
-                \Craft::t('freeform', 'Anyone — once per email'),
+                \CraftCms\Cms\t('Anyone — once per email', [], 'freeform'),
             )
             ->add(
                 FormLimiting::LIMIT_ONCE_PER_USER_OR_COOKIE,
-                \Craft::t('freeform', 'Anyone — once per user or cookie'),
+                \CraftCms\Cms\t('Anyone — once per user or cookie', [], 'freeform'),
             )
             ->add(
                 FormLimiting::LIMIT_ONCE_PER_USER_OR_IP_OR_COOKIE,
-                \Craft::t('freeform', 'Anyone — once per user, IP, or cookie'),
+                \CraftCms\Cms\t('Anyone — once per user, IP, or cookie', [], 'freeform'),
             )
         ;
     }

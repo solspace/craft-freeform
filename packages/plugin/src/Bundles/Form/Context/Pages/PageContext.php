@@ -2,25 +2,40 @@
 
 namespace Solspace\Freeform\Bundles\Form\Context\Pages;
 
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\BeforeResetEvent;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Events\Forms\PageJumpEvent;
 use Solspace\Freeform\Events\Forms\ResetEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page\Buttons\PageButtons;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\RequestHelper;
-use yii\base\Event;
 
 class PageContext
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see PageJumpEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PAGE_JUMP = 'onPageJump';
 
-    public function __construct()
+    public function __construct(private ?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_BEFORE_VALIDATE, [$this, 'onValidate']);
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'handleNavigateBack']);
-        Event::on(Form::class, Form::EVENT_AFTER_HANDLE_REQUEST, [$this, 'handleNavigateForward']);
-        Event::on(Form::class, Form::EVENT_BEFORE_RESET, [$this, 'handleReset']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'onValidate'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeHandleRequestEvent::class, [$this, 'handleNavigateBack'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterHandleRequestEvent::class, [$this, 'handleNavigateForward'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeResetEvent::class, [$this, 'handleReset'])
+        ;
     }
 
     public function onValidate(ValidationEvent $event): void
@@ -86,8 +101,7 @@ class PageContext
             return;
         }
 
-        $event = new PageJumpEvent($form);
-        Event::trigger($this, self::EVENT_PAGE_JUMP, $event);
+        $event = $this->dispatcher()->dispatch(new PageJumpEvent($form));
         $pageJumpIndex = $event->getJumpToIndex();
         if (-999 === $pageJumpIndex) {
             $form->setFinished(true);
@@ -129,5 +143,10 @@ class PageContext
 
         $bag->set(Form::PROPERTY_PAGE_INDEX, 0);
         $bag->set(Form::PROPERTY_PAGE_HISTORY, []);
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 }

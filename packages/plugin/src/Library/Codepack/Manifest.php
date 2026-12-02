@@ -13,9 +13,9 @@
 
 namespace Solspace\Freeform\Library\Codepack;
 
-use craft\helpers\StringHelper;
 use Solspace\Freeform\Library\Codepack\Exceptions\Manifest\ManifestException;
 use Solspace\Freeform\Library\Codepack\Exceptions\Manifest\ManifestNotPresentException;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Symfony\Component\Filesystem\Filesystem;
 
 class Manifest

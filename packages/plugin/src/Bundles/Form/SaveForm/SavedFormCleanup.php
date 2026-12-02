@@ -2,17 +2,22 @@
 
 namespace Solspace\Freeform\Bundles\Form\SaveForm;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SavedFormsPurgedEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\SavedFormRecord;
-use yii\base\Event;
-use yii\db\Connection;
-use yii\db\Query;
 
+/**
+ * Illuminate DB only (Yii Connection dual-path removed).
+ */
 class SavedFormCleanup
 {
     private const BATCH_SIZE = 100;
 
-    public function __construct(private Connection $db) {}
+    public function __construct(
+        private ?FreeformDispatcher $dispatcher = null,
+    ) {}
 
     public function purgeExpired(\DateTimeInterface $expirationTime, int $ttlDays): void
     {
@@ -20,16 +25,26 @@ class SavedFormCleanup
             ->setTimezone(new \DateTimeZone('UTC'))
             ->format('Y-m-d H:i:s')
         ;
-        $condition = ['<', 'dateUpdated', $cutoff];
 
         if (!$this->hasListeners()) {
-            $this->db->createCommand()->delete(SavedFormRecord::TABLE, $condition)->execute();
+            DB::table(self::table())->where('dateUpdated', '<', $cutoff)->delete();
 
             return;
         }
 
-        $query = (new Query())->from(SavedFormRecord::TABLE)->where($condition)->orderBy(['id' => \SORT_ASC]);
-        $this->purge($query, SavedFormsPurgedEvent::REASON_TTL_EXPIRED, $cutoff, $ttlDays);
+        $this->purge(
+            static fn () => DB::table(self::table())
+                ->where('dateUpdated', '<', $cutoff)
+                ->orderBy('id')
+                ->limit(self::BATCH_SIZE)
+                ->lockForUpdate()
+                ->get(['id', 'token', 'formId'])
+                ->map(static fn ($row): array => (array) $row)
+                ->all(),
+            SavedFormsPurgedEvent::REASON_TTL_EXPIRED,
+            $cutoff,
+            $ttlDays,
+        );
     }
 
     public function purgeForSession(string $sessionId, int $limit): void
@@ -38,46 +53,82 @@ class SavedFormCleanup
             return;
         }
 
-        $query = (new Query())
-            ->from(SavedFormRecord::TABLE)
-            ->where(['sessionId' => $sessionId])
-            ->orderBy(['dateUpdated' => \SORT_DESC, 'id' => \SORT_DESC])
-            ->offset($limit)
-        ;
-
         if (!$this->hasListeners()) {
-            $ids = $query->select(['id'])->column($this->db);
-            if ($ids) {
-                $this->db->createCommand()->delete(SavedFormRecord::TABLE, ['id' => $ids])->execute();
-            }
+            do {
+                $ids = DB::table(self::table())
+                    ->where('sessionId', $sessionId)
+                    ->orderByDesc('dateUpdated')
+                    ->orderByDesc('id')
+                    ->limit(self::BATCH_SIZE)
+                    ->offset($limit)
+                    ->pluck('id')
+                    ->all()
+                ;
+                if ($ids) {
+                    DB::table(self::table())->whereIn('id', $ids)->delete();
+                }
+            } while (\count($ids) === self::BATCH_SIZE);
 
             return;
         }
 
-        $this->purge($query, SavedFormsPurgedEvent::REASON_SESSION_LIMIT);
+        $this->purge(
+            static function () use ($sessionId, $limit): array {
+                $ids = DB::table(self::table())
+                    ->where('sessionId', $sessionId)
+                    ->orderByDesc('dateUpdated')
+                    ->orderByDesc('id')
+                    ->offset($limit)
+                    ->limit(self::BATCH_SIZE)
+                    ->lockForUpdate()
+                    ->pluck('id')
+                    ->all()
+                ;
+                if (!$ids) {
+                    return [];
+                }
+
+                return DB::table(self::table())
+                    ->whereIn('id', $ids)
+                    ->orderByDesc('dateUpdated')
+                    ->orderByDesc('id')
+                    ->get(['id', 'token', 'formId'])
+                    ->map(static fn ($row): array => (array) $row)
+                    ->all()
+                ;
+            },
+            SavedFormsPurgedEvent::REASON_SESSION_LIMIT,
+        );
+    }
+
+    private static function table(): string
+    {
+        return str_replace(['{{%', '}}'], '', SavedFormRecord::TABLE);
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 
     private function hasListeners(): bool
     {
-        return Event::hasHandlers(SaveForm::class, SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS);
+        return $this->dispatcher()->hasListeners(SavedFormsPurgedEvent::class);
     }
 
-    private function purge(Query $query, string $reason, ?string $cutoff = null, ?int $ttlDays = null): void
+    /**
+     * @param callable(): list<array<string, mixed>> $fetchBatch
+     */
+    private function purge(callable $fetchBatch, string $reason, ?string $cutoff = null, ?int $ttlDays = null): void
     {
-        $query->select(['id', 'token', 'formId'])->limit(self::BATCH_SIZE)->noCache();
-
         do {
-            $records = $this->db->transaction(function () use ($query): array {
-                $command = $query->createCommand($this->db);
-                // Lock the selected rows until deletion so another request cannot
-                // refresh a draft or delete it between the snapshot and the purge.
-                if (\in_array($this->db->getDriverName(), ['mysql', 'pgsql'], true)) {
-                    $command = $this->db->createCommand($command->getSql().' FOR UPDATE', $command->params);
-                }
-
-                $records = $command->noCache()->queryAll();
+            $records = DB::transaction(static function () use ($fetchBatch): array {
+                $records = $fetchBatch();
                 if ($records) {
-                    $this->db->createCommand()->delete(SavedFormRecord::TABLE, ['id' => array_column($records, 'id')])->execute();
+                    DB::table(self::table())
+                        ->whereIn('id', array_column($records, 'id'))
+                        ->delete()
+                    ;
                 }
 
                 return $records;
@@ -87,19 +138,27 @@ class SavedFormCleanup
                 return;
             }
 
-            $records = array_map(static fn (array $record): array => [
-                'id' => (int) $record['id'],
-                'token' => (string) $record['token'],
-                'formId' => (int) $record['formId'],
-            ], $records);
-
-            try {
-                Event::trigger(SaveForm::class, SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS, new SavedFormsPurgedEvent($records, $reason, $cutoff, $ttlDays));
-            } catch (\Throwable $exception) {
-                // Cleanup has succeeded; a custom listener must not break the
-                // request or prevent the remaining stale records being purged.
-                \Yii::error($exception, __METHOD__);
-            }
+            $this->dispatchPurged($records, $reason, $cutoff, $ttlDays);
         } while (\count($records) === self::BATCH_SIZE);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $records
+     */
+    private function dispatchPurged(array $records, string $reason, ?string $cutoff, ?int $ttlDays): void
+    {
+        $records = array_map(static fn (array $record): array => [
+            'id' => (int) $record['id'],
+            'token' => (string) $record['token'],
+            'formId' => (int) $record['formId'],
+        ], $records);
+
+        try {
+            $this->dispatcher()->dispatch(new SavedFormsPurgedEvent($records, $reason, $cutoff, $ttlDays));
+        } catch (\Throwable $exception) {
+            // Cleanup has succeeded; a custom listener must not break the
+            // request or prevent the remaining stale records being purged.
+            Log::error((string) $exception, ['category' => __METHOD__]);
+        }
     }
 }

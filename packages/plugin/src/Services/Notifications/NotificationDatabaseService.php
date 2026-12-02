@@ -2,23 +2,38 @@
 
 namespace Solspace\Freeform\Services\Notifications;
 
-use craft\helpers\StringHelper;
-use Solspace\Freeform\Events\Notifications\SaveEvent;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Events\Notifications\AfterSaveNotificationEvent;
+use Solspace\Freeform\Events\Notifications\BeforeSaveNotificationEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Notifications\NotificationException;
+use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
+use Solspace\Freeform\Models\Eloquent\NotificationTemplateRepository;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\BaseService;
-use Solspace\Freeform\Services\NotificationsService;
-use yii\base\Event;
 
 class NotificationDatabaseService extends BaseService implements NotificationsServiceInterface
 {
+    /** @var null|EloquentReadGate<NotificationTemplateRepository> */
+    private ?EloquentReadGate $eloquent = null;
+
     public function getAll(bool $indexById = true): array
     {
-        $records = NotificationTemplateRecord::find()
-            ->where(['formId' => null])
-            ->indexBy('id')
-            ->all()
-        ;
+        [$resolved, $rows] = $this->eloquent()->attempt(
+            static fn (NotificationTemplateRepository $repository): array => $repository->globalRows(),
+            __METHOD__,
+        );
+
+        if ($resolved) {
+            $records = array_map(NotificationTemplateRecord::fromRow(...), $rows);
+        } else {
+            $records = NotificationTemplateRecord::find()
+                ->where(['formId' => null])
+                ->indexBy('id')
+                ->all()
+            ;
+        }
 
         if (!$indexById) {
             return array_values($records);
@@ -27,15 +42,54 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
         return $records;
     }
 
-    public function getById(mixed $idOrHandle): ?NotificationTemplateRecord
+    /**
+     * Form-specific templates (`formId IS NOT NULL`), as records.
+     *
+     * @return NotificationTemplateRecord[]
+     */
+    public function getAllFormSpecific(): array
     {
-        if (is_numeric($idOrHandle)) {
-            $conditions = ['id' => $idOrHandle];
-        } else {
-            $conditions = ['handle' => $idOrHandle];
+        [$resolved, $rows] = $this->eloquent()->attempt(
+            static fn (NotificationTemplateRepository $repository): array => $repository->formSpecificRows(),
+            __METHOD__,
+        );
+
+        if ($resolved) {
+            return array_values(array_map(NotificationTemplateRecord::fromRow(...), $rows));
         }
 
+        return NotificationTemplateRecord::find()
+            ->where(['not', ['formId' => null]])
+            ->all()
+        ;
+    }
+
+    public function getById(mixed $idOrHandle): ?NotificationTemplateRecord
+    {
+        $isId = is_numeric($idOrHandle);
+
+        [$resolved, $row] = $this->eloquent()->attempt(
+            static fn (NotificationTemplateRepository $repository): ?array => $isId
+                ? $repository->findRowById((int) $idOrHandle)
+                : $repository->findRowByHandle((string) $idOrHandle),
+            __METHOD__,
+        );
+
+        if ($resolved) {
+            return $row ? NotificationTemplateRecord::fromRow($row) : null;
+        }
+
+        $conditions = $isId ? ['id' => $idOrHandle] : ['handle' => $idOrHandle];
+
         return NotificationTemplateRecord::find()->where($conditions)->one();
+    }
+
+    /**
+     * Test seam / manual override for the Eloquent reader. Pass null to re-evaluate availability.
+     */
+    public function setEloquentRepository(?NotificationTemplateRepository $repository): void
+    {
+        $this->eloquent()->set($repository);
     }
 
     public function save(NotificationTemplateRecord $record): bool
@@ -46,27 +100,34 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
         // Twig parsing. These non-breakable spaces are caused by the HTML editor
         $record->bodyHtml = str_replace('&nbsp;', ' ', $record->bodyHtml);
 
-        $event = new SaveEvent($record, $isNew);
-        Event::trigger(NotificationsService::class, self::EVENT_BEFORE_SAVE, $event);
-        $this->trigger(self::EVENT_BEFORE_SAVE, $event);
+        app(FreeformDispatcher::class)->dispatch(new BeforeSaveNotificationEvent($record, $isNew));
 
         $record->validate();
 
         if (!$record->hasErrors()) {
-            $transaction = \Craft::$app->getDb()->getTransaction() ?? \Craft::$app->getDb()->beginTransaction();
-
             try {
-                $record->save(false);
-                $transaction?->commit();
+                DB::transaction(static function () use ($record, $isNew): void {
+                    if (NotificationTemplateRepository::isAvailable()) {
+                        $repository = new NotificationTemplateRepository();
+                        $attributes = self::eloquentAttributes($record);
+                        $row = $isNew
+                            ? $repository->createRow($attributes)
+                            : $repository->updateRow((int) $record->id, $attributes);
+                        if (null === $row) {
+                            throw new \RuntimeException('Notification template Eloquent write returned null.');
+                        }
+                        NotificationTemplateRecord::hydrateFromRow($record, $row);
 
-                $event = new SaveEvent($record, $isNew);
-                Event::trigger(NotificationsService::class, self::EVENT_AFTER_SAVE, $event);
-                $this->trigger(self::EVENT_AFTER_SAVE, $event);
+                        return;
+                    }
+
+                    $record->save(false);
+                });
+
+                app(FreeformDispatcher::class)->dispatch(new AfterSaveNotificationEvent($record, $isNew));
 
                 return true;
             } catch (\Exception $e) {
-                $transaction?->rollBack();
-
                 throw $e;
             }
         }
@@ -94,7 +155,55 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
     public function delete(mixed $id): bool
     {
         $record = $this->getById($id);
+        if (!$record) {
+            return false;
+        }
 
-        return (bool) $record?->delete();
+        if (NotificationTemplateRepository::isAvailable()) {
+            return (new NotificationTemplateRepository())->deleteById((int) $record->id);
+        }
+
+        return (bool) $record->delete();
+    }
+
+    /**
+     * @return EloquentReadGate<NotificationTemplateRepository>
+     */
+    private function eloquent(): EloquentReadGate
+    {
+        return $this->eloquent ??= new EloquentReadGate(
+            NotificationTemplateRepository::isAvailable(...),
+            static fn (): NotificationTemplateRepository => new NotificationTemplateRepository(),
+        );
+    }
+
+    /**
+     * Fillable attributes for {@see NotificationTemplateRepository} writes (validation stays on the AR record).
+     *
+     * @return array<string, mixed>
+     */
+    private static function eloquentAttributes(NotificationTemplateRecord $record): array
+    {
+        return [
+            'formId' => $record->formId,
+            'wrapperId' => $record->wrapperId,
+            'pdfTemplateIds' => $record->pdfTemplateIds,
+            'name' => $record->name,
+            'handle' => $record->handle,
+            'subject' => $record->subject,
+            'description' => $record->description,
+            'fromName' => $record->fromName,
+            'fromEmail' => $record->fromEmail,
+            'replyToName' => $record->replyToName,
+            'replyToEmail' => $record->replyToEmail,
+            'cc' => $record->cc,
+            'bcc' => $record->bcc,
+            'bodyHtml' => $record->bodyHtml,
+            'bodyText' => $record->bodyText,
+            'autoText' => $record->autoText,
+            'includeAttachments' => $record->includeAttachments,
+            'presetAssets' => $record->presetAssets,
+            'sortOrder' => $record->sortOrder,
+        ];
     }
 }

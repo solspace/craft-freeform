@@ -15,9 +15,16 @@ namespace Solspace\Freeform\Events\PostForwarding;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class PostForwardingEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}
+ * before the POST payload is forwarded. Set `$event->isValid = false` to cancel the request.
+ *
+ * Replaces the legacy `PostForwarding::EVENT_POST_FORWARDING` Yii event.
+ */
+class PostForwardingEvent extends CancelableEvent
 {
     public function __construct(
         private Client $client,
@@ -25,8 +32,11 @@ class PostForwardingEvent extends CancelableArrayableEvent
         private string $url,
         private array $options,
         private array $payload
-    ) {
-        parent::__construct([]);
+    ) {}
+
+    public function fields(): array
+    {
+        return ['isValid', 'client', 'request', 'url', 'options', 'payload'];
     }
 
     public function getClient(): Client

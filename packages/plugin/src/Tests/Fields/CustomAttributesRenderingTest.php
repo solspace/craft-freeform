@@ -7,16 +7,17 @@ use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Fields\Implementations\RatingField\RatingFieldBundle;
 use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
 use Solspace\Freeform\Fields\AbstractField;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(AbstractField::class)]
 class CustomAttributesRenderingTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     public function testCustomAttributesCanBeSkippedWithoutChangingFrontendConfiguration(): void
     {
         $field = $this->createField();
@@ -61,20 +62,16 @@ class CustomAttributesRenderingTest extends TestCase
             $event->getAttributes()->getInput()->replace('maxlength', 50);
         };
 
-        Event::on(FieldInterface::class, FieldInterface::EVENT_COMPILE_ATTRIBUTES, $handler);
+        $this->dispatcher->listen(CompileFieldAttributesEvent::class, $handler);
 
-        try {
-            $attributes = $field->getAttributes();
+        $attributes = $field->getAttributes();
 
-            $this->assertSame('fields-column', $attributes->getContainer()->get('class'));
-            $this->assertSame('example', $attributes->getContainer()->get('data-field-container'));
-            $this->assertSame('text', $attributes->getContainer()->get('data-field-type'));
-            $this->assertTrue($attributes->getContainer()->get('data-hidden'));
-            $this->assertSame(50, $attributes->getInput()->get('maxlength'));
-            $this->assertNull($attributes->getInput()->get('disabled'));
-        } finally {
-            Event::off(FieldInterface::class, FieldInterface::EVENT_COMPILE_ATTRIBUTES, $handler);
-        }
+        $this->assertSame('fields-column', $attributes->getContainer()->get('class'));
+        $this->assertSame('example', $attributes->getContainer()->get('data-field-container'));
+        $this->assertSame('text', $attributes->getContainer()->get('data-field-type'));
+        $this->assertTrue($attributes->getContainer()->get('data-hidden'));
+        $this->assertSame(50, $attributes->getInput()->get('maxlength'));
+        $this->assertNull($attributes->getInput()->get('disabled'));
     }
 
     public function testRatingRuntimeAttributesSurviveWithoutCustomInputAttributes(): void
@@ -94,21 +91,16 @@ class CustomAttributesRenderingTest extends TestCase
         $field->setParameters(['useCustomAttributes' => false]);
 
         $bundle = (new \ReflectionClass(RatingFieldBundle::class))->newInstanceWithoutConstructor();
-        $handler = [$bundle, 'compileAttributes'];
-        Event::on(FieldInterface::class, FieldInterface::EVENT_COMPILE_ATTRIBUTES, $handler);
+        $this->dispatcher->listen(CompileFieldAttributesEvent::class, [$bundle, 'compileAttributes']);
 
-        try {
-            $attributes = $field->getAttributes();
+        $attributes = $field->getAttributes();
 
-            $this->assertSame($field->getColorIdle(), $attributes->getContainer()->get('data-color-idle'));
-            $this->assertSame($field->getColorHover(), $attributes->getContainer()->get('data-color-hover'));
-            $this->assertSame($field->getColorSelected(), $attributes->getContainer()->get('data-color-selected'));
-            $this->assertNull($attributes->getInput()->get('disabled'));
-            $this->assertNull($attributes->getInput()->get('style'));
-            $this->assertNull($attributes->getOptionLabel()->get('class'));
-        } finally {
-            Event::off(FieldInterface::class, FieldInterface::EVENT_COMPILE_ATTRIBUTES, $handler);
-        }
+        $this->assertSame($field->getColorIdle(), $attributes->getContainer()->get('data-color-idle'));
+        $this->assertSame($field->getColorHover(), $attributes->getContainer()->get('data-color-hover'));
+        $this->assertSame($field->getColorSelected(), $attributes->getContainer()->get('data-color-selected'));
+        $this->assertNull($attributes->getInput()->get('disabled'));
+        $this->assertNull($attributes->getInput()->get('style'));
+        $this->assertNull($attributes->getOptionLabel()->get('class'));
     }
 
     public function testServerRenderedErrorsUseTheSameColorHookAsAjaxErrors(): void

@@ -2,24 +2,25 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use craft\models\Site;
+use CraftCms\Cms\Site\Data\Site;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Freeform;
 
 class SitesHelper
 {
     public static function getPostedSite(): ?Site
     {
-        if (\Craft::$app->request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return null;
         }
 
         $site = null;
-        $query = \Craft::$app->request->get('site');
+        $query = request()->query('site');
         if ($query) {
             if (is_numeric($query)) {
-                $site = \Craft::$app->sites->getSiteById($query);
+                $site = Sites::getSiteById($query);
             } else {
-                $site = \Craft::$app->sites->getSiteByHandle($query);
+                $site = Sites::getSiteByHandle($query);
             }
         }
 
@@ -34,15 +35,15 @@ class SitesHelper
 
         $site = null;
 
-        if (!\Craft::$app->request->isConsoleRequest && \Craft::$app->getSession()->getIsActive()) {
-            $query = \Craft::$app->request->getQueryParam('site');
+        if (!app()->runningInConsole() && session()->isStarted()) {
+            $query = request()->query('site');
             if ($query) {
-                $site = \Craft::$app->sites->getSiteByHandle($query);
+                $site = Sites::getSiteByHandle($query);
             }
         }
 
         if (!$site) {
-            $site = \Craft::$app->sites->getCurrentSite();
+            $site = Sites::getCurrentSite();
         }
 
         return $site;
@@ -64,7 +65,7 @@ class SitesHelper
             return null;
         }
 
-        return \Craft::$app->sites->getCurrentSite()->handle;
+        return Sites::getCurrentSite()->handle;
     }
 
     public static function getSiteHandlesForFrontend(): ?array
@@ -78,7 +79,7 @@ class SitesHelper
 
     public static function getEditableSites(): array
     {
-        return \Craft::$app->sites->getEditableSites();
+        return Sites::getEditableSites()->all();
     }
 
     public static function getEditableSiteHandles(): ?array

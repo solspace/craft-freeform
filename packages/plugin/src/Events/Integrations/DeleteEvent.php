@@ -2,24 +2,22 @@
 
 namespace Solspace\Freeform\Events\Integrations;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Models\IntegrationModel;
 
-class DeleteEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeDeleteEvent} and {@see AfterDeleteEvent}.
+ */
+class DeleteEvent extends CancelableEvent
 {
-    /** @var IntegrationModel */
-    private $model;
-
-    public function __construct(IntegrationModel $model)
-    {
-        $this->model = $model;
-
-        parent::__construct();
-    }
+    public function __construct(private IntegrationModel $model) {}
 
     public function fields(): array
     {
-        return array_merge(parent::fields(), ['model']);
+        return ['isValid', 'model'];
     }
 
     public function getModel(): IntegrationModel

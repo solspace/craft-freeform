@@ -2,12 +2,13 @@
 
 namespace Solspace\Freeform\Tests\Migrations;
 
-use craft\db\Connection;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\migrations\m261116_143000_AddAllowedExportTypesToProfiles;
-use Solspace\Freeform\Records\Pro\ExportProfileRecord;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(m261116_143000_AddAllowedExportTypesToProfiles::class)]
@@ -20,54 +21,30 @@ class AllowedExportFormatsMigrationTest extends TestCase
     public function testUpgradePreservesExistingProfilesWithOrWithoutATablePrefix(string $prefix): void
     {
         config(['database.connections.testing.prefix' => $prefix]);
-        $db = new class(['dsn' => 'sqlite::memory:', 'tablePrefix' => $prefix]) extends Connection {
-            public function columnExists(string $table, string $column, ?bool $refresh = null): bool
-            {
-                // This isolated database has no Craft info table or installed-site state.
-                return parent::columnExists($table, $column, true);
-            }
-        };
-        $previousCraft = \Craft::$app;
-        $previousYii = \Yii::$app;
-        \Craft::$app = \Yii::$app = new class($db) {
-            public function __construct(private Connection $db) {}
-
-            public function get(string $id, bool $throwException = true): mixed
-            {
-                return null;
-            }
-
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-
-            public function getIsInstalled(): bool
-            {
-                return false;
-            }
-        };
-        $db->createCommand()->createTable(ExportProfileRecord::TABLE, ['id' => 'integer PRIMARY KEY', 'name' => 'text', 'statuses' => 'text'])->execute();
-        $db->createCommand()->insert(ExportProfileRecord::TABLE, ['id' => 7, 'name' => 'Existing export', 'statuses' => '*'])->execute();
-        $migration = new m261116_143000_AddAllowedExportTypesToProfiles(['db' => $db]);
+        DB::purge('testing');
+        Schema::create('freeform_export_profiles', static function (Blueprint $table): void {
+            $table->integer('id', true);
+            $table->text('name');
+            $table->text('statuses');
+        });
+        DB::table('freeform_export_profiles')->insert(['id' => 7, 'name' => 'Existing export', 'statuses' => '*']);
+        $migration = new m261116_143000_AddAllowedExportTypesToProfiles();
         ob_start();
 
         try {
             self::assertTrue($migration->up());
             self::assertTrue($migration->up());
-            self::assertTrue($db->columnExists(ExportProfileRecord::TABLE, 'allowedExportTypes'));
-            $row = $db->createCommand('SELECT * FROM {{%freeform_export_profiles}} WHERE id = 7')->queryOne();
+            self::assertTrue(Schema::hasColumn('freeform_export_profiles', 'allowedExportTypes'));
+            $row = (array) DB::table('freeform_export_profiles')->where('id', 7)->first();
             self::assertNull($row['allowedExportTypes']);
             self::assertSame('Existing export', $row['name']);
             self::assertSame('*', $row['statuses']);
-            $db->createCommand()->update(ExportProfileRecord::TABLE, ['allowedExportTypes' => '["csv"]'], ['id' => 7])->execute();
+            DB::table('freeform_export_profiles')->where('id', 7)->update(['allowedExportTypes' => '["csv"]']);
             self::assertTrue($migration->up());
-            self::assertSame('["csv"]', $db->createCommand('SELECT allowedExportTypes FROM {{%freeform_export_profiles}} WHERE id = 7')->queryScalar());
+            self::assertSame('["csv"]', DB::table('freeform_export_profiles')->where('id', 7)->value('allowedExportTypes'));
         } finally {
+            Schema::dropIfExists('freeform_export_profiles');
             ob_end_clean();
-            $db->close();
-            \Craft::$app = $previousCraft;
-            \Yii::$app = $previousYii;
         }
     }
 }

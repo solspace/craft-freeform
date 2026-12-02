@@ -14,11 +14,25 @@
 namespace Solspace\Freeform\Library\Integrations;
 
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Events\Integrations\BuildMappingContextEvent;
+use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
+use Solspace\Freeform\Events\Integrations\IntegrationResponseEvent;
 
 interface IntegrationInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see IntegrationResponseEvent} via FreeformDispatcher
+     */
     public const EVENT_AFTER_RESPONSE = 'after-response';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see FailedRequestEvent} via FreeformDispatcher
+     */
     public const EVENT_ON_FAILED_REQUEST = 'on-failed-request';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BuildMappingContextEvent} via FreeformDispatcher
+     */
     public const EVENT_BUILD_MAPPING_CONTEXT = 'build-mapping-context';
 
     public const FLAG_GLOBAL_PROPERTY = 'global-property';
@@ -48,7 +62,7 @@ interface IntegrationInterface
 
     /**
      * Returns the integration service provider short name
-     * i.e. - MailChimp, Constant Contact, Salesforce, etc...
+     * i.e. - MailChimp, Constant Contact, Salesforce, etc..
      */
     public function getServiceProvider(): string;
 

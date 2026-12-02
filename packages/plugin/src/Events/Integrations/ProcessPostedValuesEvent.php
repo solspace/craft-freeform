@@ -4,17 +4,18 @@ namespace Solspace\Freeform\Events\Integrations;
 
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class ProcessPostedValuesEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class ProcessPostedValuesEvent
 {
     public function __construct(
         private Form $form,
         private ?Submission $submission,
         private array $values,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getForm(): Form
     {

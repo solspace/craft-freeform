@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types;
 
-use craft\helpers\StringHelper;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\AttributesInterface;
 use Solspace\Freeform\Library\Attributes\Attributes;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 
 class AttributesType extends AbstractObjectType
 {

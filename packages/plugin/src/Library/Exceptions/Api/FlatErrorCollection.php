@@ -2,13 +2,11 @@
 
 namespace Solspace\Freeform\Library\Exceptions\Api;
 
-use yii\base\Model;
-
 class FlatErrorCollection implements ApiErrorCollectionInterface
 {
     private array $errors = [];
 
-    public static function fromModel(Model $model): self
+    public static function fromModel(object $model): self
     {
         $instance = new self();
         if (!$model->hasErrors()) {

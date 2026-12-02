@@ -3,6 +3,9 @@
 namespace Solspace\Freeform\Tests\Services;
 
 use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Freeform;
@@ -34,7 +37,18 @@ class DigestLogSourceTest extends TestCase
         $this->logPath = sys_get_temp_dir().'/freeform-digest-'.bin2hex(random_bytes(6));
         mkdir($this->logPath);
         $this->db = new Connection(['dsn' => 'sqlite::memory:']);
-        $this->db->createCommand('CREATE TABLE freeform_activity (id INTEGER PRIMARY KEY, resolvedAt TEXT, event TEXT, category TEXT, level TEXT, metadata TEXT, formId INTEGER, submissionId INTEGER, dateCreated TEXT)')->execute();
+        Schema::dropIfExists('freeform_activity');
+        Schema::create('freeform_activity', static function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('resolvedAt')->nullable();
+            $table->string('event')->nullable();
+            $table->string('category')->nullable();
+            $table->string('level')->nullable();
+            $table->text('metadata')->nullable();
+            $table->integer('formId')->nullable();
+            $table->integer('submissionId')->nullable();
+            $table->string('dateCreated')->nullable();
+        });
         $this->settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
         $provider = $this->createStub(SettingsService::class);
         $provider->method('getSettingsModel')->willReturn($this->settings);
@@ -111,13 +125,13 @@ class DigestLogSourceTest extends TestCase
     public function testActivityDigestUsesRetainedOperationalEventsAndTheirReviewLinks(): void
     {
         $now = gmdate('Y-m-d H:i:s');
-        $this->db->createCommand()->batchInsert('freeform_activity', ['event', 'category', 'level', 'metadata', 'dateCreated'], [
-            ['email-error', 'email', 'error', json_encode(['reasonCode' => ActivityContext::MAIL_REJECTED]), $now],
-            ['warning', 'system', 'warning', '{}', $now],
-            ['spam', 'spam', 'warning', '{}', $now],
-            ['validation', 'submissions', 'warning', '{}', $now],
-            ['error', 'system', 'error', '{}', gmdate('Y-m-d H:i:s', time() - 86400 * 31)],
-        ])->execute();
+        DB::table('freeform_activity')->insert([
+            ['event' => 'email-error', 'category' => 'email', 'level' => 'error', 'metadata' => json_encode(['reasonCode' => ActivityContext::MAIL_REJECTED]), 'dateCreated' => $now],
+            ['event' => 'warning', 'category' => 'system', 'level' => 'warning', 'metadata' => '{}', 'dateCreated' => $now],
+            ['event' => 'spam', 'category' => 'spam', 'level' => 'warning', 'metadata' => '{}', 'dateCreated' => $now],
+            ['event' => 'validation', 'category' => 'submissions', 'level' => 'warning', 'metadata' => '{}', 'dateCreated' => $now],
+            ['event' => 'error', 'category' => 'system', 'level' => 'error', 'metadata' => '{}', 'dateCreated' => gmdate('Y-m-d H:i:s', time() - 86400 * 31)],
+        ]);
         file_put_contents($this->logPath.'/freeform.log', '['.date('c')."] classic.ERROR: Stale classic failure [] []\n");
         $rows = $this->data(Carbon::now()->subDays(40), Carbon::now()->addMinute());
         self::assertSame(['Warning', 'Error'], array_column($rows, 'level'));

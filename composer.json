@@ -12,7 +12,6 @@
   "require": {
     "php": "^8.5.0",
     "craftcms/cms": "^6.0.0-beta.1",
-    "craftcms/yii2-adapter": "^6.0.0-beta.1",
     "dompdf/dompdf": "^3.1.6",
     "symfony/property-access": "^7.4|^8.0",
     "symfony/finder": "^7.4|^8.0",
@@ -54,6 +53,8 @@
   "scripts": {
     "test:unit": "vendor/bin/phpunit --configuration ./phpunit.xml",
     "compat:check": "vendor/bin/phpcs -p ./packages/plugin --extensions=php",
+    "native:markers": "php scripts/native-craft6-markers.php",
+    "native:markers:json": "php scripts/native-craft6-markers.php --json",
     "fix": "vendor/bin/php-cs-fixer fix --diff --config=./.php-cs-fixer.dist.php",
     "fix:dry-run": "vendor/bin/php-cs-fixer fix --dry-run --diff  --config=./.php-cs-fixer.dist.php",
     "post-install-cmd": "\"vendor/bin/phpcs\" --config-set installed_paths vendor/phpcompatibility/php-compatibility",
@@ -73,9 +74,9 @@
   },
   "config": {
     "allow-plugins": {
-      "yiisoft/yii2-composer": true,
       "craftcms/plugin-installer": true,
-      "dealerdirect/phpcodesniffer-composer-installer": true
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "yiisoft/yii2-composer": true
     }
   },
   "minimum-stability": "dev",

@@ -13,8 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
-use yii\db\ActiveQuery;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int    $integrationId
@@ -25,7 +24,7 @@ use yii\db\ActiveQuery;
  * @property bool   $required
  * @property string $options
  */
-class CrmFieldRecord extends ActiveRecord
+class CrmFieldRecord extends Record
 {
     public const TABLE = '{{%freeform_crm_fields}}';
 
@@ -35,9 +34,9 @@ class CrmFieldRecord extends ActiveRecord
     }
 
     /**
-     * @return ActiveQuery|IntegrationRecord
+     * @return IntegrationRecord
      */
-    public function getIntegration(): ActiveQuery
+    public function getIntegration(): mixed
     {
         return $this->hasOne(IntegrationRecord::class, ['id' => 'integrationId']);
     }

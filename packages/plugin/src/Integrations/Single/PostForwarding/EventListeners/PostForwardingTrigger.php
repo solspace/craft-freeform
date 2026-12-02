@@ -2,16 +2,18 @@
 
 namespace Solspace\Freeform\Integrations\Single\PostForwarding\EventListeners;
 
-use craft\elements\Asset;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Cms;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\RequestOptions;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
+use Solspace\Freeform\Events\Forms\AfterAsyncSpamValidationEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\PostForwarding\PostForwardingEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Captchas\FriendlyCaptcha\FriendlyCaptcha;
 use Solspace\Freeform\Integrations\Captchas\hCaptcha\hCaptcha;
@@ -19,10 +21,11 @@ use Solspace\Freeform\Integrations\Captchas\ReCaptcha\ReCaptcha;
 use Solspace\Freeform\Integrations\Captchas\Turnstile\Turnstile;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Integrations\Types\Captchas\CaptchaIntegrationInterface;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
-use yii\base\Event;
 
 class PostForwardingTrigger extends FeatureBundle
 {
@@ -37,27 +40,15 @@ class PostForwardingTrigger extends FeatureBundle
         private FormIntegrationsProvider $integrationsProvider,
         private IsolatedTwig $isolatedTwig,
         private IntegrationLoggerProvider $loggerProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_SUBMIT,
-            [$this, 'sendPostPayloadAfterSubmit']
-        );
-
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_ASYNC_SPAM_VALIDATION,
-            [$this, 'sendPostPayloadAfterAsyncSpamValidation']
-        );
-
-        Event::on(
-            Form::class,
-            Form::EVENT_OUTPUT_AS_JSON,
-            [$this, 'attachToJson']
-        );
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(AfterSubmitEvent::class, [$this, 'sendPostPayloadAfterSubmit']);
+        $dispatcher->listen(AfterAsyncSpamValidationEvent::class, [$this, 'sendPostPayloadAfterAsyncSpamValidation']);
+        $dispatcher->listen(OutputAsJsonEvent::class, [$this, 'attachToJson']);
     }
 
-    public function sendPostPayloadAfterSubmit(SubmitEvent $event): void
+    public function sendPostPayloadAfterSubmit(AfterSubmitEvent $event): void
     {
         // When hold is enabled, forwarding is triggered only after async spam validation.
         if ($this->integrationsProvider->shouldDeferPostProcessForAsyncSpam($event->getForm())) {
@@ -67,7 +58,7 @@ class PostForwardingTrigger extends FeatureBundle
         $this->sendPostPayload($event);
     }
 
-    public function sendPostPayloadAfterAsyncSpamValidation(SubmitEvent $event): void
+    public function sendPostPayloadAfterAsyncSpamValidation(AfterAsyncSpamValidationEvent $event): void
     {
         $this->sendPostPayload($event);
     }
@@ -146,9 +137,9 @@ class PostForwardingTrigger extends FeatureBundle
             }
         }
 
-        $csrfTokenName = \Craft::$app->config->general->csrfTokenName;
+        $csrfTokenName = (string) (Cms::config()->csrfTokenName ?: config('session.csrf_token_name', '_token'));
 
-        $payload[$csrfTokenName] = \Craft::$app->request->csrfToken;
+        $payload[$csrfTokenName] = csrf_token();
         $payload['submission-id'] = $submission->id;
         $payload['submission-token'] = $submission->token;
         $payload['submission-title'] = $submission->title;
@@ -166,7 +157,7 @@ class PostForwardingTrigger extends FeatureBundle
             foreach ($integrations as $integration) {
                 foreach ($responseFields as $class => $fieldName) {
                     if ($integration instanceof $class) {
-                        $payload[$fieldName] = \Craft::$app->request->post($fieldName);
+                        $payload[$fieldName] = request()->post($fieldName);
 
                         break 2;
                     }
@@ -176,14 +167,14 @@ class PostForwardingTrigger extends FeatureBundle
 
         // Detect and grab manual Captcha integration response values
         foreach ($responseFields as $class => $fieldName) {
-            if (\Craft::$app->request->post($fieldName)) {
-                $payload[$fieldName] = \Craft::$app->request->post($fieldName);
+            if (request()->post($fieldName)) {
+                $payload[$fieldName] = request()->post($fieldName);
 
                 break;
             }
         }
 
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
         $payloadEvent = new PostForwardingEvent(
             $client,
             new Request('POST', $url),
@@ -192,7 +183,7 @@ class PostForwardingTrigger extends FeatureBundle
             $payload
         );
 
-        Event::trigger(PostForwarding::class, PostForwarding::EVENT_POST_FORWARDING, $payloadEvent);
+        $payloadEvent = app(FreeformDispatcher::class)->dispatch($payloadEvent);
         if (!$payloadEvent->isValid) {
             $logger->debug('POST forwarding event was not valid', ['form' => $form->getHandle(), 'submission' => $submission?->id]);
 

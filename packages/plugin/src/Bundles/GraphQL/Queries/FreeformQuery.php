@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Queries;
 
-use craft\gql\base\Query;
+use CraftCms\Cms\Gql\Queries\Query;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\FreeformArguments;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\FreeformInterface;
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\FreeformResolver;

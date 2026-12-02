@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\AI;
 
-use yii\base\Security;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 /** Private, encrypted, short-lived inputs. Queue payloads contain only an opaque identifier. */
 final class FormGenerationStore
@@ -11,7 +11,7 @@ final class FormGenerationStore
     public const QUEUED_TTL = 1800;
     public const RUNNING_TTL = 300;
 
-    public function __construct(private string $directory, private string $key, private Security $security)
+    public function __construct(private string $directory, private string $key)
     {
         if ('' === $key || (!is_dir($directory) && !@mkdir($directory, 0700, true))) {
             throw new \RuntimeException('Could not initialize private AI generation storage.');
@@ -202,7 +202,7 @@ final class FormGenerationStore
         if (false === $bytes) {
             throw new \OutOfBoundsException('Generation not found.');
         }
-        $decoded = $this->security->decryptByKey($bytes, $this->key);
+        $decoded = SecurityHelper::decryptByKey($bytes, $this->key);
         if (false === $decoded) {
             throw new \OutOfBoundsException('Generation not found.');
         }
@@ -213,7 +213,7 @@ final class FormGenerationStore
     private function write(string $id, string $suffix, array $data): void
     {
         $path = $this->path($id, 'tmp-'.bin2hex(random_bytes(8)));
-        $bytes = $this->security->encryptByKey(json_encode($data, \JSON_THROW_ON_ERROR), $this->key);
+        $bytes = SecurityHelper::encryptByKey(json_encode($data, \JSON_THROW_ON_ERROR), $this->key);
 
         try {
             if (file_put_contents($path, $bytes, \LOCK_EX) !== \strlen($bytes)) {

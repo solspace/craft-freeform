@@ -2,13 +2,15 @@
 
 namespace Solspace\Freeform\Tests\Integrations\PaymentGateways;
 
-use craft\db\Connection;
+use CraftCms\Cms\Element\Events\ElementLifecycleSaved;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -18,31 +20,30 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Form\Settings\Implementations\GeneralSettings;
 use Solspace\Freeform\Form\Settings\Settings;
+use Solspace\Freeform\Http\Controllers\Payments\PayPal\OrdersController;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
-use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Controllers\OrdersController;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\EventListeners\FinalizePayment;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalOrderService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPaymentService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPriceService;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
-use yii\base\ModelEvent;
-use yii\db\Exception;
+use yii\db\Connection;
 use yii\mutex\Mutex;
-use yii\web\Request;
 
 #[CoversClass(PayPalPaymentService::class)]
 #[CoversClass(FinalizePayment::class)]
@@ -89,11 +90,11 @@ class PayPalPaymentTest extends TestCase
             return true;
         });
         \Craft::$app = \Yii::$app = new PayPalPaymentApp($this->db, $mutex);
-        $this->db->createCommand('CREATE TABLE freeform_payments (
+        DB::statement('CREATE TABLE freeform_payments (
             id INTEGER PRIMARY KEY, integrationId INTEGER, fieldId INTEGER, submissionId INTEGER,
-            resourceId TEXT, type TEXT, amount REAL, currency TEXT, status TEXT, metadata TEXT,
+            resourceId TEXT, type TEXT, amount REAL, currency TEXT, status TEXT, link TEXT, metadata TEXT,
             dateCreated TEXT, dateUpdated TEXT, uid TEXT, UNIQUE(integrationId, resourceId)
-        )')->execute();
+        )');
 
         $this->general = new GeneralSettings();
         $this->general->storeData = true;
@@ -139,9 +140,7 @@ class PayPalPaymentTest extends TestCase
 
     protected function tearDown(): void
     {
-        Event::off(Form::class, Form::EVENT_SUBMIT, [$this->listener, 'onSubmit']);
-        Event::off(Submission::class, Submission::EVENT_AFTER_SAVE, [$this->listener, 'onSubmissionSaved']);
-        Event::off(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, [$this->listener, 'releaseLocks']);
+        SoftEvent::forget(ElementLifecycleSaved::class);
         $this->db->close();
         \Craft::$app = $this->previousApp;
         \Yii::$app = $this->previousYiiApp;
@@ -155,7 +154,7 @@ class PayPalPaymentTest extends TestCase
         self::assertCount(1, $this->heldLocks);
         self::assertSame(0, (int) PaymentRecord::find()->count());
 
-        $transaction = $this->db->beginTransaction();
+        DB::beginTransaction();
         $this->saved(101);
         $payment = PaymentRecord::findOne(['resourceId' => 'ORDER123']);
         self::assertSame(101, (int) $payment->submissionId);
@@ -166,7 +165,7 @@ class PayPalPaymentTest extends TestCase
         self::assertSame('CAPTURE123', json_decode($payment->metadata)->captureId);
         $this->finish($event);
         self::assertCount(1, $this->heldLocks, 'Keep the order locked until an outer transaction commits.');
-        $transaction->commit();
+        DB::commit();
         self::assertSame([], $this->heldLocks);
     }
 
@@ -340,20 +339,20 @@ class PayPalPaymentTest extends TestCase
     {
         $this->queueOrder();
         $event = $this->submit();
-        $this->db->getMasterPdo()->exec("CREATE TRIGGER fail_payment BEFORE INSERT ON freeform_payments BEGIN SELECT RAISE(ABORT, 'payment save failed'); END");
-        $this->db->createCommand('CREATE TABLE test_submissions (id INTEGER PRIMARY KEY)')->execute();
-        $transaction = $this->db->beginTransaction();
+        DB::getPdo()->exec("CREATE TRIGGER fail_payment BEFORE INSERT ON freeform_payments BEGIN SELECT RAISE(ABORT, 'payment save failed'); END");
+        DB::statement('CREATE TABLE test_submissions (id INTEGER PRIMARY KEY)');
+        DB::beginTransaction();
 
         try {
-            $this->db->createCommand()->insert('test_submissions', ['id' => 101])->execute();
+            DB::table('test_submissions')->insert(['id' => 101]);
             $this->saved(101);
             self::fail('A failed payment save must interrupt submission storage.');
-        } catch (Exception) {
-            $transaction->rollBack();
+        } catch (\Throwable) {
+            DB::rollBack();
         } finally {
             $this->finish($event);
         }
-        self::assertSame(0, (int) $this->db->createCommand('SELECT COUNT(*) FROM test_submissions')->queryScalar());
+        self::assertSame(0, (int) DB::table('test_submissions')->count());
         self::assertSame([], $this->heldLocks);
     }
 
@@ -378,9 +377,9 @@ class PayPalPaymentTest extends TestCase
         ])->getMock();
         $submissions->method('shouldDeferPostProcessForAsyncSpam')->willReturn(false);
         $submissions->expects($this->once())->method('storeSubmission')->willReturnCallback(function () {
-            $transaction = $this->db->beginTransaction();
+            DB::beginTransaction();
             $this->saved(101);
-            $transaction->commit();
+            DB::commit();
 
             return true;
         });
@@ -402,12 +401,11 @@ class PayPalPaymentTest extends TestCase
             ->onlyMethods(['getRequestItems', 'asSerializedJson'])->getMock()
         ;
         $controller->method('getRequestItems')->willReturn([$this->form, $this->integration, $this->field, 'hash']);
-        $response = $this->createStub(\yii\web\Response::class);
+        $response = $this->createStub(\Illuminate\Http\Response::class);
         $controller->expects($this->once())->method('asSerializedJson')
             ->with(['errors' => ['PayPal payments require stored submissions.']], 400)->willReturn($response)
         ;
-        $request = $this->createStub(Request::class);
-        $request->method('getRawBody')->willReturn('{}');
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{}');
         $controller->request = $request;
         $twig = $this->createStub(IsolatedTwig::class);
         $twig->method('render')->willReturn('Test payment');
@@ -462,21 +460,18 @@ class PayPalPaymentTest extends TestCase
 
     private function submit(): SubmitEvent
     {
-        $event = new SubmitEvent($this->form);
-        Event::trigger(Form::class, Form::EVENT_SUBMIT, $event);
-
-        return $event;
+        return app(FreeformDispatcher::class)->dispatch(new SubmitEvent($this->form));
     }
 
     private function saved(int $id): void
     {
         $this->submission->id = $id;
-        Event::trigger($this->submission, Submission::EVENT_AFTER_SAVE, new ModelEvent());
+        SoftEvent::dispatch(new ElementLifecycleSaved($this->submission, false));
     }
 
     private function finish(SubmitEvent $event): void
     {
-        Event::trigger(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, $event);
+        app(FreeformDispatcher::class)->dispatch(new AfterSubmitAttemptEvent($event->getForm()));
     }
 
     private function queueOrder(array $changes = []): void

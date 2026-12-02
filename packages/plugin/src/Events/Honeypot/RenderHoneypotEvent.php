@@ -2,18 +2,21 @@
 
 namespace Solspace\Freeform\Events\Honeypot;
 
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class RenderHoneypotEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}
+ * so listeners can alter the rendered honeypot markup.
+ *
+ * Replaces the legacy `Honeypot::EVENT_RENDER_HONEYPOT` Yii event.
+ */
+class RenderHoneypotEvent
 {
-    /** @var string */
-    private $output;
+    public function __construct(private string $output) {}
 
-    public function __construct(string $honeypot)
+    public function fields(): array
     {
-        $this->output = $honeypot;
-
-        parent::__construct([]);
+        return ['output'];
     }
 
     public function getOutput(): string

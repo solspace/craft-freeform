@@ -14,7 +14,6 @@ use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\SubmissionProcessingService;
 use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\di\Container;
 
 #[CoversNothing]
 class ProcessSubmissionJobTest extends TestCase
@@ -58,17 +57,15 @@ class ProcessSubmissionJobTest extends TestCase
         $processor = $this->createMock(SubmissionProcessingService::class);
         $processor->expects($spam ? self::never() : self::once())->method('process')->with($form, $submission)->willReturnCallback(static function () use ($sites, $bag, $fails) {
             self::assertSame(2, $sites->id);
-            self::assertSame('de', \Craft::$app->language);
+            self::assertSame('de', app()->getLocale());
             self::assertSame(['notifications' => true], $bag->get(Form::DATA_DISABLE));
             if ($fails) {
                 throw new \RuntimeException('retry this step');
             }
         });
         $beforeApp = \Craft::$app;
-        $beforeContainer = \Craft::$container;
+        $beforeLocale = app()->getLocale();
         \Craft::$app = new class($sites) {
-            public string $language = 'fr';
-
             public function __construct(private object $sites) {}
 
             public function getSites(): object
@@ -76,8 +73,8 @@ class ProcessSubmissionJobTest extends TestCase
                 return $this->sites;
             }
         };
-        \Craft::$container = new Container();
-        \Craft::$container->set(SubmissionProcessingService::class, $processor);
+        app()->setLocale('fr');
+        app()->instance(SubmissionProcessingService::class, $processor);
 
         try {
             $job = new ProcessSubmissionJob(['formId' => 4, 'submissionId' => 123, 'siteId' => 2, 'disabled' => ['notifications' => true]]);
@@ -92,11 +89,11 @@ class ProcessSubmissionJobTest extends TestCase
                 self::assertSame('retry this step', $e->getMessage());
             }
             self::assertSame(1, $sites->id);
-            self::assertSame('fr', \Craft::$app->language);
+            self::assertSame('fr', app()->getLocale());
             self::assertSame(['webhooks' => true], $bag->get(Form::DATA_DISABLE));
         } finally {
+            app()->setLocale($beforeLocale);
             \Craft::$app = $beforeApp;
-            \Craft::$container = $beforeContainer;
         }
     }
 }

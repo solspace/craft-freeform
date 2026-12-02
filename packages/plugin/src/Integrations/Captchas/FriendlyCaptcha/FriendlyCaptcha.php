@@ -14,10 +14,13 @@ use Solspace\Freeform\Integrations\Captchas\CaptchasBundle;
 use Solspace\Freeform\Integrations\Captchas\CaptchaVerificationResult;
 use Solspace\Freeform\Integrations\Captchas\CaptchaVerifier;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\BaseIntegration;
 use Solspace\Freeform\Library\Integrations\EnabledByDefault\EnabledByDefaultTrait;
 use Solspace\Freeform\Library\Integrations\Types\Captchas\CaptchaIntegrationInterface;
 use Solspace\Freeform\Services\Headless\HeadlessPayloadHelper;
+
+use function CraftCms\Cms\craftAuth;
 
 #[Type(
     name: 'Friendly Captcha',
@@ -181,7 +184,7 @@ class FriendlyCaptcha extends BaseIntegration implements CaptchaIntegrationInter
     public function validate(Form $form): void
     {
         $settings = Freeform::getInstance()->settings;
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return;
         }
         if (!$form->isCaptchaEnabled()) {
@@ -285,7 +288,7 @@ class FriendlyCaptcha extends BaseIntegration implements CaptchaIntegrationInter
 
     protected function createClient(): ClientInterface
     {
-        return \Craft::createGuzzleClient();
+        return GuzzleHelper::client();
     }
 
     private function verifyToken(Form $form): CaptchaVerificationResult
@@ -295,7 +298,7 @@ class FriendlyCaptcha extends BaseIntegration implements CaptchaIntegrationInter
             (string) $this->getSiteKey(),
             (string) $this->getApiKey(),
             (string) $this->getCaptchaResponse($form),
-            \Craft::$app->request->getUserIP(),
+            request()->ip(),
         );
     }
 
@@ -340,7 +343,7 @@ class FriendlyCaptcha extends BaseIntegration implements CaptchaIntegrationInter
             return HeadlessPayloadHelper::getCaptchaResponse($form, 'frc-captcha-response');
         }
 
-        $token = \Craft::$app->request->post('frc-captcha-response');
+        $token = request()->post('frc-captcha-response');
 
         return \is_string($token) ? $token : null;
     }

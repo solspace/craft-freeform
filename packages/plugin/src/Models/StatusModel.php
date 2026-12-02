@@ -13,11 +13,12 @@
 
 namespace Solspace\Freeform\Models;
 
-use craft\base\Model;
+use CraftCms\Cms\Cms;
+use Solspace\Freeform\Library\Models\SoftModelBag;
 use Solspace\Freeform\Records\StatusRecord;
 
 /**
- * Class Freeform_FieldModel.
+ * Plain DTO + SoftModelBag.
  *
  * @property int    $id
  * @property string $name
@@ -26,11 +27,16 @@ use Solspace\Freeform\Records\StatusRecord;
  * @property string $color
  * @property int    $sortOrder
  */
-class StatusModel extends Model implements \Stringable, \JsonSerializable
+class StatusModel implements \Stringable, \JsonSerializable
 {
+    use SoftModelBag {
+        setAttributes as private softSetAttributes;
+    }
+
     public ?int $id = null;
     public string $name = '';
     public string $handle = '';
+    public bool $isDefault = false;
     public string $color = '';
     public int $sortOrder = 0;
 
@@ -90,7 +96,7 @@ class StatusModel extends Model implements \Stringable, \JsonSerializable
 
     public function getColorHex(): string
     {
-        if (version_compare(\Craft::$app->getVersion(), '5', '>=')) {
+        if (version_compare(Cms::version(), '5', '>=')) {
             return self::$craft5HexMap[$this->color] ?? self::$hexMap[$this->color] ?? '#FFFFFF';
         }
 
@@ -106,6 +112,25 @@ class StatusModel extends Model implements \Stringable, \JsonSerializable
         }
 
         return $palette;
+    }
+
+    public function setAttributes($values, $safeOnly = true): void
+    {
+        if (\is_array($values)) {
+            foreach (['name', 'handle', 'color'] as $stringAttr) {
+                if (\array_key_exists($stringAttr, $values) && null === $values[$stringAttr]) {
+                    $values[$stringAttr] = '';
+                }
+            }
+            if (\array_key_exists('isDefault', $values) && null === $values['isDefault']) {
+                $values['isDefault'] = false;
+            }
+            if (\array_key_exists('sortOrder', $values) && null === $values['sortOrder']) {
+                $values['sortOrder'] = 0;
+            }
+        }
+
+        $this->softSetAttributes($values, $safeOnly);
     }
 
     public function safeAttributes(): array

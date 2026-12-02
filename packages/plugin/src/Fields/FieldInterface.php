@@ -14,29 +14,91 @@
 namespace Solspace\Freeform\Fields;
 
 use GraphQL\Type\Definition\Type;
+use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
+use Solspace\Freeform\Events\Fields\FieldPropertiesEvent;
+use Solspace\Freeform\Events\Fields\RenderContainerEvent;
+use Solspace\Freeform\Events\Fields\RenderErrorsEvent;
+use Solspace\Freeform\Events\Fields\RenderInputEvent;
+use Solspace\Freeform\Events\Fields\RenderInstructionsEvent;
+use Solspace\Freeform\Events\Fields\RenderLabelEvent;
+use Solspace\Freeform\Events\Fields\SetParametersEvent;
+use Solspace\Freeform\Events\Fields\TransformForStorageEvent;
+use Solspace\Freeform\Events\Fields\TransformFromDatabaseEvent;
+use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
+use Solspace\Freeform\Events\Fields\TransformFromStorageEvent;
+use Solspace\Freeform\Events\Fields\ValidateEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
 use Twig\Markup;
 
 interface FieldInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see TransformFromPostEvent} via FreeformDispatcher
+     */
     public const EVENT_TRANSFORM_FROM_POST = 'transform-from-post';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see TransformFromStorageEvent} via FreeformDispatcher
+     */
     public const EVENT_TRANSFORM_FROM_STORAGE = 'transform-from-storage';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see TransformForStorageEvent} via FreeformDispatcher
+     */
     public const EVENT_TRANSFORM_FOR_STORAGE = 'transform-for-storage';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see TransformFromDatabaseEvent} via FreeformDispatcher
+     */
     public const EVENT_TRANSFORM_FROM_DATABASE = 'transform-from-database';
 
     public const EVENT_BEFORE_SAVE = 'before-save';
     public const EVENT_AFTER_SAVE = 'after-save';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderContainerEvent} via FreeformDispatcher
+     */
     public const EVENT_RENDER_CONTAINER = 'render-container';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderInputEvent} via FreeformDispatcher
+     */
     public const EVENT_RENDER_INPUT = 'render-input';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderLabelEvent} via FreeformDispatcher
+     */
     public const EVENT_RENDER_LABEL = 'render-label';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderErrorsEvent} via FreeformDispatcher
+     */
     public const EVENT_RENDER_ERRORS = 'render-errors';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderInstructionsEvent} via FreeformDispatcher
+     */
     public const EVENT_RENDER_INSTRUCTIONS = 'render-instructions';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see CompileFieldAttributesEvent} via FreeformDispatcher
+     */
     public const EVENT_COMPILE_ATTRIBUTES = 'compile-attributes';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SetParametersEvent} via FreeformDispatcher
+     */
     public const EVENT_SET_PARAMETERS = 'set-parameters';
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see ValidateEvent} via FreeformDispatcher
+     */
     public const EVENT_VALIDATE = 'validate';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see FieldPropertiesEvent} via FreeformDispatcher
+     */
     public const EVENT_AFTER_SET_PROPERTIES = 'after-set-properties';
 
     public const TYPE_TEXT = 'text';

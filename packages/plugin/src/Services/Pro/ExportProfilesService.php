@@ -2,7 +2,9 @@
 
 namespace Solspace\Freeform\Services\Pro;
 
-use craft\db\Query;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use Illuminate\Support\Facades\DB;
 use JetBrains\PhpStorm\NoReturn;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
@@ -13,34 +15,63 @@ use Solspace\Freeform\Bundles\Export\Implementations\Xml\ExportXml;
 use Solspace\Freeform\Bundles\Export\SubmissionExportInterface;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\Export\Profiles\DeleteEvent;
+use Solspace\Freeform\Events\Export\Profiles\AfterDeleteEvent;
+use Solspace\Freeform\Events\Export\Profiles\AfterSaveEvent;
+use Solspace\Freeform\Events\Export\Profiles\BeforeDeleteEvent;
+use Solspace\Freeform\Events\Export\Profiles\BeforeSaveEvent;
 use Solspace\Freeform\Events\Export\Profiles\RegisterExporterEvent;
-use Solspace\Freeform\Events\Export\Profiles\SaveEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Configuration\ExportFormatting;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
+use Solspace\Freeform\Models\Eloquent\ExportProfileRepository;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Records\Pro\ExportProfileRecord;
 use Solspace\Freeform\Records\Pro\ExportSettingRecord;
-use yii\base\Component;
-use yii\web\BadRequestHttpException;
-use yii\web\HttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-class ExportProfilesService extends Component
+use function CraftCms\Cms\craftAuth;
+
+/** Plain service. */
+class ExportProfilesService
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeSaveEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_SAVE = 'beforeSave';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterSaveEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_SAVE = 'afterSave';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_DELETE = 'beforeDelete';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_DELETE = 'afterDelete';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RegisterExporterEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REGISTER_EXPORTER = 'registerExporter';
 
     /** @var ExportProfileModel[] */
     private static $profileCache;
     private static $allProfilesLoaded;
     private static $exporters;
+
+    /** @var null|EloquentReadGate<ExportProfileRepository> */
+    private ?EloquentReadGate $eloquent = null;
 
     public function getExporters(): array
     {
@@ -55,7 +86,7 @@ class ExportProfilesService extends Component
                 ->addExporter('text', ExportText::class)
             ;
 
-            $this->trigger(self::EVENT_REGISTER_EXPORTER, $event);
+            $event = app(FreeformDispatcher::class)->dispatch($event);
 
             self::$exporters = $event->getExporters();
         }
@@ -138,7 +169,14 @@ class ExportProfilesService extends Component
         if (null === self::$profileCache || !self::$allProfilesLoaded) {
             self::$profileCache = [];
 
-            $items = $this->getQuery()->all();
+            [$resolved, $items] = $this->eloquent()->attempt(
+                static fn (ExportProfileRepository $repository): array => $repository->allRows(),
+                __METHOD__,
+            );
+            if (!$resolved) {
+                $items = $this->profileRows();
+            }
+
             foreach ($items as $data) {
                 $model = $this->createExportProfile($data);
 
@@ -153,11 +191,10 @@ class ExportProfilesService extends Component
 
     public function getAllNamesById(): array
     {
-        return $this
-            ->getQuery()
-            ->select('name')
-            ->indexBy('id')
-            ->column()
+        return DB::table('freeform_export_profiles')
+            ->orderBy('id')
+            ->pluck('name', 'id')
+            ->all()
         ;
     }
 
@@ -168,10 +205,31 @@ class ExportProfilesService extends Component
                 self::$profileCache = [];
             }
 
-            $data = $this->getQuery()
-                ->where(['id' => $id])
-                ->one()
-            ;
+            [$resolved, $data] = $this->eloquent()->attempt(
+                static fn (ExportProfileRepository $repository): ?array => $repository->findRowById($id),
+                __METHOD__,
+            );
+            if (!$resolved) {
+                $row = DB::table('freeform_export_profiles as export_profiles')
+                    ->select([
+                        'export_profiles.id',
+                        'export_profiles.formId',
+                        'export_profiles.name',
+                        'export_profiles.limit',
+                        'export_profiles.dateRange',
+                        'export_profiles.rangeStart',
+                        'export_profiles.rangeEnd',
+                        'export_profiles.fields',
+                        'export_profiles.filters',
+                        'export_profiles.statuses',
+                        'export_profiles.allowedExportTypes',
+                        'export_profiles.formatting',
+                    ])
+                    ->where('id', $id)
+                    ->first()
+                ;
+                $data = $row ? (array) $row : null;
+            }
 
             $model = null;
             if ($data) {
@@ -182,6 +240,14 @@ class ExportProfilesService extends Component
         }
 
         return self::$profileCache[$id];
+    }
+
+    /**
+     * Test seam / manual override for the Eloquent reader. Pass null to re-evaluate availability.
+     */
+    public function setEloquentRepository(?ExportProfileRepository $repository): void
+    {
+        $this->eloquent()->set($repository);
     }
 
     public function save(ExportProfileModel $model): bool
@@ -201,7 +267,7 @@ class ExportProfilesService extends Component
             $record = ExportProfileRecord::findOne(['id' => $model->id]);
 
             if (!$record) {
-                throw new HttpException(Freeform::t('Export Profile with ID {id} not found', ['id' => $model->id]));
+                throw new NotFoundHttpException(Freeform::t('Export Profile with ID {id} not found', ['id' => $model->id]));
             }
         } else {
             $record = new ExportProfileRecord();
@@ -222,29 +288,37 @@ class ExportProfilesService extends Component
         $record->validate();
         $model->addErrors($record->getErrors());
 
-        $beforeSaveEvent = new SaveEvent($model, $isNew);
-        $this->trigger(self::EVENT_BEFORE_SAVE, $beforeSaveEvent);
+        $beforeSaveEvent = new BeforeSaveEvent($model, $isNew);
+        app(FreeformDispatcher::class)->dispatch($beforeSaveEvent);
 
         if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
-            $transaction = \Craft::$app->db->beginTransaction();
-
             try {
-                $record->save(false);
+                DB::transaction(static function () use ($record, $model, $isNew): void {
+                    if (ExportProfileRepository::isAvailable()) {
+                        $repository = new ExportProfileRepository();
+                        $attributes = self::eloquentAttributes($record);
+                        $row = $isNew
+                            ? $repository->createRow($attributes)
+                            : $repository->updateRow((int) $record->id, $attributes);
+                        if (null === $row) {
+                            throw new \RuntimeException('Export profile Eloquent write returned null.');
+                        }
+                        ExportProfileRecord::hydrateFromRow($record, $row);
+                    } else {
+                        $record->save(false);
+                    }
 
-                if (!$model->id) {
-                    $model->id = $record->id;
-                }
+                    if (!$model->id) {
+                        $model->id = $record->id;
+                    }
+                });
 
                 self::$profileCache[$model->id] = $model;
 
-                $transaction?->commit();
-
-                $this->trigger(self::EVENT_AFTER_SAVE, new SaveEvent($model, $isNew));
+                app(FreeformDispatcher::class)->dispatch(new AfterSaveEvent($model, $isNew));
 
                 return true;
             } catch (\Exception $e) {
-                $transaction?->rollBack();
-
                 throw $e;
             }
         }
@@ -260,38 +334,29 @@ class ExportProfilesService extends Component
             return false;
         }
 
-        $beforeDeleteEvent = new DeleteEvent($model);
-        $this->trigger(self::EVENT_BEFORE_DELETE, $beforeDeleteEvent);
+        $beforeDeleteEvent = new BeforeDeleteEvent($model);
+        app(FreeformDispatcher::class)->dispatch($beforeDeleteEvent);
 
         if (!$beforeDeleteEvent->isValid) {
             return false;
         }
 
-        $transaction = \Craft::$app->db->beginTransaction();
-
         try {
-            $affectedRows = \Craft::$app
-                ->getDb()
-                ->createCommand()
-                ->delete(ExportProfileRecord::TABLE, ['id' => $model->id])
-                ->execute()
-            ;
+            $affectedRows = DB::transaction(static function () use ($model): int {
+                return DB::table('freeform_export_profiles')->where('id', $model->id)->delete();
+            });
 
-            $transaction?->commit();
-
-            $this->trigger(self::EVENT_AFTER_DELETE, new DeleteEvent($model));
+            app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($model));
 
             return (bool) $affectedRows;
         } catch (\Exception $exception) {
-            $transaction?->rollBack();
-
             throw $exception;
         }
     }
 
     public function getQuickExportFormatting(?int $userId = null): array
     {
-        $userId ??= \Craft::$app->getUser()->getId();
+        $userId ??= craftAuth()->id();
         $record = $userId ? ExportSettingRecord::findOne(['userId' => $userId]) : null;
 
         return ExportFormatting::normalize($record?->formatting);
@@ -299,7 +364,7 @@ class ExportProfilesService extends Component
 
     public function getExportSettings(?array $formatting = null): ExportSettings
     {
-        $timezone = \Craft::$app->projectConfig->get('plugins.freeform.export.timezone') ?? \Craft::$app->getTimeZone();
+        $timezone = ProjectConfig::get('plugins.freeform.export.timezone') ?? Cms::timezone();
         if ($timezone instanceof \DateTimeZone) {
             $timezone = $timezone->getName();
         }
@@ -369,12 +434,13 @@ class ExportProfilesService extends Component
     {
         rewind($file);
 
-        \Craft::$app
-            ->response
-            ->setDownloadHeaders($fileName, $contentType)
-            ->sendStreamAsFile($file, $fileName)
-            ->send()
-        ;
+        response()->streamDownload(
+            static function () use ($file) {
+                fpassthru($file);
+            },
+            $fileName,
+            ['Content-Type' => $contentType],
+        )->send();
 
         exit;
     }
@@ -385,27 +451,69 @@ class ExportProfilesService extends Component
         return ExportNotificationRecord::find()->where(['profileId' => $profileId, 'enabled' => true])->all();
     }
 
-    private function getQuery(): Query
+    /**
+     * @return EloquentReadGate<ExportProfileRepository>
+     */
+    private function eloquent(): EloquentReadGate
     {
-        return (new Query())
-            ->select(
-                [
-                    'export_profiles.id',
-                    'export_profiles.formId',
-                    'export_profiles.name',
-                    'export_profiles.limit',
-                    'export_profiles.dateRange',
-                    'export_profiles.rangeStart',
-                    'export_profiles.rangeEnd',
-                    'export_profiles.fields',
-                    'export_profiles.filters',
-                    'export_profiles.statuses',
-                    'export_profiles.allowedExportTypes',
-                    'export_profiles.formatting',
-                ]
-            )
-            ->from(ExportProfileRecord::TABLE.' export_profiles')
-            ->orderBy(['export_profiles.id' => \SORT_ASC])
+        return $this->eloquent ??= new EloquentReadGate(
+            ExportProfileRepository::isAvailable(...),
+            static fn (): ExportProfileRepository => new ExportProfileRepository(),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function eloquentAttributes(ExportProfileRecord $record): array
+    {
+        $encode = static function (mixed $value): mixed {
+            if (\is_array($value)) {
+                return json_encode($value);
+            }
+
+            return $value;
+        };
+
+        return [
+            'formId' => (int) $record->formId,
+            'name' => $record->name,
+            'limit' => $record->limit,
+            'dateRange' => $record->dateRange,
+            'rangeStart' => $record->rangeStart,
+            'rangeEnd' => $record->rangeEnd,
+            'fields' => $encode($record->fields),
+            'filters' => $encode($record->filters),
+            'statuses' => $encode($record->statuses),
+            'allowedExportTypes' => $encode($record->allowedExportTypes),
+            'formatting' => $encode($record->formatting),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function profileRows(): array
+    {
+        return DB::table('freeform_export_profiles as export_profiles')
+            ->select([
+                'export_profiles.id',
+                'export_profiles.formId',
+                'export_profiles.name',
+                'export_profiles.limit',
+                'export_profiles.dateRange',
+                'export_profiles.rangeStart',
+                'export_profiles.rangeEnd',
+                'export_profiles.fields',
+                'export_profiles.filters',
+                'export_profiles.statuses',
+                'export_profiles.allowedExportTypes',
+                'export_profiles.formatting',
+            ])
+            ->orderBy('export_profiles.id')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
         ;
     }
 

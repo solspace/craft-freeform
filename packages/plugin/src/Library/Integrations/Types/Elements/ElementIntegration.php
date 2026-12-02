@@ -2,9 +2,10 @@
 
 namespace Solspace\Freeform\Library\Integrations\Types\Elements;
 
-use craft\base\Element;
-use craft\base\ElementInterface;
-use craft\models\FieldLayout;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Element\Element;
+use CraftCms\Cms\FieldLayout\FieldLayout;
+use CraftCms\Cms\Support\Facades\Elements;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
 use Solspace\Freeform\Bundles\Form\ElementEdit\ElementEditBundle;
@@ -12,10 +13,10 @@ use Solspace\Freeform\Bundles\Integrations\Elements\AddressFieldMapping;
 use Solspace\Freeform\Events\Integrations\BuildMappingContextEvent;
 use Solspace\Freeform\Events\Integrations\ElementIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\BaseIntegration;
 use Solspace\Freeform\Library\Integrations\Rules\RulesBasedInterface;
 use Solspace\Freeform\Library\Integrations\Rules\RulesTrait;
-use yii\base\Event;
 
 abstract class ElementIntegration extends BaseIntegration implements ElementIntegrationInterface, RulesBasedInterface
 {
@@ -32,7 +33,7 @@ abstract class ElementIntegration extends BaseIntegration implements ElementInte
         $element = null;
         $elementId = ElementEditBundle::getElementId($form);
         if ($elementId) {
-            $element = \Craft::$app->elements->getElementById($elementId);
+            $element = Elements::getElementById($elementId);
         }
 
         return $element;
@@ -44,8 +45,7 @@ abstract class ElementIntegration extends BaseIntegration implements ElementInte
             return null;
         }
 
-        $event = new BuildMappingContextEvent($form, $this);
-        Event::trigger($this, self::EVENT_BUILD_MAPPING_CONTEXT, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(new BuildMappingContextEvent($form, $this));
         $mappingContext = $event->getContext();
 
         foreach ($mapping as $item) {
@@ -63,8 +63,7 @@ abstract class ElementIntegration extends BaseIntegration implements ElementInte
             return;
         }
 
-        $event = new BuildMappingContextEvent($form, $this);
-        Event::trigger($this, self::EVENT_BUILD_MAPPING_CONTEXT, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(new BuildMappingContextEvent($form, $this));
         $mappingContext = $event->getContext();
 
         $fieldLayout = $element->getFieldLayout();
@@ -105,7 +104,7 @@ abstract class ElementIntegration extends BaseIntegration implements ElementInte
                 $value
             );
 
-            Event::trigger($this, self::EVENT_PROCESS_VALUE, $event);
+            $event = app(FreeformDispatcher::class)->dispatch($event);
             if (!$event->isValid) {
                 continue;
             }

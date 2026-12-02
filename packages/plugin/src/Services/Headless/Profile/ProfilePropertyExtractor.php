@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Services\Headless\Profile;
 
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Extracts only allow-listed profile properties from the request.
@@ -16,19 +16,18 @@ class ProfilePropertyExtractor
      */
     public function extract(array $propertyConfig): array
     {
-        $request = \Craft::$app->getRequest();
-        $raw = $request->getQueryParam('properties', []);
+        $raw = request()->query('properties', []);
         if (!\is_array($raw)) {
             $raw = [];
         }
 
-        $body = $request->getBodyParam('properties', []);
+        $body = request()->post('properties', []);
         if (\is_array($body)) {
             $raw = array_merge($raw, $body);
         }
 
         // Multipart submits nest the JSON payload under `_freeform`.
-        $meta = $request->getBodyParam('_freeform');
+        $meta = request()->post('_freeform');
         if (\is_string($meta) && '' !== $meta) {
             $decoded = json_decode($meta, true);
             if (\is_array($decoded) && isset($decoded['properties']) && \is_array($decoded['properties'])) {

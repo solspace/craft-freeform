@@ -2,28 +2,20 @@
 
 namespace Solspace\Freeform\Integrations\Captchas\FriendlyCaptcha;
 
+use Solspace\Freeform\Events\Forms\AfterValidateEvent;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FriendlyCaptchaBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_COLLECT_SCRIPTS,
-            [$this, 'collectScripts'],
-        );
-
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_VALIDATE,
-            [$this, 'attachRiskScoresToSpamReasons'],
-        );
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(CollectScriptsEvent::class, [$this, 'collectScripts']);
+        $dispatcher->listen(AfterValidateEvent::class, [$this, 'attachRiskScoresToSpamReasons']);
     }
 
     public function collectScripts(CollectScriptsEvent $event): void

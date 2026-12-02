@@ -2,15 +2,17 @@
 
 namespace Solspace\Freeform\Library\Migrations;
 
-use yii\db\ColumnSchemaBuilder;
-
+/**
+ * ColumnSchemaBuilder import removed — typed as object.
+ * Install still builds Yii builders at runtime via Migration helpers until Blueprint rewrite.
+ */
 class Field implements \Stringable
 {
     private string $name;
 
-    private ColumnSchemaBuilder $definition;
+    private object $definition;
 
-    public function __construct(string $name, ColumnSchemaBuilder $definition)
+    public function __construct(string $name, object $definition)
     {
         $this->name = $name;
         $this->definition = $definition;
@@ -26,7 +28,7 @@ class Field implements \Stringable
         return $this->name;
     }
 
-    public function getDefinition(): ColumnSchemaBuilder
+    public function getDefinition(): object
     {
         return $this->definition;
     }

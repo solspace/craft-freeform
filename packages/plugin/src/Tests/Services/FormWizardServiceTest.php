@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use Illuminate\Config\Repository;
-use Illuminate\Container\Container;
-use Illuminate\Foundation\Application;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -17,17 +17,19 @@ use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Bundles\Form\Types\Pages\Page;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Survey;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
-use Solspace\Freeform\controllers\api\FormsController;
+use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Library\DataObjects\FormWizard\PresetCatalog;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\FormWizardNotificationService;
 use Solspace\Freeform\Services\FormWizardService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
 
 #[CoversClass(FormWizardService::class)]
 #[CoversClass(PresetCatalog::class)]
@@ -39,9 +41,7 @@ class FormWizardServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $application = new Application();
-        $application->instance('config', new Repository(['app' => ['locale' => 'en']]));
-        Container::setInstance($application);
+        app('config')->set('app.locale', 'en');
         $this->previousApp = \Craft::$app;
         \Craft::$app = (object) ['version' => '5.0.0', 'language' => 'en', 'sites' => new class {
             public function getEditableSites(): array
@@ -193,8 +193,7 @@ class FormWizardServiceTest extends TestCase
     public function testStartingPointIconsRespectCraft4AndLockedSettings(): void
     {
         self::assertObjectNotHasProperty('icon', $this->service()->payload($this->input())->form->settings->general);
-        \Craft::$app->version = '4.16.0';
-        self::assertObjectNotHasProperty('icon', $this->service(editable: ['icon'])->payload($this->input())->form->settings->general);
+        self::assertSame('star', $this->service(editable: ['icon'])->payload($this->input())->form->settings->general->icon);
     }
 
     #[TestWith([false])]
@@ -353,40 +352,22 @@ class FormWizardServiceTest extends TestCase
     {
         $form = $this->createMock(Form::class);
         $form->method('getId')->willReturn(42);
-        $transaction = new class {
-            public bool $committed = false;
-
-            public function commit(): void
-            {
-                $this->committed = true;
-            }
-
-            public function rollBack(): void {}
-        };
-        \Craft::$app->db = new class($transaction) {
-            public function __construct(private object $transaction) {}
-
-            public function beginTransaction(): object
-            {
-                return $this->transaction;
-            }
-        };
+        $transaction = new \stdClass();
+        $transaction->committed = false;
+        DB::connection()->setEventDispatcher(app('events'));
+        app('events')->listen(TransactionCommitted::class, static function () use ($transaction): void {
+            $transaction->committed = true;
+        });
         $create = static fn (PersistFormEvent $event) => $event->setForm($form);
         $seen = [];
         $upsert = static function (PersistFormEvent $event) use (&$seen): void { $seen[] = $event->getFormId(); };
-        Event::on(FormsController::class, FormsController::EVENT_CREATE_FORM, $create);
-        Event::on(FormsController::class, FormsController::EVENT_UPSERT_FORM, $upsert);
-        Event::on(FormsController::class, FormsController::EVENT_AFTER_SAVE_FORM, $upsert);
+        app(FreeformDispatcher::class)->listen(CreatePersistFormEvent::class, $create);
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, $upsert);
+        app(FreeformDispatcher::class)->listen(AfterSavePersistFormEvent::class, $upsert);
 
-        try {
-            self::assertSame($form, $this->service()->create($this->input()));
-            self::assertSame([42, 42], $seen);
-            self::assertTrue($transaction->committed);
-        } finally {
-            Event::off(FormsController::class, FormsController::EVENT_CREATE_FORM, $create);
-            Event::off(FormsController::class, FormsController::EVENT_UPSERT_FORM, $upsert);
-            Event::off(FormsController::class, FormsController::EVENT_AFTER_SAVE_FORM, $upsert);
-        }
+        self::assertSame($form, $this->service()->create($this->input()));
+        self::assertSame([42, 42], $seen);
+        self::assertTrue($transaction->committed);
     }
 
     public function testErrorMessagesUseBehaviorSettingsAndRespectPermissions(): void
@@ -448,28 +429,16 @@ class FormWizardServiceTest extends TestCase
         $templates = $this->createMock(FormWizardNotificationService::class);
         $templates->expects(self::once())->method('create')->with($form, 'admin')->willReturn($record);
         $templates->expects($fail ? self::once() : self::never())->method('remove')->with($record);
-        $transaction = new class {
-            public bool $committed = false;
-            public bool $rolledBack = false;
-
-            public function commit(): void
-            {
-                $this->committed = true;
-            }
-
-            public function rollBack(): void
-            {
-                $this->rolledBack = true;
-            }
-        };
-        \Craft::$app->db = new class($transaction) {
-            public function __construct(private object $transaction) {}
-
-            public function beginTransaction(): object
-            {
-                return $this->transaction;
-            }
-        };
+        $transaction = new \stdClass();
+        $transaction->committed = false;
+        $transaction->rolledBack = false;
+        DB::connection()->setEventDispatcher(app('events'));
+        app('events')->listen(TransactionCommitted::class, static function () use ($transaction): void {
+            $transaction->committed = true;
+        });
+        app('events')->listen(TransactionRolledBack::class, static function () use ($transaction): void {
+            $transaction->rolledBack = true;
+        });
         $create = static fn (PersistFormEvent $event) => $event->setForm($form);
         $upsert = static function (PersistFormEvent $event) use ($fail): void {
             self::assertSame(42, $event->getFormId());
@@ -478,25 +447,20 @@ class FormWizardServiceTest extends TestCase
                 throw new \RuntimeException('Persistence failed');
             }
         };
-        Event::on(FormsController::class, FormsController::EVENT_CREATE_FORM, $create);
-        Event::on(FormsController::class, FormsController::EVENT_UPSERT_FORM, $upsert);
+        app(FreeformDispatcher::class)->listen(CreatePersistFormEvent::class, $create);
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, $upsert);
+
+        $input = $this->input() + ['adminEnabled' => true, 'adminEmail' => 'qa@example.invalid', 'adminNewTemplate' => true];
 
         try {
-            $input = $this->input() + ['adminEnabled' => true, 'adminEmail' => 'qa@example.invalid', 'adminNewTemplate' => true];
-
-            try {
-                $this->service(true, [], true, true, $templates)->create($input);
-                self::assertFalse($fail);
-                self::assertTrue($transaction->committed);
-            } catch (\RuntimeException $exception) {
-                self::assertTrue($fail);
-                self::assertSame('Persistence failed', $exception->getMessage());
-                self::assertTrue($transaction->rolledBack);
-                self::assertFalse($transaction->committed);
-            }
-        } finally {
-            Event::off(FormsController::class, FormsController::EVENT_CREATE_FORM, $create);
-            Event::off(FormsController::class, FormsController::EVENT_UPSERT_FORM, $upsert);
+            $this->service(true, [], true, true, $templates)->create($input);
+            self::assertFalse($fail);
+            self::assertTrue($transaction->committed);
+        } catch (\RuntimeException $exception) {
+            self::assertTrue($fail);
+            self::assertSame('Persistence failed', $exception->getMessage());
+            self::assertTrue($transaction->rolledBack);
+            self::assertFalse($transaction->committed);
         }
     }
 

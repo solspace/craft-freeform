@@ -13,6 +13,8 @@
 
 namespace Solspace\Freeform\Services;
 
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\Plugins;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\Freeform\RegisterSettingsNavigationEvent;
 use Solspace\Freeform\Form\Form;
@@ -21,7 +23,9 @@ use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Integrations\Single\Honeypot\Honeypot;
 use Solspace\Freeform\Library\Configuration\ErrorAlertRecipients;
 use Solspace\Freeform\Library\DataObjects\FormTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
+use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Templates\TemplateLocator;
@@ -32,11 +36,16 @@ use Solspace\Freeform\Records\IntegrationRecord;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Symfony\Component\Finder\Finder;
 
+use function CraftCms\Cms\craftAuth;
+
 class SettingsService extends BaseService
 {
     public const CACHE_KEY_PURGE = 'freeform-purge-cache-key';
     public const CACHE_TTL_SECONDS = 60 * 60; // 1 hour
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see RegisterSettingsNavigationEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REGISTER_SETTINGS_NAVIGATION = 'registerSettingsNavigation';
 
     /** @var Settings */
@@ -49,12 +58,12 @@ class SettingsService extends BaseService
 
     public function isFreeformHoneypotEnabled(?Form $form = null): bool
     {
-        if ($this->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($this->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return false;
         }
 
         if ($form) {
-            $integrationProvider = \Craft::$container->get(FormIntegrationsProvider::class);
+            $integrationProvider = app(FormIntegrationsProvider::class);
             $honeypot = $integrationProvider->getSingleton($form, Honeypot::class);
 
             return (bool) $honeypot;
@@ -273,7 +282,7 @@ class SettingsService extends BaseService
         $settings = $this->getSettingsModel();
         $settings->managedPingerEnabled = false;
 
-        \Craft::$app->plugins->savePluginSettings(Freeform::getInstance(), $settings->toArray());
+        Plugins::savePluginSettings(Freeform::getInstance(), $settings->toArray());
     }
 
     public function getSettingsModel(): Settings
@@ -304,7 +313,7 @@ class SettingsService extends BaseService
             'spam' => ['title' => Freeform::t('Spam Protection')],
             'template-manager' => ['title' => Freeform::t('Template Manager')],
             'statuses' => ['title' => Freeform::t('Statuses')],
-            'content-integrations' => version_compare(\Craft::$app->getVersion(), '5.0', '>=') ? ['title' => Freeform::t('Content Integrations')] : null,
+            'content-integrations' => version_compare(Cms::version(), '5.0', '>=') ? ['title' => Freeform::t('Content Integrations')] : null,
             'demo-templates' => ['title' => Freeform::t('Demo Templates')],
             'ai' => $solspaceAiNavItem,
             'hdalerts' => ['heading' => Freeform::t('System Health')],
@@ -316,7 +325,7 @@ class SettingsService extends BaseService
         $nav = array_filter($nav);
 
         $event = new RegisterSettingsNavigationEvent($nav);
-        $this->trigger(self::EVENT_REGISTER_SETTINGS_NAVIGATION, $event);
+        app(FreeformDispatcher::class)->dispatch($event);
 
         return $event->getNavigation();
     }
@@ -354,7 +363,7 @@ class SettingsService extends BaseService
 
     public function isAllowAdminEdit(): bool
     {
-        return \Craft::$app->getConfig()->getGeneral()->allowAdminChanges;
+        return Cms::config()->allowAdminChanges;
 
         return true;
     }
@@ -438,7 +447,7 @@ class SettingsService extends BaseService
 
         $allSettings = $plugin->getSettings()->toArray();
 
-        $saved = \Craft::$app->plugins->savePluginSettings($plugin, $allSettings);
+        $saved = Plugins::savePluginSettings($plugin, $allSettings);
 
         if ($saved) {
             self::$settingsModel = null;
@@ -510,7 +519,7 @@ class SettingsService extends BaseService
                 $existingToken = $this->getSettingsModel()->queuePingToken;
 
                 if (empty($data['queuePingToken']) && !$existingToken) {
-                    $data['queuePingToken'] = \Craft::$app->getSecurity()->generateRandomString(32);
+                    $data['queuePingToken'] = CryptoHelper::getUniqueToken(32);
                 }
             }
         }
@@ -533,7 +542,7 @@ class SettingsService extends BaseService
             return [];
         }
 
-        $locator = \Craft::$container->get(TemplateLocator::class);
+        $locator = app(TemplateLocator::class);
 
         return $locator->locate($path);
     }

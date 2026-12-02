@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Bundles\Export;
 
-use craft\base\ElementInterface;
-use craft\db\Query;
-use craft\elements\db\ElementQueryInterface;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Backup\DTO\Submission;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Events\PrepareExportValueEvent;
@@ -13,9 +13,8 @@ use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
-use Solspace\Freeform\Integrations\Single\UrlParameterTracking\Records\UrlTrackingParameterRecord;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 abstract class AbstractSubmissionExport implements SubmissionExportInterface
 {
@@ -103,8 +102,9 @@ abstract class AbstractSubmissionExport implements SubmissionExportInterface
                         $value = $field->getValue();
                     }
 
-                    $event = new PrepareExportValueEvent($this, $descriptor, $element, $field, $value);
-                    Event::trigger($this, self::EVENT_PREPARE_EXPORT_VALUE, $event);
+                    $event = app(FreeformDispatcher::class)->dispatch(
+                        new PrepareExportValueEvent($this, $descriptor, $element, $field, $value),
+                    );
 
                     $columns[] = new Column(
                         $index++,
@@ -138,17 +138,16 @@ abstract class AbstractSubmissionExport implements SubmissionExportInterface
             return [];
         }
 
-        $rows = (new Query())
+        $rows = DB::table('freeform_submissions_tracking_parameters')
             ->select(['submissionId', 'name', 'value'])
-            ->from(UrlTrackingParameterRecord::TABLE)
-            ->where(['submissionId' => array_values(array_unique($submissionIds))])
-            ->orderBy(['name' => \SORT_ASC])
-            ->all()
+            ->whereIn('submissionId', array_values(array_unique($submissionIds)))
+            ->orderBy('name')
+            ->get()
         ;
 
         $result = [];
         foreach ($rows as $row) {
-            $result[(int) $row['submissionId']][$row['name']] = $row['value'];
+            $result[(int) $row->submissionId][$row->name] = $row->value;
         }
 
         return $result;

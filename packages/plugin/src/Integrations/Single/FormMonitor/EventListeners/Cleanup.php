@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
-use craft\helpers\Queue;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Jobs\FormMonitorCleanupJob;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
+use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 
 class Cleanup extends FeatureBundle
@@ -25,6 +25,6 @@ class Cleanup extends FeatureBundle
             return;
         }
 
-        Queue::push(new FormMonitorCleanupJob());
+        app(FreeformQueueHandler::class)->push(new FormMonitorCleanupJob());
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields;
 
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\Field\FieldTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\Integrations\IntegrationTransformer;
@@ -375,7 +376,7 @@ class StripeField extends AbstractField implements PaymentFieldInterface, SkipGi
             $this->intervalCountField?->getHandle() ?? false,
         ]);
 
-        $provider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $provider = app(FormIntegrationsProvider::class);
         $integrations = $provider->getForForm($this->getForm(), Stripe::class);
 
         $fieldMapping = [];
@@ -389,7 +390,7 @@ class StripeField extends AbstractField implements PaymentFieldInterface, SkipGi
 
         $config = json_encode([
             'apiKey' => $this->integration?->getPublicKey(),
-            'site' => \Craft::$app->getSites()->getCurrentSite()->handle,
+            'site' => Sites::getCurrentSite()->handle,
             'required' => $this->isRequired(),
             'integration' => $id,
             'amountFields' => $amountFields,

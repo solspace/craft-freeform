@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\helpers\App;
-use craft\helpers\Html;
-use craft\helpers\Json;
-use craft\web\View;
+use CraftCms\Cms\Support\Env;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\View\Enums\Position;
 use GuzzleHttp\Exception\GuzzleException;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 class ClientAssetsService extends BaseService
 {
@@ -23,7 +23,7 @@ class ClientAssetsService extends BaseService
     private ?array $manifest = null;
     private ?bool $devServerAvailable = null;
 
-    public function registerAssets(View $view, string $resourceBaseUrl, string $resourceSourcePath, ?string $resourcePublishedPath = null): void
+    public function registerAssets(object $view, string $resourceBaseUrl, string $resourceSourcePath, ?string $resourcePublishedPath = null): void
     {
         if ($this->registerDevServerAssets($view)) {
             return;
@@ -55,7 +55,7 @@ class ClientAssetsService extends BaseService
                     'rel' => 'modulepreload',
                     'href' => $this->buildAssetUrl($resourceBaseUrl, $chunkFile),
                 ]),
-                View::POS_HEAD,
+                Position::Head->value,
                 'ff-client-preload:'.$chunkFile
             );
         }
@@ -66,8 +66,8 @@ class ClientAssetsService extends BaseService
         // Craft 6's bridge mounts screen fragments after document parsing.
         // Ready callbacks wait for those fragments before the module reads its config.
         $view->registerJs(
-            'import('.Json::encode($this->buildAssetUrl($resourceBaseUrl, $entry['file'])).');',
-            View::POS_READY,
+            'import('.json_encode($this->buildAssetUrl($resourceBaseUrl, $entry['file'])).');',
+            Position::Ready->value,
             'ff-client-entry'
         );
     }
@@ -114,7 +114,7 @@ class ClientAssetsService extends BaseService
         }
     }
 
-    private function registerDevServerAssets(View $view): bool
+    private function registerDevServerAssets(object $view): bool
     {
         if (!$this->isDevModeEnabled() || !$this->isDevServerAvailable()) {
             return false;
@@ -132,7 +132,7 @@ class ClientAssetsService extends BaseService
 
         $view->registerScript(
             $script,
-            View::POS_HEAD,
+            Position::Head->value,
             ['type' => 'module'],
             'ff-vite-react-preamble'
         );
@@ -141,14 +141,14 @@ class ClientAssetsService extends BaseService
             $origin.'/@vite/client',
             [
                 'type' => 'module',
-                'position' => View::POS_HEAD,
+                'position' => Position::Head->value,
             ],
             'ff-vite-client'
         );
 
         $view->registerJs(
-            'import('.Json::encode($origin.'/'.self::ENTRY_FILE).');',
-            View::POS_READY,
+            'import('.json_encode($origin.'/'.self::ENTRY_FILE).');',
+            Position::Ready->value,
             'ff-client-entry'
         );
 
@@ -157,7 +157,7 @@ class ClientAssetsService extends BaseService
 
     private function isDevModeEnabled(): bool
     {
-        return App::env(self::ENV_ENABLED) ?? false;
+        return Env::get(self::ENV_ENABLED) ?? false;
     }
 
     private function isDevServerAvailable(): bool
@@ -175,7 +175,7 @@ class ClientAssetsService extends BaseService
                 'verify' => false,
             ];
 
-            $response = \Craft::createGuzzleClient($config)->get($url);
+            $response = GuzzleHelper::client($config)->get($url);
 
             $this->devServerAvailable = 200 === $response->getStatusCode();
         } catch (GuzzleException|\Throwable) {
@@ -187,12 +187,12 @@ class ClientAssetsService extends BaseService
 
     private function getDevServerUrl(): string
     {
-        return App::env(self::ENV_SERVER) ?: self::DEFAULT_DEV_SERVER_URL;
+        return Env::get(self::ENV_SERVER) ?: self::DEFAULT_DEV_SERVER_URL;
     }
 
     private function getDevProbeUrl(): string
     {
-        return App::env(self::ENV_PROBE) ?: self::DEFAULT_DEV_PROBE_URL;
+        return Env::get(self::ENV_PROBE) ?: self::DEFAULT_DEV_PROBE_URL;
     }
 
     private function getManifest(string $resourceSourcePath): array
@@ -207,7 +207,7 @@ class ClientAssetsService extends BaseService
         }
 
         $contents = file_get_contents($manifestPath);
-        $manifest = Json::decode($contents);
+        $manifest = json_decode($contents, true);
         if (!\is_array($manifest)) {
             throw new \RuntimeException(\sprintf('Freeform client manifest at "%s" is invalid', $manifestPath));
         }

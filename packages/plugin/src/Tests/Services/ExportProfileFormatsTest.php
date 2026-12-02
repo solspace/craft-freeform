@@ -14,7 +14,7 @@ use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[CoversClass(ExportProfilesService::class)]
 #[CoversClass(ExportNotificationRecord::class)]

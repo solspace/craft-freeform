@@ -5,31 +5,25 @@ namespace Solspace\Freeform\Bundles\Form\Submissions;
 use Solspace\Freeform\Events\Forms\CreateSubmissionEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class SetSubmissionSourceUrl extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_CREATE_SUBMISSION,
-            [$this, 'setSourceUrl']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CreateSubmissionEvent::class, [$this, 'setSourceUrl'])
+        ;
     }
 
     public function setSourceUrl(CreateSubmissionEvent $event): void
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->getIsConsoleRequest()) {
+        if (app()->runningInConsole()) {
             return;
         }
 
         $submission = $event->getSubmission();
-        $sourceUrl = $request->getReferrer();
-        if (!$sourceUrl) {
-            $sourceUrl = $request->getBodyParam(Form::SOURCE_URL_KEY);
-        }
+        $sourceUrl = request()->headers->get('referer') ?: request()->input(Form::SOURCE_URL_KEY);
 
         if ($sourceUrl) {
             if (false === filter_var($sourceUrl, \FILTER_VALIDATE_URL)) {

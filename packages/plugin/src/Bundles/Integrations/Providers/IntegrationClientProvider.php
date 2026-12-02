@@ -4,27 +4,26 @@ namespace Solspace\Freeform\Bundles\Integrations\Providers;
 
 use GuzzleHttp\Client;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
-use yii\base\Event;
 
 class IntegrationClientProvider
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see GetAuthorizedClientEvent} via FreeformDispatcher
+     */
     public const EVENT_GET_CLIENT = 'get-client';
 
     public function getAuthorizedClient(IntegrationInterface $integration): Client
     {
-        $event = new GetAuthorizedClientEvent($integration);
-        Event::trigger(
-            self::class,
-            self::EVENT_GET_CLIENT,
-            $event,
-        );
+        $event = app(FreeformDispatcher::class)->dispatch(new GetAuthorizedClientEvent($integration));
 
         $config = $event->getConfig();
         if ($event->getStack()) {
             $config['handler'] = $event->getStack();
         }
 
-        return \Craft::createGuzzleClient($config);
+        return GuzzleHelper::client($config);
     }
 }

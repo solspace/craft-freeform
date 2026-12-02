@@ -45,14 +45,13 @@ describe("native submission tools", () => {
     <div class="form-field-list" data-id="6"><input name="quote" value="1"></div>
     <div class="footer"><input class="btn cancel" value="Cancel"><input class="btn submit" value="Export"></div></form>`;
   const api = () => ({
-    http: { get: vi.fn().mockResolvedValue({ data: markup }), post: vi.fn() },
-    actionClient: {
-      get: vi.fn().mockResolvedValue({ data: { undoHistory: [] } }),
+    http: {
+      get: vi
+        .fn()
+        .mockResolvedValue({ data: { success: true, undoHistory: [] } }),
       post: vi.fn(),
     },
     getCpUrl: (path: string) => `https://example.test/admin/${path}`,
-    getActionUrl: (path: string) =>
-      `https://example.test/admin/actions/${path}`,
     t: (message: string) => message,
     showSuccess: vi.fn(),
     showError: vi.fn(),
@@ -86,6 +85,7 @@ describe("native submission tools", () => {
 
   it("uses the spam export scope and disables fields belonging to another form", async () => {
     const service = api();
+    service.http.get.mockResolvedValueOnce({ data: markup });
     await openNativeQuickExport(
       service,
       document.querySelector("button"),
@@ -123,7 +123,9 @@ describe("native submission tools", () => {
 
   it("prevents duplicate dialog requests and restores the button after a failure", async () => {
     const service = api();
-    service.http.get.mockRejectedValueOnce(new Error("Network unavailable"));
+    service.http.get
+      .mockRejectedValueOnce(new Error("Network unavailable"))
+      .mockResolvedValueOnce({ data: markup });
     const trigger = document.querySelector("button")!;
     const pending = openNativeQuickExport(service, trigger, false);
     await openNativeQuickExport(service, trigger, false);
@@ -141,29 +143,29 @@ describe("native submission tools", () => {
 
   it("binds late-mounted rows once and keeps failed review actions retryable", async () => {
     const service = api();
-    service.actionClient.post.mockRejectedValue(new Error("Save failed"));
+    service.http.post.mockRejectedValue(new Error("Save failed"));
     const dispose = mountNativeSubmissionTools(service);
     document.body.innerHTML = `<div data-freeform-native-index><button data-freeform-index-undo></button></div>
       <div data-spam-review-id="33"><button data-spam-operation="approve">Approve</button></div>`;
     await vi.waitFor(() =>
-      expect(service.actionClient.get).toHaveBeenCalledOnce(),
+      expect(service.http.get).toHaveBeenCalledWith(
+        "https://example.test/admin/freeform/submissions/undo-history",
+      ),
     );
     const button = document.querySelector<HTMLButtonElement>(
       "[data-spam-operation]",
     )!;
     button.click();
     await vi.waitFor(() => expect(service.showError).toHaveBeenCalledOnce());
-    expect(service.actionClient.post).toHaveBeenCalledWith(
-      "freeform/spam-submissions/review",
+    expect(service.http.post).toHaveBeenCalledWith(
+      "https://example.test/admin/freeform/spam-submissions/review",
       { submissionId: 33, operation: "approve" },
     );
     expect(button.disabled).toBe(false);
     document.body.append(document.createElement("div"));
     await Promise.resolve();
     button.click();
-    await vi.waitFor(() =>
-      expect(service.actionClient.post).toHaveBeenCalledTimes(2),
-    );
+    await vi.waitFor(() => expect(service.http.post).toHaveBeenCalledTimes(2));
     dispose();
   });
   it("opens the native notification action with the selected IDs and cancels without sending", async () => {

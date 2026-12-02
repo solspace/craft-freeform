@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\Delimiter;
@@ -27,9 +27,9 @@ use Solspace\Freeform\Fields\Traits\PlaceholderTrait;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Other\Google\GooglePlaces\GooglePlaces;
 use Solspace\Freeform\Library\Attributes\LocationAttributesCollection;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\LocationMappingHelper;
 use Symfony\Component\Serializer\Annotation\Ignore;
-use yii\base\Event;
 
 #[Type(
     name: 'Location',
@@ -194,8 +194,7 @@ class LocationField extends AbstractField implements MultiValueInterface, Placeh
             'componentLabel' => $fieldAttributes->getLabel()->toArray(),
         ]);
         $attributes->merge($this->locationAttributes);
-        $event = new CompileFieldAttributesEvent($this, $attributes, LocationAttributesCollection::class);
-        Event::trigger($this, self::EVENT_COMPILE_ATTRIBUTES, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(new CompileFieldAttributesEvent($this, $attributes, LocationAttributesCollection::class));
 
         return $event->getAttributes();
     }
@@ -358,7 +357,7 @@ class LocationField extends AbstractField implements MultiValueInterface, Placeh
             return '';
         }
 
-        $integration = \Craft::$container->get(FormIntegrationsProvider::class)->getFirstForForm(
+        $integration = app(FormIntegrationsProvider::class)->getFirstForForm(
             $this->getForm(),
             GooglePlaces::class,
             filter: fn (GooglePlaces $candidate) => $candidate->getUid() === $this->integration->getUid(),

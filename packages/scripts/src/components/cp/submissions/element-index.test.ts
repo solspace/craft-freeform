@@ -32,7 +32,9 @@ const createCraft = () => {
     BaseElementIndex: { extend },
     TableElementIndexView: { extend },
     registerElementIndexClass: vi.fn(),
-    sendActionRequest: vi.fn().mockResolvedValue({ data: { success: true } }),
+    getCpUrl: (path: string) => `https://example.test/admin/${path}`,
+    csrfTokenName: "CRAFT_CSRF_TOKEN",
+    csrfTokenValue: "test-csrf",
     t: (_category: string, message: string) => message,
   };
 };
@@ -42,12 +44,17 @@ describe("submission index status controls", () => {
   let collection: ReturnType<typeof createCollection>;
   let cleanup: ReturnType<typeof vi.fn<() => void>>;
   let reviewCleanup: ReturnType<typeof vi.fn<() => void>>;
+  let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     vi.resetModules();
     vi.clearAllMocks();
     cleanup = vi.fn();
     reviewCleanup = vi.fn();
+    fetchMock = vi.fn().mockResolvedValue({
+      json: async () => ({ success: true }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
     vi.mocked(mountSubmissionStatuses).mockReturnValue(cleanup);
     vi.mocked(bindSpamReviewActions).mockReturnValue(reviewCleanup);
     collection = createCollection();
@@ -90,19 +97,19 @@ describe("submission index status controls", () => {
         .calls[0];
       expect(container).toBe(document.body);
       await options.saveStatus(10, 2);
-      expect(craft.sendActionRequest).toHaveBeenCalledWith("POST", action, {
-        data: { submissionId: 10, statusId: 2 },
-      });
+      expect(fetchMock).toHaveBeenCalledWith(
+        `https://example.test/admin/${action}`,
+        expect.objectContaining({ method: "POST" }),
+      );
       if (name === "SpamSubmissionsIndex") {
         const [reviewContainer, reviewOptions] = vi.mocked(
           bindSpamReviewActions,
         ).mock.calls[0];
         expect(reviewContainer).toBe(document.body);
         await reviewOptions.request(10, "delete");
-        expect(craft.sendActionRequest).toHaveBeenLastCalledWith(
-          "POST",
-          "freeform/spam-submissions/review",
-          { data: { submissionId: 10, operation: "delete" } },
+        expect(fetchMock).toHaveBeenLastCalledWith(
+          "https://example.test/admin/freeform/spam-submissions/review",
+          expect.objectContaining({ method: "POST" }),
         );
       } else {
         expect(bindSpamReviewActions).not.toHaveBeenCalled();
@@ -149,8 +156,8 @@ describe("submission index status controls", () => {
         base: vi.fn(),
         updateElements: vi.fn(),
       };
-      craft.sendActionRequest.mockResolvedValue({
-        data: { success: true, undoHistory: history },
+      fetchMock.mockResolvedValue({
+        json: async () => ({ success: true, undoHistory: history }),
       });
       index.afterInit();
       const [button, undoOptions] = vi.mocked(bindSubmissionUndo).mock.calls[0];
@@ -164,10 +171,9 @@ describe("submission index status controls", () => {
         .mock.calls[0][1].saveStatus(10, 2);
       expect(undo.setHistory).toHaveBeenCalledWith(history);
       await undoOptions.requestUndo("latest");
-      expect(craft.sendActionRequest).toHaveBeenLastCalledWith(
-        "POST",
-        "freeform/submissions/undo",
-        { data: { token: "latest" } },
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        "https://example.test/admin/freeform/submissions/undo",
+        expect.objectContaining({ method: "POST" }),
       );
       if (name === "SpamSubmissionsIndex") {
         await vi

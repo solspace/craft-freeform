@@ -3,22 +3,27 @@
 namespace Solspace\Freeform\Bundles\Form\SpamControl;
 
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SaveFormEvent;
-use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
+use Solspace\Freeform\Events\Forms\BeforeResetEvent;
 use Solspace\Freeform\Events\Forms\FormLoadedEvent;
 use Solspace\Freeform\Events\Forms\ResetEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FormInitTime extends FeatureBundle
 {
     public const KEY = 'init-time';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_FORM_LOADED, [$this, 'handleFormLoaded']);
-        Event::on(Form::class, Form::EVENT_BEFORE_RESET, [$this, 'handleFormReset']);
-        Event::on(SaveForm::class, SaveForm::EVENT_SAVE_FORM, [$this, 'cleanupOnSave']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FormLoadedEvent::class, [$this, 'handleFormLoaded'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeResetEvent::class, [$this, 'handleFormReset'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SaveFormEvent::class, [$this, 'cleanupOnSave'])
+        ;
     }
 
     public function handleFormLoaded(FormLoadedEvent $event): void

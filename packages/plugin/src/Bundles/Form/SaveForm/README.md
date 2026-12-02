@@ -1,8 +1,11 @@
 # Saved-form cleanup events
 
-`SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS` fires after Save & Continue Later
+`SavedFormsPurgedEvent` (dispatched via `FreeformDispatcher`) fires after Save & Continue Later
 records are removed by TTL or session-limit cleanup. It also covers session-limit
 cleanup for headless drafts. This event cannot cancel deletion.
+
+`SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS` is deprecated and no longer fires; listen for
+`SavedFormsPurgedEvent` instead.
 
 Register the listener during your module/plugin's `init()`, before Craft finishes
 initializing. TTL cleanup runs after Craft initialization, subject to Freeform's
@@ -12,12 +15,10 @@ uses each record's `dateUpdated` timestamp.
 
 ```php
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SavedFormsPurgedEvent;
-use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-Event::on(
-    SaveForm::class,
-    SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS,
+app(FreeformDispatcher::class)->listen(
+    SavedFormsPurgedEvent::class,
     function (SavedFormsPurgedEvent $event): void {
         foreach ($event->records as $record) {
             // Queue your reconciliation job using:

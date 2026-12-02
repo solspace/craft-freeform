@@ -2,8 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export;
 
-use craft\db\Query;
-use craft\helpers\StringHelper as CraftStringHelper;
+use Illuminate\Support\Facades\DB;
 use Solspace\ExpressForms\elements\Submission as XFSubmission;
 use Solspace\ExpressForms\ExpressForms;
 use Solspace\ExpressForms\records\FormRecord;
@@ -76,13 +75,14 @@ class ExpressFormsExporter extends BaseExporter
             $uidToNameMap[$form->uid] = $form->name;
         }
 
-        $submissions = (new Query())
-            ->select(['COUNT(s.id)'])
-            ->from(XFSubmission::TABLE.' s')
-            ->innerJoin(FormRecord::TABLE.' f', 'f.id = s.formId')
-            ->groupBy('s.formId')
-            ->indexBy('f.uuid')
-            ->column()
+        $submissionsTable = preg_replace('/^\{\{%?(.+)\}\}$/', '$1', XFSubmission::TABLE);
+        $formsTable = preg_replace('/^\{\{%?(.+)\}\}$/', '$1', FormRecord::TABLE);
+        $submissions = DB::table($submissionsTable.' as s')
+            ->join($formsTable.' as f', 'f.id', '=', 's.formId')
+            ->selectRaw('f.uuid, COUNT(s.id) as cnt')
+            ->groupBy(['s.formId', 'f.uuid'])
+            ->pluck('cnt', 'uuid')
+            ->all()
         ;
 
         $formSubmissions = [];
@@ -106,12 +106,11 @@ class ExpressFormsExporter extends BaseExporter
         $colorGenerator = new RandomColorGenerator();
         $collection = new FormCollection();
 
-        $forms = (new Query())
-            ->select('*')
-            ->from('{{%expressforms_forms}}')
-            ->where(null !== $ids ? ['uuid' => $ids] : null)
-            ->all()
-        ;
+        $formsQuery = DB::table('expressforms_forms')->select('*');
+        if (null !== $ids) {
+            $formsQuery->whereIn('uuid', $ids);
+        }
+        $forms = $formsQuery->get()->map(static fn ($row) => (array) $row)->all();
 
         $defaultStatus = Freeform::getInstance()->statuses->getDefaultStatusId();
 
@@ -307,7 +306,7 @@ class ExpressFormsExporter extends BaseExporter
             $exported->id = $notification->fileName;
             $exported->uid = $notification->fileName;
             $exported->name = $notification->name;
-            $exported->handle = CraftStringHelper::toCamelCase($notification->name);
+            $exported->handle = FreeformStringHelper::toCamelCase($notification->name);
             $exported->description = $notification->getDescription() ?? null;
 
             $exported->fromName = $notification->fromName ?? '{{ craft.app.projectConfig.get("email.fromName") }}';

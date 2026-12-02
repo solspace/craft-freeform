@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\Bundles\GarbageCollection;
 
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\PurgeNotificationLogsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Application;
-use yii\base\Event;
 
 class PurgeNotificationLogs extends FeatureBundle
 {
@@ -16,13 +16,12 @@ class PurgeNotificationLogs extends FeatureBundle
 
     public function __construct(private FreeformQueueHandler $queueHandler)
     {
-        if (\Craft::$app->request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return;
         }
 
-        Event::on(
-            Application::class,
-            Application::EVENT_AFTER_REQUEST,
+        SoftEvent::listen(
+            RequestHandled::class,
             [$this, 'removeNotificationLogs']
         );
     }

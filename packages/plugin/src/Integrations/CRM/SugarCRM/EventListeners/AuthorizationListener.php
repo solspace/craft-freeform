@@ -3,19 +3,17 @@
 namespace Solspace\Freeform\Integrations\CRM\SugarCRM\EventListeners;
 
 use GuzzleHttp\Exception\RequestException;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Events\Integrations\AuthorizeIntegrationEvent;
 use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\CRM\SugarCRM\SugarCRM;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use yii\base\Event;
 
 class AuthorizationListener extends FeatureBundle
 {
@@ -23,30 +21,13 @@ class AuthorizationListener extends FeatureBundle
 
     public function __construct(
         private IntegrationsService $integrationsService,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_TRIGGER_AUTHORIZE,
-            [$this, 'onAuthorize'],
-        );
-
-        Event::on(
-            IntegrationClientProvider::class,
-            IntegrationClientProvider::EVENT_GET_CLIENT,
-            [$this, 'configureClient']
-        );
-
-        Event::on(
-            IntegrationClientProvider::class,
-            IntegrationClientProvider::EVENT_GET_CLIENT,
-            [$this, 'refreshIfExpired']
-        );
-
-        Event::on(
-            IntegrationInterface::class,
-            IntegrationInterface::EVENT_ON_FAILED_REQUEST,
-            [$this, 'forceRefresh']
-        );
+        $bus = $dispatcher ?? app(FreeformDispatcher::class);
+        $bus->listen(AuthorizeIntegrationEvent::class, [$this, 'onAuthorize']);
+        $bus->listen(GetAuthorizedClientEvent::class, [$this, 'configureClient']);
+        $bus->listen(GetAuthorizedClientEvent::class, [$this, 'refreshIfExpired']);
+        $bus->listen(FailedRequestEvent::class, [$this, 'forceRefresh']);
     }
 
     public function onAuthorize(AuthorizeIntegrationEvent $event): void
@@ -66,7 +47,7 @@ class AuthorizationListener extends FeatureBundle
             'platform' => 'freeform',
         ];
 
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
         $response = $client->post(
             $integration->getAccessTokenUrl(),
             [
@@ -156,7 +137,7 @@ class AuthorizationListener extends FeatureBundle
             throw new IntegrationException('Refresh token is missing');
         }
 
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
 
         $payload = [
             'refresh_token' => $refreshToken,

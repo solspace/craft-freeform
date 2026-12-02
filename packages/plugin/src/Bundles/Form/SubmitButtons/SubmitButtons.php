@@ -3,38 +3,34 @@
 namespace Solspace\Freeform\Bundles\Form\SubmitButtons;
 
 use Solspace\Freeform\Events\Fields\CompileButtonAttributesEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Forms\SetPropertiesEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page\Buttons\PageButtons;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Processors\PageButtonRenderOptionProcessor;
-use yii\base\Event;
 
 class SubmitButtons extends FeatureBundle
 {
     public const KEY_FORM_BUTTON_PROPERTIES = 'buttons';
     public const KEY_FORM_BUTTON_PROPERTY_STACK = 'buttonPropertyStack';
 
-    public function __construct(private PageButtonRenderOptionProcessor $processor)
-    {
-        Event::on(
-            Form::class,
-            Form::EVENT_SET_PROPERTIES,
-            [$this, 'processOptions']
-        );
+    public function __construct(
+        private PageButtonRenderOptionProcessor $processor,
+        ?FreeformDispatcher $dispatcher = null,
+    ) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SetPropertiesEvent::class, [$this, 'processOptions'])
+        ;
 
-        Event::on(
-            PageButtons::class,
-            PageButtons::EVENT_COMPILE_ATTRIBUTES,
-            [$this, 'compileAttributes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CompileButtonAttributesEvent::class, [$this, 'compileAttributes'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_BEFORE_CLOSING_TAG,
-            [$this, 'renderButtons']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'renderButtons'])
+        ;
     }
 
     public function processOptions(SetPropertiesEvent $event): void
@@ -65,7 +61,7 @@ class SubmitButtons extends FeatureBundle
 
     public function compileAttributes(CompileButtonAttributesEvent $event): void
     {
-        $buttons = $event->sender;
+        $buttons = $event->getButtons();
         if (!$buttons instanceof PageButtons) {
             return;
         }

@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Library\Diagnostics;
 
-use craft\db\Connection;
-use craft\db\Query;
-use craft\elements\Asset;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Support\Facades\Elements;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
@@ -12,6 +12,8 @@ use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 
 /**
  * Reads stored upload values directly, without hydrating forms or modifying assets.
+ *
+ * Illuminate DB (no Yii Connection / craft\db\Query).
  */
 class UploadIntegrityScan
 {
@@ -20,11 +22,11 @@ class UploadIntegrityScan
     private \Closure $checkAsset;
     private \Closure $decrypt;
 
-    public function __construct(private Connection $db, ?\Closure $checkAsset = null, ?\Closure $decrypt = null, private bool $sitesEnabled = false)
+    public function __construct(?\Closure $checkAsset = null, ?\Closure $decrypt = null, private bool $sitesEnabled = false)
     {
         $this->decrypt = $decrypt ?? static fn (string $value, string $formUid) => EncryptionHelper::decrypt(EncryptionHelper::getKey($formUid), $value);
         $this->checkAsset = $checkAsset ?? static function (int $id): ?string {
-            $asset = \Craft::$app->getElements()->getElementById($id, Asset::class, '*');
+            $asset = Elements::getElementById($id, Asset::class, '*');
             if (!$asset) {
                 return 'The referenced asset no longer exists.';
             }
@@ -35,13 +37,14 @@ class UploadIntegrityScan
 
     public function getTasks(): array
     {
-        $fields = (new Query())
-            ->select(['field.*', 'form.name AS formName', 'form.handle AS formHandle', 'form.uid AS formUid'])
-            ->from('{{%freeform_forms_fields}} field')
-            ->innerJoin('{{%freeform_forms}} form', '[[form.id]] = [[field.formId]]')
-            ->where(['form.dateArchived' => null])
-            ->orderBy(['field.id' => \SORT_ASC])
-            ->all($this->db)
+        $fields = DB::table('freeform_forms_fields as field')
+            ->select(['field.*', 'form.name as formName', 'form.handle as formHandle', 'form.uid as formUid'])
+            ->join('freeform_forms as form', 'form.id', '=', 'field.formId')
+            ->whereNull('form.dateArchived')
+            ->orderBy('field.id')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
         ;
         $tasks = [];
         foreach ($fields as $field) {
@@ -92,29 +95,51 @@ class UploadIntegrityScan
             return $result;
         }
 
+        $table = Submission::stripTablePrefixToken($task['table']);
+
         try {
-            $maxId ??= (int) (new Query())->from($task['table'])->max('id', $this->db);
+            $maxId ??= (int) DB::table($table)->max('id');
             $result['maxId'] = $maxId;
-            $site = (new Query())->select(['site.handle'])->from('{{%elements_sites}} elementSite')
-                ->innerJoin('{{%sites}} site', '[[site.id]] = [[elementSite.siteId]]')
-                ->where('[[elementSite.elementId]] = [[content.id]]')
-                ->orderBy(['elementSite.siteId' => \SORT_ASC])->limit(1)
+            $site = DB::table('elements_sites as elementSite')
+                ->select('site.handle')
+                ->join('sites as site', 'site.id', '=', 'elementSite.siteId')
+                ->whereColumn('elementSite.elementId', 'content.id')
+                ->orderBy('elementSite.siteId')
+                ->limit(1)
             ;
             if ($this->sitesEnabled) {
-                $site->innerJoin('{{%freeform_forms_sites}} formSite', '[[formSite.siteId]] = [[site.id]]')
-                    ->andWhere(['formSite.formId' => $task['formId'] ?? 0])
+                $site->join('freeform_forms_sites as formSite', 'formSite.siteId', '=', 'site.id')
+                    ->where('formSite.formId', $task['formId'] ?? 0)
                 ;
             }
-            $rows = (new Query())->select([
-                'content.id', 'content.'.$task['column'], 'submission.id AS submissionId',
-                'submission.isSpam', 'submission.isHidden', 'status.id AS submissionStatusId',
-                'element.id AS elementId', 'element.type AS elementType', 'element.archived', 'element.dateDeleted', 'siteHandle' => $site,
-            ])->from(['content' => $task['table']])
-                ->leftJoin('{{%freeform_submissions}} submission', '[[submission.id]] = [[content.id]] AND [[submission.formId]] = :formId', [':formId' => $task['formId'] ?? 0])
-                ->leftJoin('{{%elements}} element', '[[element.id]] = [[submission.id]]')
-                ->leftJoin('{{%freeform_statuses}} status', '[[status.id]] = [[submission.statusId]]')
-                ->where(['and', ['>', 'content.id', $cursor], ['<=', 'content.id', $maxId]])
-                ->orderBy(['content.id' => \SORT_ASC])->limit(self::BATCH_SIZE)->all($this->db)
+            $rows = DB::table($table.' as content')
+                ->select([
+                    'content.id',
+                    'content.'.$task['column'],
+                    'submission.id as submissionId',
+                    'submission.isSpam',
+                    'submission.isHidden',
+                    'status.id as submissionStatusId',
+                    'element.id as elementId',
+                    'element.type as elementType',
+                    'element.archived',
+                    'element.dateDeleted',
+                ])
+                ->selectSub($site, 'siteHandle')
+                ->leftJoin('freeform_submissions as submission', static function ($join) use ($task) {
+                    $join->on('submission.id', '=', 'content.id')
+                        ->where('submission.formId', $task['formId'] ?? 0)
+                    ;
+                })
+                ->leftJoin('elements as element', 'element.id', '=', 'submission.id')
+                ->leftJoin('freeform_statuses as status', 'status.id', '=', 'submission.statusId')
+                ->where('content.id', '>', $cursor)
+                ->where('content.id', '<=', $maxId)
+                ->orderBy('content.id')
+                ->limit(self::BATCH_SIZE)
+                ->get()
+                ->map(static fn ($row) => (array) $row)
+                ->all()
             ;
         } catch (\Throwable) {
             $result['results'][] = $this->issue($context, 'The stored upload column could not be read. Check the database structure.', true);

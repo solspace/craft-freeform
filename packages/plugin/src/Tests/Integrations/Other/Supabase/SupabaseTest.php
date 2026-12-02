@@ -22,6 +22,7 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationDTOProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Bundles\Settings\DefaultsProvider;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
@@ -33,11 +34,10 @@ use Solspace\Freeform\Integrations\Other\Supabase\SupabaseSchema;
 use Solspace\Freeform\Integrations\Other\Supabase\SupabaseValueConverter;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Transformers\IntegrationRuleTransformer;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 use yii\di\Container;
 
 #[CoversClass(Supabase::class)]
@@ -46,6 +46,8 @@ use yii\di\Container;
 #[CoversClass(SupabaseValueConverter::class)]
 class SupabaseTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     private array $history = [];
     private SupabaseBundle $bundle;
     private IntegrationsBundle $genericProcessor;
@@ -55,14 +57,8 @@ class SupabaseTest extends TestCase
         $this->history = [];
         $this->bundle = (new \ReflectionClass(SupabaseBundle::class))->newInstanceWithoutConstructor();
         $this->genericProcessor = (new \ReflectionClass(IntegrationsBundle::class))->newInstanceWithoutConstructor();
-        Event::on(Supabase::class, Supabase::EVENT_PROCESS_VALUE, [$this->bundle, 'processValue']);
-        Event::on(APIIntegrationInterface::class, APIIntegrationInterface::EVENT_PROCESS_VALUE, [$this->genericProcessor, 'processValue']);
-    }
-
-    protected function tearDown(): void
-    {
-        Event::off(Supabase::class, Supabase::EVENT_PROCESS_VALUE, [$this->bundle, 'processValue']);
-        Event::off(APIIntegrationInterface::class, APIIntegrationInterface::EVENT_PROCESS_VALUE, [$this->genericProcessor, 'processValue']);
+        $this->dispatcher->listen(ProcessValueEvent::class, [$this->bundle, 'processValue']);
+        $this->dispatcher->listen(ProcessValueEvent::class, [$this->genericProcessor, 'processValue']);
     }
 
     public function testBuilderReceivesTableAndMappingControlsWithoutGlobalCredentials(): void

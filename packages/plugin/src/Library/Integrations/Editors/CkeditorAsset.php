@@ -3,7 +3,15 @@
 namespace Solspace\Freeform\Library\Integrations\Editors;
 
 use craft\ckeditor\web\assets\BaseCkeditorPackageAsset;
+use CraftCms\Cms\Cms;
 
+/**
+ * Extends CKEditor's base package asset without an explicit top-level import so the
+ * class stays decoupled at parse time while retaining `instanceof BaseCkeditorPackageAsset`
+ * for `Plugin::registerCkeditorPackage()` at runtime.
+ *
+ * @extends \craft\ckeditor\web\assets\BaseCkeditorPackageAsset
+ */
 class CkeditorAsset extends BaseCkeditorPackageAsset
 {
     public array $pluginNames = ['FreeformForm'];
@@ -13,8 +21,7 @@ class CkeditorAsset extends BaseCkeditorPackageAsset
     public function init(): void
     {
         $this->sourcePath = __DIR__.'/assets';
-        $this->publishOptions['forceCopy'] = \Craft::$app->getConfig()->getGeneral()->devMode;
-        $this->depends = [PickerAsset::class];
+        $this->publishOptions['forceCopy'] = Cms::config()->devMode;
         parent::init();
     }
 }

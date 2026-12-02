@@ -13,26 +13,32 @@
 
 namespace Solspace\Freeform;
 
-use craft\db\Table;
-use craft\events\IndexKeywordsEvent;
-use craft\events\RegisterComponentTypesEvent;
-use craft\events\SearchEvent;
-use craft\events\SiteEvent;
-use craft\services\Fields;
-use craft\services\ProjectConfig;
-use craft\services\Search;
-use craft\services\Sites;
-use craft\web\twig\variables\CraftVariable;
+use CraftCms\Aliases\Aliases;
+use CraftCms\Cms\Cms;
 use CraftCms\Cms\Cp\Data\NavItem;
 use CraftCms\Cms\Cp\Icons;
 use CraftCms\Cms\Database\MigrationRepository;
+use CraftCms\Cms\Database\Table;
+use CraftCms\Cms\Field\FieldTypes;
+use CraftCms\Cms\Plugin\Concerns\HasCommands;
+use CraftCms\Cms\Plugin\Concerns\HasViews;
 use CraftCms\Cms\Plugin\Contracts\PluginInterface;
 use CraftCms\Cms\Plugin\Plugin;
+use CraftCms\Cms\Search\Events\KeywordsIndexing;
+use CraftCms\Cms\Search\Events\SearchStarting;
+use CraftCms\Cms\Site\Events\SiteSaved;
+use CraftCms\Cms\Support\Facades\Plugins;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Path;
 use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\Twig\Twig;
-use CraftCms\Yii2Adapter\Console\LegacyCommandCompatibility;
+use CraftCms\Cms\Twig\Variables\CraftVariable as SoftCraftVariable;
+use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\MigrationRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as SoftEvent;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Attributes\Property\Implementations\Notifications\NotificationTemplates\NotificationTemplateTransformer;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\FieldProvider;
@@ -40,14 +46,33 @@ use Solspace\Freeform\Bundles\Form\FormUserProvider;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTemplateProvider;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
 use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleProvider;
-use Solspace\Freeform\controllers\SubmissionsController;
+use Solspace\Freeform\Bundles\Translations\TranslationProvider;
+use Solspace\Freeform\Console\Commands\DatabaseCheckIntegrityCommand;
+use Solspace\Freeform\Console\Commands\DatabaseDeleteOrphansCommand;
+use Solspace\Freeform\Console\Commands\DatabaseRepairForeignKeysCommand;
+use Solspace\Freeform\Console\Commands\ExportNotificationsRunCommand;
+use Solspace\Freeform\Console\Commands\FormsSitesCommand;
+use Solspace\Freeform\Console\Commands\FreeformConvertHandlesCommand;
+use Solspace\Freeform\Console\Commands\PurgeNotificationLogsCommand;
+use Solspace\Freeform\Console\Commands\PurgeSpamCommand;
+use Solspace\Freeform\Console\Commands\PurgeSubmissionsCommand;
+use Solspace\Freeform\Console\Commands\PurgeUnfinalizedAssetsCommand;
+use Solspace\Freeform\Console\Commands\SubmissionsFixTableNamesCommand;
+use Solspace\Freeform\Console\Commands\SubmissionsFixTitlesCommand;
+use Solspace\Freeform\Console\Commands\SubmissionsGenerateCommand;
+use Solspace\Freeform\Console\Commands\SubmissionsReindexCommand;
+use Solspace\Freeform\Console\Commands\SubmissionsResaveCommand;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\SpamSubmission;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\Assets\RegisterEvent;
-use Solspace\Freeform\Events\Forms\SubmitEvent as FormSubmitEvent;
+use Solspace\Freeform\Events\Assets\RegisterEditAssetsEvent;
+use Solspace\Freeform\Events\Assets\RegisterIndexAssetsEvent;
+use Solspace\Freeform\Events\Forms\AfterAsyncSpamValidationEvent;
+use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterClosingTagEvent;
 use Solspace\Freeform\Events\Freeform\RegisterCpSubnavItemsEvent;
-use Solspace\Freeform\Events\Submissions\SubmitEvent as SubmissionSubmitEvent;
+use Solspace\Freeform\Events\Submissions\AfterSubmitEvent as SubmissionAfterSubmitEvent;
+use Solspace\Freeform\Events\Submissions\SubmitEvent;
 use Solspace\Freeform\Fields\Implementations\CheckboxesField;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Fields\Implementations\DropdownField;
@@ -82,19 +107,22 @@ use Solspace\Freeform\Fields\Implementations\TextareaField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\FieldTypes\FormFieldType;
 use Solspace\Freeform\FieldTypes\SubmissionFieldType;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\BundleLoader;
 use Solspace\Freeform\Library\Compatibility\Craft6PluginTrait;
 use Solspace\Freeform\Library\Compatibility\FreeformMigrator;
 use Solspace\Freeform\Library\Compatibility\YiiComponentPluginTrait;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Library\Helpers\SearchHelper;
+use Solspace\Freeform\Library\Resources\PaymentsLegacyAsset;
+use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Notifications\Types\Conditional\NotificationRuleTransformer;
 use Solspace\Freeform\Records\FieldTypeGroupRecord;
+use Solspace\Freeform\Records\SoftFieldTypeGroupRecord;
+use Solspace\Freeform\Records\SoftStatusRecord;
 use Solspace\Freeform\Records\StatusRecord;
-use Solspace\Freeform\Resources\Bundles\Pro\Payments\PaymentsBundle;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\Ai\AiService;
 use Solspace\Freeform\Services\ChartsService;
@@ -142,8 +170,6 @@ use Solspace\Freeform\Variables\FreeformSubmissionsVariable;
 use Solspace\Freeform\Variables\FreeformVariable;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Serializer\Serializer;
-use yii\base\Event;
-use yii\db\Query;
 
 /**
  * Class Plugin.
@@ -255,6 +281,39 @@ class Freeform extends Plugin
         SpamSubmission::class,
     ];
 
+    /**
+     * Craft console commands ({@see HasCommands}).
+     *
+     * @var list<class-string<Command>>
+     */
+    protected array $commands = [
+        PurgeSubmissionsCommand::class,
+        PurgeSpamCommand::class,
+        PurgeUnfinalizedAssetsCommand::class,
+        PurgeNotificationLogsCommand::class,
+        SubmissionsGenerateCommand::class,
+        SubmissionsFixTitlesCommand::class,
+        SubmissionsFixTableNamesCommand::class,
+        SubmissionsResaveCommand::class,
+        SubmissionsReindexCommand::class,
+        DatabaseRepairForeignKeysCommand::class,
+        DatabaseDeleteOrphansCommand::class,
+        DatabaseCheckIntegrityCommand::class,
+        ExportNotificationsRunCommand::class,
+        FormsSitesCommand::class,
+        FreeformConvertHandlesCommand::class,
+    ];
+
+    /**
+     * Site template namespaces ({@see HasViews}).
+     * Yii `View::getSiteTemplateRoots()` reads the same registry.
+     *
+     * @var array<string, string|string[]>
+     */
+    protected array $siteTemplateRoots = [
+        'freeform-embed' => __DIR__.'/Bundles/Routing/Templates',
+    ];
+
     private bool $freeformApplicationBooted = false;
 
     public function getMigrationPath(): string
@@ -326,7 +385,7 @@ class Freeform extends Plugin
 
     public static function t(string $message, array $params = [], ?string $language = null): string
     {
-        return \Craft::t(self::TRANSLATION_CATEGORY, $message, $params, $language);
+        return \CraftCms\Cms\t($message, $params, self::TRANSLATION_CATEGORY, $language);
     }
 
     public function isPro(): bool
@@ -357,7 +416,7 @@ class Freeform extends Plugin
                 ->when(FreeformMigrator::class)
                 ->needs(MigrationRepositoryInterface::class)
                 ->give(fn () => $this->app->make(MigrationRepository::class, [
-                    'table' => \CraftCms\Cms\Database\Table::MIGRATIONS,
+                    'table' => Table::MIGRATIONS,
                 ]))
             ;
 
@@ -368,13 +427,6 @@ class Freeform extends Plugin
     public function boot(): void
     {
         $this->bootFreeformApplication();
-
-        if ($this->app->runningInConsole()) {
-            // The adapter discovers commands before native plugins have booted.
-            $this->app->booted(static function (): void {
-                new LegacyCommandCompatibility()->boot();
-            });
-        }
     }
 
     public function getCpNavItem(): array|NavItem|null
@@ -390,7 +442,7 @@ class Freeform extends Plugin
         }
 
         $event = new RegisterCpSubnavItemsEvent($navItem, []);
-        $this->triggerPluginEvent(self::EVENT_REGISTER_SUBNAV_ITEMS, $event);
+        app(FreeformDispatcher::class)->dispatch($event);
 
         $navItem = $event->getNav();
         $navItem->icon = __DIR__.'/icon-mask.svg';
@@ -432,11 +484,13 @@ class Freeform extends Plugin
     {
         parent::beforeInstall();
 
-        $projectConfig = \Craft::$app->getProjectConfig();
-        $composerPluginInfo = \Craft::$app->getPlugins()->getComposerPluginInfo('freeform');
-        $schemaVersion = $projectConfig->get('plugins.freeform.extra.schemaVersion') ?? $composerPluginInfo['schemaVersion'];
+        $schemaVersion = ProjectConfig::get('plugins.freeform.extra.schemaVersion')
+            ?? Plugins::getComposerPluginInfo('freeform')['schemaVersion']
+            ?? null;
 
-        $this->schemaVersion ??= $schemaVersion;
+        if (null !== $schemaVersion) {
+            $this->schemaVersion ??= $schemaVersion;
+        }
     }
 
     /**
@@ -444,100 +498,73 @@ class Freeform extends Plugin
      */
     public function afterInstall(): void
     {
-        $status = StatusRecord::create();
-        $status->name = 'Pending';
-        $status->handle = 'pending';
-        $status->color = 'orange';
-        $status->sortOrder = 1;
-        $status->save();
+        $softStatus = StatusRecord::softAvailable();
+        foreach ([
+            ['Pending', 'pending', 'orange', 1],
+            ['Open', 'open', 'teal', 2],
+            ['Closed', 'closed', 'red', 3],
+        ] as [$name, $handle, $color, $sortOrder]) {
+            $status = $softStatus ? SoftStatusRecord::create() : StatusRecord::create();
+            $status->name = $name;
+            $status->handle = $handle;
+            $status->color = $color;
+            $status->sortOrder = $sortOrder;
+            $status->save();
+        }
 
-        $status = StatusRecord::create();
-        $status->name = 'Open';
-        $status->handle = 'open';
-        $status->color = 'teal';
-        $status->sortOrder = 2;
-        $status->save();
-
-        $status = StatusRecord::create();
-        $status->name = 'Closed';
-        $status->handle = 'closed';
-        $status->color = 'red';
-        $status->sortOrder = 3;
-        $status->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Text';
-        $group->color = '#007add';
-        $group->types = [
-            TextField::class,
-            TextareaField::class,
-            EmailField::class,
-            NumberField::class,
-            PhoneField::class,
-            DatetimeField::class,
-            WebsiteField::class,
-            RegexField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Options';
-        $group->color = '#9013fe';
-        $group->types = [
-            DropdownField::class,
-            MultipleSelectField::class,
-            CheckboxField::class,
-            CheckboxesField::class,
-            RadiosField::class,
-            OpinionScaleField::class,
-            RangeField::class,
-            RatingField::class,
-            CardsField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Files';
-        $group->color = '#f5a623';
-        $group->types = [
-            FileUploadField::class,
-            FileDragAndDropField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Special';
-        $group->color = '#5d9901';
-        $group->types = [
-            GroupField::class,
-            TableField::class,
-            ConfirmationField::class,
-            PasswordField::class,
-            CalculationField::class,
-            SignatureField::class,
-            SummaryField::class,
-            LocationField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Content';
-        $group->color = '#000000';
-        $group->types = [
-            HtmlField::class,
-            RichTextField::class,
-            ImageField::class,
-        ];
-        $group->save();
-
-        $group = new FieldTypeGroupRecord();
-        $group->label = 'Hidden';
-        $group->color = '#9b9b9b';
-        $group->types = [
-            HiddenField::class,
-            InvisibleField::class,
-        ];
-        $group->save();
+        $softGroup = FieldTypeGroupRecord::softAvailable();
+        foreach ([
+            ['Text', '#007add', [
+                TextField::class,
+                TextareaField::class,
+                EmailField::class,
+                NumberField::class,
+                PhoneField::class,
+                DatetimeField::class,
+                WebsiteField::class,
+                RegexField::class,
+            ]],
+            ['Options', '#9013fe', [
+                DropdownField::class,
+                MultipleSelectField::class,
+                CheckboxField::class,
+                CheckboxesField::class,
+                RadiosField::class,
+                OpinionScaleField::class,
+                RangeField::class,
+                RatingField::class,
+                CardsField::class,
+            ]],
+            ['Files', '#f5a623', [
+                FileUploadField::class,
+                FileDragAndDropField::class,
+            ]],
+            ['Special', '#5d9901', [
+                GroupField::class,
+                TableField::class,
+                ConfirmationField::class,
+                PasswordField::class,
+                CalculationField::class,
+                SignatureField::class,
+                SummaryField::class,
+                LocationField::class,
+            ]],
+            ['Content', '#000000', [
+                HtmlField::class,
+                RichTextField::class,
+                ImageField::class,
+            ]],
+            ['Hidden', '#9b9b9b', [
+                HiddenField::class,
+                InvisibleField::class,
+            ]],
+        ] as [$label, $color, $types]) {
+            $group = $softGroup ? new SoftFieldTypeGroupRecord() : new FieldTypeGroupRecord();
+            $group->label = $label;
+            $group->color = $color;
+            $group->types = $types;
+            $group->save();
+        }
     }
 
     public function getSettingsResponse(): RedirectResponse
@@ -601,24 +628,30 @@ class Freeform extends Plugin
 
         $this->freeformApplicationBooted = true;
 
-        if (!class_exists(\Craft::class, false)) {
-            app('Craft');
+        // Keep Yii aliases for leftover Yii asset/path consumers; Freeform code uses ResourceUrlHelper.
+        if (class_exists(\Yii::class, false) || class_exists(\Yii::class)) {
+            \Yii::setAlias('@freeform', __DIR__);
+            \Yii::setAlias('@freeform-resources', '@freeform/Resources');
+            \Yii::setAlias('@freeform-scripts', '@freeform-resources/js/scripts');
+            \Yii::setAlias('@freeform-styles', '@freeform-resources/css');
+            \Yii::setAlias('@freeform-formatting-templates', '@freeform/templates/_templates/formatting');
         }
-
-        \Yii::setAlias('@freeform', __DIR__);
-        \Yii::setAlias('@freeform-resources', '@freeform/Resources');
-        \Yii::setAlias('@freeform-scripts', '@freeform-resources/js/scripts');
-        \Yii::setAlias('@freeform-styles', '@freeform-resources/css');
-        \Yii::setAlias('@freeform-formatting-templates', '@freeform/templates/_templates/formatting');
+        if (class_exists(Aliases::class)) {
+            Aliases::set('@freeform', __DIR__);
+            Aliases::set('@freeform-resources', __DIR__.'/Resources');
+            Aliases::set('@freeform-scripts', __DIR__.'/Resources/js/scripts');
+            Aliases::set('@freeform-styles', __DIR__.'/Resources/css');
+            Aliases::set('@freeform-formatting-templates', __DIR__.'/templates/_templates/formatting');
+        }
 
         // TODO: refactor these into separate bundles
         $this->initControllerMap();
+        $this->initContainerItems();
         $this->initServices();
         $this->initTwigVariables();
         $this->initFieldTypes();
         $this->initEventListeners();
         $this->initPaymentAssets();
-        $this->initContainerItems();
         $this->initBundles();
 
         $settings = $this->getSettings();
@@ -634,13 +667,10 @@ class Freeform extends Plugin
 
     private function deleteAllSubmissionElements(): void
     {
-        $db = \Craft::$app->getDb();
-
-        $elementIds = (new Query())
-            ->select(['id'])
-            ->from(Table::ELEMENTS)
-            ->where(['type' => [Submission::class, SpamSubmission::class]])
-            ->column()
+        $elementIds = DB::table('elements')
+            ->whereIn('type', [Submission::class, SpamSubmission::class])
+            ->pluck('id')
+            ->all()
         ;
 
         if (empty($elementIds)) {
@@ -648,32 +678,18 @@ class Freeform extends Plugin
         }
 
         foreach (array_chunk($elementIds, 500) as $chunk) {
-            $db->createCommand()
-                ->delete('{{%freeform_submissions}}', ['id' => $chunk])
-                ->execute()
-            ;
-
-            $db->createCommand()
-                ->delete(Table::SEARCHINDEX, ['elementId' => $chunk])
-                ->execute()
-            ;
-
-            $db->createCommand()
-                ->delete(Table::ELEMENTS, ['id' => $chunk])
-                ->execute()
-            ;
+            DB::table('freeform_submissions')->whereIn('id', $chunk)->delete();
+            DB::table('searchindex')->whereIn('elementId', $chunk)->delete();
+            DB::table('elements')->whereIn('id', $chunk)->delete();
         }
     }
 
     private function dropSubmissionContentTables(): void
     {
         foreach ($this->forms->getResolvedForms() as $form) {
-            \Craft::$app
-                ->getDb()
-                ->createCommand()
-                ->dropTableIfExists(Submission::getContentTableName($form))
-                ->execute()
-            ;
+            $table = Submission::getContentTableName($form);
+            $table = str_replace(['{{%', '}}'], ['', ''], $table);
+            Schema::dropIfExists($table);
         }
     }
 
@@ -681,9 +697,7 @@ class Freeform extends Plugin
     {
         $prefixes = ['freeform-demo'];
 
-        $projectConfig = \Craft::$app->getProjectConfig();
-
-        foreach ($projectConfig->get('routes') ?? [] as $route) {
+        foreach (ProjectConfig::get('routes') ?? [] as $route) {
             $template = $route['template'] ?? '';
 
             if (str_contains($template, 'freeform')) {
@@ -695,7 +709,7 @@ class Freeform extends Plugin
         }
 
         $filesystem = new Filesystem();
-        $templatesPath = rtrim(\Craft::$app->path->getSiteTemplatesPath(), '/');
+        $templatesPath = rtrim((string) Path::siteTemplates(), '/');
         $webRoot = rtrim($_SERVER['DOCUMENT_ROOT'] ?? '', '/');
 
         foreach (array_unique($prefixes) as $prefix) {
@@ -715,28 +729,26 @@ class Freeform extends Plugin
 
     private function cleanupProjectConfig(): void
     {
-        $projectConfig = \Craft::$app->getProjectConfig();
+        ProjectConfig::remove('plugins.freeform');
 
-        $projectConfig->remove('plugins.freeform');
+        ProjectConfig::remove('elementSources.'.Submission::class);
 
-        $projectConfig->remove('elementSources.'.Submission::class);
-
-        $routes = $projectConfig->get('routes') ?? [];
+        $routes = ProjectConfig::get('routes') ?? [];
         foreach ($routes as $uid => $route) {
             $template = $route['template'] ?? '';
 
             if (str_contains($template, 'freeform')) {
-                $projectConfig->remove('routes.'.$uid);
+                ProjectConfig::remove('routes.'.$uid);
             }
         }
 
-        $this->cleanupGraphQlSchemaScopes($projectConfig);
-        $this->cleanupUserGroupPermissions($projectConfig);
+        $this->cleanupGraphQlSchemaScopes();
+        $this->cleanupUserGroupPermissions();
     }
 
-    private function cleanupGraphQlSchemaScopes(ProjectConfig $projectConfig): void
+    private function cleanupGraphQlSchemaScopes(): void
     {
-        $schemas = $projectConfig->get('graphql.schemas') ?? [];
+        $schemas = ProjectConfig::get('graphql.schemas') ?? [];
 
         foreach ($schemas as $uid => $schema) {
             $scope = $schema['scope'] ?? [];
@@ -747,14 +759,14 @@ class Freeform extends Plugin
             ));
 
             if (\count($filteredScope) !== \count($scope)) {
-                $projectConfig->set("graphql.schemas.{$uid}.scope", $filteredScope);
+                ProjectConfig::set("graphql.schemas.{$uid}.scope", $filteredScope);
             }
         }
     }
 
-    private function cleanupUserGroupPermissions(ProjectConfig $projectConfig): void
+    private function cleanupUserGroupPermissions(): void
     {
-        $groups = $projectConfig->get('users.groups') ?? [];
+        $groups = ProjectConfig::get('users.groups') ?? [];
 
         foreach ($groups as $uid => $group) {
             $permissions = $group['permissions'] ?? [];
@@ -765,65 +777,46 @@ class Freeform extends Plugin
             ));
 
             if (\count($filteredPermissions) !== \count($permissions)) {
-                $projectConfig->set("users.groups.{$uid}.permissions", $filteredPermissions);
+                ProjectConfig::set("users.groups.{$uid}.permissions", $filteredPermissions);
             }
         }
     }
 
     private function cleanupUserPermissions(): void
     {
-        $db = \Craft::$app->getDb();
-
-        $permissionIds = (new Query())
-            ->select(['id'])
-            ->from(Table::USERPERMISSIONS)
-            ->where(['like', 'name', 'freeform'])
-            ->column()
+        $permissionIds = DB::table('userpermissions')
+            ->where('name', 'like', '%freeform%')
+            ->pluck('id')
+            ->all()
         ;
 
         if (empty($permissionIds)) {
             return;
         }
 
-        $db->createCommand()
-            ->delete(Table::USERPERMISSIONS_USERGROUPS, ['permissionId' => $permissionIds])
-            ->execute()
-        ;
-
-        $db->createCommand()
-            ->delete(Table::USERPERMISSIONS_USERS, ['permissionId' => $permissionIds])
-            ->execute()
-        ;
-
-        $db->createCommand()
-            ->delete(Table::USERPERMISSIONS, ['id' => $permissionIds])
-            ->execute()
-        ;
+        DB::table('userpermissions_usergroups')->whereIn('permissionId', $permissionIds)->delete();
+        DB::table('userpermissions_users')->whereIn('permissionId', $permissionIds)->delete();
+        DB::table('userpermissions')->whereIn('id', $permissionIds)->delete();
     }
 
     private function cleanupWidgets(): void
     {
-        $widgetIds = (new Query())
-            ->select(['id'])
-            ->from(Table::WIDGETS)
-            ->where(['like', 'type', 'Solspace\Freeform\\'])
-            ->column()
+        $widgetIds = DB::table('widgets')
+            ->where('type', 'like', 'Solspace\\\Freeform\\\%')
+            ->pluck('id')
+            ->all()
         ;
 
         if (empty($widgetIds)) {
             return;
         }
 
-        \Craft::$app->getDb()
-            ->createCommand()
-            ->delete(Table::WIDGETS, ['id' => $widgetIds])
-            ->execute()
-        ;
+        DB::table('widgets')->whereIn('id', $widgetIds)->delete();
     }
 
     private function initControllerMap(): void
     {
-        if (\Craft::$app->request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             $this->controllerNamespace = 'Solspace\Freeform\Commands';
         } else {
             $this->controllerNamespace = 'Solspace\Freeform\controllers';
@@ -879,19 +872,14 @@ class Freeform extends Plugin
     // TODO: move into a feature bundle
     private function initTwigVariables(): void
     {
-        Event::on(
-            CraftVariable::class,
-            CraftVariable::EVENT_INIT,
-            static function (Event $event) {
-                $event->sender->set('freeform', FreeformVariable::class);
-                $event->sender->set('freeformServices', FreeformServicesVariable::class);
-                $event->sender->set('freeformBanners', FreeformBannersVariable::class);
-
-                if (\Craft::$app->request->isCpRequest) {
-                    $event->sender->set('freeformSubmissions', FreeformSubmissionsVariable::class);
-                }
-            }
-        );
+        // CraftVariable macros.
+        // Yii adapter CraftVariable::__get falls through to these macros.
+        SoftCraftVariable::macro('freeform', static fn () => new FreeformVariable());
+        SoftCraftVariable::macro('freeformServices', static fn () => new FreeformServicesVariable());
+        SoftCraftVariable::macro('freeformBanners', static fn () => new FreeformBannersVariable());
+        if (!app()->runningInConsole() && request()->isCpRequest()) {
+            SoftCraftVariable::macro('freeformSubmissions', static fn () => new FreeformSubmissionsVariable());
+        }
 
         $twig = app(Twig::class);
         $twig->registerExtension(new FreeformTwigFilters());
@@ -906,95 +894,74 @@ class Freeform extends Plugin
             return;
         }
 
-        Event::on(
-            Fields::class,
-            Fields::EVENT_REGISTER_FIELD_TYPES,
-            static function (RegisterComponentTypesEvent $event) {
-                $event->types[] = FormFieldType::class;
-                $event->types[] = SubmissionFieldType::class;
-            }
-        );
+        // FieldTypes registry.
+        // Yii Fields reconciles against FieldTypes via TypeRegistryCompatibility.
+        app(FieldTypes::class)->register(FormFieldType::class, SubmissionFieldType::class);
     }
 
     // TODO: move into a feature bundle
     private function initEventListeners(): void
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_AFTER_CLOSING_TAG,
-            [$this->forms, 'addFormPluginScripts']
-        );
-
-        Event::on(
-            Form::class,
-            Form::EVENT_COLLECT_SCRIPTS,
-            [$this->forms, 'collectScripts']
-        );
-
-        Event::on(
-            Sites::class,
-            Sites::EVENT_AFTER_SAVE_SITE,
-            static function (SiteEvent $event) {
-                if ($event->site->primary && (int) $event->site->id !== (int) $event->oldPrimarySiteId) {
-                    $oldId = $event->oldPrimarySiteId;
-                    $newId = $event->site->id;
-
-                    $ids = (new Query())->select('[[id]]')->from('{{%elements}}')->where(
-                        ['[[type]]' => Submission::class]
-                    )->column();
-
-                    \Craft::$app->db->createCommand()->update(
-                        '{{%elements_sites}}',
-                        ['siteId' => $newId],
-                        ['siteId' => $oldId, 'elementId' => $ids]
-                    )->execute();
-
-                    if (version_compare(\Craft::$app->version, '5.0.0', '<')) {
-                        \Craft::$app->db->createCommand()->update(
-                            '{{%content}}',
-                            ['siteId' => $newId],
-                            ['siteId' => $oldId, 'elementId' => $ids]
-                        )->execute();
-                    }
-                }
-            }
-        );
-
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_AFTER_SUBMIT,
-            [$this->relations, 'relate']
-        );
-
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_ASYNC_SPAM_VALIDATION,
-            function (FormSubmitEvent $event) {
+        $dispatcher = app(FreeformDispatcher::class);
+        $dispatcher->listen(RenderAfterClosingTagEvent::class, [$this->forms, 'addFormPluginScripts']);
+        $dispatcher->listen(CollectScriptsEvent::class, [$this->forms, 'collectScripts']);
+        $dispatcher->listen(SubmissionAfterSubmitEvent::class, [$this->relations, 'relate']);
+        $dispatcher->listen(
+            AfterAsyncSpamValidationEvent::class,
+            function (AfterAsyncSpamValidationEvent $event) {
                 $submission = $event->getSubmission();
                 if (!$submission) {
                     return;
                 }
 
                 $this->relations->relate(
-                    new SubmissionSubmitEvent($event->getForm(), $submission)
+                    new SubmitEvent($event->getForm(), $submission)
                 );
             }
         );
 
-        Event::on(
-            Search::class,
-            Search::EVENT_BEFORE_SEARCH,
-            static function (SearchEvent $event) {
+        SoftEvent::listen(
+            SiteSaved::class,
+            static function (SiteSaved $event) {
+                if ($event->site->primary && null !== $event->oldPrimarySiteId && (int) $event->site->id !== (int) $event->oldPrimarySiteId) {
+                    $oldId = $event->oldPrimarySiteId;
+                    $newId = $event->site->id;
+
+                    $ids = DB::table('elements')
+                        ->where('type', Submission::class)
+                        ->pluck('id')
+                        ->all()
+                    ;
+
+                    DB::table('elements_sites')
+                        ->where('siteId', $oldId)
+                        ->whereIn('elementId', $ids)
+                        ->update(['siteId' => $newId])
+                    ;
+
+                    if (version_compare(Cms::version(), '5.0.0', '<')) {
+                        DB::table('content')
+                            ->where('siteId', $oldId)
+                            ->whereIn('elementId', $ids)
+                            ->update(['siteId' => $newId])
+                        ;
+                    }
+                }
+            }
+        );
+
+        SoftEvent::listen(
+            SearchStarting::class,
+            static function (SearchStarting $event) {
                 if ($event->elementQuery instanceof SubmissionQuery) {
                     SearchHelper::adjustSearchQuery($event->query);
                 }
             }
         );
 
-        Event::on(
-            Search::class,
-            Search::EVENT_BEFORE_INDEX_KEYWORDS,
-            static function (IndexKeywordsEvent $event) {
+        SoftEvent::listen(
+            KeywordsIndexing::class,
+            static function (KeywordsIndexing $event) {
                 if ($event->element instanceof Submission) {
                     SearchHelper::alignSearchableAttributes($event);
                 }
@@ -1009,58 +976,52 @@ class Freeform extends Plugin
             return;
         }
 
-        Event::on(
-            SubmissionsController::class,
-            SubmissionsController::EVENT_REGISTER_INDEX_ASSETS,
-            static function (RegisterEvent $event) {
-                $event->getView()->registerAssetBundle(PaymentsBundle::class);
+        $dispatcher = app(FreeformDispatcher::class);
+        $dispatcher->listen(
+            RegisterIndexAssetsEvent::class,
+            static function () {
+                SoftAssetRegistrar::register(PaymentsLegacyAsset::class);
             }
         );
-
-        Event::on(
-            SubmissionsController::class,
-            SubmissionsController::EVENT_REGISTER_EDIT_ASSETS,
-            static function (RegisterEvent $event) {
-                $event->getView()->registerAssetBundle(PaymentsBundle::class);
+        $dispatcher->listen(
+            RegisterEditAssetsEvent::class,
+            static function () {
+                SoftAssetRegistrar::register(PaymentsLegacyAsset::class);
             }
         );
     }
 
     private function initContainerItems(): void
     {
-        \Craft::$app->setContainer([
-            'definitions' => [
-                Serializer::class => static function () {
-                    return new FreeformSerializer();
-                },
-            ],
-            'singletons' => [
-                Serializer::class => static fn () => new FreeformSerializer(),
+        // Laravel container instead of YiiApp::setContainer.
+        app()->singleton(Serializer::class, static fn () => new FreeformSerializer());
 
-                // Providers with caches
-                FieldProvider::class => FieldProvider::class,
-                FormUserProvider::class => FormUserProvider::class,
-                PropertyProvider::class => PropertyProvider::class,
-                RuleProvider::class => RuleProvider::class,
-                NotificationTemplateProvider::class => NotificationTemplateProvider::class,
-                NotificationRuleProvider::class => NotificationRuleProvider::class,
-
-                // Transformers
-                NotificationTemplateTransformer::class => NotificationTemplateTransformer::class,
-                NotificationRuleTransformer::class => NotificationRuleTransformer::class,
-
-                // Existing singleton services
-                FormsService::class => FormsService::class,
-                IntegrationsService::class => IntegrationsService::class,
-            ],
-        ]);
+        foreach ([
+            FieldProvider::class,
+            FormUserProvider::class,
+            PropertyProvider::class,
+            RuleProvider::class,
+            TranslationProvider::class,
+            NotificationTemplateProvider::class,
+            NotificationRuleProvider::class,
+            NotificationTemplateTransformer::class,
+            NotificationRuleTransformer::class,
+            FormsService::class,
+            IntegrationsService::class,
+        ] as $class) {
+            app()->singleton($class);
+        }
     }
 
     private function initBundles(): void
     {
         BundleLoader::loadBundles(__DIR__.'/Bundles');
-        \Craft::$container->setSingleton('craft\services\Sites');
-        \Craft::$container->setSingleton('Solspace\Freeform\Services\FormsService');
-        \Craft::$container->setSingleton('Solspace\Freeform\Services\Integrations\IntegrationsService');
+        // Laravel singleton (not Yii setSingleton).
+        if (!app()->bound(FormsService::class)) {
+            app()->singleton(FormsService::class);
+        }
+        if (!app()->bound(IntegrationsService::class)) {
+            app()->singleton(IntegrationsService::class);
+        }
     }
 }

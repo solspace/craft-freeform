@@ -3,6 +3,8 @@
 namespace Solspace\Freeform\Library\Integrations;
 
 use Composer\InstalledVersions;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\Plugins;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
 use Solspace\Freeform\Models\Settings;
@@ -57,10 +59,11 @@ class ExternalIntegrations
     public function canRegister(string $id): bool
     {
         $definition = self::DEFINITIONS[$id] ?? null;
-        if (!$definition || version_compare(\Craft::$app->getVersion(), '6.0.0-beta.1', '<') || version_compare(\Craft::$app->getVersion(), '7.0', '>=')) {
+        $craftVersion = $this->craftVersion();
+        if (!$definition || version_compare($craftVersion, '6.0.0-beta.1', '<') || version_compare($craftVersion, '7.0', '>=')) {
             return false;
         }
-        $version = null === $definition['package'] ? \Craft::$app->getVersion()
+        $version = null === $definition['package'] ? $craftVersion
             : (InstalledVersions::isInstalled($definition['package']) ? InstalledVersions::getVersion($definition['package']) : null);
 
         return null !== $version && version_compare($version, $definition['min'], '>=') && version_compare($version, $definition['max'], '<');
@@ -141,13 +144,17 @@ class ExternalIntegrations
         return str_replace('fill="#fff"', 'fill="currentColor"', file_get_contents(\dirname(__DIR__, 2).'/icon-mask.svg'));
     }
 
+    protected function craftVersion(): string
+    {
+        return Cms::version();
+    }
+
     protected function pluginState(string $id, array $definition): array
     {
-        $craft = \Craft::$app->getVersion();
+        $craft = Cms::version();
         $native = null === $definition['package'];
-        $plugins = \Craft::$app->getPlugins();
-        $installed = $native || $plugins->isPluginInstalled($id);
-        $enabled = $native || ($installed && $plugins->isPluginEnabled($id));
+        $installed = $native || Plugins::isPluginInstalled($id);
+        $enabled = $native || ($installed && Plugins::isPluginEnabled($id));
         $version = $native ? $craft : ($installed && InstalledVersions::isInstalled($definition['package']) ? InstalledVersions::getVersion($definition['package']) : '0');
         $capable = 'vizy' !== $id || (class_exists(Extensions::class) && method_exists(Node::class, 'renderOccurrenceHtml'));
 

@@ -2,16 +2,21 @@
 
 namespace Solspace\Freeform\Library\Diagnostics;
 
-use craft\db\Query;
-use craft\queue\Queue;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
-/** Inspects queue metadata without reserving, deserializing, or retrying jobs. */
+/**
+ * Inspects queue metadata without reserving, deserializing, or retrying jobs.
+ *
+ * Illuminate DB for queue row reads. Accepts optional Yii
+ * {@see Queue} for table/channel; otherwise defaults to the Craft `queue` table.
+ */
 class QueueHealthScan
 {
     private const BATCH_SIZE = 25;
     private const WAIT_WARNING_SECONDS = 3600;
 
-    public function __construct(private object $queue, private ?int $now = null) {}
+    public function __construct(private ?object $queue = null, private ?int $now = null) {}
 
     public function getTasks(): array
     {
@@ -21,19 +26,25 @@ class QueueHealthScan
     public function scanTask(array $task, int $cursor = 0, ?int $maxId = null, int $offset = 0): array
     {
         $result = ['cursor' => $cursor, 'maxId' => $maxId, 'offset' => 0, 'scanned' => 0, 'complete' => true, 'results' => []];
-        if (!$this->queue instanceof Queue) {
+        $meta = $this->queueMeta();
+        if (null === $meta) {
             $result['results'][] = $this->issue('This queue driver does not expose Craft queue metadata. Ask your developer to check its worker and failed jobs.', skipped: true);
 
             return $result;
         }
 
-        // Craft's getJobInfo() moves expired jobs back to waiting; do not call it.
-        $query = (new Query())->from($this->queue->tableName)->where(['channel' => $this->queue->channel ?? 'queue']);
-        $maxId ??= (int) (clone $query)->max('id', $this->queue->db);
+        [$table, $channel] = $meta;
+        $query = DB::table($table)->where('channel', $channel);
+        $maxId ??= (int) (clone $query)->max('id');
         $result['maxId'] = $maxId;
-        $rows = $query->select(['id', 'fail', 'timePushed', 'delay', 'timeUpdated', 'ttr'])
-            ->andWhere(['and', ['>', 'id', $cursor], ['<=', 'id', $maxId]])
-            ->orderBy(['id' => \SORT_ASC])->limit(self::BATCH_SIZE)->all($this->queue->db)
+        $rows = (clone $query)->select(['id', 'fail', 'timePushed', 'delay', 'timeUpdated', 'ttr'])
+            ->where('id', '>', $cursor)
+            ->where('id', '<=', $maxId)
+            ->orderBy('id')
+            ->limit(self::BATCH_SIZE)
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
         ;
         $now = $this->now ?? time();
         foreach ($rows as $row) {
@@ -56,6 +67,24 @@ class QueueHealthScan
         $result['complete'] = \count($rows) < self::BATCH_SIZE || $result['cursor'] >= $maxId;
 
         return $result;
+    }
+
+    /**
+     * @return null|array{0: string, 1: string}
+     */
+    private function queueMeta(): ?array
+    {
+        if (\is_object($this->queue) && property_exists($this->queue, 'tableName')) {
+            $table = preg_replace('/^\{\{%?(.+)\}\}$/', '$1', (string) $this->queue->tableName) ?: (string) $this->queue->tableName;
+
+            return [$table, $this->queue->channel ?? 'queue'];
+        }
+
+        if (null === $this->queue && Schema::hasTable('queue')) {
+            return ['queue', 'queue'];
+        }
+
+        return null;
     }
 
     private function issue(string $message, ?int $job = null, bool $skipped = false): array

@@ -2,7 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\Permissions;
 
-use craft\elements\User;
+use CraftCms\Cms\Edition;
+use CraftCms\Cms\Support\Facades\UserPermissions;
+use CraftCms\Cms\User\Elements\User;
+
+use function CraftCms\Cms\craftAuth;
 
 class PermissionsProvider
 {
@@ -15,7 +19,7 @@ class PermissionsProvider
 
         $name = strtolower($name);
 
-        $permissionList = \Craft::$app->userPermissions->getPermissionsByUserId($user->getId());
+        $permissionList = UserPermissions::getPermissionsByUserId($user->getId())->all();
         foreach ($permissionList as $permission) {
             if (str_starts_with($permission, $name)) {
                 if (!str_contains($permission, ':')) {
@@ -33,16 +37,17 @@ class PermissionsProvider
 
     public function isConsole(): bool
     {
-        return \Craft::$app->request->getIsConsoleRequest();
+        return app()->runningInConsole();
     }
 
     public function getCurrentUser(): ?User
     {
-        return \Craft::$app->getUser()->getIdentity();
+        // The Craft 6 guard returns the Eloquent user model; Freeform still works with the user element.
+        return craftAuth()->user()?->asElement();
     }
 
     public function permissionsEnabled(): bool
     {
-        return \Craft::Pro === \Craft::$app->getEdition();
+        return Edition::Pro === Edition::get();
     }
 }

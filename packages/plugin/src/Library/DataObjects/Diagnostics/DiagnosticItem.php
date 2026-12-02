@@ -10,6 +10,8 @@ use Solspace\Freeform\Library\DataObjects\Diagnostics\Validators\WarningNoticeVa
 use Solspace\Freeform\Library\DataObjects\Diagnostics\Validators\WarningValidator;
 use Twig\Markup;
 
+use function CraftCms\Cms\renderString;
+
 class DiagnosticItem
 {
     public const COLOR_BASE = 'base';
@@ -147,6 +149,6 @@ class DiagnosticItem
 
     private function renderMarkup(string $markup, array $values): Markup
     {
-        return new Markup(\Craft::$app->view->renderString($markup, $values), 'UTF-8');
+        return new Markup(renderString($markup, $values), 'UTF-8');
     }
 }

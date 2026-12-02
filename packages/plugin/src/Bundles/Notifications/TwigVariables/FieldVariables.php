@@ -4,18 +4,15 @@ namespace Solspace\Freeform\Bundles\Notifications\TwigVariables;
 
 use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\MailerService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FieldVariables extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            MailerService::class,
-            MailerService::EVENT_BEFORE_RENDER,
-            [$this, 'attachUids'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderEmailEvent::class, [$this, 'attachUids'])
+        ;
     }
 
     public function attachUids(RenderEmailEvent $event): void

@@ -5,7 +5,7 @@ namespace Solspace\Freeform\Tests\Widgets;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Widgets\Pro\RecentWidget;
-use yii\web\ForbiddenHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * @covers \Solspace\Freeform\Widgets\Pro\RecentWidget
@@ -55,7 +55,7 @@ class RecentWidgetSettingsTest extends TestCase
     {
         $widget = $this->scopedWidget();
         $widget->formIds = '*';
-        $this->expectException(ForbiddenHttpException::class);
+        $this->expectException(AccessDeniedHttpException::class);
         $widget->setFormFilter(300);
     }
 
@@ -63,7 +63,7 @@ class RecentWidgetSettingsTest extends TestCase
     {
         $widget = $this->scopedWidget();
         $widget->formIds = [2];
-        $this->expectException(ForbiddenHttpException::class);
+        $this->expectException(AccessDeniedHttpException::class);
         $widget->setFormFilter(200);
     }
 
@@ -72,7 +72,7 @@ class RecentWidgetSettingsTest extends TestCase
         $widget = $this->scopedWidget();
         $widget->formIds = '*';
         $widget->showFilters = false;
-        $this->expectException(ForbiddenHttpException::class);
+        $this->expectException(AccessDeniedHttpException::class);
         $widget->setFormFilter(200);
     }
 

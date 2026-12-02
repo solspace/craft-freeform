@@ -7,18 +7,15 @@ use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class PayPalErrorHandler extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            IntegrationInterface::class,
-            IntegrationInterface::EVENT_ON_FAILED_REQUEST,
-            [$this, 'handleFailedRequest']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FailedRequestEvent::class, [$this, 'handleFailedRequest'])
+        ;
     }
 
     public function handleFailedRequest(FailedRequestEvent $event): void

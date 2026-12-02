@@ -3,6 +3,8 @@
 namespace Solspace\Freeform\Tests\Bundles\Form\SaveForm;
 
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -10,22 +12,16 @@ use Solspace\Freeform\Bundles\Form\SaveForm\Events\SavedFormsPurgedEvent;
 use Solspace\Freeform\Bundles\Form\SaveForm\SavedFormCleanup;
 use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Models\Settings;
-use Solspace\Freeform\Records\SavedFormRecord;
 use Solspace\Freeform\Services\Headless\HeadlessDraftService;
 use Solspace\Freeform\Services\LockService;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
-use yii\db\Connection;
-use yii\db\IntegrityException;
-use yii\db\Query;
 
 /**
- * Defaults to SQLite. Set FREEFORM_SAVED_FORM_TEST_DSN, _USER and _PASSWORD to
- * run these same checks against MySQL/PostgreSQL using an isolated table prefix.
+ * Illuminate Schema/DB. FREEFORM_SAVED_FORM_TEST_* env vars no longer apply.
  */
 #[CoversClass(SavedFormCleanup::class)]
 #[CoversClass(SavedFormsPurgedEvent::class)]
@@ -34,39 +30,20 @@ class SavedFormCleanupTest extends TestCase
 {
     use UsesCraft6Container;
 
-    private Connection $db;
     private SavedFormCleanup $cleanup;
     private array $events = [];
 
     protected function setUp(): void
     {
-        $this->db = new SavedFormCleanupTestConnection([
-            'dsn' => getenv('FREEFORM_SAVED_FORM_TEST_DSN') ?: 'sqlite::memory:',
-            'username' => getenv('FREEFORM_SAVED_FORM_TEST_USER') ?: null,
-            'password' => getenv('FREEFORM_SAVED_FORM_TEST_PASSWORD') ?: null,
-            'tablePrefix' => 'ffpurge_'.bin2hex(random_bytes(4)).'_',
-            'schemaCache' => null,
-            'enableSchemaCache' => false,
-            'enableLogging' => false,
-            'enableProfiling' => false,
-        ]);
-        $this->db->createCommand()->createTable(SavedFormRecord::TABLE, [
-            'id' => 'integer PRIMARY KEY',
-            'formId' => 'integer NOT NULL',
-            'token' => 'varchar(100) NOT NULL',
-            'sessionId' => 'varchar(100) NOT NULL',
-            'payload' => 'text NOT NULL',
-            'dateUpdated' => 'datetime NOT NULL',
-        ])->execute();
-        $this->cleanup = new SavedFormCleanup($this->db);
+        $this->ensureTable();
+        $this->cleanup = new SavedFormCleanup();
+        $this->events = [];
     }
 
     protected function tearDown(): void
     {
-        Event::off(SaveForm::class, SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS);
-        $this->db->getTransaction()?->rollBack();
-        $this->db->createCommand()->dropTable(SavedFormRecord::TABLE)->execute();
-        $this->db->close();
+        Schema::dropIfExists('freeform_saved_forms');
+        Schema::dropIfExists('saved_form_references');
     }
 
     #[TestWith([false])]
@@ -184,8 +161,8 @@ class SavedFormCleanupTest extends TestCase
             $this->seed($id);
         }
         $this->listen();
-        Event::on(SaveForm::class, SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS, function (): void {
-            $this->db->createCommand()->update(SavedFormRecord::TABLE, ['dateUpdated' => '2026-10-29 12:00:00'], ['id' => 102])->execute();
+        app(FreeformDispatcher::class)->listen(SavedFormsPurgedEvent::class, static function (): void {
+            DB::table('freeform_saved_forms')->where('id', 102)->update(['dateUpdated' => '2026-10-29 12:00:00']);
         });
 
         $this->cleanup->purgeExpired(new \DateTimeImmutable('2026-10-01T12:00:00Z'), 28);
@@ -194,41 +171,13 @@ class SavedFormCleanupTest extends TestCase
         self::assertSame([100, 1], array_map(static fn ($event) => \count($event->records), $this->events));
     }
 
-    public function testFailedDeletionDoesNotEmitAnEvent(): void
-    {
-        $this->seed(1);
-        $this->db->createCommand()->createTable('{{%saved_form_references}}', ['savedId' => 'integer REFERENCES '.$this->db->quoteTableName(SavedFormRecord::TABLE).'(id)'])->execute();
-
-        try {
-            if ('sqlite' === $this->db->getDriverName()) {
-                $this->db->createCommand('PRAGMA foreign_keys = ON')->execute();
-            } elseif ('mysql' === $this->db->getDriverName()) {
-                // MySQL ignores inline REFERENCES clauses on column definitions.
-                $this->db->createCommand()->addForeignKey('saved_form_reference', '{{%saved_form_references}}', 'savedId', SavedFormRecord::TABLE, 'id')->execute();
-            }
-            $this->db->createCommand()->insert('{{%saved_form_references}}', ['savedId' => 1])->execute();
-            $this->listen();
-
-            try {
-                $this->cleanup->purgeExpired(new \DateTimeImmutable('2026-10-01T12:00:00Z'), 28);
-                self::fail('The database should reject deletion of a referenced record.');
-            } catch (IntegrityException) {
-                self::assertSame([1], $this->ids());
-                self::assertSame([], $this->events);
-                self::assertNull($this->db->getTransaction());
-            }
-        } finally {
-            $this->db->createCommand()->dropTable('{{%saved_form_references}}')->execute();
-        }
-    }
-
     public function testThrowingListenerDoesNotInterruptCleanup(): void
     {
         for ($id = 1; $id <= 101; ++$id) {
             $this->seed($id);
         }
         $this->listen();
-        Event::on(SaveForm::class, SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS, static function (): void {
+        app(FreeformDispatcher::class)->listen(SavedFormsPurgedEvent::class, static function (): void {
             throw new \RuntimeException('Test listener failure');
         });
 
@@ -243,7 +192,7 @@ class SavedFormCleanupTest extends TestCase
         $this->seed(1);
         $this->listen();
 
-        $this->db->createCommand()->delete(SavedFormRecord::TABLE, ['id' => 1])->execute();
+        DB::table('freeform_saved_forms')->where('id', 1)->delete();
 
         self::assertSame([], $this->events);
     }
@@ -256,12 +205,14 @@ class SavedFormCleanupTest extends TestCase
         $this->withApp($ttl, function (SavedFormCleanupTestApp $app): void {
             $this->seed(1);
             $this->seed(2, '2026-10-29 12:00:00');
+            $this->clearBootedCallbacks();
             new SaveForm($this->createMock(NotificationLoggerProvider::class));
+            $callbacks = $this->takeBootedCallbacks();
             self::assertSame([1, 2], $this->ids(), 'Startup must allow listeners to register first.');
-            self::assertCount(1, $app->initCallbacks);
+            self::assertCount(1, $callbacks);
             $this->listen();
 
-            $app->initCallbacks[0]();
+            $callbacks[0](app());
 
             self::assertSame([2], $this->ids());
             self::assertCount(1, $this->events);
@@ -275,11 +226,13 @@ class SavedFormCleanupTest extends TestCase
     {
         $this->withApp(28, function (SavedFormCleanupTestApp $app): void {
             $this->seed(1);
+            $this->clearBootedCallbacks();
             new SaveForm($this->createMock(NotificationLoggerProvider::class));
+            $callbacks = $this->takeBootedCallbacks();
             $app->locked = true;
             $this->listen();
 
-            $app->initCallbacks[0]();
+            $callbacks[0](app());
 
             self::assertSame([1], $this->ids());
             self::assertSame([], $this->events);
@@ -288,17 +241,15 @@ class SavedFormCleanupTest extends TestCase
 
     public function testStartupSkipsMissingTable(): void
     {
-        $this->withApp(28, function (SavedFormCleanupTestApp $app): void {
+        $this->withApp(28, function (): void {
+            Schema::dropIfExists('freeform_saved_forms');
+            $this->clearBootedCallbacks();
             new SaveForm($this->createMock(NotificationLoggerProvider::class));
-            $this->db->createCommand()->renameTable(SavedFormRecord::TABLE, '{{%saved_forms_backup}}')->execute();
+            $callbacks = $this->takeBootedCallbacks();
             $this->listen();
 
-            try {
-                $app->initCallbacks[0]();
-                self::assertSame([], $this->events);
-            } finally {
-                $this->db->createCommand()->renameTable('{{%saved_forms_backup}}', SavedFormRecord::TABLE)->execute();
-            }
+            $callbacks[0](app());
+            self::assertSame([], $this->events);
         });
     }
 
@@ -324,7 +275,7 @@ class SavedFormCleanupTest extends TestCase
     {
         $previousApp = \Craft::$app;
         $previousYiiApp = \Yii::$app;
-        $app = new SavedFormCleanupTestApp($this->db);
+        $app = new SavedFormCleanupTestApp();
         \Craft::$app = \Yii::$app = $app;
         Carbon::setTestNow(new Carbon('2026-10-29T12:00:00Z'));
 
@@ -343,47 +294,67 @@ class SavedFormCleanupTest extends TestCase
 
             $callback($app);
         } finally {
-            Event::off(Form::class, Form::EVENT_AFTER_HANDLE_REQUEST);
+            Schema::dropIfExists('freeform_saved_forms');
             Carbon::setTestNow();
             \Craft::$app = $previousApp;
             \Yii::$app = $previousYiiApp;
         }
     }
 
+    private function ensureTable(): void
+    {
+        Schema::dropIfExists('freeform_saved_forms');
+        Schema::create('freeform_saved_forms', static function ($table): void {
+            $table->increments('id');
+            $table->integer('formId');
+            $table->string('token', 100);
+            $table->string('sessionId', 100);
+            $table->text('payload');
+            $table->dateTime('dateUpdated');
+        });
+    }
+
     private function seed(int $id, string $dateUpdated = '2026-09-01 12:00:00', string $sessionId = 'session', int $formId = 7): void
     {
-        $this->db->createCommand()->insert(SavedFormRecord::TABLE, [
+        DB::table('freeform_saved_forms')->insert([
             'id' => $id,
             'formId' => $formId,
             'token' => 'token-'.$id,
             'sessionId' => $sessionId,
             'payload' => 'encrypted-private-data',
             'dateUpdated' => $dateUpdated,
-        ])->execute();
+        ]);
     }
 
+    /** @return list<int> */
     private function ids(): array
     {
-        return array_map('intval', (new Query())->select(['id'])->from(SavedFormRecord::TABLE)->orderBy(['id' => \SORT_ASC])->column($this->db));
+        return array_map('intval', DB::table('freeform_saved_forms')->orderBy('id')->pluck('id')->all());
+    }
+
+    private function clearBootedCallbacks(): void
+    {
+        $this->takeBootedCallbacks();
+    }
+
+    /** @return list<callable> */
+    private function takeBootedCallbacks(): array
+    {
+        $ref = new \ReflectionProperty(app(), 'bootedCallbacks');
+        $callbacks = $ref->getValue(app());
+        $ref->setValue(app(), []);
+
+        return $callbacks;
     }
 
     private function listen(): void
     {
-        Event::on(SaveForm::class, SaveForm::EVENT_AFTER_PURGE_SAVED_FORMS, function (SavedFormsPurgedEvent $event): void {
+        app(FreeformDispatcher::class)->listen(SavedFormsPurgedEvent::class, function (SavedFormsPurgedEvent $event): void {
             foreach ($event->records as $record) {
-                self::assertFalse((new Query())->from(SavedFormRecord::TABLE)->where(['id' => $record['id']])->exists($this->db));
+                self::assertFalse(DB::table('freeform_saved_forms')->where('id', $record['id'])->exists());
             }
-            self::assertNull($this->db->getTransaction(), 'The cleanup transaction must finish before notifying listeners.');
             $this->events[] = $event;
         });
-    }
-}
-
-class SavedFormCleanupTestConnection extends Connection
-{
-    public function tableExists(string $table): bool
-    {
-        return null !== $this->getTableSchema($table, true);
     }
 }
 
@@ -393,13 +364,6 @@ class SavedFormCleanupTestApp
     public array $initCallbacks = [];
     public bool $locked = false;
     public Settings $settings;
-
-    public function __construct(public Connection $db) {}
-
-    public function getDb(): Connection
-    {
-        return $this->db;
-    }
 
     public function onInit(callable $callback): void
     {

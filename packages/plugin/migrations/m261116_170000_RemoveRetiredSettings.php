@@ -2,7 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\helpers\FileHelper;
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use CraftCms\Cms\Support\Facades\Path;
+use Illuminate\Support\Facades\File;
 use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Models\Settings;
 
@@ -10,7 +12,7 @@ class m261116_170000_RemoveRetiredSettings extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $projectConfig = \Craft::$app->projectConfig;
+        $projectConfig = app(ProjectConfig::class);
         // Deployed YAML is applied after migrations. Runtime normalization also
         // handles incoming YAML and PHP overrides without modifying read-only config.
         $incomingSchema = $projectConfig->get('plugins.freeform.schemaVersion', true);
@@ -26,11 +28,11 @@ class m261116_170000_RemoveRetiredSettings extends Craft6SchemaMigration
         }
 
         // Only Freeform's retired diagnostic files; leave Craft and other logs alone.
-        $logPath = \Craft::$app->path->getLogPath();
+        $logPath = Path::logs();
         foreach (['freeform.log', 'freeform-email.log', 'freeform-integrations.log'] as $file) {
             $path = $logPath.'/'.$file;
             if (is_file($path) || is_link($path)) {
-                FileHelper::unlink($path);
+                File::delete($path);
             }
         }
 

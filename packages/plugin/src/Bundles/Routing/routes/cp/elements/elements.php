@@ -1,5 +1,15 @@
 <?php
 
+use Solspace\Freeform\Http\Controllers\Api\NativeApiRoutes;
+
+/*
+ * Element option JSON APIs. Native twins under `freeform/api/native/elements/…`.
+ * `elements/entries/statuses` has no Yii action implementation — skip (generic `elements/statuses` covers it).
+ */
+if (NativeApiRoutes::isEnabled()) {
+    return [];
+}
+
 return [
     // Generic
     'freeform/api/elements/statuses' => 'freeform/api/elements/generic-element/statuses',

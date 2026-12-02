@@ -2,11 +2,13 @@
 
 namespace Solspace\Freeform\Library\Integrations\Links;
 
-use craft\base\ElementInterface;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
 use presseddigital\linkit\base\Link;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Twig\Markup;
+
+use function CraftCms\Cms\template;
 
 class LinkitFormLink extends Link implements FormLinkInterface
 {
@@ -21,7 +23,7 @@ class LinkitFormLink extends Link implements FormLinkInterface
 
     public function getSettingsHtml(): ?string
     {
-        return \Craft::$app->getView()->renderTemplate('linkit/types/settings/_default', ['type' => $this])
+        return template('linkit/types/settings/_default', ['type' => $this])
             .$this->provider()->settingsHtml($this->forms);
     }
 
@@ -76,6 +78,6 @@ class LinkitFormLink extends Link implements FormLinkInterface
 
     protected function provider(): FormLinkProvider
     {
-        return \Craft::$container->get(FormLinkProvider::class);
+        return app(FormLinkProvider::class);
     }
 }

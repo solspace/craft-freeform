@@ -3,16 +3,19 @@
 namespace Solspace\Freeform\Events\Export\Profiles;
 
 use Solspace\Freeform\Bundles\Export\SubmissionExportInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
-use yii\base\Event;
 
-class RegisterExporterEvent extends Event
+/**
+ * Freeform-owned registration event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class RegisterExporterEvent
 {
-    /** @var SubmissionExportInterface[] */
-    private $exporters = [];
+    /** @var array<string, class-string<SubmissionExportInterface>> */
+    private array $exporters = [];
 
     /**
-     * @return SubmissionExportInterface[]
+     * @return array<string, class-string<SubmissionExportInterface>>
      */
     public function getExporters(): array
     {

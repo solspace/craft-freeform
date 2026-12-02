@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class FormOrderHelper
 {

@@ -45,7 +45,7 @@ class HtmlTemplateParser
             return $parsedTemplate;
         }
 
-        // Replace Field tokens: {{ fieldUids['...'] }}
+        // Replace Field tokens: {{ fieldUids['..'] }}
         return preg_replace_callback(
             '/{{\s*fieldUids\[\'([^]\']+)\'\]\s*}}/',
             static function ($matches) use ($form) {
@@ -64,7 +64,7 @@ class HtmlTemplateParser
 
     public function toTwig(string $template): string
     {
-        // Convert any <span ... data-freeform-token="...">...</span> back into {{ token }}
+        // Convert any <span.. data-freeform-token="..">..</span> back into {{ token }}
         // - contenteditable="false" may or may not be present
         // - attribute order may vary
         // - inner HTML may include newlines

@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Bundles\GraphQL;
 
-use craft\gql\GqlEntityRegistry;
 use craft\models\GqlSchema;
 use craft\services\Gql;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\CoversClass;

@@ -13,17 +13,20 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\base\Event;
-use craft\db\Query;
-use craft\db\Table;
-use craft\helpers\App;
-use craft\helpers\Template;
-use craft\web\View;
+use CraftCms\Cms\Edition;
+use CraftCms\Cms\Support\Facades\UserPermissions;
+use CraftCms\Cms\Support\Template;
+use CraftCms\Cms\View\TemplateMode;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Forms\AfterDeleteEvent;
+use Solspace\Freeform\Events\Forms\BeforeDeleteEvent;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
-use Solspace\Freeform\Events\Forms\DeleteEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Forms\ReturnUrlEvent;
 use Solspace\Freeform\Form\Form;
@@ -31,20 +34,25 @@ use Solspace\Freeform\Form\Settings\Settings as FormSettings;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Cache\Memo;
 use Solspace\Freeform\Library\Database\FormHandlerInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FormExceptions\InvalidFormTypeException;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\PreviewState;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Models\Eloquent\FormRepository;
 use Solspace\Freeform\Records\Form\FormSiteRecord;
 use Solspace\Freeform\Records\FormRecord;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Twig\Error\LoaderError;
 use Twig\Error\SyntaxError;
 use Twig\Markup;
-use yii\base\Exception;
-use yii\base\InvalidConfigException;
+
+use function CraftCms\Cms\craftAuth;
+use function CraftCms\Cms\maxPowerCaptain;
+use function CraftCms\Cms\renderString;
 
 class FormsService extends BaseService implements FormHandlerInterface
 {
@@ -79,10 +87,14 @@ class FormsService extends BaseService implements FormHandlerInterface
 
     private Memo $cache;
 
+    /** Craft 6 Eloquent read path. Lazily resolved; null until first use. */
+    private ?FormRepository $eloquentForms = null;
+    private bool $eloquentFormsFailed = false;
+
     public function __construct(
-        ?array $config,
         private PropertyProvider $propertyProvider,
         private TranslationProvider $translationProvider,
+        ?array $config = [],
     ) {
         parent::__construct($config);
 
@@ -107,7 +119,8 @@ class FormsService extends BaseService implements FormHandlerInterface
             self::CACHE_PREFIX_ALL_NON_ARCHIVED,
             $orderByName,
             $sites,
-            static fn (Query $query) => $query->where(['forms.dateArchived' => null]),
+            static fn (Builder $query) => $query->whereNull('forms.dateArchived'),
+            true,
         );
     }
 
@@ -115,8 +128,7 @@ class FormsService extends BaseService implements FormHandlerInterface
     {
         $limit = $arguments['limit'] ?? null;
 
-        $sort = strtolower($arguments['sort'] ?? 'asc');
-        $sort = 'desc' === $sort ? \SORT_DESC : \SORT_ASC;
+        $sort = 'desc' === strtolower($arguments['sort'] ?? 'asc') ? 'desc' : 'asc';
 
         $orderBy = $arguments['orderBy'] ?? 'order';
         if (\is_string($orderBy) && !str_contains($orderBy, '.')) {
@@ -135,7 +147,7 @@ class FormsService extends BaseService implements FormHandlerInterface
 
         unset($arguments['limit'], $arguments['orderBy'], $arguments['sort'], $arguments['offset'], $arguments['siteIds'], $arguments['siteHandles']);
 
-        $query = (new Query())
+        $query = DB::table(FormRecord::TABLE_STD.' as forms')
             ->select([
                 'forms.uid',
                 'forms.id',
@@ -154,30 +166,33 @@ class FormsService extends BaseService implements FormHandlerInterface
                 'sites.handle AS siteHandle',
                 'sites.name AS siteName',
             ])
-            ->from(FormRecord::TABLE.' forms')
-            ->innerJoin(FormSiteRecord::TABLE.' forms_sites', 'forms_sites.[[formId]] = forms.[[id]]')
-            ->innerJoin(Table::SITES.' sites', 'sites.[[id]] = forms_sites.[[siteId]]')
+            ->join(FormSiteRecord::TABLE.' as forms_sites', 'forms_sites.formId', '=', 'forms.id')
+            ->join('sites as sites', 'sites.id', '=', 'forms_sites.siteId')
         ;
 
         if ($siteIds) {
-            $query->andWhere(['sites.id' => $siteIds]);
+            $query->whereIn('sites.id', $siteIds);
         }
 
         if ($siteHandles) {
-            $query->andWhere(['sites.handle' => $siteHandles]);
+            $query->whereIn('sites.handle', $siteHandles);
         }
 
         foreach ($arguments as $key => $value) {
             if (!str_contains($key, '.')) {
                 $key = "forms.{$key}";
             }
-            $query->andWhere([$key => $value]);
+            if (\is_array($value)) {
+                $query->whereIn($key, $value);
+            } else {
+                $query->where($key, $value);
+            }
         }
 
-        $query->orderBy([
-            $orderBy => $sort,
-            'forms.name' => \SORT_ASC,
-        ]);
+        $query
+            ->orderBy($orderBy, $sort)
+            ->orderBy('forms.name', 'asc')
+        ;
 
         if (null !== $limit) {
             $query->limit($limit);
@@ -187,12 +202,10 @@ class FormsService extends BaseService implements FormHandlerInterface
             $query->offset($offset);
         }
 
-        $results = $query->all();
-
         $forms = [];
-        foreach ($results as $result) {
+        foreach ($query->get() as $result) {
             try {
-                $forms[] = $this->createForm($result);
+                $forms[] = $this->createForm((array) $result);
             } catch (InvalidFormTypeException) {
             }
         }
@@ -202,19 +215,25 @@ class FormsService extends BaseService implements FormHandlerInterface
 
     public function getAllFormIds(?string $type = null): array
     {
-        $query = $this->getFormQuery()->select('id');
+        $query = DB::table(FormRecord::TABLE_STD.' as forms')
+            ->orderBy('forms.order', 'asc')
+            ->orderBy('forms.name', 'asc')
+        ;
         if (null !== $type) {
-            $query->where(['type' => $type]);
+            $query->where('forms.type', $type);
         }
 
-        return $query->column();
+        return array_map('intval', $query->pluck('forms.id')->all());
     }
 
     public function getAllFormNames(bool $indexById = true, bool $orderByName = false): array
     {
-        $query = $this->getFormQuery();
-        $query->select(['forms.id', 'forms.name']);
-        $forms = $query->pairs();
+        $forms = DB::table(FormRecord::TABLE_STD.' as forms')
+            ->orderBy('forms.order', 'asc')
+            ->orderBy('forms.name', 'asc')
+            ->pluck('forms.name', 'forms.id')
+            ->all()
+        ;
 
         if ($orderByName) {
             natcasesort($forms);
@@ -268,9 +287,10 @@ class FormsService extends BaseService implements FormHandlerInterface
             $idKey,
             function () use ($id, $site, $uniqueId): ?Form {
                 $form = $this->loadForm(
-                    static fn (Query $query) => $query->where(['forms.id' => $id]),
+                    static fn (Builder $query) => $query->where('forms.id', $id),
                     $site,
                     $uniqueId,
+                    static fn (FormRepository $repository) => $repository->findRowById($id),
                 );
 
                 if ($form) {
@@ -293,9 +313,10 @@ class FormsService extends BaseService implements FormHandlerInterface
             $handleKey,
             function () use ($handle, $site, $uniqueId): ?Form {
                 $form = $this->loadForm(
-                    static fn (Query $query) => $query->andWhere(['forms.handle' => $handle]),
+                    static fn (Builder $query) => $query->where('forms.handle', $handle),
                     $site,
                     $uniqueId,
+                    static fn (FormRepository $repository) => $repository->findRowByHandle($handle),
                 );
 
                 if ($form) {
@@ -331,22 +352,14 @@ class FormsService extends BaseService implements FormHandlerInterface
         return $this->cache->getOrSet(
             $handle,
             static function () use ($form): int {
-                $spamBlockCount = (int) (new Query())
-                    ->select(['spamBlockCount'])
-                    ->from(FormRecord::TABLE)
-                    ->where(['id' => $form->getId()])
-                    ->scalar()
+                $spamBlockCount = (int) DB::table(FormRecord::TABLE_STD)
+                    ->where('id', $form->getId())
+                    ->value('spamBlockCount')
                 ;
 
-                \Craft::$app
-                    ->getDb()
-                    ->createCommand()
-                    ->update(
-                        FormRecord::TABLE,
-                        ['spamBlockCount' => ++$spamBlockCount],
-                        ['id' => $form->getId()]
-                    )
-                    ->execute()
+                DB::table(FormRecord::TABLE_STD)
+                    ->where('id', $form->getId())
+                    ->update(['spamBlockCount' => ++$spamBlockCount])
                 ;
 
                 return $spamBlockCount;
@@ -357,64 +370,49 @@ class FormsService extends BaseService implements FormHandlerInterface
 
     public function deleteById(int $formId): bool
     {
-        App::maxPowerCaptain();
+        maxPowerCaptain();
         $record = $this->getFormById($formId);
         if (!$record) {
             return false;
         }
 
-        $beforeDeleteEvent = new DeleteEvent($record);
-        $this->trigger(self::EVENT_BEFORE_DELETE, $beforeDeleteEvent);
+        $beforeDeleteEvent = new BeforeDeleteEvent($record);
+        app(FreeformDispatcher::class)->dispatch($beforeDeleteEvent);
         if (!$beforeDeleteEvent->isValid) {
             return false;
         }
 
-        $transaction = \Craft::$app->getDb()->getTransaction() ?? \Craft::$app->getDb()->beginTransaction();
-
         try {
-            $submissionQuery = Submission::find()
-                ->formId($formId)
-                ->skipContent(true)
-            ;
-
-            foreach ($submissionQuery->batch() as $submissions) {
-                $ids = array_map(
-                    static fn (Submission $submission) => $submission->getId(),
-                    $submissions
-                );
-
-                \Craft::$app
-                    ->db
-                    ->createCommand()
-                    ->delete(Table::ELEMENTS, ['id' => $ids])
-                    ->execute()
+            $affectedRows = DB::transaction(static function () use ($formId): int {
+                $submissionQuery = Submission::find()
+                    ->formId($formId)
+                    ->skipContent(true)
                 ;
+
+                foreach ($submissionQuery->batch() as $submissions) {
+                    $ids = array_map(
+                        static fn (Submission $submission) => $submission->getId(),
+                        $submissions
+                    );
+
+                    if ($ids) {
+                        DB::table('elements')->whereIn('id', $ids)->delete();
+                    }
+                }
+
+                return DB::table(FormRecord::TABLE_STD)->where('id', $formId)->delete();
+            });
+
+            $contentTable = Submission::generateContentTableName($formId, $record->getHandle());
+            if (\is_string($contentTable) && str_starts_with($contentTable, '{{%') && str_ends_with($contentTable, '}}')) {
+                $contentTable = substr($contentTable, 3, -2);
             }
+            Schema::dropIfExists($contentTable);
 
-            $affectedRows = \Craft::$app
-                ->getDb()
-                ->createCommand()
-                ->delete(FormRecord::TABLE, ['id' => $formId])
-                ->execute()
-            ;
-
-            $transaction?->commit();
-
-            \Craft::$app
-                ->getDb()
-                ->createCommand()
-                ->dropTableIfExists(Submission::generateContentTableName($formId, $record->getHandle()))
-                ->execute()
-            ;
-
-            $this->trigger(self::EVENT_AFTER_DELETE, new DeleteEvent($record));
+            app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($record));
 
             return (bool) $affectedRows;
         } catch (\Exception $exception) {
-            if (null !== $transaction) {
-                $transaction->rollBack();
-            }
-
             throw $exception;
         }
     }
@@ -430,7 +428,7 @@ class FormsService extends BaseService implements FormHandlerInterface
         $solspaceTemplates = $settings->getSolspaceFormTemplates();
 
         $fallback = null;
-        $templateMode = View::TEMPLATE_MODE_SITE;
+        $templateMode = TemplateMode::Site;
         $templatePath = null;
         $sampleTemplateName = null;
         foreach ($customTemplates as $template) {
@@ -449,7 +447,7 @@ class FormsService extends BaseService implements FormHandlerInterface
 
                 if (str_ends_with($template->getFilePath(), $templateName)) {
                     $templatePath = $template->getFilePath();
-                    $templateMode = View::TEMPLATE_MODE_CP;
+                    $templateMode = TemplateMode::Cp;
                     $sampleTemplateName = $template->getFileName();
 
                     break;
@@ -459,7 +457,7 @@ class FormsService extends BaseService implements FormHandlerInterface
 
         if (null === $templatePath || !file_exists($templatePath)) {
             $templatePath = $fallback?->getFilePath();
-            $templateMode = View::TEMPLATE_MODE_CP;
+            $templateMode = TemplateMode::Cp;
             $sampleTemplateName = $fallback?->getFileName();
 
             Freeform::getInstance()
@@ -481,10 +479,10 @@ class FormsService extends BaseService implements FormHandlerInterface
         // templates with sample filenames, before choosing the banner treatment.
         $form->getAttributes()->getForm()->replace(
             'data-freeform-sample-dark',
-            PreviewState::isDark($sampleTemplateName, View::TEMPLATE_MODE_CP !== $templateMode),
+            PreviewState::isDark($sampleTemplateName, TemplateMode::Cp !== $templateMode),
         );
 
-        $output = \Craft::$app->view->renderString(
+        $output = renderString(
             file_get_contents($templatePath),
             ['form' => $form],
             $templateMode,
@@ -507,7 +505,7 @@ class FormsService extends BaseService implements FormHandlerInterface
         foreach ($templates as $template) {
             if ($template->getFileName() === $templateName) {
                 $templatePath = $template->getFilePath();
-                //  $templatePath = str_replace(\Craft::getAlias('@templates'), '', $templatePath);
+                //  $templatePath = str_replace(\Solspace\Freeform\Library\Helpers\ResourceUrlHelper::alias('@templates'), '', $templatePath);
 
                 break;
             }
@@ -523,12 +521,7 @@ class FormsService extends BaseService implements FormHandlerInterface
             );
         }
 
-        //  $output = \Craft::$app->view->renderTemplate(
-        //      $templatePath,
-        $output = \Craft::$app->view->renderString(
-            file_get_contents($templatePath),
-            ['form' => $form]
-        );
+        $output = renderString(file_get_contents($templatePath), ['form' => $form]);
 
         return Template::raw($output);
     }
@@ -615,11 +608,9 @@ class FormsService extends BaseService implements FormHandlerInterface
         $submission = $form->getSubmission();
 
         try {
-            $request = \Craft::$app->getRequest();
-
-            $postedReturnUrl = $request->post(Form::RETURN_URI_KEY);
+            $postedReturnUrl = request()->post(Form::RETURN_URI_KEY);
             if ($postedReturnUrl) {
-                $returnUrl = \Craft::$app->security->validateData($postedReturnUrl);
+                $returnUrl = SecurityHelper::validateData($postedReturnUrl);
                 if (false === $returnUrl) {
                     $returnUrl = $form->getReturnUrl();
                 }
@@ -627,16 +618,14 @@ class FormsService extends BaseService implements FormHandlerInterface
                 $returnUrl = $form->getReturnUrl();
             }
 
-            $returnUrl = \Craft::$app->view->renderString(
-                $returnUrl,
-                [
-                    'form' => $form,
-                    'submission' => $submission,
-                ]
-            );
+            $returnUrl = renderString($returnUrl, [
+                'form' => $form,
+                'submission' => $submission,
+            ]);
 
-            $event = new ReturnUrlEvent($form, $submission, $returnUrl);
-            Event::trigger(Form::class, Form::EVENT_GENERATE_RETURN_URL, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new ReturnUrlEvent($form, $submission, $returnUrl)
+            );
             $returnUrl = $event->getReturnUrl();
 
             if (!$returnUrl) {
@@ -644,58 +633,38 @@ class FormsService extends BaseService implements FormHandlerInterface
             }
 
             return $returnUrl;
-        } catch (Exception|InvalidConfigException|LoaderError|SyntaxError) {
+        } catch (LoaderError|SyntaxError|\Throwable) {
         }
 
         return null;
     }
 
-    public function getFormsFromQuery(Query $query): array
+    /**
+     * Illuminate form row query for site-scoped lookups
+     * ({@see attachSitesToQuery}) — was craft\db\Query.
+     *
+     * @deprecated external callers should use {@see getAllForms()} / {@see getAllFormIds()} /
+     *             {@see getAllFormNames()} or Illuminate `DB::table(FormRecord::TABLE_STD)`
+     */
+    public function getFormQuery(): Builder
     {
-        $baseQuery = $this->getFormQuery();
-        $query
-            ->select($baseQuery->select)
-            ->from($baseQuery->from)
-        ;
-
-        $results = $query->all();
-
-        $forms = [];
-        foreach ($results as $result) {
-            try {
-                $form = $this->reuseOrCreateForm($result);
-
-                $forms[] = $form;
-                $this->cache->set((string) $form->getId(), $form, self::CACHE_PREFIX_BY_ID);
-                $this->cache->set($form->getHandle(), $form, self::CACHE_PREFIX_BY_HANDLE);
-            } catch (InvalidFormTypeException) {
-            }
-        }
-
-        return $forms;
-    }
-
-    public function getFormQuery(): Query
-    {
-        return (new Query())
-            ->select(
-                [
-                    'forms.uid',
-                    'forms.id',
-                    'forms.type',
-                    'forms.name',
-                    'forms.handle',
-                    'forms.metadata',
-                    'forms.spamBlockCount',
-                    'forms.createdByUserId',
-                    'forms.dateCreated',
-                    'forms.updatedByUserId',
-                    'forms.dateUpdated',
-                    'forms.dateArchived',
-                ]
-            )
-            ->from(FormRecord::TABLE.' forms')
-            ->orderBy(['forms.order' => \SORT_ASC, 'forms.name' => \SORT_ASC])
+        return DB::table(FormRecord::TABLE_STD.' as forms')
+            ->select([
+                'forms.uid',
+                'forms.id',
+                'forms.type',
+                'forms.name',
+                'forms.handle',
+                'forms.metadata',
+                'forms.spamBlockCount',
+                'forms.createdByUserId',
+                'forms.dateCreated',
+                'forms.updatedByUserId',
+                'forms.dateUpdated',
+                'forms.dateArchived',
+            ])
+            ->orderBy('forms.order', 'asc')
+            ->orderBy('forms.name', 'asc')
         ;
     }
 
@@ -744,7 +713,16 @@ class FormsService extends BaseService implements FormHandlerInterface
         return [$name, $uniqueHandle];
     }
 
-    private function attachSitesToQuery(Query $query, array|string|null $sites = null): void
+    /**
+     * Test seam / manual override for the Eloquent form reader. Pass null to re-evaluate availability.
+     */
+    public function setEloquentFormRepository(?FormRepository $repository): void
+    {
+        $this->eloquentForms = $repository;
+        $this->eloquentFormsFailed = false;
+    }
+
+    private function attachSitesToQuery(Builder $query, array|string|null $sites = null): void
     {
         if (null === $sites) {
             return;
@@ -756,6 +734,7 @@ class FormsService extends BaseService implements FormHandlerInterface
 
         $sites = array_filter($sites);
 
+        // Illuminate joins/where.
         $query
             // We need these values so translation lookups can resolve labels for the selected site.
             ->addSelect([
@@ -764,13 +743,18 @@ class FormsService extends BaseService implements FormHandlerInterface
                 'sites.handle AS siteHandle',
                 'sites.name AS siteName',
             ])
-            ->leftJoin(FormSiteRecord::TABLE.' fs', 'fs.[[formId]] = forms.[[id]]')
-            ->leftJoin(Table::SITES.' sites', 'sites.[[id]] = fs.[[siteId]]')
-            ->andWhere([
-                'or',
-                ['in', 'sites.[[handle]]', $sites],
-                ['not', ['exists', (new Query())->from(FormSiteRecord::TABLE.' fs_check')->where('[[fs_check.formId]] = [[forms.id]]')]],
-            ])
+            ->leftJoin(FormSiteRecord::TABLE.' as fs', 'fs.formId', '=', 'forms.id')
+            ->leftJoin('sites as sites', 'sites.id', '=', 'fs.siteId')
+            ->where(static function (Builder $outer) use ($sites): void {
+                $outer->whereIn('sites.handle', $sites)
+                    ->orWhereNotExists(static function (Builder $sub): void {
+                        $sub->selectRaw('1')
+                            ->from(FormSiteRecord::TABLE.' as fs_check')
+                            ->whereColumn('fs_check.formId', 'forms.id')
+                        ;
+                    })
+                ;
+            })
         ;
     }
 
@@ -789,6 +773,7 @@ class FormsService extends BaseService implements FormHandlerInterface
         bool $orderByName,
         array|string|null $sites,
         ?callable $queryModifier = null,
+        bool $excludeArchived = false,
     ): array {
         if ($sites && \is_array($sites)) {
             sort($sites);
@@ -798,19 +783,11 @@ class FormsService extends BaseService implements FormHandlerInterface
 
         $forms = $this->cache->getOrSet(
             $key,
-            function () use ($sites, $queryModifier): array {
-                $query = $this->getFormQuery();
-
-                if ($queryModifier) {
-                    $queryModifier($query);
-                }
-
-                $this->attachSitesToQuery($query, $sites);
-
-                $query->orderBy(['forms.order' => \SORT_ASC]);
+            function () use ($sites, $queryModifier, $excludeArchived): array {
+                $rows = $this->fetchAllFormRows($sites, $queryModifier, $excludeArchived);
 
                 $forms = [];
-                foreach ($query->all() as $result) {
+                foreach ($rows as $result) {
                     try {
                         // Site specific query contains the translation context, so we cannot reuse the generic cached Form instance.
                         if (null !== $sites) {
@@ -861,13 +838,37 @@ class FormsService extends BaseService implements FormHandlerInterface
      * `$uniqueId`-tagged variants (AB tests, multi-instance rendering) must
      * always be standalone instances and bypass the reuse step.
      */
-    private function loadForm(callable $whereModifier, ?string $site, ?string $uniqueId): ?Form
-    {
-        $query = $this->getFormQuery();
-        $whereModifier($query);
-        $this->attachSitesToQuery($query, $site);
+    private function loadForm(
+        callable $whereModifier,
+        ?string $site,
+        ?string $uniqueId,
+        ?callable $eloquentLookup = null,
+    ): ?Form {
+        $result = null;
+        $resolved = false;
 
-        $result = $query->one();
+        // Site-scoped lookups need the freeform_forms_sites/sites joins.
+        if (null === $site && $eloquentLookup) {
+            $repository = $this->getEloquentForms();
+            if ($repository) {
+                try {
+                    $result = $eloquentLookup($repository);
+                    $resolved = true;
+                } catch (\Throwable $exception) {
+                    $this->disableEloquentForms($exception);
+                }
+            }
+        }
+
+        if (!$resolved) {
+            $query = $this->getFormQuery();
+            $whereModifier($query);
+            $this->attachSitesToQuery($query, $site);
+
+            $row = $query->first();
+            $result = $row ? (array) $row : null;
+        }
+
         if (!$result) {
             return null;
         }
@@ -885,6 +886,63 @@ class FormsService extends BaseService implements FormHandlerInterface
         } catch (InvalidFormTypeException) {
             return null;
         }
+    }
+
+    /**
+     * Rows for {@see loadAllForms()}. Uses the Craft 6 Eloquent repository when it is enabled and the query is
+     * not site-scoped, otherwise Illuminate (also the fallback when Eloquent throws).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchAllFormRows(array|string|null $sites, ?callable $queryModifier, bool $excludeArchived): array
+    {
+        if (null === $sites) {
+            $repository = $this->getEloquentForms();
+            if ($repository) {
+                try {
+                    return $repository->allRows($excludeArchived);
+                } catch (\Throwable $exception) {
+                    $this->disableEloquentForms($exception);
+                }
+            }
+        }
+
+        $query = $this->getFormQuery();
+
+        if ($queryModifier) {
+            $queryModifier($query);
+        }
+
+        $this->attachSitesToQuery($query, $sites);
+
+        $query->orderBy('forms.order', 'asc');
+
+        return $query->get()->map(static fn ($row): array => (array) $row)->all();
+    }
+
+    /**
+     * Opt-in Craft 6 Eloquent reader. Null on Craft 5 or when `FREEFORM_ELOQUENT_FORMS` is off.
+     */
+    private function getEloquentForms(): ?FormRepository
+    {
+        if (null === $this->eloquentForms) {
+            if ($this->eloquentFormsFailed || !FormRepository::isAvailable()) {
+                return null;
+            }
+
+            $this->eloquentForms = new FormRepository();
+        }
+
+        return $this->eloquentForms;
+    }
+
+    private function disableEloquentForms(\Throwable $exception): void
+    {
+        // Fall back to ActiveRecord/Yii for the rest of the request and say why.
+        $this->eloquentForms = null;
+        $this->eloquentFormsFailed = true;
+
+        Log::error('Freeform Eloquent form read failed, falling back to ActiveRecord: '.$exception->getMessage(), ['category' => __METHOD__]);
     }
 
     /**
@@ -944,15 +1002,15 @@ class FormsService extends BaseService implements FormHandlerInterface
 
     private function addFormManagePermissionToUser($formId): void
     {
-        if (\Craft::Pro !== \Craft::$app->getEdition()) {
+        if (Edition::Pro !== Edition::get()) {
             return;
         }
 
-        $userId = \Craft::$app->getUser()->id;
-        $permissions = \Craft::$app->getUserPermissions()->getPermissionsByUserId($userId);
+        $userId = craftAuth()->id();
+        $permissions = UserPermissions::getPermissionsByUserId($userId)->all();
         $permissions[] = PermissionHelper::prepareNestedPermission(Freeform::PERMISSION_FORMS_MANAGE, $formId);
 
-        \Craft::$app->getUserPermissions()->saveUserPermissions($userId, $permissions);
+        UserPermissions::saveUserPermissions($userId, $permissions);
     }
 
     private function getFormCacheKey(string $key, ?string $site = null, ?string $uniqueId = null): string

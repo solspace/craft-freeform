@@ -3,6 +3,9 @@
 namespace Solspace\Freeform\Tests\Services;
 
 use craft\services\Elements;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -11,15 +14,20 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Services\StatusesService;
 use Solspace\Freeform\Services\SubmissionUndoService;
+use Solspace\Freeform\Tests\Helpers\LegacyIdentity;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\GoneHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use yii\db\Transaction;
-use yii\web\ConflictHttpException;
-use yii\web\ForbiddenHttpException;
-use yii\web\GoneHttpException;
-use yii\web\UnprocessableEntityHttpException;
+
+use function CraftCms\Cms\craftAuth;
 
 #[CoversClass(SubmissionUndoService::class)]
 class SubmissionUndoServiceTest extends TestCase
 {
+    use UsesCraft6Container;
     private mixed $previousApp;
 
     protected function setUp(): void
@@ -229,7 +237,7 @@ class SubmissionUndoServiceTest extends TestCase
         [$service, $submission, $elements] = $this->fixture(editable: false);
         $service->record($submission, 'approve');
         $elements->expects(self::never())->method('saveElement');
-        $this->expectException(ForbiddenHttpException::class);
+        $this->expectException(AccessDeniedHttpException::class);
         $service->undo($service->getHistory()[0]['token']);
     }
 
@@ -247,46 +255,13 @@ class SubmissionUndoServiceTest extends TestCase
 
     public function testDifferentUsersCannotReadEachOthersReceipts(): void
     {
-        $session = new class {
-            public array $values = [];
-
-            public function get($key, $default)
-            {
-                return $this->values[$key] ?? $default;
-            }
-
-            public function set($key, $value): void
-            {
-                $this->values[$key] = $value;
-            }
-        };
-        $user = new class {
-            public int $id = 1;
-
-            public function getId(): int
-            {
-                return $this->id;
-            }
-        };
-        \Craft::$app = new class($session, $user) {
-            public function __construct(private object $session, private object $user) {}
-
-            public function getSession(): object
-            {
-                return $this->session;
-            }
-
-            public function getUser(): object
-            {
-                return $this->user;
-            }
-        };
+        craftAuth()->setUser(new LegacyIdentity((object) ['id' => 1]));
         $service = new SubmissionUndoService();
         $submission = $this->createMock(Submission::class);
         $service->record($submission, 'approve');
-        $user->id = 2;
+        craftAuth()->setUser(new LegacyIdentity((object) ['id' => 2]));
         self::assertSame([], $service->getHistory());
-        $user->id = 1;
+        craftAuth()->setUser(new LegacyIdentity((object) ['id' => 1]));
         self::assertCount(1, $service->getHistory());
     }
 
@@ -304,6 +279,13 @@ class SubmissionUndoServiceTest extends TestCase
         $submission->expects(self::never())->method('setFormFieldValues');
         $elements = $this->createMock(Elements::class);
         $transaction = $this->createMock(Transaction::class);
+        DB::connection()->setEventDispatcher(app('events'));
+        app('events')->listen(TransactionCommitted::class, static function () use ($transaction): void {
+            $transaction->commit();
+        });
+        app('events')->listen(TransactionRolledBack::class, static function () use ($transaction): void {
+            $transaction->rollBack();
+        });
         $db = new class($transaction) {
             public function __construct(private Transaction $transaction) {}
 

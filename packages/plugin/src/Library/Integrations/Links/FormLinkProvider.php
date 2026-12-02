@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\Library\Integrations\Links;
 
-use craft\fields\data\LinkData;
-use craft\helpers\Cp;
-use craft\helpers\Html;
+use CraftCms\Cms\Field\Data\LinkData;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
 use Solspace\Freeform\Services\FormsService;

@@ -5,9 +5,12 @@ namespace Solspace\Freeform\Bundles\Fields\Types;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\ExtraFieldInterface;
 use Solspace\Freeform\Freeform;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class RegisterFieldTypesEvent extends Event
+/**
+ * Freeform-owned registration event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class RegisterFieldTypesEvent
 {
     private array $types = [];
 
@@ -18,11 +21,13 @@ class RegisterFieldTypesEvent extends Event
 
     public function addType(string ...$classes): self
     {
-        $isPro = Freeform::getInstance()->isPro();
         foreach ($classes as $class) {
             $reflection = new \ReflectionClass($class);
 
-            if ($reflection->implementsInterface(ExtraFieldInterface::class) && !$isPro) {
+            if (
+                $reflection->implementsInterface(ExtraFieldInterface::class)
+                && !Freeform::getInstance()->isPro()
+            ) {
                 continue;
             }
 

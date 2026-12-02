@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Records\Rules;
 
 use Solspace\Freeform\Records\Form\FormNotificationRecord;
-use yii\db\ActiveQuery;
 
 /**
  * @property int                    $id
@@ -49,12 +48,12 @@ class NotificationRuleRecord extends RuleRecord
         return $indexed;
     }
 
-    public function getRule(): ActiveQuery
+    public function getRule(): mixed
     {
         return $this->hasOne(RuleRecord::class, ['id' => 'id']);
     }
 
-    public function getNotification(): ActiveQuery
+    public function getNotification(): mixed
     {
         return $this->hasOne(FormNotificationRecord::class, ['id' => 'notificationId']);
     }

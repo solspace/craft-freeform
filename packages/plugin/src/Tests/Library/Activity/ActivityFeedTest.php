@@ -2,42 +2,40 @@
 
 namespace Solspace\Freeform\Tests\Library\Activity;
 
-use craft\db\Query;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Activity\ActivityFeed;
-use Solspace\Freeform\Library\Activity\ActivityTable;
-use yii\db\Connection;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversNothing]
 class ActivityFeedTest extends TestCase
 {
+    use UsesCraft6Container;
+
     private const CUTOFF = '2026-10-01 00:00:00';
-    private mixed $previousApp;
-    private mixed $previousYiiApp;
-    private Connection $db;
 
     protected function setUp(): void
     {
-        $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
-        $this->db = new Connection(['dsn' => 'sqlite::memory:']);
-        $this->db->createCommand('CREATE TABLE freeform_activity (id INTEGER PRIMARY KEY, resolvedAt TEXT, event TEXT, category TEXT, level TEXT, formId INTEGER, submissionId INTEGER, metadata TEXT, dateCreated TEXT)')->execute();
-        \Craft::$app = \Yii::$app = new class($this->db) {
-            public function __construct(private Connection $db) {}
-
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-        };
+        Schema::dropIfExists('freeform_activity');
+        Schema::create('freeform_activity', static function ($table): void {
+            $table->increments('id');
+            $table->string('resolvedAt')->nullable();
+            $table->string('event');
+            $table->string('category');
+            $table->string('level');
+            $table->integer('formId')->nullable();
+            $table->integer('submissionId')->nullable();
+            $table->text('metadata')->nullable();
+            $table->string('dateCreated');
+        });
     }
 
     protected function tearDown(): void
     {
-        $this->db->close();
-        \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
+        Schema::dropIfExists('freeform_activity');
     }
 
     public function testChainShowsWorstRetainedOutcomeEvenAfterASuccessfulRetry(): void
@@ -76,7 +74,7 @@ class ActivityFeedTest extends TestCase
         $this->add(1, 'success', 12, 42);
         $this->add(2, 'error', 12, 42);
         $this->add(3, 'warning', 12, 43);
-        $page = ActivityFeed::page($this->query()->andWhere(['level' => 'success']), self::CUTOFF);
+        $page = ActivityFeed::page($this->query()->where('level', 'success'), self::CUTOFF);
         self::assertCount(1, $page['rows']);
         self::assertSame('error', $page['rows'][0]['level']);
         self::assertSame(2, $page['rows'][0]['chainCount']);
@@ -108,7 +106,7 @@ class ActivityFeedTest extends TestCase
         self::assertSame([2, 1], array_column($page['rows'], 'cursor'));
         self::assertSame(['event:2', 'event:1'], array_column($page['rows'], 'chainKey'));
         self::assertCount(1, ActivityFeed::page($this->query(), self::CUTOFF, 2, false)['rows']);
-        self::assertSame([], ActivityFeed::page($this->query()->andWhere(['level' => 'warning']), self::CUTOFF)['rows']);
+        self::assertSame([], ActivityFeed::page($this->query()->where('level', 'warning'), self::CUTOFF)['rows']);
     }
 
     public function testTotalsAndPreviousPagesUseGroupCursorsRatherThanHeadlineIds(): void
@@ -137,9 +135,9 @@ class ActivityFeedTest extends TestCase
         $previous = ActivityFeed::page($this->query(), self::CUTOFF, 0, false, $second['previousCursor']);
         self::assertSame(120, $first['total']);
         self::assertSame(array_column($first['rows'], 'id'), array_column($previous['rows'], 'id'));
-        self::assertSame(60, ActivityFeed::page($this->query()->andWhere(['level' => 'error']), self::CUTOFF, 0, false)['total']);
-        self::assertSame(1, ActivityFeed::page($this->query()->andWhere(['level' => 'error']), self::CUTOFF)['total']);
-        self::assertSame(0, ActivityFeed::page($this->query()->andWhere(['level' => 'warning']), self::CUTOFF)['total']);
+        self::assertSame(60, ActivityFeed::page($this->query()->where('level', 'error'), self::CUTOFF, 0, false)['total']);
+        self::assertSame(1, ActivityFeed::page($this->query()->where('level', 'error'), self::CUTOFF)['total']);
+        self::assertSame(0, ActivityFeed::page($this->query()->where('level', 'warning'), self::CUTOFF)['total']);
     }
 
     public function testNoticesRemainVisibleInGroupedChainsWithoutBecomingOpenIssues(): void
@@ -148,7 +146,7 @@ class ActivityFeedTest extends TestCase
         $this->add(2, 'success', 12, 42);
         $this->add(3, 'warning', 12, 43);
         $this->add(4, 'notice', 12, 43);
-        $row = ActivityFeed::page($this->query()->andWhere(['level' => 'notice']), self::CUTOFF)['rows'][1];
+        $row = ActivityFeed::page($this->query()->where('level', 'notice'), self::CUTOFF)['rows'][1];
         self::assertSame('notice', $row['level']);
         self::assertSame(1, (int) $row['id']);
         self::assertSame(2, $row['chainCount']);
@@ -159,13 +157,22 @@ class ActivityFeedTest extends TestCase
         self::assertSame(4, $all[0]['cursor']);
     }
 
-    private function query(): Query
+    private function query(): Builder
     {
-        return (new Query())->from(ActivityTable::TABLE)->where(['>=', 'dateCreated', self::CUTOFF]);
+        return DB::table('freeform_activity')->where('dateCreated', '>=', self::CUTOFF);
     }
 
     private function add(int $id, string $level, int $formId, ?int $submissionId, string $date = '2026-10-28 12:00:00'): void
     {
-        $this->db->createCommand()->insert(ActivityTable::TABLE, ['id' => $id, 'event' => 'submission', 'category' => 'submissions', 'level' => $level, 'formId' => $formId, 'submissionId' => $submissionId, 'dateCreated' => $date, 'metadata' => '{}'])->execute();
+        DB::table('freeform_activity')->insert([
+            'id' => $id,
+            'event' => 'submission',
+            'category' => 'submissions',
+            'level' => $level,
+            'formId' => $formId,
+            'submissionId' => $submissionId,
+            'dateCreated' => $date,
+            'metadata' => '{}',
+        ]);
     }
 }

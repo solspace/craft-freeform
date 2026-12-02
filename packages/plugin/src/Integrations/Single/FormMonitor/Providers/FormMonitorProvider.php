@@ -2,20 +2,16 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\Providers;
 
-use craft\db\Query;
-use craft\web\Request;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
-use Solspace\Freeform\Records\Form\FormIntegrationRecord;
-use Solspace\Freeform\Records\IntegrationRecord;
 
 class FormMonitorProvider
 {
     private const HEADER_FORM_ID = 'X-Form-Monitor-Form-Id';
     private const HEADER_TOKEN = 'X-Form-Monitor-Token';
     private const HEADER_REQUEST_ID = 'X-Form-Monitor-Request-Id';
-    private bool|Request|null $request = null;
     private array $requestCache = [];
 
     public function __construct(
@@ -37,21 +33,19 @@ class FormMonitorProvider
             return null;
         }
 
-        return $this->getRequest()->getHeaders()->get(self::HEADER_REQUEST_ID);
+        $id = request()->header(self::HEADER_REQUEST_ID);
+
+        return \is_string($id) && '' !== $id ? $id : null;
     }
 
     public function isFormMonitorEnabled(): bool
     {
         try {
-            return (bool) (new Query())
-                ->select('fi.[[id]]')
-                ->from(FormIntegrationRecord::TABLE.' fi')
-                ->innerJoin(IntegrationRecord::TABLE.' i', 'i.[[id]] = fi.[[integrationId]]')
-                ->where([
-                    'fi.[[enabled]]' => true,
-                    'i.[[class]]' => FormMonitor::class,
-                ])
-                ->count()
+            return DB::table('freeform_forms_integrations as fi')
+                ->join('freeform_integrations as i', 'i.id', '=', 'fi.integrationId')
+                ->where('fi.enabled', true)
+                ->where('i.class', FormMonitor::class)
+                ->exists()
             ;
         } catch (\Exception $e) {
             return false;
@@ -82,19 +76,16 @@ class FormMonitorProvider
 
     private function handleRequest(Form $form): bool
     {
-        $request = $this->getRequest();
-        if (false === $request) {
+        if (app()->runningInConsole()) {
             return false;
         }
 
-        $headers = $request->getHeaders();
-
-        $formId = $headers->get(self::HEADER_FORM_ID);
+        $formId = request()->header(self::HEADER_FORM_ID);
         if (!$formId || (int) $formId !== $form->getId()) {
             return false;
         }
 
-        $token = $headers->get(self::HEADER_TOKEN);
+        $token = request()->header(self::HEADER_TOKEN);
         if (!$token) {
             return false;
         }
@@ -105,20 +96,5 @@ class FormMonitorProvider
         }
 
         return $formMonitor->getRequestToken() === $token;
-    }
-
-    private function getRequest(): bool|Request
-    {
-        if (null === $this->request) {
-            $request = \Craft::$app->getRequest();
-
-            if ($request instanceof Request) {
-                $this->request = $request;
-            } else {
-                $this->request = false;
-            }
-        }
-
-        return $this->request;
     }
 }

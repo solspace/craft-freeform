@@ -18,7 +18,7 @@ use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
 use Solspace\Freeform\Bundles\Integrations\IntegrationsBundle;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
+use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
@@ -28,9 +28,8 @@ use Solspace\Freeform\Integrations\CRM\MicrosoftDynamics\MicrosoftDynamicsBundle
 use Solspace\Freeform\Integrations\CRM\MicrosoftDynamics\MicrosoftDynamicsTokenProvider;
 use Solspace\Freeform\Integrations\CRM\MicrosoftDynamics\MicrosoftDynamicsValueConverter;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(MicrosoftDynamics::class)]
 #[CoversClass(MicrosoftDynamicsBundle::class)]
@@ -38,6 +37,8 @@ use yii\base\Event;
 #[CoversClass(MicrosoftDynamicsValueConverter::class)]
 class MicrosoftDynamicsTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     private array $history = [];
     private MicrosoftDynamicsBundle $bundle;
     private IntegrationsBundle $genericProcessor;
@@ -47,16 +48,11 @@ class MicrosoftDynamicsTest extends TestCase
         parent::setUp();
         $this->history = [];
         $this->genericProcessor = (new \ReflectionClass(IntegrationsBundle::class))->newInstanceWithoutConstructor();
-        Event::on(APIIntegrationInterface::class, APIIntegrationInterface::EVENT_PROCESS_VALUE, [$this->genericProcessor, 'processValue']);
-        $this->bundle = new MicrosoftDynamicsBundle(new MicrosoftDynamicsTokenProvider());
-    }
-
-    protected function tearDown(): void
-    {
-        Event::off(APIIntegrationInterface::class, APIIntegrationInterface::EVENT_PROCESS_VALUE, [$this->genericProcessor, 'processValue']);
-        Event::off(MicrosoftDynamics::class, MicrosoftDynamics::EVENT_PROCESS_VALUE, [$this->bundle, 'processValue']);
-        Event::off(IntegrationClientProvider::class, IntegrationClientProvider::EVENT_GET_CLIENT, [$this->bundle, 'configureClient']);
-        parent::tearDown();
+        $this->dispatcher->listen(ProcessValueEvent::class, [$this->genericProcessor, 'processValue']);
+        $this->bundle = new MicrosoftDynamicsBundle(
+            new MicrosoftDynamicsTokenProvider(),
+            $this->dispatcher,
+        );
     }
 
     public function testTokenRequestUsesClientCredentialsAndReusesUnexpiredToken(): void

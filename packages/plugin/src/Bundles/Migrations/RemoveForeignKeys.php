@@ -2,42 +2,56 @@
 
 namespace Solspace\Freeform\Bundles\Migrations;
 
-use craft\events\PluginEvent;
-use craft\services\Plugins;
+use CraftCms\Cms\Plugin\Events\PluginUninstalling;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
 
 class RemoveForeignKeys extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            Plugins::class,
-            Plugins::EVENT_BEFORE_UNINSTALL_PLUGIN,
-            [$this, 'handleRemoveForeignKeys']
-        );
+        Event::listen(PluginUninstalling::class, [$this, 'handleRemoveForeignKeys']);
     }
 
-    public function handleRemoveForeignKeys(PluginEvent $event): void
+    public function handleRemoveForeignKeys(PluginUninstalling $event): void
     {
         if ($event->plugin !== Freeform::getInstance()) {
             return;
         }
 
-        $db = \Craft::$app->getDb();
-        $tables = $db->schema->getTableSchemas();
-        $prefix = $db->tablePrefix;
+        $prefix = Schema::getConnection()->getTablePrefix();
+        $driver = Schema::getConnection()->getDriverName();
 
-        foreach ($tables as $table) {
-            if (!str_starts_with($table->name, $prefix.'freeform_')) {
+        foreach (Schema::getTableListing(null, false) as $table) {
+            if (!str_starts_with($table, $prefix.'freeform_')) {
+                continue;
+            }
+            $soft = substr($table, \strlen($prefix));
+
+            try {
+                $foreignKeys = Schema::getForeignKeys($soft);
+            } catch (\Throwable) {
                 continue;
             }
 
-            foreach ($table->foreignKeys as $name => $foreignKey) {
+            foreach ($foreignKeys as $foreignKey) {
+                $name = $foreignKey['name'] ?? null;
+                $columns = $foreignKey['columns'] ?? [];
+                if (!$name && !$columns) {
+                    continue;
+                }
+
                 try {
-                    $db->createCommand()->dropForeignKey($name, $table->name)->execute();
-                } catch (\Exception $e) {
+                    Schema::table($soft, static function ($blueprint) use ($driver, $name, $columns) {
+                        if ('sqlite' !== $driver && $name) {
+                            $blueprint->dropForeign($name);
+                        } elseif ($columns) {
+                            $blueprint->dropForeign($columns);
+                        }
+                    });
+                } catch (\Exception) {
                 }
             }
         }

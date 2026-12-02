@@ -2,17 +2,16 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
 use Solspace\Freeform\Freeform;
 
-class PurgeNotificationLogsJob extends BaseJob
+class PurgeNotificationLogsJob extends FreeformJob
 {
     public function execute($queue): void
     {
         Freeform::getInstance()->digest->purgeNotificationLogs();
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return 'Freeform: Purging Old Notification Logs';
     }

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Resolvers;
 
-use craft\gql\base\Resolver;
+use CraftCms\Cms\Gql\Resolvers\Resolver;
 use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Form\Form;
@@ -16,7 +16,7 @@ class PostForwardingResolver extends Resolver
             return null;
         }
 
-        $integrationProvider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $integrationProvider = app(FormIntegrationsProvider::class);
         $postForwarding = $integrationProvider->getSingleton($source, PostForwarding::class);
         if (!$postForwarding) {
             return null;

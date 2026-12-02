@@ -44,8 +44,8 @@ interface FileUploadHandlerInterface
 
     /**
      * Returns an array of all file kinds
-     * [type => [ext, ext, ..]
-     * I.e. ["images" => ["gif", "png", "jpg", "jpeg", ..].
+     * [type => [ext, ext,.]
+     * I.e. ["images" => ["gif", "png", "jpg", "jpeg",.].
      *
      * @return array
      */

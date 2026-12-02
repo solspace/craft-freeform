@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\Tests\Integrations\Elements;
 
-use craft\base\ElementInterface;
 use craft\elements\Address;
 use craft\elements\ElementCollection;
-use craft\elements\Entry as CraftEntry;
-use craft\fields\PlainText;
-use craft\models\FieldLayout;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Entry\Elements\Entry as CraftEntry;
 use CraftCms\Cms\Field\Addresses;
+use CraftCms\Cms\Field\PlainText;
+use CraftCms\Cms\FieldLayout\FieldLayout;
 use CraftCms\Cms\FieldLayout\LayoutElements\CustomField;
 use Illuminate\Support\MessageBag;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -31,9 +31,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Elements\Entry\Entry;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegration;
-use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegrationInterface;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
 
 #[CoversClass(AddressFieldMapping::class)]
 #[CoversClass(ElementIntegration::class)]
@@ -49,12 +47,6 @@ class AddressFieldMappingTest extends TestCase
         if (!class_exists(Addresses::class)) {
             self::markTestSkipped('Native Addresses fields require Craft 5.');
         }
-    }
-
-    protected function tearDown(): void
-    {
-        Event::off(ElementIntegrationInterface::class, ElementIntegrationInterface::EVENT_PROCESS_VALUE);
-        parent::tearDown();
     }
 
     public function testAddressComponentsAppearAlongsideOrdinaryCustomFields(): void
@@ -257,7 +249,6 @@ class AddressFieldMappingTest extends TestCase
             }
         } finally {
             \Craft::$app = $previousApp;
-            Event::off(Form::class, Form::EVENT_REGISTER_CONTEXT, [$bundle, 'populateFormWithElementValues']);
         }
     }
 

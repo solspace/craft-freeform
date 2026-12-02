@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Form\Managers;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Elements\Submission;
 
 class ContentFixManager
@@ -12,22 +13,15 @@ class ContentFixManager
 
     public function fixTableNames(): int
     {
-        $database = \Craft::$app->db;
-        $forms = (new Query())
-            ->select(['id', 'handle'])
-            ->from('{{%freeform_forms}}')
-            ->pairs()
-        ;
-
+        $forms = DB::table('freeform_forms')->pluck('handle', 'id')->all();
         $count = 0;
 
-        $tables = $database->schema->getTableNames();
-        foreach ($tables as $table) {
+        foreach (Schema::getTableListing(null, false) as $table) {
             if (!preg_match('/(freeform_submissions_)(.*)_(\d+)$/', $table, $matches)) {
                 continue;
             }
 
-            $oldTableName = '{{%'.$matches[1].$matches[2].'_'.$matches[3].'}}';
+            $oldTableName = $matches[1].$matches[2].'_'.$matches[3];
             $formId = (int) $matches[3];
 
             $originalHandle = $forms[$formId] ?? null;
@@ -39,7 +33,7 @@ class ContentFixManager
                 continue;
             }
 
-            $newTableName = Submission::generateContentTableName($formId, $originalHandle);
+            $newTableName = str_replace(['{{%', '}}'], '', Submission::generateContentTableName($formId, $originalHandle));
 
             if ($newTableName === $oldTableName) {
                 continue;
@@ -49,11 +43,7 @@ class ContentFixManager
                 \call_user_func($this->onRename, $table, $oldTableName, $newTableName);
             }
 
-            $database
-                ->createCommand()
-                ->renameTable($oldTableName, $newTableName)
-                ->execute()
-            ;
+            Schema::rename($oldTableName, $newTableName);
 
             ++$count;
         }

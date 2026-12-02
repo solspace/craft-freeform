@@ -2,30 +2,29 @@
 
 namespace Solspace\Freeform\Bundles\Notifications\TwigVariables;
 
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\MailerService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class GeneralVariables extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            MailerService::class,
-            MailerService::EVENT_BEFORE_RENDER,
-            [$this, 'attachGeneralVariables'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderEmailEvent::class, [$this, 'attachGeneralVariables'])
+        ;
     }
 
     public function attachGeneralVariables(RenderEmailEvent $event): void
     {
         $variables = [
-            'systemName' => \Craft::$app->projectConfig->get('email.fromName'),
-            'systemEmail' => \Craft::$app->projectConfig->get('email.fromEmail'),
-            'systemReplyToEmail' => \Craft::$app->projectConfig->get('email.replyToEmail'),
-            'siteName' => \Craft::$app->getSites()->getCurrentSite()->name,
-            'siteHandle' => \Craft::$app->getSites()->getCurrentSite()->handle,
+            'systemName' => ProjectConfig::get('email.fromName'),
+            'systemEmail' => ProjectConfig::get('email.fromEmail'),
+            'systemReplyToEmail' => ProjectConfig::get('email.replyToEmail'),
+            'siteName' => Sites::getCurrentSite()->name,
+            'siteHandle' => Sites::getCurrentSite()->handle,
             'dateMDY' => date('m/d/Y'),
             'dateDMY' => date('d/m/Y'),
             'dateLong' => date('F j, Y'),

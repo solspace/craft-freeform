@@ -2,32 +2,65 @@
 
 namespace Solspace\Freeform\Events\Mailer;
 
-use craft\mail\Message;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Mailing\CraftMessageAdapter;
 use Solspace\Freeform\Notifications\NotificationInterface;
 
-class SendEmailEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeSendEmailEvent} and {@see AfterSendEmailEvent}.
+ * Set `$event->isValid = false` in a before-send listener to cancel the email.
+ */
+class SendEmailEvent extends CancelableEvent
 {
     public function __construct(
-        private Message $message,
+        private CraftMessageAdapter $message,
         private Form $form,
         private NotificationTemplate $notification,
         private array $fieldValues,
         private ?Submission $submission = null,
         private ?NotificationInterface $notificationRecord = null,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function fields(): array
     {
-        return array_merge(parent::fields(), ['message', 'form', 'notification', 'fieldValues', 'submission']);
+        return ['isValid', 'message', 'form', 'notification', 'fieldValues', 'submission'];
     }
 
-    public function getMessage(): Message
+    /**
+     * Creates a new event of the given phase class carrying over this event's state.
+     *
+     * @template T of SendEmailEvent
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    public function toPhase(string $class): self
+    {
+        if (!is_a($class, self::class, true)) {
+            throw new \InvalidArgumentException(\sprintf('%s must extend %s.', $class, self::class));
+        }
+
+        $phase = new $class(
+            $this->message,
+            $this->form,
+            $this->notification,
+            $this->fieldValues,
+            $this->submission,
+            $this->notificationRecord,
+        );
+        $phase->isValid = $this->isValid;
+
+        return $phase;
+    }
+
+    public function getMessage(): CraftMessageAdapter
     {
         return $this->message;
     }

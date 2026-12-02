@@ -2,9 +2,10 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\helpers\Cp;
-use craft\helpers\Html;
-use craft\helpers\Template;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Cp\Icons;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\Support\Template;
 use Solspace\Freeform\Attributes\Property\Validators\IconName;
 use Twig\Markup;
 
@@ -35,7 +36,7 @@ class FormIconService
 
     protected function isSupported(): bool
     {
-        return version_compare(\Craft::$app->version, '5.0.0', '>=') && method_exists(Cp::class, 'iconSvg');
+        return version_compare(Cms::version(), '5.0.0', '>=') && method_exists(Icons::class, 'svg');
     }
 
     protected function renderIcon(string $name): ?string
@@ -44,6 +45,6 @@ class FormIconService
             return Html::svg(__DIR__.'/../Resources/icons/spam/'.$name.'.svg', false, true);
         }
 
-        return Cp::iconSvg($name);
+        return Icons::svg($name);
     }
 }

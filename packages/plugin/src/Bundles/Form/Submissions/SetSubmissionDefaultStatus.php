@@ -3,19 +3,16 @@
 namespace Solspace\Freeform\Bundles\Form\Submissions;
 
 use Solspace\Freeform\Events\Forms\CreateSubmissionEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class SetSubmissionDefaultStatus extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_CREATE_SUBMISSION,
-            [$this, 'setStatusId']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CreateSubmissionEvent::class, [$this, 'setStatusId'])
+        ;
     }
 
     public function setStatusId(CreateSubmissionEvent $event): void

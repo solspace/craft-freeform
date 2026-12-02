@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Migrations;
 
-use craft\services\ProjectConfig;
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use CraftCms\Cms\Support\Path;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -23,7 +24,6 @@ class RemoveRetiredSettingsTest extends TestCase
     #[TestWith(['none', false, '5.18.4', 'none'])]
     public function testUpgradeNormalizesWritableSettingsAndRemovesOnlyRetiredFiles(string $style, bool $readOnly, ?string $incomingSchema, string $storedStyle): void
     {
-        $previousApp = \Craft::$app;
         $path = sys_get_temp_dir().'/freeform-retire-logs-'.bin2hex(random_bytes(6));
         mkdir($path);
         $retired = ['freeform.log', 'freeform-email.log', 'freeform-integrations.log'];
@@ -32,36 +32,26 @@ class RemoveRetiredSettingsTest extends TestCase
         }
         $stored = ['rememberPageSubmitOrder' => 'false', 'autoScroll' => 'false', 'autoScrollToErrors' => 'true', 'sessionContextSecret' => 'preserve-existing-key', 'scriptInsertType' => 'inline', 'scriptInsertLocation' => 'header', 'loggingStyle' => $style, 'activityEnabled' => 'false', 'technicalFileLogging' => 'false', 'loggingLevel' => 'debug', 'activityMode' => 'custom', 'activityEvents' => ['submission' => false], 'activityRetentionDays' => 7, 'pluginName' => 'Custom name'];
         $original = $stored;
-        // get() must see updates for an idempotent second migration run.
+
         $config = $this->getMockBuilder(ProjectConfig::class)->disableOriginalConstructor()->onlyMethods(['get', 'set'])->getMock();
         $config->readOnly = $readOnly;
-        $config->method('get')->willReturnCallback(static function ($key, $external = false) use (&$stored, $incomingSchema) {
+        $config->method('get')->willReturnCallback(static function (?string $key = null, bool $external = false) use (&$stored, $incomingSchema) {
             return $external ? $incomingSchema : $stored;
         });
-        $config->expects(!$readOnly && (null === $incomingSchema || version_compare($incomingSchema, '6.0.0', '<')) ? self::once() : self::never())->method('set')->willReturnCallback(static function ($key, $value) use (&$stored) {
+        $config->expects(!$readOnly && (null === $incomingSchema || version_compare($incomingSchema, '6.0.0', '<')) ? self::once() : self::never())->method('set')->willReturnCallback(static function ($key, $value) use (&$stored): bool {
             self::assertSame('plugins.freeform.settings', $key);
             $stored = $value;
 
             return true;
         });
-        \Craft::$app = new class($config, $path) {
-            public object $path;
+        app()->instance(ProjectConfig::class, $config);
 
-            public function __construct(public ProjectConfig $projectConfig, string $path)
-            {
-                $this->path = new class($path) {
-                    public function __construct(private string $path) {}
-
-                    public function getLogPath(): string
-                    {
-                        return $this->path;
-                    }
-                };
-            }
-        };
+        $pathService = $this->createStub(Path::class);
+        $pathService->method('logs')->willReturn($path);
+        app()->instance(Path::class, $pathService);
 
         try {
-            $migration = (new \ReflectionClass(m261116_170000_RemoveRetiredSettings::class))->newInstanceWithoutConstructor();
+            $migration = new m261116_170000_RemoveRetiredSettings();
             self::assertTrue($migration->safeUp());
             self::assertTrue($migration->safeUp());
             self::assertSame($storedStyle, $stored['loggingStyle']);
@@ -93,7 +83,6 @@ class RemoveRetiredSettingsTest extends TestCase
                 unlink($file);
             }
             rmdir($path);
-            \Craft::$app = $previousApp;
         }
     }
 }

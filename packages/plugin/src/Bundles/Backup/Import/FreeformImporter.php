@@ -2,7 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Import;
 
-use craft\helpers\FileHelper;
+use CraftCms\Cms\Support\Facades\Elements;
+use CraftCms\Cms\Support\Facades\Plugins;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\File;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Collections\Templates\FileTemplateCollection;
 use Solspace\Freeform\Bundles\Backup\DTO\FormSubmissions;
@@ -51,8 +55,12 @@ use Solspace\Freeform\Records\Rules\PageRuleRecord;
 use Solspace\Freeform\Records\Rules\RuleConditionRecord;
 use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
+use Solspace\Freeform\Records\SoftFavoriteFieldRecord;
+use Solspace\Freeform\Records\SoftLimitedUsersRecord;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\NotificationsService;
+
+use function CraftCms\Cms\craftAuth;
 
 class FreeformImporter
 {
@@ -155,7 +163,7 @@ class FreeformImporter
                 : Regular::class;
             $form->settings->getGeneral()->type = $formRecord->type;
 
-            $formRecord->createdByUserId = \Craft::$app->getUser()->getIdentity()->id;
+            $formRecord->createdByUserId = craftAuth()->id();
             $formRecord->updatedByUserId = $formRecord->createdByUserId;
 
             if (!PermissionHelper::isAdmin()) {
@@ -208,7 +216,7 @@ class FreeformImporter
             $pageRecords = [];
             $notificationRecords = [];
 
-            $sites = \Craft::$app->getSites()->getAllSites();
+            $sites = Sites::getAllSites()->all();
             $formSites = $form->sites;
             if (!$formSites) {
                 foreach ($sites as $site) {
@@ -231,7 +239,7 @@ class FreeformImporter
                             return null;
                         }
 
-                        $newSite = \Craft::$app->getSites()->getSiteByHandle($oldSite->handle);
+                        $newSite = Sites::getSiteByHandle($oldSite->handle);
 
                         return (string) $newSite?->id;
                     },
@@ -243,7 +251,7 @@ class FreeformImporter
                 $formRecord->save();
 
                 foreach ($formSites as $formSite) {
-                    $site = \Craft::$app->sites->getSiteByHandle($formSite->handle);
+                    $site = Sites::getSiteByHandle($formSite->handle);
                     if (!$site) {
                         continue;
                     }
@@ -259,7 +267,7 @@ class FreeformImporter
             }
 
             foreach ($form->translations as $translation) {
-                $site = \Craft::$app->sites->getSiteByHandle($translation->site);
+                $site = Sites::getSiteByHandle($translation->site);
                 if (!$site) {
                     continue;
                 }
@@ -820,7 +828,7 @@ class FreeformImporter
                 $record = new FormGroupsRecord();
             }
 
-            $site = \Craft::$app->getSites()->getSiteByHandle($group->site);
+            $site = Sites::getSiteByHandle($group->site);
             if (!$site) {
                 $this->sse->message('err', 'Form Group "'.$group->label.'": site "'.$group->site.'" not found');
                 $this->sse->message('progress', 1);
@@ -862,7 +870,8 @@ class FreeformImporter
 
         $this->sse->message('reset', $collection->count());
 
-        $records = FavoriteFieldRecord::find()->indexBy('uid')->all();
+        $soft = FavoriteFieldRecord::softAvailable();
+        $records = ($soft ? SoftFavoriteFieldRecord::find() : FavoriteFieldRecord::find())->indexBy('uid')->all();
         foreach ($collection as $favorite) {
             $this->sse->message('info', 'Importing Favorite Field: '.strip_tags($favorite->label));
 
@@ -874,7 +883,7 @@ class FreeformImporter
                     continue;
                 }
             } else {
-                $record = new FavoriteFieldRecord();
+                $record = $soft ? new SoftFavoriteFieldRecord() : new FavoriteFieldRecord();
             }
 
             $record->uid = $favorite->uid;
@@ -898,7 +907,10 @@ class FreeformImporter
 
         $this->sse->message('reset', $collection->count());
 
-        $records = LimitedUsersRecord::find()->indexBy('uid')->all();
+        $soft = LimitedUsersRecord::softAvailable();
+        $records = $soft
+            ? SoftLimitedUsersRecord::find()->indexBy('uid')->all()
+            : LimitedUsersRecord::find()->indexBy('uid')->all();
         foreach ($collection as $limitedUser) {
             $this->sse->message('info', 'Importing Limited Users: '.strip_tags($limitedUser->name));
 
@@ -910,7 +922,7 @@ class FreeformImporter
                     continue;
                 }
             } else {
-                $record = new LimitedUsersRecord();
+                $record = $soft ? new SoftLimitedUsersRecord() : new LimitedUsersRecord();
             }
 
             $record->uid = $limitedUser->uid;
@@ -962,7 +974,7 @@ class FreeformImporter
                     $imported->statusId = $defaultStatus;
                     $imported->setFormFieldValues($submissionDTO->getValues());
 
-                    \Craft::$app->getElements()->saveElement($imported, false);
+                    Elements::saveElement($imported, false);
 
                     $this->sse->message('progress', 1);
                 }
@@ -983,11 +995,10 @@ class FreeformImporter
         $freeform->setSettings($data);
         $freeform->getSettings()->prepareFolderStructure();
 
-        \Craft::$app->plugins->savePluginSettings($freeform, $data);
+        Plugins::savePluginSettings($freeform, $data);
 
-        $projectConfig = \Craft::$app->projectConfig;
-        $projectConfig->processConfigChanges('plugins.'.$freeform->id);
-        $projectConfig->writeYamlFiles();
+        ProjectConfig::processConfigChanges('plugins.'.$freeform->id);
+        ProjectConfig::writeYamlFiles();
 
         $errors = $freeform->getSettings()->getErrorSummary(true);
         if ($errors) {
@@ -1031,7 +1042,7 @@ class FreeformImporter
             if (preg_match('/\/index\.(twig|html)$/i', $fileName)) {
                 $dir = \dirname($path);
                 $dirName = basename($dir);
-                FileHelper::copyDirectory($dir, $templateDirectory.'/'.$dirName);
+                File::copyDirectory($dir, $templateDirectory.'/'.$dirName);
             } else {
                 $newPath = $templateDirectory.'/'.$fileName;
 

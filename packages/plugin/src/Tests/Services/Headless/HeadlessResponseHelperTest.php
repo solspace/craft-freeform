@@ -3,7 +3,7 @@
 namespace Solspace\Freeform\Tests\Services\Headless;
 
 use Carbon\Carbon;
-use craft\web\Response;
+use Illuminate\Http\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Form\Form;
@@ -16,22 +16,11 @@ class HeadlessResponseHelperTest extends TestCase
 {
     private HeadlessResponseHelper $helper;
 
-    private mixed $previousYiiApp = null;
-
     protected function setUp(): void
     {
         $this->helper = new HeadlessResponseHelper(
             $this->createMock(HeadlessStateService::class),
         );
-        $this->previousYiiApp = \Yii::$app;
-        \Yii::$app = new class {
-            public string $charset = 'UTF-8';
-        };
-    }
-
-    protected function tearDown(): void
-    {
-        \Yii::$app = $this->previousYiiApp;
     }
 
     public function testApplyNoStoreSetsCacheControl(): void
@@ -40,7 +29,7 @@ class HeadlessResponseHelperTest extends TestCase
 
         $this->helper->applyNoStore($response);
 
-        self::assertSame('no-store', $response->getHeaders()->get('Cache-Control'));
+        self::assertSame('no-store, private', $response->headers->get('Cache-Control'));
     }
 
     public function testApplyPublicManifestCacheSetsEtagAndMaxAge(): void
@@ -53,9 +42,9 @@ class HeadlessResponseHelperTest extends TestCase
 
         $this->helper->applyPublicManifestCache($response, $form);
 
-        self::assertSame('public, max-age=300', $response->getHeaders()->get('Cache-Control'));
-        self::assertSame('"freeform-form-uid-abc-1700000000"', $response->getHeaders()->get('ETag'));
-        self::assertSame('Origin', $response->getHeaders()->get('Vary'));
+        self::assertSame('max-age=300, public', $response->headers->get('Cache-Control'));
+        self::assertSame('"freeform-form-uid-abc-1700000000"', $response->headers->get('ETag'));
+        self::assertSame('Origin', $response->headers->get('Vary'));
     }
 
     public function testApplyProfileManifestCacheUsesProfileSetting(): void
@@ -70,8 +59,8 @@ class HeadlessResponseHelperTest extends TestCase
 
         $this->helper->applyProfileManifestCache($response, $profile);
 
-        self::assertSame('private, no-store', $response->getHeaders()->get('Cache-Control'));
-        self::assertSame('Origin', $response->getHeaders()->get('Vary'));
+        self::assertSame('no-store, private', $response->headers->get('Cache-Control'));
+        self::assertSame('Origin', $response->headers->get('Vary'));
     }
 
     public function testBuildManifestEtagIncludesUidAndUpdatedTimestamp(): void
@@ -95,5 +84,29 @@ class HeadlessResponseHelperTest extends TestCase
         self::assertSame('not_implemented', $result['status']);
         self::assertFalse($result['complete']);
         self::assertContains('This intent is not implemented yet.', $result['errors']['form']);
+    }
+
+    public function testHeaderSetsAreFrameworkAgnosticAndMatchApplyMethods(): void
+    {
+        self::assertSame(['Cache-Control' => 'no-store'], $this->helper->noStoreHeaders());
+
+        $form = $this->createMock(Form::class);
+        $form->method('getUid')->willReturn('uid-abc');
+        $form->method('getDateUpdated')->willReturn(Carbon::createFromTimestamp(1700000000));
+
+        self::assertSame(
+            [
+                'Cache-Control' => 'public, max-age=300',
+                'ETag' => '"freeform-form-uid-abc-1700000000"',
+                'Vary' => 'Origin',
+            ],
+            $this->helper->publicManifestCacheHeaders($form),
+        );
+
+        $profile = new HeadlessProfile(name: 'p', formHandle: 'f', cache: 'private, no-store');
+        self::assertSame(
+            ['Cache-Control' => 'private, no-store', 'Vary' => 'Origin'],
+            $this->helper->profileManifestCacheHeaders($profile),
+        );
     }
 }

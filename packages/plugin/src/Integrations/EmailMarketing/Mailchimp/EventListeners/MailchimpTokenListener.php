@@ -2,24 +2,22 @@
 
 namespace Solspace\Freeform\Integrations\EmailMarketing\Mailchimp\EventListeners;
 
-use Solspace\Freeform\Events\Integrations\OAuth2\TokenPayloadEvent;
+use Solspace\Freeform\Events\Integrations\OAuth2\AfterAuthorizeTokenEvent;
 use Solspace\Freeform\Integrations\EmailMarketing\MailChimp\MailchimpIntegrationInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 class MailchimpTokenListener extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_AFTER_AUTHORIZE,
-            [$this, 'onAfterAuthorize']
-        );
+        $bus = $dispatcher ?? app(FreeformDispatcher::class);
+
+        $bus->listen(AfterAuthorizeTokenEvent::class, [$this, 'onAfterAuthorize']);
     }
 
-    public function onAfterAuthorize(TokenPayloadEvent $event): void
+    public function onAfterAuthorize(AfterAuthorizeTokenEvent $event): void
     {
         $integration = $event->getIntegration();
         if (!$integration instanceof MailchimpIntegrationInterface) {
@@ -28,7 +26,7 @@ class MailchimpTokenListener extends FeatureBundle
 
         $payload = $event->getResponsePayload();
 
-        $client = \Craft::createGuzzleClient([
+        $client = GuzzleHelper::client([
             'headers' => [
                 'Content-Type' => 'application/json',
                 'Authorization' => 'OAuth '.$payload->access_token,

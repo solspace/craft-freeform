@@ -3,10 +3,9 @@
 namespace Solspace\Freeform\Tests\Elements;
 
 use craft\behaviors\CustomFieldBehavior;
-use craft\db\Connection;
-use craft\elements\User;
 use craft\services\Plugins;
 use craft\web\Request;
+use CraftCms\Cms\User\Elements\User;
 use Illuminate\Database\SQLiteConnection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +17,7 @@ use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Tests\Fixtures\CustomFieldQueryBehavior;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use yii\db\Connection;
 use yii\di\Container;
 
 #[CoversClass(SubmissionQuery::class)]

@@ -14,7 +14,7 @@ class PhoneCountriesOptionsGenerator implements OptionsGeneratorInterface
         $phone = PhoneNumberUtil::getInstance();
         $countries = [];
         foreach ($phone->getSupportedRegions() as $code) {
-            $countries[$code] = \Locale::getDisplayRegion('-'.$code, \Craft::$app->language).' (+'.$phone->getCountryCodeForRegion($code).')';
+            $countries[$code] = \Locale::getDisplayRegion('-'.$code, app()->getLocale()).' (+'.$phone->getCountryCodeForRegion($code).')';
         }
         asort($countries);
 

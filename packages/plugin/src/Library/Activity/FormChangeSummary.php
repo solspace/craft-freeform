@@ -2,23 +2,17 @@
 
 namespace Solspace\Freeform\Library\Activity;
 
-use craft\db\Query;
-use Solspace\Freeform\Records\Form\FormFieldRecord;
-use Solspace\Freeform\Records\Form\FormIntegrationRecord;
-use Solspace\Freeform\Records\Form\FormNotificationRecord;
-use Solspace\Freeform\Records\Form\FormPageRecord;
-use Solspace\Freeform\Records\FormRecord;
-use yii\db\Expression;
+use Illuminate\Support\Facades\DB;
 
 /** Request-local fingerprints only. Neither configurations nor fingerprints enter Activity storage. */
 class FormChangeSummary
 {
     private const TABLES = [
-        'formSettings' => FormRecord::TABLE,
-        'fields' => FormFieldRecord::TABLE,
-        'pages' => FormPageRecord::TABLE,
-        'notifications' => FormNotificationRecord::TABLE,
-        'integrations' => FormIntegrationRecord::TABLE,
+        'formSettings' => 'freeform_forms',
+        'fields' => 'freeform_forms_fields',
+        'pages' => 'freeform_forms_pages',
+        'notifications' => 'freeform_forms_notifications',
+        'integrations' => 'freeform_forms_integrations',
     ];
 
     private const COLUMNS = [
@@ -32,12 +26,11 @@ class FormChangeSummary
     public static function capture(?int $formId): array
     {
         $snapshot = [];
-        $db = \Craft::$app->getDb();
         // A failed optional SELECT must not poison an enclosing PostgreSQL transaction.
-        if ($db->getTransaction()) {
+        if (DB::transactionLevel() > 0) {
             return array_fill_keys(array_keys(self::TABLES), null);
         }
-        $metadata = 'pgsql' === $db->getDriverName() ? 'CAST([[metadata]] AS TEXT)' : '[[metadata]]';
+        $metadata = 'pgsql' === DB::getDriverName() ? 'CAST(metadata AS TEXT)' : 'metadata';
         foreach (self::TABLES as $area => $table) {
             if (!$formId) {
                 $snapshot[$area] = [];
@@ -48,8 +41,15 @@ class FormChangeSummary
             try {
                 $columns = self::COLUMNS[$area];
                 // Bound data before it crosses the database connection, including large defaults.
-                $columns['metadata'] = new Expression('SUBSTRING('.$metadata.', 1, 4097)');
-                $rows = (new Query())->select($columns)->from($table)->where(['formSettings' === $area ? 'id' : 'formId' => $formId])->limit(501)->all();
+                $select = array_merge($columns, [DB::raw('SUBSTRING('.$metadata.', 1, 4097) as metadata')]);
+                $rows = DB::table($table)
+                    ->select($select)
+                    ->where('formSettings' === $area ? 'id' : 'formId', $formId)
+                    ->limit(501)
+                    ->get()
+                    ->map(static fn ($row) => (array) $row)
+                    ->all()
+                ;
                 $snapshot[$area] = self::fingerprints($rows);
             } catch (\Throwable) {
                 $snapshot[$area] = null;

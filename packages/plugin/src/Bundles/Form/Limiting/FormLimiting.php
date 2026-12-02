@@ -2,23 +2,24 @@
 
 namespace Solspace\Freeform\Bundles\Form\Limiting;
 
-use craft\db\Query;
-use craft\db\Table;
-use craft\helpers\DateTimeHelper;
-use craft\records\Element;
-use craft\records\Session;
+use CraftCms\Cms\Database\Table;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Form\Context\Request\EditSubmissionContext;
 use Solspace\Freeform\Bundles\Form\Tracking\Cookies;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
+use Solspace\Freeform\Events\Forms\FormLoadedEvent;
+use Solspace\Freeform\Events\Forms\PersistStateEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Fields\Implementations\EmailField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
-use Solspace\Freeform\Records\Form\FormFieldRecord;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class FormLimiting extends FeatureBundle
 {
@@ -31,11 +32,17 @@ class FormLimiting extends FeatureBundle
 
     private array $formCache = [];
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_FORM_LOADED, [$this, 'handleDuplicateCheck']);
-        Event::on(Form::class, Form::EVENT_PERSIST_STATE, [$this, 'handleDuplicateCheck']);
-        Event::on(Form::class, Form::EVENT_BEFORE_VALIDATE, [$this, 'handleDuplicateCheck']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FormLoadedEvent::class, [$this, 'handleDuplicateCheck'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PersistStateEvent::class, [$this, 'handleDuplicateCheck'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'handleDuplicateCheck'])
+        ;
     }
 
     public function handleDuplicateCheck(FormEventInterface $event): void
@@ -85,7 +92,7 @@ class FormLimiting extends FeatureBundle
 
     private function limitByLoggedInUsersOnly(FormEventInterface $event): void
     {
-        $userId = \Craft::$app->user->getId();
+        $userId = craftAuth()->id();
         if ($userId) {
             return;
         }
@@ -95,8 +102,7 @@ class FormLimiting extends FeatureBundle
 
     private function limitByEmail(FormEventInterface $event): void
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->getIsCpRequest() || $request->getIsConsoleRequest()) {
+        if (request()->isCpRequest() || app()->runningInConsole()) {
             return;
         }
 
@@ -106,14 +112,12 @@ class FormLimiting extends FeatureBundle
         $emailFieldHandles = [];
 
         // Get all email fields for the form
-        $formFieldsTable = FormFieldRecord::TABLE;
-        $emailFields = (new Query())
-            ->select('ff.[[id]], ff.[[metadata]]')
-            ->from("{$formFieldsTable} ff")
-            ->where([
-                'ff.[[formId]]' => $form->getId(),
-                'ff.[[type]]' => EmailField::class,
-            ])
+        $emailFields = DB::table('freeform_forms_fields as ff')
+            ->select(['ff.id', 'ff.metadata'])
+            ->where('ff.formId', $form->getId())
+            ->where('ff.type', EmailField::class)
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
 
@@ -139,7 +143,7 @@ class FormLimiting extends FeatureBundle
         // Get all posted email values from request
         $postedEmailValues = [];
         foreach ($emailFieldHandles as $emailFieldHandle) {
-            $value = $request->post($emailFieldHandle);
+            $value = request()->post($emailFieldHandle);
             if (!empty($value)) {
                 $postedEmailValues[] = $value;
             }
@@ -153,40 +157,29 @@ class FormLimiting extends FeatureBundle
         // Build up our select clause to grab all email field column values from the submissions table
         $emailFieldColumnNames = [];
         foreach ($emailFields as $index => $emailField) {
-            $emailFieldColumnNames[] = 'sc.[['.Submission::generateFieldColumnName($emailFieldIds[$index], $emailFieldHandles[$index]).']]';
+            $emailFieldColumnNames[] = 'sc.'.Submission::generateFieldColumnName($emailFieldIds[$index], $emailFieldHandles[$index]);
         }
 
         // Get all submissions for form
-        $elements = Table::ELEMENTS;
-        $submissions = Submission::TABLE;
-        $submissionsContents = Submission::getContentTableName($form);
+        $submissionsContents = Submission::getContentTableNameStd($form);
 
-        $submissions = (new Query())
+        $submissionsQuery = DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->join($submissionsContents.' as sc', 'sc.id', '=', 's.id')
             ->select($emailFieldColumnNames)
-            ->from("{$submissions} s")
-            ->innerJoin(
-                "{$elements} e",
-                'e.[[id]] = s.[[id]]'
-            )
-            ->innerJoin(
-                "{$submissionsContents} sc",
-                'sc.[[id]] = s.[[id]]'
-            )
-            ->where([
-                's.[[isSpam]]' => false,
-                's.[[formId]]' => $form->getId(),
-                'e.[[dateDeleted]]' => null,
-            ])
+            ->where('s.isSpam', false)
+            ->where('s.formId', $form->getId())
+            ->whereNull('e.dateDeleted')
         ;
 
         // If no submissions for the form, bail
-        if (0 === $submissions->count()) {
+        if (0 === $submissionsQuery->count()) {
             return;
         }
 
         $encryptionKey = EncryptionHelper::getKey($form->getUid());
 
-        $submissionEmailFieldColumns = $submissions->all();
+        $submissionEmailFieldColumns = $submissionsQuery->get()->map(static fn ($row) => (array) $row)->all();
 
         foreach ($submissionEmailFieldColumns as $submissionEmailFieldColumn) {
             foreach ($submissionEmailFieldColumn as $submissionEmailFieldValue) {
@@ -221,8 +214,7 @@ class FormLimiting extends FeatureBundle
 
     private function limitByIp(FormEventInterface $event): void
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->getIsCpRequest() || $request->getIsConsoleRequest()) {
+        if (request()->isCpRequest() || app()->runningInConsole()) {
             return;
         }
 
@@ -234,25 +226,15 @@ class FormLimiting extends FeatureBundle
             return;
         }
 
-        $submissions = Submission::TABLE;
-        $query = (new Query())
-            ->select(['s.[[id]]'])
-            ->from("{$submissions} s")
-            ->where([
-                's.[[isSpam]]' => false,
-                's.[[formId]]' => $event->getForm()->getId(),
-                's.[[ip]]' => $request->getUserIP(),
-            ])
+        $isPosted = DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->where('s.isSpam', false)
+            ->where('s.formId', $event->getForm()->getId())
+            ->where('s.ip', request()->ip())
+            ->whereNull('e.dateDeleted')
             ->limit(1)
+            ->exists()
         ;
-
-        $elements = Element::tableName();
-        $query->innerJoin(
-            "{$elements} e",
-            'e.[[id]] = s.[[id]] AND e.[[dateDeleted]] IS NULL'
-        );
-
-        $isPosted = (bool) $query->scalar();
 
         if ($isPosted) {
             $this->addMessage($event);
@@ -261,10 +243,16 @@ class FormLimiting extends FeatureBundle
 
     private function limitBySession(FormEventInterface $event): void
     {
-        $userId = \Craft::$app->getUser()->getId();
-        $session = Session::find()->where(['userId' => $userId])->orderBy('dateUpdated desc')->one();
+        $userId = craftAuth()->id();
+        // Sessions table.
+        $lastActivity = $userId
+            ? (int) DB::table(Table::SESSIONS)
+                ->where('user_id', $userId)
+                ->orderByDesc('last_activity')
+                ->value('last_activity')
+            : 0;
 
-        if (!$userId || !$session) {
+        if (!$userId || !$lastActivity) {
             $this->addMessage($event);
 
             return;
@@ -272,59 +260,40 @@ class FormLimiting extends FeatureBundle
 
         $form = $event->getForm();
 
-        $elements = Element::tableName();
-        $submissions = Submission::TABLE;
-
-        $query = (new Query())
-            ->select(['s.[[id]]'])
-            ->from("{$submissions} s")
-            ->where([
-                's.[[isSpam]]' => false,
-                's.[[formId]]' => $form->getId(),
-                's.[[userId]]' => $userId,
-            ])
+        $isPosted = DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->where('s.isSpam', false)
+            ->where('s.formId', $form->getId())
+            ->where('s.userId', $userId)
+            ->whereNull('e.dateDeleted')
             ->limit(1)
-            ->innerJoin(
-                "{$elements} e",
-                'e.[[id]] = s.[[id]] AND e.[[dateDeleted]] IS NULL'
-            )
+            ->exists()
         ;
 
-        $isPosted = (bool) $query->scalar();
+        // Craft 6 session lifetime is minutes; legacy userSessionDuration was seconds.
+        $userSessionDuration = (int) config('session.lifetime', 120) * 60;
 
-        $userSessionDuration = \Craft::$app->getConfig()->getGeneral()->userSessionDuration;
-
-        if ($isPosted && DateTimeHelper::isWithinLast($session->dateUpdated, $userSessionDuration.' seconds')) {
+        if ($isPosted && (now()->getTimestamp() - $lastActivity) <= $userSessionDuration) {
             $this->addMessage($event);
         }
     }
 
     private function limitByUserId(FormEventInterface $event): void
     {
-        $userId = \Craft::$app->user->getId();
+        $userId = craftAuth()->id();
         if (!$userId) {
             return;
         }
 
-        $submissions = Submission::TABLE;
-        $query = (new Query())
-            ->select(['s.[[id]]'])
-            ->from("{$submissions} s")
-            ->where([
-                's.[[isSpam]]' => false,
-                's.[[formId]]' => $event->getForm()->getId(),
-                's.[[userId]]' => $userId,
-            ])
+        $isPosted = DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->where('s.isSpam', false)
+            ->where('s.formId', $event->getForm()->getId())
+            ->where('s.userId', $userId)
+            ->whereNull('e.dateDeleted')
             ->limit(1)
+            ->exists()
         ;
-
-        $elements = Element::tableName();
-        $query->innerJoin(
-            "{$elements} e",
-            'e.[[id]] = s.[[id]] AND e.[[dateDeleted]] IS NULL'
-        );
-
-        $isPosted = (bool) $query->scalar();
         if ($isPosted) {
             $this->addMessage($event);
         }

@@ -3,30 +3,24 @@
 namespace Solspace\Freeform\Bundles\Fields\Validation;
 
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Events\Submissions\SubmitEvent;
-use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Events\Submissions\BeforeSubmitEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\ConfirmationField;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class ConfirmationFieldValidation extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validate']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validate'])
+        ;
 
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_BEFORE_SUBMIT,
-            [$this, 'beforeSubmit']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeSubmitEvent::class, [$this, 'beforeSubmit'])
+        ;
     }
 
     public function validate(ValidateEvent $event): void
@@ -59,7 +53,7 @@ class ConfirmationFieldValidation extends FeatureBundle
         }
     }
 
-    public function beforeSubmit(SubmitEvent $event): void
+    public function beforeSubmit(BeforeSubmitEvent $event): void
     {
         $form = $event->getForm();
 

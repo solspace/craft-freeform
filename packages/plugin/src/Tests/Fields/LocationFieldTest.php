@@ -15,7 +15,6 @@ use Solspace\Freeform\Bundles\Fields\Types\RegisterFieldTypesEvent;
 use Solspace\Freeform\Bundles\Fields\Validation\RequiredFieldValidation;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Form;
@@ -27,8 +26,6 @@ use Solspace\Freeform\Library\Attributes\LocationAttributesCollection;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
-use yii\di\Container;
 
 #[CoversClass(LocationField::class)]
 class LocationFieldTest extends TestCase
@@ -105,12 +102,8 @@ class LocationFieldTest extends TestCase
         $field->setValue(['search' => ' ', 'city' => '  ']);
         $validator = new RequiredFieldValidation();
 
-        try {
-            $validator->validate(new ValidateEvent($form, $field));
-            self::assertSame(['Please enter an address'], $field->getErrors());
-        } finally {
-            Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
-        }
+        $validator->validate(new ValidateEvent($form, $field));
+        self::assertSame(['Please enter an address'], $field->getErrors());
     }
 
     #[TestWith(['basic', true])]
@@ -196,12 +189,8 @@ class LocationFieldTest extends TestCase
         self::assertSame($missing, $field->getMissingRequiredComponents());
         $validator = new RequiredFieldValidation();
 
-        try {
-            $validator->validate(new ValidateEvent($form, $field));
-            self::assertSame($invalid, $field->hasErrors());
-        } finally {
-            Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
-        }
+        $validator->validate(new ValidateEvent($form, $field));
+        self::assertSame($invalid, $field->hasErrors());
     }
 
     public function testRequirementsRespectIncludedComponentsModeAndRequiredToggle(): void
@@ -221,11 +210,11 @@ class LocationFieldTest extends TestCase
     #[TestWith(['search', [], ['line1', 'city'], null, true, 'Please enter an address.'])]
     #[TestWith(['search', ['search' => 'Main Street'], ['line1', 'city'], null, true, 'Please choose a complete address from the suggestions.'])]
     #[TestWith(['search', ['line1' => '123 Main'], ['line1', 'city'], null, true, 'Please choose a complete address from the suggestions.'])]
-    #[TestWith(['always', [], ['line1', 'city'], null, true, 'Please fill in the required address fields: {fields}.'])]
-    #[TestWith(['selected', [], ['line1', 'city'], null, true, 'Please fill in the required address fields: {fields}.'])]
+    #[TestWith(['always', [], ['line1', 'city'], null, true, 'Please fill in the required address fields: Address Line 1, City.'])]
+    #[TestWith(['selected', [], ['line1', 'city'], null, true, 'Please fill in the required address fields: Address Line 1, City.'])]
     #[TestWith(['search', [], ['line1', 'city'], 'Custom address message', true, 'Custom address message'])]
     #[TestWith(['search', [], [], null, true, 'Please enter an address.'])]
-    #[TestWith(['search', [], ['line1', 'city'], null, false, 'Please fill in the required address fields: {fields}.'])]
+    #[TestWith(['search', [], ['line1', 'city'], null, false, 'Please fill in the required address fields: Address Line 1, City.'])]
     public function testRequiredMessagesDescribeTheVisibleAddressInput(string $display, array $value, array $required, ?string $customMessage, bool $provider, string $expected): void
     {
         $form = $this->createMock(Form::class);
@@ -239,12 +228,8 @@ class LocationFieldTest extends TestCase
         $field->setValue($value);
         $validator = new RequiredFieldValidation();
 
-        try {
-            $validator->validate(new ValidateEvent($form, $field));
-            self::assertSame([$expected], $field->getErrors());
-        } finally {
-            Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
-        }
+        $validator->validate(new ValidateEvent($form, $field));
+        self::assertSame([$expected], $field->getErrors());
     }
 
     public function testOnlyMissingRequiredInputsReceiveRenderedErrorStyles(): void
@@ -418,20 +403,13 @@ class LocationFieldTest extends TestCase
         $integration->method('getApiKey')->willReturn('test-browser-key');
         $provider = $this->createMock(FormIntegrationsProvider::class);
         $provider->expects($this->exactly(2))->method('getFirstForForm')->willReturnOnConsecutiveCalls(null, $integration);
-        $container = new Container();
-        $container->set(FormIntegrationsProvider::class, $provider);
-        $original = \Craft::$container;
-        \Craft::$container = $container;
+        app()->instance(FormIntegrationsProvider::class, $provider);
 
-        try {
-            $field = new LocationField($form);
-            (new \ReflectionProperty(LocationField::class, 'integration'))->setValue($field, $integration);
-            $method = new \ReflectionMethod(LocationField::class, 'getBrowserApiKey');
-            self::assertSame('', $method->invoke($field));
-            self::assertSame('test-browser-key', $method->invoke($field));
-            self::assertSame('', $method->invoke($field));
-        } finally {
-            \Craft::$container = $original;
-        }
+        $field = new LocationField($form);
+        (new \ReflectionProperty(LocationField::class, 'integration'))->setValue($field, $integration);
+        $method = new \ReflectionMethod(LocationField::class, 'getBrowserApiKey');
+        self::assertSame('', $method->invoke($field));
+        self::assertSame('test-browser-key', $method->invoke($field));
+        self::assertSame('', $method->invoke($field));
     }
 }

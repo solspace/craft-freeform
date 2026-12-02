@@ -2,24 +2,22 @@
 
 namespace Solspace\Freeform\Bundles\Persistence\Rules;
 
-use craft\helpers\StringHelper;
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Models\Eloquent\FieldRuleModel;
+use Solspace\Freeform\Models\Eloquent\RuleRepository;
 use Solspace\Freeform\Records\Rules\FieldRuleRecord;
 use Solspace\Freeform\Records\Rules\RuleConditionRecord;
 use Solspace\Freeform\Records\Rules\RuleRecord;
-use yii\base\Event;
 
 class FieldRulesPersistence extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
-            [$this, 'handleRuleSave']
-        );
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'handleRuleSave']);
     }
 
     public static function getPriority(): int
@@ -39,7 +37,66 @@ class FieldRulesPersistence extends FeatureBundle
             return;
         }
 
-        $existingRules = $this->getExistingRules($form->getId());
+        if (RuleRepository::isAvailable()) {
+            $this->persistViaEloquent($event, $payload);
+
+            return;
+        }
+
+        $this->persistViaActiveRecord($event, $payload);
+    }
+
+    /**
+     * @param list<object> $payload
+     */
+    private function persistViaEloquent(PersistFormEvent $event, array $payload): void
+    {
+        $writer = new RulesEloquentWriter();
+        $existingRules = $this->getExistingRules((int) $event->getForm()->getId());
+        $usedRuleUids = [];
+
+        foreach ($payload as $data) {
+            $field = $event->getFieldRecord($data->field);
+            if (!$field) {
+                continue;
+            }
+
+            if (isset($existingRules[$data->uid])) {
+                $record = $existingRules[$data->uid];
+                $rule = $record->rule;
+            } else {
+                $rule = new RuleRecord();
+                $rule->uid = $data->uid;
+                $record = new FieldRuleRecord();
+            }
+
+            $rule->combinator = $data->combinator;
+            $writer->saveBaseRule($rule);
+            $writer->saveTypedRule(FieldRuleModel::class, (int) $rule->id, [
+                'fieldId' => (int) $field->id,
+                'display' => $data->display,
+            ], $record);
+
+            $usedRuleUids[] = $rule->uid;
+            $writer->syncConditions(
+                (int) $rule->id,
+                $data->conditions ?? [],
+                static fn (string $fieldUid) => $event->getFieldRecord($fieldUid),
+            );
+        }
+
+        $removableRuleUids = array_diff(array_keys($existingRules), $usedRuleUids);
+        if ($removableRuleUids) {
+            $writer->deleteRules(array_values($removableRuleUids));
+        }
+    }
+
+    /**
+     * @param list<object> $payload
+     */
+    private function persistViaActiveRecord(PersistFormEvent $event, array $payload): void
+    {
+        $existingRules = $this->getExistingRules((int) $event->getForm()->getId());
         $usedRuleUids = [];
         foreach ($payload as $data) {
             $field = $event->getFieldRecord($data->field);

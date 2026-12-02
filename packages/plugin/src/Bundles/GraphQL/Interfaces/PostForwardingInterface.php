@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\PostForwardingArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\PostForwardingGenerator;
 use Solspace\Freeform\Bundles\GraphQL\Types\PostForwardingType;
@@ -30,9 +31,6 @@ class PostForwardingInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            PostForwardingArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(PostForwardingArguments::getArguments(), static::getName());
     }
 }

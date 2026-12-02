@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Tests\Library\Database;
 
 use craft\db\Command;
-use craft\db\Connection;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Database\DatabaseServiceProvider;
@@ -13,11 +12,15 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Solspace\Freeform\Commands\DatabaseController;
+use Solspace\Freeform\Console\Commands\DatabaseDeleteOrphansCommand;
+use Solspace\Freeform\Console\Commands\DatabaseRepairForeignKeysCommand;
 use Solspace\Freeform\Library\Database\ForeignKeyRepair;
 use Solspace\Freeform\Library\Database\OrphanCleanup;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use yii\console\Application;
 use yii\console\ExitCode;
+use yii\db\Connection;
 
 /**
  * Set FREEFORM_TEST_MYSQL_DSN or FREEFORM_TEST_PGSQL_DSN to run live tests;
@@ -26,7 +29,8 @@ use yii\console\ExitCode;
  */
 #[Group('database-integration')]
 #[CoversClass(OrphanCleanup::class)]
-#[CoversClass(DatabaseController::class)]
+#[CoversClass(DatabaseDeleteOrphansCommand::class)]
+#[CoversClass(DatabaseRepairForeignKeysCommand::class)]
 class OrphanCleanupIntegrationTest extends TestCase
 {
     private Connection $db;
@@ -306,16 +310,35 @@ class OrphanCleanupIntegrationTest extends TestCase
 
     private function command(string $action, array $options = []): array
     {
-        $output = '';
-        $controller = $this->getMockBuilder(DatabaseController::class)
-            ->setConstructorArgs(['database', \Craft::$app, ['interactive' => false, 'color' => false]])
-            ->onlyMethods(['stdout', 'stderr'])
-            ->getMock()
-        ;
-        $capture = static function ($text) use (&$output) { $output .= $text; };
-        $controller->method('stdout')->willReturnCallback($capture);
-        $controller->method('stderr')->willReturnCallback($capture);
+        $class = match ($action) {
+            'delete-orphans' => DatabaseDeleteOrphansCommand::class,
+            'repair-foreign-keys' => DatabaseRepairForeignKeysCommand::class,
+            default => throw new \InvalidArgumentException('Unknown database action: '.$action),
+        };
 
-        return [$controller->runAction($action, $options), $output];
+        $inputOptions = [];
+        foreach ($options as $key => $value) {
+            $flag = str_starts_with((string) $key, '--') ? (string) $key : '--'.$key;
+            if ('1' === (string) $value || true === $value) {
+                $inputOptions[$flag] = true;
+            } elseif ('0' === (string) $value || false === $value) {
+                continue;
+            } else {
+                $inputOptions[$flag] = $value;
+            }
+        }
+
+        // Artisan aliases still accept dry-run / apply as boolean options.
+        if (isset($inputOptions['--dry-run'])) {
+            // keep
+        } elseif (isset($options['dry-run']) || isset($options['dryRun'])) {
+            $inputOptions['--dry-run'] = true;
+        }
+
+        $command = new $class();
+        $buffer = new BufferedOutput();
+        $code = $command->run(new ArrayInput($inputOptions), $buffer);
+
+        return [$code, $buffer->fetch()];
     }
 }

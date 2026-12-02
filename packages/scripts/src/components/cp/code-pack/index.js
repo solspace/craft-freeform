@@ -91,10 +91,9 @@ export function initDemoInstaller(root) {
       checkController = controller;
       const timeout = setTimeout(() => controller.abort(), 10000);
       const data = new FormData(form);
-      data.set("action", "freeform/codepack/check-destination");
       data.set("prefix", value);
       try {
-        const response = await fetch(form.action, {
+        const response = await fetch(form.dataset.checkUrl || form.action, {
           method: "POST",
           body: data,
           credentials: "same-origin",

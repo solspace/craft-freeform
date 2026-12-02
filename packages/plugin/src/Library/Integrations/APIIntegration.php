@@ -6,12 +6,13 @@ use JetBrains\PhpStorm\ArrayShape;
 use Psr\Http\Message\ResponseInterface;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
+use Solspace\Freeform\Events\Integrations\AfterProcessMappingEvent;
+use Solspace\Freeform\Events\Integrations\BeforeProcessMappingEvent;
 use Solspace\Freeform\Events\Integrations\BuildMappingContextEvent;
 use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
-use Solspace\Freeform\Events\Integrations\ProcessMappingEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Activity\ActivityContext;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 abstract class APIIntegration extends BaseIntegration implements APIIntegrationInterface
 {
@@ -45,16 +46,16 @@ abstract class APIIntegration extends BaseIntegration implements APIIntegrationI
             return [];
         }
 
-        $event = new BuildMappingContextEvent($form, $this, ['category' => $category]);
-        Event::trigger($this, self::EVENT_BUILD_MAPPING_CONTEXT, $event);
+        $dispatcher = app(FreeformDispatcher::class);
+
+        $event = $dispatcher->dispatch(new BuildMappingContextEvent($form, $this, ['category' => $category]));
         $mappingContext = $event->getContext();
 
-        $event = new ProcessMappingEvent(
+        $event = $dispatcher->dispatch(new BeforeProcessMappingEvent(
             $this,
             $form,
             $this->getProcessableFields($category),
-        );
-        Event::trigger($this, self::EVENT_BEFORE_PROCESS_MAPPING, $event);
+        ));
 
         $fields = $event->getFields();
         $keyValueMap = $event->getMappedValues();
@@ -73,21 +74,18 @@ abstract class APIIntegration extends BaseIntegration implements APIIntegrationI
             $key = $item->getSource();
             $value = $item->extractValue($form, $mappingContext);
 
-            $event = new ProcessValueEvent(
+            $event = $dispatcher->dispatch(new ProcessValueEvent(
                 $this,
                 $form,
                 $integrationField,
                 $freeformField,
                 $value
-            );
-
-            Event::trigger($this, self::EVENT_PROCESS_VALUE, $event);
+            ));
 
             $keyValueMap[$key] = $event->getValue();
         }
 
-        $event = new ProcessMappingEvent($this, $form, $fields, $keyValueMap);
-        Event::trigger($this, self::EVENT_AFTER_PROCESS_MAPPING, $event);
+        $event = $dispatcher->dispatch(new AfterProcessMappingEvent($this, $form, $fields, $keyValueMap));
 
         $mappedValues = $event->getMappedValues();
         if (empty($mappedValues)) {

@@ -16,19 +16,19 @@ class SuccessBehaviorOptionsGenerator implements OptionsGeneratorInterface
 
         $collection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_RELOAD,
-            \Craft::t('freeform', 'Reload form with banner')
+            \CraftCms\Cms\t('Reload form with banner', [], 'freeform')
         );
 
         $this->addSuccessTemplateOption($collection);
 
         $collection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL,
-            \Craft::t('freeform', 'Redirect to another URL')
+            \CraftCms\Cms\t('Redirect to another URL', [], 'freeform')
         );
 
         $collection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_ENTRY,
-            \Craft::t('freeform', 'Redirect to an entry')
+            \CraftCms\Cms\t('Redirect to an entry', [], 'freeform')
         );
 
         return $collection;
@@ -43,7 +43,7 @@ class SuccessBehaviorOptionsGenerator implements OptionsGeneratorInterface
 
         $optionCollection->add(
             BehaviorSettings::SUCCESS_BEHAVIOR_LOAD_SUCCESS_TEMPLATE,
-            \Craft::t('freeform', 'Replace with success message')
+            \CraftCms\Cms\t('Replace with success message', [], 'freeform')
         );
     }
 }

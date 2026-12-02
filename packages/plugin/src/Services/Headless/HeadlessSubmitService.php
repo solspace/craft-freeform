@@ -2,13 +2,14 @@
 
 namespace Solspace\Freeform\Services\Headless;
 
-use craft\web\Request;
+use CraftCms\Cms\Cms;
+use Illuminate\Http\Request;
 use Solspace\Freeform\Events\Forms\HeadlessRequestEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CsrfHelper;
-use yii\base\Event;
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class HeadlessSubmitService
 {
@@ -85,9 +86,7 @@ class HeadlessSubmitService
         $this->applySourceUrlToRequest($request, $payload, $context);
         $this->applyIntent($form, $intent);
 
-        Event::trigger(
-            Form::class,
-            Form::EVENT_HEADLESS_REQUEST,
+        app(FreeformDispatcher::class)->dispatch(
             new HeadlessRequestEvent($form, $request, $values, $intent)
         );
 
@@ -142,7 +141,7 @@ class HeadlessSubmitService
      */
     private function parseRequestPayload(Request $request): array
     {
-        $contentType = (string) $request->getContentType();
+        $contentType = (string) $request->header('Content-Type', '');
 
         if (str_contains($contentType, 'multipart/form-data')) {
             $metadata = $this->multipartParser->parseMetadata($request);
@@ -155,9 +154,9 @@ class HeadlessSubmitService
             return $metadata;
         }
 
-        $body = $request->getBodyParams();
-        if ([] === $body && $request->getIsJson()) {
-            $raw = json_decode($request->getRawBody(), true);
+        $body = $request->request->all();
+        if ([] === $body && $request->isJson()) {
+            $raw = json_decode($request->getContent(), true);
             $body = \is_array($raw) ? $raw : [];
         }
 
@@ -169,17 +168,21 @@ class HeadlessSubmitService
      */
     private function validateCsrf(Request $request, array $payload): void
     {
-        if (!\Craft::$app->getConfig()->getGeneral()->enableCsrfProtection) {
+        $csrfEnabled = Cms::config()->enableCsrfProtection;
+        if (false === $csrfEnabled || (null === $csrfEnabled && null === csrf_token())) {
             return;
         }
 
-        $submitted = $request->getHeaders()->get('X-CSRF-Token');
+        $submitted = $request->headers->get('X-CSRF-Token');
         if (!$submitted) {
-            $tokenName = $request->csrfParam;
-            $submitted = $request->getBodyParam($tokenName) ?? $request->post($tokenName);
+            $tokenName = '_token';
+            $submitted = $request->input($tokenName) ?? $request->post($tokenName);
+            if (!$submitted && isset($payload[$tokenName])) {
+                $submitted = $payload[$tokenName];
+            }
         }
 
-        if (!CsrfHelper::validateToken($request, $submitted)) {
+        if (!CsrfHelper::validateToken($submitted)) {
             throw new BadRequestHttpException('Invalid or missing CSRF token.');
         }
     }
@@ -208,10 +211,7 @@ class HeadlessSubmitService
             return;
         }
 
-        $request->setBodyParams(array_merge(
-            $request->getBodyParams(),
-            [Form::SOURCE_URL_KEY => $sourceUrl],
-        ));
+        $request->merge([Form::SOURCE_URL_KEY => $sourceUrl]);
     }
 
     private function applyIntent(Form $form, string $intent): void

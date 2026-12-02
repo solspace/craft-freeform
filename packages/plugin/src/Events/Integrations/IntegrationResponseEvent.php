@@ -3,29 +3,29 @@
 namespace Solspace\Freeform\Events\Integrations;
 
 use Psr\Http\Message\ResponseInterface;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
-class IntegrationResponseEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class IntegrationResponseEvent extends CancelableEvent
 {
     public function __construct(
         private IntegrationInterface $integration,
         private string $category,
         private ResponseInterface $response
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function fields(): array
     {
-        return array_merge(
-            parent::fields(),
-            [
-                'integration',
-                'category',
-                'response',
-            ],
-        );
+        return [
+            'isValid',
+            'integration',
+            'category',
+            'response',
+        ];
     }
 
     public function getIntegration(): IntegrationInterface

@@ -3,18 +3,23 @@
 namespace Solspace\Freeform\Services\Pro;
 
 use Carbon\Carbon;
-use craft\helpers\UrlHelper;
-use craft\web\View;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Url;
+use CraftCms\Cms\View\TemplateMode;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Digest\Providers\DigestLoggerProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Activity\ActivityPresentation;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
+use Solspace\Freeform\Models\Eloquent\NotificationLogRepository;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\NotificationLogRecord;
-use yii\base\Component;
 
-class DigestService extends Component
+/** Plain service. */
+class DigestService
 {
     public const FREQUENCY_DAILY = -1;
     public const FREQUENCY_WEEKLY_SUNDAYS = 0;
@@ -31,15 +36,12 @@ class DigestService extends Component
 
     public const TEMPLATE_PATH = '_templates/email/digest.twig';
 
-    public function __construct(private DigestLoggerProvider $loggerProvider, $config = [])
-    {
-        parent::__construct($config);
-    }
+    public function __construct(private DigestLoggerProvider $loggerProvider, array $config = []) {}
 
     public function triggerDigest(Carbon $refDate): void
     {
         // Exit early if digestDate column is missing
-        if (!\Craft::$app->db->getTableSchema('{{%freeform_notification_log}}')?->getColumn('digestDate')) {
+        if (!Schema::hasColumn('freeform_notification_log', 'digestDate')) {
             return;
         }
 
@@ -58,7 +60,7 @@ class DigestService extends Component
         $freeform = Freeform::getInstance();
         $settingsService = $freeform->settings;
 
-        $isProduction = 'production' === strtolower(\Craft::$app->getConfig()->env);
+        $isProduction = 'production' === strtolower((string) (app()->environment() ?? ''));
         if (!$isProduction && $settingsService->isDigestOnlyOnProduction()) {
             $logger->info('DigestService triggerDigest - Skipped - Digest only allowed on Production');
             $logger->info('DigestService triggerDigest - Finished processing');
@@ -118,35 +120,33 @@ class DigestService extends Component
         $isFullDigest = NotificationLogRecord::TYPE_DIGEST_DEV === $type;
         $mailer = Freeform::getInstance()->mailer;
 
-        $templateMode = \Craft::$app->view->getTemplateMode();
-        \Craft::$app->view->setTemplateMode(View::TEMPLATE_MODE_CP);
+        TemplateMode::with(TemplateMode::Cp, function () use ($mailer, $recipients, $type, $rangeStart, $rangeEnd, $isFullDigest, $logger): void {
+            $templatePath = ResourceUrlHelper::alias('@freeform/templates/'.self::TEMPLATE_PATH);
+            $notification = NotificationTemplate::fromFile($templatePath);
 
-        $templatePath = \Craft::getAlias('@freeform/templates/'.self::TEMPLATE_PATH);
-        $notification = NotificationTemplate::fromFile($templatePath);
+            $logger->info("DigestService sendDigest - {$type} - Sending email", [
+                'recipients' => $recipients->emailsToArray(),
+            ]);
 
-        $logger->info("DigestService sendDigest - {$type} - Sending email", [
-            'recipients' => $recipients->emailsToArray(),
-        ]);
+            $recipients = $mailer->processRecipients($recipients);
+            $message = $mailer->compileMessage(
+                $notification,
+                [
+                    'daily' => $rangeStart->isSameDay($rangeEnd),
+                    'fullDigest' => $isFullDigest,
+                    'rangeStart' => $rangeStart,
+                    'rangeEnd' => $rangeEnd,
+                    'forms' => $this->getFormData($rangeStart, $rangeEnd),
+                    'errors' => $isFullDigest ? $this->getErrorData($rangeStart, $rangeEnd) : [],
+                    'loggingStyle' => Freeform::getInstance()->getSettings()->getEffectiveLoggingStyle(),
+                    'activityRetentionDays' => max(1, min(365, Freeform::getInstance()->getSettings()->activityRetentionDays)),
+                ]
+            );
 
-        $recipients = $mailer->processRecipients($recipients);
-        $message = $mailer->compileMessage(
-            $notification,
-            [
-                'daily' => $rangeStart->isSameDay($rangeEnd),
-                'fullDigest' => $isFullDigest,
-                'rangeStart' => $rangeStart,
-                'rangeEnd' => $rangeEnd,
-                'forms' => $this->getFormData($rangeStart, $rangeEnd),
-                'errors' => $isFullDigest ? $this->getErrorData($rangeStart, $rangeEnd) : [],
-                'loggingStyle' => Freeform::getInstance()->getSettings()->getEffectiveLoggingStyle(),
-                'activityRetentionDays' => max(1, min(365, Freeform::getInstance()->getSettings()->activityRetentionDays)),
-            ]
-        );
+            $message->setTo($recipients);
 
-        $message->setTo($recipients);
-
-        Freeform::getInstance()->activity->observeEmail(static fn () => \Craft::$app->mailer->send($message), 2);
-        \Craft::$app->view->setTemplateMode($templateMode);
+            Freeform::getInstance()->activity->observeEmail(static fn () => $message->send(), 2);
+        });
 
         $logger->info("DigestService sendDigest - {$type} - Email sent");
         $logger->info("DigestService sendDigest - {$type} - Finished processing");
@@ -161,13 +161,17 @@ class DigestService extends Component
         $column = 'digestDate';
 
         // Only run if the column exists
-        if (!\Craft::$app->db->getTableSchema('{{%freeform_notification_log}}')?->getColumn($column)) {
+        if (!Schema::hasColumn('freeform_notification_log', $column)) {
             return;
         }
 
         $cutoff = (new \DateTime())->modify('-8 days')->format('Y-m-d');
 
-        NotificationLogRecord::deleteAll(['<', $column, $cutoff]);
+        if (NotificationLogRepository::isAvailable()) {
+            (new NotificationLogRepository())->deleteOlderThan($column, $cutoff);
+        } else {
+            NotificationLogRecord::deleteAll(['<', $column, $cutoff]);
+        }
     }
 
     private function parseDigest(string $type, RecipientCollection $recipients, int $frequency, Carbon $refDate): void
@@ -184,7 +188,7 @@ class DigestService extends Component
         }
 
         // Use the Craft site timezone
-        $siteTimezone = new \DateTimeZone(\Craft::$app->getTimeZone());
+        $siteTimezone = new \DateTimeZone(Cms::timezone());
         $refDate = $refDate->copy()->setTimezone($siteTimezone);
 
         // "Today" at start of day in site timezone
@@ -237,29 +241,34 @@ class DigestService extends Component
             'rangeEnd' => $rangeEnd,
         ]);
 
-        $db = \Craft::$app->getDb();
-        $transaction = $db->beginTransaction();
-
         try {
-            // Try to write log record to block duplicates
-            $notificationLogRecord = new NotificationLogRecord();
-            $notificationLogRecord->type = $type;
-            $notificationLogRecord->identifier = $type;
-            $notificationLogRecord->name = $type;
-            $notificationLogRecord->digestDate = $lookupStart->toDateString(); // e.g. '2025-07-24'
-            $notificationLogRecord->save(false); // skip validation
+            DB::transaction(function () use ($type, $lookupStart, $recipients, $rangeStart, $rangeEnd): void {
+                // Try to write log record to block duplicates
+                $notificationLogRecord = new NotificationLogRecord();
+                $notificationLogRecord->type = $type;
+                $notificationLogRecord->identifier = $type;
+                $notificationLogRecord->name = $type;
+                $notificationLogRecord->digestDate = $lookupStart->toDateString(); // e.g. '2025-07-24'
+                if (NotificationLogRepository::isAvailable()) {
+                    $row = (new NotificationLogRepository())->createRow([
+                        'type' => $notificationLogRecord->type,
+                        'identifier' => $notificationLogRecord->identifier,
+                        'name' => $notificationLogRecord->name,
+                        'digestDate' => $notificationLogRecord->digestDate,
+                    ]);
+                    NotificationLogRecord::hydrateFromRow($notificationLogRecord, $row);
+                } else {
+                    $notificationLogRecord->save(false); // skip validation
+                }
 
-            $this->sendDigest($recipients, $type, $rangeStart, $rangeEnd);
-
-            $transaction->commit();
+                $this->sendDigest($recipients, $type, $rangeStart, $rangeEnd);
+            });
 
             $logger->info("DigestService parseDigest - {$type} - Notification log record created");
             $logger->info("DigestService parseDigest - {$type} - Finished processing");
 
             return;
         } catch (\Throwable $exception) {
-            $transaction->rollBack();
-
             if (str_contains($exception->getMessage(), 'UNIQUE') || str_contains($exception->getMessage(), 'duplicate')) {
                 // Someone else already sent it
                 $logger->warning("DigestService parseDigest - {$type} - Skipped - Already sent (duplicate record)");
@@ -311,7 +320,7 @@ class DigestService extends Component
             return array_map(static function ($row) {
                 $row = ActivityPresentation::present($row);
 
-                return ['date' => $row['dateCreated'], 'level' => ucfirst($row['level']), 'channel' => Freeform::t(ActivityPolicy::CATEGORY_LABELS[$row['category']]), 'message' => $row['title'], 'url' => UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'eventId' => $row['id']])];
+                return ['date' => $row['dateCreated'], 'level' => ucfirst($row['level']), 'channel' => Freeform::t(ActivityPolicy::CATEGORY_LABELS[$row['category']]), 'message' => $row['title'], 'url' => Url::cpUrl('freeform/activity', ['view' => 'events', 'eventId' => $row['id']])];
             }, $plugin->activity->getOperationalEvents($rangeStart, $rangeEnd));
         }
 

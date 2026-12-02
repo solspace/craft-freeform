@@ -2,21 +2,18 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class ResetEvent extends CancelableArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ * Prefer listening for {@see BeforeResetEvent} / {@see AfterResetEvent} phase subclasses.
+ */
+class ResetEvent extends CancelableEvent implements FormEventInterface
 {
-    /** @var Form */
-    private $form;
-
-    public function __construct(Form $form)
-    {
-        $this->form = $form;
-
-        parent::__construct([]);
-    }
+    public function __construct(private Form $form) {}
 
     public function fields(): array
     {

@@ -3,21 +3,25 @@
 namespace Solspace\Freeform\Bundles\Fields\Implementations\LocationField;
 
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class LocationFieldBundle extends FeatureBundle
 {
     private const SCRIPT_PATH = 'js/scripts/front-end/fields/location.js';
     private const STYLE_PATH = 'css/front-end/fields/location.css';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_COLLECT_SCRIPTS, [$this, 'collectScripts']);
-        Event::on(Form::class, Form::EVENT_RENDER_BEFORE_CLOSING_TAG, [$this, 'attachScripts']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CollectScriptsEvent::class, [$this, 'collectScripts'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachScripts'])
+        ;
     }
 
     public function collectScripts(CollectScriptsEvent $event): void

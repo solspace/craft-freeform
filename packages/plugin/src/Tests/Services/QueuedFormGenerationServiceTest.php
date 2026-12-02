@@ -3,16 +3,15 @@
 namespace Solspace\Freeform\Tests\Services;
 
 use craft\console\User as UserComponent;
-use craft\elements\User;
-use craft\queue\LegacyJobWrapper;
 use CraftCms\Cms\Config\GeneralConfig;
-use Illuminate\Contracts\Bus\Dispatcher;
+use CraftCms\Cms\User\Elements\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\OpenAI\Versions\OpenAIV1;
+use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\GenerateFormJob;
 use Solspace\Freeform\Library\AI\FormGenerationStore;
 use Solspace\Freeform\Library\AI\PendingFormGeneration;
@@ -22,7 +21,6 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\FormGenerationService;
 use Solspace\Freeform\Services\QueuedFormGenerationService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Security;
 use yii\di\Container;
 
 #[CoversClass(QueuedFormGenerationService::class)]
@@ -51,7 +49,7 @@ class QueuedFormGenerationServiceTest extends TestCase
         $this->previousYiiApp = \Yii::$app;
         $this->previousContainer = \Craft::$container;
         $this->directory = sys_get_temp_dir().'/ff-ai-queue-'.bin2hex(random_bytes(8));
-        $store = new FormGenerationStore($this->directory, 'queue-test-key', new Security());
+        $store = new FormGenerationStore($this->directory, 'queue-test-key');
         $this->service = $this->getMockBuilder(QueuedFormGenerationService::class)->onlyMethods(['store', 'permissionsForUser'])->getMock();
         $this->service->method('store')->willReturn($store);
         $this->service->method('permissionsForUser')->willReturnCallback(fn () => $this->permitted ? array_map('strtolower', [Freeform::PERMISSION_FORMS_CREATE, Freeform::PERMISSION_INTEGRATIONS_ACCESS, 'editSite:allowed', 'editSite:new']) : []);
@@ -97,14 +95,17 @@ class QueuedFormGenerationServiceTest extends TestCase
             }
         };
         app()->instance(GeneralConfig::class, new GeneralConfig());
-        $bus = $this->createMock(Dispatcher::class);
-        $bus->method('dispatch')->willReturnCallback(function ($job) {
-            self::assertInstanceOf(LegacyJobWrapper::class, $job);
+        $queueHandler = $this->createMock(FreeformQueueHandler::class);
+        $queueHandler->method('push')->willReturnCallback(function ($job, $priority = null, $delay = null, $ttr = null) {
+            self::assertInstanceOf(GenerateFormJob::class, $job);
+            if (null !== $ttr && property_exists($job, 'timeout')) {
+                $job->timeout = $ttr;
+            }
             self::assertSame(240, $job->timeout);
-
-            return $this->queue->push($job->getLegacyJob());
+            $this->queue->push($job);
         });
-        app()->instance(Dispatcher::class, $bus);
+        app()->instance(FreeformQueueHandler::class, $queueHandler);
+        app()->instance(QueuedFormGenerationService::class, $this->service);
         \Craft::$app = new class($this->component, $this->user, $this->queue) {
             public object $request;
             public object $sites;
@@ -161,14 +162,28 @@ class QueuedFormGenerationServiceTest extends TestCase
             {
                 return $this->queue;
             }
+
+            public function get(string $id): object
+            {
+                return match ($id) {
+                    'user' => $this->getUser(),
+                    'queue' => $this->getQueue(),
+                    default => throw new \InvalidArgumentException("Unknown component: {$id}"),
+                };
+            }
+
+            public array $loadedModules = [];
         };
         $plugin = $this->createMock(Freeform::class);
         app()->instance(Freeform::class, $plugin);
         $plugin->method('edition')->willReturn(new EditionHelper(Freeform::EDITION_PRO, Freeform::editions()));
         $plugin->method('__get')->with('formGeneration')->willReturn($this->generator);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
+        \Yii::$app = \Craft::$app;
+        \Craft::$app->loadedModules = [Freeform::class => $plugin];
         \Craft::$container = new Container();
         \Craft::$container->set(QueuedFormGenerationService::class, $this->service);
+        // CraftAuth identity for queue worker (previous admin, then swapped to $this->user).
+        \CraftCms\Cms\craftAuth()->setUser($this->previousIdentity);
     }
 
     protected function tearDown(): void
@@ -187,7 +202,9 @@ class QueuedFormGenerationServiceTest extends TestCase
         $form = $this->createMock(Form::class);
         $form->method('getId')->willReturn(42);
         $this->generator->expects(self::once())->method('generate')->willReturnCallback(function ($prompt, $name, $integrationUid, $timeout = 120, $files = [], $siteIds = null) use ($form) {
-            self::assertSame($this->user, $this->component->getIdentity());
+            $authUser = \CraftCms\Cms\craftAuth()->user();
+            self::assertNotNull($authUser);
+            self::assertSame($this->user->id, $authUser->id ?? $authUser->getAuthIdentifier());
             self::assertFalse(PermissionHelper::isAdmin());
             self::assertSame('private prompt', $prompt);
             self::assertCount(1, $files);
@@ -202,10 +219,10 @@ class QueuedFormGenerationServiceTest extends TestCase
         self::assertSame(['status' => 'queued'], $this->service->start(7, $id, 'private prompt', null, 'integration', [$file]));
         self::assertCount(1, $this->queue->jobs);
         self::assertStringNotContainsString('private prompt', serialize($this->queue->jobs[0]));
-        self::assertSame(240, $this->queue->jobs[0]->getTtr());
+        self::assertSame(240, $this->queue->jobs[0]->timeout);
         $this->queue->jobs[0]->execute($this->queue);
         self::assertSame(['status' => 'complete', 'formId' => 42], $this->service->status(7, $id));
-        self::assertSame($this->previousIdentity, $this->component->getIdentity());
+        self::assertSame($this->previousIdentity, \CraftCms\Cms\craftAuth()->user());
         self::assertTrue(PermissionHelper::isAdmin());
         $this->queue->jobs[0]->execute($this->queue);
     }

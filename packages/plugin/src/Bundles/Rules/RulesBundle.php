@@ -2,18 +2,16 @@
 
 namespace Solspace\Freeform\Bundles\Rules;
 
-use Solspace\Freeform\Bundles\Form\Context\Pages\PageContext;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
 use Solspace\Freeform\Events\Forms\PageJumpEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Rules\ProcessPostedRuleValueEvent;
-use Solspace\Freeform\Fields\FieldInterface;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
-use yii\base\Event;
 
 class RulesBundle extends FeatureBundle
 {
@@ -21,36 +19,27 @@ class RulesBundle extends FeatureBundle
         private RuleProvider $ruleProvider,
         private RuleValidator $ruleValidator,
         private FreeformSerializer $serializer,
+        private ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_ATTACH_TAG_ATTRIBUTES,
-            [$this, 'attachFormAttributes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AttachFormAttributesEvent::class, [$this, 'attachFormAttributes'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_BEFORE_CLOSING_TAG,
-            [$this, 'attachRulesJSON']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachRulesJSON'])
+        ;
 
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validateField']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validateField'])
+        ;
 
-        Event::on(
-            PageContext::class,
-            PageContext::EVENT_PAGE_JUMP,
-            [$this, 'handleFormPageJump']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PageJumpEvent::class, [$this, 'handleFormPageJump'])
+        ;
 
-        Event::on(
-            PageContext::class,
-            PageContext::EVENT_PAGE_JUMP,
-            [$this, 'handleFormSubmit']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PageJumpEvent::class, [$this, 'handleFormSubmit'])
+        ;
     }
 
     public static function getPriority(): int
@@ -74,12 +63,7 @@ class RulesBundle extends FeatureBundle
     {
         $values = [];
         foreach ($event->getForm()->getLayout()->getFields()->getStorableFields() as $field) {
-            $processEvent = new ProcessPostedRuleValueEvent($field);
-            Event::trigger(
-                RuleValidator::class,
-                RuleValidator::EVENT_PROCESS_POSTED_RULE_VALUE,
-                $processEvent
-            );
+            $processEvent = $this->dispatcher()->dispatch(new ProcessPostedRuleValueEvent($field));
 
             $values[$field->getHandle()] = $event->getForm()->isPreview() && $this->ruleValidator->isFieldHidden($event->getForm(), $field)
                 ? null : $processEvent->getValue();
@@ -136,5 +120,10 @@ class RulesBundle extends FeatureBundle
         }
 
         $event->setJumpToIndex(-999);
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 }

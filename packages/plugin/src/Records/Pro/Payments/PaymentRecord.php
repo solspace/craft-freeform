@@ -13,11 +13,10 @@
 
 namespace Solspace\Freeform\Records\Pro\Payments;
 
-use craft\db\ActiveRecord;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Persistence\Record;
 use Solspace\Freeform\Records\IntegrationRecord;
-use yii\db\ActiveQuery;
 
 /**
  * @property string $id
@@ -32,7 +31,7 @@ use yii\db\ActiveQuery;
  * @property string $link
  * @property string $metadata
  */
-class PaymentRecord extends ActiveRecord
+class PaymentRecord extends Record
 {
     public const TABLE = '{{%freeform_payments}}';
 
@@ -56,17 +55,17 @@ class PaymentRecord extends ActiveRecord
     }
 
     /**
-     * @return ActiveQuery|IntegrationRecord
+     * @return IntegrationRecord
      */
-    public function getIntegration(): ActiveQuery
+    public function getIntegration(): mixed
     {
         return $this->hasOne(IntegrationRecord::class, ['id' => 'integrationId']);
     }
 
     /**
-     * @return ActiveQuery|Submission
+     * @return Submission
      */
-    public function getSubmission(): ActiveQuery
+    public function getSubmission(): mixed
     {
         return $this->hasOne(Submission::class, ['id' => 'submissionId']);
     }

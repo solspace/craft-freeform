@@ -6,18 +6,17 @@ use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripePaymentService;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\MailerService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class RenderNotifications extends FeatureBundle
 {
-    public function __construct(private StripePaymentService $paymentService)
-    {
-        Event::on(
-            MailerService::class,
-            MailerService::EVENT_BEFORE_RENDER,
-            [$this, 'prepareTemplateValues']
-        );
+    public function __construct(
+        private StripePaymentService $paymentService,
+        ?FreeformDispatcher $dispatcher = null,
+    ) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderEmailEvent::class, [$this, 'prepareTemplateValues'])
+        ;
     }
 
     public function prepareTemplateValues(RenderEmailEvent $event): void

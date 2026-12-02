@@ -3,18 +3,21 @@
 namespace Solspace\Freeform\Bundles\Form\Security;
 
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\FormLoadedEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
-use yii\base\Event;
 
 class FormSecret extends FeatureBundle
 {
     public const KEY = 'secret';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_FORM_LOADED, [$this, 'addSecret']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FormLoadedEvent::class, [$this, 'addSecret'])
+        ;
     }
 
     public static function get(Form $form)

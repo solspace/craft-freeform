@@ -2,24 +2,21 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Implementations\GroupField;
 
-use Solspace\Freeform\Bundles\Persistence\LayoutPersistence;
 use Solspace\Freeform\Events\Fields\RemoveFieldRecordEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormLayoutRecord;
 use Solspace\Freeform\Records\Form\FormRowRecord;
-use yii\base\Event;
 
 class GroupFieldBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            LayoutPersistence::class,
-            LayoutPersistence::EVENT_REMOVE_FIELD,
-            [$this, 'removeField']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RemoveFieldRecordEvent::class, [$this, 'removeField'])
+        ;
     }
 
     public function removeField(RemoveFieldRecordEvent $event): void

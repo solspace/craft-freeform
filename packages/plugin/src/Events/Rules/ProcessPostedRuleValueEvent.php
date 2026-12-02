@@ -3,17 +3,18 @@
 namespace Solspace\Freeform\Events\Rules;
 
 use Solspace\Freeform\Fields\FieldInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class ProcessPostedRuleValueEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class ProcessPostedRuleValueEvent
 {
     private mixed $value;
 
     public function __construct(private FieldInterface $field)
     {
         $this->value = $field->getValue();
-
-        parent::__construct();
     }
 
     public function getField(): FieldInterface

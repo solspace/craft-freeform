@@ -14,39 +14,35 @@
 namespace Solspace\Freeform\Integrations\CRM;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
-use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
 use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\ProcessIntegrationsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\ClassMapHelper;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegrationInterface;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use yii\base\Event;
 
 class CrmBundle extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $formIntegrationsProvider,
         private FreeformQueueHandler $queueHandler,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            IntegrationsService::class,
-            IntegrationsService::EVENT_REGISTER_INTEGRATION_TYPES,
-            [$this, 'registerTypes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterIntegrationTypesEvent::class, [$this, 'registerTypes'])
+        ;
 
-        Event::on(
-            Submission::class,
-            Submission::EVENT_PROCESS_SUBMISSION,
-            [$this, 'handleIntegrations']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessSubmissionEvent::class, [$this, 'handleIntegrations'])
+        ;
     }
 
     public function registerTypes(RegisterIntegrationTypesEvent $event): void
     {
-        $path = \Craft::getAlias('@freeform/Integrations/CRM');
+        $path = ResourceUrlHelper::alias('@freeform/Integrations/CRM');
 
         $classMap = ClassMapHelper::getMap($path);
         $classes = array_keys($classMap);

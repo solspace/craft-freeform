@@ -7,6 +7,8 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -14,49 +16,49 @@ use Solspace\Freeform\Attributes\Property\PropertyCollection;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
-use Solspace\Freeform\controllers\api\FormsController;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Fields\Implementations\DropdownField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Library\AI\ReferenceFile;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\FormGenerationService;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Tests\Fixtures\ChoicePdfFixture;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use yii\db\Connection;
 use yii\web\UploadedFile;
 
 #[CoversClass(FormGenerationService::class)]
 class FormReferenceGenerationTest extends TestCase
 {
+    use UsesCraft6Container;
+
     public function testFailedPersistenceRollsBackNewFormAndLayoutRows(): void
     {
-        $previous = \Craft::$app;
-        $db = new Connection(['dsn' => 'sqlite::memory:']);
-        $db->createCommand('CREATE TABLE generation_test (id INTEGER PRIMARY KEY, kind TEXT)')->execute();
-        \Craft::$app = (object) ['db' => $db];
-        $created = static function () use ($db) { $db->createCommand()->insert('generation_test', ['kind' => 'form'])->execute(); };
-        $upsert = static function () use ($db) {
-            $db->createCommand()->insert('generation_test', ['kind' => 'field'])->execute();
+        Schema::dropIfExists('generation_test');
+        DB::statement('CREATE TABLE generation_test (id INTEGER PRIMARY KEY, kind TEXT)');
+        $created = static function (): void {
+            DB::table('generation_test')->insert(['kind' => 'form']);
+        };
+        $upsert = static function (): void {
+            DB::table('generation_test')->insert(['kind' => 'field']);
 
             throw new \RuntimeException('Interrupted save');
         };
-        Event::on(FormsController::class, FormsController::EVENT_CREATE_FORM, $created);
-        Event::on(FormsController::class, FormsController::EVENT_UPSERT_FORM, $upsert);
+        app(FreeformDispatcher::class)->listen(CreatePersistFormEvent::class, $created);
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, $upsert);
 
         try {
             $this->invoke($this->service(), 'persistGeneratedForm', (object) [], 'Test');
             self::fail('Save failure expected.');
         } catch (\RuntimeException $exception) {
             self::assertSame('Interrupted save', $exception->getMessage());
-            self::assertSame('0', (string) $db->createCommand('SELECT COUNT(*) FROM generation_test')->queryScalar());
-        } finally {
-            Event::off(FormsController::class, FormsController::EVENT_CREATE_FORM, $created);
-            Event::off(FormsController::class, FormsController::EVENT_UPSERT_FORM, $upsert);
-            \Craft::$app = $previous;
+            self::assertSame(0, DB::table('generation_test')->count());
         }
     }
 
@@ -158,14 +160,12 @@ class FormReferenceGenerationTest extends TestCase
             self::assertObjectNotHasProperty('defaultValue', $payload->layout->fields[0]->properties);
             $event->setForm($form);
         };
-        Event::on(FormsController::class, FormsController::EVENT_CREATE_FORM, $onCreate);
-        Event::on(FormsController::class, FormsController::EVENT_UPSERT_FORM, $onPersist);
+        app(FreeformDispatcher::class)->listen(CreatePersistFormEvent::class, $onCreate);
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, $onPersist);
 
         try {
             self::assertSame($form, $this->service($integration, $forms)->generate('', null, 'integration', referenceFiles: [$this->reference()]));
         } finally {
-            Event::off(FormsController::class, FormsController::EVENT_CREATE_FORM, $onCreate);
-            Event::off(FormsController::class, FormsController::EVENT_UPSERT_FORM, $onPersist);
             \Craft::$app = $previous;
         }
     }
@@ -230,12 +230,11 @@ class FormReferenceGenerationTest extends TestCase
             self::assertObjectNotHasProperty('defaultValue', $field->properties);
             $event->setForm($form);
         };
-        Event::on(FormsController::class, FormsController::EVENT_UPSERT_FORM, $onPersist);
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, $onPersist);
 
         try {
             self::assertSame($form, $this->service($integration, $forms)->generate('', null, 'integration', referenceFiles: [$file]));
         } finally {
-            Event::off(FormsController::class, FormsController::EVENT_UPSERT_FORM, $onPersist);
             \Craft::$app = $previous;
         }
     }

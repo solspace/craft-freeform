@@ -2,18 +2,17 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use craft\events\IndexKeywordsEvent;
-use craft\helpers\StringHelper as CraftStringHelper;
-use craft\search\SearchQuery;
-use craft\search\SearchQueryTerm;
-use craft\search\SearchQueryTermGroup;
+use CraftCms\Cms\Search\Events\KeywordsIndexing;
+use CraftCms\Cms\Search\SearchQuery;
+use CraftCms\Cms\Search\SearchQueryTerm;
+use CraftCms\Cms\Search\SearchQueryTermGroup;
 use Solspace\Freeform\Elements\Submission;
 
 class SearchHelper
 {
     public static function maybeTruncateHandle(string $handle, int $maxLen = 25): string
     {
-        return CraftStringHelper::first($handle, $maxLen);
+        return StringHelper::first($handle, $maxLen);
     }
 
     public static function adjustSearchQuery(SearchQuery $query): void
@@ -42,11 +41,15 @@ class SearchHelper
      * Ensure the keyword indexing process doesn't attempt to index the same attribute twice.
      * This method course-corrects for Submission elements listing all form fields as searchable attributes.
      */
-    public static function alignSearchableAttributes(IndexKeywordsEvent $event): void
+    public static function alignSearchableAttributes(KeywordsIndexing $event): void
     {
         /** @var Submission $submission */
         $submission = $event->element;
-        $attribute = CraftStringHelper::toLowerCase($event->attribute);
+        if (null === $event->attribute) {
+            return;
+        }
+
+        $attribute = StringHelper::toLowerCase($event->attribute);
 
         // if we have already indexed this attribute for this submission, skip it
         if ($submission->hasIndexedAttribute($attribute)) {
@@ -80,7 +83,7 @@ class SearchHelper
             $handles = [];
 
             foreach ($form->getLayout()->getFields() as $field) {
-                $handles[] = CraftStringHelper::toLowerCase(self::maybeTruncateHandle($field->getHandle()));
+                $handles[] = StringHelper::toLowerCase(self::maybeTruncateHandle($field->getHandle()));
             }
 
             $allowedByForm[$formId] = array_unique($handles);

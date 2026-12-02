@@ -39,13 +39,12 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Mailing\MailHandlerInterface;
 use Solspace\Freeform\Library\Templates\FormTemplateTwig;
+use Solspace\Freeform\Library\Templates\NotificationTemplateConfiguration;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Twig\Error\Error as TwigError;
-use Twig\Error\LoaderError as TwigLoaderError;
 use Twig\Error\RuntimeError;
-use Twig\Error\SyntaxError as TwigSyntaxError;
 use Twig\Markup;
 use Twig\Source;
 
@@ -179,36 +178,29 @@ class MailerService extends BaseService implements MailHandlerInterface
     }
 
     /**
-     * Renders a template defined in a string.
+     * Renders configurable notification content in the Freeform sandbox.
      *
      * @param string $template  the source template string
      * @param array  $variables any variables that should be available to the template
      *
      * @return string the rendered template
      *
-     * @throws TwigLoaderError
-     * @throws TwigSyntaxError
+     * @throws TwigError
      */
     public function renderString(string $template, array $variables = []): string
     {
-        if (preg_match('/^\$(\w+)$/', $template)) {
-            return App::parseEnv($template) ?? '';
-        }
-
-        return \Craft::$app->view
-            ->getTwig()
-            ->createTemplate($template)
-            ->render($variables)
-        ;
+        return FormTemplateTwig::render($template, $variables);
     }
 
+    /** @param bool $trustedTemplate only for bundled templates selected by plugin code */
     public function compileMessage(
         NotificationTemplate $notification,
         array $values,
         ?LoggerInterface $logger = null,
-        ?Form $form = null
+        ?Form $form = null,
+        bool $trustedTemplate = false,
     ): Message {
-        $sandboxed = null !== $notification->getFormId();
+        $sandboxed = !$trustedTemplate;
         $templateValues = $sandboxed ? FormTemplateTwig::prepareContext($values) : $values;
         $render = fn (string $source, string $field, bool $escapeHtml = false): string => $this->renderNotificationString(
             $source,
@@ -221,7 +213,11 @@ class MailerService extends BaseService implements MailHandlerInterface
         $fromName = $this->getSystemDefault('fromName', $notification->getFromName(), $templateValues, $sandboxed);
         $fromName = htmlspecialchars_decode($fromName, \ENT_QUOTES);
         $fromEmail = $this->getSystemDefault('fromEmail', $notification->getFromEmail(), $templateValues, $sandboxed);
-        $text = $render($notification->getTextBody(), 'Plain-text body');
+        // Auto plain-text must come from the final rendered HTML (after extends/wrapper),
+        // not from strip_tags() of the Twig source (which still runs `{% extends %}`).
+        $text = $notification->isAutoText()
+            ? ''
+            : $render($notification->getTextBody(), 'Plain-text body');
         $html = $render($notification->getBody(), 'HTML body', true);
         $subject = $render($notification->getSubject(), 'Subject');
         $subject = htmlspecialchars_decode($subject, \ENT_QUOTES);
@@ -232,12 +228,18 @@ class MailerService extends BaseService implements MailHandlerInterface
                 $html = $this->renderNotificationString(
                     $wrapper->content,
                     array_merge(
-                        $values,
+                        $templateValues,
                         ['emailBody' => new Markup($html, 'UTF-8')],
                     ),
                     'Wrapper',
+                    escapeHtml: true,
                 );
             }
+        }
+
+        if ($notification->isAutoText() || '' === trim($text)) {
+            $logger?->debug('No explicit text body found, generating plain text from rendered HTML');
+            $text = $this->htmlToPlainText($html);
         }
 
         $message = new Message();
@@ -247,15 +249,7 @@ class MailerService extends BaseService implements MailHandlerInterface
             ->setSubject($subject)
         ;
 
-        if (empty($text)) {
-            $logger?->debug('No text body found, using HTML body instead');
-            $message
-                ->setHtmlBody($html)
-                ->setTextBody($html)
-            ;
-        }
-
-        if (empty($html)) {
+        if ('' === trim($html)) {
             $logger?->debug('No HTML body found, using text body instead');
             $message->setTextBody($text);
         } else {
@@ -269,6 +263,7 @@ class MailerService extends BaseService implements MailHandlerInterface
             $cc = $render($notification->getCc(), 'CC');
             $cc = StringHelper::extractSeparatedValues($cc);
             if (!empty($cc)) {
+                // Env resolution stays on saved sender settings only when sandboxed.
                 $message->setCc($sandboxed ? $cc : $this->parseEnvInArray($cc));
             }
         }
@@ -282,8 +277,12 @@ class MailerService extends BaseService implements MailHandlerInterface
         }
 
         if ($notification->getReplyToEmail()) {
-            $replyToName = $render($notification->getReplyToName() ?? '', 'Reply-To Name');
-            $replyToName = trim($sandboxed ? $replyToName : App::parseEnv($replyToName));
+            $replyToName = $this->resolveSavedSenderValue(
+                $notification->getReplyToName() ?? '',
+                $render($notification->getReplyToName() ?? '', 'Reply-To Name'),
+                'fromName',
+                $sandboxed,
+            );
             $replyToName = htmlspecialchars_decode($replyToName, \ENT_QUOTES);
             $replyTo = $this->getSystemDefault('replyToEmail', $notification->getReplyToEmail(), $templateValues, $sandboxed);
             if (!empty($replyTo)) {
@@ -300,7 +299,7 @@ class MailerService extends BaseService implements MailHandlerInterface
         if ($presetAssets && Freeform::getInstance()->isPro()) {
             if (!\is_array($presetAssets) && TwigHelper::isTwigValue($presetAssets)) {
                 $presetAssets = $render($presetAssets, 'Predefined Assets');
-                $presetAssets = trim($sandboxed ? $presetAssets : App::parseEnv($presetAssets));
+                $presetAssets = trim($sandboxed ? $presetAssets : (string) App::parseEnv($presetAssets));
 
                 $delimiters = [',', '.', '|', '!', '?'];
 
@@ -419,7 +418,7 @@ class MailerService extends BaseService implements MailHandlerInterface
     public function renderPdf(string $body, string $fileName, array $variables): array
     {
         $fileName = $this->renderNotificationString($fileName, $variables, 'PDF attachment filename');
-        $body = $this->renderNotificationString($body, $variables, 'PDF attachment body');
+        $body = $this->renderNotificationString($body, $variables, 'PDF attachment body', escapeHtml: true);
 
         if (!preg_match('/\.pdf$/i', $fileName)) {
             $fileName .= '.pdf';
@@ -522,6 +521,49 @@ class MailerService extends BaseService implements MailHandlerInterface
         return array_map(static fn ($item) => trim(App::parseEnv($item)), $array);
     }
 
+    private function htmlToPlainText(string $html): string
+    {
+        $withBreaks = preg_replace('/<\s*br\s*\/?\s*>/i', "\n", $html) ?? $html;
+        $withBreaks = preg_replace(
+            '/<\s*\/?\s*(?:p|div|h[1-6]|tr|li|table|section|header|footer|article)(?:\s[^>]*)?>/i',
+            "\n",
+            $withBreaks,
+        ) ?? $withBreaks;
+        $text = html_entity_decode(strip_tags($withBreaks), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+        $text = preg_replace("/[ \t]+/", ' ', $text) ?? $text;
+        $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
+
+        return trim($text);
+    }
+
+    /**
+     * Resolve Craft env vars only for approved saved sender settings.
+     * Twig-rendered submission values stay literal when sandboxed.
+     */
+    private function resolveSavedSenderValue(string $saved, string $rendered, string $key, bool $sandboxed): string
+    {
+        if (!$sandboxed) {
+            return trim((string) App::parseEnv($rendered));
+        }
+
+        $approved = $this->resolveApprovedSenderEnv(trim($saved), $key);
+        if (null !== $approved) {
+            return $approved;
+        }
+
+        return trim($rendered);
+    }
+
+    private function resolveApprovedSenderEnv(string $address, string $key): ?string
+    {
+        $mailSettings = App::mailSettings();
+        $currentSiteUid = \Craft::$app->getSites()->getCurrentSite()->uid;
+        $overrides = $mailSettings->siteOverrides[$currentSiteUid] ?? null;
+        $systemValue = trim((string) ($overrides[$key] ?? $mailSettings->{$key} ?? ''));
+
+        return (new NotificationTemplateConfiguration())->resolveSenderReference($key, $address, $systemValue);
+    }
+
     private function notifyAboutEmailSendingError(
         string $failedRecipient,
         NotificationTemplate $failedNotification,
@@ -579,6 +621,7 @@ class MailerService extends BaseService implements MailHandlerInterface
                 'code' => $code,
             ],
             $logger,
+            trustedTemplate: true,
         );
 
         $message->setTo($recipients);
@@ -624,15 +667,11 @@ class MailerService extends BaseService implements MailHandlerInterface
                 return trim((string) App::parseEnv($overrides[$key] ?? $mailSettings->{$key}));
             }
 
-            if (str_starts_with($address, '$') && 'replyToEmail' !== $key) {
-                $settings = Freeform::getInstance()->settings->getSettingsModel();
-                $configuredDefault = 'fromEmail' === $key ? $settings->defaultFromEmail : $settings->defaultFromName;
-                if ($address === $configuredDefault) {
-                    return trim((string) App::parseEnv($configuredDefault));
-                }
+            $approved = $this->resolveApprovedSenderEnv(trim($address), $key);
+            if (null !== $approved) {
+                return $approved;
             }
-        }
-        if ($overrides) {
+        } elseif ($overrides) {
             if (!empty($overrides[$key])) {
                 if (preg_match('/app\.projectConfig\.get\([\'"]email\.'.$key.'[\'"]\)/', $address)) {
                     $address = $overrides[$key];
@@ -646,17 +685,18 @@ class MailerService extends BaseService implements MailHandlerInterface
             'replyToEmail' => 'Reply-To Email',
         };
 
-        $address = $this->renderNotificationString($address, $twigVariables, $field, $sandboxed);
+        $rendered = $this->renderNotificationString($address, $twigVariables, $field, $sandboxed);
 
-        return trim($sandboxed ? $address : App::parseEnv($address));
+        // When sandboxed, do not parseEnv after Twig — submission values must stay literal.
+        return $sandboxed ? trim($rendered) : trim((string) App::parseEnv($rendered));
     }
 
-    private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = false, bool $escapeHtml = false): string
+    private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = true, bool $escapeHtml = false): string
     {
         try {
             return $sandboxed
                 ? FormTemplateTwig::render($template, $variables, $escapeHtml)
-                : $this->renderString($template, $variables);
+                : \Craft::$app->view->getTwig()->createTemplate($template)->render($variables);
         } catch (TwigError $exception) {
             $source = $exception->getSourceContext();
             $name = 'Notification: '.$field;

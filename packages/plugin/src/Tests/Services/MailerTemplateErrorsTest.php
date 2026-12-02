@@ -15,6 +15,7 @@ use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
+use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\Notifications\NotificationWrappersService;
@@ -24,6 +25,8 @@ use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
 use Twig\Loader\ArrayLoader;
+use Twig\Sandbox\SecurityNotAllowedTagError;
+use Twig\TwigFunction;
 
 #[CoversClass(MailerService::class)]
 class MailerTemplateErrorsTest extends TestCase
@@ -152,7 +155,7 @@ class MailerTemplateErrorsTest extends TestCase
 
         $this->expectException(SyntaxError::class);
         $this->expectExceptionMessage('in "Notification: HTML body (footer.twig)" at line 2');
-        $this->mailer->compileMessage($notification, []);
+        $this->mailer->compileMessage($notification, [], trustedTemplate: true);
     }
 
     #[TestWith(['{{ missingValue }}', RuntimeError::class, ActivityContext::MAIL_RENDER_FAILED])]
@@ -164,13 +167,71 @@ class MailerTemplateErrorsTest extends TestCase
         $notification->body = $body;
 
         try {
-            $this->mailer->compileMessage($notification, []);
+            $this->mailer->compileMessage($notification, [], trustedTemplate: true);
             self::fail('Expected a Twig error');
         } catch (TwigError $exception) {
             self::assertInstanceOf($exceptionClass, $exception);
             self::assertStringContainsString('Notification: HTML body', $exception->getMessage());
             self::assertSame($reason, ActivityContext::exceptionReason($exception, ActivityContext::MAIL_RENDER_FAILED));
         }
+    }
+
+    #[TestWith([123])]
+    #[TestWith(['file-notification'])]
+    public function testConfigurableTemplatesCannotUseCraftIncludes(int|string $id): void
+    {
+        $notification = $this->notification();
+        $notification->id = $id;
+        $notification->body = '{% include "footer.twig" %}';
+        $this->twig->getLoader()->setTemplate('footer.twig', 'A normal site template');
+
+        $this->expectException(SecurityNotAllowedTagError::class);
+        $this->expectExceptionMessage('Notification: HTML body');
+        $this->mailer->compileMessage($notification, []);
+    }
+
+    public function testConfigurableStringsCannotUseCraftTwigFunctions(): void
+    {
+        $this->twig->addFunction(new TwigFunction('previewMarker', static fn (): string => 'Preview only'));
+
+        $this->expectException(SyntaxError::class);
+        $this->expectExceptionMessage('Unknown "previewMarker" function');
+        $this->mailer->renderString('{{ previewMarker() }}');
+    }
+
+    public function testConfigurableWrapperCannotUseCraftIncludes(): void
+    {
+        $notification = $this->notification();
+        $notification->wrapperId = 1;
+        $wrapper = $this->createStub(NotificationWrapperRecord::class);
+        $wrapper->method('__get')->with('content')->willReturn('{% include "footer.twig" %}');
+        $this->wrappers->method('getById')->with(1)->willReturn($wrapper);
+
+        $this->expectException(SecurityNotAllowedTagError::class);
+        $this->expectExceptionMessage('Notification: Wrapper');
+        $this->mailer->compileMessage($notification, []);
+    }
+
+    public function testNotificationValuesAreRenderedAsData(): void
+    {
+        $notification = $this->notification();
+        $notification->subject = '{{ value }}';
+        $notification->body = '<p>{{ value }}</p>';
+
+        $message = $this->mailer->compileMessage($notification, ['value' => '{{ 2 + 2 }}'])->getSymfonyEmail();
+        self::assertSame('{{ 2 + 2 }}', $message->getSubject());
+        self::assertSame('<p>{{ 2 + 2 }}</p>', $message->getHtmlBody());
+    }
+
+    public function testPaymentNotificationRendersRecordValues(): void
+    {
+        $notification = $this->notification();
+        $notification->subject = '{{ payments[0].amount|number_format(2) }} {{ payments[0].currency }}';
+        $payment = $this->createStub(PaymentRecord::class);
+        $payment->method('getAttributes')->willReturn(['amount' => 42, 'currency' => 'CAD']);
+
+        $message = $this->mailer->compileMessage($notification, ['payments' => [$payment]])->getSymfonyEmail();
+        self::assertSame('42.00 CAD', $message->getSubject());
     }
 
     #[TestWith(['filename', 'PDF attachment filename'])]
@@ -196,6 +257,34 @@ class MailerTemplateErrorsTest extends TestCase
         $message = $this->mailer->compileMessage($notification, []);
         self::assertSame('<main>Contact: person@example.com</main>', $message->getSymfonyEmail()->getHtmlBody());
         self::assertSame('Contact: person@example.com', $message->getSymfonyEmail()->getTextBody());
+    }
+
+    public function testAutoPlainTextIsGeneratedAfterWrapperFromRenderedHtml(): void
+    {
+        $notification = $this->notification();
+        $notification->body = '<p>Hello <strong>world</strong></p>';
+        $notification->textBody = 'should-not-render-when-auto';
+        $notification->autoText = true;
+        $notification->wrapperId = 1;
+        $wrapper = $this->createStub(NotificationWrapperRecord::class);
+        $wrapper->method('__get')->with('content')->willReturn('<div>Header</div>{{ emailBody }}<div>Footer</div>');
+        $this->wrappers->method('getById')->willReturn($wrapper);
+
+        $email = $this->mailer->compileMessage($notification, [])->getSymfonyEmail();
+        self::assertSame('<div>Header</div><p>Hello <strong>world</strong></p><div>Footer</div>', $email->getHtmlBody());
+        self::assertSame("Header\n\nHello world\n\nFooter", $email->getTextBody());
+    }
+
+    public function testExplicitPlainTextBodyIsKeptAsProvided(): void
+    {
+        $notification = $this->notification();
+        $notification->body = '<p>HTML version</p>';
+        $notification->textBody = 'Explicit plain text';
+        $notification->autoText = false;
+
+        $email = $this->mailer->compileMessage($notification, [])->getSymfonyEmail();
+        self::assertSame('<p>HTML version</p>', $email->getHtmlBody());
+        self::assertSame('Explicit plain text', $email->getTextBody());
     }
 
     public function testFormSpecificNotificationRendersLegacyFormToken(): void

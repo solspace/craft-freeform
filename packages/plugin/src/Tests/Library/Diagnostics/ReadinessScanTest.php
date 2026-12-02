@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Library\Diagnostics;
 
 use craft\db\Connection;
 use craft\elements\Asset;
+use craft\helpers\App;
 use craft\models\Volume;
 use craft\queue\Queue;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -29,6 +30,7 @@ use Solspace\Freeform\Library\Diagnostics\QueueHealthScan;
 use Solspace\Freeform\Library\Diagnostics\UploadIntegrityScan;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\EmailMarketingIntegration;
+use Solspace\Freeform\Library\Templates\NotificationTemplateConfiguration;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
@@ -82,7 +84,29 @@ class ReadinessScanTest extends TestCase
             return $command;
         });
         $this->previousApp = \Craft::$app;
-        \Craft::$app = (object) ['db' => $this->db];
+        \Craft::$app = new class($this->db) {
+            public function __construct(public Connection $db) {}
+
+            public function getSites(): self
+            {
+                return $this;
+            }
+
+            public function getAllSites(): array
+            {
+                return [(object) ['id' => 1, 'uid' => 'site-uid', 'name' => 'Default']];
+            }
+
+            public function getProjectConfig(): self
+            {
+                return $this;
+            }
+
+            public function get(string $key): ?array
+            {
+                return null;
+            }
+        };
         $this->pdo->exec('CREATE TABLE craft_uploads (id INTEGER PRIMARY KEY, uploads TEXT)');
         $this->pdo->exec('CREATE TABLE craft_freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER, statusId INTEGER DEFAULT 1, isSpam INTEGER DEFAULT 0, isHidden INTEGER DEFAULT 0)');
         $this->pdo->exec('CREATE TABLE craft_freeform_statuses (id INTEGER PRIMARY KEY)');
@@ -231,7 +255,7 @@ class ReadinessScanTest extends TestCase
         $this->assertFalse($issues[1]['skipped']);
     }
 
-    public function testArbitraryEnvironmentReferencesAreResolvedForSendersAndRecipients(): void
+    public function testUnregisteredSenderReferencesAreReportedButRecipientReferencesStillResolve(): void
     {
         $name = 'FREEFORM_DIAGNOSTICS_WHATEVER_75249';
         $previous = $_SERVER[$name] ?? null;
@@ -243,7 +267,9 @@ class ReadinessScanTest extends TestCase
                     $this->notification(Admin::class, ['recipients' => [['email' => $reference]]]),
                     []
                 );
-                $this->assertSame([], $issues);
+                $this->assertCount(1, $issues);
+                $this->assertStringContainsString('unregistered sender reference', $issues[0]['message']);
+                $this->assertSame(['template' => '1', 'setting' => 'From Email', 'value' => $reference, 'site' => 'Default'], $issues[0]['params']);
             }
         } finally {
             if (null === $previous) {
@@ -259,6 +285,8 @@ class ReadinessScanTest extends TestCase
         $name = 'FREEFORM_DIAGNOSTICS_INVALID_75249';
         $previous = $_SERVER[$name] ?? null;
         $reference = '$'.$name;
+        $configuration = $this->createStub(NotificationTemplateConfiguration::class);
+        $configuration->method('resolveSenderReference')->willReturnCallback(static fn (string $key, string $value): string => trim((string) App::parseEnv($value)));
 
         try {
             foreach ([null, '', 'private-invalid-value', 'true'] as $value) {
@@ -267,7 +295,7 @@ class ReadinessScanTest extends TestCase
                 } else {
                     $_SERVER[$name] = $value;
                 }
-                $issues = $this->notificationScan(['fromEmail' => $reference])->check(
+                $issues = $this->notificationScan(['fromEmail' => $reference], configuration: $configuration)->check(
                     $this->notification(Admin::class, ['recipients' => [['email' => $reference]]]),
                     []
                 );
@@ -283,6 +311,29 @@ class ReadinessScanTest extends TestCase
                 $_SERVER[$name] = $previous;
             }
         }
+    }
+
+    public function testReadinessIdentifiesUnavailableParentLayoutsAndSenderName(): void
+    {
+        $configuration = $this->createStub(NotificationTemplateConfiguration::class);
+        $configuration->method('getLayouts')->willReturn(['email.twig' => '{% extends "shared/email.twig" %}']);
+        $scan = $this->notificationScan([
+            'name' => 'Customer confirmation',
+            'fromName' => '$CUSTOM_SENDER_NAME',
+            'bodyHtml' => '{# {% extends "comment-only.twig" %} #}{% extends "email.twig" %}',
+            'bodyText' => '{% extends layoutName %}',
+        ], configuration: $configuration);
+        $task = $this->notification(Admin::class, ['name' => 'Confirmation', 'recipients' => [['email' => 'site@example.com']]])
+            + ['id' => 42, 'formId' => 1, 'formName' => 'Contact'];
+
+        $issues = $scan->scanTask($task)['results'];
+        $this->assertCount(3, $issues);
+        $this->assertSame('Confirmation', $issues[0]['context']['notificationName']);
+        $this->assertSame('$CUSTOM_SENDER_NAME', $issues[0]['params']['value']);
+        $this->assertSame('From Name', $issues[0]['params']['setting']);
+        $this->assertSame(['template' => 'Customer confirmation', 'setting' => 'HTML Body', 'layout' => 'shared/email.twig'], $issues[1]['params']);
+        $this->assertSame('Plain-Text Body', $issues[2]['params']['setting']);
+        $this->assertTrue($issues[2]['skipped']);
     }
 
     public function testTemplateFindingsIdentifyTheirOwnerForEditorLinks(): void
@@ -980,8 +1031,8 @@ class ReadinessScanTest extends TestCase
         return ['class' => $class, 'metadata' => json_encode($metadata + ['template' => 1])];
     }
 
-    private function notificationScan(array $template = [], ?\Closure $elementFieldExists = null): NotificationReadinessScan
+    private function notificationScan(array $template = [], ?\Closure $elementFieldExists = null, ?NotificationTemplateConfiguration $configuration = null): NotificationReadinessScan
     {
-        return new NotificationReadinessScan($this->db, static fn () => $template + ['subject' => 'Hello', 'fromName' => 'Site', 'fromEmail' => 'site@example.com'], $elementFieldExists);
+        return new NotificationReadinessScan($this->db, static fn () => $template + ['subject' => 'Hello', 'fromName' => 'Site', 'fromEmail' => 'site@example.com'], $elementFieldExists, $configuration ?? $this->createStub(NotificationTemplateConfiguration::class));
     }
 }

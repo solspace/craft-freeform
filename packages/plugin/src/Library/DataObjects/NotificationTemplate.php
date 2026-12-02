@@ -13,11 +13,11 @@
 
 namespace Solspace\Freeform\Library\DataObjects;
 
-use craft\web\View;
 use Solspace\Freeform\Library\Exceptions\DataObjects\EmailTemplateException;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificatorInterface;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
 use Symfony\Component\Serializer\Annotation\Ignore;
@@ -50,7 +50,7 @@ class NotificationTemplate implements IdentificatorInterface
     public string $subject;
     public string $body;
     public string $textBody;
-    public bool $autoText;
+    public bool $autoText = false;
 
     public function __set(string $name, $value): void
     {
@@ -113,22 +113,7 @@ class NotificationTemplate implements IdentificatorInterface
         $template->replyToEmail = $template->getMetadata('replyToEmail');
         $template->subject = $template->getMetadata('subject', $failOnError) ?? '';
 
-        $body = $text = $template->templateData;
-
-        $textPattern = "/({#\\s*text\\s*#}\n?)([\\s\\S]*)({#\\s*\\/text\\s*#}\n?)/";
-        if (preg_match($textPattern, $body, $textMatches)) {
-            $text = $textMatches[2];
-            $body = preg_replace($textPattern, '', $template->templateData);
-            $template->autoText = false;
-        } else {
-            $template->autoText = true;
-        }
-
-        $body = preg_replace("/{#.*#}\n?/", '', $body);
-        $text = preg_replace("/{#.*#}\n?/", '', $text);
-
-        $template->body = $body;
-        $template->textBody = $text;
+        ['bodyHtml' => $template->body, 'bodyText' => $template->textBody, 'autoText' => $template->autoText] = self::getFileBodies($template->templateData);
 
         $includeAttachments = $template->getMetadata('includeAttachments');
         $template->includeAttachments = $includeAttachments && 'true' === strtolower($includeAttachments);
@@ -150,10 +135,7 @@ class NotificationTemplate implements IdentificatorInterface
             $isTwigValue = TwigHelper::isTwigValue($pdfTemplateIds);
             $idArrayString = $pdfTemplateIds;
             if ($isTwigValue) {
-                $idArrayString = \Craft::$app->view->renderString(
-                    $pdfTemplateIds,
-                    templateMode: View::TEMPLATE_MODE_CP
-                );
+                $idArrayString = FormTemplateTwig::render($pdfTemplateIds, []);
             }
 
             $idArrayString = trim($idArrayString);
@@ -163,6 +145,19 @@ class NotificationTemplate implements IdentificatorInterface
         }
 
         return $template;
+    }
+
+    /** Extract the file's message bodies without evaluating notification metadata. */
+    public static function getFileBodies(string $source): array
+    {
+        $textPattern = "/({#\\s*text\\s*#}\n?)([\\s\\S]*)({#\\s*\\/text\\s*#}\n?)/";
+        $hasText = preg_match($textPattern, $source, $textMatches);
+
+        return [
+            'bodyHtml' => preg_replace("/{#.*#}\n?/", '', $hasText ? preg_replace($textPattern, '', $source) : $source),
+            'bodyText' => preg_replace("/{#.*#}\n?/", '', $hasText ? $textMatches[2] : $source),
+            'autoText' => !$hasText,
+        ];
     }
 
     #[Ignore]

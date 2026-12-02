@@ -123,7 +123,7 @@
                     id: 'freeform-notification-scan', icon: 'envelope', action: 'scan-notifications',
                     title: 'Notification Readiness'|t('freeform'),
                     summary: 'Check enabled notifications for configuration issues.'|t('freeform'),
-                    description: 'Check enabled notifications on active forms for missing templates, recipient fields, rules, and invalid email settings. This checks saved configuration only; it does not render Twig or test email delivery.'|t('freeform'),
+                    description: 'Check saved settings for enabled notifications on active forms, including templates, recipients, rules, sender references, and shared layouts. The check runs without rendering Twig or sending email.'|t('freeform'),
                     starting: 'Checking notifications…'|t('freeform'),
                     success: 'No notification configuration issues found. Checked {scanned} enabled notifications.'|t('freeform'),
                     successSingular: 'No notification configuration issues found. Checked {scanned} enabled notification.'|t('freeform')

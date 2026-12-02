@@ -147,7 +147,8 @@ class DigestService extends Component
                 'updates' => $isFullDigest ? $this->getUpdateData() : [],
                 'loggingStyle' => Freeform::getInstance()->getSettings()->getEffectiveLoggingStyle(),
                 'activityRetentionDays' => max(1, min(365, Freeform::getInstance()->getSettings()->activityRetentionDays)),
-            ]
+            ],
+            trustedTemplate: true,
         );
 
         $message->setTo($recipients);

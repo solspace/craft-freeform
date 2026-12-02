@@ -12,10 +12,16 @@ use Solspace\Freeform\Fields\Properties\Options\Elements\Types\Users\Users;
 use Solspace\Freeform\Fields\Properties\Options\OptionsConfigurationInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Templates\NotificationTemplateConfiguration;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
+use Twig\Environment;
+use Twig\Error\SyntaxError;
+use Twig\Loader\ArrayLoader;
+use Twig\Source;
+use Twig\Token;
 
 /**
  * Static configuration checks only: never renders Twig or sends a notification.
@@ -25,8 +31,12 @@ class NotificationReadinessScan
     private \Closure $loadTemplate;
     private \Closure $elementFieldExists;
 
-    public function __construct(private Connection $db, ?\Closure $loadTemplate = null, ?\Closure $elementFieldExists = null)
-    {
+    public function __construct(
+        private Connection $db,
+        ?\Closure $loadTemplate = null,
+        ?\Closure $elementFieldExists = null,
+        private NotificationTemplateConfiguration $configuration = new NotificationTemplateConfiguration(),
+    ) {
         $this->loadTemplate = $loadTemplate ?? \Closure::fromCallable([$this, 'loadTemplate']);
         $this->elementFieldExists = $elementFieldExists ?? static function (string $value): bool {
             $fields = \Craft::$app->getFields();
@@ -146,17 +156,93 @@ class NotificationReadinessScan
             if ('' === trim($template['subject'] ?? '')) {
                 $addTemplate('Notification template “{template}” has no subject.', params: $params);
             }
-            if ('' === trim($template['fromName'] ?? '')) {
-                $addTemplate('Notification template “{template}” has no sender name.', params: $params);
+            foreach (['fromName' => 'From Name', 'fromEmail' => 'From Email'] as $field => $setting) {
+                $value = $template[$field] ?? '';
+                if ('' === trim($value)) {
+                    $addTemplate('fromEmail' === $field ? 'Notification template “{template}” has no sender email.' : 'Notification template “{template}” has no sender name.', params: $params);
+                } elseif (preg_match('/\A\$(?:\w+|\{\w+\})\z/', trim($value))) {
+                    $this->checkSenderReference($notification, $field, $value, $addTemplate, $params + ['setting' => $setting]);
+                } elseif ('fromEmail' === $field && !$this->isTemplate($value) && !filter_var(trim($value), \FILTER_VALIDATE_EMAIL)) {
+                    $addTemplate('Notification template “{template}” has an invalid sender email: “{value}”.', params: $params + ['value' => $value]);
+                }
             }
-            if ('' === trim($template['fromEmail'] ?? '')) {
-                $addTemplate('Notification template “{template}” has no sender email.', params: $params);
-            } elseif (!$this->isValidEmail($template['fromEmail'])) {
-                $addTemplate('Notification template “{template}” has an invalid sender email: “{value}”.', params: $params + ['value' => $template['fromEmail']]);
+
+            foreach (['bodyHtml' => 'HTML Body', 'bodyText' => 'Plain-Text Body'] as $field => $setting) {
+                if ('bodyText' === $field && !empty($template['autoText'])) {
+                    continue;
+                }
+                $layouts = null;
+                $seen = [];
+                $this->checkLayoutReferences($template[$field] ?? '', $addTemplate, $params + ['setting' => $setting], $layouts, $seen);
             }
         }
 
         return $issues;
+    }
+
+    private function checkSenderReference(array $notification, string $field, string $reference, \Closure $add, array $params): void
+    {
+        $sites = \Craft::$app->getSites()->getAllSites();
+        if (isset($notification['formId'])) {
+            $formSites = (new Query())->select('siteId')->from('{{%freeform_forms_sites}}')
+                ->where(['formId' => $notification['formId']])->all($this->db)
+            ;
+            if ($formSites) {
+                $siteIds = array_map('intval', array_column($formSites, 'siteId'));
+                $sites = array_filter($sites, static fn ($site) => \in_array($site->id, $siteIds, true));
+            }
+        }
+
+        $mailSettings = App::mailSettings();
+        foreach ($sites as $site) {
+            $systemValue = $mailSettings->siteOverrides[$site->uid][$field] ?? $mailSettings->{$field};
+            $resolved = str_starts_with($reference, '$') ? $this->configuration->resolveSenderReference($field, $reference, $systemValue) : null;
+            $details = $params + ['value' => $reference, 'site' => $site->name];
+            if (null === $resolved) {
+                $add('Notification template “{template}” uses unregistered sender reference “{value}” in “{setting}” for site “{site}”. Register it under notificationTemplates.senderAliases in config/freeform.php or use the configured sender.', params: $details);
+            } elseif ('' === $resolved || ('fromEmail' === $field && !filter_var($resolved, \FILTER_VALIDATE_EMAIL))) {
+                $add('Notification template “{template}” uses sender reference “{value}” in “{setting}” for site “{site}”, but it does not resolve to a valid value. Check the configured sender or environment variable.', params: $details);
+            }
+        }
+    }
+
+    private function checkLayoutReferences(string $source, \Closure $add, array $params, ?array &$layouts, array &$seen): void
+    {
+        if (!preg_match('/{%[-~]?\s*extends\b/', $source)) {
+            return;
+        }
+
+        try {
+            $tokens = (new Environment(new ArrayLoader()))->tokenize(new Source($source, 'notification body'));
+        } catch (SyntaxError) {
+            $add('Notification template “{template}” has invalid Twig in “{setting}”. Check the layout reference in the template editor.', true, $params);
+
+            return;
+        }
+
+        while (!$tokens->isEOF()) {
+            if (!$tokens->next()->test(Token::BLOCK_START_TYPE) || !$tokens->nextIf(Token::NAME_TYPE, 'extends')) {
+                continue;
+            }
+            if (!$tokens->test(Token::STRING_TYPE) || !$tokens->look()->test(Token::BLOCK_END_TYPE)) {
+                $add('Notification template “{template}” selects a Twig layout dynamically in “{setting}”. Verify that each possible layout or its email layout directory is registered in config/freeform.php.', true, $params);
+
+                continue;
+            }
+
+            $name = $tokens->next()->getValue();
+            if (isset($seen[$name])) {
+                continue;
+            }
+            $seen[$name] = true;
+            $layouts ??= $this->configuration->getLayouts();
+            if (!isset($layouts[$name])) {
+                $add('Notification template “{template}” uses unavailable Twig layout “{layout}” in “{setting}”. Register the layout under notificationTemplates.layouts or its email layout directory under notificationTemplates.layoutDirectories in config/freeform.php. Make sure the file is readable.', params: $params + ['layout' => $name]);
+
+                continue;
+            }
+            $this->checkLayoutReferences($layouts[$name], $add, $params, $layouts, $seen);
+        }
     }
 
     private function metadata(array $notification): array
@@ -281,7 +367,7 @@ class NotificationReadinessScan
 
             $template['name'] = $template['templateName'] ?: $identifier;
 
-            return $template;
+            return $template + NotificationTemplate::getFileBodies($content);
         }
 
         return false;

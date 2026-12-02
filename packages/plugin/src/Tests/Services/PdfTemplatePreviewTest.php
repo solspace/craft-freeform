@@ -14,6 +14,7 @@ use Twig\Environment;
 use Twig\Error\SyntaxError;
 use Twig\Lexer;
 use Twig\Loader\ArrayLoader;
+use Twig\Sandbox\SecurityNotAllowedTagError;
 use Twig\Source;
 use Twig\TokenStream;
 use yii\web\ForbiddenHttpException;
@@ -56,6 +57,15 @@ class PdfTemplatePreviewTest extends TestCase
 
         $this->expectException(SyntaxError::class);
         $mailer->renderPdf("<h1>Draft</h1>\n{% if %}", 'draft.pdf', []);
+    }
+
+    public function testPdfTemplatesCannotIncludeSiteTemplates(): void
+    {
+        $mailer = (new \ReflectionClass(MailerService::class))->newInstanceWithoutConstructor();
+
+        $this->expectException(SecurityNotAllowedTagError::class);
+        $this->expectExceptionMessage('Notification: PDF attachment body');
+        $mailer->renderPdf('{% include "footer.twig" %}', 'draft.pdf', []);
     }
 
     public function testFilenameHighlightingScriptDoesNotBreakTheSurroundingTwigTemplate(): void

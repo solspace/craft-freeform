@@ -7,6 +7,15 @@
 - Restored `{% extends %}` / `{% block %}` for sandboxed notification bodies, limited to approved layout roots (default `_shared/emails`, plus Freeform’s email template directory and any `notificationTemplates.layoutDirectories` / `layouts` in `config/freeform.php`). Parent layouts stay sandboxed. For shared HTML headers/footers without Twig inheritance, use Notification Wrappers. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
 - Auto-generated notification plain-text bodies are now built from the final rendered HTML (after layout inheritance and wrappers). Explicit plain-text bodies are unchanged. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
 - Added sender reference and shared layout checks to **Freeform → Settings → Diagnostics → Notification Readiness**. The check identifies the affected notifications and explains the configuration changes they need. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+- Fixed indexing and searching custom submission attributes registered through Craft’s search events. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
+
+## 5.19.2 - 2026-12-02
+
+### Fixed
+- Temporarily restored shared notification template rendering from before the 5.19.1 sandbox expansion so env vars, `{% extends %}`, wrappers, and file-based templates work again without extra config. Form-specific templates remain sandboxed. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+
+### Security
+- Updated the `minimatch` build dependency to 11.0.8 to address Dependabot security alerts.
 
 ## 5.19.1 - 2026-12-02
 

@@ -1,14 +1,17 @@
 # Solspace Freeform Changelog
 
-## Unreleased
+## 5.19.3 - 2026-12-02
 
 ### Added
-- Added sorting beside search in the notification template lists. Templates are sorted by name A–Z by default. [#2726](https://github.com/solspace/craft-freeform/discussions/2726)
+- Added sorting to the email template and wrapper lists. Sort by name, handle, or file name, depending on the list. The default is **Name (A–Z)**. [#2726](https://github.com/solspace/craft-freeform/discussions/2726)
 
 ### Fixed
-- Fixed indexing and searching custom submission attributes registered through Craft’s search events. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
 - Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2730](https://github.com/solspace/craft-freeform/issues/2730)
-- Fixed removing and submitting files uploaded through headless File Drag & Drop fields.
+- Fixed headless File Drag & Drop so visitors can remove uploaded files and submit the files they keep. Headless projects using Freeform’s client need the updated `@solspace/freeform-core` and `@solspace/freeform-extensions` packages.
+- Removed a legacy index from the shared CRM field cache that caused Salesforce Lead fields to disappear from **Field Mapping**. [#2725](https://github.com/solspace/craft-freeform/issues/2725)
+- Fixed a regression from 5.13.6 that prevented custom submission attributes registered through Craft’s search events from being indexed. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
+- Improved the contrast of read-only text areas in the form builder in dark mode.
+- Aligned the **No results found** message with the template list when a search returns no matches.
 
 ## 5.19.2 - 2026-12-02
 

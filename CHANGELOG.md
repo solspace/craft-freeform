@@ -1,30 +1,40 @@
 # Solspace Freeform Changelog
 
-## 5.19.1 - Unreleased
+## 5.19.1 - 2026-12-02
 
 ### Added
-- Added **Reply to submission** on individual submissions in Freeform Pro. New Pro installs default to optional replies. Admins can configure the workflow, default subject, opening greeting, and signature on the **Submission Replies** settings page. Staff can email a saved submitter address with optional Cc and Bcc recipients and insert saved field values into plain-text replies. The optional workflow keeps reply history, the expected workflow flags submissions and lets staff mark exceptions as **No reply needed**, and **Track until replied** keeps flags visible until a reply is sent.
-- Added **Captcha.eu**, **Question**, and **Snaptcha** CAPTCHA integrations. Each can be enabled per form.
-  - **Question** randomly displays one configured prompt and supports multiple accepted answers per prompt. **Sample questions** adds five editable examples. Sample prompts and default errors are available in English, German, French, Italian, and Dutch.
-  - **Snaptcha** requires the Snaptcha Craft plugin.
-  - **Captcha.eu** and **Question** support headless forms.
-- Added **Akismet**, **CleanTalk**, and **OOPSpam** integrations to screen final form submissions for spam. Each can be enabled per form.
+- Added **Reply to submission** in Freeform Pro.
+  - Staff with permission can send plain-text replies from a submission, use Cc and Bcc, and insert saved field values. Sent replies are saved in the submission’s history.
+  - Admins can set a default subject, greeting, and signature in **Submission Replies**. Existing Pro installs can opt in there.
+  - Choose from three reply workflows.
+    - **Replies are optional** lets staff reply as needed without flags. This is the default for new Pro installs.
+    - **Replies are expected** flags submissions as **Needs reply** and lets staff mark exceptions as **No reply needed**.
+    - **Track until replied** keeps the **Needs reply** flag visible until staff send a reply.
+- Added per-form CAPTCHA and spam protection integrations.
+  - **All editions** can use **Snaptcha** with the Snaptcha Craft plugin.
+  - **Lite and Pro** get two CAPTCHA options and three spam filters.
+    - **Captcha.eu** and **Question** support headless forms. **Question** picks one configured prompt at random and accepts multiple answers per prompt. **Sample questions** adds five editable examples. The sample prompts and default error messages are available in English, German, French, Italian, and Dutch.
+    - **Akismet**, **CleanTalk**, and **OOPSpam** screen final submissions for spam.
 - Added support for sending multiple named CAPTCHA responses in a GraphQL submission.
-- Added **HubSpot (Service Key)** as a CRM integration. Map contacts, companies, and deals, and create associations between the records sent by a submission.
+- Added the **HubSpot (Service Key)** CRM integration. Map form fields to contacts, companies, and deals, and create associations between records from the same submission.
 
 ### Changed
+- Updated Composer requirements to allow Craft 5.12 and later 5.x releases, align Symfony and PhpSpreadsheet constraints with Craft, and require Stripe PHP SDK 13–15.
 - Moved **Honeypot** and **Javascript Test** to **Spam Blocking** in the integration settings and form builder, preserving their existing settings.
 - Renamed **General** to **Tracking & Monitoring** for Form Monitor, Google Tag Manager, and URL Parameter Tracking. Moved **Post Forwarding** to **Webhooks**.
 - Updated the **Dotdigital** setup guides and added a warning about the deprecated contact endpoint used by v2.
-- Unified selected-card styling across control panel settings and form setup, and aligned icons with their labels in Guided Setup.
 
 ### Fixed
-- Fixed form-specific email notification templates failing when `{{ form }}` is used to display the form name. [#2720](https://github.com/solspace/craft-freeform/issues/2720)
+- Fixed conditional notifications evaluating AI field rules before the results were saved. Failed AI field processing now shows an error on the submission.
+- Restored support for `{{ form }}` as the form name in form-specific email notification templates. [#2720](https://github.com/solspace/craft-freeform/issues/2720)
 - Fixed folder checks and installation in **Settings → Demo Templates**. [#2719](https://github.com/solspace/craft-freeform/issues/2719)
 - Fixed **Dotdigital v3** so it sends the selected email opt-in and format settings. **Verified Double** allows Dotdigital to request confirmation when resubscribing a contact.
 
 ### Security
 - Restricted **File Upload** and **File Drag & Drop** fields to files uploaded for the current form session or already attached to the submission being edited.
+- Hardened the background spam-validation lookup so it can check pending jobs without instantiating PHP classes.
+- Extended Twig sandboxing to shared notification templates, email wrappers, PDF templates, and scheduled export notifications. Custom templates that use Craft globals, template includes, or functions outside the sandbox may need updates.
+- Updated React Router and the `glob` build dependency to address upstream security advisories.
 
 ## 5.19.0 - 2026-11-29
 

@@ -12,7 +12,7 @@ Features vary by edition. [Compare Express, Lite, and Pro](https://docs.solspace
 
 ## Getting started
 
-- **Freeform 5.19** requires Craft CMS 5.12.x and PHP 8.2 or later.
+- **Freeform 5.19.1 and later in the 5.x series** require Craft CMS 5.12 or later within Craft 5, and PHP 8.2 or later.
 - **Freeform 5.18.x** is the last series to support Craft 4 (4.17 and later).
 
 For full requirements and setup instructions, see [Installing and updating](https://docs.solspace.com/craft/freeform/v5/setup/installing-updating/).

@@ -1,5 +1,10 @@
 # Solspace Freeform Changelog
 
+## 5.19.2 - 2026-12-02
+
+### Fixed
+- Temporarily restored shared notification template rendering from before the 5.19.1 sandbox expansion so env vars, `{% extends %}`, wrappers, and file-based templates work again without extra config. Form-specific templates remain sandboxed. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+
 ## 5.19.1 - 2026-12-02
 
 ### Added
@@ -25,7 +30,6 @@
 - Updated the **Dotdigital** setup guides and added a warning about the deprecated contact endpoint used by v2.
 
 ### Fixed
-- Temporarily restored shared notification template rendering from before the 5.19.1 sandbox expansion so env vars, `{% extends %}`, wrappers, and file-based templates work again without extra config. Form-specific templates remain sandboxed. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
 - Fixed conditional notifications evaluating AI field rules before the results were saved. Failed AI field processing now shows an error on the submission.
 - Restored support for `{{ form }}` as the form name in form-specific email notification templates. [#2720](https://github.com/solspace/craft-freeform/issues/2720)
 - Fixed folder checks and installation in **Settings → Demo Templates**. [#2719](https://github.com/solspace/craft-freeform/issues/2719)

@@ -1,6 +1,7 @@
 {% extends "freeform/notifications/_layout" %}
 
 {% set title = 'Notification Wrappers'|t('freeform') %}
+{% set sortByHandle = true %}
 {% set showTemplateSearch = list|length > 0 %}
 
 {% set canManageTemplates = currentUser.can('freeform-notificationsManage') %}

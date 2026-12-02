@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Added sorting beside search in the notification template lists. Templates are sorted by name A–Z by default. [#2726](https://github.com/solspace/craft-freeform/discussions/2726)
+
 ### Fixed
 - Fixed indexing and searching custom submission attributes registered through Craft’s search events. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
 

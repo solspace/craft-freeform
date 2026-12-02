@@ -7,7 +7,7 @@
 
 {% block toolbar %}
     {% if showTemplateSearch ?? false %}
-        {% include 'freeform/notifications/_search' only %}
+        {% include 'freeform/notifications/_search' with {sortByHandle: sortByHandle ?? false} only %}
     {% endif %}
 {% endblock %}
 

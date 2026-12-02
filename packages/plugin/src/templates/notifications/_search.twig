@@ -1,22 +1,102 @@
-<div class="ff-template-search texticon search icon">
-    <input id="ff-template-search"
-           type="search"
-           class="text fullwidth"
-           aria-label="{{ 'Search templates'|t('freeform') }}"
-           aria-controls="templates"
-           placeholder="{{ 'Search templates…'|t('freeform') }}"
-           data-no-results="{{ 'No results found.'|t('freeform') }}">
+{% macro sortIcon(direction) %}
+    <span class="ff-template-sort-icon" data-direction="{{ direction }}" data-icon="{{ direction }}" aria-hidden="true"></span>
+{% endmacro %}
+
+{% import _self as sortUi %}
+{% set defaultSortLabel = 'Name (A–Z)'|t('freeform') %}
+{% set sortGroups = {
+    name: {
+        label: 'Name'|t('freeform'),
+        asc: defaultSortLabel,
+        desc: 'Name (Z–A)'|t('freeform'),
+    },
+    identifier: {
+        label: sortByHandle ? 'Handle'|t('freeform') : 'File name'|t('freeform'),
+        asc: sortByHandle ? 'Handle (A–Z)'|t('freeform') : 'File name (A–Z)'|t('freeform'),
+        desc: sortByHandle ? 'Handle (Z–A)'|t('freeform') : 'File name (Z–A)'|t('freeform'),
+    },
+} %}
+
+<div id="ff-template-tools">
+    <div class="ff-template-search texticon search icon">
+        <input id="ff-template-search"
+               type="search"
+               class="text fullwidth"
+               aria-label="{{ 'Search templates'|t('freeform') }}"
+               aria-controls="templates"
+               placeholder="{{ 'Search templates…'|t('freeform') }}"
+               data-no-results="{{ 'No results found.'|t('freeform') }}">
+    </div>
+    <button type="button" class="btn menubtn" id="ff-template-sort" aria-labelledby="ff-template-sort-label ff-template-sort-value" data-direction="asc">
+        {{ sortUi.sortIcon('asc') }}
+        {{ sortUi.sortIcon('desc') }}
+        <span id="ff-template-sort-label" class="visually-hidden">{{ 'Sort templates'|t('freeform') }}</span>
+        <span id="ff-template-sort-value">{{ defaultSortLabel }}</span>
+    </button>
+    <div class="menu ff-template-sort-menu" aria-labelledby="ff-template-sort-label">
+        {% for field, group in sortGroups %}
+            {% if not loop.first %}<hr>{% endif %}
+            <div class="ff-template-sort-heading" id="ff-template-sort-group-{{ field }}">{{ group.label }}</div>
+            <ul aria-labelledby="ff-template-sort-group-{{ field }}">
+                {% for direction, label in {asc: group.asc, desc: group.desc} %}
+                    <li>
+                        <a{% if field == 'name' and direction == 'asc' %} class="sel"{% endif %} data-field="{{ field }}" data-direction="{{ direction }}" data-label="{{ label }}">
+                            <span class="ff-template-sort-option">
+                                {{ sortUi.sortIcon(direction) }}
+                                <span>{{ direction == 'asc' ? 'A–Z'|t('freeform') : 'Z–A'|t('freeform') }}</span>
+                                <svg class="ff-template-sort-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m3.5 8 3 3 6-6"/>
+                                </svg>
+                            </span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endfor %}
+    </div>
 </div>
 
 {% js %}
 (() => {
     const input = document.getElementById('ff-template-search');
+    const sortButton = document.getElementById('ff-template-sort');
+    const sortLabel = document.getElementById('ff-template-sort-value');
+    const sortOptions = sortButton.nextElementSibling.querySelectorAll('[data-field]');
+    const tools = document.getElementById('ff-template-tools');
     const table = document.getElementById('templates');
     const body = table.tBodies[0];
     const status = document.createElement('p');
     status.className = 'ff-template-search-status light';
     status.setAttribute('role', 'status');
     table.after(status);
+
+    const collator = new Intl.Collator(document.documentElement.lang || undefined, {numeric: true, sensitivity: 'base'});
+    const getIdentifier = row => row.cells[1].querySelector('code').textContent;
+    let activeSort = sortOptions[0];
+    const sortRows = () => {
+        const {field, direction} = activeSort.dataset;
+        const order = direction === 'desc' ? -1 : 1;
+        const getValue = field === 'identifier' ? getIdentifier : row => row.dataset.name;
+        const rows = Array.from(body.rows);
+        const sorted = rows.slice().sort((a, b) =>
+            order * collator.compare(getValue(a), getValue(b)) || collator.compare(getIdentifier(a), getIdentifier(b))
+        );
+        if (sorted.some((row, index) => row !== rows[index])) body.append(...sorted);
+    };
+
+    const menuButton = new Garnish.MenuBtn(sortButton, {
+        onOptionSelect(option) {
+            activeSort.classList.remove('sel');
+            activeSort = option;
+            activeSort.classList.add('sel');
+            sortButton.dataset.direction = option.dataset.direction;
+            sortLabel.textContent = option.dataset.label;
+            sortRows();
+        },
+    });
+    sortButton.addEventListener('click', event => {
+        if (event.detail === 0 && !menuButton.showingMenu) menuButton.showMenu();
+    });
 
     const normalize = text => text.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'");
     const filter = () => {
@@ -25,62 +105,134 @@
 
         for (const row of body.rows) {
             const name = row.cells[0].textContent;
-            const fileOrHandle = row.cells[1].querySelector('code').textContent;
+            const fileOrHandle = getIdentifier(row);
             const text = normalize(name + ' ' + fileOrHandle);
             row.hidden = !terms.every(term => text.includes(term));
             if (!row.hidden) matches++;
         }
 
-        input.parentElement.hidden = body.rows.length === 0;
+        tools.hidden = body.rows.length === 0;
         status.textContent = body.rows.length && !matches ? input.dataset.noResults : '';
     };
 
     input.addEventListener('input', filter);
-    window.addEventListener('pageshow', filter);
-    new MutationObserver(filter).observe(body, {childList: true});
-    filter();
+    const update = () => {
+        sortRows();
+        filter();
+    };
+    window.addEventListener('pageshow', update);
+    new MutationObserver(update).observe(body, {childList: true});
+    update();
 })();
 {% endjs %}
 
 {% css %}
-#toolbar:has(> .ff-template-search) {
+#toolbar:has(> #ff-template-tools) {
     min-inline-size: 0;
 }
 
-.ff-template-search {
-    inline-size: clamp(15rem, 34vw, 36rem);
+#ff-template-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    inline-size: clamp(18rem, 42vw, 42rem);
     max-inline-size: 100%;
     min-inline-size: 0;
     margin-inline-start: auto;
 }
 
+.ff-template-search {
+    flex: 1;
+    min-inline-size: 0;
+}
+
+#ff-template-sort {
+    gap: 6px;
+    max-inline-size: 60%;
+    min-inline-size: 0;
+}
+
+#ff-template-sort-value {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ff-template-sort-icon,
+.ff-template-sort-check {
+    flex: none;
+}
+
+.ff-template-sort-icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 16px;
+    block-size: 16px;
+}
+
+#ff-template-sort[data-direction="asc"] > [data-direction="desc"],
+#ff-template-sort[data-direction="desc"] > [data-direction="asc"] {
+    display: none;
+}
+
+.ff-template-sort-menu {
+    inline-size: 10rem;
+}
+
+.ff-template-sort-heading {
+    padding-block: 6px 2px;
+    color: var(--light-text-color);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ff-template-sort-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ff-template-sort-check {
+    margin-inline-start: auto;
+    visibility: hidden;
+}
+
+.ff-template-sort-menu .sel .ff-template-sort-check {
+    visibility: visible;
+}
+
 @media (max-width: 60.8125rem) {
-    #header:has(.ff-template-search:not([hidden])) {
+    #header:has(#ff-template-tools:not([hidden])) {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        inline-size: 100%;
     }
 
-    #header:has(.ff-template-search:not([hidden])) #toolbar {
-        flex-basis: 9rem;
+    #header:has(#ff-template-tools:not([hidden])) #toolbar {
+        flex-basis: 18rem;
     }
 
-    #header:has(.ff-template-search:not([hidden])) #action-buttons {
+    #header:has(#ff-template-tools:not([hidden])) #action-buttons {
         margin-block-start: 0;
     }
 
-    #toolbar > .ff-template-search {
+    #toolbar > #ff-template-tools {
         margin-block-start: 0 !important;
     }
 }
 
 @media (max-width: 36rem) {
-    #header:has(.ff-template-search:not([hidden])) #page-title {
+    #header:has(#ff-template-tools:not([hidden])) :is(#page-title, #toolbar) {
         flex-basis: 100%;
+    }
+
+    #ff-template-tools {
+        inline-size: 100%;
     }
 }
 
-.ff-template-search[hidden],
+#ff-template-tools[hidden],
 #templates tbody > tr[hidden] {
     display: none !important;
 }

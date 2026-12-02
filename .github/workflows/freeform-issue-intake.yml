@@ -1,0 +1,49 @@
+name: Freeform issue intake
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Open issue number to initialize if it has no Freeform stage
+        required: true
+        type: string
+
+permissions:
+  issues: write
+
+jobs:
+  initialize-stage:
+    if: github.repository == 'solspace/craft-freeform'
+    concurrency: freeform-stage-${{ github.event.issue.number || inputs.issue_number }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set the initial Freeform stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FREEFORM_STAGE_FIELD_ID: '50758443'
+        shell: bash
+        run: |
+          issue_number=$(jq -er '(.issue.number // .inputs.issue_number) | tostring | select(test("^[1-9][0-9]*$"))' "$GITHUB_EVENT_PATH")
+          issue_path="repos/$GITHUB_REPOSITORY/issues/$issue_number"
+          api_version='X-GitHub-Api-Version: 2026-03-10'
+
+          state=$(gh api "$issue_path" --header "$api_version" --jq '.state')
+          if [[ "$state" != 'open' ]]; then
+            echo "Issue #$issue_number is closed. Skipping."
+            exit 0
+          fi
+
+          stage=$(gh api "$issue_path/issue-field-values" --header "$api_version" --paginate \
+            --jq ".[] | select(.issue_field_id == $FREEFORM_STAGE_FIELD_ID) | .single_select_option.name")
+          if [[ -n "$stage" ]]; then
+            echo "Issue #$issue_number already has a Freeform stage. Skipping."
+            exit 0
+          fi
+
+          jq -n --argjson field_id "$FREEFORM_STAGE_FIELD_ID" \
+            '{issue_field_values: [{field_id: $field_id, value: "New"}]}' |
+            gh api "$issue_path/issue-field-values" --method POST --header "$api_version" --input - >/dev/null
+          echo "Set the Freeform stage to New for issue #$issue_number."

@@ -261,7 +261,7 @@ class MailerService extends BaseService implements MailHandlerInterface
             $cc = $render($notification->getCc(), 'CC');
             $cc = StringHelper::extractSeparatedValues($cc);
             if (!empty($cc)) {
-                $message->setCc($sandboxed ? $cc : $this->parseEnvInArray($cc));
+                $message->setCc($this->parseEnvInArray($cc));
             }
         }
 
@@ -269,13 +269,13 @@ class MailerService extends BaseService implements MailHandlerInterface
             $bcc = $render($notification->getBcc(), 'BCC');
             $bcc = StringHelper::extractSeparatedValues($bcc);
             if (!empty($bcc)) {
-                $message->setBcc($sandboxed ? $bcc : $this->parseEnvInArray($bcc));
+                $message->setBcc($this->parseEnvInArray($bcc));
             }
         }
 
         if ($notification->getReplyToEmail()) {
             $replyToName = $render($notification->getReplyToName() ?? '', 'Reply-To Name');
-            $replyToName = trim($sandboxed ? $replyToName : App::parseEnv($replyToName));
+            $replyToName = trim((string) App::parseEnv($replyToName));
             $replyToName = htmlspecialchars_decode($replyToName, \ENT_QUOTES);
             $replyTo = $this->getSystemDefault('replyToEmail', $notification->getReplyToEmail(), $templateValues, $sandboxed);
             if (!empty($replyTo)) {
@@ -292,7 +292,7 @@ class MailerService extends BaseService implements MailHandlerInterface
         if ($presetAssets && Freeform::getInstance()->isPro()) {
             if (!\is_array($presetAssets) && TwigHelper::isTwigValue($presetAssets)) {
                 $presetAssets = $render($presetAssets, 'Predefined Assets');
-                $presetAssets = trim($sandboxed ? $presetAssets : App::parseEnv($presetAssets));
+                $presetAssets = trim((string) App::parseEnv($presetAssets));
 
                 $delimiters = [',', '.', '|', '!', '?'];
 
@@ -617,12 +617,9 @@ class MailerService extends BaseService implements MailHandlerInterface
                 return trim((string) App::parseEnv($overrides[$key] ?? $mailSettings->{$key}));
             }
 
-            if (str_starts_with($address, '$') && 'replyToEmail' !== $key) {
-                $settings = Freeform::getInstance()->settings->getSettingsModel();
-                $configuredDefault = 'fromEmail' === $key ? $settings->defaultFromEmail : $settings->defaultFromName;
-                if ($address === $configuredDefault) {
-                    return trim((string) App::parseEnv($configuredDefault));
-                }
+            // Plain Craft env vars (e.g. $EMAIL_SYSTEM) are not Twig — resolve them even in the sandbox.
+            if (preg_match('/^\$\w+$/', trim($address))) {
+                return trim((string) App::parseEnv($address));
             }
         } elseif ($overrides) {
             if (!empty($overrides[$key])) {
@@ -640,7 +637,7 @@ class MailerService extends BaseService implements MailHandlerInterface
 
         $address = $this->renderNotificationString($address, $twigVariables, $field, $sandboxed);
 
-        return trim($sandboxed ? $address : App::parseEnv($address));
+        return trim((string) App::parseEnv($address));
     }
 
     private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = true, bool $escapeHtml = false): string

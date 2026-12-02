@@ -11,6 +11,7 @@ use Solspace\Freeform\Fields\Implementations\CheckboxesField;
 use Solspace\Freeform\Library\Templates\FormTemplateNodeVisitor;
 use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Library\Templates\TemplateFieldValue;
+use Twig\Error\LoaderError;
 use Twig\Markup;
 use Twig\Sandbox\SecurityError;
 
@@ -85,5 +86,70 @@ class FormTemplateTwigTest extends TestCase
         $this->expectException(SecurityError::class);
 
         FormTemplateTwig::render($source, []);
+    }
+
+    public function testExtendsAndBlockTagsAreAllowedForLayouts(): void
+    {
+        // Without a parent on the ArrayLoader this fails as a missing template, not a sandbox denial.
+        $this->expectException(LoaderError::class);
+
+        FormTemplateTwig::render(
+            '{% extends "email-layout" %}{% block body %}Hello{% endblock %}',
+            [],
+        );
+    }
+
+    public function testExtendsResolvesSiteLayoutTemplates(): void
+    {
+        $previousApp = \Craft::$app ?? null;
+        $templates = sys_get_temp_dir().'/freeform-twig-'.uniqid('', true);
+        mkdir($templates.'/_shared/emails', 0777, true);
+        file_put_contents(
+            $templates.'/_shared/emails/layout.twig',
+            'Prefix {% block body %}{% endblock %} Suffix',
+        );
+
+        \Craft::$app = new class($templates) {
+            public function __construct(private string $templates) {}
+
+            public function getConfig(): self
+            {
+                return $this;
+            }
+
+            public function getConfigFromFile(string $file): array
+            {
+                return [];
+            }
+
+            public function getPath(): self
+            {
+                return $this;
+            }
+
+            public function getSiteTemplatesPath(): string
+            {
+                return $this->templates;
+            }
+        };
+
+        FormTemplateTwig::resetEnvironments();
+
+        try {
+            self::assertSame(
+                'Prefix Hello Suffix',
+                FormTemplateTwig::render(
+                    '{% extends "_shared/emails/layout" %}{% block body %}Hello{% endblock %}',
+                    [],
+                ),
+            );
+        } finally {
+            FormTemplateTwig::resetEnvironments();
+            \Craft::$app = $previousApp;
+            @unlink($templates.'/_shared/emails/layout.twig');
+            @rmdir($templates.'/_shared/emails');
+            @rmdir($templates.'/_shared');
+            @rmdir($templates);
+        }
     }
 }

@@ -7,7 +7,6 @@ use craft\elements\Asset;
 use craft\web\Response;
 use Solspace\Freeform\Bundles\Form\Security\FormSecret;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
-use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
 use yii\web\BadRequestHttpException;
 use yii\web\NotFoundHttpException;
@@ -35,8 +34,13 @@ class FileUploadController extends BaseHeadlessController
             ], 400);
         }
 
-        $uploadToken = $this->resolveUploadToken();
-        $form->getProperties()->set(FormSecret::KEY, $uploadToken);
+        $uploadToken = FormSecret::getHeadlessUploadToken($this->request, $this->request->getBodyParam('uploadToken'));
+        $uploadSecret = FormSecret::getHeadlessUploadSecret($form, $uploadToken);
+        if (null === $uploadSecret) {
+            $uploadToken = FormSecret::issueHeadlessUploadToken($form);
+            $uploadSecret = FormSecret::getHeadlessUploadSecret($form, $uploadToken);
+        }
+        $form->getProperties()->set(FormSecret::KEY, $uploadSecret);
 
         if (!$field->getAssetSourceId()) {
             return $this->asHeadlessJson([
@@ -50,7 +54,7 @@ class FileUploadController extends BaseHeadlessController
             ->from(UnfinalizedFileRecord::TABLE)
             ->where([
                 'fieldHandle' => $fieldHandle,
-                'formToken' => $uploadToken,
+                'formToken' => $uploadSecret,
             ])
             ->count()
         ;
@@ -118,7 +122,11 @@ class FileUploadController extends BaseHeadlessController
             ], 400);
         }
 
-        $uploadToken = $this->resolveUploadToken();
+        $uploadToken = FormSecret::getHeadlessUploadToken($this->request, $this->request->getBodyParam('uploadToken'));
+        $uploadSecret = FormSecret::getHeadlessUploadSecret($form, $uploadToken);
+        if (null === $uploadSecret) {
+            throw new BadRequestHttpException('Invalid upload token.');
+        }
         $uid = (string) \Craft::$app->getRequest()->getBodyParam('id', '');
         if ('' === $uid) {
             throw new BadRequestHttpException('Missing file id.');
@@ -137,7 +145,7 @@ class FileUploadController extends BaseHeadlessController
             ->from(UnfinalizedFileRecord::TABLE)
             ->where([
                 'assetId' => $asset->id,
-                'formToken' => $uploadToken,
+                'formToken' => $uploadSecret,
                 'fieldHandle' => $fieldHandle,
             ])
             ->count()
@@ -162,19 +170,6 @@ class FileUploadController extends BaseHeadlessController
         $this->getResponseHelper()->applyNoStore($response);
 
         return $response;
-    }
-
-    private function resolveUploadToken(): string
-    {
-        $request = \Craft::$app->getRequest();
-        $token = $request->getHeaders()->get('X-Freeform-Upload-Token')
-            ?: $request->getBodyParam('uploadToken');
-
-        if (\is_string($token) && '' !== trim($token)) {
-            return trim($token);
-        }
-
-        return CryptoHelper::getUniqueToken(20);
     }
 
     private function validateCsrf(): void

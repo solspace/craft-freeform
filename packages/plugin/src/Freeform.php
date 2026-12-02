@@ -16,11 +16,13 @@ namespace Solspace\Freeform;
 use craft\base\Plugin;
 use craft\db\Table;
 use craft\events\IndexKeywordsEvent;
+use craft\events\PluginEvent;
 use craft\events\RegisterComponentTypesEvent;
 use craft\events\SearchEvent;
 use craft\events\SiteEvent;
 use craft\helpers\App;
 use craft\services\Fields;
+use craft\services\Plugins;
 use craft\services\ProjectConfig;
 use craft\services\Search;
 use craft\services\Sites;
@@ -202,6 +204,7 @@ class Freeform extends Plugin
     public const PERMISSION_SUBMISSIONS_READ_INDIVIDUAL = 'freeform-submissionsReadIndividual';
     public const PERMISSION_SUBMISSIONS_MANAGE = 'freeform-submissionsManage';
     public const PERMISSION_SUBMISSIONS_MANAGE_INDIVIDUAL = 'freeform-submissionsManageIndividual';
+    public const PERMISSION_SUBMISSIONS_REPLY = 'freeform-submissionsReply';
     public const PERMISSION_INTEGRATIONS_ACCESS = 'freeform-integrationsAccess';
     public const PERMISSION_INTEGRATIONS_MANAGE = 'freeform-integrationsManage';
     public const PERMISSION_NOTIFICATIONS_ACCESS = 'freeform-notificationsAccess';
@@ -344,6 +347,16 @@ class Freeform extends Plugin
         $schemaVersion = $projectConfig->get('plugins.freeform.extra.schemaVersion') ?? $composerPluginInfo['schemaVersion'];
 
         $this->schemaVersion ??= $schemaVersion;
+
+        if ($this->isPro() && null === $projectConfig->get('plugins.freeform')) {
+            // Craft creates the plugin's Project Config entry before firing this event.
+            \Craft::$app->getPlugins()->on(Plugins::EVENT_AFTER_INSTALL_PLUGIN, function (PluginEvent $event) use ($projectConfig): void {
+                if ($event->plugin === $this) {
+                    $projectConfig->set('plugins.freeform.settings.allowEmailResponses', true, 'Enable optional submission replies for a new Freeform Pro installation');
+                    $this->getSettings()->allowEmailResponses = true;
+                }
+            });
+        }
     }
 
     /**

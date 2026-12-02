@@ -51,6 +51,10 @@ for (const [name, script] of [
         <div data-install-result hidden tabindex="-1"></div>
       </div>`;
       form = document.querySelector("form")!;
+      // Browsers expose the hidden action input as form.action. jsdom does not.
+      Object.defineProperty(form, "action", {
+        value: form.elements.namedItem("action"),
+      });
       prefix = document.querySelector("#prefix")!;
       button = document.querySelector("button")!;
       root = document.querySelector("#demo-installer")!;
@@ -90,7 +94,9 @@ for (const [name, script] of [
       expect(element("[data-install-result]").hidden).toBe(true);
       expect(root.getAttribute("aria-busy")).toBe("true");
       expect(button.disabled).toBe(true);
-      const options = request.mock.calls[0][1];
+      const [url, options] = request.mock.calls[0];
+      expect(url).toBe(window.location.href);
+      expect(options.body.get("action")).toBe("freeform/codepack/install");
       expect(options.body.get("prefix")).toBe("freeform-demo");
       expect(options.body.get("CRAFT_CSRF_TOKEN")).toBe("csrf-test-token");
       finish(
@@ -228,7 +234,9 @@ for (const [name, script] of [
       expect(request).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       expect(request).toHaveBeenCalledTimes(1);
-      const data = request.mock.calls[0][1].body;
+      const [url, options] = request.mock.calls[0];
+      expect(url).toBe(window.location.href);
+      const data = options.body;
       expect(data.get("action")).toBe("freeform/codepack/check-destination");
       expect(data.get("prefix")).toBe("another-folder");
       expect(data.get("CRAFT_CSRF_TOKEN")).toBe("csrf-test-token");

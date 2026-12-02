@@ -5,6 +5,8 @@ namespace Solspace\Freeform\Tests\Services;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
@@ -13,6 +15,7 @@ use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
+use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\Notifications\NotificationWrappersService;
@@ -22,6 +25,8 @@ use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
 use Twig\Loader\ArrayLoader;
+use Twig\Sandbox\SecurityNotAllowedTagError;
+use Twig\TwigFunction;
 
 #[CoversClass(MailerService::class)]
 class MailerTemplateErrorsTest extends TestCase
@@ -150,7 +155,7 @@ class MailerTemplateErrorsTest extends TestCase
 
         $this->expectException(SyntaxError::class);
         $this->expectExceptionMessage('in "Notification: HTML body (footer.twig)" at line 2');
-        $this->mailer->compileMessage($notification, []);
+        $this->mailer->compileMessage($notification, [], trustedTemplate: true);
     }
 
     #[TestWith(['{{ missingValue }}', RuntimeError::class, ActivityContext::MAIL_RENDER_FAILED])]
@@ -162,13 +167,71 @@ class MailerTemplateErrorsTest extends TestCase
         $notification->body = $body;
 
         try {
-            $this->mailer->compileMessage($notification, []);
+            $this->mailer->compileMessage($notification, [], trustedTemplate: true);
             self::fail('Expected a Twig error');
         } catch (TwigError $exception) {
             self::assertInstanceOf($exceptionClass, $exception);
             self::assertStringContainsString('Notification: HTML body', $exception->getMessage());
             self::assertSame($reason, ActivityContext::exceptionReason($exception, ActivityContext::MAIL_RENDER_FAILED));
         }
+    }
+
+    #[TestWith([123])]
+    #[TestWith(['file-notification'])]
+    public function testConfigurableTemplatesCannotUseCraftIncludes(int|string $id): void
+    {
+        $notification = $this->notification();
+        $notification->id = $id;
+        $notification->body = '{% include "footer.twig" %}';
+        $this->twig->getLoader()->setTemplate('footer.twig', 'A normal site template');
+
+        $this->expectException(SecurityNotAllowedTagError::class);
+        $this->expectExceptionMessage('Notification: HTML body');
+        $this->mailer->compileMessage($notification, []);
+    }
+
+    public function testConfigurableStringsCannotUseCraftTwigFunctions(): void
+    {
+        $this->twig->addFunction(new TwigFunction('previewMarker', static fn (): string => 'Preview only'));
+
+        $this->expectException(SyntaxError::class);
+        $this->expectExceptionMessage('Unknown "previewMarker" function');
+        $this->mailer->renderString('{{ previewMarker() }}');
+    }
+
+    public function testConfigurableWrapperCannotUseCraftIncludes(): void
+    {
+        $notification = $this->notification();
+        $notification->wrapperId = 1;
+        $wrapper = $this->createStub(NotificationWrapperRecord::class);
+        $wrapper->method('__get')->with('content')->willReturn('{% include "footer.twig" %}');
+        $this->wrappers->method('getById')->with(1)->willReturn($wrapper);
+
+        $this->expectException(SecurityNotAllowedTagError::class);
+        $this->expectExceptionMessage('Notification: Wrapper');
+        $this->mailer->compileMessage($notification, []);
+    }
+
+    public function testNotificationValuesAreRenderedAsData(): void
+    {
+        $notification = $this->notification();
+        $notification->subject = '{{ value }}';
+        $notification->body = '<p>{{ value }}</p>';
+
+        $message = $this->mailer->compileMessage($notification, ['value' => '{{ 2 + 2 }}'])->getSymfonyEmail();
+        self::assertSame('{{ 2 + 2 }}', $message->getSubject());
+        self::assertSame('<p>{{ 2 + 2 }}</p>', $message->getHtmlBody());
+    }
+
+    public function testPaymentNotificationRendersRecordValues(): void
+    {
+        $notification = $this->notification();
+        $notification->subject = '{{ payments[0].amount|number_format(2) }} {{ payments[0].currency }}';
+        $payment = $this->createStub(PaymentRecord::class);
+        $payment->method('getAttributes')->willReturn(['amount' => 42, 'currency' => 'CAD']);
+
+        $message = $this->mailer->compileMessage($notification, ['payments' => [$payment]])->getSymfonyEmail();
+        self::assertSame('42.00 CAD', $message->getSubject());
     }
 
     #[TestWith(['filename', 'PDF attachment filename'])]
@@ -194,6 +257,55 @@ class MailerTemplateErrorsTest extends TestCase
         $message = $this->mailer->compileMessage($notification, []);
         self::assertSame('<main>Contact: person@example.com</main>', $message->getSymfonyEmail()->getHtmlBody());
         self::assertSame('Contact: person@example.com', $message->getSymfonyEmail()->getTextBody());
+    }
+
+    public function testFormSpecificNotificationRendersLegacyFormToken(): void
+    {
+        $notification = $this->notification();
+        $notification->formId = 7;
+        $notification->subject = '{{ form }} ({{ form.handle }})';
+        $notification->textBody = <<<'TWIG'
+            Section: Technical Support
+            Summary: {{ form }} from {{ firstName }} {{ lastName }}
+            Details:
+            {% for field in allFields %}{{ field.label }}: {{ field.valueAsString }}
+            {% endfor %}
+            Submitted: {{ submission.dateCreated.format('F j, Y H:i:s') }}
+            TWIG;
+        $notification->body = '<p>{{ form }} / {{ form.name }}</p>';
+
+        $form = $this->createStub(Form::class);
+        $form->method('getName')->willReturn('Help & Support');
+        $form->method('getHandle')->willReturn('support');
+
+        $firstName = $this->createStub(FieldInterface::class);
+        $firstName->method('getLabel')->willReturn('First Name');
+        $firstName->method('getValueAsString')->willReturn('Jane');
+        $lastName = $this->createStub(FieldInterface::class);
+        $lastName->method('getLabel')->willReturn('Last Name');
+        $lastName->method('getValueAsString')->willReturn('Doe');
+
+        $submission = $this->createStub(Submission::class);
+        $submission->dateCreated = new \DateTime('2026-12-01 12:00:00 UTC');
+
+        $email = $this->mailer->compileMessage($notification, [
+            'form' => $form,
+            'firstName' => $firstName,
+            'lastName' => $lastName,
+            'allFields' => [$firstName, $lastName],
+            'submission' => $submission,
+        ])->getSymfonyEmail();
+
+        self::assertSame('Help & Support (support)', $email->getSubject());
+        self::assertSame('<p>Help &amp; Support / Help &amp; Support</p>', $email->getHtmlBody());
+        self::assertSame(<<<'TEXT'
+            Section: Technical Support
+            Summary: Help & Support from Jane Doe
+            Details:
+            First Name: Jane
+            Last Name: Doe
+            Submitted: December 1, 2026 12:00:00
+            TEXT, $email->getTextBody());
     }
 
     public function testSendFailureRecordsTheFieldInCustomerDiagnostics(): void

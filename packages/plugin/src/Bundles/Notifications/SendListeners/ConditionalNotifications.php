@@ -18,7 +18,9 @@ use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleValidator;
 use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
 use Solspace\Freeform\Events\Mailer\SendEmailEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
+use Solspace\Freeform\Jobs\ProcessAiFieldsJob;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Services\MailerService;
@@ -35,6 +37,12 @@ class ConditionalNotifications extends NotificationListener
             Form::class,
             Form::EVENT_SEND_NOTIFICATIONS,
             [$this, 'sendToRecipients']
+        );
+
+        Event::on(
+            ProcessAiFieldsJob::class,
+            ProcessAiFieldsJob::EVENT_SEND_CONDITIONAL_NOTIFICATIONS,
+            [$this, 'sendToRecipients'],
         );
 
         Event::on(
@@ -67,8 +75,20 @@ class ConditionalNotifications extends NotificationListener
 
         $submission = $event->getSubmission();
         $postedData = $submission->getFormFieldValues();
+        $notificationIds = $event->getConditionalNotificationIds();
+        $aiJob = $event->getDeferredAiFieldsJob();
 
         foreach ($notifications as $notification) {
+            if (null !== $notificationIds && !\in_array($notification->getId(), $notificationIds, true)) {
+                continue;
+            }
+
+            if ($aiJob && $this->usesAiField($notification)) {
+                $aiJob->conditionalNotificationIds[] = $notification->getId();
+
+                continue;
+            }
+
             if (!$this->ruleValidator->isPassing($notification, $form)) {
                 continue;
             }
@@ -115,5 +135,16 @@ class ConditionalNotifications extends NotificationListener
         if (!$rulesPass) {
             $event->isValid = false;
         }
+    }
+
+    private function usesAiField(Conditional $notification): bool
+    {
+        foreach ($notification->getRule()?->getConditions() ?? [] as $condition) {
+            if ($condition->getField() instanceof AiField) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

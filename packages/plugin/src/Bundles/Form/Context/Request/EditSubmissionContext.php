@@ -48,7 +48,7 @@ class EditSubmissionContext
         }
 
         $submission = Freeform::getInstance()->submissions->getSubmissionByToken($token);
-        if (!$submission instanceof Submission) {
+        if (!$submission instanceof Submission || (int) $submission->formId !== $form->getId()) {
             return;
         }
 

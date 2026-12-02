@@ -20,6 +20,7 @@ use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Models\IntegrationModel;
 use yii\base\Event;
+use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -27,6 +28,7 @@ class IntegrationsController extends BaseCpApiController
 {
     private const NAVIGATION_ORDER = [
         'single' => 0,
+        Type::GROUP_TRACKING_MONITORING => 0,
         'spam-blocking' => 10,
         'captchas' => 20,
         'email-marketing' => 30,
@@ -123,8 +125,9 @@ class IntegrationsController extends BaseCpApiController
                 continue;
             }
 
-            if (!\array_key_exists($type->type, $sections)) {
-                $sections[$type->type] = [];
+            $group = $type->navigationGroup ?? $type->type;
+            if (!\array_key_exists($group, $sections)) {
+                $sections[$group] = [];
             }
 
             $data = [
@@ -145,7 +148,7 @@ class IntegrationsController extends BaseCpApiController
                 ),
             ];
 
-            $sections[$type->type][] = $data;
+            $sections[$group][] = $data;
         }
 
         $categorized = [];
@@ -329,6 +332,11 @@ class IntegrationsController extends BaseCpApiController
 
         $this->getIntegrationsService()->parsePostedModelData($model, array_keys($metadata));
         $integration = $model->getIntegrationObject();
+
+        $edition = Freeform::getInstance()->edition;
+        if (!$integration->getTypeDefinition()->editionCheck($edition)) {
+            throw new ForbiddenHttpException(Freeform::t('Not available for {edition} edition', ['edition' => ucfirst($edition)]));
+        }
 
         try {
             $integration->onBeforeSave();

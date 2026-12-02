@@ -524,7 +524,7 @@
 // Match the shared neutral selection treatment without recoloring card artwork.
 :root:not([data-dark-mode="dark"]) .ff-settings-choice:has(.radio:checked) {
   border-color: var(--gray-300, #9aa5b1);
-  background: #e4e7eb;
+  background: var(--ff-card-selected-bg);
   box-shadow: none;
 }
 
@@ -535,6 +535,6 @@
 
 :root[data-dark-mode="dark"] .ff-settings-choice {
   --choice-color: var(--gray-350);
-  &:has(.radio:checked) { border-color: var(--choice-color); background: var(--ui-control-hover-bg-color); box-shadow: none; }
+  &:has(.radio:checked) { border-color: var(--choice-color); background: var(--ff-card-selected-bg); box-shadow: none; }
   .radio:checked + label::before { border-color: var(--teal-400); background: var(--teal-400); }
 }

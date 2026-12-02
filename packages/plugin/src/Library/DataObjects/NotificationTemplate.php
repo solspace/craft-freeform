@@ -13,11 +13,11 @@
 
 namespace Solspace\Freeform\Library\DataObjects;
 
-use craft\web\View;
 use Solspace\Freeform\Library\Exceptions\DataObjects\EmailTemplateException;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificatorInterface;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
 use Symfony\Component\Serializer\Annotation\Ignore;
@@ -150,10 +150,7 @@ class NotificationTemplate implements IdentificatorInterface
             $isTwigValue = TwigHelper::isTwigValue($pdfTemplateIds);
             $idArrayString = $pdfTemplateIds;
             if ($isTwigValue) {
-                $idArrayString = \Craft::$app->view->renderString(
-                    $pdfTemplateIds,
-                    templateMode: View::TEMPLATE_MODE_CP
-                );
+                $idArrayString = FormTemplateTwig::render($pdfTemplateIds, []);
             }
 
             $idArrayString = trim($idArrayString);

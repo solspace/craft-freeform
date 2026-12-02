@@ -1,0 +1,43 @@
+.ff-submission-replied {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full, 999px);
+  color: var(--fg-success);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: middle;
+  white-space: nowrap;
+
+  &--neutral { color: var(--fg-subtle); }
+
+  &--pending {
+    color: light-dark(#755c00, var(--yellow-300, #fde047));
+    background: color-mix(in srgb, var(--yellow-400, #facc15) 25%, transparent);
+
+    &:hover {
+      color: light-dark(#755c00, var(--yellow-300, #fde047));
+      background: color-mix(in srgb, var(--yellow-400, #facc15) 38%, transparent);
+    }
+  }
+
+  &__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      fill: currentColor;
+    }
+  }
+
+}

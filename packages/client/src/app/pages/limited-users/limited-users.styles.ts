@@ -71,7 +71,7 @@ export const PresetButton = styled.button`
 
   &[aria-pressed='true'], &[aria-pressed='true']:hover:not(:disabled) {
     border-color: var(--choice-accent);
-    background: var(--choice-selected-background);
+    background: var(--ff-card-selected-bg);
     box-shadow: inset 0 0 0 1px var(--choice-accent);
 
     .choice-heading {

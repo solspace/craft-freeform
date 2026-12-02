@@ -132,6 +132,7 @@ class SpamReviewControllerTest extends TestCase
         $attributes = (new \ReflectionMethod(SpamSubmission::class, 'defineDefaultTableAttributes'))->invoke(null, '*');
         self::assertSame('spamActions', $attributes[0]);
         self::assertContains('status', $attributes);
+        self::assertNotContains('replyStatus', $attributes);
     }
 
     private function fixture(array $params = [], bool $editable = true, bool $cp = true, bool $post = true): array

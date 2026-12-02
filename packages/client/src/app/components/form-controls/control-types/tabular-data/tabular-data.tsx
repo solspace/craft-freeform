@@ -1,11 +1,16 @@
 import { Control } from "@components/form-controls/control";
 import { PreviewableComponent } from "@components/form-controls/preview/previewable-component";
+import {
+  StarterListActions,
+  StarterListAddIcon,
+} from "@components/form-controls/starter-list-actions";
 import type { ControlType } from "@components/form-controls/types";
 import type { TabularDataProperty } from "@ff-client/types/properties";
+import translate from "@ff-client/utils/translations";
 import type React from "react";
 
 import { TabularDataEditor } from "./tabular-data.editor";
-import { addRow, cleanRows } from "./tabular-data.operations";
+import { addRow, appendSampleRows, cleanRows } from "./tabular-data.operations";
 import { TabularDataPreview } from "./tabular-data.preview";
 
 const Matrix: React.FC<ControlType<TabularDataProperty>> = ({
@@ -15,10 +20,30 @@ const Matrix: React.FC<ControlType<TabularDataProperty>> = ({
   updateValue,
   context,
 }) => {
-  const { configuration } = property;
+  const { configuration, sampleRows, sampleLabel } = property;
+  const withSamples = sampleRows && appendSampleRows(value, sampleRows);
 
   return (
-    <Control property={property} errors={errors} context={context}>
+    <Control
+      property={property}
+      errors={errors}
+      context={context}
+      extraContent={
+        sampleLabel && withSamples ? (
+          <StarterListActions>
+            <button
+              type="button"
+              className="btn small"
+              disabled={property.disabled || withSamples === value}
+              onClick={() => updateValue(withSamples)}
+            >
+              <StarterListAddIcon />
+              <span>{translate(sampleLabel)}</span>
+            </button>
+          </StarterListActions>
+        ) : undefined
+      }
+    >
       <PreviewableComponent
         preview={
           <TabularDataPreview configuration={configuration} values={value} />

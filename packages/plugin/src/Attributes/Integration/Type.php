@@ -20,6 +20,7 @@ class Type implements \Stringable
     public const TYPE_SPAM_BLOCK = 'spam-blocking';
     public const TYPE_AI = 'ai';
     public const TYPE_OTHER = 'other';
+    public const GROUP_TRACKING_MONITORING = 'tracking-monitoring';
 
     public array $editions = [];
     public string $class;
@@ -34,6 +35,8 @@ class Type implements \Stringable
         public ?string $readme = null,
         #[Ignore]
         public ?string $iconPath = null,
+        public ?string $navigationGroup = null,
+        public ?string $settingsWarning = null,
     ) {}
 
     public function __toString(): string

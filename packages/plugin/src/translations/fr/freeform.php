@@ -4435,7 +4435,31 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Utilisé par chaque formulaire avec cette intégration. Ajoutez des entrées propres au formulaire dans le générateur.',
     'Blocked Emails' => 'E-mails bloqués',
 
+    'Please check your answer to the spam protection question and try again.' => 'Veuillez vérifier votre réponse à la question anti-spam et réessayer.',
+
+    // CAPTCHA and spam protection integrations.
+    'CAPTCHAs' => 'CAPTCHA',
+    'Question' => 'Question',
+    'Security Questions' => 'Questions de sécurité',
+    'Freeform shows one question at random. Separate accepted answers with commas.' => 'Freeform affiche une question choisie au hasard. Séparez les réponses acceptées par des virgules.',
+    'Accepted answers' => 'Réponses acceptées',
+    'Add a security question and at least one accepted answer.' => 'Ajoutez une question de sécurité et au moins une réponse acceptée.',
+    'REST Key' => 'Clé REST',
+    'Endpoint' => 'Point de terminaison',
+    'Use the default unless Captcha.eu provides a different HTTPS endpoint.' => 'Utilisez la valeur par défaut, sauf si Captcha.eu fournit un autre point de terminaison HTTPS.',
+    'Please complete the spam protection check and try again.' => 'Veuillez terminer la vérification anti-spam et réessayer.',
+    'Spam Score Threshold' => 'Seuil du score de spam',
+    'Flag submissions with this score or higher.' => 'Marque comme spam les soumissions dont le score atteint ou dépasse ce seuil.',
+    'Your submission has been blocked' => 'Votre soumission a été bloquée',
+
     // Optional starter lists.
+    'Tracking & Monitoring' => 'Suivi et surveillance',
+    'Sample questions' => 'Exemples de questions',
+    'How many days are in a week?' => "Combien de jours y a-t-il dans une semaine\u{a0}?",
+    'How many months are in a year?' => "Combien de mois y a-t-il dans une année\u{a0}?",
+    'How many sides does a triangle have?' => "Combien de côtés a un triangle\u{a0}?",
+    'What is 2 plus 3?' => "Combien font 2 plus 3\u{a0}?",
+    'How many minutes are in an hour?' => "Combien de minutes y a-t-il dans une heure\u{a0}?",
     'Add Starter List' => 'Ajouter une liste de départ',
     'Starter List Added' => 'Liste de départ ajoutée',
     'Adds missing entries without replacing your list.' => 'Ajoute les entrées manquantes sans remplacer votre liste.',
@@ -5294,4 +5318,4 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'No import / export utilities match your search.' => 'Aucun utilitaire d’importation ou d’exportation ne correspond à votre recherche.',
     'Requires permission' => 'Autorisation requise',
     'Available in other editions' => 'Disponible dans d’autres éditions',
-]);
+], require __DIR__.'/submission-replies.php');

@@ -54,23 +54,18 @@ class HeadlessPayloadHelper
 
     public static function getCaptchaResponse(Form $form, string $expectedName): ?string
     {
-        $value = self::getNamedMetaValue($form, 'captcha', $expectedName);
-        if (null !== $value && '' !== $value) {
-            return $value;
-        }
-
-        $captchas = self::getMeta($form)['captchas'] ?? [];
-        if (!\is_array($captchas)) {
-            return null;
-        }
+        $meta = self::getMeta($form);
+        $multiple = $meta['captchas'] ?? [];
+        $captchas = [$meta['captcha'] ?? null, ...(\is_array($multiple) ? array_values($multiple) : [])];
 
         foreach ($captchas as $captcha) {
             if (
                 \is_array($captcha)
                 && ($captcha['name'] ?? '') === $expectedName
-                && !empty($captcha['value'])
+                && \is_string($captcha['value'] ?? null)
+                && '' !== $captcha['value']
             ) {
-                return (string) $captcha['value'];
+                return $captcha['value'];
             }
         }
 

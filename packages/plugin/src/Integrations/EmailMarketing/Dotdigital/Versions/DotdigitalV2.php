@@ -22,12 +22,33 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
     version: 'v2',
     readme: __DIR__.'/../README.md',
     iconPath: __DIR__.'/../icon.svg',
+    settingsWarning: 'Dotdigital has deprecated the contact endpoint used by v2. Choose Dotdigital v3 for new connections. Review the subscription differences in Show Instructions before switching.',
 )]
 class DotdigitalV2 extends BaseDotdigitalIntegration
 {
-    // ==========================================
-    //               Contact Data
-    // ==========================================
+    #[VisibilityFilter('Boolean(enabled)')]
+    #[Input\ButtonGroup(
+        label: 'Email Opt In Type',
+        instructions: 'Choose how email opt-in is recorded and confirmed.',
+        order: 4,
+        options: [
+            'Single' => 'Single',
+            'Double' => 'Double',
+            'VerifiedDouble' => 'Verified Double',
+        ],
+    )]
+    protected string $optInType = 'VerifiedDouble';
+
+    #[VisibilityFilter('Boolean(enabled)')]
+    #[Input\ButtonGroup(
+        label: 'Email Type',
+        order: 5,
+        options: [
+            'PlainText' => 'Plain Text',
+            'Html' => 'HTML',
+        ],
+    )]
+    protected string $emailType = 'Html';
 
     #[Flag(self::FLAG_INSTANCE_ONLY)]
     #[ValueTransformer(FieldMappingTransformer::class)]
@@ -35,7 +56,7 @@ class DotdigitalV2 extends BaseDotdigitalIntegration
     #[VisibilityFilter('Boolean(values.mailingList)')]
     #[Input\Special\Properties\FieldMapping(
         label: 'Contact Data',
-        instructions: 'Select the Freeform fields to be mapped to the applicable Dotdigital, Contact Data fields.',
+        instructions: 'Map Freeform fields to Dotdigital contact data fields.',
         order: 6,
         source: 'api/integrations/email-marketing/fields/'.self::CATEGORY_CONTACT_DATA,
         parameterFields: [

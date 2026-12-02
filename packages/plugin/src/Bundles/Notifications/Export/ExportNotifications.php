@@ -163,7 +163,7 @@ class ExportNotifications extends FeatureBundle
 
         $variables = [
             'form' => $form,
-            'profile' => $profile,
+            'profile' => get_object_vars($profile),
             'date' => new Carbon(),
         ];
 
@@ -172,14 +172,11 @@ class ExportNotifications extends FeatureBundle
         $record->uid = StringHelper::UUID();
         $record->name = 'Export Notification';
         $record->handle = 'export-notification';
-        $record->fromName = \Craft::$app->projectConfig->get('email.fromName');
-        $record->fromEmail = \Craft::$app->projectConfig->get('email.fromEmail');
-        $record->subject = $mailer->renderString($notification->subject, $variables);
-
-        $body = $mailer->renderString($notification->message, $variables);
-
-        $record->bodyHtml = $body;
-        $record->bodyText = $body;
+        $record->fromName = '{{ general.systemName }}';
+        $record->fromEmail = '{{ general.systemEmail }}';
+        $record->subject = $notification->subject;
+        $record->bodyHtml = $notification->message;
+        $record->bodyText = $notification->message;
 
         $template = NotificationTemplate::fromRecord($record);
         $recipients = RecipientCollection::fromArray(json_decode($notification->recipients), isTemplate: true);

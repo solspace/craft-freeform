@@ -7,6 +7,7 @@ use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\Captchas\ChallengeIntegration;
 use Solspace\Freeform\Integrations\Captchas\FriendlyCaptcha\FriendlyCaptcha;
 use Solspace\Freeform\Integrations\Captchas\hCaptcha\hCaptcha;
 use Solspace\Freeform\Integrations\Captchas\ReCaptcha\ReCaptcha;
@@ -81,6 +82,16 @@ class CaptchaResolver extends Resolver
 
     public static function getArguments(CaptchaIntegrationInterface $integration): array
     {
+        if ($integration instanceof ChallengeIntegration) {
+            return $integration->getPublicMetadata() + [
+                'name' => $integration->getCaptchaHandle(),
+                'errorMessage' => $integration->getErrorMessage(),
+                'failureBehavior' => $integration->getFailureBehavior(),
+                'enabled' => true,
+                'handle' => 'captcha',
+            ];
+        }
+
         $arguments = [
             'size' => $integration->getSize(),
             'theme' => $integration->getTheme(),

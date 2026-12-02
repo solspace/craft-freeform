@@ -12,6 +12,7 @@ export type TypeDefinition = {
   nameWithVersion: string;
   readmeContent?: string;
   iconSvg?: string;
+  settingsWarning?: string;
 };
 
 export type Integration = {

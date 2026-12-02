@@ -79,6 +79,8 @@ return [
     'A template or included template was unavailable. Check its location and file permissions.' => 'Ein Template oder eingebundenes Template war nicht verfügbar. Prüfen Sie Speicherort und Dateiberechtigungen.',
     'AI operation failed' => 'KI-Vorgang fehlgeschlagen',
     'AI processing' => 'KI-Verarbeitung',
+    'AI returned no text' => 'Die KI hat keinen Text zurückgegeben',
+    'The AI provider returned no text for the submission field, so no result was saved. Review the model settings and output token limit.' => 'Der KI-Anbieter hat für das Einsendungsfeld keinen Text zurückgegeben. Daher wurde kein Ergebnis gespeichert. Prüfen Sie die Modelleinstellungen und das Limit für Ausgabetokens.',
     'An AI operation reported a failure. Review the AI connection, model settings, and service availability.' => 'Ein KI-Vorgang ist fehlgeschlagen. Prüfen Sie KI-Verbindung, Modelleinstellungen und Dienstverfügbarkeit.',
     'An exception interrupted submission storage. Review database availability and the form storage configuration.' => 'Eine Ausnahme unterbrach das Speichern. Prüfen Sie die Datenbankverfügbarkeit und Speicherkonfiguration des Formulars.',
     'An import or migration operation reported a failure. Review the source configuration and supported data formats.' => 'Ein Import oder eine Migration ist fehlgeschlagen. Prüfen Sie Quellkonfiguration und unterstützte Datenformate.',

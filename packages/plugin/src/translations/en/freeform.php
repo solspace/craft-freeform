@@ -4458,7 +4458,31 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Used by every form with this integration. Add form-specific entries in the form builder.',
     'Blocked Emails' => 'Blocked Emails',
 
+    'Please check your answer to the spam protection question and try again.' => 'Please check your answer to the spam protection question and try again.',
+
+    // CAPTCHA and spam protection integrations.
+    'CAPTCHAs' => 'CAPTCHAs',
+    'Question' => 'Question',
+    'Security Questions' => 'Security Questions',
+    'Freeform shows one question at random. Separate accepted answers with commas.' => 'Freeform shows one question at random. Separate accepted answers with commas.',
+    'Accepted answers' => 'Accepted answers',
+    'Add a security question and at least one accepted answer.' => 'Add a security question and at least one accepted answer.',
+    'REST Key' => 'REST Key',
+    'Endpoint' => 'Endpoint',
+    'Use the default unless Captcha.eu provides a different HTTPS endpoint.' => 'Use the default unless Captcha.eu provides a different HTTPS endpoint.',
+    'Please complete the spam protection check and try again.' => 'Please complete the spam protection check and try again.',
+    'Spam Score Threshold' => 'Spam Score Threshold',
+    'Flag submissions with this score or higher.' => 'Flag submissions with this score or higher.',
+    'Your submission has been blocked' => 'Your submission has been blocked',
+
     // Optional starter lists.
+    'Tracking & Monitoring' => 'Tracking & Monitoring',
+    'Sample questions' => 'Sample questions',
+    'How many days are in a week?' => 'How many days are in a week?',
+    'How many months are in a year?' => 'How many months are in a year?',
+    'How many sides does a triangle have?' => 'How many sides does a triangle have?',
+    'What is 2 plus 3?' => 'What is 2 plus 3?',
+    'How many minutes are in an hour?' => 'How many minutes are in an hour?',
     'Add Starter List' => 'Add Starter List',
     'Starter List Added' => 'Starter List Added',
     'Adds missing entries without replacing your list.' => 'Adds missing entries without replacing your list.',
@@ -5294,4 +5318,4 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'No import / export utilities match your search.' => 'No import / export utilities match your search.',
     'Requires permission' => 'Requires permission',
     'Available in other editions' => 'Available in other editions',
-]);
+], require __DIR__.'/submission-replies.php');

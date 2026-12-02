@@ -95,7 +95,7 @@ class ErrorNotificationsService extends BaseService
                 'logReview' => $this->getLogReview(),
             ];
 
-            $message = $mailerService->compileMessage($notification, $variables);
+            $message = $mailerService->compileMessage($notification, $variables, trustedTemplate: true);
             $recipientList = $mailerService->processRecipients($recipients);
 
             if (!\count($recipientList)) {

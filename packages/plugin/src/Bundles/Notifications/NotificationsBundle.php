@@ -58,8 +58,8 @@ class NotificationsBundle extends FeatureBundle
 
         $siteId = $this->getNotificationSiteId($form, $submission);
 
-        $event = new SendNotificationsEvent($form, $submission, $this->plugin()->mailer, $siteId);
-        Event::trigger(Form::class, Form::EVENT_SEND_NOTIFICATIONS, $event);
+        $notifications = new SendNotificationsEvent($form, $submission, $this->plugin()->mailer, $siteId, $event->getDeferredAiFieldsJob());
+        Event::trigger(Form::class, Form::EVENT_SEND_NOTIFICATIONS, $notifications);
     }
 
     public function registerNotificationTypes(RegisterNotificationTypesEvent $event): void

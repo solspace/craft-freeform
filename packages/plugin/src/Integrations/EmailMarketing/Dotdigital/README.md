@@ -1,67 +1,23 @@
-# Setup Guide
+# Dotdigital v2 Setup Guide
 
-This guide assumes you have a [Dotdigital](https://www.dotdigital.com/) account already.
+<span class="note warning"><b>Deprecated contact endpoint.</b> Dotdigital has deprecated the endpoint this option uses to add contacts to lists. For new connections, choose <b>Dotdigital v3</b>. Before switching an existing form, configure v3 separately and test list membership, mapped fields, and email confirmation and resubscription. <a href="https://marketing.developer.dotdigital.com/reference/add-contact-to-address-book">Dotdigital’s endpoint notice</a></span>
 
-## Compatibility
+## 1. Connect and authorize
 
-Uses `v2` and `v3` of the REST API.
+1. In Dotdigital, go to **Settings → Access → API users** and select **New user**. Set a password, enable the API user, and save. Copy the generated email address. [Dotdigital’s API user setup](https://marketing.help.dotdigital.com/en/articles/8199489-create-an-api-user)
+2. In Craft, open **Freeform → Integrations → Email Marketing → Dotdigital v2**. Enter the generated **API User Email** and the **API User Password**.
+3. Set **Email Opt In Type** and **Email Type**. Choose **Verified Double** if you want Dotdigital to send the confirmation email, and choose **HTML** or **Plain Text** for the email format. [Dotdigital’s email confirmation settings](https://marketing.help.dotdigital.com/en/articles/8218533-manage-your-account-settings)
+4. Click **Save**, then **Authorize**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
 
-### Endpoints
-Maps data to the following endpoints:
+## 2. Map a form
 
-- **Contacts**
+1. In the form builder, open **Integrations** and enable your Dotdigital v2 connection.
+2. Select the **Target Email Field** and destination **Mailing List**.
+3. If the form should only send contacts who opt in, select an **Opt-in Field**. Freeform skips submissions where the selected field is unchecked or empty.
+4. Under **Contact Data**, map the standard or custom Dotdigital fields you want to populate.
 
-### Fields
-Maps data to the following field types:
+Save the form and send a test submission. In Dotdigital, check the contact’s list membership, mapped data, and opt-in status. This option can create a contact or update an existing contact when adding them to the selected list.
 
-- **Standard**
-- **Custom**
+## Switching to v3
 
-
-## Setup Instructions
-
-### 1. Create & get API Key from Dotdigital
-
-- Go to the [Dotdigital website](https://dotdigital.com) and log into your account.
-- At the bottom left corner, click on the profile with cog icon, then click **Access** menu option.
-- Click on the **API Users** tab, and then click **New User** button.
-- Enter and confirm a password and take note of it for yourself.
-- After the page reloads, copy the auto generated API connector email address under the **Email** column.
-
-### 2. Set up Integration on your site
-
-- Switch back to this integration tab.
-- Paste the Dotdigital API connector email address into the **API User Email** field in Freeform.
-- Enter the chosen password for that API user in the **API User Password** field in Freeform.
-- Configure additional settings:
-    - **Email Opt In Type** - choose one of the following:
-        - _Single_
-        - _Double_
-        - _Verified Double_
-    - **Email Type** - choose one of the following:
-        - _Plain Text_
-        - _HTML_
-- Click the **Save** button.
-
-### 3. Verify Authorization
-
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
-
-### 4. Configure the Form
-
-To use this integration on your form(s), you'll need to configure each form individually.
-
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Dotdigital** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Choose a Freeform field to be the target opt-in field.
-    - Select a mailing list that new users should be subscribed to.
-    - Map Freeform fields to the Dotdigital fields as you wish.
-
----
-
-<small>Do you need more from this integration? Is the integration you're looking for not here? Solspace offers [custom software development services](https://docs.solspace.com/support/custom-development/) to build any feature or change you need.</small>
+Recreate the list, email, opt-in, and contact field mappings on the v3 connection. Select **Email Opt In Type** and **Email Type** again if you want v3 to send them. Freeform v3 requests resubscription without a confirmation challenge unless you select **Verified Double**. Test with a new contact and a previously unsubscribed test contact before switching.

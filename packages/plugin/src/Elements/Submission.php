@@ -48,6 +48,7 @@ use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\SpamReasonRecord;
 use Solspace\Freeform\Services\NotesService;
+use Solspace\Freeform\Services\SubmissionReplyService;
 use Twig\Error\Error as TwigError;
 use yii\base\Event;
 
@@ -71,17 +72,20 @@ class Submission extends Element
     public ?string $token = null;
     public bool $isSpam = false;
     public bool $isHidden = false;
+    public bool $replyDismissed = false;
     public ?string $requestId = null;
     public ?string $ip = null;
     public ?string $sourceUrl = null;
     public ?string $idempotencyKey = null;
     public ?string $duplicateCheckIdentity = null;
+    public ?string $latestReplySentAt = null;
 
     private ?FieldCollection $fieldCollection = null;
     private static array $permissionCache = [];
     private static array $deletableTokens = [];
     private array $indexedAttributeCache = [];
     private array $loadedFieldValueMap = [];
+    private ?array $fieldHandlesToSave = null;
 
     /** @var SpamReason[] */
     private ?array $spamReasons = null;
@@ -454,6 +458,23 @@ class Submission extends Element
         return $this;
     }
 
+    /**
+     * Save selected field values even when the submission was only partially loaded.
+     *
+     * @param string[] $handles
+     */
+    public function saveFormFields(array $handles): bool
+    {
+        $previousHandles = $this->fieldHandlesToSave;
+        $this->fieldHandlesToSave = array_fill_keys($handles, true);
+
+        try {
+            return \Craft::$app->getElements()->saveElement($this, false, false, false);
+        } finally {
+            $this->fieldHandlesToSave = $previousHandles;
+        }
+    }
+
     public function getForm(): ?Form
     {
         if (!$this->formId) {
@@ -555,9 +576,10 @@ class Submission extends Element
         ];
 
         $contentData = [];
-        if ($isNew || $this->hasLoadedAllStorableFieldValues()) {
+        $saveAllFields = $isNew || (null === $this->fieldHandlesToSave && $this->hasLoadedAllStorableFieldValues());
+        if ($saveAllFields || $this->fieldHandlesToSave) {
             foreach ($this as $field) {
-                if ($field instanceof NoStorageInterface) {
+                if ($field instanceof NoStorageInterface || (!$saveAllFields && !isset($this->fieldHandlesToSave[$field->getHandle()]))) {
                     continue;
                 }
 
@@ -766,6 +788,7 @@ class Submission extends Element
             $titles = [
                 'userId' => ['label' => \Craft::t('app', 'Author')],
                 'status' => ['label' => \Craft::t('app', 'Status')],
+                'replyStatus' => ['label' => Freeform::t('Replied')],
                 'form' => ['label' => Freeform::t('Form')],
                 'dateCreated' => ['label' => \Craft::t('app', 'Date Created')],
                 'id' => ['label' => Freeform::t('ID')],
@@ -783,7 +806,7 @@ class Submission extends Element
             $attributes = $titles;
         }
 
-        return $attributes;
+        return static::supportsReplyStatusColumn() ? $attributes : array_diff_key($attributes, ['replyStatus' => true]);
     }
 
     protected static function defineDefaultTableAttributes(string $source): array
@@ -792,10 +815,16 @@ class Submission extends Element
             'id',
             'title',
             'status',
+            ...(static::supportsReplyStatusColumn() ? ['replyStatus'] : []),
             'dateCreated',
             'form',
             'sourceUrl',
         ];
+    }
+
+    protected static function supportsReplyStatusColumn(): bool
+    {
+        return Freeform::getInstance()->isPro();
     }
 
     protected static function defineSearchableAttributes(): array
@@ -887,6 +916,34 @@ class Submission extends Element
 
     protected function attributeHtml(string $attribute): string
     {
+        if ('replyStatus' === $attribute) {
+            if (!Freeform::getInstance()->isPro() || !\in_array($this->siteId, \Craft::$app->getSites()->getEditableSiteIds(), true)) {
+                return '';
+            }
+
+            $replies = new SubmissionReplyService();
+            $expectsReplies = $replies->expectsReplies();
+            $replyState = $replies->getReplyState($this, (bool) $this->latestReplySentAt);
+            $replyUrl = null;
+            if ('pending' === $replyState) {
+                if (!$expectsReplies || !$replies->canSend() || !$replies->canView($this) || !$replies->getRecipients($this)) {
+                    return '';
+                }
+
+                $replyUrl = UrlHelper::urlWithParams($this->getCpEditUrl(), ['composeReply' => 1]).'#freeform-submission-replies';
+            }
+
+            return \Craft::$app->getView()->renderTemplate('freeform/submissions/_replied', [
+                'replyState' => $replyState,
+                'expectsReplies' => $expectsReplies,
+                'replyUrl' => $replyUrl,
+            ]);
+        }
+
+        if ('dateCreated' === $attribute && $this->dateCreated) {
+            return $this->dateCreatedAttributeHtml();
+        }
+
         if ('status' === $attribute) {
             return $this->statusAttributeHtml(Cp::componentStatusLabelHtml($this) ?? '');
         }
@@ -941,6 +998,39 @@ class Submission extends Element
     protected function getNotesService(): NotesService
     {
         return Freeform::getInstance()->notes;
+    }
+
+    private function dateCreatedAttributeHtml(): string
+    {
+        $formatter = \Craft::$app->getFormatter();
+        $timeZone = new \DateTimeZone($formatter->timeZone ?? \Craft::$app->getTimeZone());
+        $date = \DateTimeImmutable::createFromInterface($this->dateCreated)->setTimezone($timeZone);
+        $now = new \DateTimeImmutable('now', $timeZone);
+        $timestamp = $date->getTimestamp();
+        $days = (int) $date->setTime(0, 0)->diff($now->setTime(0, 0))->format('%r%a');
+
+        $label = match (true) {
+            $date > $now || $days >= 7 => $formatter->asDate($timestamp, 'short'),
+            0 === $days && $now->getTimestamp() - $timestamp < 60 => \Craft::t('yii', 'just now'),
+            0 === $days => $formatter->asRelativeTime($timestamp, $now->getTimestamp()),
+            1 === $days => \Craft::t('app', 'Yesterday'),
+            default => $formatter->asRelativeTime(new \DateInterval("P{$days}D")),
+        };
+
+        $formattedTimestamp = $formatter->asDatetime($timestamp, 'medium');
+        $tooltip = Html::tag('craft-tooltip', '', [
+            'trigger' => '.ff-submission-created-at',
+            'text' => $formattedTimestamp,
+            'placement' => 'top',
+            'delay' => 250,
+        ]);
+
+        return Html::tag('time', Html::encode($label).$tooltip, [
+            'class' => 'ff-submission-created-at',
+            'datetime' => $date->format(\DATE_ATOM),
+            'tabindex' => 0,
+            'aria' => ['description' => $formattedTimestamp],
+        ]);
     }
 
     private function statusAttributeHtml(string $label): string

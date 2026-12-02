@@ -15,6 +15,7 @@ namespace Solspace\Freeform\Services\Integrations;
 
 use craft\db\Query;
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Attributes\Property\Input\TabularData;
 use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Attributes\Property\TransformerInterface;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
@@ -463,8 +464,6 @@ class IntegrationsService extends BaseService
 
     public function decryptModelValues(IntegrationModel $model): void
     {
-        $securityKey = \Craft::$app->getConfig()->getGeneral()->securityKey;
-
         if (!$model->class) {
             return;
         }
@@ -476,19 +475,12 @@ class IntegrationsService extends BaseService
             }
 
             $value = $model->metadata[$property->handle] ?? null;
-            $isEnvVariable = StringHelper::isEnvVariable($value);
-            if (!$isEnvVariable && $value) {
-                $value = \Craft::$app->security->decryptByKey(base64_decode($value), $securityKey);
-            }
-
-            $model->metadata[$property->handle] = $value;
+            $model->metadata[$property->handle] = $value ? $model->propertyUpdateCallback($value, $property) : $value;
         }
     }
 
     public function parsePostedModelData(IntegrationModel $model, ?array $modifiedValues = null): void
     {
-        $securityKey = \Craft::$app->getConfig()->getGeneral()->securityKey;
-
         $editableProperties = $this->propertyProvider->getEditableProperties($model->class);
         foreach ($editableProperties as $property) {
             $handle = $property->handle;
@@ -498,13 +490,8 @@ class IntegrationsService extends BaseService
                 continue;
             }
 
-            $isEncrypted = $property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED);
-            $isEnvVariable = StringHelper::isEnvVariable($value);
-
-            if ($value && $isEncrypted && !$isEnvVariable) {
-                $value = base64_encode(\Craft::$app->security->encryptByKey($value, $securityKey));
-
-                $model->metadata[$property->handle] = $value;
+            if (null !== $value && $property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
+                $model->metadata[$handle] = $this->encryptPropertyValue($property, $value);
             }
 
             if ($property->hasFlag(IntegrationInterface::FLAG_READONLY)) {
@@ -544,17 +531,8 @@ class IntegrationsService extends BaseService
 
     public function processValueForSaving(Property $property, mixed $value): mixed
     {
-        static $securityKey;
-
-        if (null === $securityKey) {
-            $securityKey = \Craft::$app->getConfig()->getGeneral()->securityKey;
-        }
-
         if ($property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
-            $isEnvVariable = StringHelper::isEnvVariable($value);
-            if (!$isEnvVariable) {
-                $value = base64_encode(\Craft::$app->security->encryptByKey($value, $securityKey));
-            }
+            $value = $this->encryptPropertyValue($property, $value);
         }
 
         if ($property->transformer instanceof TransformerInterface) {
@@ -562,6 +540,21 @@ class IntegrationsService extends BaseService
         }
 
         return $value;
+    }
+
+    public function encryptPropertyValue(Property $property, mixed $value): mixed
+    {
+        if (null === $value || StringHelper::isEnvVariable($value)) {
+            return $value;
+        }
+
+        if ($property instanceof TabularData) {
+            $value = json_encode(\is_array($value) ? $value : [], \JSON_THROW_ON_ERROR);
+        }
+
+        $securityKey = \Craft::$app->getConfig()->getGeneral()->securityKey;
+
+        return base64_encode(\Craft::$app->security->encryptByKey($value, $securityKey));
     }
 
     public function getFirstForForm(

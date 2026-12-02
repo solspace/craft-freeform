@@ -334,6 +334,7 @@ class SettingsService extends BaseService
             'spam' => ['title' => Freeform::t('Spam Protection')],
             'template-manager' => ['title' => Freeform::t('Template Manager')],
             'statuses' => ['title' => Freeform::t('Statuses')],
+            'submission-replies' => Freeform::getInstance()->isPro() ? ['title' => Freeform::t('Submission Replies')] : null,
             'content-integrations' => ['title' => Freeform::t('Content Integrations')],
             'demo-templates' => ['title' => Freeform::t('Demo Templates')],
             'ai' => $solspaceAiNavItem,
@@ -363,6 +364,7 @@ class SettingsService extends BaseService
         $details = [
             'setup' => ['list', 'Walk through initial setup and configure Freeform defaults.'],
             'general' => ['settings', 'Configure the control panel, file uploads, and submission defaults.'],
+            'submission-replies' => ['mail', 'Set up email replies, tracking, and message defaults.'],
             'form-behavior' => ['sliders', 'Control how forms submit, display errors, and load scripts and styles.'],
             'queue-processing' => ['clock', 'Choose which tasks run in the background and configure queue pings.'],
             'form-builder' => ['layout', 'Configure the builder’s templates, toolbars, and HTML blocks.'],
@@ -386,12 +388,14 @@ class SettingsService extends BaseService
         $canAccessForms = PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_ACCESS);
         $proAccess = [
             'limited-users' => $canAccessForms,
+            'submission-replies' => isset($navigation['submission-replies']),
             'ai' => $canAccessForms && isset($navigation['ai']),
             'surveys' => isset($navigation['surveys']),
         ];
 
         // Keep edition- or permission-restricted features discoverable on the overview.
         $navigation += [
+            'submission-replies' => ['title' => Freeform::t('Submission Replies')],
             'ai' => ['title' => Freeform::t('SolspaceAI')],
             'surveys' => ['title' => Freeform::t('Surveys & Polls')],
         ];

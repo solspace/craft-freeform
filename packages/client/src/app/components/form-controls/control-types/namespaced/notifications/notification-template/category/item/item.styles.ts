@@ -65,21 +65,11 @@ export const TemplateCard = styled.li`
   }
 
   &.active {
-    color: light-dark(${colors.white}, ${colors.text});
-    background-color: light-dark(${colors.gray500}, var(--bg-selection-dark));
+    color: ${colors.text};
+    background-color: var(--ff-card-selected-bg);
 
     button svg {
-      fill: light-dark(${colors.white}, ${colors.text});
-    }
-
-    ${ButtonGroup} {
-      background-color: light-dark(#51606c, var(--ui-control-hover-bg-color));
-    }
-
-    ${Button} {
-      &:hover {
-        background-color: light-dark(${colors.gray800}, var(--ui-control-active-bg-color));
-      }
+      fill: currentColor;
     }
   }
 `;

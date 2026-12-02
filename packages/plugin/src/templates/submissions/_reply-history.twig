@@ -1,0 +1,69 @@
+{% for reply in history %}
+  {% set sent = reply.status == 'sent' and reply.sentDate %}
+  <details class="ff-submission-reply" data-reply="{{ reply.id }}">
+    <summary class="ff-submission-reply__summary">
+      <span class="ff-submission-reply__subject">{{ reply.subject }}</span>
+      <span class="ff-submission-replies__icon ff-submission-reply__chevron" aria-hidden="true">{{ iconSvg('angle-down') }}</span>
+      <span class="ff-submission-reply__summary-meta">
+        <span class="ff-submission-reply__status" data-state="{{ reply.status }}">
+          {% if reply.status == 'sent' %}
+            <span class="ff-submission-reply__status-icon" aria-hidden="true">{{ iconSvg('check') }}</span>
+          {% endif %}
+          {{ reply.statusLabel }}
+        </span>
+        {% if sent %}
+          <span class="ff-submission-reply__sent">
+            {% set profileUrl = senderProfileUrls[reply.id] ?? null %}
+            {% if profileUrl %}
+              {{ 'by'|t('freeform') }}
+              <a href="{{ profileUrl }}">{{ reply.sentByName }}</a>
+            {% else %}
+              {{ 'by {author}'|t('freeform', {author: reply.sentByName}) }}
+            {% endif %}
+            {{ 'on'|t('freeform') }}
+            <time datetime="{{ reply.sentDate|date('c') }}">{{ reply.sentDate|date('short') }} {{ reply.sentDate|time('short') }}</time>
+          </span>
+        {% endif %}
+      </span>
+    </summary>
+    <div class="ff-submission-reply__content">
+      <dl class="ff-submission-reply__meta">
+        <dt>{{ 'To'|t('freeform') }}</dt>
+        <dd>{{ reply.recipient }}</dd>
+        {% if reply.ccAddresses %}
+          <dt>{{ 'Cc'|t('freeform') }}</dt>
+          <dd>{{ reply.ccAddresses|join(', ') }}</dd>
+        {% endif %}
+        {% if reply.bccAddresses %}
+          <dt>{{ 'Bcc'|t('freeform') }}</dt>
+          <dd>{{ reply.bccAddresses|join(', ') }}</dd>
+        {% endif %}
+        {% if not sent or reply.authorName != reply.sentByName %}
+          <dt>{{ 'Written by'|t('freeform') }}</dt>
+          <dd>{{ reply.authorName }} · <time datetime="{{ reply.createdAt|date('c') }}">{{ reply.createdAt|date('short') }} {{ reply.createdAt|time('short') }}</time></dd>
+        {% endif %}
+      </dl>
+      <div class="ff-submission-reply__body">
+        <div class="ff-submission-reply__preview" id="freeform-reply-message-{{ reply.id }}" data-reply-preview>
+          <div class="ff-submission-reply__message">
+            {% for paragraph in reply.body|replace('/\\R(?:\\h*\\R)+/u', "\n\n")|split("\n\n") %}
+              {% if paragraph is not empty %}<p>{{ paragraph }}</p>{% endif %}
+            {% endfor %}
+          </div>
+        </div>
+        {% set showMore = 'Show more'|t('freeform') %}
+        <button type="button" class="btn small ff-submission-reply__toggle" data-reply-toggle
+                data-show-more="{{ showMore }}" data-show-less="{{ 'Show less'|t('freeform') }}"
+                aria-controls="freeform-reply-message-{{ reply.id }}" aria-expanded="false" hidden>
+          <span>{{ showMore }}</span>
+          <span class="ff-submission-replies__icon" aria-hidden="true">{{ iconSvg('angle-down') }}</span>
+        </button>
+      </div>
+      {% if canSend and reply.status == 'failed' and recipients[reply.recipient] is defined %}
+        <button type="button" class="btn" data-reply-id="{{ reply.id }}" data-reply-attempt="{{ reply.attempt }}">
+          {{ 'Retry sending'|t('freeform') }}
+        </button>
+      {% endif %}
+    </div>
+  </details>
+{% endfor %}

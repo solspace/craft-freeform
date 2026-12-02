@@ -22,6 +22,7 @@ use Solspace\Freeform\Library\Integrations\APIIntegration;
 #[Type(
     name: 'Form Monitor',
     type: Type::TYPE_SINGLE,
+    navigationGroup: Type::GROUP_TRACKING_MONITORING,
     version: 'v1',
     readme: __DIR__.'/README.md',
     iconPath: __DIR__.'/icon.svg',

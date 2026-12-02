@@ -13,6 +13,7 @@ class Integration
     public string $handle;
     public bool $enabled;
     public string $type;
+    public ?string $navigationGroup = null;
     public string $shortName;
     public ?string $icon;
     public PropertyCollection $properties;

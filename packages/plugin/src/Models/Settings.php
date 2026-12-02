@@ -47,6 +47,10 @@ class Settings extends Model
     public const EMAIL_TEMPLATE_METHOD_FORM = 'form';
     public const EMAIL_TEMPLATE_METHOD_GLOBAL = 'global';
 
+    public const EMAIL_RESPONSE_WORKFLOW_OPTIONAL = 'optional';
+    public const EMAIL_RESPONSE_WORKFLOW_EXPECTED = 'expected';
+    public const EMAIL_RESPONSE_WORKFLOW_TRACK_UNTIL_REPLIED = 'trackUntilReplied';
+
     public const THROTTLING_TIME_FRAME_MINUTES = 'm';
     public const THROTTLING_TIME_FRAME_SECONDS = 's';
 
@@ -107,6 +111,11 @@ class Settings extends Model
     public string $defaultAiIntegration = '';
     public bool $requireMcpDestructiveConfirmation = true;
     public bool $allowMcpSubmissionValues = false;
+    public bool $allowEmailResponses = false;
+    public string $emailResponseWorkflow = self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL;
+    public string $emailResponseSubject = '';
+    public string $emailResponseGreeting = '';
+    public string $emailResponseSignature = '';
 
     /** '*' allows all volumes, 'none' allows none, and arrays contain volume handles. */
     public array|string $allowedUploadVolumes = '*';
@@ -305,6 +314,14 @@ class Settings extends Model
             ['formCreationOptions', 'validateFormCreationOptions', 'skipOnEmpty' => false],
             ['defaultAiIntegration', 'string', 'max' => 64],
             [['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'], 'boolean'],
+            ['allowEmailResponses', 'boolean'],
+            ['emailResponseWorkflow', 'in', 'range' => [
+                self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL,
+                self::EMAIL_RESPONSE_WORKFLOW_EXPECTED,
+                self::EMAIL_RESPONSE_WORKFLOW_TRACK_UNTIL_REPLIED,
+            ], 'skipOnEmpty' => false],
+            ['emailResponseSubject', 'string', 'max' => 255],
+            [['emailResponseGreeting', 'emailResponseSignature'], 'string', 'max' => 2000],
             ['allowedUploadVolumes', 'validateAllowedUploadVolumes', 'skipOnEmpty' => false],
             ['activityMode', 'in', 'range' => ActivityPolicy::MODES, 'skipOnEmpty' => false],
             ['loggingStyle', 'in', 'range' => ['activity', 'classic', 'none'], 'skipOnEmpty' => false],

@@ -82,7 +82,7 @@ export const LayoutBlock = styled.label`
   &:hover { border-color: ${colors.muted}; }
   &:has(input:checked) {
     border-color: light-dark(${colors.gray300}, var(--ui-control-selected-border, ${colors.link}));
-    background: light-dark(#e4e7eb, var(--ui-control-selected-bg, var(--bg-selection-light, #e4e7eb)));
+    background: var(--ff-card-selected-bg);
     color: light-dark(${colors.text}, var(--ui-control-selected-color, ${colors.text}));
     box-shadow: none;
   }

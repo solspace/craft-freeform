@@ -4398,7 +4398,31 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Gebruikt door elk formulier met deze integratie. Voeg formulierspecifieke regels toe in de formulierbouwer.',
     'Blocked Emails' => 'Geblokkeerde e-mails',
 
+    'Please check your answer to the spam protection question and try again.' => 'Controleer je antwoord op de antispamvraag en probeer het opnieuw.',
+
+    // CAPTCHA and spam protection integrations.
+    'CAPTCHAs' => 'CAPTCHA’s',
+    'Question' => 'Vraag',
+    'Security Questions' => 'Beveiligingsvragen',
+    'Freeform shows one question at random. Separate accepted answers with commas.' => 'Freeform toont één willekeurige vraag. Scheid geaccepteerde antwoorden met komma’s.',
+    'Accepted answers' => 'Geaccepteerde antwoorden',
+    'Add a security question and at least one accepted answer.' => 'Voeg een beveiligingsvraag en minstens één geaccepteerd antwoord toe.',
+    'REST Key' => 'REST-sleutel',
+    'Endpoint' => 'Eindpunt',
+    'Use the default unless Captcha.eu provides a different HTTPS endpoint.' => 'Gebruik de standaardwaarde, tenzij Captcha.eu een ander HTTPS-eindpunt opgeeft.',
+    'Please complete the spam protection check and try again.' => 'Voltooi de antispamcontrole en probeer het opnieuw.',
+    'Spam Score Threshold' => 'Drempel voor de spamscore',
+    'Flag submissions with this score or higher.' => 'Markeert inzendingen met deze score of hoger als spam.',
+    'Your submission has been blocked' => 'Je inzending is geblokkeerd',
+
     // Optional starter lists.
+    'Tracking & Monitoring' => 'Tracking en monitoring',
+    'Sample questions' => 'Voorbeeldvragen',
+    'How many days are in a week?' => 'Hoeveel dagen zitten er in een week?',
+    'How many months are in a year?' => 'Hoeveel maanden zitten er in een jaar?',
+    'How many sides does a triangle have?' => 'Hoeveel zijden heeft een driehoek?',
+    'What is 2 plus 3?' => 'Hoeveel is 2 plus 3?',
+    'How many minutes are in an hour?' => 'Hoeveel minuten zitten er in een uur?',
     'Add Starter List' => 'Startlijst toevoegen',
     'Starter List Added' => 'Startlijst toegevoegd',
     'Adds missing entries without replacing your list.' => 'Voegt ontbrekende regels toe zonder je lijst te vervangen.',
@@ -5295,4 +5319,4 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'No import / export utilities match your search.' => 'Geen import- of exporthulpprogramma’s komen overeen met je zoekopdracht.',
     'Requires permission' => 'Rechten vereist',
     'Available in other editions' => 'Beschikbaar in andere edities',
-]);
+], require __DIR__.'/submission-replies.php');

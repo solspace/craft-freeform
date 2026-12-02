@@ -5,6 +5,9 @@
 ### Fixed
 - Temporarily restored shared notification template rendering from before the 5.19.1 sandbox expansion so env vars, `{% extends %}`, wrappers, and file-based templates work again without extra config. Form-specific templates remain sandboxed. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
 
+### Security
+- Updated the `minimatch` build dependency to 11.0.8 to address Dependabot security alerts.
+
 ## 5.19.1 - 2026-12-02
 
 ### Added

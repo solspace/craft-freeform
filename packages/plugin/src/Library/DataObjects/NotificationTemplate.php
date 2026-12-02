@@ -50,7 +50,7 @@ class NotificationTemplate implements IdentificatorInterface
     public string $subject;
     public string $body;
     public string $textBody;
-    public bool $autoText;
+    public bool $autoText = false;
 
     public function __set(string $name, $value): void
     {

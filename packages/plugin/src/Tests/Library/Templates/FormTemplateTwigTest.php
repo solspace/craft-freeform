@@ -99,14 +99,19 @@ class FormTemplateTwigTest extends TestCase
         );
     }
 
-    public function testExtendsResolvesSiteLayoutTemplates(): void
+    public function testExtendsResolvesApprovedSharedEmailLayouts(): void
     {
         $previousApp = \Craft::$app ?? null;
         $templates = sys_get_temp_dir().'/freeform-twig-'.uniqid('', true);
         mkdir($templates.'/_shared/emails', 0777, true);
+        mkdir($templates.'/other', 0777, true);
         file_put_contents(
             $templates.'/_shared/emails/layout.twig',
             'Prefix {% block body %}{% endblock %} Suffix',
+        );
+        file_put_contents(
+            $templates.'/other/layout.twig',
+            'Other {% block body %}{% endblock %}',
         );
 
         \Craft::$app = new class($templates) {
@@ -143,13 +148,86 @@ class FormTemplateTwigTest extends TestCase
                     [],
                 ),
             );
+
+            $this->expectException(LoaderError::class);
+            FormTemplateTwig::render(
+                '{% extends "other/layout" %}{% block body %}Hello{% endblock %}',
+                [],
+            );
         } finally {
             FormTemplateTwig::resetEnvironments();
             \Craft::$app = $previousApp;
             @unlink($templates.'/_shared/emails/layout.twig');
+            @unlink($templates.'/other/layout.twig');
             @rmdir($templates.'/_shared/emails');
             @rmdir($templates.'/_shared');
+            @rmdir($templates.'/other');
             @rmdir($templates);
         }
+    }
+
+    public function testExtendsAllowsConfiguredTemplateRoots(): void
+    {
+        $previousApp = \Craft::$app ?? null;
+        $templates = sys_get_temp_dir().'/freeform-twig-'.uniqid('', true);
+        mkdir($templates.'/emails', 0777, true);
+        file_put_contents(
+            $templates.'/emails/layout.twig',
+            'Configured {% block body %}{% endblock %}',
+        );
+
+        \Craft::$app = new class($templates) {
+            public function __construct(private string $templates) {}
+
+            public function getConfig(): self
+            {
+                return $this;
+            }
+
+            public function getConfigFromFile(string $file): array
+            {
+                return [
+                    'notificationTemplates' => [
+                        'layoutDirectories' => ['emails'],
+                    ],
+                ];
+            }
+
+            public function getPath(): self
+            {
+                return $this;
+            }
+
+            public function getSiteTemplatesPath(): string
+            {
+                return $this->templates;
+            }
+        };
+
+        FormTemplateTwig::resetEnvironments();
+
+        try {
+            self::assertSame(
+                'Configured Hello',
+                FormTemplateTwig::render(
+                    '{% extends "emails/layout" %}{% block body %}Hello{% endblock %}',
+                    [],
+                ),
+            );
+        } finally {
+            FormTemplateTwig::resetEnvironments();
+            \Craft::$app = $previousApp;
+            @unlink($templates.'/emails/layout.twig');
+            @rmdir($templates.'/emails');
+            @rmdir($templates);
+        }
+    }
+
+    public function testAllowedTemplateNameMatchesRootsAndExactLayouts(): void
+    {
+        self::assertTrue(FormTemplateTwig::isAllowedTemplateName('_shared/emails/layout', ['_shared/emails']));
+        self::assertTrue(FormTemplateTwig::isAllowedTemplateName('_shared/emails/layout.twig', ['_shared/emails']));
+        self::assertTrue(FormTemplateTwig::isAllowedTemplateName('emails/brand', ['emails']));
+        self::assertFalse(FormTemplateTwig::isAllowedTemplateName('pages/home', ['_shared/emails']));
     }
 }

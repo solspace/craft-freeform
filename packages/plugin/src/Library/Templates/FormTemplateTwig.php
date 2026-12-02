@@ -8,6 +8,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Twig\Environment;
+use Twig\Error\LoaderError;
 use Twig\Extension\SandboxExtension;
 use Twig\Loader\ArrayLoader;
 use Twig\Loader\ChainLoader;
@@ -44,6 +45,26 @@ final class FormTemplateTwig
     public static function resetEnvironments(): void
     {
         self::$environments = [];
+    }
+
+    /** @param list<string> $allowedRoots @internal for loader + tests */
+    public static function isAllowedTemplateName(string $name, array $allowedRoots): bool
+    {
+        $normalized = str_replace('\\', '/', ltrim($name, '/'));
+        $normalized = (string) preg_replace('/\.(twig|html)$/i', '', $normalized);
+
+        foreach ($allowedRoots as $root) {
+            $root = trim(str_replace('\\', '/', (string) $root), '/');
+            if ('' === $root) {
+                continue;
+            }
+
+            if ($normalized === $root || str_starts_with($normalized, $root.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function environment(bool $escapeHtml): Environment
@@ -100,14 +121,21 @@ final class FormTemplateTwig
             $tags = [...$tags, ...self::stringList($section['allowedTags'] ?? [])];
             $filters = [...$filters, ...self::stringList($section['allowedFilters'] ?? [])];
             $functions = [...$functions, ...self::stringList($section['allowedFunctions'] ?? [])];
+            // Legacy escape hatch; prefer notificationTemplates.layoutDirectories.
             $roots = [...$roots, ...self::stringList($section['templateRoots'] ?? [])];
         }
+
+        $configuration = new NotificationTemplateConfiguration();
 
         return [
             'allowedTags' => array_values(array_unique($tags)),
             'allowedFilters' => array_values(array_unique($filters)),
             'allowedFunctions' => array_values(array_unique($functions)),
-            'templateRoots' => array_values(array_unique($roots)),
+            'templateRoots' => array_values(array_unique([
+                ...$configuration->getLayoutDirectories(),
+                ...$configuration->getRegisteredLayoutNames(),
+                ...$roots,
+            ])),
         ];
     }
 
@@ -159,62 +187,79 @@ final class FormTemplateTwig
     private static function loader(array $config): LoaderInterface
     {
         $loaders = [new ArrayLoader()];
-        foreach (self::templateDirectories($config['templateRoots']) as $directory) {
-            $loaders[] = new class($directory) extends FilesystemLoader {
-                protected function findTemplate(string $name, bool $throw = true): ?string
-                {
-                    $path = parent::findTemplate($name, false);
-                    if (null !== $path) {
-                        return $path;
-                    }
-
-                    if (!str_ends_with($name, '.twig') && !str_ends_with($name, '.html')) {
-                        $path = parent::findTemplate($name.'.twig', false);
-                        if (null !== $path) {
-                            return $path;
-                        }
-                    }
-
-                    return parent::findTemplate($name, $throw);
-                }
-            };
-        }
-
-        return 1 === \count($loaders) ? $loaders[0] : new ChainLoader($loaders);
-    }
-
-    /** @param list<string> $configuredRoots @return list<string> */
-    private static function templateDirectories(array $configuredRoots): array
-    {
-        $directories = [];
+        $allowedRoots = $config['templateRoots'];
 
         if (\class_exists(\Craft::class) && isset(\Craft::$app) && \is_object(\Craft::$app)) {
             try {
                 $siteTemplates = \Craft::$app->getPath()->getSiteTemplatesPath();
                 if (is_dir($siteTemplates)) {
-                    if ($configuredRoots) {
-                        foreach ($configuredRoots as $root) {
-                            $path = $siteTemplates.\DIRECTORY_SEPARATOR.trim(str_replace(['/', '\\'], \DIRECTORY_SEPARATOR, $root), \DIRECTORY_SEPARATOR);
-                            if (is_dir($path)) {
-                                $directories[] = $path;
-                            }
+                    // Keep site templates as the root so `{% extends "_shared/emails/layout" %}`
+                    // paths stay valid, but only serve templates under approved prefixes.
+                    $loaders[] = new class($siteTemplates, $allowedRoots) extends FilesystemLoader {
+                        /** @param list<string> $allowedRoots */
+                        public function __construct(string $path, private array $allowedRoots)
+                        {
+                            parent::__construct($path);
                         }
-                    } else {
-                        // Default: resolve `{% extends %}` against the site templates tree.
-                        $directories[] = $siteTemplates;
-                    }
+
+                        protected function findTemplate(string $name, bool $throw = true): ?string
+                        {
+                            if (!FormTemplateTwig::isAllowedTemplateName($name, $this->allowedRoots)) {
+                                if ($throw) {
+                                    throw new LoaderError(\sprintf(
+                                        'Template "%s" is outside the approved notification layout roots.',
+                                        $name,
+                                    ));
+                                }
+
+                                return null;
+                            }
+
+                            $path = parent::findTemplate($name, false);
+                            if (null !== $path) {
+                                return $path;
+                            }
+
+                            if (!str_ends_with($name, '.twig') && !str_ends_with($name, '.html')) {
+                                $path = parent::findTemplate($name.'.twig', false);
+                                if (null !== $path) {
+                                    return $path;
+                                }
+                            }
+
+                            return parent::findTemplate($name, $throw);
+                        }
+                    };
                 }
 
                 $emailDirectory = Freeform::getInstance()?->settings?->getSettingsModel()?->getAbsoluteEmailTemplateDirectory();
                 if ($emailDirectory && is_dir($emailDirectory)) {
-                    $directories[] = $emailDirectory;
+                    // File-based notification directory is already email-scoped.
+                    $loaders[] = new class($emailDirectory) extends FilesystemLoader {
+                        protected function findTemplate(string $name, bool $throw = true): ?string
+                        {
+                            $path = parent::findTemplate($name, false);
+                            if (null !== $path) {
+                                return $path;
+                            }
+
+                            if (!str_ends_with($name, '.twig') && !str_ends_with($name, '.html')) {
+                                $path = parent::findTemplate($name.'.twig', false);
+                                if (null !== $path) {
+                                    return $path;
+                                }
+                            }
+
+                            return parent::findTemplate($name, $throw);
+                        }
+                    };
                 }
             } catch (\Throwable) {
                 // Unit tests and early boot may not have a full Craft app.
             }
         }
 
-        return array_values(array_unique($directories));
+        return 1 === \count($loaders) ? $loaders[0] : new ChainLoader($loaders);
     }
 
     private static function project(mixed $value): mixed

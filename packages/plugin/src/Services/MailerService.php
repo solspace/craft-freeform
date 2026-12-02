@@ -39,6 +39,7 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Mailing\MailHandlerInterface;
 use Solspace\Freeform\Library\Templates\FormTemplateTwig;
+use Solspace\Freeform\Library\Templates\NotificationTemplateConfiguration;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
@@ -212,7 +213,11 @@ class MailerService extends BaseService implements MailHandlerInterface
         $fromName = $this->getSystemDefault('fromName', $notification->getFromName(), $templateValues, $sandboxed);
         $fromName = htmlspecialchars_decode($fromName, \ENT_QUOTES);
         $fromEmail = $this->getSystemDefault('fromEmail', $notification->getFromEmail(), $templateValues, $sandboxed);
-        $text = $render($notification->getTextBody(), 'Plain-text body');
+        // Auto plain-text must come from the final rendered HTML (after extends/wrapper),
+        // not from strip_tags() of the Twig source (which still runs `{% extends %}`).
+        $text = $notification->isAutoText()
+            ? ''
+            : $render($notification->getTextBody(), 'Plain-text body');
         $html = $render($notification->getBody(), 'HTML body', true);
         $subject = $render($notification->getSubject(), 'Subject');
         $subject = htmlspecialchars_decode($subject, \ENT_QUOTES);
@@ -232,6 +237,11 @@ class MailerService extends BaseService implements MailHandlerInterface
             }
         }
 
+        if ($notification->isAutoText() || '' === trim($text)) {
+            $logger?->debug('No explicit text body found, generating plain text from rendered HTML');
+            $text = $this->htmlToPlainText($html);
+        }
+
         $message = new Message();
         $message->variables = $values;
         $message
@@ -239,15 +249,7 @@ class MailerService extends BaseService implements MailHandlerInterface
             ->setSubject($subject)
         ;
 
-        if (empty($text)) {
-            $logger?->debug('No text body found, using HTML body instead');
-            $message
-                ->setHtmlBody($html)
-                ->setTextBody($html)
-            ;
-        }
-
-        if (empty($html)) {
+        if ('' === trim($html)) {
             $logger?->debug('No HTML body found, using text body instead');
             $message->setTextBody($text);
         } else {
@@ -261,7 +263,8 @@ class MailerService extends BaseService implements MailHandlerInterface
             $cc = $render($notification->getCc(), 'CC');
             $cc = StringHelper::extractSeparatedValues($cc);
             if (!empty($cc)) {
-                $message->setCc($this->parseEnvInArray($cc));
+                // Env resolution stays on saved sender settings only when sandboxed.
+                $message->setCc($sandboxed ? $cc : $this->parseEnvInArray($cc));
             }
         }
 
@@ -269,13 +272,17 @@ class MailerService extends BaseService implements MailHandlerInterface
             $bcc = $render($notification->getBcc(), 'BCC');
             $bcc = StringHelper::extractSeparatedValues($bcc);
             if (!empty($bcc)) {
-                $message->setBcc($this->parseEnvInArray($bcc));
+                $message->setBcc($sandboxed ? $bcc : $this->parseEnvInArray($bcc));
             }
         }
 
         if ($notification->getReplyToEmail()) {
-            $replyToName = $render($notification->getReplyToName() ?? '', 'Reply-To Name');
-            $replyToName = trim((string) App::parseEnv($replyToName));
+            $replyToName = $this->resolveSavedSenderValue(
+                $notification->getReplyToName() ?? '',
+                $render($notification->getReplyToName() ?? '', 'Reply-To Name'),
+                'fromName',
+                $sandboxed,
+            );
             $replyToName = htmlspecialchars_decode($replyToName, \ENT_QUOTES);
             $replyTo = $this->getSystemDefault('replyToEmail', $notification->getReplyToEmail(), $templateValues, $sandboxed);
             if (!empty($replyTo)) {
@@ -292,7 +299,7 @@ class MailerService extends BaseService implements MailHandlerInterface
         if ($presetAssets && Freeform::getInstance()->isPro()) {
             if (!\is_array($presetAssets) && TwigHelper::isTwigValue($presetAssets)) {
                 $presetAssets = $render($presetAssets, 'Predefined Assets');
-                $presetAssets = trim((string) App::parseEnv($presetAssets));
+                $presetAssets = trim($sandboxed ? $presetAssets : (string) App::parseEnv($presetAssets));
 
                 $delimiters = [',', '.', '|', '!', '?'];
 
@@ -514,6 +521,49 @@ class MailerService extends BaseService implements MailHandlerInterface
         return array_map(static fn ($item) => trim(App::parseEnv($item)), $array);
     }
 
+    private function htmlToPlainText(string $html): string
+    {
+        $withBreaks = preg_replace('/<\s*br\s*\/?\s*>/i', "\n", $html) ?? $html;
+        $withBreaks = preg_replace(
+            '/<\s*\/?\s*(?:p|div|h[1-6]|tr|li|table|section|header|footer|article)(?:\s[^>]*)?>/i',
+            "\n",
+            $withBreaks,
+        ) ?? $withBreaks;
+        $text = html_entity_decode(strip_tags($withBreaks), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+        $text = preg_replace("/[ \t]+/", ' ', $text) ?? $text;
+        $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
+
+        return trim($text);
+    }
+
+    /**
+     * Resolve Craft env vars only for approved saved sender settings.
+     * Twig-rendered submission values stay literal when sandboxed.
+     */
+    private function resolveSavedSenderValue(string $saved, string $rendered, string $key, bool $sandboxed): string
+    {
+        if (!$sandboxed) {
+            return trim((string) App::parseEnv($rendered));
+        }
+
+        $approved = $this->resolveApprovedSenderEnv(trim($saved), $key);
+        if (null !== $approved) {
+            return $approved;
+        }
+
+        return trim($rendered);
+    }
+
+    private function resolveApprovedSenderEnv(string $address, string $key): ?string
+    {
+        $mailSettings = App::mailSettings();
+        $currentSiteUid = \Craft::$app->getSites()->getCurrentSite()->uid;
+        $overrides = $mailSettings->siteOverrides[$currentSiteUid] ?? null;
+        $systemValue = trim((string) ($overrides[$key] ?? $mailSettings->{$key} ?? ''));
+
+        return (new NotificationTemplateConfiguration())->resolveSenderReference($key, $address, $systemValue);
+    }
+
     private function notifyAboutEmailSendingError(
         string $failedRecipient,
         NotificationTemplate $failedNotification,
@@ -617,9 +667,9 @@ class MailerService extends BaseService implements MailHandlerInterface
                 return trim((string) App::parseEnv($overrides[$key] ?? $mailSettings->{$key}));
             }
 
-            // Plain Craft env vars (e.g. $EMAIL_SYSTEM) are not Twig — resolve them even in the sandbox.
-            if (preg_match('/^\$\w+$/', trim($address))) {
-                return trim((string) App::parseEnv($address));
+            $approved = $this->resolveApprovedSenderEnv(trim($address), $key);
+            if (null !== $approved) {
+                return $approved;
             }
         } elseif ($overrides) {
             if (!empty($overrides[$key])) {
@@ -635,9 +685,10 @@ class MailerService extends BaseService implements MailHandlerInterface
             'replyToEmail' => 'Reply-To Email',
         };
 
-        $address = $this->renderNotificationString($address, $twigVariables, $field, $sandboxed);
+        $rendered = $this->renderNotificationString($address, $twigVariables, $field, $sandboxed);
 
-        return trim((string) App::parseEnv($address));
+        // When sandboxed, do not parseEnv after Twig — submission values must stay literal.
+        return $sandboxed ? trim($rendered) : trim((string) App::parseEnv($rendered));
     }
 
     private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = true, bool $escapeHtml = false): string

@@ -8,13 +8,25 @@ use Symfony\Component\Finder\Finder;
 
 class NotificationTemplateConfiguration
 {
+    /** Default site-template prefixes allowed for notification `{% extends %}`. */
+    public const DEFAULT_LAYOUT_DIRECTORIES = ['_shared/emails'];
+
     private ?array $config = null;
 
     public function resolveSenderReference(string $field, string $reference, ?string $systemValue): ?string
     {
+        $reference = trim($reference);
+        if (!preg_match('/\A\$(?:\w+|\{\w+\})\z/', $reference)) {
+            return null;
+        }
+
         $settings = Freeform::getInstance()->settings->getSettingsModel();
-        $configuredDefault = 'fromEmail' === $field ? $settings->defaultFromEmail : $settings->defaultFromName;
-        if ($reference === $configuredDefault || $reference === $systemValue) {
+        $configuredDefault = match ($field) {
+            'fromEmail' => $settings->defaultFromEmail,
+            'fromName' => $settings->defaultFromName,
+            default => null,
+        };
+        if (($configuredDefault && $reference === $configuredDefault) || $reference === $systemValue) {
             return trim((string) App::parseEnv($reference));
         }
 
@@ -25,6 +37,37 @@ class NotificationTemplateConfiguration
         }
 
         return \is_string($value) ? trim((string) App::parseEnv($value)) : null;
+    }
+
+    /** @return list<string> */
+    public function getLayoutDirectories(): array
+    {
+        $directories = $this->getConfig()['layoutDirectories'] ?? null;
+        if (!\is_array($directories) || !$directories) {
+            return self::DEFAULT_LAYOUT_DIRECTORIES;
+        }
+
+        return array_values(array_unique([
+            ...self::DEFAULT_LAYOUT_DIRECTORIES,
+            ...array_filter($directories, static fn ($item) => \is_string($item) && '' !== trim($item, '/\\')),
+        ]));
+    }
+
+    /** @return list<string> Relative layout names registered via notificationTemplates.layouts */
+    public function getRegisteredLayoutNames(): array
+    {
+        $names = [];
+        foreach ($this->getConfig()['layouts'] ?? [] as $name => $filename) {
+            if (\is_int($name) && \is_string($filename)) {
+                $names[] = $filename;
+                $names[] = preg_replace('/\.twig$/i', '', $filename) ?? $filename;
+            } elseif (\is_string($name)) {
+                $names[] = $name;
+                $names[] = preg_replace('/\.twig$/i', '', $name) ?? $name;
+            }
+        }
+
+        return array_values(array_unique(array_filter($names, static fn ($item) => \is_string($item) && '' !== $item)));
     }
 
     public function getLayouts(): array
@@ -61,10 +104,7 @@ class NotificationTemplateConfiguration
 
     private function loadLayoutDirectories(): array
     {
-        $directories = $this->getConfig()['layoutDirectories'] ?? [];
-        if (!$directories) {
-            return [];
-        }
+        $directories = $this->getLayoutDirectories();
         $sitePath = realpath(\Craft::$app->getPath()->getSiteTemplatesPath());
         if (false === $sitePath) {
             return [];
@@ -101,9 +141,13 @@ class NotificationTemplateConfiguration
     private function getConfig(): array
     {
         if (null === $this->config) {
-            $config = \Craft::$app->getConfig()->getConfigFromFile('freeform');
-            $settings = \is_array($config) ? ($config['notificationTemplates'] ?? null) : null;
-            $this->config = \is_array($settings) ? $settings : [];
+            try {
+                $config = \Craft::$app->getConfig()->getConfigFromFile('freeform');
+                $settings = \is_array($config) ? ($config['notificationTemplates'] ?? null) : null;
+                $this->config = \is_array($settings) ? $settings : [];
+            } catch (\Throwable) {
+                $this->config = [];
+            }
         }
 
         return $this->config;

@@ -259,6 +259,34 @@ class MailerTemplateErrorsTest extends TestCase
         self::assertSame('Contact: person@example.com', $message->getSymfonyEmail()->getTextBody());
     }
 
+    public function testAutoPlainTextIsGeneratedAfterWrapperFromRenderedHtml(): void
+    {
+        $notification = $this->notification();
+        $notification->body = '<p>Hello <strong>world</strong></p>';
+        $notification->textBody = 'should-not-render-when-auto';
+        $notification->autoText = true;
+        $notification->wrapperId = 1;
+        $wrapper = $this->createStub(NotificationWrapperRecord::class);
+        $wrapper->method('__get')->with('content')->willReturn('<div>Header</div>{{ emailBody }}<div>Footer</div>');
+        $this->wrappers->method('getById')->willReturn($wrapper);
+
+        $email = $this->mailer->compileMessage($notification, [])->getSymfonyEmail();
+        self::assertSame('<div>Header</div><p>Hello <strong>world</strong></p><div>Footer</div>', $email->getHtmlBody());
+        self::assertSame("Header\n\nHello world\n\nFooter", $email->getTextBody());
+    }
+
+    public function testExplicitPlainTextBodyIsKeptAsProvided(): void
+    {
+        $notification = $this->notification();
+        $notification->body = '<p>HTML version</p>';
+        $notification->textBody = 'Explicit plain text';
+        $notification->autoText = false;
+
+        $email = $this->mailer->compileMessage($notification, [])->getSymfonyEmail();
+        self::assertSame('<p>HTML version</p>', $email->getHtmlBody());
+        self::assertSame('Explicit plain text', $email->getTextBody());
+    }
+
     public function testFormSpecificNotificationRendersLegacyFormToken(): void
     {
         $notification = $this->notification();

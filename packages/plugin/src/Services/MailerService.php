@@ -43,7 +43,9 @@ use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Twig\Error\Error as TwigError;
+use Twig\Error\LoaderError as TwigLoaderError;
 use Twig\Error\RuntimeError;
+use Twig\Error\SyntaxError as TwigSyntaxError;
 use Twig\Markup;
 use Twig\Source;
 
@@ -177,29 +179,36 @@ class MailerService extends BaseService implements MailHandlerInterface
     }
 
     /**
-     * Renders configurable notification content in the Freeform sandbox.
+     * Renders a template defined in a string.
      *
      * @param string $template  the source template string
      * @param array  $variables any variables that should be available to the template
      *
      * @return string the rendered template
      *
-     * @throws TwigError
+     * @throws TwigLoaderError
+     * @throws TwigSyntaxError
      */
     public function renderString(string $template, array $variables = []): string
     {
-        return FormTemplateTwig::render($template, $variables);
+        if (preg_match('/^\$(\w+)$/', $template)) {
+            return App::parseEnv($template) ?? '';
+        }
+
+        return \Craft::$app->view
+            ->getTwig()
+            ->createTemplate($template)
+            ->render($variables)
+        ;
     }
 
-    /** @param bool $trustedTemplate only for bundled templates selected by plugin code */
     public function compileMessage(
         NotificationTemplate $notification,
         array $values,
         ?LoggerInterface $logger = null,
-        ?Form $form = null,
-        bool $trustedTemplate = false,
+        ?Form $form = null
     ): Message {
-        $sandboxed = !$trustedTemplate;
+        $sandboxed = null !== $notification->getFormId();
         $templateValues = $sandboxed ? FormTemplateTwig::prepareContext($values) : $values;
         $render = fn (string $source, string $field, bool $escapeHtml = false): string => $this->renderNotificationString(
             $source,
@@ -223,11 +232,10 @@ class MailerService extends BaseService implements MailHandlerInterface
                 $html = $this->renderNotificationString(
                     $wrapper->content,
                     array_merge(
-                        $templateValues,
+                        $values,
                         ['emailBody' => new Markup($html, 'UTF-8')],
                     ),
                     'Wrapper',
-                    escapeHtml: true,
                 );
             }
         }
@@ -411,7 +419,7 @@ class MailerService extends BaseService implements MailHandlerInterface
     public function renderPdf(string $body, string $fileName, array $variables): array
     {
         $fileName = $this->renderNotificationString($fileName, $variables, 'PDF attachment filename');
-        $body = $this->renderNotificationString($body, $variables, 'PDF attachment body', escapeHtml: true);
+        $body = $this->renderNotificationString($body, $variables, 'PDF attachment body');
 
         if (!preg_match('/\.pdf$/i', $fileName)) {
             $fileName .= '.pdf';
@@ -571,7 +579,6 @@ class MailerService extends BaseService implements MailHandlerInterface
                 'code' => $code,
             ],
             $logger,
-            trustedTemplate: true,
         );
 
         $message->setTo($recipients);
@@ -624,7 +631,8 @@ class MailerService extends BaseService implements MailHandlerInterface
                     return trim((string) App::parseEnv($configuredDefault));
                 }
             }
-        } elseif ($overrides) {
+        }
+        if ($overrides) {
             if (!empty($overrides[$key])) {
                 if (preg_match('/app\.projectConfig\.get\([\'"]email\.'.$key.'[\'"]\)/', $address)) {
                     $address = $overrides[$key];
@@ -643,12 +651,12 @@ class MailerService extends BaseService implements MailHandlerInterface
         return trim($sandboxed ? $address : App::parseEnv($address));
     }
 
-    private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = true, bool $escapeHtml = false): string
+    private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = false, bool $escapeHtml = false): string
     {
         try {
             return $sandboxed
                 ? FormTemplateTwig::render($template, $variables, $escapeHtml)
-                : \Craft::$app->view->getTwig()->createTemplate($template)->render($variables);
+                : $this->renderString($template, $variables);
         } catch (TwigError $exception) {
             $source = $exception->getSourceContext();
             $name = 'Notification: '.$field;

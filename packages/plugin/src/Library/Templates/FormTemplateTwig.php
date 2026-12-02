@@ -5,7 +5,6 @@ namespace Solspace\Freeform\Library\Templates;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
-use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Twig\Environment;
 use Twig\Extension\SandboxExtension;
 use Twig\Loader\ArrayLoader;
@@ -79,9 +78,6 @@ final class FormTemplateTwig
                 'sourceUrl' => $value->sourceUrl,
             ],
             $value instanceof FieldInterface => new TemplateFieldValue($value, self::project($value->getValue())),
-            $value instanceof PaymentRecord => self::prepareContext($value->getAttributes([
-                'id', 'integrationId', 'fieldId', 'submissionId', 'resourceId', 'type', 'amount', 'currency', 'status', 'link',
-            ])),
             $value instanceof TemplateFieldValue, $value instanceof TemplateFormValue => $value,
             $value instanceof \DateTimeInterface => \DateTimeImmutable::createFromInterface($value),
             $value instanceof Markup => new Markup((string) $value, 'UTF-8'),

@@ -15,6 +15,8 @@ namespace Solspace\Freeform\Services;
 
 use craft\helpers\App;
 use craft\helpers\Assets;
+use craft\helpers\Html;
+use craft\helpers\UrlHelper;
 use craft\mail\Message;
 use craft\web\View;
 use Dompdf\Dompdf;
@@ -23,6 +25,7 @@ use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Events\Mailer\SendEmailEvent;
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\HtmlField;
 use Solspace\Freeform\Fields\Implementations\Pro\RichTextField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
@@ -221,7 +224,11 @@ class MailerService extends BaseService implements MailHandlerInterface
         $fromName = $this->getSystemDefault('fromName', $notification->getFromName(), $templateValues, $sandboxed);
         $fromName = htmlspecialchars_decode($fromName, \ENT_QUOTES);
         $fromEmail = $this->getSystemDefault('fromEmail', $notification->getFromEmail(), $templateValues, $sandboxed);
-        $text = $render($notification->getTextBody(), 'Plain-text body');
+        $textValues = $templateValues;
+        if (($textValues['uploadLinks'] ?? null) instanceof Markup && \is_string($textValues['uploadLinksText'] ?? null)) {
+            $textValues['uploadLinks'] = new Markup($textValues['uploadLinksText'], 'UTF-8');
+        }
+        $text = $this->renderNotificationString($notification->getTextBody(), $textValues, 'Plain-text body', $sandboxed);
         $html = $render($notification->getBody(), 'HTML body', true);
         $subject = $render($notification->getSubject(), 'Subject');
         $subject = htmlspecialchars_decode($subject, \ENT_QUOTES);
@@ -439,8 +446,16 @@ class MailerService extends BaseService implements MailHandlerInterface
         $variables = [];
         $usableFields = [];
         $fieldsAndBlocks = [];
+        $uploads = [];
 
         foreach ($fields as $field) {
+            if ($field instanceof FileUploadInterface && $field->getValue() && !$this->ruleValidator->isFieldHidden($form, $field)) {
+                $upload = $this->getNotificationUpload($field, $submission);
+                if ($upload['files']) {
+                    $uploads[$field->getHandle()] = $upload;
+                }
+            }
+
             if ($field instanceof HtmlField || $field instanceof RichTextField) {
                 $fieldsAndBlocks[] = $field;
 
@@ -472,6 +487,11 @@ class MailerService extends BaseService implements MailHandlerInterface
         $variables['submission'] = $submission;
         $variables['dateCreated'] = new \DateTime();
         $variables['token'] = $submission?->token;
+        $variables['uploads'] ??= $uploads;
+        if (!isset($variables['uploadLinks'])) {
+            [$variables['uploadLinks'], $uploadLinksText] = $this->formatNotificationUploadLinks($uploads);
+            $variables['uploadLinksText'] ??= $uploadLinksText;
+        }
 
         $renderEvent = new RenderEmailEvent($form, $template, $variables, $submission);
         $this->trigger(self::EVENT_BEFORE_RENDER, $renderEvent);
@@ -486,6 +506,59 @@ class MailerService extends BaseService implements MailHandlerInterface
         } catch (\Throwable) {
             // Optional diagnostics must not change email delivery or its original error handling.
         }
+    }
+
+    private function getNotificationUpload(FieldInterface&FileUploadInterface $field, ?Submission $submission): array
+    {
+        $files = [];
+        $assets = \Craft::$app->getAssets();
+        foreach ((array) $field->getValue() as $id) {
+            $asset = $assets->getAssetById((int) $id);
+            if (!$asset) {
+                continue;
+            }
+
+            $url = $asset->getUrl();
+            $url = $url && !UrlHelper::isAbsoluteUrl($url) ? UrlHelper::absoluteUrl($url) : $url;
+            if ($url && !preg_match('~^https?://~i', $url)) {
+                $url = null;
+            }
+            $downloadUrl = $url;
+            if (null === $downloadUrl && $submission?->id && $field->getId()) {
+                $site = $field->getForm()->getSiteHandle();
+                $downloadUrl = UrlHelper::cpUrl(
+                    'freeform/submissions/'.$submission->id.'/uploads/'.$field->getId().'/'.$asset->id,
+                    $site ? ['site' => $site] : null,
+                );
+                if (!UrlHelper::isAbsoluteUrl($downloadUrl)) {
+                    $downloadUrl = UrlHelper::absoluteUrl($downloadUrl);
+                }
+            }
+
+            $files[] = ['filename' => $asset->getFilename(), 'url' => $url, 'downloadUrl' => $downloadUrl];
+        }
+
+        return ['handle' => $field->getHandle(), 'label' => $field->getLabel(), 'files' => $files];
+    }
+
+    private function formatNotificationUploadLinks(array $uploads): array
+    {
+        $html = [];
+        $text = [];
+        foreach ($uploads as $upload) {
+            $items = [];
+            $lines = [];
+            foreach ($upload['files'] as $file) {
+                $filename = $file['filename'];
+                $url = $file['downloadUrl'];
+                $items[] = $url ? Html::a(Html::encode($filename), $url) : Html::encode($filename);
+                $lines[] = $url ? $filename.': '.$url : $filename;
+            }
+            $html[] = '<strong>'.Html::encode($upload['label']).'</strong><br>'.implode('<br>', $items);
+            $text[] = $upload['label']."\n".implode("\n", $lines);
+        }
+
+        return [new Markup(implode('<br><br>', $html), 'UTF-8'), implode("\n\n", $text)];
     }
 
     private function resolveNotificationForm(Form $form, ?Submission $submission = null): Form

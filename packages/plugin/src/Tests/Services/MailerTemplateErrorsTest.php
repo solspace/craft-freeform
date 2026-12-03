@@ -2,15 +2,24 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
+use craft\config\GeneralConfig;
+use craft\elements\Asset;
+use craft\services\Assets;
+use craft\web\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Notifications\Parsers\HtmlTemplateParser;
+use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
+use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
@@ -53,9 +62,11 @@ class MailerTemplateErrorsTest extends TestCase
         $edition = $this->createStub(EditionHelper::class);
         $edition->method('isBelow')->willReturn(true);
         $plugin->method('edition')->willReturn($edition);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
+        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin], 'charset' => 'UTF-8'];
         \Craft::$app = new class($this->twig) {
             public self $view;
+            public Assets $assets;
+            public Request $request;
 
             public function __construct(private Environment $twig)
             {
@@ -65,6 +76,36 @@ class MailerTemplateErrorsTest extends TestCase
             public function getTwig(): Environment
             {
                 return $this->twig;
+            }
+
+            public function getAssets(): Assets
+            {
+                return $this->assets;
+            }
+
+            public function getConfig(): self
+            {
+                return $this;
+            }
+
+            public function getGeneral(): GeneralConfig
+            {
+                return new GeneralConfig(['baseCpUrl' => 'https://cp.example.com', 'omitScriptNameInUrls' => true]);
+            }
+
+            public function getLoadingConfigFile(): ?string
+            {
+                return null;
+            }
+
+            public function getRequest(): Request
+            {
+                return $this->request;
+            }
+
+            public function getIsInitialized(): bool
+            {
+                return false;
             }
 
             public function getProjectConfig(): self
@@ -100,6 +141,68 @@ class MailerTemplateErrorsTest extends TestCase
     {
         \Craft::$app = $this->previousApp;
         \Yii::$app = $this->previousYiiApp;
+    }
+
+    #[TestWith([null, false])]
+    #[TestWith([1, false])]
+    #[TestWith([1, true])]
+    public function testUploadLinksRenderInHtmlAndPlainText(?int $formId, bool $saved): void
+    {
+        $field = $this->createStub(FileUploadField::class);
+        $field->method('getId')->willReturn(8);
+        $field->method('getHandle')->willReturn('documents');
+        $field->method('getLabel')->willReturn('Files & photos');
+        $field->method('getValue')->willReturn([1, 2, 3]);
+        $hiddenField = $this->createStub(FileUploadField::class);
+        $hiddenField->method('getValue')->willReturn([4]);
+        $public = $this->createStub(Asset::class);
+        $public->method('getFilename')->willReturn('photo & scan.jpg');
+        $public->method('getUrl')->willReturn('https://example.com/uploads/photo.jpg?a=1&b=2');
+        $private = $this->createStub(Asset::class);
+        $private->id = 2;
+        $private->method('getFilename')->willReturn('private.pdf');
+        $private->method('getUrl')->willReturn(null);
+
+        $assets = $this->createMock(Assets::class);
+        $assets->expects(self::exactly(3))->method('getAssetById')->willReturnMap([[1, null, $public], [2, null, $private], [3, null, null]]);
+        \Craft::$app->assets = $assets;
+        $rules = $this->createStub(RuleValidator::class);
+        $rules->method('isFieldHidden')->willReturnCallback(static fn ($form, $candidate) => $candidate === $hiddenField);
+        $form = $this->createStub(Form::class);
+        $field->method('getForm')->willReturn($form);
+        $form->method('getSiteHandle')->willReturn('qa');
+        $layout = $this->createStub(FormLayout::class);
+        $layout->method('getFields')->willReturn(new FieldCollection([$field, $hiddenField]));
+        $form->method('getLayout')->willReturn($layout);
+        $mailer = new MailerService([], $rules);
+        $notification = $this->notification();
+        $notification->formId = $formId;
+        $parser = new HtmlTemplateParser();
+        $token = $parser->fromTwig('<p>{{ uploadLinks }}</p>');
+        self::assertStringContainsString('>Uploaded File Links</span>', $token);
+        $notification->body = $parser->toTwig($token);
+        $notification->textBody = '{{ uploadLinks }}';
+
+        $submission = null;
+        $privateUrl = null;
+        if ($saved) {
+            \Craft::$app->request = $this->createStub(Request::class);
+            $submission = $this->createStub(Submission::class);
+            $submission->id = 5;
+            $privateUrl = 'https://cp.example.com/admin/freeform/submissions/5/uploads/8/2?site=qa';
+        }
+        $variables = $mailer->compileTwigVariables($form, $notification, $submission);
+        self::assertSame([], $variables['allFields']);
+        self::assertSame([
+            ['filename' => 'photo & scan.jpg', 'url' => 'https://example.com/uploads/photo.jpg?a=1&b=2', 'downloadUrl' => 'https://example.com/uploads/photo.jpg?a=1&b=2'],
+            ['filename' => 'private.pdf', 'url' => null, 'downloadUrl' => $privateUrl],
+        ], $variables['uploads']['documents']['files']);
+
+        $email = $mailer->compileMessage($notification, $variables)->getSymfonyEmail();
+        $privateHtml = $privateUrl ? '<a href="'.$privateUrl.'">private.pdf</a>' : 'private.pdf';
+        $privateText = $privateUrl ? 'private.pdf: '.$privateUrl : 'private.pdf';
+        self::assertSame('<p><strong>Files &amp; photos</strong><br><a href="https://example.com/uploads/photo.jpg?a=1&amp;b=2">photo &amp; scan.jpg</a><br>'.$privateHtml.'</p>', $email->getHtmlBody());
+        self::assertSame("Files & photos\nphoto & scan.jpg: https://example.com/uploads/photo.jpg?a=1&b=2\n".$privateText, $email->getTextBody());
     }
 
     #[TestWith(['fromName', 'From Name'])]

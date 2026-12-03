@@ -24,6 +24,7 @@ use Solspace\Freeform\Events\Assets\RegisterEvent;
 use Solspace\Freeform\Events\Submissions\UpdateEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
+use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Freeform;
@@ -41,6 +42,7 @@ use Solspace\Freeform\Services\SubmissionUndoService;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
+use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 class SubmissionsController extends BaseController
@@ -152,6 +154,45 @@ class SubmissionsController extends BaseController
         $this->checkPermissions($submission->getForm());
 
         return $this->asJson(['success' => true]);
+    }
+
+    public function actionDownloadUpload(int $id, int $fieldId, int $assetId): Response
+    {
+        $this->requireCpRequest();
+        $this->requireLogin();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
+
+        $submission = $this->getSubmissionsService()->getSubmissionById($id);
+        if (!$submission) {
+            throw new NotFoundHttpException();
+        }
+
+        $user = \Craft::$app->getUser()->getIdentity();
+        if (!$user || !$submission->canView($user) || !\in_array($submission->siteId, \Craft::$app->getSites()->getEditableSiteIds(), true)) {
+            throw new ForbiddenHttpException();
+        }
+
+        $field = $submission->getFieldCollection()->get($fieldId);
+        if (!$field instanceof FileUploadInterface || !\in_array($assetId, array_map('intval', (array) $field->getValue()), true)) {
+            throw new NotFoundHttpException();
+        }
+
+        $asset = \Craft::$app->getAssets()->getAssetById($assetId);
+        if (!$asset) {
+            throw new NotFoundHttpException();
+        }
+
+        if (!$asset->canView($user)) {
+            throw new ForbiddenHttpException();
+        }
+
+        $this->response->getHeaders()->set('Cache-Control', 'private, no-store');
+        $this->response->getHeaders()->set('Pragma', 'no-cache');
+
+        return $this->response->sendStreamAsFile($asset->getStream(), $asset->getFilename(), [
+            'fileSize' => $asset->size,
+            'mimeType' => $asset->getMimeType(),
+        ]);
     }
 
     public function actionEdit(int $id): Response

@@ -2,7 +2,7 @@
 #editor.ace_editor { border-color: var(--input-border-color, #e0e5ea); background: var(--code-editor-bg, var(--input-bg, #fff)); color: var(--text-color, #33404d); }
 #editor .ace_gutter { background: var(--secondary-pane-bg, #f3f7fc); color: var(--light-text-color, #667789); }
 #editor .ace_cursor { color: var(--text-color, #33404d); }
-#editor .ace_marker-layer .ace_selection { background: var(--bg-selection-dark, #c9dff5); }
+#editor .ace_marker-layer .ace_selection { background: light-dark(#d4e6fc, #263d57); }
 #editor .ace_marker-layer .ace_active-line, #editor .ace_gutter-active-line { background: var(--ui-control-bg-color, #edf3fa); }
 #editor .ace_print-margin { background: var(--hairline-color, #e1e7ee); }
 :root[data-dark-mode="dark"] #editor .ace_indent-guide {

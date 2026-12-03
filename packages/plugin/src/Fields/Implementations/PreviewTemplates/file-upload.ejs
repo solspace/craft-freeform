@@ -1,5 +1,5 @@
 <% if (typeof sampleFile !== 'undefined' && sampleFile) { %>
-    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 32px 8px 10px; border: 1px solid #d4dce6; border-radius: 4px; background: #fbfcfe;">
+    <div class="file-upload-sample">
         <% if (sampleFile.kind === 'image') { %><img src="<%- sampleFile.url %>" alt="" style="width: 64px; height: 40px; object-fit: contain; border-radius: 3px;" /><% } %>
         <span><%- sampleFile.name %></span>
     </div>

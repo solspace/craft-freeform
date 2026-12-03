@@ -34,6 +34,7 @@ return [
             ['token' => 'loops.fields.withHtml', 'name' => 'All Fields with HTML & Rich Text', 'shortName' => 'All Fields with HTML & Rich Text'],
             ['token' => 'loops.fields.nonEmpty', 'name' => 'All Non-empty Fields', 'shortName' => 'All Non-empty Fields'],
             ['token' => 'loops.fields.withRules', 'name' => 'All Rules Visible Fields', 'shortName' => 'All Rules Visible Fields'],
+            ['token' => 'uploadLinks', 'name' => 'Uploaded File Links', 'shortName' => 'Uploaded File Links'],
         ],
     ],
     [

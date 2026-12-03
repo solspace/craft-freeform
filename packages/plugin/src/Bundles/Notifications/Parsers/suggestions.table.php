@@ -4,6 +4,7 @@ return [
     [
         'name' => 'Submission',
         'items' => [
+            ['token' => 'loops.uploadLinks', 'name' => 'Uploaded File Links', 'shortName' => 'Uploaded File Links'],
             ['token' => 'submission.id', 'name' => 'Submission ID', 'shortName' => 'ID'],
             ['token' => 'submission.incrementalId', 'name' => 'Submission Incremental ID', 'shortName' => 'Incremental ID'],
             ['token' => 'submission.token', 'name' => 'Submission Token', 'shortName' => 'Token'],
@@ -34,7 +35,6 @@ return [
             ['token' => 'loops.fields.withHtml', 'name' => 'All Fields with HTML & Rich Text', 'shortName' => 'All Fields with HTML & Rich Text'],
             ['token' => 'loops.fields.nonEmpty', 'name' => 'All Non-empty Fields', 'shortName' => 'All Non-empty Fields'],
             ['token' => 'loops.fields.withRules', 'name' => 'All Rules Visible Fields', 'shortName' => 'All Rules Visible Fields'],
-            ['token' => 'loops.uploadLinks', 'name' => 'Uploaded File Links', 'shortName' => 'Uploaded File Links'],
         ],
     ],
     [

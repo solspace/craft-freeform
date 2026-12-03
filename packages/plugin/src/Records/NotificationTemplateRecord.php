@@ -85,7 +85,7 @@ class NotificationTemplateRecord extends ActiveRecord
         $record->bodyText = '';
         $record->bodyHtml = <<<'EOT'
             <p>Submitted on: {{ submission.dateCreated.format('F j, Y') }}</p>
-            <p>{{ loops.fields.all }}</p>
+            <p>{{ notification.fields.all }}</p>
             EOT;
 
         return $record;

@@ -39,6 +39,17 @@ class MessageTemplateSamplesTest extends TestCase
         self::assertNull(MessageTemplateSamples::get('email', '../default'));
     }
 
+    public function testEditorRecognizesNewAndLegacyNotificationTokens(): void
+    {
+        $parser = new HtmlTemplateParser();
+        foreach (['notification.fields.all', 'loops.fields.all'] as $token) {
+            $source = '{{ '.$token.' }}';
+            $parsed = $parser->fromTwig($source);
+            self::assertStringContainsString('data-freeform-token="'.$token.'">All Fields</span>', $parsed);
+            self::assertSame($source, $parser->toTwig($parsed));
+        }
+    }
+
     public function testFormSamplesSeparateMetadataAndUseEditorSafeFieldTokens(): void
     {
         $parser = new HtmlTemplateParser();
@@ -55,11 +66,11 @@ class MessageTemplateSamplesTest extends TestCase
             $body = $twig->createTemplate($sample['body'])->render([
                 'form' => (object) ['name' => 'Contact'],
                 'dateCreated' => new \DateTimeImmutable('2026-11-03'),
-                'loops' => ['fields' => ['all' => new Markup('<ul><li>Email: demo@example.test</li></ul>', 'UTF-8')]],
+                'notification' => ['fields' => ['all' => new Markup('<ul><li>Email: demo@example.test</li></ul>', 'UTF-8')]],
             ]);
             self::assertStringContainsString('<div', $body);
             if ('visitor-confirmation' !== $id) {
-                self::assertStringContainsString('{{ loops.fields.all }}', $sample['body']);
+                self::assertStringContainsString('{{ notification.fields.all }}', $sample['body']);
                 self::assertStringContainsString('Email: demo@example.test', $body);
             }
             self::assertSame(['name', 'handle', 'description', 'subject', 'body'], array_keys($sample));

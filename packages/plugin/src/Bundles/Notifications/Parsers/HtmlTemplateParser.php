@@ -21,15 +21,19 @@ class HtmlTemplateParser
                     continue;
                 }
 
+                $legacyToken = str_starts_with($token, 'notification.')
+                    ? 'loops.'.substr($token, \strlen('notification.'))
+                    : null;
+
                 // Replace {{ token }} with a non-editable <span> token
                 $parsedTemplate = preg_replace_callback(
                     '/{{\s*([^}]+)\s*}}/',
-                    static function ($matches) use ($name, $token) {
+                    static function ($matches) use ($name, $token, $legacyToken) {
                         $match = trim($matches[1]);
-                        if ($match === $token) {
+                        if ($match === $token || $match === $legacyToken) {
                             return \sprintf(
                                 '<span contenteditable="false" data-freeform-token="%s">%s</span>',
-                                $token,
+                                $match,
                                 $name,
                             );
                         }

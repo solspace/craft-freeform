@@ -49,7 +49,7 @@ class MessageTemplateSamples
         $template = NotificationTemplate::fromFile(__DIR__.'/../../Resources/message-template-samples/email/'.$id.'.twig');
         $body = preg_replace(
             '~<table\b[^>]*>\s*{%\s*for field in allFields\s*%}.*?{%\s*endfor\s*%}\s*</table>~s',
-            '<p>{{ loops.fields.all }}</p>',
+            '<p>{{ notification.fields.all }}</p>',
             $template->getBody(),
         );
 

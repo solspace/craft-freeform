@@ -461,7 +461,11 @@ class MailerService extends BaseService implements MailHandlerInterface
         $renderEvent = new RenderEmailEvent($form, $template, $variables, $submission);
         $this->trigger(self::EVENT_BEFORE_RENDER, $renderEvent);
 
-        return $renderEvent->getTwigVariables();
+        $variables = $renderEvent->getTwigVariables();
+        // Keep extensions that add to loops during the render event compatible.
+        $variables['notification'] = $variables['loops'] ?? [];
+
+        return $variables;
     }
 
     protected function recordActivity(string $event, ?int $formId, ?int $submissionId, array $metadata): void

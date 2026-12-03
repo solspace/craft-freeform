@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'Automatically Purge Saved Replies' => 'Elimina automaticamente le risposte salvate',
+    'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.' => 'Attiva questa opzione per eliminare automaticamente le risposte inviate e salvate in Freeform. L’invio continuerà a risultare come già risposto.',
+    'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.' => 'Salvando con questa opzione attiva, le risposte salvate verranno eliminate definitivamente allo scadere del periodo scelto, comprese quelle per cui il periodo è già scaduto.',
+    'Days After Reply Was Sent to Purge' => 'Giorni dall’invio della risposta prima dell’eliminazione',
+    'Choose how many days to keep each reply after it was sent.' => 'Scegli per quanti giorni conservare ogni risposta dopo averla inviata.',
+    'Freeform: Purging Old Submission Replies' => 'Freeform: eliminazione delle vecchie risposte agli invii',
+    '{count, number} days' => '{count, number} giorni',
     'All workflows keep a history of sent replies.' => 'Tutti i flussi conservano lo storico delle risposte inviate.',
     'Allow Email Responses in the Control Panel' => 'Consenti risposte via e-mail nel pannello di controllo',
     'Allow staff with permission to email a reply from a submission. The workflow and defaults below take effect when this is enabled.' => 'Il personale autorizzato può rispondere via e-mail a un invio. Quando l’opzione è attiva si applicano il flusso e i valori predefiniti qui sotto.',

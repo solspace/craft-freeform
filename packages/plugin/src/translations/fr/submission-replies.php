@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'Automatically Purge Saved Replies' => 'Supprimer automatiquement les réponses enregistrées',
+    'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.' => 'Activez cette option pour supprimer automatiquement les réponses envoyées et enregistrées dans Freeform. L’envoi restera marqué comme ayant reçu une réponse.',
+    'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.' => 'Si vous enregistrez cette option activée, les réponses enregistrées seront supprimées définitivement à l’expiration du délai choisi, y compris celles pour lesquelles ce délai est déjà écoulé.',
+    'Days After Reply Was Sent to Purge' => 'Délai de suppression après l’envoi de la réponse',
+    'Choose how many days to keep each reply after it was sent.' => 'Choisissez combien de jours conserver chaque réponse après son envoi.',
+    'Freeform: Purging Old Submission Replies' => 'Freeform : suppression des anciennes réponses aux envois',
+    '{count, number} days' => '{count, number} jours',
     'All workflows keep a history of sent replies.' => 'Tous les modes conservent l’historique des réponses envoyées.',
     'Allow Email Responses in the Control Panel' => 'Autoriser les réponses par e-mail dans le panneau de contrôle',
     'Allow staff with permission to email a reply from a submission. The workflow and defaults below take effect when this is enabled.' => 'Le personnel autorisé peut répondre à un envoi par e-mail. Le mode et les valeurs par défaut ci-dessous s’appliquent lorsque l’option est activée.',

@@ -280,6 +280,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('isSpam', $this->boolean()->defaultValue(false))
                 ->addField('isHidden', $this->boolean()->defaultValue(false))
                 ->addField('replyDismissed', $this->boolean()->notNull()->defaultValue(false))
+                ->addField('hasPurgedReplies', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('idempotencyKey', $this->string(255)->null())
                 ->addField('duplicateCheckIdentity', $this->string(64)->null())
                 ->addField('requestId', $this->string(255)->null())

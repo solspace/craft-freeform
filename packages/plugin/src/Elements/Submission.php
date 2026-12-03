@@ -73,6 +73,7 @@ class Submission extends Element
     public bool $isSpam = false;
     public bool $isHidden = false;
     public bool $replyDismissed = false;
+    public bool $hasPurgedReplies = false;
     public ?string $requestId = null;
     public ?string $ip = null;
     public ?string $sourceUrl = null;

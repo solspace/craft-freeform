@@ -79,7 +79,7 @@ class SubmissionRepliesController extends BaseController
             throw new ForbiddenHttpException();
         }
 
-        if (!$service->getLatestSent($submission->id)) {
+        if ('replied' !== $service->getReplyState($submission, (bool) $service->getLatestSent($submission->id))) {
             $service->setReplyNeeded($submission, '1' === $needed);
             \Craft::$app->getElements()->invalidateCachesForElement($submission);
         }
@@ -110,8 +110,8 @@ class SubmissionRepliesController extends BaseController
         $history = $service->getHistory($submission->id);
         $responseSummary = $service->getResponseSummary($history);
         $recipients = $service->getRecipients($submission);
-        $showReplyTracking = $service->expectsReplies() && ($responseSummary['sentCount'] || $recipients || $service->isReplyDismissed($submission));
         $replyState = $service->getReplyState($submission, $responseSummary['sentCount'] > 0);
+        $showReplyTracking = $service->expectsReplies() && ('pending' !== $replyState || $recipients);
 
         return [
             'replyState' => $replyState,
@@ -121,6 +121,7 @@ class SubmissionRepliesController extends BaseController
                 'responseSummary' => $responseSummary,
                 'showReplyTracking' => $showReplyTracking,
                 'replyState' => $replyState,
+                'hasPurgedReplies' => $submission->hasPurgedReplies,
                 'submittedAt' => $submission->dateCreated,
             ]),
             'historyHtml' => $this->view->renderTemplate('freeform/submissions/_reply-history', [

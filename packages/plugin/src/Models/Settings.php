@@ -115,6 +115,7 @@ class Settings extends Model
     public string $emailResponseSubject = '';
     public string $emailResponseGreeting = '';
     public string $emailResponseSignature = '';
+    public int|string|null $emailReplyRetentionDays = null;
 
     /** '*' allows all volumes, 'none' allows none, and arrays contain volume handles. */
     public array|string $allowedUploadVolumes = '*';
@@ -320,6 +321,7 @@ class Settings extends Model
             ], 'skipOnEmpty' => false],
             ['emailResponseSubject', 'string', 'max' => 255],
             [['emailResponseGreeting', 'emailResponseSignature'], 'string', 'max' => 2000],
+            ['emailReplyRetentionDays', 'integer', 'min' => 1, 'max' => 36500],
             ['allowedUploadVolumes', 'validateAllowedUploadVolumes', 'skipOnEmpty' => false],
             ['activityMode', 'in', 'range' => ActivityPolicy::MODES, 'skipOnEmpty' => false],
             ['loggingStyle', 'in', 'range' => ['activity', 'classic', 'none'], 'skipOnEmpty' => false],
@@ -339,6 +341,18 @@ class Settings extends Model
         }
 
         return 'none';
+    }
+
+    public function getEmailReplyRetentionDays(): ?int
+    {
+        $value = (string) $this->emailReplyRetentionDays;
+        if (!preg_match('/^\s*\+?[0-9]+\s*$/D', $value)) {
+            return null;
+        }
+
+        $days = (int) $value;
+
+        return $days >= 1 && $days <= 36500 ? $days : null;
     }
 
     public function validateExternalIntegrations(string $attribute): void

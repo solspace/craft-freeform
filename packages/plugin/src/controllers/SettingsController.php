@@ -226,6 +226,7 @@ class SettingsController extends BaseController
             'emailResponseSubject',
             'emailResponseGreeting',
             'emailResponseSignature',
+            'emailReplyRetentionDays',
         ]) && !Freeform::getInstance()->isPro()) {
             throw new ForbiddenHttpException();
         }

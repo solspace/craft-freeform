@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Services;
 
+use craft\db\Query;
 use craft\elements\User;
 use craft\helpers\App;
 use Solspace\Freeform\Elements\Submission;
@@ -65,7 +66,7 @@ class SubmissionReplyService
 
     public function getReplyState(Submission $submission, bool $hasSentReply): string
     {
-        if ($hasSentReply) {
+        if ($hasSentReply || $submission->hasPurgedReplies) {
             return 'replied';
         }
 
@@ -178,6 +179,51 @@ class SubmissionReplyService
     public function getLatestSent(int $submissionId): ?SubmissionReplyRecord
     {
         return SubmissionReplyRecord::sentReplies()->andWhere(['reply.submissionId' => $submissionId])->one();
+    }
+
+    public function purgeExpiredReplies(): void
+    {
+        $days = $this->getSettings()->getEmailReplyRetentionDays();
+        if (!$days || !Freeform::getInstance()->isPro()) {
+            return;
+        }
+
+        $cutoff = new \DateTimeImmutable("-{$days} days", new \DateTimeZone('UTC'));
+        $db = \Craft::$app->getDb();
+        $table = SubmissionReplyRecord::tableName();
+        $expired = ['and', ['status' => SubmissionReplyRecord::SENT], ['<=', 'sentAt', $cutoff->format('Y-m-d H:i:s')]];
+
+        // Limit each run so a large backlog can be cleared over several queue jobs.
+        for ($batch = 0; $batch < 20; ++$batch) {
+            $deleted = $db->transaction(static function () use ($db, $table, $expired): int {
+                $rows = (new Query())
+                    ->select(['id', 'submissionId'])
+                    ->from($table)
+                    ->where($expired)
+                    ->orderBy(['sentAt' => \SORT_ASC, 'id' => \SORT_ASC])
+                    ->limit(500)
+                    ->all($db)
+                ;
+                if (!$rows) {
+                    return 0;
+                }
+
+                $db->createCommand()->update(
+                    Submission::TABLE,
+                    ['hasPurgedReplies' => true],
+                    ['id' => array_unique(array_column($rows, 'submissionId')), 'hasPurgedReplies' => false],
+                )->execute();
+
+                return $db->createCommand()->delete(
+                    $table,
+                    ['and', $expired, ['id' => array_column($rows, 'id')]],
+                )->execute();
+            });
+
+            if ($deleted < 500) {
+                return;
+            }
+        }
     }
 
     /**

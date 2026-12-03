@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Services;
 
 use craft\config\GeneralConfig;
+use craft\db\Query;
 use craft\mail\Mailer;
 use craft\mail\Message;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -131,7 +132,7 @@ class SubmissionReplyServiceTest extends TestCase
         $this->submission->siteId = 1;
         $this->submission->method('getIsEditable')->willReturn(true);
         $this->submission->method('getFieldCollection')->willReturn(new FieldCollection([$field]));
-        $this->settings = $this->createMock(Settings::class);
+        $this->settings = $this->getMockBuilder(Settings::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
         $this->service = new SubmissionReplyService($this->settings);
     }
 
@@ -333,6 +334,53 @@ class SubmissionReplyServiceTest extends TestCase
         $summary = $this->service->getResponseSummary([$firstSent, $test, $laterRetry, $failed]);
         self::assertSame(2, $summary['sentCount']);
         self::assertEquals($firstSent->getSentDate(), $summary['firstSentDate']);
+    }
+
+    public function testRetentionDeletesOnlyExpiredSentRepliesAndPreservesRepliedStatus(): void
+    {
+        $this->db->createCommand()->createTable(Submission::TABLE, [
+            'id' => 'integer PRIMARY KEY',
+            'hasPurgedReplies' => 'boolean NOT NULL DEFAULT FALSE',
+        ])->execute();
+        $this->db->createCommand()->batchInsert(Submission::TABLE, ['id'], [[1], [2], [3]])->execute();
+
+        $old = gmdate('Y-m-d H:i:s', time() - 31 * 86400);
+        $recent = gmdate('Y-m-d H:i:s');
+
+        // Old sent replies, a recent send created long ago, and an unsuccessful reply.
+        $this->db->createCommand()->batchInsert(SubmissionReplyRecord::tableName(), [
+            'id', 'submissionId', 'status', 'sentAt', 'dateCreated', 'dateUpdated',
+        ], [
+            [1, 1, SubmissionReplyRecord::SENT, $old, $old, $recent],
+            [2, 2, SubmissionReplyRecord::SENT, $old, $old, $old],
+            [3, 2, SubmissionReplyRecord::SENT, $recent, $old, $recent],
+            [4, 3, SubmissionReplyRecord::FAILED, null, $old, $old],
+            [5, 3, SubmissionReplyRecord::TEST, null, $old, $old],
+        ])->execute();
+
+        $this->service->purgeExpiredReplies();
+        self::assertNotEmpty($this->service->getHistory(1));
+
+        $this->settings->emailReplyRetentionDays = '30';
+        $this->service->purgeExpiredReplies();
+        $this->service->purgeExpiredReplies();
+
+        self::assertSame([], $this->service->getHistory(1));
+        self::assertCount(1, $this->service->getHistory(2));
+        self::assertSame(3, (int) $this->service->getLatestSent(2)->id);
+        self::assertCount(2, $this->service->getHistory(3));
+
+        $replied = (new Query())
+            ->select('id')
+            ->from(Submission::TABLE)
+            ->where(['hasPurgedReplies' => true])
+            ->orderBy('id')
+            ->column()
+        ;
+        $replied = array_map('intval', $replied);
+        self::assertSame([1, 2], $replied);
+        $this->submission->hasPurgedReplies = \in_array($this->submission->id, $replied, true);
+        self::assertSame('replied', $this->service->getReplyState($this->submission, false));
     }
 
     public function testBlankSubjectHasASubjectError(): void

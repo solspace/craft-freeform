@@ -141,7 +141,7 @@ class SubmissionQuery extends ElementQuery
             $replies = new SubmissionReplyService();
             $byForm = [];
             foreach ($elements as $submission) {
-                if (!$submission->latestReplySentAt && !$replies->isReplyDismissed($submission) && $replies->canView($submission)) {
+                if ('pending' === $replies->getReplyState($submission, (bool) $submission->latestReplySentAt) && $replies->canView($submission)) {
                     $byForm[$submission->formId][$submission->id][] = $submission;
                 }
             }
@@ -346,6 +346,7 @@ class SubmissionQuery extends ElementQuery
             $table.'.[[sourceUrl]]',
             $table.'.[[duplicateCheckIdentity]]',
             $table.'.[[replyDismissed]]',
+            $table.'.[[hasPurgedReplies]]',
         ];
 
         $replies = new SubmissionReplyService();

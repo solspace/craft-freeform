@@ -188,22 +188,31 @@ class SubmissionReplyService
             return;
         }
 
-        $cutoff = new \DateTimeImmutable("-{$days} days", new \DateTimeZone('UTC'));
+        // Limit each queue run so large backlogs can be cleared over several jobs.
+        $this->purgeReplies($days, maxBatches: 20);
+    }
+
+    public function countSentReplies(?int $formId): int
+    {
+        return (int) $this->getSentRepliesQuery($formId)->count();
+    }
+
+    public function purgeReplies(?int $days, ?int $formId = null, ?int $maxBatches = null): int
+    {
+        $query = $this->getSentRepliesQuery($formId);
+        if (null !== $days) {
+            $cutoff = new \DateTimeImmutable("-{$days} days", new \DateTimeZone('UTC'));
+            $query->andWhere(['<=', 'sentAt', $cutoff->format('Y-m-d H:i:s')]);
+        }
+
         $db = \Craft::$app->getDb();
         $table = SubmissionReplyRecord::tableName();
-        $expired = ['and', ['status' => SubmissionReplyRecord::SENT], ['<=', 'sentAt', $cutoff->format('Y-m-d H:i:s')]];
+        $query->select(['id', 'submissionId'])->orderBy(['sentAt' => \SORT_ASC, 'id' => \SORT_ASC])->limit(500);
+        $total = 0;
 
-        // Limit each run so a large backlog can be cleared over several queue jobs.
-        for ($batch = 0; $batch < 20; ++$batch) {
-            $deleted = $db->transaction(static function () use ($db, $table, $expired): int {
-                $rows = (new Query())
-                    ->select(['id', 'submissionId'])
-                    ->from($table)
-                    ->where($expired)
-                    ->orderBy(['sentAt' => \SORT_ASC, 'id' => \SORT_ASC])
-                    ->limit(500)
-                    ->all($db)
-                ;
+        for ($batch = 0; null === $maxBatches || $batch < $maxBatches; ++$batch) {
+            $deleted = $db->transaction(static function () use ($db, $table, $query): int {
+                $rows = $query->all($db);
                 if (!$rows) {
                     return 0;
                 }
@@ -216,14 +225,17 @@ class SubmissionReplyService
 
                 return $db->createCommand()->delete(
                     $table,
-                    ['and', $expired, ['id' => array_column($rows, 'id')]],
+                    ['and', $query->where, ['id' => array_column($rows, 'id')]],
                 )->execute();
             });
+            $total += $deleted;
 
             if ($deleted < 500) {
-                return;
+                break;
             }
         }
+
+        return $total;
     }
 
     /**
@@ -396,6 +408,17 @@ class SubmissionReplyService
         $reply->refresh();
 
         return $claimed ? $this->deliver($submission, $reply, $senderName, $senderId) : $reply;
+    }
+
+    private function getSentRepliesQuery(?int $formId): Query
+    {
+        $query = (new Query())->from(SubmissionReplyRecord::tableName())->where(['status' => SubmissionReplyRecord::SENT]);
+        if (null !== $formId) {
+            $submissions = (new Query())->select('id')->from(Submission::TABLE)->where(['formId' => $formId]);
+            $query->andWhere(['submissionId' => $submissions]);
+        }
+
+        return $query;
     }
 
     private function isEnabled(): bool

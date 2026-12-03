@@ -340,9 +340,10 @@ class SubmissionReplyServiceTest extends TestCase
     {
         $this->db->createCommand()->createTable(Submission::TABLE, [
             'id' => 'integer PRIMARY KEY',
+            'formId' => 'integer NOT NULL',
             'hasPurgedReplies' => 'boolean NOT NULL DEFAULT FALSE',
         ])->execute();
-        $this->db->createCommand()->batchInsert(Submission::TABLE, ['id'], [[1], [2], [3]])->execute();
+        $this->db->createCommand()->batchInsert(Submission::TABLE, ['id', 'formId'], [[1, 11], [2, 22], [3, 11]])->execute();
 
         $old = gmdate('Y-m-d H:i:s', time() - 31 * 86400);
         $recent = gmdate('Y-m-d H:i:s');
@@ -381,6 +382,13 @@ class SubmissionReplyServiceTest extends TestCase
         self::assertSame([1, 2], $replied);
         $this->submission->hasPurgedReplies = \in_array($this->submission->id, $replied, true);
         self::assertSame('replied', $this->service->getReplyState($this->submission, false));
+
+        self::assertSame(0, $this->service->countSentReplies(11));
+        self::assertSame(1, $this->service->countSentReplies(22));
+        self::assertSame(0, $this->service->purgeReplies(null, 11));
+        self::assertSame(1, $this->service->purgeReplies(null, 22));
+        self::assertSame([], $this->service->getHistory(2));
+        self::assertCount(2, $this->service->getHistory(3));
     }
 
     public function testBlankSubjectHasASubjectError(): void

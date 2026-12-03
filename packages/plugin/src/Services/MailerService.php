@@ -225,8 +225,8 @@ class MailerService extends BaseService implements MailHandlerInterface
         $fromName = htmlspecialchars_decode($fromName, \ENT_QUOTES);
         $fromEmail = $this->getSystemDefault('fromEmail', $notification->getFromEmail(), $templateValues, $sandboxed);
         $textValues = $templateValues;
-        if (($textValues['uploadLinks'] ?? null) instanceof Markup && \is_string($textValues['uploadLinksText'] ?? null)) {
-            $textValues['uploadLinks'] = new Markup($textValues['uploadLinksText'], 'UTF-8');
+        if (($textValues['loops']['uploadLinks'] ?? null) instanceof Markup && \is_string($textValues['loops']['uploadLinksText'] ?? null)) {
+            $textValues['loops']['uploadLinks'] = new Markup($textValues['loops']['uploadLinksText'], 'UTF-8');
         }
         $text = $this->renderNotificationString($notification->getTextBody(), $textValues, 'Plain-text body', $sandboxed);
         $html = $render($notification->getBody(), 'HTML body', true);
@@ -487,11 +487,12 @@ class MailerService extends BaseService implements MailHandlerInterface
         $variables['submission'] = $submission;
         $variables['dateCreated'] = new \DateTime();
         $variables['token'] = $submission?->token;
-        $variables['uploads'] ??= $uploads;
-        if (!isset($variables['uploadLinks'])) {
-            [$variables['uploadLinks'], $uploadLinksText] = $this->formatNotificationUploadLinks($uploads);
-            $variables['uploadLinksText'] ??= $uploadLinksText;
-        }
+        [$uploadLinks, $uploadLinksText] = $this->formatNotificationUploadLinks($uploads);
+        $variables['loops'] = [
+            'uploads' => $uploads,
+            'uploadLinks' => $uploadLinks,
+            'uploadLinksText' => $uploadLinksText,
+        ];
 
         $renderEvent = new RenderEmailEvent($form, $template, $variables, $submission);
         $this->trigger(self::EVENT_BEFORE_RENDER, $renderEvent);

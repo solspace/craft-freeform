@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Notifications\Parsers\HtmlTemplateParser;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Form\Form;
@@ -146,7 +147,8 @@ class MailerTemplateErrorsTest extends TestCase
     #[TestWith([null, false])]
     #[TestWith([1, false])]
     #[TestWith([1, true])]
-    public function testUploadLinksRenderInHtmlAndPlainText(?int $formId, bool $saved): void
+    #[TestWith([null, true, true])]
+    public function testUploadLinksRenderInHtmlAndPlainText(?int $formId, bool $saved, bool $fileTemplate = false): void
     {
         $field = $this->createStub(FileUploadField::class);
         $field->method('getId')->willReturn(8);
@@ -171,17 +173,41 @@ class MailerTemplateErrorsTest extends TestCase
         $form = $this->createStub(Form::class);
         $field->method('getForm')->willReturn($form);
         $form->method('getSiteHandle')->willReturn('qa');
+        $uploadsField = $this->createStub(FieldInterface::class);
+        $uploadsField->method('getHandle')->willReturn('uploads');
+        $uploadsField->method('getValueAsString')->willReturn('existing upload value');
+        $uploadLinksField = $this->createStub(FieldInterface::class);
+        $uploadLinksField->method('getHandle')->willReturn('uploadLinks');
+        $uploadLinksField->method('getValueAsString')->willReturn('existing link value');
         $layout = $this->createStub(FormLayout::class);
-        $layout->method('getFields')->willReturn(new FieldCollection([$field, $hiddenField]));
+        $layout->method('getFields')->willReturn(new FieldCollection([$field, $hiddenField, $uploadsField, $uploadLinksField]));
         $form->method('getLayout')->willReturn($layout);
         $mailer = new MailerService([], $rules);
-        $notification = $this->notification();
-        $notification->formId = $formId;
+        $mailer->on(MailerService::EVENT_BEFORE_RENDER, static function (RenderEmailEvent $event): void {
+            $loops = $event->getTwigVariable('loops');
+            $loops['fields']['all'] = 'existing field loop';
+            $event->setTwigVariable('loops', $loops);
+        });
         $parser = new HtmlTemplateParser();
-        $token = $parser->fromTwig('<p>{{ uploadLinks }}</p>');
-        self::assertStringContainsString('>Uploaded File Links</span>', $token);
-        $notification->body = $parser->toTwig($token);
-        $notification->textBody = '{{ uploadLinks }}';
+        $token = $parser->fromTwig('<p>{{ loops.uploadLinks }}</p>');
+        self::assertStringContainsString('data-freeform-token="loops.uploadLinks">Uploaded File Links</span>', $token);
+        $body = $parser->toTwig($token).'{{ uploads.valueAsString }} / {{ uploadLinks.valueAsString }} / {{ loops.fields.all }}';
+        $textBody = '{{ loops.uploadLinks }}';
+        $notification = $this->notification();
+        if ($fileTemplate) {
+            $path = tempnam(sys_get_temp_dir(), 'freeform-notification-');
+
+            try {
+                file_put_contents($path, "{# templateName: Upload Links #}\n{# subject: Upload Links #}\n{# fromEmail: sender@example.com #}\n{# fromName: Sender #}\n".$body."\n{# text #}\n".$textBody."\n{# /text #}\n");
+                $notification = NotificationTemplate::fromFile($path);
+            } finally {
+                unlink($path);
+            }
+        } else {
+            $notification->formId = $formId;
+            $notification->body = $body;
+            $notification->textBody = $textBody;
+        }
 
         $submission = null;
         $privateUrl = null;
@@ -192,17 +218,23 @@ class MailerTemplateErrorsTest extends TestCase
             $privateUrl = 'https://cp.example.com/admin/freeform/submissions/5/uploads/8/2?site=qa';
         }
         $variables = $mailer->compileTwigVariables($form, $notification, $submission);
-        self::assertSame([], $variables['allFields']);
+        self::assertSame([$uploadsField, $uploadLinksField], $variables['allFields']);
+        self::assertSame($uploadsField, $variables['uploads']);
+        self::assertSame($uploadLinksField, $variables['uploadLinks']);
         self::assertSame([
             ['filename' => 'photo & scan.jpg', 'url' => 'https://example.com/uploads/photo.jpg?a=1&b=2', 'downloadUrl' => 'https://example.com/uploads/photo.jpg?a=1&b=2'],
             ['filename' => 'private.pdf', 'url' => null, 'downloadUrl' => $privateUrl],
-        ], $variables['uploads']['documents']['files']);
+        ], $variables['loops']['uploads']['documents']['files']);
 
         $email = $mailer->compileMessage($notification, $variables)->getSymfonyEmail();
         $privateHtml = $privateUrl ? '<a href="'.$privateUrl.'">private.pdf</a>' : 'private.pdf';
         $privateText = $privateUrl ? 'private.pdf: '.$privateUrl : 'private.pdf';
-        self::assertSame('<p><strong>Files &amp; photos</strong><br><a href="https://example.com/uploads/photo.jpg?a=1&amp;b=2">photo &amp; scan.jpg</a><br>'.$privateHtml.'</p>', $email->getHtmlBody());
-        self::assertSame("Files & photos\nphoto & scan.jpg: https://example.com/uploads/photo.jpg?a=1&b=2\n".$privateText, $email->getTextBody());
+        self::assertSame('<p><strong>Files &amp; photos</strong><br><a href="https://example.com/uploads/photo.jpg?a=1&amp;b=2">photo &amp; scan.jpg</a><br>'.$privateHtml.'</p>existing upload value / existing link value / existing field loop', trim($email->getHtmlBody()));
+        self::assertSame("Files & photos\nphoto & scan.jpg: https://example.com/uploads/photo.jpg?a=1&b=2\n".$privateText, trim($email->getTextBody()));
+
+        $notification->body = '{% for file in loops.uploads.documents.files ?? [] %}{{ file.filename }};{% endfor %}';
+        $custom = $mailer->compileMessage($notification, $variables)->getSymfonyEmail();
+        self::assertSame('photo &amp; scan.jpg;private.pdf;', $custom->getHtmlBody());
     }
 
     #[TestWith(['fromName', 'From Name'])]

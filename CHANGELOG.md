@@ -5,12 +5,14 @@
 ### Added
 - Added **Uploaded File Links** under **Submission** in the `@` picker for shared and form-specific notifications. Use `{{ loops.uploadLinks }}` for ready-made links or `loops.uploads` for custom markup. Private downloads require Craft permissions. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
 - Added optional saved-reply cleanup in **Settings → Submission Replies** and via `freeform/purge/replies` in Freeform Pro. Cleanup preserves replied status.
+- Added Account creation to Microsoft Dynamics 365 and the option to link a new Contact to an existing Account or one created by the same submission.
 
 ### Changed
 - Clarified accepted formats, file counts, and size limits in upload hints across the builder and built-in templates.
 
 ### Fixed
 - Improved contrast for selected code in the notification editor and the File Upload preview in dark mode.
+- Improved Microsoft Dynamics 365 delivery logs with per-record outcomes and IDs when available. Dataverse errors now omit credentials and request and response bodies.
 
 ### Security
 - Updated DOMPurify to 3.5.0 to address HTML sanitization vulnerabilities.

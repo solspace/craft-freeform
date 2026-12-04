@@ -4,6 +4,8 @@ Create Leads, Accounts, and Contacts from Freeform submissions using the Microso
 
 ## Set up Microsoft Entra and Dataverse
 
+**Microsoft Entra ID** handles work-account sign-in and gives Freeform its own app identity. **Microsoft Dataverse** stores the Leads, Accounts, and Contacts you work with in Dynamics 365 Sales. If your organization already uses Dynamics 365 Sales, you typically already have both. Ask your Microsoft or Dynamics administrator to use your existing Entra tenant and Sales environment for the steps below.
+
 ### Register the app in Microsoft Entra
 
 1. In the [Microsoft Entra admin center](https://entra.microsoft.com/), go to **Entra ID → App registrations → New registration**. Name the app and choose **Single tenant only** (sometimes shown as **Accounts in this organizational directory only**). Leave **Redirect URI** blank and select **Register**.

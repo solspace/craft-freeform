@@ -77,7 +77,10 @@ class RuleProvider
 
                 $rules = [];
                 foreach ($records as $fieldRule) {
-                    $rules[] = $this->createFieldRuleFromRecord($form, $fieldRule);
+                    $rule = $this->createFieldRuleFromRecord($form, $fieldRule);
+                    if ($rule) {
+                        $rules[] = $rule;
+                    }
                 }
 
                 return $rules;
@@ -333,8 +336,13 @@ class RuleProvider
         );
     }
 
-    private function createFieldRuleFromRecord(Form $form, FieldRuleRecord $record): FieldRule
+    private function createFieldRuleFromRecord(Form $form, FieldRuleRecord $record): ?FieldRule
     {
+        $field = $form->get($record->field->uid);
+        if (!$field instanceof FieldInterface) {
+            return null;
+        }
+
         $ruleRecord = $record->rule;
 
         $rule = new FieldRule(
@@ -345,9 +353,7 @@ class RuleProvider
         );
 
         $rule->setDisplay($record->display);
-        $rule->setField(
-            $form->get($record->field->uid)
-        );
+        $rule->setField($field);
 
         return $rule;
     }

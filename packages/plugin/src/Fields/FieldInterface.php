@@ -74,6 +74,7 @@ interface FieldInterface
     public const TYPE_CARDS = 'cards';
     public const TYPE_IMAGE = 'image';
     public const TYPE_GROUP = 'group';
+    public const TYPE_REPEATER = 'repeater';
     public const TYPE_CREDIT_CARD_DETAILS = 'credit-card';
     public const TYPE_CREDIT_CARD_NUMBER = 'cc-number';
     public const TYPE_CREDIT_CARD_EXPIRY = 'cc-expiry';

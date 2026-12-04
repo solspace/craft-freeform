@@ -67,6 +67,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
 use Solspace\Freeform\Fields\Implementations\Pro\RangeField;
 use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Fields\Implementations\Pro\RegexField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\RichTextField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
 use Solspace\Freeform\Fields\Implementations\Pro\SummaryField;
@@ -435,6 +436,7 @@ class Freeform extends Plugin
         $group->color = '#5d9901';
         $group->types = [
             GroupField::class,
+            RepeaterField::class,
             TableField::class,
             ConfirmationField::class,
             PasswordField::class,

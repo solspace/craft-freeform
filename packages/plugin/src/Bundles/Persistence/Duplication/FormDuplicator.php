@@ -12,7 +12,7 @@ use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapI
 use Solspace\Freeform\Attributes\Property\Input\Field;
 use Solspace\Freeform\Attributes\Property\Input\Special\Properties\FieldMapping;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
@@ -224,7 +224,7 @@ class FormDuplicator
             $clone->formId = $form->id;
             $clone->rowId = $this->rows[$field->rowId]->id;
 
-            if (is_a($clone->type, GroupField::class, true)) {
+            if (is_a($clone->type, NestedLayoutInterface::class, true)) {
                 $metadata = JsonHelper::decode($clone->metadata);
                 $metadata->layout = $this->layoutsUids[$metadata->layout]->uid;
                 $clone->metadata = json_encode($metadata);

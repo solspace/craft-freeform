@@ -72,7 +72,7 @@ export const FavoriteButton: React.FC<Props> = ({ field }) => {
     setHover(false);
   }, active);
 
-  if (!field?.uid || type.type === "group") {
+  if (!field?.uid || type.type === "group" || type.type === "repeater") {
     return null;
   }
 

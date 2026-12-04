@@ -4,11 +4,14 @@ namespace Solspace\Freeform\Form\Managers;
 
 use craft\db\Connection;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Managers\ContentManager\TableInfo;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
+use Solspace\Freeform\Records\Form\FormLayoutRecord;
+use Solspace\Freeform\Records\Form\FormRowRecord;
 use Solspace\Freeform\Records\FormRecord;
 use yii\db\Schema;
 
@@ -17,13 +20,21 @@ class ContentManager
     private ?TableInfo $table = null;
 
     private array $noStorageFields = [];
+    private array $repeaterRows = [];
 
     /**
      * @param FormFieldRecord[] $fields
      */
     public function __construct(private Form $form, private array $fields)
     {
+        $repeaterLayouts = [];
         foreach ($this->fields as $field) {
+            if (is_a($field->type, RepeaterField::class, true)) {
+                $layout = JsonHelper::decode($field->metadata, true)['layout'] ?? null;
+                if ($layout) {
+                    $repeaterLayouts[] = $layout;
+                }
+            }
             if (null === $field->id) {
                 continue;
             }
@@ -32,6 +43,12 @@ class ContentManager
             if ($reflection->implementsInterface(NoStorageInterface::class)) {
                 $this->noStorageFields[] = (int) $field->id;
             }
+        }
+
+        if ($repeaterLayouts) {
+            $layoutIds = FormLayoutRecord::find()->select('id')->where(['formId' => $form->getId(), 'uid' => $repeaterLayouts])->column();
+            $rowIds = FormRowRecord::find()->select('id')->where(['formId' => $form->getId(), 'layoutId' => $layoutIds])->column();
+            $this->repeaterRows = array_fill_keys($rowIds, true);
         }
 
         $this->getTableSchema();
@@ -197,7 +214,7 @@ class ContentManager
                 continue;
             }
 
-            if ($this->isNoStorage($field)) {
+            if ($this->isNoStorage($field) || isset($this->repeaterRows[$field->rowId])) {
                 continue;
             }
 
@@ -209,8 +226,12 @@ class ContentManager
 
             $columnName = Submission::generateFieldColumnName($fieldId, $handle);
 
-            \Craft::$app->db->createCommand()
-                ->addColumn($table->getTableName(), $columnName, 'text')
+            $db = $this->getDb();
+            $columnType = $db->getIsMysql() && is_a($field->type, RepeaterField::class, true)
+                ? 'mediumtext'
+                : 'text';
+            $db->createCommand()
+                ->addColumn($table->getTableName(), $columnName, $columnType)
                 ->execute()
             ;
 

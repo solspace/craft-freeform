@@ -1,5 +1,10 @@
 # Solspace Freeform Changelog
 
+## 5.19.4 - 2026-12-03
+
+### Security
+- Updated DOMPurify to 3.5.0 to address four Dependabot alerts.
+
 ## 5.19.3 - 2026-12-02
 
 ### Added

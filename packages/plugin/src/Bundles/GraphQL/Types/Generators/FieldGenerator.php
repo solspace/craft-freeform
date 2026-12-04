@@ -11,6 +11,7 @@ use Solspace\Freeform\Bundles\GraphQL\Interfaces\FieldInterface;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\OpinionScaleInterface;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\OptionInterface;
 use Solspace\Freeform\Bundles\GraphQL\Types\FieldType;
+use Solspace\Freeform\Bundles\GraphQL\Types\FreeformJsonType;
 use Solspace\Freeform\Fields\FieldInterface as FreeformFieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\OpinionScaleField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
@@ -529,6 +530,34 @@ class FieldGenerator extends AbstractGenerator
             ];
         }
 
+        if (FreeformFieldInterface::TYPE_REPEATER === $typeName) {
+            $fieldDefinitions['itemLayout'] = [
+                'type' => FreeformJsonType::getType(),
+                'description' => 'Item limits and rows of child fields. Submit each item keyed by child field UID.',
+                'resolve' => static function ($source) {
+                    $rows = [];
+                    foreach ($source->getLayout()?->getRows() ?? [] as $row) {
+                        $fields = [];
+                        foreach ($row->getFields() as $child) {
+                            if ($source->supportsDefinition($child)) {
+                                $fields[] = ['uid' => $child->getUid(), 'handle' => $child->getHandle(), 'type' => $child->getType(), 'label' => $child->getLabel()];
+                            }
+                        }
+                        if ($fields) {
+                            $rows[] = $fields;
+                        }
+                    }
+
+                    return [
+                        'minimum' => $source->getMinimum(),
+                        'maximum' => $source->getMaximum(),
+                        'initial' => $source->getInitialCount(),
+                        'rows' => $rows,
+                    ];
+                },
+            ];
+        }
+
         if (FreeformFieldInterface::TYPE_TABLE === $typeName) {
             $fieldDefinitions['useScript'] = [
                 'name' => 'useScript',
@@ -663,6 +692,15 @@ class FieldGenerator extends AbstractGenerator
 
     private static function getFieldValueDefinitions(string $typeName): array|string|null
     {
+        if (FreeformFieldInterface::TYPE_REPEATER === $typeName) {
+            return [
+                'name' => 'value',
+                'type' => Type::listOf(FreeformJsonType::getType()),
+                'description' => 'Repeated items keyed by child field UID.',
+                'resolve' => static fn ($source) => $source->getValue(),
+            ];
+        }
+
         $multipleValues = [
             FreeformFieldInterface::TYPE_DYNAMIC_RECIPIENTS,
             FreeformFieldInterface::TYPE_CHECKBOX_GROUP,

@@ -44,6 +44,7 @@ export default class RepeaterHandler implements FreeformHandler {
         'input:not([type="hidden"], [disabled]), select:not([disabled]), textarea:not([disabled])',
       );
       (input ?? item).focus();
+      this.changed();
       return;
     }
 
@@ -62,7 +63,14 @@ export default class RepeaterHandler implements FreeformHandler {
       root.querySelector<HTMLButtonElement>("[data-repeater-add]")
     )?.focus();
     this.freeform._resetHandlers();
+    this.changed();
   };
+
+  private changed(): void {
+    this.freeform.form.dispatchEvent(
+      new CustomEvent("freeform-repeater-changed", { bubbles: true }),
+    );
+  }
 
   private reset = (): void => {
     this.freeform.form

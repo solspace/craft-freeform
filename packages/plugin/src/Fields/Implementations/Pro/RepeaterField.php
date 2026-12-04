@@ -337,6 +337,11 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         ], true);
     }
 
+    public function supportsDefinition(FieldInterface $field): bool
+    {
+        return self::supports($field::class) && (!$field instanceof EncryptionInterface || !$field->isEncrypted());
+    }
+
     protected function validateValue(Form $form): void
     {
         if ($this->requestError) {
@@ -399,11 +404,6 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         }
 
         return $field;
-    }
-
-    private function supportsDefinition(FieldInterface $field): bool
-    {
-        return self::supports($field::class) && (!$field instanceof EncryptionInterface || !$field->isEncrypted());
     }
 
     private function getRenderId(): string

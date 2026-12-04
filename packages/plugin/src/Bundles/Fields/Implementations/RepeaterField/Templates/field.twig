@@ -13,7 +13,7 @@
     </fieldset>
 {% endmacro %}
 
-<fieldset id="{{ field.idAttribute }}" data-freeform-repeater
+<fieldset id="{{ field.idAttribute }}" data-freeform-repeater="{{ field.handle }}"
           data-minimum="{{ field.minimum }}" data-maximum="{{ field.maximum }}"
           data-initial="{{ field.initialCount }}"
           data-item-label="{{ field.itemLabel }}" data-remove-label="{{ field.removeLabel }}"

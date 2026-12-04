@@ -9,8 +9,10 @@ use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Form\Layout\Row;
+use Solspace\Freeform\Library\Helpers\PreviewState;
 use yii\base\Event;
 
 #[CoversClass(RepeaterField::class)]
@@ -75,6 +77,19 @@ class RepeaterFieldTest extends TestCase
         } finally {
             Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, $validate);
         }
+    }
+
+    public function testPreviewRestoresRepeatedAnswersFromAnotherPage(): void
+    {
+        [$field, $form] = $this->makeField();
+        $layout = new FormLayout();
+        $layout->getFields()->add($field);
+        $form->method('isPreview')->willReturn(true);
+        $form->method('getLayout')->willReturn($layout);
+        $draft = PreviewState::validateValues(['attendees' => ['{"name-uid":"Ada"}']]);
+
+        self::assertSame(['attendees'], PreviewState::apply($form, $draft));
+        self::assertSame([['name-uid' => 'Ada']], $field->getValue());
     }
 
     private function makeField(): array

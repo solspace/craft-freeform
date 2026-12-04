@@ -14,6 +14,7 @@
 namespace Solspace\Freeform\controllers;
 
 use craft\helpers\Cp;
+use craft\models\Site;
 use craft\records\Asset;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
@@ -210,100 +211,7 @@ class SubmissionsController extends BaseController
             throw new HttpException(404, Freeform::t('Submission with ID {id} not found', ['id' => $id]));
         }
 
-        $noteRecord = SubmissionNoteRecord::findOne(['submissionId' => $id]);
-
-        $title = $submission->title;
-
-        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_MANAGE)) {
-            PermissionHelper::requirePermission(
-                PermissionHelper::prepareNestedPermission(
-                    Freeform::PERMISSION_SUBMISSIONS_MANAGE,
-                    $submission->formId
-                )
-            );
-        }
-
-        $this->view->registerAssetBundle(SubmissionEditBundle::class);
-        $this->view->registerTranslations(Freeform::TRANSLATION_CATEGORY, [
-            'Are you sure you want to delete this?',
-        ]);
-
-        $registerAssetsEvent = new RegisterEvent(\Craft::$app->view);
-        $this->trigger(self::EVENT_REGISTER_EDIT_ASSETS, $registerAssetsEvent);
-
-        $layout = $submission->getForm()->getLayout();
-
-        $statuses = [];
-        $statusModelList = Freeform::getInstance()->statuses->getAllStatuses();
-        foreach ($statusModelList as $statusId => $status) {
-            $statuses[$statusId] = $status;
-        }
-
-        $tabs = array_reduce(
-            array_map(
-                static fn (Page $page) => [
-                    'tabId' => 'page'.$page->getIndex(),
-                    'selected' => 0 === $page->getIndex(),
-                    'url' => '#tab-'.$page->getIndex(),
-                    'label' => $page->getLabel(),
-                ],
-                $layout->getPages()->getIterator()->getArrayCopy()
-            ),
-            static function ($result, $item) {
-                $result['page'.$item['tabId']] = $item;
-
-                return $result;
-            },
-            []
-        );
-
-        $siteVariables = [
-            'selectableSites' => $submission::isLocalized() ? Cp::siteMenuItems(selectedSite: $selectedSite) : [],
-            'earthIcon' => Cp::earthIcon(),
-        ];
-
-        $variables = [
-            'form' => $submission->getForm(),
-            'submission' => $submission,
-            'layout' => $layout,
-            'title' => $title,
-            'statuses' => $statuses,
-            'note' => $noteRecord?->note,
-            'continueEditingUrl' => 'freeform/submissions/{id}',
-            'tabs' => $tabs,
-            'sidebarHtml' => $submission->getSidebarHtml(true),
-            'selectedSite' => $selectedSite,
-        ];
-
-        $variables = array_merge($variables, $siteVariables, $this->getEditTemplateVariables($submission));
-
-        $replies = new SubmissionReplyService();
-        if ($replies->canView($submission)) {
-            $canSend = $replies->canSend();
-            $recipients = $canSend ? $replies->getRecipients($submission) : [];
-            $insertableValues = $recipients ? $replies->getInsertableValues($submission) : [];
-            $history = $replies->getHistory($submission->id);
-            $responseSummary = $replies->getResponseSummary($history);
-            $variables['submissionReplies'] = [
-                'history' => $history,
-                'senderProfileUrls' => $replies->getSenderProfileUrls($history),
-                'responseSummary' => $responseSummary,
-                'replyState' => $replies->getReplyState($submission, $responseSummary['sentCount'] > 0),
-                'allowsReplyDismissal' => $replies->allowsReplyDismissal(),
-                'expectsReplies' => $replies->expectsReplies(),
-                'canSend' => $canSend,
-                'recipients' => $recipients,
-                'insertableValues' => $insertableValues,
-                'messageDefaults' => $recipients ? $replies->getMessageDefaults($insertableValues, (string) $submission->title) : [],
-                'sender' => $recipients ? $replies->getSender($submission) : null,
-                'requestKey' => bin2hex(random_bytes(16)),
-            ];
-        }
-
-        return $this->renderTemplate(
-            $this->getTemplateBasePath().'/edit',
-            $variables
-        );
+        return $this->renderSubmissionEditor($submission, $selectedSite);
     }
 
     public function actionSave()
@@ -326,9 +234,6 @@ class SubmissionsController extends BaseController
             );
         }
 
-        $this->removeStaleAssets($model, $post);
-        $post = $this->uploadAndAddFiles($model->getForm(), $post);
-
         $userId = \Craft::$app->request->post('author', $model->userId);
         if (\is_array($userId)) {
             $userId = reset($userId);
@@ -339,15 +244,13 @@ class SubmissionsController extends BaseController
         $model->title = $title;
         $model->userId = (int) $userId;
         $model->statusId = $post['statusId'];
-        foreach ($model->getFieldCollection()->getList(AiField::class) as $field) {
-            $post[$field->getHandle()] = $field->getValue();
-        }
         $repeaterErrors = [];
+        $repeaterValues = [];
         foreach ($model->getFieldCollection()->getList(RepeaterField::class) as $field) {
             $handle = $field->getHandle();
             $previous = $field->getValue();
             if (!\array_key_exists($handle, $post)) {
-                $post[$handle] = $previous;
+                $repeaterValues[$handle] = $previous;
 
                 continue;
             }
@@ -358,7 +261,7 @@ class SubmissionsController extends BaseController
                 $repeaterErrors[$handle] = $field->getErrors();
                 $repeaterErrors += $field->getItemErrors();
             }
-            $post[$handle] = $field->getValue();
+            $repeaterValues[$handle] = $field->getValue();
         }
 
         if ($repeaterErrors) {
@@ -366,12 +269,20 @@ class SubmissionsController extends BaseController
                 return $this->asJson(['success' => false, 'errors' => $repeaterErrors]);
             }
 
-            \Craft::$app->session->setError(implode(' ', array_merge(...array_values($repeaterErrors))));
+            $model->setFormFieldValues(array_diff_key($post, $repeaterValues), override: false);
+            \Craft::$app->session->setError(Freeform::t('Review the highlighted fields before saving the submission.'));
+            $site = ($model->siteId ? \Craft::$app->sites->getSiteById($model->siteId) : null)
+                ?? \Craft::$app->sites->getCurrentSite();
 
-            return $this->redirectToPostedUrl($model);
+            return $this->renderSubmissionEditor($model, $site);
         }
 
-        $model->setFormFieldValues($post);
+        $this->removeStaleAssets($model, $post);
+        $post = $this->uploadAndAddFiles($model->getForm(), $post);
+        foreach ($model->getFieldCollection()->getList(AiField::class) as $field) {
+            $post[$field->getHandle()] = $field->getValue();
+        }
+        $model->setFormFieldValues($repeaterValues + $post);
 
         $event = new UpdateEvent($model, $model->getForm());
         $this->trigger(self::EVENT_BEFORE_UPDATE, $event);
@@ -543,6 +454,104 @@ class SubmissionsController extends BaseController
     protected function getEditTemplateVariables(Submission $submission): array
     {
         return [];
+    }
+
+    private function renderSubmissionEditor(Submission $submission, Site $selectedSite): Response
+    {
+        $noteRecord = SubmissionNoteRecord::findOne(['submissionId' => $submission->id]);
+
+        $title = $submission->title;
+
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_MANAGE)) {
+            PermissionHelper::requirePermission(
+                PermissionHelper::prepareNestedPermission(
+                    Freeform::PERMISSION_SUBMISSIONS_MANAGE,
+                    $submission->formId
+                )
+            );
+        }
+
+        $this->view->registerAssetBundle(SubmissionEditBundle::class);
+        $this->view->registerTranslations(Freeform::TRANSLATION_CATEGORY, [
+            'Are you sure you want to delete this?',
+        ]);
+
+        $registerAssetsEvent = new RegisterEvent(\Craft::$app->view);
+        $this->trigger(self::EVENT_REGISTER_EDIT_ASSETS, $registerAssetsEvent);
+
+        $layout = $submission->getForm()->getLayout();
+
+        $statuses = [];
+        $statusModelList = Freeform::getInstance()->statuses->getAllStatuses();
+        foreach ($statusModelList as $statusId => $status) {
+            $statuses[$statusId] = $status;
+        }
+
+        $tabs = array_reduce(
+            array_map(
+                static fn (Page $page) => [
+                    'tabId' => 'page'.$page->getIndex(),
+                    'selected' => 0 === $page->getIndex(),
+                    'url' => '#tab-'.$page->getIndex(),
+                    'label' => $page->getLabel(),
+                ],
+                $layout->getPages()->getIterator()->getArrayCopy()
+            ),
+            static function ($result, $item) {
+                $result['page'.$item['tabId']] = $item;
+
+                return $result;
+            },
+            []
+        );
+
+        $siteVariables = [
+            'selectableSites' => $submission::isLocalized() ? Cp::siteMenuItems(selectedSite: $selectedSite) : [],
+            'earthIcon' => Cp::earthIcon(),
+        ];
+
+        $variables = [
+            'form' => $submission->getForm(),
+            'submission' => $submission,
+            'layout' => $layout,
+            'title' => $title,
+            'statuses' => $statuses,
+            'note' => $noteRecord?->note,
+            'continueEditingUrl' => 'freeform/submissions/{id}',
+            'tabs' => $tabs,
+            'sidebarHtml' => $submission->getSidebarHtml(true),
+            'selectedSite' => $selectedSite,
+        ];
+
+        $variables = array_merge($variables, $siteVariables, $this->getEditTemplateVariables($submission));
+
+        $replies = new SubmissionReplyService();
+        if ($replies->canView($submission)) {
+            $canSend = $replies->canSend();
+            $recipients = $canSend ? $replies->getRecipients($submission) : [];
+            $insertableValues = $recipients ? $replies->getInsertableValues($submission) : [];
+            $history = $replies->getHistory($submission->id);
+            $responseSummary = $replies->getResponseSummary($history);
+            $variables['submissionReplies'] = [
+                'history' => $history,
+                'senderProfileUrls' => $replies->getSenderProfileUrls($history),
+                'responseSummary' => $responseSummary,
+                'replyState' => $replies->getReplyState($submission, $responseSummary['sentCount'] > 0),
+                'allowsReplyDismissal' => $replies->allowsReplyDismissal(),
+                'expectsReplies' => $replies->expectsReplies(),
+                'canSend' => $canSend,
+                'recipients' => $recipients,
+                'insertableValues' => $insertableValues,
+                'messageDefaults' => $recipients ? $replies->getMessageDefaults($insertableValues, (string) $submission->title) : [],
+                'sender' => $recipients ? $replies->getSender($submission) : null,
+                'requestKey' => bin2hex(random_bytes(16)),
+            ];
+        }
+
+        return $this->renderTemplate(
+            $this->getTemplateBasePath().'/edit',
+            $variables
+        );
     }
 
     private function getExportQuery(): SubmissionQuery

@@ -1,0 +1,36 @@
+{% macro item(field, key, number) %}
+    <fieldset data-repeater-item tabindex="-1">
+        <legend data-repeater-label>{{ field.itemLabel|replace({'{n}': number}) }}</legend>
+        <input type="hidden" name="{{ field.handle }}[rows][{{ key }}][_present]" value="1">
+        {% for row in field.itemLayout(key ~ '') %}
+            <div data-repeater-layout-row>
+                {% for child in row %}
+                    {{ child.render() }}
+                {% endfor %}
+            </div>
+        {% endfor %}
+        <button type="button" data-repeater-remove>{{ field.removeLabel|replace({'{n}': number}) }}</button>
+    </fieldset>
+{% endmacro %}
+
+<fieldset id="{{ field.idAttribute }}" data-freeform-repeater
+          data-minimum="{{ field.minimum }}" data-maximum="{{ field.maximum }}"
+          data-initial="{{ field.initialCount }}"
+          data-item-label="{{ field.itemLabel }}" data-remove-label="{{ field.removeLabel }}"
+          data-maximum-message="{{ 'Add no more than {count} items.'|t('freeform', {count: field.maximum}) }}"
+          data-added="{{ '{item} added.'|t('freeform', {item: '{item}'}) }}"
+          data-removed="{{ '{item} removed.'|t('freeform', {item: '{item}'}) }}"
+          {% if field.instructions or field.hasErrors %}
+              aria-describedby="{{ [field.instructions ? field.idAttribute ~ '-instructions', field.hasErrors ? field.idAttribute ~ '-error']|filter|join(' ') }}"
+          {% endif %}>
+    <legend class="{{ field.attributes.label.get('class') }}">{{ field.label }}{% if field.required %} <span aria-hidden="true">*</span>{% endif %}</legend>
+    <div data-repeater-items>
+        {% for key, item in field.items %}
+            {{ _self.item(field, key, loop.index) }}
+        {% endfor %}
+    </div>
+    <template data-repeater-template>{{ _self.item(field, '__FF_REPEATER_ITEM__', 1) }}</template>
+    <button type="button" data-repeater-add>{{ field.addLabel }}</button>
+    <div role="status" data-repeater-status></div>
+    <input type="hidden" name="{{ field.handle }}[complete]" value="1">
+</fieldset>

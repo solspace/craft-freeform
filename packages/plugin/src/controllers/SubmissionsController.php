@@ -23,6 +23,7 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Assets\RegisterEvent;
 use Solspace\Freeform\Events\Submissions\UpdateEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
@@ -341,6 +342,35 @@ class SubmissionsController extends BaseController
         foreach ($model->getFieldCollection()->getList(AiField::class) as $field) {
             $post[$field->getHandle()] = $field->getValue();
         }
+        $repeaterErrors = [];
+        foreach ($model->getFieldCollection()->getList(RepeaterField::class) as $field) {
+            $handle = $field->getHandle();
+            $previous = $field->getValue();
+            if (!\array_key_exists($handle, $post)) {
+                $post[$handle] = $previous;
+
+                continue;
+            }
+
+            $field->acceptPost($post[$handle], $previous);
+            $field->validate($model->getForm());
+            if ($field->hasErrors()) {
+                $repeaterErrors[$handle] = $field->getErrors();
+                $repeaterErrors += $field->getItemErrors();
+            }
+            $post[$handle] = $field->getValue();
+        }
+
+        if ($repeaterErrors) {
+            if (\Craft::$app->request->isAjax) {
+                return $this->asJson(['success' => false, 'errors' => $repeaterErrors]);
+            }
+
+            \Craft::$app->session->setError(implode(' ', array_merge(...array_values($repeaterErrors))));
+
+            return $this->redirectToPostedUrl($model);
+        }
+
         $model->setFormFieldValues($post);
 
         $event = new UpdateEvent($model, $model->getForm());

@@ -50,7 +50,7 @@ use Solspace\Freeform\Bundles\Backup\DTO\Translation;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
 use Solspace\Freeform\Elements\Submission as FFSubmission;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Form as FreeformForm;
 use Solspace\Freeform\Form\Layout\Layout as FreeformLayout;
 use Solspace\Freeform\Freeform;
@@ -745,7 +745,7 @@ class FreeformFormsExporter extends BaseExporter
                 $exportedField->required = $field->isRequired();
                 $exportedField->metadata = json_decode($fieldRecord->metadata, true);
 
-                if ($field instanceof GroupField) {
+                if ($field instanceof NestedLayoutInterface && $field->getLayout()) {
                     $exportedField->layout = $this->compileLayout($field->getLayout(), $fieldRecordCache);
                 }
 

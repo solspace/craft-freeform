@@ -151,12 +151,7 @@ class SubmitController extends BaseController
         $submission = $form->getSubmission();
         $returnUrl = $this->getFormsService()->getReturnUrl($form);
 
-        $fieldErrors = [];
-        foreach ($form->getLayout()->getFields() as $field) {
-            if ($field->hasErrors()) {
-                $fieldErrors[$field->getHandle()] = $field->getErrors();
-            }
-        }
+        $fieldErrors = $form->getFieldErrors();
 
         $success = !$form->hasErrors() && empty($fieldErrors) && !$form->getActions();
 

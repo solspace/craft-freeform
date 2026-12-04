@@ -1,0 +1,2 @@
+{% set repeater = submission[field.handle] ?? field %}
+{{ repeater.renderInput({useCustomAttributes: false}) }}

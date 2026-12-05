@@ -5,8 +5,10 @@ namespace Solspace\Freeform\Library\Activity;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Twig\Error\Error as TwigError;
 use Twig\Error\LoaderError;
 use Twig\Error\SyntaxError;
+use Twig\Sandbox\SecurityError;
 use yii\db\IntegrityException;
 
 /** Stable, non-personal diagnostic codes. Never derive display text from exception messages. */
@@ -35,6 +37,10 @@ class ActivityContext
     public const MAIL_TRANSPORT_AUTH = 32;
     public const MAIL_CANCELLED = 33;
     public const SUBMISSION_CONSTRAINT = 34;
+    public const MAIL_FORM_RESOLUTION_FAILED = 35;
+    public const MAIL_RECIPIENT_RESOLUTION_FAILED = 36;
+    public const MAIL_VARIABLES_FAILED = 37;
+    public const MAIL_SANDBOX_DENIED = 38;
     public const INTEGRATION_NO_MAPPING = 40;
     public const INTEGRATION_NOT_CONFIGURED = 41;
     public const INTEGRATION_NO_LIST = 42;
@@ -53,6 +59,29 @@ class ActivityContext
     public const INTEGRATION_LINKED = 62;
     public const INTEGRATION_SUBSCRIBED = 63;
     public const INTEGRATION_SAVED = 64;
+
+    public const MAIL_STAGES = [
+        self::MAIL_TEMPLATE_MISSING, self::MAIL_NO_RECIPIENTS, self::MAIL_RENDER_FAILED,
+        self::MAIL_PREPARATION_FAILED, self::MAIL_REJECTED, self::MAIL_SEND_EXCEPTION,
+        self::MAIL_AFTER_SEND_FAILED, self::MAIL_FORM_RESOLUTION_FAILED,
+        self::MAIL_RECIPIENT_RESOLUTION_FAILED, self::MAIL_VARIABLES_FAILED,
+    ];
+
+    public const MAIL_COMPONENTS = [
+        1 => 'From Name',
+        2 => 'From Email',
+        3 => 'Plain-text body',
+        4 => 'HTML body',
+        5 => 'Subject',
+        6 => 'Wrapper',
+        7 => 'CC',
+        8 => 'BCC',
+        9 => 'Reply-To Name',
+        10 => 'Reply-To Email',
+        11 => 'Predefined Assets',
+        12 => 'PDF attachment filename',
+        13 => 'PDF attachment body',
+    ];
 
     // Title, explanation, operation. All text comes from this catalog, never a payload.
     public const REASONS = [
@@ -79,6 +108,10 @@ class ActivityContext
         32 => ['Mail transport authorization failed', 'The mail server rejected authorization. Check the transport credentials and sender permissions.', 'Mail transport'],
         33 => ['Notification cancelled by a handler', 'A before-send event handler cancelled this notification. The mail transport was not called.', 'Notification preparation'],
         34 => ['Submission database constraint failed', 'A database constraint prevented submission storage. Check the database schema and field configuration.', 'Submission storage'],
+        35 => ['Notification form could not be loaded', 'Freeform could not load the form in the submission site context. Check the form and its site configuration.', 'Notification form resolution'],
+        36 => ['Notification recipient resolution failed', 'Freeform could not resolve a configured recipient. Review recipient settings and any Twig expressions.', 'Recipient resolution'],
+        37 => ['Notification variables could not be prepared', 'Freeform could not build the template variables. Review upload and payment lookups and any before-render listeners.', 'Template variable preparation'],
+        38 => ['Notification Twig sandbox blocked an operation', 'Review which Twig operations are allowed in this template or recipient expression.', 'Notification rendering'],
         40 => ['Integration step has no mapping', 'No field mapping was available for this step. Other configured steps may still run.', 'Integration mapping'],
         41 => ['Email marketing configuration incomplete', 'The mailing list or email field was not configured. The subscription step was skipped.', 'Email marketing setup'],
         42 => ['Mailing list unavailable', 'No mailing list ID was available. Review the selected list and integration connection.', 'Email marketing setup'],
@@ -134,14 +167,32 @@ class ActivityContext
 
     public static function exceptionReason(\Throwable $exception, int $fallback): int
     {
+        $twigStage = \in_array($fallback, [self::MAIL_RENDER_FAILED, self::MAIL_PREPARATION_FAILED, self::MAIL_RECIPIENT_RESOLUTION_FAILED, self::MAIL_VARIABLES_FAILED], true);
+
         return match (true) {
-            \in_array($fallback, [self::MAIL_RENDER_FAILED, self::MAIL_PREPARATION_FAILED], true) && $exception instanceof SyntaxError => self::MAIL_TEMPLATE_SYNTAX,
-            \in_array($fallback, [self::MAIL_RENDER_FAILED, self::MAIL_PREPARATION_FAILED], true) && $exception instanceof LoaderError => self::MAIL_TEMPLATE_UNAVAILABLE,
+            $twigStage && $exception instanceof SecurityError => self::MAIL_SANDBOX_DENIED,
+            $twigStage && $exception instanceof SyntaxError => self::MAIL_TEMPLATE_SYNTAX,
+            $twigStage && $exception instanceof LoaderError => self::MAIL_TEMPLATE_UNAVAILABLE,
             self::MAIL_SEND_EXCEPTION === $fallback && $exception instanceof TransportExceptionInterface
                 && \in_array($exception->getCode(), [530, 534, 535, 538], true) => self::MAIL_TRANSPORT_AUTH,
             self::SUBMISSION_SAVE_EXCEPTION === $fallback && $exception instanceof IntegrityException => self::SUBMISSION_CONSTRAINT,
             default => $fallback,
         };
+    }
+
+    public static function mailTemplateLocation(?\Throwable $exception): array
+    {
+        if (!$exception instanceof TwigError) {
+            return [];
+        }
+
+        $name = $exception->getSourceContext()?->getName() ?? '';
+        $component = null;
+        if (preg_match('/^Notification: ([^(]+?)(?: \(|$)/', $name, $matches)) {
+            $component = array_search($matches[1], self::MAIL_COMPONENTS, true) ?: null;
+        }
+
+        return ['mailComponent' => $component, 'twigLine' => $exception->getTemplateLine()];
     }
 
     public static function diagnosticEvent(mixed $reason): ?string

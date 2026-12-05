@@ -6,6 +6,7 @@ use Solspace\Freeform\Bundles\Notifications\Providers\AdditionalNotificationReci
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
 use Solspace\Freeform\Controllers\BaseController;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
@@ -119,6 +120,7 @@ class SenderController extends BaseController
         }
 
         $loggerProvider = \Craft::$container->get(NotificationLoggerProvider::class);
+        $sent = 0;
 
         foreach ($submissions as $submission) {
             $notifications = $notificationsBySubmission[$submission->id] ?? [];
@@ -131,7 +133,7 @@ class SenderController extends BaseController
 
             foreach ($notifications as $notification) {
                 $logger = $loggerProvider->getLogger($notification['notification'] ?? $notification['template'], $form);
-                $this->getMailerService()->sendEmail(
+                $sent += $this->getMailerService()->sendEmail(
                     $form,
                     $notification['recipients'],
                     $notification['template'],
@@ -141,6 +143,12 @@ class SenderController extends BaseController
                     $notification['notification'],
                 );
             }
+        }
+
+        if (!$sent) {
+            $this->response->statusCode = 422;
+
+            return $this->asJson(Freeform::t('No notifications were sent. Review the Freeform logs for details.'));
         }
 
         return $this->asJson(true);

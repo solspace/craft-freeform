@@ -36,6 +36,15 @@ class ActivityPresentation
         if ($diagnostic) {
             $row['context'][Freeform::t('Operation')] = Freeform::t($diagnostic[2]);
         }
+        if (isset($metadata['mailStage'])) {
+            $row['context'][Freeform::t('Operation')] = Freeform::t(ActivityContext::REASONS[$metadata['mailStage']][2]);
+        }
+        if (isset($metadata['mailComponent'])) {
+            $row['context'][Freeform::t('Template component')] = Freeform::t(ActivityContext::MAIL_COMPONENTS[$metadata['mailComponent']]);
+        }
+        if (isset($metadata['twigLine'])) {
+            $row['context'][Freeform::t('Twig line')] = $metadata['twigLine'];
+        }
         if (isset($metadata['integrationId'])) {
             $id = $metadata['integrationId'];
             $name = $integrations[$id] ?? null;

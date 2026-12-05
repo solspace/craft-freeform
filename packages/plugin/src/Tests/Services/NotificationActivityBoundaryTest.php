@@ -45,7 +45,7 @@ class NotificationActivityBoundaryTest extends TestCase
         $mailer->expects(self::never())->method('sendEmail');
         $report = $mailer->expects(null === $reason ? self::never() : self::once())->method('reportNotificationFailure');
         if (null !== $reason) {
-            $report->with($reason, 12, 42, 3, 1);
+            $report->with($reason, 12, 42, 3, 1, null, null, null, $form);
         }
         $listener = new AdminNotifications($provider, $queue);
         $submission = $this->createMock(Submission::class);

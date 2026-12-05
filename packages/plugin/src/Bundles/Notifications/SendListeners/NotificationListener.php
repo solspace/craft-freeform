@@ -38,6 +38,7 @@ class NotificationListener extends FeatureBundle
                 $notification->getId(),
                 $event->getSiteId(),
                 exception: $exception,
+                form: $form,
             );
 
             return null;
@@ -58,6 +59,7 @@ class NotificationListener extends FeatureBundle
                 $submission->id,
                 $notification->getId(),
                 $event->getSiteId(),
+                form: $form,
             );
         }
 

@@ -25,11 +25,13 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use yii\base\Event;
+use yii\queue\RetryableJobInterface;
 
-class SendNotificationsJob extends BaseJob implements NotificationJobInterface
+class SendNotificationsJob extends BaseJob implements NotificationJobInterface, RetryableJobInterface
 {
     public const EVENT_PREPARE_NOTIFICATION_JOB = 'prepare-send-notification';
 
@@ -106,6 +108,7 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
                     $this->notificationId,
                     $this->siteId,
                     $logger,
+                    form: $form,
                 );
 
                 return;
@@ -141,7 +144,7 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
 
             $form->valuesFromSubmission($event->getSubmission());
 
-            $freeform->mailer->sendEmail(
+            $freeform->mailer->sendEmailForJob(
                 $form,
                 $this->recipients,
                 $this->template,
@@ -150,12 +153,30 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
                 $logger,
                 $notification,
             );
+        } catch (RetryableNotificationPreparationException $exception) {
+            // Start the queue's trace here, outside of the mailer call with submission arguments.
+            throw new RetryableNotificationPreparationException($exception->getMessage(), $exception->getCode());
         } finally {
             // Stop leaking the notification site into the next job
             $sites->setCurrentSite($originalSiteId);
 
             \Craft::$app->language = $sites->getCurrentSite()->language;
         }
+    }
+
+    public function getTtr(): int
+    {
+        return (int) \Craft::$app->getQueue()->ttr;
+    }
+
+    public function canRetry($attempt, $error): bool
+    {
+        $attempts = (int) \Craft::$app->getQueue()->attempts;
+        if ($error instanceof RetryableNotificationPreparationException) {
+            $attempts = max(2, $attempts);
+        }
+
+        return $attempt < $attempts;
     }
 
     protected function defaultDescription(): ?string

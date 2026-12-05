@@ -463,14 +463,26 @@ class MailerTemplateErrorsTest extends TestCase
 
     public function testFailingLegacyAlertKeepsTheOriginalFailureAndAllowsTheNextRecipient(): void
     {
-        $this->settings->method('getFailedNotificationRecipients')->willReturn(RecipientCollection::fromArray(['support@example.test']));
-        $form = $this->createConfiguredStub(Form::class, ['getId' => 7]);
+        $this->settings->method('getFailedNotificationRecipients')->willReturn(RecipientCollection::fromArray([
+            '{{ form.handle == "support" ? "support@example.test" }}',
+            '{{ email.value }}',
+            '{% include "untrusted.twig" %}',
+            '{{ "invalid address" }}',
+            'ops@example.test',
+        ], isTemplate: true));
+        $form = $this->createConfiguredStub(Form::class, ['getId' => 7, 'getHandle' => 'support']);
         $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()
             ->onlyMethods(['processRecipients', 'compileTwigVariables', 'compileMessage'])->getMock()
         ;
         $mailer->method('processRecipients')->willReturn(['one@example.test', 'two@example.test']);
-        $mailer->method('compileTwigVariables')->willReturn(['private' => 'Private form answer']);
-        $message = $this->createStub(Message::class);
+        $mailer->method('compileTwigVariables')->willReturn(['private' => 'Private form answer', 'email' => 'visitor@example.test']);
+        $message = $this->createMock(Message::class);
+        $routes = [];
+        $message->expects(self::exactly(2))->method('setTo')->willReturnCallback(static function ($recipients) use (&$routes, $message): Message {
+            $routes[] = array_values($recipients);
+
+            return $message;
+        });
         $firstRecipient = true;
         $mailer->expects(self::exactly(3))->method('compileMessage')->willReturnCallback(
             static function (NotificationTemplate $template, array $variables) use (&$firstRecipient, $message): Message {
@@ -512,6 +524,7 @@ class MailerTemplateErrorsTest extends TestCase
 
         self::assertSame(1, $mailer->sendEmail($form, new RecipientCollection(), $this->notification()));
         self::assertSame(['email-error', 'email-sent'], $events);
+        self::assertSame([['support@example.test', 'ops@example.test'], ['two@example.test']], $routes);
         self::assertSame(2, \Craft::$app->mailer->calls);
         self::assertSame('cp', \Craft::$app->view->getTemplateMode());
     }

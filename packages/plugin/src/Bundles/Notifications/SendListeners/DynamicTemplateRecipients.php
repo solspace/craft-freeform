@@ -61,6 +61,7 @@ class DynamicTemplateRecipients extends FeatureBundle
                 $event->getSubmission()->id,
                 null,
                 $event->getSiteId(),
+                form: $form,
             );
 
             return;

@@ -20,6 +20,7 @@ use craft\queue\JobInterface;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Jobs\QueueJobEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
 use Solspace\Freeform\Services\SettingsService;
 use yii\base\Event;
 
@@ -53,7 +54,11 @@ class FreeformQueueHandler
         if ($event->shouldQueue()) {
             Queue::push($job, $event->getPriority() ?? $this->queuePriority);
         } else {
-            $job->execute($queue);
+            try {
+                $job->execute($queue);
+            } catch (RetryableNotificationPreparationException) {
+                // Inline notifications have already recorded this failure.
+            }
         }
     }
 

@@ -49,7 +49,7 @@ class PreflightService extends BaseService
             ),
             new DiagnosticItem(
                 'Email Templates',
-                $this->getSettingsService()->getSettingsModel()->emailTemplateStorage,
+                $this->getSettingsService()->getSettingsModel()->emailTemplateStorageType,
                 [
                     new WarningValidator(
                         static function ($value) { return 'template' === $value; },

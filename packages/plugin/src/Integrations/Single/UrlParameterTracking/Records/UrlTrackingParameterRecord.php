@@ -4,7 +4,7 @@ namespace Solspace\Freeform\Integrations\Single\UrlParameterTracking\Records;
 
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Library\Persistence\Record;
-use yii\db\ActiveQuery;
+use Solspace\Freeform\Library\Persistence\SoftRecordQuery;
 
 /**
  * @property int    $id
@@ -21,7 +21,7 @@ class UrlTrackingParameterRecord extends Record
         return self::TABLE;
     }
 
-    /** @return ActiveQuery */
+    /** @return SoftRecordQuery */
     public static function getForSubmission(Submission $submission)
     {
         return self::find()

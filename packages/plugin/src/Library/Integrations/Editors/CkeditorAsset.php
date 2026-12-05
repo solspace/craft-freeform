@@ -6,11 +6,9 @@ use craft\ckeditor\web\assets\BaseCkeditorPackageAsset;
 use CraftCms\Cms\Cms;
 
 /**
- * Extends CKEditor's base package asset without an explicit top-level import so the
- * class stays decoupled at parse time while retaining `instanceof BaseCkeditorPackageAsset`
- * for `Plugin::registerCkeditorPackage()` at runtime.
- *
- * @extends \craft\ckeditor\web\assets\BaseCkeditorPackageAsset
+ * Extends CKEditor's base package asset; `ContentIntegrationsBundle` gates
+ * registration behind `class_exists('craft\ckeditor\Plugin')` until
+ * `craftcms/ckeditor` exposes a native Craft 6 namespace.
  */
 class CkeditorAsset extends BaseCkeditorPackageAsset
 {

@@ -126,15 +126,14 @@ class FreeformFormsExporter extends BaseExporter
             $preview->integrations->add($dto);
         }
 
-        $table = FFSubmission::TABLE_STD;
-
-        $submissions = FFSubmission::find()
-            ->select("COUNT({$table}.[[id]]) as count")
-            ->innerJoin(FormRecord::TABLE.' f', "[[f]].[[id]] = {$table}.[[formId]]")
-            ->groupBy('f.[[uid]]')
-            ->reorder()
-            ->indexBy('f.uid')
-            ->column()
+        $submissions = DB::table(FFSubmission::TABLE_STD.' as s')
+            ->join(FormRecord::TABLE_STD.' as f', 'f.id', '=', 's.formId')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->whereNull('e.dateDeleted')
+            ->selectRaw('f.uid, COUNT(s.id) as count')
+            ->groupBy('f.uid')
+            ->pluck('count', 'uid')
+            ->all()
         ;
 
         $formSubmissions = [];

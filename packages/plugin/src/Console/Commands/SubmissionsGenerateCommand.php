@@ -35,8 +35,6 @@ class SubmissionsGenerateCommand extends Command
         {--rs= : Alias for --rangeStart}
         {--rangeEnd= : End date range (relative wording OK)}
         {--re= : Alias for --rangeEnd}
-        {--verbose : Verbose output}
-        {--v : Alias for --verbose}
         {--dry-run : Preview without saving}
     ';
 
@@ -59,7 +57,7 @@ class SubmissionsGenerateCommand extends Command
         $spam = (bool) $this->option('spam');
         $rangeStart = $this->option('rangeStart') ?: $this->option('rs');
         $rangeEnd = $this->option('rangeEnd') ?: $this->option('re');
-        $verbose = (bool) ($this->option('verbose') || $this->option('v') || $this->option('dry-run'));
+        $verbose = (bool) ($this->getOutput()->isVerbose() || $this->option('dry-run'));
         $dryRun = (bool) $this->option('dry-run');
 
         $faker = $fakeDataProvider->getFaker($locale);

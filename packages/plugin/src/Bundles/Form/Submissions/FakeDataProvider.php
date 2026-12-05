@@ -130,12 +130,27 @@ class FakeDataProvider
         return $values;
     }
 
-    public function getFaker(?string $locale = 'en'): Generator
+    public function getFaker(?string $locale = Factory::DEFAULT_LOCALE): Generator
     {
-        if (!isset($this->instances[$locale])) {
-            $this->instances[$locale] = Factory::create($locale);
+        $normalized = $this->normalizeFakerLocale($locale);
+        if (!isset($this->instances[$normalized])) {
+            try {
+                $this->instances[$normalized] = Factory::create($normalized);
+            } catch (\Throwable) {
+                $this->instances[$normalized] = Factory::create(Factory::DEFAULT_LOCALE);
+            }
         }
 
-        return $this->instances[$locale];
+        return $this->instances[$normalized];
+    }
+
+    private function normalizeFakerLocale(?string $locale): string
+    {
+        $locale = trim(str_replace('-', '_', (string) $locale));
+        if ('' === $locale || 'en' === strtolower($locale)) {
+            return Factory::DEFAULT_LOCALE;
+        }
+
+        return $locale;
     }
 }

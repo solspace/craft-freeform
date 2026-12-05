@@ -31,7 +31,6 @@ class SubmissionsResaveCommand extends Command
         {--site-id= : Site ID(s) to filter by form assignment}
         {--batch=200 : Batch size}
         {--after-id= : Resume after this element ID}
-        {--verbose : Verbose output}
         {--dry-run : Preview without saving}
     ';
 
@@ -42,7 +41,7 @@ class SubmissionsResaveCommand extends Command
     public function handle(FreeformQueueHandler $queueHandler): int
     {
         $dryRun = (bool) $this->option('dry-run');
-        $verbose = (bool) $this->option('verbose');
+        $verbose = $this->getOutput()->isVerbose();
         $queue = (bool) $this->option('queue');
         $updateSearchIndex = (bool) $this->option('update-search-index');
         $siteId = $this->option('site-id');

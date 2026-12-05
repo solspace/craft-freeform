@@ -32,12 +32,14 @@ use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
+use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
 use Solspace\Freeform\Library\Templates\SampleTemplateUpgrade;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
+use Symfony\Component\Serializer\Attribute\Ignore;
 
-class Settings extends PluginSettings
+class Settings extends PluginSettings implements CustomNormalizerInterface
 {
     public const FORM_CREATION_OPTIONS = ['wizard', 'ai', 'blank'];
 
@@ -184,6 +186,15 @@ class Settings extends PluginSettings
         parent::__construct($config);
 
         $this->normalizeBooleanStrings();
+    }
+
+    #[Ignore]
+    public function normalize(): array
+    {
+        $data = $this->toArray();
+        $data['defaults'] = $this->defaults->normalize();
+
+        return $data;
     }
 
     public function prepareFolderStructure(): void

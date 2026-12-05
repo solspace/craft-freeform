@@ -2,20 +2,30 @@
 
 namespace Solspace\Freeform\Tests\Http\Controllers\Headless;
 
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Http\Controllers\Headless\FileUploadController;
 use Solspace\Freeform\Http\Controllers\Headless\HeadlessController;
 use Solspace\Freeform\Http\Controllers\Headless\MultipartSpikeController;
 use Solspace\Freeform\Http\Controllers\Headless\ProfileSubmitController;
 use Solspace\Freeform\Http\Controllers\Headless\StripePaymentController;
+use Solspace\Freeform\Http\Controllers\Headless\SubmitController as HeadlessSubmitController;
 use Solspace\Freeform\Http\Controllers\Submit\SubmitController;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
+use Solspace\Freeform\Services\Headless\HeadlessResponseHelper;
+use Solspace\Freeform\Services\Headless\HeadlessSubmitService;
 
 #[CoversClass(HeadlessController::class)]
 #[CoversClass(FileUploadController::class)]
 #[CoversClass(MultipartSpikeController::class)]
 #[CoversClass(ProfileSubmitController::class)]
 #[CoversClass(StripePaymentController::class)]
+#[CoversClass(HeadlessSubmitController::class)]
 class HeadlessControllersTest extends TestCase
 {
     public function testDefaultCorsConfigMatchesTheYiiHeadlessFilter(): void
@@ -150,6 +160,43 @@ class HeadlessControllersTest extends TestCase
         $this->assertSame(
             ['doc' => ['count' => 2, 'names' => ['a.pdf', 'b.pdf']], 'empty' => ['count' => 0, 'names' => []]],
             MultipartSpikeController::summarizeFiles(['doc' => ['name' => ['a.pdf', 'b.pdf']], 'empty' => []]),
+        );
+    }
+
+    public function testHeadlessSubmitControllerDelegatesToHeadlessSubmitService(): void
+    {
+        $form = $this->createStub(Form::class);
+
+        $access = $this->createMock(HeadlessAccessService::class);
+        $access->expects($this->once())->method('resolveCorsOrigins')->with('contact', null)->willReturn(['*']);
+        $access->expects($this->once())->method('requireEnabled');
+        $access->expects($this->once())->method('requireSubmitAccess')->with($form);
+
+        $forms = $this->createMock(FormsService::class);
+        $forms->expects($this->once())->method('getFormByHandle')->with('contact')->willReturn($form);
+
+        $responses = $this->createMock(HeadlessResponseHelper::class);
+        $responses->expects($this->once())->method('noStoreHeaders')->willReturn(['Cache-Control' => 'no-store']);
+
+        $dispatcher = new FreeformDispatcher($this->createStub(Dispatcher::class));
+
+        $submissions = $this->createMock(HeadlessSubmitService::class);
+        $submissions->expects($this->once())
+            ->method('submit')
+            ->with($form, $this->isInstanceOf(Request::class))
+            ->willReturn(['success' => true, 'status' => 'submitted', 'complete' => true])
+        ;
+
+        $controller = new HeadlessSubmitController($access, $responses, $forms, $dispatcher, $submissions);
+        $request = Request::create('/freeform/api/forms/contact/submit', 'POST');
+
+        $response = $controller($request, 'contact');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertSame(
+            ['success' => true, 'status' => 'submitted', 'complete' => true],
+            json_decode((string) $response->getContent(), true),
         );
     }
 }

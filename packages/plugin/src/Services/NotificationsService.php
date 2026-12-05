@@ -19,11 +19,11 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
+use Solspace\Freeform\Library\Persistence\SoftRecordQuery;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\Notifications\NotificationDatabaseService;
 use Solspace\Freeform\Services\Notifications\NotificationFilesService;
-use yii\db\ActiveQuery;
 
 class NotificationsService extends BaseService
 {
@@ -107,7 +107,7 @@ class NotificationsService extends BaseService
         return $this->getDatabaseService()->getAllFormSpecific();
     }
 
-    /** @return ActiveQuery */
+    /** @return SoftRecordQuery */
     public function getQuery()
     {
         return NotificationTemplateRecord::find();

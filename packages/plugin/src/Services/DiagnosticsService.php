@@ -562,8 +562,8 @@ class DiagnosticsService extends BaseService
                     Freeform::t(
                         match ($this->getSummary()->statistics->spam->spamProtectionBehavior) {
                             Settings::PROTECTION_DISPLAY_ERRORS => Freeform::t('Display Errors'),
-                            Settings::PROTECTION_SIMULATE_SUCCESS => Freeform::t('Simulate Success'),
                             Settings::PROTECTION_RELOAD_FORM => Freeform::t('Reload Form'),
+                            default => Freeform::t('Simulate Success'),
                         }
                     ),
                     [

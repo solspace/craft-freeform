@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Persistence;
 
+use Ramsey\Uuid\Uuid;
 use Solspace\Freeform\Bundles\Attributes\Form\SettingsProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\FormSchedule;
 use Solspace\Freeform\Bundles\Form\Limiting\SubmissionLimit;
@@ -55,8 +56,8 @@ class FormPersistence extends FeatureBundle
         $this->setUniqueHandle($payload);
 
         $record = FormRecord::create();
-        $record->uid = $payload->uid;
-        $record->type = $payload->type;
+        $record->uid = $payload->uid ?? Uuid::uuid4()->toString();
+        $record->type = $payload->type ?? ($payload->settings?->general?->type ?? Regular::class);
 
         $user = craftAuth()->user();
         $record->createdByUserId = $user->id;

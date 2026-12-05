@@ -53,7 +53,7 @@ class PdfTemplateRecord extends Record
 
     public function getBody(): string
     {
-        return $this->body;
+        return (string) ($this->getAttribute('body') ?? '');
     }
 
     public function safeAttributes(): array

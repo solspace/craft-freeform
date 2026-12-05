@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Library\Resources;
 
-use craft\web\View;
 use CraftCms\Cms\View\LegacyAssets\InternalAssetRegistry;
 use CraftCms\Cms\View\LegacyAssets\LegacyAssetInterface;
 use Solspace\Freeform\Http\Controllers\Cp\NativeCpRoutes;
@@ -10,7 +9,7 @@ use Solspace\Freeform\Http\Controllers\Cp\NativeCpRoutes;
 /**
  * Registers {@see LegacyAssetInterface} twins on native CP pages.
  *
- * Prefer this over {@see View::registerAssetBundle()} when
+ * Prefer this over legacy asset bundle registration when
  * {@see NativeCpRoutes::isEnabled()} or on always-native
  * controllers (diagnostics, statuses, …).
  */

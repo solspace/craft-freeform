@@ -65,13 +65,13 @@ class NotificationTemplate implements IdentificatorInterface
     {
         $template = new self();
 
-        $template->id = $record->id ?? $record->filepath;
-        $template->uid = $record->uid ?? $record->filepath;
+        $template->id = $record->id ?? $record->filepath ?? '';
+        $template->uid = (string) ($record->uid ?? $record->filepath ?? '');
         $template->formId = $record->formId ?? null;
         $template->wrapperId = $record->wrapperId ?? null;
         $template->pdfTemplateIds = $record->getPdfTemplateIdList();
-        $template->handle = $record->handle;
-        $template->name = $record->name;
+        $template->handle = $record->getHandle();
+        $template->name = (string) ($record->name ?? '');
         $template->description = $record->description;
         $template->fromEmail = $record->getFromEmail();
         $template->fromName = $record->getFromName();
@@ -82,10 +82,9 @@ class NotificationTemplate implements IdentificatorInterface
         $template->subject = $record->getSubject();
         $template->body = $record->getBodyHtml();
         $template->textBody = $record->getBodyText();
-        $template->autoText = $record->autoText;
+        $template->autoText = $record->isAutoText();
         $template->includeAttachments = (bool) $record->includeAttachments;
         $template->presetAssets = $record->getPresetAssets() ?? [];
-        $template->pdfTemplateIds = $record->getPdfTemplateIdList();
 
         return $template;
     }

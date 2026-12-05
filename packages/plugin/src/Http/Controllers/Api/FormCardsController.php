@@ -99,55 +99,56 @@ final class FormCardsController
      * Same gates / query as Yii `api/FormCardsController::actionActivity()`: Pro → `FORMS_ACCESS` →
      * submissions-manage (global or nested) → form exists (404) → editable `siteId` (default: current site) →
      * `days` ∈ {@see FormCardHelper::RANGES} (default 30). Titles and timestamps only; field values are never loaded.
-     *
-     * public function activity(Request $request, int $id): JsonResponse
-     * {
-     * $this->requirePro();
-     * $this->requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
-     * if (!$this->canReadSubmissions($id)) {
-     * throw new AccessDeniedHttpException('User cannot access these submissions');
-     * }
-     *
-     * if (!$this->forms->getFormById($id)) {
-     * throw new NotFoundHttpException('Form is no longer available');
-     * }
-     *
-     * $siteId = self::parseSiteId(
-     * $request->query('siteId', Sites::getCurrentSite()->id),
-     * SitesHelper::getEditableSiteIds(),
-     * );
-     * $days = self::parseDays($request->query('days', 30));
-     *
-     * [$start, $end] = self::activityWindow($days, Carbon::now('UTC'));
-     *
-     * $rows = DB::table(Submission::TABLE_STD.' as s')
-     * ->select(['s.id', 's.dateCreated', 'status.name as statusName', 'status.color as statusColor'])
-     * ->selectRaw(
-     * 'COALESCE(MAX(CASE WHEN es.siteId = ? THEN es.title END), MAX(es.title)) as title',
-     * [$siteId],
-     * )
-     * ->join('elements as e', 'e.id', '=', 's.id')
-     * ->leftJoin('elements_sites as es', 'es.elementId', '=', 's.id')
-     * ->leftJoin(StatusRecord::TABLE_STD.' as status', 'status.id', '=', 's.statusId')
-     * ->where(['s.formId' => $id, 's.isHidden' => false, 's.isSpam' => false])
-     * ->whereNull('e.dateDeleted')
-     * ->whereBetween('s.dateCreated', [$start->toDateTimeString(), $end->toDateTimeString()])
-     * ->groupBy(['s.id', 's.dateCreated', 'status.name', 'status.color'])
-     * ->orderByDesc('s.dateCreated')
-     * ->orderByDesc('s.id')
-     * ->limit(3)
-     * ->get()
-     * ->map(static fn ($row) => (array) $row)
-     * ->all();
-     *
-     * return $this->jsonPayload(self::activityPayload(
-     * $rows,
-     * static fn (int $submissionId): string => Url::cpUrl('freeform/submissions/'.$submissionId),
-     * StatusRecord::getAllowedColors(),
-     * ));
-     * }
-     *
-     * /**
+     */
+    public function activity(Request $request, int $id): JsonResponse
+    {
+        $this->requirePro();
+        $this->requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+        if (!$this->canReadSubmissions($id)) {
+            throw new AccessDeniedHttpException('User cannot access these submissions');
+        }
+
+        if (!$this->forms->getFormById($id)) {
+            throw new NotFoundHttpException('Form is no longer available');
+        }
+
+        $siteId = self::parseSiteId(
+            $request->query('siteId', Sites::getCurrentSite()->id),
+            SitesHelper::getEditableSiteIds(),
+        );
+        $days = self::parseDays($request->query('days', 30));
+
+        [$start, $end] = self::activityWindow($days, Carbon::now('UTC'));
+
+        $rows = DB::table(Submission::TABLE_STD.' as s')
+            ->select(['s.id', 's.dateCreated', 'status.name as statusName', 'status.color as statusColor'])
+            ->selectRaw(
+                'COALESCE(MAX(CASE WHEN es.siteId = ? THEN es.title END), MAX(es.title)) as title',
+                [$siteId],
+            )
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->leftJoin('elements_sites as es', 'es.elementId', '=', 's.id')
+            ->leftJoin(StatusRecord::TABLE_STD.' as status', 'status.id', '=', 's.statusId')
+            ->where(['s.formId' => $id, 's.isHidden' => false, 's.isSpam' => false])
+            ->whereNull('e.dateDeleted')
+            ->whereBetween('s.dateCreated', [$start->toDateTimeString(), $end->toDateTimeString()])
+            ->groupBy(['s.id', 's.dateCreated', 'status.name', 'status.color'])
+            ->orderByDesc('s.dateCreated')
+            ->orderByDesc('s.id')
+            ->limit(3)
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
+        ;
+
+        return $this->jsonPayload(self::activityPayload(
+            $rows,
+            static fn (int $submissionId): string => Url::cpUrl('freeform/submissions/'.$submissionId),
+            StatusRecord::getAllowedColors(),
+        ));
+    }
+
+    /**
      * The activity window: from the start of the day `$days - 1` days ago to now (UTC).
      *
      * @return array{0: Carbon, 1: Carbon}

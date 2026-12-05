@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Events\Forms\UpdatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
@@ -106,7 +107,9 @@ final class FormsSaveController
      */
     private function persist(\stdClass $data, ?int $id): PersistFormEvent
     {
-        $event = new UpdatePersistFormEvent($data, $id);
+        $event = null === $id
+            ? new CreatePersistFormEvent($data)
+            : new UpdatePersistFormEvent($data, $id);
         $this->dispatcher->dispatch($event);
         if (!$event->hasErrors()) {
             $event = $event->toPhase(UpsertPersistFormEvent::class);

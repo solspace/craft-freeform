@@ -70,12 +70,13 @@ final class NotificationTemplateToolsController
         $formId = self::parseFormId($post);
 
         try {
-            [$message] = $this->withPostedSiteContext($post, function () use ($post, $formId, $request): array {
+            $email = $this->withPostedSiteContext($post, function () use ($post, $formId, $request) {
                 [$form, $template, $logger] = $this->extractVariables($post, $formId, $request);
 
                 $variables = $this->mailer->compileTwigVariables($form, $template, $form->getSubmission());
+                $message = $this->mailer->compileMessage($template, $variables, $logger, $form);
 
-                return [$this->mailer->compileMessage($template, $variables, $logger, $form)];
+                return $message->getSymfonyEmail();
             });
         } catch (NotFoundHttpException $exception) {
             throw $exception;
@@ -85,8 +86,6 @@ final class NotificationTemplateToolsController
 
             return $this->apiErrorResponse(new ApiException(400, $errors));
         }
-
-        $email = $message->getSymfonyEmail();
 
         return $this->serializedJson([
             'to' => Factory::create()->email(),

@@ -13,7 +13,6 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\helpers\Queue;
 use CraftCms\Cms\Cms;
 use CraftCms\Cms\Queue\Contracts\DescribableJob;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -48,7 +47,7 @@ class FreeformQueueHandler
     /**
      * Push: Laravel {@see dispatch()} for {@see ShouldQueue}.
      *
-     * Mirrors Craft 6 {@see Queue::push} queue-name / delay / ttr semantics.
+     * Mirrors Craft Queue::push queue-name / delay / ttr semantics.
      */
     public function push(
         ShouldQueue $job,

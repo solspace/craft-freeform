@@ -169,7 +169,7 @@ class PersistFormEvent
 
     public function getFormId(): ?int
     {
-        return $this->formId;
+        return $this->formId ?? $this->form?->getId();
     }
 
     public function getResponseData(): array

@@ -23,6 +23,10 @@ trait YiiComponentPluginTrait
 
     public function __get($name)
     {
+        if ('id' === $name) {
+            return $this->handle ?? 'freeform';
+        }
+
         if (isset($this->freeformComponents[$name]) || null !== FreeformServiceMap::classFor($name)) {
             return $this->resolveFreeformComponent($name);
         }
@@ -36,7 +40,8 @@ trait YiiComponentPluginTrait
 
     public function __isset($name): bool
     {
-        return isset($this->freeformComponents[$name])
+        return 'id' === $name
+            || isset($this->freeformComponents[$name])
             || null !== FreeformServiceMap::classFor($name)
             || property_exists($this, $name);
     }

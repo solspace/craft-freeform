@@ -33,7 +33,9 @@ abstract class SoftRecord extends BaseModel
         }
 
         $getter = 'get'.ucfirst((string) $key);
-        if (!\array_key_exists($key, $this->attributes) && method_exists($this, $getter)) {
+        if (!\array_key_exists($key, $this->attributes)
+            && !\in_array((string) $key, $this->safeAttributes(), true)
+            && method_exists($this, $getter)) {
             $result = $this->{$getter}();
             if ($result instanceof SoftRelationQuery) {
                 $resolved = $result->resolve();

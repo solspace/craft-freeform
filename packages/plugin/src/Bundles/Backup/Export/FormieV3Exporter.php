@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Backup\Export;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Collections\FavoritesCollection;
 use Solspace\Freeform\Bundles\Backup\Collections\FormCollection;
@@ -30,6 +31,21 @@ class FormieV3Exporter extends BaseExporter
     public function collectDataPreview(): ImportPreview
     {
         $preview = new ImportPreview();
+
+        if (!$this->isFormieAvailable()) {
+            $preview->forms = new FormCollection();
+            $preview->integrations = new IntegrationCollection();
+            $preview->templates = (new TemplateCollection())
+                ->setPdf(new PdfTemplateCollection())
+                ->setWrapper(new WrapperTemplateCollection())
+                ->setNotification(new NotificationTemplateCollection())
+                ->setFormatting(new FileTemplateCollection())
+                ->setSuccess(new FileTemplateCollection())
+            ;
+            $preview->formSubmissions = [];
+
+            return $preview;
+        }
 
         try {
             $formProcessor = new FormProcessor($this->propertyProvider);
@@ -180,5 +196,12 @@ class FormieV3Exporter extends BaseExporter
     protected function collectLimitedUsers(?array $ids = null): LimitedUsersCollection
     {
         return new LimitedUsersCollection();
+    }
+
+    private function isFormieAvailable(): bool
+    {
+        return class_exists(FormieForm::class)
+            && Schema::hasTable('formie_forms')
+            && Schema::hasTable('formie_submissions');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Api;
 
+use Solspace\Freeform\Attributes\Form\Type;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
@@ -85,18 +86,24 @@ final class ModalFormOptionsController
     }
 
     /**
-     * @param array<int|string, array<string, mixed>> $types
+     * @param array<int|string, array<string, mixed>|Type> $types
      *
      * @return list<array{className: mixed, name: mixed, properties: mixed}>
      */
     public static function mapTypes(array $types): array
     {
         return array_values(array_map(
-            static fn (array $type): array => [
-                'className' => $type['class'],
-                'name' => $type['name'],
-                'properties' => $type['properties'],
-            ],
+            static fn (array|Type $type): array => $type instanceof Type
+                ? [
+                    'className' => $type->class,
+                    'name' => $type->name,
+                    'properties' => property_exists($type, 'properties') ? $type->properties : [],
+                ]
+                : [
+                    'className' => $type['class'],
+                    'name' => $type['name'],
+                    'properties' => $type['properties'] ?? [],
+                ],
             $types,
         ));
     }

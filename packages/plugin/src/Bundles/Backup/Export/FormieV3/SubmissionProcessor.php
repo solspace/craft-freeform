@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Backup\Export\FormieV3;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Backup\BatchProcessing\ElementQueryProcessor;
 use Solspace\Freeform\Bundles\Backup\Collections\FormSubmissionCollection;
 use Solspace\Freeform\Bundles\Backup\DTO\FormSubmissions;
@@ -23,6 +24,10 @@ class SubmissionProcessor
     public function collectSubmissions(?array $ids = null): FormSubmissionCollection
     {
         $collection = new FormSubmissionCollection();
+
+        if (!class_exists(FormieForm::class) || !Schema::hasTable('formie_forms') || !Schema::hasTable('formie_submissions')) {
+            return $collection;
+        }
 
         try {
             $forms = FormieForm::find()->all();

@@ -231,7 +231,7 @@ final class AiController
             return '';
         }
 
-        return (string) Plugins::getPluginLicenseKey($plugin->id);
+        return (string) Plugins::getPluginLicenseKey($plugin->handle);
     }
 
     protected function getLocaleId(): string

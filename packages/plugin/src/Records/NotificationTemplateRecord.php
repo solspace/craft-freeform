@@ -203,86 +203,89 @@ class NotificationTemplateRecord extends Record
 
     public function getWrapperId(): ?int
     {
-        return $this->wrapperId;
+        $wrapperId = $this->getAttribute('wrapperId');
+
+        return null !== $wrapperId ? (int) $wrapperId : null;
     }
 
     public function getHandle(): string
     {
-        return $this->handle;
+        return (string) ($this->getAttribute('handle') ?? '');
     }
 
     public function isFileBasedTemplate(): bool
     {
-        return (bool) $this->filepath;
+        return (bool) $this->getAttribute('filepath');
     }
 
     public function getFromName(): string
     {
-        return $this->fromName;
+        return (string) ($this->getAttribute('fromName') ?? '');
     }
 
     public function getFromEmail(): string
     {
-        return $this->fromEmail;
+        return (string) ($this->getAttribute('fromEmail') ?? '');
     }
 
     public function getCc()
     {
-        return $this->cc;
+        return $this->getAttribute('cc');
     }
 
     public function getBcc()
     {
-        return $this->bcc;
+        return $this->getAttribute('bcc');
     }
 
     public function getReplyToName(): ?string
     {
-        return $this->replyToName;
+        return $this->getAttribute('replyToName');
     }
 
     public function getReplyToEmail(): ?string
     {
-        return $this->replyToEmail;
+        return $this->getAttribute('replyToEmail');
     }
 
     public function isIncludeAttachmentsEnabled(): bool
     {
-        return (bool) $this->includeAttachments;
+        return (bool) $this->getAttribute('includeAttachments');
     }
 
     public function getSubject(): string
     {
-        return $this->subject;
+        return (string) ($this->getAttribute('subject') ?? '');
     }
 
     public function getBodyHtml(): string
     {
-        return $this->bodyHtml;
+        return (string) ($this->getAttribute('bodyHtml') ?? '');
     }
 
     public function getBodyText(): string
     {
         if ($this->isAutoText()) {
-            return strip_tags($this->bodyHtml);
+            return strip_tags($this->getBodyHtml());
         }
 
-        return $this->bodyText;
+        return (string) ($this->getAttribute('bodyText') ?? '');
     }
 
     public function isAutoText(): bool
     {
-        return (bool) $this->autoText;
+        return (bool) $this->getAttribute('autoText');
     }
 
     public function getPresetAssets(): array|string|null
     {
-        if ($this->presetAssets) {
-            if (TwigHelper::isTwigValue($this->presetAssets)) {
-                return $this->presetAssets;
+        $presetAssets = $this->getAttribute('presetAssets');
+        if ($presetAssets) {
+            if (TwigHelper::isTwigValue($presetAssets)) {
+                return $presetAssets;
             }
 
-            return json_decode($this->presetAssets, true);
+            return json_decode($presetAssets, true);
         }
 
         return null;
@@ -290,12 +293,13 @@ class NotificationTemplateRecord extends Record
 
     public function getPdfTemplateIdList(): array
     {
-        if (\is_array($this->pdfTemplateIds)) {
-            return $this->pdfTemplateIds;
+        $pdfTemplateIds = $this->getAttribute('pdfTemplateIds');
+        if (\is_array($pdfTemplateIds)) {
+            return $pdfTemplateIds;
         }
 
-        if (\is_string($this->pdfTemplateIds)) {
-            return json_decode($this->pdfTemplateIds, true) ?: [];
+        if (\is_string($pdfTemplateIds)) {
+            return json_decode($pdfTemplateIds, true) ?: [];
         }
 
         return [];

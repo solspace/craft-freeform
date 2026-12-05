@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Backup\Export;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\ExpressForms\elements\Submission as XFSubmission;
 use Solspace\ExpressForms\ExpressForms;
 use Solspace\ExpressForms\records\FormRecord;
@@ -59,6 +60,21 @@ class ExpressFormsExporter extends BaseExporter
     {
         $preview = new ImportPreview();
 
+        if (!$this->isExpressFormsAvailable()) {
+            $preview->forms = new FormCollection();
+            $preview->integrations = new IntegrationCollection();
+            $preview->templates = (new TemplateCollection())
+                ->setPdf(new PdfTemplateCollection())
+                ->setWrapper(new WrapperTemplateCollection())
+                ->setNotification(new NotificationTemplateCollection())
+                ->setFormatting(new FileTemplateCollection())
+                ->setSuccess(new FileTemplateCollection())
+            ;
+            $preview->formSubmissions = [];
+
+            return $preview;
+        }
+
         $preview->forms = $this->collectForms();
         $preview->integrations = $this->collectIntegrations();
         $preview->settings = (bool) $this->collectSettings(true);
@@ -105,6 +121,10 @@ class ExpressFormsExporter extends BaseExporter
     {
         $colorGenerator = new RandomColorGenerator();
         $collection = new FormCollection();
+
+        if (!$this->isExpressFormsAvailable()) {
+            return $collection;
+        }
 
         $formsQuery = DB::table('expressforms_forms')->select('*');
         if (null !== $ids) {
@@ -275,6 +295,9 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectIntegrations(?array $ids = null): IntegrationCollection
     {
         $collection = new IntegrationCollection();
+        if (!class_exists(ExpressForms::class)) {
+            return $collection;
+        }
 
         $integrations = ExpressForms::getInstance()->integrations->getIntegrationTypes();
         foreach ($integrations as $integration) {
@@ -295,6 +318,9 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectNotifications(?array $ids = null): NotificationTemplateCollection
     {
         $collection = new NotificationTemplateCollection();
+        if (!class_exists(ExpressForms::class)) {
+            return $collection;
+        }
         $notifications = ExpressForms::getInstance()->emailNotifications->getNotifications();
 
         foreach ($notifications as $notification) {
@@ -352,6 +378,9 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectSubmissions(?array $ids = null): FormSubmissionCollection
     {
         $collection = new FormSubmissionCollection();
+        if (!$this->isExpressFormsAvailable()) {
+            return $collection;
+        }
 
         $forms = ExpressForms::getInstance()->forms->getAllForms();
 
@@ -388,5 +417,12 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectSettings(bool $collect): ?Settings
     {
         return null;
+    }
+
+    private function isExpressFormsAvailable(): bool
+    {
+        return class_exists(ExpressForms::class)
+            && Schema::hasTable('expressforms_forms')
+            && Schema::hasTable('expressforms_submissions');
     }
 }

@@ -30,6 +30,7 @@ class ActivityContext
     public const INTEGRATION_TIMEOUT = 26;
     public const INTEGRATION_DNS = 27;
     public const INTEGRATION_TLS = 28;
+    public const INTEGRATION_CHECK_FAILED = 29;
     public const MAIL_TEMPLATE_SYNTAX = 30;
     public const MAIL_TEMPLATE_UNAVAILABLE = 31;
     public const MAIL_TRANSPORT_AUTH = 32;
@@ -48,6 +49,9 @@ class ActivityContext
     public const PAYMENT_STORAGE_DISABLED = 55;
     public const PAYMENT_STORAGE_OPT_IN_REQUIRED = 56;
     public const AI_EMPTY_RESPONSE = 57;
+    public const AI_MODEL_RETIRING = 58;
+    public const AI_MODEL_RETIRED = 59;
+    public const AI_MODEL_UNAVAILABLE = 65;
     public const INTEGRATION_CREATED = 60;
     public const INTEGRATION_UPDATED = 61;
     public const INTEGRATION_LINKED = 62;
@@ -74,6 +78,7 @@ class ActivityContext
         26 => ['Integration request timed out', 'The service did not respond before the timeout. Check its availability and the connection timeout settings before retrying.', 'Integration connection'],
         27 => ['Integration hostname could not be resolved', 'The server could not resolve the service hostname. Check DNS and the configured service address.', 'Integration connection'],
         28 => ['Integration secure connection failed', 'The TLS connection or certificate verification failed. Check server certificates and TLS configuration.', 'Integration connection'],
+        29 => ['Integration connection check failed', 'Freeform could not verify the connection. Open the integration settings for the current error and check the credentials or service availability.', 'Connection check'],
         30 => ['Notification template syntax error', 'The notification template contains invalid Twig syntax. Review the assigned template.', 'Notification rendering'],
         31 => ['Notification template could not be loaded', 'A template or included template was unavailable. Check its location and file permissions.', 'Notification rendering'],
         32 => ['Mail transport authorization failed', 'The mail server rejected authorization. Check the transport credentials and sender permissions.', 'Mail transport'],
@@ -92,11 +97,14 @@ class ActivityContext
         55 => ['Payment blocked: submission storage disabled', 'Enable Store Submitted Data for this Form under Settings > General > Data Storage before accepting payments. No payment was initiated by this request.', 'Payment storage validation'],
         56 => ['Payment blocked: storage opt-in required', 'The configured data storage opt-in checkbox was not checked. The visitor must check it before payment. Review the checkbox placement in the form. No payment was initiated by this request.', 'Payment storage validation'],
         57 => ['AI returned no text', 'The AI provider returned no text for the submission field, so no result was saved. Review the model settings and output token limit.', 'AI processing'],
+        58 => ['AI model retirement approaching', 'The provider scheduled this model for retirement. Open Integrations and select a supported replacement before the deadline.', 'AI model settings'],
+        59 => ['AI model retired', 'The provider retired this model. Open Integrations and select a supported replacement.', 'AI model settings'],
         60 => ['Record creation reported', 'The integration reported creating a record. External record IDs and contents are excluded.', 'Integration action'],
         61 => ['Record update reported', 'The integration reported updating a record. External record IDs and contents are excluded.', 'Integration action'],
         62 => ['Record association reported', 'The integration reported linking related records. External record IDs and contents are excluded.', 'Integration action'],
         63 => ['Subscription action reported', 'The integration reported a subscription action. This does not confirm delivery of later marketing emails.', 'Integration action'],
         64 => ['Record save reported', 'The integration reported saving a record. External record IDs and contents are excluded.', 'Integration action'],
+        65 => ['AI model unavailable', 'The provider rejected the configured model. Verify the model ID and account access or choose a supported replacement in Integrations.', 'AI processing'],
     ];
 
     public static function httpReason(int $status): ?int

@@ -1,5 +1,6 @@
 import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
+import { integrationStatusColors } from "../../integration-status.styles";
 
 export const Title = styled.div`
   display: flex;
@@ -180,30 +181,29 @@ export const Action = styled.a`
   }
 `;
 
-export const ErrorList = styled.ul`
-  padding: 10px;
+export const ErrorBanner = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
 
-  border: 1px solid light-dark(${colors.red200}, var(--border-error));
+  border: 1px solid ${integrationStatusColors.error.border};
   border-radius: 5px;
+  background-color: ${integrationStatusColors.error.background};
+  color: ${integrationStatusColors.error.foreground};
+  overflow-wrap: anywhere;
 
-  background-color: light-dark(${colors.red100}, var(--bg-error));
+  > svg {
+    flex: 0 0 1em;
+    width: 1em;
+    height: 1em;
+    margin-top: 0.2em;
+    fill: currentColor;
+  }
 
-  color: light-dark(${colors.red600}, var(--fg-error));
-  font-size: 14px;
-
-  width: 100%;
-  max-width: 100%;
-
-  pre {
+  ul {
     margin: 0;
-    font-size: 12px;
-    line-height: 1.4;
-
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    word-break: break-all;
-    overflow-wrap: break-word;
-
-    overflow-x: auto;
+    padding: 0;
+    list-style: none;
   }
 `;

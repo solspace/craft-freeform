@@ -17,6 +17,10 @@ Add **HubSpot (Service Key)** in Freeform’s CRM integrations. This option uses
 4. In Craft, go to **Freeform → Integrations → CRM** and add **HubSpot (Service Key)**. Enter the key or a Craft environment variable such as `$HUBSPOT_SERVICE_KEY` in **Service Key**. Freeform adds the Bearer prefix.
 5. Save and click **Authorize**. This checks Contact read access. Field discovery and a test submission verify the permissions for each mapped object.
 
+## Replacing an existing HubSpot connection
+
+Set up this connection alongside the existing one. Recreate and test each form’s mappings on a QA copy with only the new connection enabled. After the test passes, enable the new connection on the live form and disable the old connection for that form in the same save. Keep the old connection available until every form that uses it has been switched.
+
 ## Map and test a form
 
 In the form builder, open **Integrations**, enable the new connection, and turn on mapping for the objects you want to send. Map writable standard and custom HubSpot properties. Properties that require sensitive or highly sensitive access are outside the field discovery for this option.

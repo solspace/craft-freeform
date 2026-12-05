@@ -48,6 +48,10 @@ export const Content = styled.div`
 
   font-size: 14px;
 
+  h2[id] {
+    scroll-margin-top: 12px;
+  }
+
   && :is(p, li):not(:is(.tip, .danger) *) {
     color: light-dark(${colors.text}, color-mix(in srgb, ${colors.text} 72%, ${colors.muted}));
 

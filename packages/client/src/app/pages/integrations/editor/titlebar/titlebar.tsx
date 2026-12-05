@@ -4,18 +4,18 @@ import { QKIntegrations } from "@ff-client/queries/integrations";
 import classes from "@ff-client/utils/classes";
 import { notifications } from "@ff-client/utils/notifications";
 import translate from "@ff-client/utils/translations";
+import ExclamationIcon from "@ff-icons/actions/exclamation";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import DOMPurify from "dompurify";
-import type { FC } from "react";
-import { useEffect, useRef, useState } from "react";
+import type { FC, Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { AuthState, Integration } from "../../integration.types";
 import { integrationLabel } from "../../integration-label";
 import { useTitlebarFavorites } from "../../titlebar-favorites";
-import { Readme } from "../readme/readme";
-
+import { Readme, type ReadmeState } from "../readme/readme";
 import {
   FormMonitorTitlebarActions,
   isFormMonitor,
@@ -25,13 +25,14 @@ import IconInfo from "./icon.info";
 import IconRefresh from "./icon.refresh";
 import IconShield from "./icon.shield";
 import { showAuthWindow } from "./titlebar.actions";
-import { useAuthCheck } from "./titlebar.queries";
+import { connectionErrorMessage } from "./titlebar.error";
+import { type AuthCheckResponse, useAuthCheck } from "./titlebar.queries";
 import {
   Action,
   Actions,
   AuthChecker,
   Dot,
-  ErrorList,
+  ErrorBanner,
   FavoriteButton,
   Icon,
   Indicator,
@@ -41,19 +42,29 @@ import {
   VersionString,
 } from "./titlebar.styles.ts";
 
+export type TitlebarInstructions = {
+  openAt: (section: string) => void;
+};
+
 type Props = {
   integration: Integration;
+  instructionsRef: Ref<TitlebarInstructions>;
 };
 
 const showAuth: Array<AuthState> = ["authorized", "unauthorized", "error"];
 const showRefresh: Array<AuthState> = ["authorized", "error"];
 
-export const Titlebar: FC<Props> = ({ integration }) => {
+export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [state, setState] = useState<AuthState>("pending");
-  const [errors, setErrors] = useState<string[]>([]);
-  const [activeReadme, setActiveReadme] = useState(false);
+  const [readme, setReadme] = useState<ReadmeState>({ active: false });
+  useImperativeHandle(
+    instructionsRef,
+    () => ({
+      openAt: (section) => setReadme({ active: true, section }),
+    }),
+    [],
+  );
   const authCleanup = useRef<() => void>(() => {});
   // biome-ignore lint/correctness/useExhaustiveDependencies: Switching integrations must cancel the previous authorization attempt.
   useEffect(() => () => authCleanup.current(), [integration.id]);
@@ -61,15 +72,8 @@ export const Titlebar: FC<Props> = ({ integration }) => {
   const { toggleFavorite, hasFavorite } = useTitlebarFavorites();
   const { data, isFetching, refetch } = useAuthCheck(integration);
 
-  useEffect(() => {
-    if (isFetching) {
-      setState("pending");
-      setErrors([]);
-    } else if (data) {
-      setState(data.status);
-      setErrors(data.errors || []);
-    }
-  }, [data, isFetching]);
+  const state = isFetching ? "pending" : (data?.status ?? "pending");
+  const errors = isFetching ? [] : (data?.errors ?? []);
 
   const onDelete = (): void => {
     if (
@@ -153,8 +157,10 @@ export const Titlebar: FC<Props> = ({ integration }) => {
                         const message = translate(
                           "Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.",
                         );
-                        setState("error");
-                        setErrors([message]);
+                        queryClient.setQueryData<AuthCheckResponse>(
+                          QKIntegrations.authCheck(integration.id),
+                          { status: "error", errors: [message] },
+                        );
                         notifications.error(message);
                       },
                     );
@@ -172,7 +178,7 @@ export const Titlebar: FC<Props> = ({ integration }) => {
           <Actions>
             <Action
               className="btn small info-button"
-              onClick={() => setActiveReadme(!activeReadme)}
+              onClick={() => setReadme(({ active }) => ({ active: !active }))}
             >
               <IconInfo />
               <span>{translate("Show Instructions")}</span>
@@ -197,27 +203,23 @@ export const Titlebar: FC<Props> = ({ integration }) => {
       </Title>
 
       {errors.length > 0 && (
-        <ErrorList>
-          {errors.map((error, index) => {
-            try {
-              const json = JSON.parse(error);
-              if (json) {
-                return (
-                  <li key={index}>
-                    <pre>{JSON.stringify(json, null, 2)}</pre>
-                  </li>
-                );
-              }
-            } catch {
-              // do nothing
-            }
-
-            return <li key={index}>{error}</li>;
-          })}
-        </ErrorList>
+        <ErrorBanner role="status">
+          <ExclamationIcon aria-hidden="true" />
+          <div>
+            <strong>{translate("Connection error")}</strong>
+            <ul>
+              {errors.map((error, index) => (
+                <li key={index}>
+                  {connectionErrorMessage(error) ||
+                    translate("The provider returned an unexpected response.")}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </ErrorBanner>
       )}
 
-      <Readme active={activeReadme} content={integration.type.readmeContent} />
+      <Readme state={readme} content={integration.type.readmeContent} />
     </>
   );
 };

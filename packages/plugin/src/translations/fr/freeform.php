@@ -11,7 +11,7 @@
  * @license       https://docs.solspace.com/license-agreement
  */
 
-return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', [
+return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', require __DIR__.'/integration-status.php', [
     'The callback URL must use this site’s origin: {origin}.' => 'L’URL de rappel doit utiliser l’origine de ce site : {origin}.',
     'Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.' => 'L’autorisation n’a pas pu être effectuée. Vérifiez les paramètres de l’intégration et le journal des intégrations Freeform, puis réessayez.',
     'Full Access' => 'Accès complet',
@@ -4447,7 +4447,15 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Check the visitor’s IP against the DNS block lists below, in addition to your own blocked IP addresses.' => 'Vérifie l’IP du visiteur dans les listes DNS ci-dessous, en plus de vos propres adresses IP bloquées.',
     'Added to the default block list for this form only.' => 'Ajouté à la liste de blocage par défaut pour ce formulaire uniquement.',
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Utilisé par chaque formulaire avec cette intégration. Ajoutez des entrées propres au formulaire dans le générateur.',
+    'Blocked Email Addresses' => 'Adresses e-mail bloquées',
+    'Entry' => 'Entrée',
+    'Generic Webhook' => 'Webhook générique',
+    'HubSpot (Service Key)' => 'HubSpot (clé de service)',
+    'User' => 'Utilisateur',
+    'Block Gibberish' => 'Bloquer le texte incohérent',
     'Blocked Emails' => 'E-mails bloqués',
+    'Blocked IP Addresses' => 'Adresses IP bloquées',
+    'Blocked Keywords' => 'Mots-clés bloqués',
 
     'Please check your answer to the spam protection question and try again.' => 'Veuillez vérifier votre réponse à la question anti-spam et réessayer.',
 

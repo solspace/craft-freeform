@@ -11,7 +11,7 @@
  * @license       https://docs.solspace.com/license-agreement
  */
 
-return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', [
+return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', require __DIR__.'/integration-status.php', [
     'The callback URL must use this site’s origin: {origin}.' => 'De callback-URL moet de oorsprong van deze site gebruiken: {origin}.',
     'Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.' => 'De autorisatie kon niet worden voltooid. Controleer de integratie-instellingen en het Freeform-integratielogboek en probeer het opnieuw.',
     'Full Access' => 'Volledige toegang',
@@ -4410,7 +4410,15 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Check the visitor’s IP against the DNS block lists below, in addition to your own blocked IP addresses.' => 'Controleert het IP-adres van de bezoeker met de onderstaande DNS-bloklijsten, naast je eigen geblokkeerde IP-adressen.',
     'Added to the default block list for this form only.' => 'Alleen voor dit formulier toegevoegd aan de standaardbloklijst.',
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Gebruikt door elk formulier met deze integratie. Voeg formulierspecifieke regels toe in de formulierbouwer.',
+    'Blocked Email Addresses' => 'Geblokkeerde e-mailadressen',
+    'Entry' => 'Item',
+    'Generic Webhook' => 'Generieke webhook',
+    'HubSpot (Service Key)' => 'HubSpot (servicesleutel)',
+    'User' => 'Gebruiker',
+    'Block Gibberish' => 'Onzintekst blokkeren',
     'Blocked Emails' => 'Geblokkeerde e-mails',
+    'Blocked IP Addresses' => 'Geblokkeerde IP-adressen',
+    'Blocked Keywords' => 'Geblokkeerde trefwoorden',
 
     'Please check your answer to the spam protection question and try again.' => 'Controleer je antwoord op de antispamvraag en probeer het opnieuw.',
 

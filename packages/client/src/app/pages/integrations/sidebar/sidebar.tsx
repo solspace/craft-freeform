@@ -2,7 +2,9 @@ import { Search } from "@components/search/search";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
 import { useState } from "react";
+import { NavLink } from "react-router-dom";
 
+import { useIntegrationStatus } from "../integration-status.queries";
 import { useTitlebarFavorites } from "../titlebar-favorites";
 
 import { EntryComponent } from "./sidebar.entry";
@@ -14,18 +16,22 @@ import {
   IntegrationList,
   SearchWrapper,
   SidebarNavigation,
+  StatusNavigationItem,
 } from "./sidebar.styles";
 
 export const Sidebar: FC = () => {
-  const { data, isFetching } = useIntegrationNavigation();
+  const { data = [], dataUpdatedAt } = useIntegrationNavigation();
+  const { data: status } = useIntegrationStatus();
+  const affectedIds = new Set(status?.saved.map(({ id }) => String(id)));
+  const hasWarning = (entry: (typeof data)[number]["entries"][number]) =>
+    entry.instances.some(
+      ({ id }) =>
+        Boolean(entry.type.settingsWarning) || affectedIds.has(String(id)),
+    );
 
   const { hasFavorite } = useTitlebarFavorites();
 
   const [query, setQuery] = useState("");
-
-  if (isFetching && !data) {
-    return <SidebarNavigation />;
-  }
 
   const filteredData = data
     .map((category) => ({
@@ -54,6 +60,12 @@ export const Sidebar: FC = () => {
   return (
     <SidebarNavigation>
       <SearchWrapper>
+        <StatusNavigationItem as="div">
+          <NavLink to="/integrations" end>
+            <i className="fa-solid fa-gauge" aria-hidden="true" />
+            <span>{translate("Integration Status")}</span>
+          </NavLink>
+        </StatusNavigationItem>
         <Search query={query} setQuery={setQuery} />
       </SearchWrapper>
 
@@ -63,7 +75,12 @@ export const Sidebar: FC = () => {
             <CategoryTitle>{translate("Favorites")}</CategoryTitle>
             <IntegrationList>
               {favorites.map((entry) => (
-                <EntryComponent key={entry.type.shortName} entry={entry} />
+                <EntryComponent
+                  key={entry.type.shortName}
+                  entry={entry}
+                  navigationUpdatedAt={dataUpdatedAt}
+                  hasWarning={hasWarning(entry)}
+                />
               ))}
             </IntegrationList>
           </Category>
@@ -74,7 +91,12 @@ export const Sidebar: FC = () => {
             <CategoryTitle>{category.title}</CategoryTitle>
             <IntegrationList>
               {category.entries.map((entry) => (
-                <EntryComponent key={entry.type.shortName} entry={entry} />
+                <EntryComponent
+                  key={entry.type.shortName}
+                  entry={entry}
+                  navigationUpdatedAt={dataUpdatedAt}
+                  hasWarning={hasWarning(entry)}
+                />
               ))}
             </IntegrationList>
           </Category>

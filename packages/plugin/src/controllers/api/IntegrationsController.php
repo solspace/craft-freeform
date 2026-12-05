@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\controllers\api;
 
+use GuzzleHttp\Client;
 use GuzzleHttp\Exception\BadResponseException;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
@@ -12,6 +13,8 @@ use Solspace\Freeform\controllers\BaseCpApiController;
 use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiModelCatalog;
+use Solspace\Freeform\Integrations\AI\AiModelNotices;
+use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\FlatErrorCollection;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
@@ -19,6 +22,11 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Models\IntegrationModel;
+use Solspace\Freeform\Services\Integrations\ConnectionCheckCache;
+use Solspace\Freeform\Services\Integrations\ConnectionCheckSummary;
+use Solspace\Freeform\Services\Integrations\IntegrationFormImpact;
+use Solspace\Freeform\Services\Integrations\IntegrationStatusService;
+use Solspace\Freeform\Services\Integrations\ProviderUpdatesFeed;
 use yii\base\Event;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
@@ -118,6 +126,8 @@ class IntegrationsController extends BaseCpApiController
         $types = $this->typeProvider->getAllTypeDefinitions(false);
         $integrations = $this->getIntegrationsService()->getAllIntegrations();
 
+        $connectionChecks = ConnectionCheckCache::fromCraft();
+        $canManage = PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
         $sections = [];
 
         foreach ($types as $type) {
@@ -134,12 +144,18 @@ class IntegrationsController extends BaseCpApiController
                 'type' => $type,
                 'instances' => array_values(
                     array_map(
-                        static fn ($integration) => [
-                            'id' => $integration->id,
-                            'uid' => $integration->uid,
-                            'name' => $integration->name,
-                            'handle' => $integration->handle,
-                        ],
+                        static function ($integration) use ($connectionChecks, $canManage): array {
+                            $error = $connectionChecks->getError($integration);
+
+                            return [
+                                'id' => $integration->id,
+                                'uid' => $integration->uid,
+                                'name' => $integration->name,
+                                'handle' => $integration->handle,
+                                'hasConnectionError' => false !== $error,
+                                'connectionErrorSummary' => $canManage && \is_string($error) ? $error : null,
+                            ];
+                        },
                         array_filter(
                             $integrations,
                             static fn ($integration) => $integration->class === $type->class
@@ -184,8 +200,34 @@ class IntegrationsController extends BaseCpApiController
             throw new NotFoundHttpException('Integration not found');
         }
 
+        $connectionChecks = ConnectionCheckCache::fromCraft();
+        $respond = function (array $response, ?\Throwable $failure = null) use ($connectionChecks, $integration): Response {
+            try {
+                $summary = $failure ? ConnectionCheckSummary::fromFailure($failure, $response['errors'][0] ?? '') : null;
+                if ($summary && PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+                    $response['connectionErrorSummary'] = $summary;
+                }
+                if ($connectionChecks->record($integration, $response['status'], $summary)) {
+                    $metadata = [
+                        'integrationId' => $integration->id,
+                        'reasonCode' => ActivityContext::INTEGRATION_CHECK_FAILED,
+                    ];
+
+                    if ($failure) {
+                        $metadata += ActivityContext::integrationFailure($failure);
+                    }
+
+                    Freeform::getInstance()->get('activity')->record('integration-error', metadata: $metadata, notifyErrors: false);
+                }
+            } catch (\Throwable) {
+                // Tracking activity or acquiring the status lock must not affect the check.
+            }
+
+            return $this->asJson($response);
+        };
+
         if (!$integration->connectionEstablished) {
-            return $this->asJson([
+            return $respond([
                 'status' => 'unauthorized',
                 'errors' => null,
             ]);
@@ -203,10 +245,12 @@ class IntegrationsController extends BaseCpApiController
         } catch (\Exception $exception) {
             $response['status'] = 'error';
             $response['errors'] = [$exception->getMessage()];
+
+            return $respond($response, $exception);
         }
 
         if (!$client) {
-            return $this->asJson($response);
+            return $respond($response);
         }
 
         try {
@@ -224,17 +268,17 @@ class IntegrationsController extends BaseCpApiController
             );
 
             if ($event->isRetry()) {
-                $client = $this->clientProvider->getAuthorizedClient($integrationObject);
-
                 try {
+                    $client = $this->clientProvider->getAuthorizedClient($integrationObject);
                     if ($integrationObject->checkConnection($client)) {
                         $response['status'] = 'authorized';
                     } else {
                         $response['status'] = 'unauthorized';
                     }
 
-                    return $this->asJson($response);
-                } catch (\Exception $exception) {
+                    return $respond($response);
+                } catch (\Exception $retryException) {
+                    $exception = $retryException;
                 }
             }
 
@@ -248,9 +292,69 @@ class IntegrationsController extends BaseCpApiController
 
             $response['status'] = 'error';
             $response['errors'] = [$message];
+
+            return $respond($response, $exception);
         }
 
-        return $this->asJson($response);
+        return $respond($response);
+    }
+
+    public function actionIntegrationStatus(): Response
+    {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
+
+        $this->response->getHeaders()->set('Cache-Control', 'no-store, private');
+
+        return $this->asSerializedJson([
+            'registry' => AiModelNotices::registry(),
+            'saved' => (new IntegrationStatusService())->getNotices(),
+        ]);
+    }
+
+    public function actionProviderUpdates(): Response
+    {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
+
+        $this->response->getHeaders()->set('Cache-Control', 'no-store, private');
+        $enabled = Freeform::getInstance()->settings->isDisplayFeed();
+        $updates = null;
+        if ($enabled) {
+            $updates = (new ProviderUpdatesFeed(
+                \Craft::$app->getCache(),
+                \Craft::$app->getMutex(),
+                new Client(),
+            ))->getUpdates();
+        }
+
+        return $this->asJson([
+            'archive' => ProviderUpdatesFeed::ARCHIVE_URL,
+            'enabled' => $enabled,
+            'updates' => $updates,
+        ]);
+    }
+
+    public function actionAffectedForms(): Response
+    {
+        $this->requirePostRequest();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
+
+        $impact = new IntegrationFormImpact($this->typeProvider);
+        $positiveIds = static fn ($id) => \is_int($id) && $id > 0;
+        $this->response->getHeaders()->set('Cache-Control', 'no-store, private');
+
+        if (true === $this->request->getBodyParam('list')) {
+            $ids = array_filter((array) $this->request->getBodyParam('integrationIds', []), $positiveIds);
+
+            return $this->asJson(['forms' => $impact->listAffectedForms($ids)]);
+        }
+
+        $groups = [];
+        foreach (['configured', 'attention', 'upcoming'] as $group) {
+            $ids = (array) $this->request->getBodyParam($group, []);
+            $groups[$group] = array_filter($ids, $positiveIds);
+        }
+
+        return $this->asJson($impact->countByGroup($groups));
     }
 
     public function actionModels(): Response

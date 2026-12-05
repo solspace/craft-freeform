@@ -11,7 +11,7 @@
  * @license       https://docs.solspace.com/license-agreement
  */
 
-return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', [
+return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', require __DIR__.'/integration-status.php', [
     'Prefer a darker workspace?' => 'Prefer a darker workspace?',
     'darkMode by Solspace adds dark mode to Craft’s control panel, including Freeform. It’s free.' => 'darkMode by Solspace adds dark mode to Craft’s control panel, including Freeform. It’s free.',
     'Explore darkMode' => 'Explore darkMode',
@@ -4470,7 +4470,15 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Check the visitor’s IP against the DNS block lists below, in addition to your own blocked IP addresses.' => 'Check the visitor’s IP against the DNS block lists below, in addition to your own blocked IP addresses.',
     'Added to the default block list for this form only.' => 'Added to the default block list for this form only.',
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Used by every form with this integration. Add form-specific entries in the form builder.',
+    'Blocked Email Addresses' => 'Blocked Email Addresses',
+    'Entry' => 'Entry',
+    'Generic Webhook' => 'Generic Webhook',
+    'HubSpot (Service Key)' => 'HubSpot (Service Key)',
+    'User' => 'User',
+    'Block Gibberish' => 'Block Gibberish',
     'Blocked Emails' => 'Blocked Emails',
+    'Blocked IP Addresses' => 'Blocked IP Addresses',
+    'Blocked Keywords' => 'Blocked Keywords',
 
     'Please check your answer to the spam protection question and try again.' => 'Please check your answer to the spam protection question and try again.',
 

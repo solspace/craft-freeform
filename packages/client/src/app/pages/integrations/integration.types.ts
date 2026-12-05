@@ -13,6 +13,8 @@ export type TypeDefinition = {
   readmeContent?: string;
   iconSvg?: string;
   settingsWarning?: string;
+  settingsWarningReplacement?: string;
+  settingsWarningInstructions?: string;
 };
 
 export type Integration = {

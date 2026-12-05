@@ -15,6 +15,8 @@ type Instance = {
   uid: string;
   name: string;
   handle: string;
+  hasConnectionError?: boolean;
+  connectionErrorSummary?: string | null;
 };
 
 type Category = {
@@ -34,6 +36,7 @@ export const useIntegrationNavigation =
           .get<NavigationResponse>("/api/integrations/navigation")
           .then((res) => res.data),
       gcTime: Infinity,
-      staleTime: Infinity,
+      staleTime: 30_000,
+      refetchOnWindowFocus: "always",
     });
   };

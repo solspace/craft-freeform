@@ -1,0 +1,13 @@
+{% if notices %}
+    <ul>
+        {% for notice in notices|slice(0, 3) %}
+            <li>
+                <a href="{{ cpUrl('freeform/' ~ notice.path) }}" target="_top"><strong>{{ notice.name ?: notice.provider }}</strong></a><br>
+                {{ notice.message }}
+            </li>
+        {% endfor %}
+    </ul>
+    <p><a href="{{ cpUrl('freeform/integrations') }}" target="_top">{{ 'View Integration Status'|t('freeform') }}</a></p>
+{% else %}
+    <p>{{ 'There are no known updates for your enabled integrations.'|t('freeform') }}</p>
+{% endif %}

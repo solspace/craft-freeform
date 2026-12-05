@@ -40,6 +40,7 @@ use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundExcepti
 use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\PushableInterface;
 use Solspace\Freeform\Models\IntegrationModel;
@@ -757,9 +758,12 @@ class IntegrationsService extends BaseService
 
                     try {
                         $freeform->get('activity')->observeIntegration($form, static fn () => $integration->push($form, $client), $integration->getId(), 2);
-                    } catch (\Exception) {
+                    } catch (\Exception $retryFailure) {
                         // The Activity observer recorded the failed retry without retaining its message.
+                        $this->recordPushConnectionFailure($integration, $retryFailure);
                     }
+                } else {
+                    $this->recordPushConnectionFailure($integration, $exception);
                 }
             }
         }
@@ -796,6 +800,23 @@ class IntegrationsService extends BaseService
     protected function createIntegrationModel(array $data): IntegrationModel
     {
         return new IntegrationModel($data);
+    }
+
+    private function recordPushConnectionFailure(IntegrationInterface $integration, \Throwable $failure): void
+    {
+        if (!$integration instanceof APIIntegration || null === $integration->getId() || !ConnectionCheckCache::isPushAuthorizationFailure($failure)) {
+            return;
+        }
+
+        try {
+            // Use the base model rather than the form's copy with mapping overrides.
+            $model = $this->getById($integration->getId());
+            if ($model) {
+                ConnectionCheckCache::fromCraft()->recordPushFailure($model, $failure);
+            }
+        } catch (\Throwable) {
+            // Connection status is informational and cannot affect form delivery.
+        }
     }
 
     private function cacheIntegrationModel(IntegrationModel $model): void

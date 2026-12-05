@@ -29,6 +29,11 @@ Visit the [Google AI Studio](https://aistudio.google.com/app/apikey) site to get
 - 🧠 `gemini-3.1-pro-preview` — smartest
   - Hard reasoning / planning
 
+
+### Check an existing model
+
+Open **Freeform → Integrations** to review **Integration Status**, or open this connection and check the warning beside **Model**. Freeform keeps your saved selection. If the model is retiring or unavailable, choose a supported model, save, and test the workflows using this connection (for example, Create with AI or AI processing on a test submission). The Activity Log records known retirements and model rejections when the corresponding events are enabled. [Provider model updates](https://aistudio.google.com/docs/deprecations)
+
 ### 3. Authorize the Integration
 
 - After the integration is saved, you will see an **Authorize** button appear.

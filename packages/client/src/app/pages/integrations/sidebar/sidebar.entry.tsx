@@ -5,6 +5,7 @@ import DOMPurify from "dompurify";
 import type React from "react";
 import type { FC } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useConnectionErrors } from "../editor/titlebar/titlebar.queries";
 import { integrationSidebarLabel } from "../integration-label";
 
 import type { Entry } from "./sidebar.queries";
@@ -18,21 +19,32 @@ import {
 
 type Props = {
   entry: Entry;
+  navigationUpdatedAt: number;
+  hasWarning: boolean;
 };
 
-export const EntryComponent: FC<Props> = ({ entry }): React.JSX.Element => {
+export const EntryComponent: FC<Props> = ({
+  entry,
+  navigationUpdatedAt,
+  hasWarning,
+}): React.JSX.Element => {
   const edition = config.editions.edition;
   const { pathname: currentUrl } = useLocation();
 
   const type = entry.type;
   const title = entry.type.name;
-  const sidebarTitle = translate(
-    integrationSidebarLabel(title, type.shortName),
-  );
+  const sidebarLabel = integrationSidebarLabel(title, type.shortName);
+  const sidebarTitle = translate(sidebarLabel);
+  const fullTitle = sidebarLabel !== title ? translate(title) : undefined;
 
   const isStatusActive = entry.instances.length > 0;
   const isUnsupportedEdition =
     entry.type.editions.length > 0 && !entry.type.editions.includes(edition);
+
+  const hasError =
+    useConnectionErrors(entry.instances, navigationUpdatedAt).length > 0 &&
+    !isUnsupportedEdition &&
+    config.permissions.integrations === "manage";
 
   const instances = entry.instances.length;
   const indicatorText = instances > 1 ? instances : "";
@@ -47,13 +59,20 @@ export const EntryComponent: FC<Props> = ({ entry }): React.JSX.Element => {
     <Integration>
       <NavLink
         to={url}
-        title={sidebarTitle !== title ? title : undefined}
+        title={fullTitle === sidebarTitle ? undefined : fullTitle}
         className={classes(
           isActive && "active",
+          hasError && "connection-error",
+          hasWarning && !hasError && "integration-warning",
           isUnsupportedEdition && "unsupported",
         )}
       >
         <StatusIndicator
+          title={
+            isStatusActive && !hasError && !hasWarning && !isUnsupportedEdition
+              ? translate("Configured")
+              : undefined
+          }
           className={classes(
             isStatusActive && !isUnsupportedEdition && "active",
             isUnsupportedEdition && "unsupported",
@@ -75,7 +94,15 @@ export const EntryComponent: FC<Props> = ({ entry }): React.JSX.Element => {
           </Icon>
         )}
 
-        <IntegrationTitle>{sidebarTitle}</IntegrationTitle>
+        <IntegrationTitle>
+          {sidebarTitle}
+          {(hasError || hasWarning) && (
+            <span className="visually-hidden">
+              {" "}
+              {translate(hasError ? "Error" : "Warning")}
+            </span>
+          )}
+        </IntegrationTitle>
         {type.version && <Version>{type.version}</Version>}
       </NavLink>
     </Integration>

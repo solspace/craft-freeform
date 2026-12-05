@@ -11,7 +11,7 @@
  * @license       https://docs.solspace.com/license-agreement
  */
 
-return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', [
+return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', require __DIR__.'/integration-status.php', [
     'The callback URL must use this site’s origin: {origin}.' => 'L’URL di callback deve utilizzare l’origine di questo sito: {origin}.',
     'Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.' => 'Impossibile completare l’autorizzazione. Controlla le impostazioni dell’integrazione e il registro delle integrazioni di Freeform, quindi riprova.',
     'Full Access' => 'Accesso completo',
@@ -4447,7 +4447,15 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Check the visitor’s IP against the DNS block lists below, in addition to your own blocked IP addresses.' => 'Controlla l’IP del visitatore nelle liste DNS seguenti, oltre ai tuoi indirizzi IP bloccati.',
     'Added to the default block list for this form only.' => 'Aggiunto alla lista di blocco predefinita solo per questo modulo.',
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Usato da tutti i moduli con questa integrazione. Aggiungi voci specifiche nel generatore di moduli.',
+    'Blocked Email Addresses' => 'Indirizzi e-mail bloccati',
+    'Entry' => 'Voce',
+    'Generic Webhook' => 'Webhook generico',
+    'HubSpot (Service Key)' => 'HubSpot (chiave di servizio)',
+    'User' => 'Utente',
+    'Block Gibberish' => 'Blocca il testo senza senso',
     'Blocked Emails' => 'E-mail bloccate',
+    'Blocked IP Addresses' => 'Indirizzi IP bloccati',
+    'Blocked Keywords' => 'Parole chiave bloccate',
 
     'Please check your answer to the spam protection question and try again.' => 'Controlla la risposta alla domanda antispam e riprova.',
 

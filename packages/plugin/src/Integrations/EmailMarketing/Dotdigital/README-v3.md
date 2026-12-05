@@ -9,6 +9,10 @@ Choose Dotdigital v3 for new connections. Freeform uses Dotdigital’s v3 Contac
 3. Optionally select an **Email Opt In Type** and **Email Type**. Freeform sends only the selections you make. Forms can override those settings.
 4. Click **Save**, then **Authorize**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
 
+## Replacing an existing Dotdigital v2 connection
+
+Create the v3 connection alongside v2. Recreate each form’s mappings on a QA copy with only v3 enabled, then check list membership, mapped data, confirmation, and resubscription. When the tests pass, enable and map v3 on the live form and disable v2 for that form in the same save.
+
 ## 2. Map a form
 
 1. In the form builder, open **Integrations** and enable your Dotdigital v3 connection.

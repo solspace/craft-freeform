@@ -8,10 +8,12 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
+use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\AI\AiFieldFailures;
+use Solspace\Freeform\Library\AI\AiModelUnavailableException;
 use Solspace\Freeform\Services\BaseService;
 
 class AiService extends BaseService
@@ -67,6 +69,10 @@ class AiService extends BaseService
         try {
             $client = $this->clientProvider->getAuthorizedClient($integration);
             $result = $this->callAiApi($client, $form, $field, $timeout);
+        } catch (AiModelUnavailableException) {
+            AiFieldFailures::save($context['activitySubmissionId'], $field->getId(), ActivityContext::AI_MODEL_UNAVAILABLE);
+
+            return null;
         } catch (\Throwable $e) {
             $reason = ActivityContext::integrationFailure($e)['reasonCode'];
             if (ActivityContext::INTEGRATION_FAILED === $reason) {
@@ -119,12 +125,7 @@ class AiService extends BaseService
             $options['timeout'] = $timeout;
         }
 
-        return $integration->processAiRequest(
-            $client,
-            $systemPrompt,
-            $content,
-            $options
-        );
+        return (new AiModelNotices())->request($integration, $client, $systemPrompt, $content, $options, 'AI field', $form->getId());
     }
 
     private function prepareContentForAnalysis(Form $form, $aiField): string

@@ -11,7 +11,7 @@
  * @license       https://docs.solspace.com/license-agreement
  */
 
-return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', [
+return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php', require __DIR__.'/setup.php', require __DIR__.'/content-integrations.php', require __DIR__.'/mcp.php', require __DIR__.'/integration-status.php', [
     'The callback URL must use this site’s origin: {origin}.' => 'Die Callback-URL muss den Ursprung dieser Website verwenden: {origin}.',
     'Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.' => 'Die Autorisierung konnte nicht abgeschlossen werden. Prüfen Sie die Integrationseinstellungen und das Freeform-Integrationsprotokoll und versuchen Sie es erneut.',
     'Full Access' => 'Voller Zugriff',
@@ -4447,7 +4447,15 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Check the visitor’s IP against the DNS block lists below, in addition to your own blocked IP addresses.' => 'Prüft die Besucher-IP zusätzlich zu Ihren eigenen blockierten IP-Adressen anhand der folgenden DNS-Blocklisten.',
     'Added to the default block list for this form only.' => 'Wird nur für dieses Formular zur Standard-Blockliste hinzugefügt.',
     'Used by every form with this integration. Add form-specific entries in the form builder.' => 'Wird von jedem Formular mit dieser Integration verwendet. Formularspezifische Einträge können im Formular-Builder ergänzt werden.',
+    'Blocked Email Addresses' => 'Blockierte E-Mail-Adressen',
+    'Entry' => 'Eintrag',
+    'Generic Webhook' => 'Generischer Webhook',
+    'HubSpot (Service Key)' => 'HubSpot (Dienstschlüssel)',
+    'User' => 'Benutzer',
+    'Block Gibberish' => 'Zeichensalat blockieren',
     'Blocked Emails' => 'Blockierte E-Mails',
+    'Blocked IP Addresses' => 'Blockierte IP-Adressen',
+    'Blocked Keywords' => 'Blockierte Schlüsselwörter',
 
     'Please check your answer to the spam protection question and try again.' => 'Bitte überprüfen Sie Ihre Antwort auf die Spam-Schutzfrage und versuchen Sie es erneut.',
 

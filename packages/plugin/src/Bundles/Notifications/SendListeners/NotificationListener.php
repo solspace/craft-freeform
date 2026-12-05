@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Bundles\Notifications\SendListeners;
 
-use JetBrains\PhpStorm\ArrayShape;
+use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
 use Solspace\Freeform\Events\Notifications\PrepareNotificationEvent;
-use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
@@ -13,19 +13,54 @@ use yii\base\Event;
 
 class NotificationListener extends FeatureBundle
 {
-    #[ArrayShape([RecipientCollection::class, NotificationTemplate::class])]
+    /**
+     * @return null|array{RecipientCollection, NotificationTemplate}
+     */
     protected function getProcessedRecipientsAndTemplate(
-        Form $form,
+        SendNotificationsEvent $event,
         NotificationInterface $notification,
         ?RecipientCollection $recipientCollection,
-        ?NotificationTemplate $notificationTemplate
-    ): array {
-        $prepareEvent = new PrepareNotificationEvent($form, $notification, $recipientCollection, $notificationTemplate);
-        Event::trigger($notification, NotificationInterface::PREPARE_NOTIFICATION, $prepareEvent);
+        ?NotificationTemplate $notificationTemplate,
+        bool $reportMissingRecipients = true,
+    ): ?array {
+        $form = $event->getForm();
+        $submission = $event->getSubmission();
+        $hadRecipients = $recipientCollection?->count() > 0;
 
-        $notificationTemplate = $prepareEvent->getTemplate();
-        $recipientCollection = $prepareEvent->getRecipients();
+        try {
+            $prepareEvent = new PrepareNotificationEvent($form, $notification, $recipientCollection, $notificationTemplate);
+            Event::trigger($notification, NotificationInterface::PREPARE_NOTIFICATION, $prepareEvent);
+        } catch (\Throwable $exception) {
+            $event->getMailer()->reportNotificationFailure(
+                ActivityContext::MAIL_PREPARATION_FAILED,
+                $form->getId(),
+                $submission->id,
+                $notification->getId(),
+                $event->getSiteId(),
+                exception: $exception,
+            );
 
-        return [$recipientCollection, $notificationTemplate];
+            return null;
+        }
+
+        $template = $prepareEvent->getTemplate();
+        $recipients = $prepareEvent->getRecipients();
+        if ($template && $recipients->count()) {
+            return [$recipients, $template];
+        }
+
+        // A preparation handler can intentionally suppress an otherwise valid send.
+        $missingRecipients = !$recipients->count();
+        if ($missingRecipients ? $reportMissingRecipients && !$hadRecipients : !$notificationTemplate) {
+            $event->getMailer()->reportNotificationFailure(
+                $missingRecipients ? ActivityContext::MAIL_NO_RECIPIENTS : ActivityContext::MAIL_TEMPLATE_MISSING,
+                $form->getId(),
+                $submission->id,
+                $notification->getId(),
+                $event->getSiteId(),
+            );
+        }
+
+        return null;
     }
 }

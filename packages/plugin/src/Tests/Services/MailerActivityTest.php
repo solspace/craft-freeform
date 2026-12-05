@@ -6,6 +6,7 @@ use craft\mail\Message;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
@@ -22,6 +23,8 @@ class MailerActivityTest extends TestCase
     #[TestWith(['accepted', null])]
     #[TestWith(['rejected', ActivityContext::MAIL_REJECTED])]
     #[TestWith(['render', ActivityContext::MAIL_RENDER_FAILED])]
+    #[TestWith(['recipient-exception', ActivityContext::MAIL_RECIPIENT_RESOLUTION_FAILED])]
+    #[TestWith(['variables-error', ActivityContext::MAIL_VARIABLES_FAILED])]
     #[TestWith(['before', ActivityContext::MAIL_PREPARATION_FAILED])]
     #[TestWith(['cancelled', ActivityContext::MAIL_CANCELLED])]
     #[TestWith(['transport', ActivityContext::MAIL_SEND_EXCEPTION])]
@@ -79,8 +82,14 @@ class MailerActivityTest extends TestCase
 
         try {
             $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()->onlyMethods(['processRecipients', 'compileTwigVariables', 'compileMessage'])->getMock();
-            $mailer->method('processRecipients')->willReturn('recipients' === $scenario ? [] : ['private@example.test']);
-            $mailer->method('compileTwigVariables')->willReturn([]);
+            $mailer->method('processRecipients')->willReturnCallback(static fn () => match ($scenario) {
+                'recipients' => [],
+                'recipient-exception' => throw new \RuntimeException('Private answer with private@example.test'),
+                default => ['private@example.test'],
+            });
+            $mailer->method('compileTwigVariables')->willReturnCallback(static fn () => 'variables-error' === $scenario
+                ? throw new \TypeError('Private answer with private@example.test')
+                : []);
             $message = $this->createStub(Message::class);
             $message->method('setTo')->willReturnSelf();
             if ('render' === $scenario) {
@@ -99,8 +108,19 @@ class MailerActivityTest extends TestCase
             $form = $this->createStub(Form::class);
             $form->method('getId')->willReturn(12);
             $template = $this->createStub(NotificationTemplate::class);
-            $count = $mailer->sendEmail($form, new RecipientCollection(), 'missing' === $scenario ? null : $template);
-            self::assertSame(\in_array($scenario, ['accepted', 'unavailable'], true) ? 1 : 0, $count);
+            $logger = $this->createMock(LoggerInterface::class);
+            $logger->expects(null !== $reason && 'cancelled' !== $scenario ? self::once() : self::never())
+                ->method('error')
+                ->with(self::callback(static fn ($title) => !str_contains($title, 'Private answer')), self::callback(static function (array $context) use ($reason): bool {
+                    self::assertTrue($context['activityRecorded']);
+                    self::assertSame($reason, $context['reasonCode']);
+                    self::assertStringNotContainsString('private@example.test', json_encode($context));
+
+                    return true;
+                }))
+            ;
+            $count = $mailer->sendEmail($form, new RecipientCollection(), 'missing' === $scenario ? null : $template, logger: $logger);
+            self::assertSame(\in_array($scenario, ['accepted', 'unavailable', 'after'], true) ? 1 : 0, $count);
             self::assertSame('cp', $view->mode);
             if ('unavailable' === $scenario) {
                 self::assertSame([], $events);
@@ -113,6 +133,7 @@ class MailerActivityTest extends TestCase
             self::assertSame('cancelled' === $scenario ? 'email-skipped' : (null === $reason ? 'email-sent' : 'email-error'), $last[0]);
             self::assertSame($reason, $last[3]['reasonCode'] ?? null);
             self::assertStringNotContainsString('SECRET', json_encode($events));
+            self::assertStringNotContainsString('Private answer', json_encode($events));
             self::assertStringNotContainsString('private@example.test', json_encode($events));
             self::assertSame(\in_array($scenario, ['accepted', 'rejected', 'transport', 'after'], true) ? 1 : 0, $transport->calls);
         } finally {

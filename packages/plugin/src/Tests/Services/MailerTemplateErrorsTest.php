@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Services;
 
 use craft\config\GeneralConfig;
 use craft\elements\Asset;
+use craft\mail\Message;
 use craft\services\Assets;
 use craft\web\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -28,6 +29,7 @@ use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\Notifications\NotificationWrappersService;
+use Solspace\Freeform\Services\SettingsService;
 use Twig\Environment;
 use Twig\Error\Error as TwigError;
 use Twig\Error\LoaderError;
@@ -44,6 +46,8 @@ class MailerTemplateErrorsTest extends TestCase
     private Environment $twig;
     private NotificationWrappersService $wrappers;
     private ActivityService $activity;
+    private EditionHelper $edition;
+    private SettingsService $settings;
 
     protected function setUp(): void
     {
@@ -59,15 +63,20 @@ class MailerTemplateErrorsTest extends TestCase
             ['notificationWrappers', $this->wrappers],
             ['activity', $this->activity],
         ]);
-        $plugin->method('__get')->with('notificationWrappers')->willReturn($this->wrappers);
-        $edition = $this->createStub(EditionHelper::class);
-        $edition->method('isBelow')->willReturn(true);
-        $plugin->method('edition')->willReturn($edition);
+        $this->settings = $this->createStub(SettingsService::class);
+        $plugin->method('__get')->willReturnMap([
+            ['notificationWrappers', $this->wrappers],
+            ['settings', $this->settings],
+        ]);
+        $this->edition = $this->createStub(EditionHelper::class);
+        $plugin->method('edition')->willReturn($this->edition);
         \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin], 'charset' => 'UTF-8'];
         \Craft::$app = new class($this->twig) {
             public self $view;
             public Assets $assets;
             public Request $request;
+            public object $mailer;
+            public string $templateMode = 'cp';
 
             public function __construct(private Environment $twig)
             {
@@ -131,10 +140,13 @@ class MailerTemplateErrorsTest extends TestCase
 
             public function getTemplateMode(): string
             {
-                return 'site';
+                return $this->templateMode;
             }
 
-            public function setTemplateMode(string $mode): void {}
+            public function setTemplateMode(string $mode): void
+            {
+                $this->templateMode = $mode;
+            }
         };
     }
 
@@ -382,18 +394,27 @@ class MailerTemplateErrorsTest extends TestCase
             TEXT, $email->getTextBody());
     }
 
-    public function testSendFailureRecordsTheFieldInCustomerDiagnostics(): void
+    #[TestWith(['{% set address = person@example.com %}', null, ActivityContext::MAIL_TEMPLATE_SYNTAX])]
+    #[TestWith(['{% include "private-template.twig" %}', null, ActivityContext::MAIL_TEMPLATE_UNAVAILABLE])]
+    #[TestWith(['{% include "private-template.twig" %}', 9, ActivityContext::MAIL_SANDBOX_DENIED])]
+    public function testSendFailureRecordsSafeTemplateLocation(string $body, ?int $templateFormId, int $reason): void
     {
         $notification = $this->notification();
-        $notification->textBody = '{% set address = person@example.com %}';
+        $notification->textBody = $body;
+        $notification->formId = $templateFormId;
         $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()->onlyMethods(['processRecipients', 'compileTwigVariables'])->getMock();
         $mailer->method('processRecipients')->willReturn(['person@example.com']);
         $mailer->method('compileTwigVariables')->willReturn([]);
         $form = $this->createStub(Form::class);
         $form->method('getId')->willReturn(7);
-        $this->activity->expects(self::once())->method('record')->with('email-error', 7, null, self::callback(static function ($metadata) {
-            self::assertSame(ActivityContext::MAIL_TEMPLATE_SYNTAX, $metadata['reasonCode']);
-            self::assertStringContainsString('Notification: Plain-text body', $metadata['diagnostics']['message']);
+        $this->activity->expects(self::once())->method('record')->with('email-error', 7, null, self::callback(static function ($metadata) use ($reason) {
+            self::assertSame($reason, $metadata['reasonCode']);
+            self::assertSame(ActivityContext::MAIL_RENDER_FAILED, $metadata['mailStage']);
+            self::assertSame('Plain-text body', ActivityContext::MAIL_COMPONENTS[$metadata['mailComponent']]);
+            self::assertSame(1, $metadata['twigLine']);
+            self::assertArrayNotHasKey('diagnostics', $metadata);
+            self::assertStringNotContainsString('private-template.twig', json_encode($metadata));
+            self::assertStringNotContainsString('person@example.com', json_encode($metadata));
             self::assertStringNotContainsString('__string_template__', json_encode($metadata));
             self::assertStringNotContainsString('{% set', json_encode($metadata));
 
@@ -401,6 +422,98 @@ class MailerTemplateErrorsTest extends TestCase
         }));
 
         self::assertSame(0, $mailer->sendEmail($form, new RecipientCollection(), $notification));
+    }
+
+    public function testRecipientTwigAndBeforeRenderFailuresDoNotPreventLaterSends(): void
+    {
+        $layout = $this->createStub(FormLayout::class);
+        $form = $this->createConfiguredStub(Form::class, ['getId' => 7, 'getLayout' => $layout]);
+        $mailer = new MailerService([], $this->createStub(RuleValidator::class));
+        $notification = $this->notification();
+        $reasons = [];
+        $this->activity->expects(self::exactly(3))->method('record')->willReturnCallback(static function ($event, $formId, $submissionId, $metadata) use (&$reasons): void {
+            self::assertSame(7, $formId);
+            $reasons[] = [$event, $metadata['mailStage'] ?? null, $metadata['reasonCode'] ?? null];
+        });
+        $recipients = RecipientCollection::fromArray(['{% include "private-template.twig" %}'], isTemplate: true);
+        self::assertSame(0, $mailer->sendEmail($form, $recipients, $notification));
+
+        $handler = static fn () => throw new \TypeError('Private answer');
+        $mailer->on(MailerService::EVENT_BEFORE_RENDER, $handler);
+        $recipients = RecipientCollection::fromArray(['visitor@example.test']);
+        self::assertSame(0, $mailer->sendEmail($form, $recipients, $notification));
+
+        $mailer->off(MailerService::EVENT_BEFORE_RENDER, $handler);
+        \Craft::$app->mailer = new class {
+            public function send($message): bool
+            {
+                MailerTemplateErrorsTest::assertArrayHasKey('visitor@example.test', $message->getTo());
+
+                return true;
+            }
+        };
+        self::assertSame(1, $mailer->sendEmail($form, $recipients, $notification));
+
+        self::assertSame([
+            ['email-error', ActivityContext::MAIL_RECIPIENT_RESOLUTION_FAILED, ActivityContext::MAIL_SANDBOX_DENIED],
+            ['email-error', ActivityContext::MAIL_VARIABLES_FAILED, ActivityContext::MAIL_VARIABLES_FAILED],
+            ['email-sent', null, null],
+        ], $reasons);
+    }
+
+    public function testFailingLegacyAlertKeepsTheOriginalFailureAndAllowsTheNextRecipient(): void
+    {
+        $this->settings->method('getFailedNotificationRecipients')->willReturn(RecipientCollection::fromArray(['support@example.test']));
+        $form = $this->createConfiguredStub(Form::class, ['getId' => 7]);
+        $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()
+            ->onlyMethods(['processRecipients', 'compileTwigVariables', 'compileMessage'])->getMock()
+        ;
+        $mailer->method('processRecipients')->willReturn(['one@example.test', 'two@example.test']);
+        $mailer->method('compileTwigVariables')->willReturn(['private' => 'Private form answer']);
+        $message = $this->createStub(Message::class);
+        $firstRecipient = true;
+        $mailer->expects(self::exactly(3))->method('compileMessage')->willReturnCallback(
+            static function (NotificationTemplate $template, array $variables) use (&$firstRecipient, $message): Message {
+                if ('error-notify' === $template->getHandle()) {
+                    self::assertSame('Notification rendering failed', $variables['failureTitle']);
+                    self::assertSame(7, $variables['formId']);
+                    self::assertStringNotContainsString('Private form answer', json_encode($variables));
+                    self::assertStringNotContainsString('one@example.test', json_encode($variables));
+                    self::assertSame('cp', \Craft::$app->view->getTemplateMode());
+
+                    return $message;
+                }
+                self::assertSame('site', \Craft::$app->view->getTemplateMode());
+                if ($firstRecipient) {
+                    $firstRecipient = false;
+
+                    throw new \RuntimeException('Private form answer one@example.test');
+                }
+
+                return $message;
+            },
+        );
+        \Craft::$app->mailer = new class {
+            public int $calls = 0;
+
+            public function send($message): bool
+            {
+                if (1 === ++$this->calls) {
+                    throw new \RuntimeException('Alert transport failed');
+                }
+
+                return true;
+            }
+        };
+        $events = [];
+        $this->activity->expects(self::exactly(2))->method('record')->willReturnCallback(static function ($event) use (&$events): void {
+            $events[] = $event;
+        });
+
+        self::assertSame(1, $mailer->sendEmail($form, new RecipientCollection(), $this->notification()));
+        self::assertSame(['email-error', 'email-sent'], $events);
+        self::assertSame(2, \Craft::$app->mailer->calls);
+        self::assertSame('cp', \Craft::$app->view->getTemplateMode());
     }
 
     private function notification(): NotificationTemplate

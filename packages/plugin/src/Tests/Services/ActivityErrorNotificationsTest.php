@@ -59,9 +59,11 @@ class ActivityErrorNotificationsTest extends TestCase
         $service = $this->getMockBuilder(ErrorNotificationsService::class)->onlyMethods(['handle'])->getMock();
         $service->method('handle')->willReturnCallback(static function ($record) use (&$records) { $records[] = $record; });
         foreach ([12, 56] as $duration) {
-            $service->handleActivity('email-error', 12, 42, ['reasonCode' => 7, 'durationMs' => $duration, 'password' => 'SECRET', 'diagnostics' => ['message' => 'Rejected jane@example.test password=SECRET']]);
+            $service->handleActivity('email-error', 12, 42, ['reasonCode' => 7, 'durationMs' => $duration, 'password' => 'SECRET', 'diagnostics' => ['message' => 'Private visitor answer jane@example.test password=SECRET']]);
         }
         self::assertCount(2, $records);
+        self::assertArrayNotHasKey('diagnostics', $records[0]->context);
+        self::assertStringNotContainsString('Private visitor answer', json_encode($records[0]->context));
         self::assertStringNotContainsString('SECRET', json_encode($records[0]->context));
         self::assertStringNotContainsString('jane@example.test', json_encode($records[0]->context));
         $fingerprint = new \ReflectionMethod(ErrorNotificationsService::class, 'buildFingerprint');
@@ -79,12 +81,17 @@ class ActivityErrorNotificationsTest extends TestCase
         $service = $this->getMockBuilder(ErrorNotificationsService::class)->onlyMethods(['getSettingsService', 'getLogReview'])->getMock();
         $service->method('getSettingsService')->willReturn($provider);
         $service->method('getLogReview')->willReturn(null);
-        $record = new FreeformLogRecord('A test error', 'test', new \DateTimeImmutable(), [], [], 400, 'ERROR');
+        $record = new FreeformLogRecord('A test error', 'test', new \DateTimeImmutable(), ['activityEvent' => 'email-error'], [], 400, 'ERROR');
         $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()->onlyMethods(['compileMessage', 'processRecipients'])->getMock();
         if ($fail) {
             $mailer->expects(self::once())->method('compileMessage')->willThrowException(new \RuntimeException('Compile failure'));
         } else {
-            $mailer->expects(self::once())->method('compileMessage')->willReturn($this->createStub(Message::class));
+            $message = $this->createStub(Message::class);
+            $mailer->expects(self::once())->method('compileMessage')->willReturnCallback(static function ($template, array $variables) use ($message): Message {
+                self::assertNull($variables['request']);
+
+                return $message;
+            });
         }
         $mailer->method('processRecipients')->willReturn(['qa@example.test']);
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
@@ -128,7 +135,7 @@ class ActivityErrorNotificationsTest extends TestCase
 
             public function getRequest(): object
             {
-                return new \stdClass();
+                throw new \RuntimeException('Notification error alerts must not read the request.');
             }
 
             public function getMailer(): object

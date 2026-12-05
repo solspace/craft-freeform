@@ -82,9 +82,12 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
             }
 
             if (!$form) {
-                \Craft::warning(
-                    \sprintf('Freeform notification skipped: form ID %d could not be loaded.', $this->formId),
-                    'freeform'
+                $freeform->mailer->reportNotificationFailure(
+                    ActivityContext::MAIL_FORM_RESOLUTION_FAILED,
+                    $this->formId,
+                    $this->submissionId,
+                    $this->notificationId,
+                    $this->siteId,
                 );
 
                 return;
@@ -95,14 +98,15 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
                 : null;
             $logger = $this->getLogger($notification, $form);
 
-            if (!$this->recipients) {
-                $logger->warning('No recipients found for the notification', ['form' => $form->getHandle(), 'activityReason' => ActivityContext::MAIL_NO_RECIPIENTS, 'activityFormId' => $form->getId(), 'activitySubmissionId' => $this->submissionId, 'activityNotificationId' => $this->notificationId]);
-
-                return;
-            }
-
-            if (!$this->template) {
-                $logger->warning('No template found for the notification', ['form' => $form->getHandle(), 'activityReason' => ActivityContext::MAIL_TEMPLATE_MISSING, 'activityFormId' => $form->getId(), 'activitySubmissionId' => $this->submissionId, 'activityNotificationId' => $this->notificationId]);
+            if (!$this->recipients || !$this->template) {
+                $freeform->mailer->reportNotificationFailure(
+                    !$this->recipients ? ActivityContext::MAIL_NO_RECIPIENTS : ActivityContext::MAIL_TEMPLATE_MISSING,
+                    $form->getId(),
+                    $this->submissionId,
+                    $this->notificationId,
+                    $this->siteId,
+                    $logger,
+                );
 
                 return;
             }

@@ -60,7 +60,7 @@ class ActivityPolicy
     {
         $clean = [];
         // Only numeric operational facts are accepted, even in Detailed mode.
-        foreach (['httpStatus', 'notificationId', 'integrationId', 'siteId', 'errorCount', 'attempt', 'operationId', 'emailType', 'summaryIncomplete', 'reasonCode', 'spamChecks', 'durationMs', 'elapsedMs', ...array_keys(self::FORM_CHANGE_LABELS)] as $key) {
+        foreach (['httpStatus', 'notificationId', 'integrationId', 'siteId', 'errorCount', 'attempt', 'operationId', 'emailType', 'summaryIncomplete', 'reasonCode', 'mailStage', 'mailComponent', 'twigLine', 'spamChecks', 'durationMs', 'elapsedMs', ...array_keys(self::FORM_CHANGE_LABELS)] as $key) {
             $value = $metadata[$key] ?? null;
             if (\is_int($value) && $value > 0 && $value <= 2147483647) {
                 $clean[$key] = $value;
@@ -71,6 +71,12 @@ class ActivityPolicy
             unset($clean['reasonCode']);
         }
 
+        if (isset($clean['mailStage']) && !\in_array($clean['mailStage'], ActivityContext::MAIL_STAGES, true)) {
+            unset($clean['mailStage']);
+        }
+        if (isset($clean['mailComponent']) && !isset(ActivityContext::MAIL_COMPONENTS[$clean['mailComponent']])) {
+            unset($clean['mailComponent']);
+        }
         if (isset($clean['spamChecks']) && ($clean['spamChecks'] & ~SpamChecks::ALL)) {
             unset($clean['spamChecks']);
         }

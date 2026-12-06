@@ -1,5 +1,5 @@
 import type { ColumnDescription } from "@components/form-controls/control-types/table/table.types";
-import update from "immutability-helper";
+import { moveArrayItem } from "@ff-client/utils/arrays";
 
 export const addColumn = (
   columns: ColumnDescription[],
@@ -32,16 +32,7 @@ export const moveColumn = (
   fromIndex: number,
   toIndex: number,
   columns: ColumnDescription[],
-): ColumnDescription[] => {
-  const prevColumns = [...columns];
-
-  return update(prevColumns, {
-    $splice: [
-      [fromIndex, 1],
-      [toIndex, 0, prevColumns[fromIndex] as ColumnDescription],
-    ],
-  });
-};
+): ColumnDescription[] => moveArrayItem(columns, fromIndex, toIndex);
 
 export const cleanColumns = (
   columns: ColumnDescription[],

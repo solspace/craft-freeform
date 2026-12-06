@@ -9,7 +9,7 @@ import type React from "react";
 import { useEffect, useRef } from "react";
 import Sortable from "sortablejs";
 
-import { addCard } from "../cards.operations";
+import { addCard, moveCard } from "../cards.operations";
 import type { Card } from "../cards.types";
 
 import { CardItem } from "./card.item";
@@ -49,11 +49,15 @@ export const CardsEditor: React.FC<Props> = ({
       animation: 150,
       ghostClass: "sortable-ghost",
       handle: ".drag-handle",
-      onEnd: (event) => {
-        const newCards = [...value];
-        const [movedCard] = newCards.splice(event.oldIndex, 1);
-        newCards.splice(event.newIndex, 0, movedCard);
-        updateValue(newCards);
+      onEnd: ({ oldIndex, newIndex }) => {
+        if (
+          oldIndex === undefined ||
+          newIndex === undefined ||
+          oldIndex === newIndex
+        ) {
+          return;
+        }
+        updateValue(moveCard(oldIndex, newIndex, value));
       },
     });
 

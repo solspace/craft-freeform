@@ -7,6 +7,17 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
 
 class ConnectionCheckSummary
 {
+    public static function requiresAuthorization(?string $summary): bool
+    {
+        return \in_array($summary, [
+            'Invalid API Key.',
+            'Access token expired.',
+            'Invalid access token.',
+            'Authorization denied.',
+            'Authorization failed.',
+        ], true);
+    }
+
     public static function fromFailure(\Throwable $failure, string $message): ?string
     {
         // Store a short, predefined message without retaining the provider payload.

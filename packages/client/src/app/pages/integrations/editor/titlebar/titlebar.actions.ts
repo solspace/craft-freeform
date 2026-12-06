@@ -1,3 +1,47 @@
+import type { AuthorizationMode, AuthState } from "../../integration.types";
+
+type ConnectionAction =
+  | {
+      type: "authorize";
+      label: "Authorize" | "Reconnect" | "Verify credentials";
+    }
+  | { type: "check"; label: "Check connection" | "Retry check" };
+
+export const connectionActions = (
+  status: AuthState,
+  mode: AuthorizationMode,
+  authorizationRequired = false,
+): ConnectionAction[] => {
+  const authorization: ConnectionAction = {
+    type: "authorize",
+    label:
+      mode === "credentials"
+        ? "Verify credentials"
+        : mode === "oauth" &&
+            (status !== "unauthorized" || authorizationRequired)
+          ? "Reconnect"
+          : "Authorize",
+  };
+
+  switch (status) {
+    case "authorized":
+      return [
+        { type: "check", label: "Check connection" },
+        ...(mode === "credentials" ? [] : [authorization]),
+      ];
+    case "unauthorized":
+      return [authorization];
+    case "error":
+      if (authorizationRequired) return [authorization];
+      return [
+        { type: "check", label: "Retry check" },
+        ...(mode === "credentials" ? [] : [authorization]),
+      ];
+    case "pending":
+      return [];
+  }
+};
+
 type AuthWindow = (
   id: number,
   callback: () => void,

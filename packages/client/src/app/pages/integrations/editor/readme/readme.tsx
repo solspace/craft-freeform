@@ -13,11 +13,12 @@ export type ReadmeState = {
 };
 
 type Props = {
+  id: string;
   state: ReadmeState;
   content?: string;
 };
 
-export const Readme: FC<Props> = ({ state, content }) => {
+export const Readme: FC<Props> = ({ id, state, content }) => {
   const ref = useRef<HTMLDivElement>(null);
   const html = useMemo(() => renderReadme(content ?? ""), [content]);
   useEffect(() => {
@@ -52,6 +53,8 @@ export const Readme: FC<Props> = ({ state, content }) => {
   return (
     <MarkdownWrapper>
       <Instructions
+        id={id}
+        inert={!state.active}
         className={classes("markdown-body", state.active && "active")}
       >
         <Content

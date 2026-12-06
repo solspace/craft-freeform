@@ -7,7 +7,7 @@ Choose Dotdigital v3 for new connections. Freeform uses Dotdigital’s v3 Contac
 1. In Dotdigital, go to **Settings → Access → API users** and select **New user**. Set a password, enable the API user, and save. Copy the generated email address. [Dotdigital’s API user setup](https://marketing.help.dotdigital.com/en/articles/8199489-create-an-api-user)
 2. In Craft, open **Freeform → Integrations → Email Marketing → Dotdigital v3**. Enter the generated **API User Email** and the **API User Password**.
 3. Optionally select an **Email Opt In Type** and **Email Type**. Freeform sends only the selections you make. Forms can override those settings.
-4. Click **Save**, then **Authorize**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
+4. Click **Save**, then **Verify credentials**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
 
 ## Replacing an existing Dotdigital v2 connection
 

@@ -49,6 +49,7 @@ return [
     'None scheduled' => 'Geen deadline gepland',
     'No provider updates yet.' => 'Nog geen updates van aanbieders.',
     'Open {integration} settings' => 'Instellingen voor {integration} openen',
+    'Pipedrive has ended support for selected API v1 endpoints used by this connection.' => 'Pipedrive heeft de ondersteuning beëindigd voor bepaalde API v1-eindpunten die deze verbinding gebruikt.',
     'Provider' => 'Aanbieder',
     'Provider hostname could not be resolved.' => 'De hostnaam van de aanbieder kon niet worden omgezet naar een IP-adres.',
     'Provider notice' => 'Melding van de aanbieder',

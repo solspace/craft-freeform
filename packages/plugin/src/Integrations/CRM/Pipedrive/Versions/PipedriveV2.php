@@ -18,7 +18,7 @@ use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
     name: 'Pipedrive',
     type: Type::TYPE_CRM,
     version: 'v2',
-    readme: __DIR__.'/../README.md',
+    readme: __DIR__.'/../README-v2.md',
     iconPath: __DIR__.'/../icon.svg',
 )]
 class PipedriveV2 extends BasePipedriveIntegration

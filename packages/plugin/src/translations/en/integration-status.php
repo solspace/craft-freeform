@@ -49,6 +49,7 @@ return [
     'None scheduled' => 'None scheduled',
     'No provider updates yet.' => 'No provider updates yet.',
     'Open {integration} settings' => 'Open {integration} settings',
+    'Pipedrive has ended support for selected API v1 endpoints used by this connection.' => 'Pipedrive has ended support for selected API v1 endpoints used by this connection.',
     'Provider' => 'Provider',
     'Provider hostname could not be resolved.' => 'Provider hostname could not be resolved.',
     'Provider notice' => 'Provider notice',

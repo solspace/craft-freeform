@@ -42,6 +42,10 @@ class PipedriveV2Test extends TestCase
         $v2Type = $provider->getTypeDefinition(PipedriveV2::class);
         self::assertSame(['Pipedrive', 'v1', 'PipedriveV1'], [$v1Type->name, $v1Type->version, $v1Type->shortName]);
         self::assertSame(['Pipedrive', 'v2', 'PipedriveV2'], [$v2Type->name, $v2Type->version, $v2Type->shortName]);
+        self::assertNotSame($v1Type->readme, $v2Type->readme);
+        self::assertSame($v2Type->shortName, $v1Type->settingsWarningReplacement);
+        self::assertStringContainsString('id="'.$v1Type->settingsWarningInstructions.'"', $v1Type->getReadmeContent());
+        self::assertNull($v2Type->settingsWarning);
 
         $v1 = new PipedriveV1(1, null, null, null, true, false, 'pipedrive', 'Pipedrive', $v1Type, new NullLogger());
         $v2 = $this->integration();

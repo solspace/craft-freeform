@@ -7,6 +7,7 @@ import type { AuthState, Integration } from "../../integration.types";
 
 export type AuthCheckResponse = {
   status: AuthState;
+  authorizationRequired?: boolean;
   errors: string[] | null;
   connectionErrorSummary?: string | null;
 };

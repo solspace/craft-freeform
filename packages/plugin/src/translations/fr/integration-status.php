@@ -49,6 +49,7 @@ return [
     'None scheduled' => 'Aucune échéance prévue',
     'No provider updates yet.' => 'Aucune actualité des fournisseurs pour le moment.',
     'Open {integration} settings' => 'Ouvrir les réglages de {integration}',
+    'Pipedrive has ended support for selected API v1 endpoints used by this connection.' => 'Pipedrive a mis fin à la prise en charge de certains points de terminaison de l’API v1 utilisés par cette connexion.',
     'Provider' => 'Fournisseur',
     'Provider hostname could not be resolved.' => 'Impossible de résoudre le nom d’hôte du fournisseur.',
     'Provider notice' => 'Avis du fournisseur',

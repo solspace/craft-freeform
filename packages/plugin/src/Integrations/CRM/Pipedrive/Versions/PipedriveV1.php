@@ -27,6 +27,9 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
     version: 'v1',
     readme: __DIR__.'/../README.md',
     iconPath: __DIR__.'/../icon.svg',
+    settingsWarning: 'Pipedrive has ended support for selected API v1 endpoints used by this connection.',
+    settingsWarningInstructions: 'switch-existing-connection',
+    settingsWarningReplacement: 'PipedriveV2',
 )]
 class PipedriveV1 extends BasePipedriveIntegration
 {

@@ -14,6 +14,9 @@ use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiModelCatalog;
 use Solspace\Freeform\Integrations\AI\AiModelNotices;
+use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
+use Solspace\Freeform\Integrations\CRM\SugarCRM\SugarCRM;
+use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\FlatErrorCollection;
@@ -21,6 +24,7 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
 use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Services\Integrations\ConnectionCheckCache;
 use Solspace\Freeform\Services\Integrations\ConnectionCheckSummary;
@@ -83,6 +87,12 @@ class IntegrationsController extends BaseCpApiController
                 'type' => $model->getTypeDefinition(),
                 'implements' => $this->implementationProvider->getImplementations($model::class),
                 'properties' => $properties,
+                'authorizationMode' => match (true) {
+                    $model instanceof OAuth2ConnectorInterface => 'oauth',
+                    $model instanceof BaseSolspaceAIIntegration, $model instanceof SugarCRM, $model instanceof FormMonitor => 'provider',
+                    $model instanceof APIIntegration => 'credentials',
+                    default => null,
+                },
             ]);
         }
 
@@ -204,8 +214,14 @@ class IntegrationsController extends BaseCpApiController
         $respond = function (array $response, ?\Throwable $failure = null) use ($connectionChecks, $integration): Response {
             try {
                 $summary = $failure ? ConnectionCheckSummary::fromFailure($failure, $response['errors'][0] ?? '') : null;
-                if ($summary && PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
-                    $response['connectionErrorSummary'] = $summary;
+                if (PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+                    if ($summary) {
+                        $response['connectionErrorSummary'] = $summary;
+                    }
+
+                    $response['authorizationRequired'] = $integration->connectionEstablished && (
+                        'unauthorized' === $response['status'] || ConnectionCheckSummary::requiresAuthorization($summary)
+                    );
                 }
                 if ($connectionChecks->record($integration, $response['status'], $summary)) {
                     $metadata = [

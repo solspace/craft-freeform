@@ -33,8 +33,8 @@ Open **Freeform → Integrations** to review **Integration Status**, or open thi
 
 ### 3. Authorize the Integration
 
-- After the integration is saved, you will see an **Authorize** button appear.
-- Click the **Authorize** button.
+- After the integration is saved, you will see an **Verify credentials** button appear.
+- Click the **Verify credentials** button.
 - If authorized successfully, you'll see a green _Authorized_ status at the top beside the integration name.
 
 ### 4. Configure the Form

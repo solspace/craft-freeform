@@ -14,7 +14,7 @@
 1. In Dotdigital, go to **Settings → Access → API users** and select **New user**. Set a password, enable the API user, and save. Copy the generated email address. [Dotdigital’s API user setup](https://marketing.help.dotdigital.com/en/articles/8199489-create-an-api-user)
 2. In Craft, open **Freeform → Integrations → Email Marketing → Dotdigital v2**. Enter the generated **API User Email** and the **API User Password**.
 3. Set **Email Opt In Type** and **Email Type**. Choose **Verified Double** if you want Dotdigital to send the confirmation email, and choose **HTML** or **Plain Text** for the email format. [Dotdigital’s email confirmation settings](https://marketing.help.dotdigital.com/en/articles/8218533-manage-your-account-settings)
-4. Click **Save**, then **Authorize**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
+4. Click **Save**, then **Verify credentials**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
 
 ## 2. Map a form
 

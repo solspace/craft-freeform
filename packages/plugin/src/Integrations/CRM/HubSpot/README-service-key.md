@@ -15,7 +15,7 @@ Add **HubSpot (Service Key)** in Freeform’s CRM integrations. This option uses
 
 3. Open the key in HubSpot and choose **Show**, then **Copy**.
 4. In Craft, go to **Freeform → Integrations → CRM** and add **HubSpot (Service Key)**. Enter the key or a Craft environment variable such as `$HUBSPOT_SERVICE_KEY` in **Service Key**. Freeform adds the Bearer prefix.
-5. Save and click **Authorize**. This checks Contact read access. Field discovery and a test submission verify the permissions for each mapped object.
+5. Save and click **Verify credentials**. This checks Contact read access. Field discovery and a test submission verify the permissions for each mapped object.
 
 ## Replacing an existing HubSpot connection
 

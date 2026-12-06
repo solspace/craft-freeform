@@ -36,7 +36,7 @@ A public API key (site ID) cannot be used for this integration.
 
   Names are case-sensitive. These properties are account-wide and can be created when a profile is sent to Klaviyo. They do not need to exist on a profile beforehand.
 
-- Save the integration and click **Authorize**. This checks that the key can read lists; the write scopes above are also required for submissions.
+- Save the integration and click **Verify credentials**. This checks that the key can read lists; the write scopes above are also required for submissions.
 
 ### 3. Configure Each Form
 

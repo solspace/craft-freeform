@@ -4,18 +4,43 @@ import { integrationStatusColors } from "../../integration-status.styles";
 
 export const Title = styled.div`
   display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+export const TitleContent = styled.div`
+  display: flex;
+  flex: 1 1 378px;
+  min-width: 0;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+`;
+
+export const Identity = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+`;
+
+export const IdentityLabel = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: last baseline;
   gap: 10px;
 
   > span {
     font-size: 20px;
     font-weight: bold;
     color: light-dark(#414141, ${colors.text});
+    overflow-wrap: anywhere;
   }
 `;
 
 export const VersionString = styled.small`
-  margin-top: 6px;
+  flex: none;
 
   font-size: 12px;
   font-weight: normal;
@@ -24,12 +49,15 @@ export const VersionString = styled.small`
 `;
 
 export const FavoriteButton = styled.button`
+  flex: none;
   cursor: pointer;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
+  width: 30px;
+  height: 30px;
   padding: 0;
 
   svg {
@@ -56,7 +84,10 @@ export const FavoriteButton = styled.button`
 `;
 
 export const Icon = styled.div`
+  flex: none;
+
   svg {
+    display: block;
     width: 30px;
     height: 30px;
   }
@@ -68,12 +99,11 @@ export const Icon = styled.div`
 `;
 
 export const AuthChecker = styled.div`
-  display: grid;
-  grid-template-columns: min-content auto;
-  grid-template-rows: auto;
-
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 8px;
 `;
 
 export const Dot = styled.div`
@@ -93,29 +123,31 @@ export const MessageBox = styled.div`
 
 export const Indicator = styled.div`
   display: inline-flex;
-  flex-wrap: nowrap;
-  display: inline-flex;
   align-items: center;
   gap: 5px;
 
   width: fit-content;
-  padding: 3px 8px;
+  padding: 3px 10px;
 
   border-radius: 100px;
   text-transform: uppercase;
   font-size: 12px;
   font-weight: bold;
 
-  &.authorized {
-    background-color: rgba(34, 197, 94, 0.2);
-
-    ${Dot} {
-      background: #27ae60;
-      border: 1px solid #27ae60;
-    }
+  > svg {
+    display: block;
+    flex: none;
+    width: 14px;
+    height: 14px;
   }
 
-  &.unauthorized {
+  &[data-state="authorized"],
+  &[data-state="saved"] {
+    background-color: var(--bg-success, ${colors.teal100});
+    color: var(--fg-success, ${colors.teal700});
+  }
+
+  &[data-state="unauthorized"] {
     background-color: rgba(51, 197, 255, 0.2);
 
     ${Dot} {
@@ -124,27 +156,41 @@ export const Indicator = styled.div`
     }
   }
 
-  &.pending {
-    background-color: rgba(55, 65, 81, 0.05);
+  &[data-state="pending"] {
+    background-color: ${colors.mutedSurface};
 
-    ${Dot} {
-      background: #ccd1d6;
-      border: 1px solid #ccd1d6;
+    svg {
+      color: ${colors.muted};
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner-path {
+        animation: none;
+      }
     }
   }
 
-  &.error {
-    background-color: rgba(239, 68, 68, 0.2);
-
-    ${Dot} {
-      background: #d0021b;
-      border: 1px solid #d0021b;
-    }
+  &[data-state="error"] {
+    background-color: var(--bg-error, ${colors.red100});
+    color: var(--bg-disabled, ${colors.red600});
   }
 `;
 
+export const TitleUtilities = styled.div`
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: auto;
+`;
+
 export const RemoveButtonWrapper = styled.div`
-  margin-left: auto;
+  display: flex;
+
+  &:not(:first-child) {
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid ${colors.border};
+  }
 
   > button,
   svg {
@@ -155,29 +201,61 @@ export const RemoveButtonWrapper = styled.div`
 
 export const Actions = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 `;
 
-export const Action = styled.a`
+export const Action = styled.button`
   display: inline-flex;
   align-items: center;
   gap: 5px;
 
-  font-size: 12px;
-
-  &.info-button {
-    background-color: light-dark(${colors.blue100}, var(--bg-selection-light));
-
-    &:hover {
-      background-color: light-dark(${colors.blue200}, var(--ui-control-hover-bg-color));
-    }
+  &.btn {
+    height: 30px;
+    min-height: 30px;
+    padding-inline: 8px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
-  i,
-  svg {
-    font-size: 14px;
+  &[aria-disabled="true"] {
+    opacity: 0.65;
+    cursor: default;
+  }
+
+  &.btn:is(.outlined, .quiet, .instructions) {
+    --button-bg: transparent;
+    --button-bg--hover: var(--ui-control-hover-bg-color, ${colors.selectBackground});
+    --button-border: 1px solid transparent;
+    --button-border--hover: var(--button-border);
+  }
+
+  &.btn.outlined {
+    --button-border: 1px solid ${colors.inputBorder};
+  }
+
+  &.btn.instructions {
+    --button-bg: color-mix(in srgb, ${colors.link} 10%, ${colors.surface});
+    --button-bg--hover: color-mix(in srgb, ${colors.link} 16%, ${colors.surface});
+    font-weight: 600;
+  }
+
+  > span[aria-hidden="true"] {
+    display: grid;
     width: 16px;
     height: 16px;
+    place-items: center;
+  }
+
+  svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  &.outlined svg {
+    width: 14px;
+    height: 14px;
   }
 `;
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { showAuthWindow } from "./titlebar.actions";
+import { connectionActions, showAuthWindow } from "./titlebar.actions";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -68,5 +68,43 @@ describe("integration authorization popup", () => {
     next.message({ type: "oauth2" });
     expect(next.success).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("connection actions", () => {
+  it("distinguishes OAuth setup and recovery from a retryable connection check", () => {
+    expect(connectionActions("unauthorized", "oauth")).toEqual([
+      { type: "authorize", label: "Authorize" },
+    ]);
+    expect(connectionActions("unauthorized", "oauth", true)).toEqual([
+      { type: "authorize", label: "Reconnect" },
+    ]);
+    expect(connectionActions("error", "oauth", true)).toEqual([
+      { type: "authorize", label: "Reconnect" },
+    ]);
+    expect(connectionActions("error", "oauth")).toEqual([
+      { type: "check", label: "Retry check" },
+      { type: "authorize", label: "Reconnect" },
+    ]);
+    expect(connectionActions("authorized", "oauth")).toEqual([
+      { type: "check", label: "Check connection" },
+      { type: "authorize", label: "Reconnect" },
+    ]);
+  });
+
+  it("uses verification for stored credentials and preserves provider setup", () => {
+    expect(connectionActions("unauthorized", "credentials")).toEqual([
+      { type: "authorize", label: "Verify credentials" },
+    ]);
+    expect(connectionActions("error", "credentials", true)).toEqual([
+      { type: "authorize", label: "Verify credentials" },
+    ]);
+    expect(connectionActions("authorized", "credentials")).toEqual([
+      { type: "check", label: "Check connection" },
+    ]);
+    expect(connectionActions("unauthorized", "provider")).toEqual([
+      { type: "authorize", label: "Authorize" },
+    ]);
+    expect(connectionActions("pending", "oauth")).toEqual([]);
   });
 });

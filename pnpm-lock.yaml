@@ -201,9 +201,6 @@ importers:
       '@stripe/stripe-js':
         specifier: ^8.11.0
         version: 8.11.0
-      expression-language:
-        specifier: ^2.5.4
-        version: 2.7.0
     devDependencies:
       '@solspace/freeform-core':
         specifier: workspace:*

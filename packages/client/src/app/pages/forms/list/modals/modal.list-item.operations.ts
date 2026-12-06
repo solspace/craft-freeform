@@ -6,9 +6,9 @@ import type {
 } from "@ff-client/types/form-groups";
 import type { FormWithStats } from "@ff-client/types/forms";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback } from "react";
-import { v4 } from "uuid";
 
 // Retain memberships for forms outside the current site's visible form list.
 const withForms = (group: GroupItem, forms: FormWithStats[]): GroupItem => ({
@@ -29,7 +29,7 @@ export const useFormGroupsOperations = (
   const { getCurrentHandleWithFallback, current } = useSiteContext();
 
   const addGroup = useCallback(() => {
-    const uid = v4();
+    const uid = generateUuid();
     setState((previous) => ({
       ...previous,
       formGroups: {

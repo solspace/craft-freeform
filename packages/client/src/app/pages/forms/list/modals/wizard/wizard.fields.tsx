@@ -2,6 +2,7 @@ import { InfoBlock } from "@components/notification-blocks/info/info-block";
 import { useEventCallback } from "@ff-client/hooks/ts-hooks/use-event-callback";
 import { useFetchFieldTypes } from "@ff-client/queries/field-types";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import DOMPurify from "dompurify";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import Sortable from "sortablejs";
@@ -69,8 +70,8 @@ export function WizardFields({
       return;
     const label = options.fieldTypes.find((item) => item.value === type)!.label;
     const field: WizardField = {
-      key: `extra${crypto.randomUUID().replaceAll("-", "")}`,
-      rowId: crypto.randomUUID(),
+      key: `extra${generateUuid().replaceAll("-", "")}`,
+      rowId: generateUuid(),
       type,
       label,
       required: false,

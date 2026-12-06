@@ -4,9 +4,9 @@ import type {
   PageButtonType,
 } from "@ff-client/types/rules";
 import { Combinator, Display, Operator } from "@ff-client/types/rules";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
-import { v4 } from "uuid";
 
 import type { RuleState } from "..";
 
@@ -47,13 +47,13 @@ export const buttonRulesSlice = createSlice({
       const { pageUid: page, button } = action.payload;
 
       state.items.push({
-        uid: v4(),
+        uid: generateUuid(),
         enabled: true,
         display: Display.Show,
         combinator: Combinator.Or,
         conditions: [
           {
-            uid: v4(),
+            uid: generateUuid(),
             field: "",
             operator: Operator.Equals,
             value: "",

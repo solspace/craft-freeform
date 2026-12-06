@@ -4,7 +4,9 @@ This guide assumes you have a [Pipedrive](http://pipedrive.com) account already.
 
 ## Compatibility
 
-Uses OAuth flow on `v1` of the REST API.
+Pipedrive v1 and Pipedrive v2 are separate OAuth integrations. Choose **Pipedrive v2** for a new connection. To switch an existing form, authorize a v2 integration, map the form fields in v2, then disable v1 on that form.
+
+Pipedrive v2 uses API v2 for persons, organizations, deals, duplicate lookup, and their field definitions. Lead creation and its field definitions, notes, and the connection check use API v1 endpoints.
 
 ### Endpoints
 Maps data to the following endpoints:
@@ -23,7 +25,8 @@ Maps data to the following field types:
 
 ## Duplicate Check & Update
 
-- Duplicate detection on **Persons** email address (and updating contact info if matches).
+- Duplicate detection matches the **Person** email address and updates the matching contact.
+- With **Pipedrive v2**, duplicate detection also reuses an **Organization** with an exact matching name.
 
 ## Setup Instructions
 

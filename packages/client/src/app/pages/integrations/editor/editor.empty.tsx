@@ -203,6 +203,7 @@ export const IntegrationsEmptyView: FC = () => {
     {
       label: translate("Configured integrations"),
       icon: "fa-plug",
+      tone: "configured",
       value: navigation.isSuccess ? instances.length : undefined,
       detail:
         !navigation.isSuccess || configuredFormCount == null

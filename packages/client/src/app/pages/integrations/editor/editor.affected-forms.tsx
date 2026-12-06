@@ -71,9 +71,18 @@ export const AffectedForms: FC<{
   return (
     <AffectedFormsPanel
       id="integration-affected-forms"
+      data-tone={group === "attention" ? "error" : "warning"}
       aria-labelledby="integration-affected-forms-heading"
     >
       <h3 id="integration-affected-forms-heading">
+        <i
+          className={
+            group === "attention"
+              ? "fa-solid fa-circle-exclamation"
+              : "fa-solid fa-triangle-exclamation"
+          }
+          aria-hidden="true"
+        />
         {group === "attention"
           ? translate("Forms using integrations that need attention")
           : translate("Forms with upcoming integration changes")}

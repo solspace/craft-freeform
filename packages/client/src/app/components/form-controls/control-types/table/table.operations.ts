@@ -37,5 +37,6 @@ export const moveColumn = (
 export const cleanColumns = (
   columns: ColumnDescription[],
 ): ColumnDescription[] => {
-  return columns.filter((column) => !!column.label || !!column.value);
+  const cleaned = columns.filter((column) => !!column.label || !!column.value);
+  return cleaned.length === columns.length ? columns : cleaned;
 };

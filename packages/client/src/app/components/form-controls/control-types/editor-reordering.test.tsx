@@ -250,6 +250,16 @@ function reorderRows() {
   act(() => row!.dispatchEvent(new Event("dragover", { bubbles: true })));
   act(() => vi.advanceTimersByTime(500));
 }
+async function waitPastHistoryGrouping() {
+  await act(async () => {});
+  act(() => vi.advanceTimersByTime(800));
+}
+
+function closePopover() {
+  act(() =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
+  );
+}
 const moveFirstToEnd = <T,>([first, ...remaining]: T[]) => [
   ...remaining,
   first,
@@ -281,11 +291,12 @@ const slideoutCases = [
 
 it.each(slideoutCases)(
   "keeps the new order through Finish, Undo, and Redo for $name",
-  ({ editor, original, reordered, reorder }) => {
+  async ({ editor, original, reordered, reorder }) => {
     const builder = setup(editor, original);
     openEditor();
     reorder();
     expect(builder.read()).toEqual(reordered);
+    await waitPastHistoryGrouping();
     closeSlideout("Finish & Close");
     builder.undo();
     expect(builder.read()).toEqual(original);
@@ -307,7 +318,7 @@ it.each(slideoutCases)(
   },
 );
 
-it("reorders tabular rows and reflects Undo and Redo in the editor", () => {
+it("reorders tabular rows and reflects Undo and Redo in the editor", async () => {
   const builder = setup("rows", rows);
   openEditor();
   const labels = () =>
@@ -317,6 +328,8 @@ it("reorders tabular rows and reflects Undo and Redo in the editor", () => {
   reorderRows();
   expect(builder.read()).toEqual(moveFirstToEnd(rows));
   expect(labels()).toEqual(movedLabels);
+  await waitPastHistoryGrouping();
+  closePopover();
   builder.undo();
   expect(labels()).toEqual(initialLabels);
   act(() => vi.advanceTimersByTime(500));
@@ -324,7 +337,7 @@ it("reorders tabular rows and reflects Undo and Redo in the editor", () => {
   expect(labels()).toEqual(movedLabels);
 });
 
-it("reorders custom choices and reflects Undo and Redo in the editor", () => {
+it("reorders custom choices and reflects Undo and Redo in the editor", async () => {
   const builder = setup("custom", choices);
   openEditor();
   const labels = () =>
@@ -339,6 +352,8 @@ it("reorders custom choices and reflects Undo and Redo in the editor", () => {
     options: moveFirstToEnd(choices.options),
   });
   expect(labels()).toEqual(movedLabels);
+  await waitPastHistoryGrouping();
+  closePopover();
   builder.undo();
   expect(labels()).toEqual(initialLabels);
   act(() => vi.advanceTimersByTime(500));

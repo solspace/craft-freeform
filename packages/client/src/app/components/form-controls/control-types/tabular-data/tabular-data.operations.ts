@@ -39,7 +39,8 @@ export const moveRow = (
 ): ColumnValue[] => moveArrayItem(rows, fromIndex, toIndex);
 
 export const cleanRows = (rows: ColumnValue[]): ColumnValue[] => {
-  return rows.filter((row) => row.filter(Boolean).length !== 0);
+  const cleaned = rows.filter((row) => row.some(Boolean));
+  return cleaned.length === rows.length ? rows : cleaned;
 };
 
 export const appendSampleRows = (

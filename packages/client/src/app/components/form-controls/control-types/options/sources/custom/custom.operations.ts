@@ -67,10 +67,12 @@ export const updateChecked = (
 export const cleanOptions = (
   value: CustomOptionsConfiguration,
 ): CustomOptionsConfiguration => {
-  return {
-    ...value,
-    options: value.options.filter((option) => !!option.label || !!option.value),
-  };
+  const options = value.options.filter(
+    (option) => !!option.label || !!option.value,
+  );
+  return options.length === value.options.length
+    ? value
+    : { ...value, options };
 };
 
 export const toggleUseCustomValues = (

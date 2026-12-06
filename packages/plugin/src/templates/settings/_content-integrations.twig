@@ -76,15 +76,14 @@
         </div>
         {% if settings.getErrors('externalIntegrations') %}<p class="error">{{ settings.getErrors('externalIntegrations')|join(' ') }}</p>{% endif %}
 
-        {{ forms.iconPickerField({
+        {% include 'freeform/_components/settings-icon-picker' with {
             id: 'external-integration-icon',
-            name: 'settings[externalIntegrationIcon]',
+            setting: 'externalIntegrationIcon',
             label: 'Integration Icon'|t('freeform'),
             instructions: 'Choose the icon shown for Freeform across content integrations.'|t('freeform'),
-            value: settings.externalIntegrationIcon ?: null,
-            static: readOnly,
+            value: settings.externalIntegrationIcon,
             errors: settings.getErrors('externalIntegrationIcon'),
-        }) }}
+        } %}
     </section>
 
     <section class="ff-content-section" aria-labelledby="ff-field-container-heading">
@@ -123,7 +122,7 @@
     </section>
 
     {% css %}
-        #external-integration-icon-field { margin-block: 24px 0; }
+        .ff-content-section > .ff-settings-icon-picker { margin-block-start: 24px; }
         .ff-content-section { margin-block-start: 0; }
         .ff-content-section + .ff-content-section { margin-block-start: 40px; }
         .ff-content-section-heading { margin-block: 0 8px; }
@@ -156,10 +155,6 @@
         .ff-content-version-warning { color: var(--fg-warning, #b45309); }
         .ff-external-unavailable :is(.ff-external-info, .ff-content-plugin-icon, .ff-content-metadata) { opacity: .55; }
         .ff-external-unavailable:not(.ff-external-not-installed) .ff-content-plugin-icon { filter: grayscale(1); }
-        #external-integration-icon { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-        #external-integration-icon .icon-picker--icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; padding: 6px; flex: 0 0 34px; }
-        #external-integration-icon .icon-picker--icon svg { display: block; width: 20px; height: 20px; }
-        #external-integration-icon .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; }
         @container ff-content-integrations (min-width: 681px) {
             .ff-content-metadata dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
             .ff-content-metadata dd { margin-block-start: 0; }
@@ -177,54 +172,8 @@
         }
     {% endcss %}
 
-    {% set suggestedIcons = [] %}
-    {% for name in ['clipboard-list', 'clipboard-check', 'file-pen', 'pen-to-square', 'list-check', 'file-lines', 'rectangle-list', 'table-list', 'input-text', 'square-check'] %}
-        {% set svg = craft.freeform.formIcon(name) %}
-        {% if svg %}
-            {% set suggestedIcons = suggestedIcons|merge([{name: name, svg: svg ~ ''}]) %}
-        {% endif %}
-    {% endfor %}
-
     {% js %}
         (() => {
-            const $host = $('#external-integration-icon');
-            const picker = $host.data('iconpicker');
-            const suggestions = {{ suggestedIcons|json_encode|raw }};
-            if (picker && typeof picker.loadIcons === 'function' && suggestions.length) {
-                const loadIcons = picker.loadIcons.bind(picker);
-                const formKeywords = ['form', 'forms', 'field', 'fields', 'survey', 'questionnaire', {{ 'Form'|t('freeform')|lower|json_encode|raw }}];
-                const heading = (label) => $('<li>', {class: 'icon-picker-modal--heading', role: 'presentation'}).append($('<h3>').text(label));
-                picker.loadIcons = async () => {
-                    const search = String(picker.$searchInput.val() || '').trim().toLowerCase();
-                    const listHtml = await loadIcons();
-                    const terms = search.split(/\s+/).filter(Boolean);
-                    const featured = suggestions.filter(icon => terms.every(term => `${icon.name.replaceAll('-', ' ')} ${formKeywords.join(' ')}`.includes(term)));
-                    if (!featured.length) return listHtml;
-                    const $rest = $('<ul>').html(listHtml);
-                    const names = new Set(featured.map(icon => icon.name));
-                    $rest.find('button').filter((_, button) => names.has(button.dataset.value || button.title)).closest('li').remove();
-                    const $list = $('<ul>').append(heading({{ 'Suggested'|t('freeform')|json_encode|raw }}));
-                    for (const icon of featured) {
-                        $list.append($('<li>').append($('<button>', {
-                            type: 'button', class: 'icon-picker--icon', title: icon.name,
-                            'aria-label': icon.name, 'data-value': icon.name,
-                        }).html(icon.svg)));
-                    }
-                    if ($rest.find('button').length) {
-                        $list.append(heading(search ? {{ 'Other results'|t('freeform')|json_encode|raw }} : {{ 'All icons'|t('freeform')|json_encode|raw }}), $rest.children());
-                    }
-                    return $list.html();
-                };
-            }
-            const savedIcon = {{ settings.externalIntegrationIcon|json_encode|raw }};
-            const logo = {{ externalIntegrationDefaultIconSvg|json_encode|raw }};
-            const sync = (svg) => {
-                const isDefault = picker ? !$host.find('input').val() : !savedIcon;
-                if (isDefault) $host.find('.icon-picker--icon').html(logo).attr({role: 'img', 'aria-label': {{ 'Freeform logo'|t('freeform')|json_encode|raw }}});
-                $host.find('.icon-picker--remove-btn .label').text({{ 'Use Freeform logo'|t('freeform')|json_encode|raw }});
-            };
-            if (picker) picker.on('change', (event) => sync(event.iconHtml));
-            sync();
             const bulk = document.getElementById('content-integrations-toggle-all');
             const toggles = [...document.querySelectorAll('#content-integrations-list [role="switch"]:not([disabled]):not(.noteditable)')];
             const allOn = () => toggles.length > 0 && toggles.every(toggle => toggle.getAttribute('aria-checked') === 'true');

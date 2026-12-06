@@ -1529,6 +1529,8 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Freeform settings saved.' => 'Freeform-instellingen opgeslagen.',
     'General Settings' => 'Algemene instellingen',
     'Control Panel' => 'Controlepaneel',
+    'Control Panel Icon' => 'Pictogram voor het controlepaneel',
+    'Choose the icon for Freeform in the sidebar, dashboard widgets, and field types.' => 'Kies het pictogram voor Freeform in de zijbalk, dashboardwidgets en veldtypen.',
     'Custom Plugin Name' => 'Aangepaste plug-innaam',
     'Override the plugin name by specifying your own here.' => 'Overschrijf de naam van de plug-in door hier uw eigen naam op te geven.',
     'Default View' => 'Standaard weergave',

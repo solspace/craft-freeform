@@ -122,7 +122,11 @@ class IntegrationsService extends BaseService
                 Event::trigger(self::class, self::EVENT_REGISTER_INTEGRATION_TYPES, $event);
 
                 $types = $event->getTypes();
-                usort($types, static fn (Type $a, Type $b) => strcmp($a->name, $b->name));
+                usort(
+                    $types,
+                    static fn (Type $a, Type $b) => strcmp($a->name, $b->name)
+                        ?: version_compare(ltrim($a->version ?? '', 'vV'), ltrim($b->version ?? '', 'vV')),
+                );
 
                 return $types;
             }

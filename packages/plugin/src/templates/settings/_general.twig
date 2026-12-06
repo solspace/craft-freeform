@@ -35,6 +35,15 @@
             disabled: readOnly,
         }) }}
 
+        {% include 'freeform/_components/settings-icon-picker' with {
+            id: 'control-panel-icon',
+            setting: 'controlPanelIcon',
+            label: 'Control Panel Icon'|t('freeform'),
+            instructions: 'Choose the icon for Freeform in the sidebar, dashboard widgets, and field types.'|t('freeform'),
+            value: settings.controlPanelIcon,
+            errors: settings.getErrors('controlPanelIcon'),
+        } %}
+
 	{% endif %}
 
     {% set defaultViews = {

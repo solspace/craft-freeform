@@ -70,10 +70,7 @@
   "config": {
     "allow-plugins": {
       "yiisoft/yii2-composer": true,
-      "craftcms/plugin-installer": true,
-      "dealerdirect/phpcodesniffer-composer-installer": true
+      "craftcms/plugin-installer": true
     }
-  },
-  "minimum-stability": "dev",
-  "prefer-stable": true
+  }
 }

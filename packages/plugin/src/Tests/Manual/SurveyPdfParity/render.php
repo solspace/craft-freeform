@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dompdf\Dompdf;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Controllers\ExportController;
+use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveyPdfRenderer;
 
 const PAGE_WIDTH = 595.276;
 const PAGE_HEIGHT = 841.890;
@@ -18,9 +19,14 @@ if (\PHP_SAPI !== 'cli') {
 
 $autoload = getenv('FREEFORM_PDF_AUTOLOAD') ?: dirname(__DIR__, 6).'/vendor/autoload.php';
 require $autoload;
-require_once __DIR__.'/../../../Bundles/Form/Types/Surveys/Controllers/ExportController.php';
 
 if (($argv[1] ?? null) === '--current') {
+    $legacyController = getenv('FREEFORM_TCPDF_CONTROLLER');
+    if (false === $legacyController || !is_readable($legacyController) || !class_exists(TCPDF::class)) {
+        throw new RuntimeException('TCPDF baseline requires FREEFORM_TCPDF_CONTROLLER and an autoloader with TCPDF installed.');
+    }
+
+    require $legacyController;
     $image = 'data:image/png;base64,'.base64_encode(file_get_contents($argv[2]));
     if (!class_exists('Craft', false)) {
         class Craft
@@ -61,13 +67,15 @@ if (($argv[1] ?? null) === '--current') {
     (new ReflectionClass(ExportController::class))->newInstanceWithoutConstructor()->actionPdf();
 }
 
+require_once __DIR__.'/../../../Bundles/Form/Types/Surveys/SurveyPdfRenderer.php';
+
 if (($argv[1] ?? null) === '--candidate') {
     $tmp = $argv[2] ?? '';
     if (!is_dir($tmp) || !is_writable($tmp) || !is_readable($tmp.'/live.png') || !mkdir($tmp.'/candidate')) {
         throw new RuntimeException('Pass a writable directory with live.png and no existing candidate directory.');
     }
 
-    candidate($tmp.'/live.png', $tmp.'/candidate/live.pdf', $tmp.'/candidate', $argv[3] ?? '');
+    candidate($tmp.'/live.png', $tmp.'/candidate/live.pdf', $argv[3] ?? '');
     exit;
 }
 
@@ -119,39 +127,10 @@ function survey(string $path, int $width, int $height, bool $translucent, int $s
     imagepng($image, $path);
 }
 
-function candidate(string $source, string $output, string $tmp, string $author = 'Survey PDF QA'): void
+function candidate(string $source, string $output, string $author = 'Survey PDF QA'): void
 {
     $image = imagecreatefrompng($source);
-    $width = imagesx($image);
-    $height = imagesy($image);
-
-    $pdf = new Dompdf();
-    $pdf->setPaper([0, 0, PAGE_WIDTH, PAGE_HEIGHT]);
-    $pdf->loadHtml('<html><head><title>Export of data</title></head><body></body></html>');
-    $pdf->render();
-    $canvas = $pdf->getCanvas();
-    if ('' !== $author) {
-        $canvas->add_info('Author', $author);
-    }
-    $pointsPerPixel = (PAGE_WIDTH - 2 * SIDE_MARGIN) / $width;
-    $sliceHeight = (int) round(PRINTABLE_HEIGHT / $pointsPerPixel);
-
-    for ($offset = 0, $page = 0; $offset < $height; $offset += $sliceHeight, ++$page) {
-        $rows = min($sliceHeight, $height - $offset);
-        $slice = imagecrop($image, ['x' => 0, 'y' => $offset, 'width' => $width, 'height' => $rows]);
-        $slicePath = $tmp.'/dompdf-slice-'.$page.'.png';
-        imagesavealpha($slice, true);
-        imagepng($slice, $slicePath);
-        if ($page > 0) {
-            $canvas->new_page();
-        }
-        $canvas->line(SIDE_MARGIN, TOP_MARGIN, PAGE_WIDTH - SIDE_MARGIN, TOP_MARGIN, [0, 0, 0], 0.85);
-        // A slice rounded up to a whole pixel can exceed TCPDF's printable height.
-        $scale = min($pointsPerPixel, PRINTABLE_HEIGHT / $rows);
-        $canvas->image($slicePath, SIDE_MARGIN, TOP_MARGIN, $width * $scale, $rows * $scale);
-        $canvas->line(SIDE_MARGIN, PAGE_HEIGHT, PAGE_WIDTH - SIDE_MARGIN, PAGE_HEIGHT, [0, 0, 0], 0.85);
-    }
-    file_put_contents($output, $pdf->output());
+    file_put_contents($output, (new SurveyPdfRenderer())->render($image, $author));
 }
 
 foreach ([
@@ -164,15 +143,13 @@ foreach ([
     $sliceHeight = (int) round(PRINTABLE_HEIGHT / $pointsPerPixel);
     $height = $sliceHeight * $fullPages + $tailRows;
     $nativeTmp = $tmp.'/tcpdf-'.$label;
-    $prototypeTmp = $tmp.'/dompdf-'.$label;
     mkdir($nativeTmp);
-    mkdir($prototypeTmp);
     $source = $tmp.'/'.$label.'.png';
     survey($source, $width, $height, $alpha, $sliceHeight, $words);
     $runner = proc_open([PHP_BINARY, '-d', 'sys_temp_dir='.$nativeTmp, __FILE__, '--current', $source], [0 => ['file', '/dev/null', 'r'], 1 => ['file', $tmp.'/current/'.$label.'.pdf', 'w'], 2 => STDERR], $pipes);
     if (!is_resource($runner) || 0 !== proc_close($runner)) {
         throw new RuntimeException('TCPDF export failed.');
     }
-    candidate($source, $tmp.'/candidate/'.$label.'.pdf', $prototypeTmp);
+    candidate($source, $tmp.'/candidate/'.$label.'.pdf');
     printf("%s %dx%d %d rows/page\n", $label, $width, $height, $sliceHeight);
 }

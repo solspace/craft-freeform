@@ -48,13 +48,15 @@ def render(pdf, output_prefix):
     )
 
 
-def compare(source, render_dir):
+def compare(source, render_dir, live=False):
     paths = [source.parent / name / (source.stem + ".pdf") for name in ("current", "candidate")]
     current, candidate = (PdfReader(path) for path in paths)
     original = Image.open(source).convert("RGBA")
     assert len(current.pages) == len(candidate.pages)
     assert current.metadata.title == candidate.metadata.title == "Export of data"
-    assert current.metadata.author == candidate.metadata.author == "Survey PDF QA"
+    assert current.metadata.author == candidate.metadata.author
+    if not live:
+        assert current.metadata.author == "Survey PDF QA"
 
     offset = 0
     max_delta = 0
@@ -70,8 +72,16 @@ def compare(source, render_dir):
         width, height = current_image.size
         assert width == original.width and offset + height <= original.height
         expected = visible_pixels(original.crop((0, offset, width, offset + height)))
-        assert np.array_equal(expected, visible_pixels(current_image))
-        assert np.array_equal(expected, visible_pixels(candidate_image))
+        current_pixels = visible_pixels(current_image)
+        assert np.array_equal(current_pixels, visible_pixels(candidate_image))
+        if live:
+            # GD uses 7-bit alpha when decoding the browser's 8-bit PNG.
+            alpha_delta = expected[..., 3].astype(np.int16) - current_pixels[..., 3]
+            assert np.abs(alpha_delta).max() <= 1
+            visible = (expected[..., 3] > 0) & (current_pixels[..., 3] > 0)
+            assert np.array_equal(expected[visible, :3], current_pixels[visible, :3])
+        else:
+            assert np.array_equal(expected, current_pixels)
         offset += height
     assert offset == original.height, "Source rows were lost or duplicated"
 
@@ -95,11 +105,12 @@ def compare(source, render_dir):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixtures", type=Path)
+    parser.add_argument("--live", action="store_true", help="compare a live browser capture")
     args = parser.parse_args()
     output = args.fixtures / "print-renders"
     output.mkdir(exist_ok=True)
-    fixtures = sorted(args.fixtures.glob("*.png"))
+    fixtures = sorted(args.fixtures.glob("live.png" if args.live else "*.png"))
     if not fixtures:
         parser.error("No survey PNGs in the fixture directory.")
     for fixture in fixtures:
-        compare(fixture, output)
+        compare(fixture, output, live=args.live)

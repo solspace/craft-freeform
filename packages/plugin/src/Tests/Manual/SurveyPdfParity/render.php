@@ -10,6 +10,7 @@ const PAGE_HEIGHT = 841.890;
 const SIDE_MARGIN = 28.35;
 const TOP_MARGIN = 28.35;
 const BOTTOM_MARGIN = 56.70;
+const PRINTABLE_HEIGHT = PAGE_HEIGHT - TOP_MARGIN - BOTTOM_MARGIN;
 
 if (\PHP_SAPI !== 'cli') {
     exit(1);
@@ -60,6 +61,16 @@ if (($argv[1] ?? null) === '--current') {
     (new ReflectionClass(ExportController::class))->newInstanceWithoutConstructor()->actionPdf();
 }
 
+if (($argv[1] ?? null) === '--candidate') {
+    $tmp = $argv[2] ?? '';
+    if (!is_dir($tmp) || !is_writable($tmp) || !is_readable($tmp.'/live.png') || !mkdir($tmp.'/candidate')) {
+        throw new RuntimeException('Pass a writable directory with live.png and no existing candidate directory.');
+    }
+
+    candidate($tmp.'/live.png', $tmp.'/candidate/live.pdf', $tmp.'/candidate', $argv[3] ?? '');
+    exit;
+}
+
 $tmp = $argv[1] ?? '';
 if (!is_dir($tmp) || !is_writable($tmp)) {
     throw new RuntimeException('Pass an existing writable directory.');
@@ -108,7 +119,7 @@ function survey(string $path, int $width, int $height, bool $translucent, int $s
     imagepng($image, $path);
 }
 
-function candidate(string $source, string $output, string $tmp, int $sliceHeight): void
+function candidate(string $source, string $output, string $tmp, string $author = 'Survey PDF QA'): void
 {
     $image = imagecreatefrompng($source);
     $width = imagesx($image);
@@ -119,8 +130,11 @@ function candidate(string $source, string $output, string $tmp, int $sliceHeight
     $pdf->loadHtml('<html><head><title>Export of data</title></head><body></body></html>');
     $pdf->render();
     $canvas = $pdf->getCanvas();
-    $canvas->add_info('Author', 'Survey PDF QA');
+    if ('' !== $author) {
+        $canvas->add_info('Author', $author);
+    }
     $pointsPerPixel = (PAGE_WIDTH - 2 * SIDE_MARGIN) / $width;
+    $sliceHeight = (int) round(PRINTABLE_HEIGHT / $pointsPerPixel);
 
     for ($offset = 0, $page = 0; $offset < $height; $offset += $sliceHeight, ++$page) {
         $rows = min($sliceHeight, $height - $offset);
@@ -132,15 +146,22 @@ function candidate(string $source, string $output, string $tmp, int $sliceHeight
             $canvas->new_page();
         }
         $canvas->line(SIDE_MARGIN, TOP_MARGIN, PAGE_WIDTH - SIDE_MARGIN, TOP_MARGIN, [0, 0, 0], 0.85);
-        $canvas->image($slicePath, SIDE_MARGIN, TOP_MARGIN, $width * $pointsPerPixel, $rows * $pointsPerPixel);
+        // A slice rounded up to a whole pixel can exceed TCPDF's printable height.
+        $scale = min($pointsPerPixel, PRINTABLE_HEIGHT / $rows);
+        $canvas->image($slicePath, SIDE_MARGIN, TOP_MARGIN, $width * $scale, $rows * $scale);
         $canvas->line(SIDE_MARGIN, PAGE_HEIGHT, PAGE_WIDTH - SIDE_MARGIN, PAGE_HEIGHT, [0, 0, 0], 0.85);
     }
     file_put_contents($output, $pdf->output());
 }
 
-foreach ([['standard', 1200, 5, 437, false], ['high-density', 2160, 6, 869, true], ['one-pixel-tail', 1000, 3, 1, false]] as [$label, $width, $fullPages, $tailRows, $alpha]) {
+foreach ([
+    ['standard', 1200, 5, 437, false],
+    ['high-density', 2160, 6, 869, true],
+    ['one-pixel-tail', 1000, 3, 1, false],
+    ['rounded-up-slice', 1001, 1, 170, false],
+] as [$label, $width, $fullPages, $tailRows, $alpha]) {
     $pointsPerPixel = (PAGE_WIDTH - 2 * SIDE_MARGIN) / $width;
-    $sliceHeight = (int) round((PAGE_HEIGHT - TOP_MARGIN - BOTTOM_MARGIN) / $pointsPerPixel);
+    $sliceHeight = (int) round(PRINTABLE_HEIGHT / $pointsPerPixel);
     $height = $sliceHeight * $fullPages + $tailRows;
     $nativeTmp = $tmp.'/tcpdf-'.$label;
     $prototypeTmp = $tmp.'/dompdf-'.$label;
@@ -152,6 +173,6 @@ foreach ([['standard', 1200, 5, 437, false], ['high-density', 2160, 6, 869, true
     if (!is_resource($runner) || 0 !== proc_close($runner)) {
         throw new RuntimeException('TCPDF export failed.');
     }
-    candidate($source, $tmp.'/candidate/'.$label.'.pdf', $prototypeTmp, $sliceHeight);
+    candidate($source, $tmp.'/candidate/'.$label.'.pdf', $prototypeTmp);
     printf("%s %dx%d %d rows/page\n", $label, $width, $height, $sliceHeight);
 }

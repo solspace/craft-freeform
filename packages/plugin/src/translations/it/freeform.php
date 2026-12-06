@@ -1529,6 +1529,8 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Freeform settings saved.' => 'Impostazioni Freeform salvate.',
     'General Settings' => 'Impostazioni Generali',
     'Control Panel' => 'Pannello di Controllo',
+    'Control Panel Icon' => 'Icona del pannello di controllo',
+    'Choose the icon for Freeform in the sidebar, dashboard widgets, and field types.' => 'Scegli l’icona di Freeform nella barra laterale, nei widget della dashboard e nei tipi di campo.',
     'Custom Plugin Name' => 'Nome Plugin Personalizzato',
     'Override the plugin name by specifying your own here.' => 'Sostituisci il nome del plugin specificando il tuo qui.',
     'Default View' => 'Vista Predefinita',

@@ -415,8 +415,14 @@ class SettingsService extends BaseService
 
             [$icon, $description] = $details[$handle] ?? ['settings', null];
             $additionalLabels = [];
-            if ('general' === $handle && $this->showMcpSettings()) {
-                $additionalLabels = ['Require confirmation for destructive MCP actions', 'Allow MCP clients to read submission answers'];
+            if ('general' === $handle) {
+                if (Freeform::getInstance()->isPro()) {
+                    $additionalLabels[] = 'Control Panel Icon';
+                }
+                if ($this->showMcpSettings()) {
+                    $additionalLabels[] = 'Require confirmation for destructive MCP actions';
+                    $additionalLabels[] = 'Allow MCP clients to read submission answers';
+                }
             }
             if ('form-behavior' === $handle) {
                 $additionalLabels = match ($this->getSettingsModel()->sessionContext) {

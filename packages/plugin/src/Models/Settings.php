@@ -88,6 +88,7 @@ class Settings extends Model
     public const LOGGING_LEVEL_DEBUG = 'debug';
 
     public ?string $pluginName = null;
+    public string $controlPanelIcon = '';
 
     /** Missing keys retain the default enabled state for optional integrations. */
     public array $externalIntegrations = [];
@@ -308,7 +309,7 @@ class Settings extends Model
     {
         return [
             ['externalIntegrations', 'validateExternalIntegrations', 'skipOnEmpty' => false],
-            ['externalIntegrationIcon', 'match', 'pattern' => '/^[a-z0-9-]{1,100}$/D'],
+            [['controlPanelIcon', 'externalIntegrationIcon'], 'match', 'pattern' => '/^[a-z0-9-]{1,100}$/D'],
             ['formTemplateDirectory', 'folderExists'],
             ['formCreationOptions', 'validateFormCreationOptions', 'skipOnEmpty' => false],
             ['defaultAiIntegration', 'string', 'max' => 64],

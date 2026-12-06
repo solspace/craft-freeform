@@ -221,6 +221,7 @@ class SettingsController extends BaseController
         $postData = \Craft::$app->request->post('settings', []);
 
         if (array_intersect(array_keys($postData), [
+            'controlPanelIcon',
             'allowEmailResponses',
             'emailResponseWorkflow',
             'emailResponseSubject',
@@ -410,7 +411,9 @@ class SettingsController extends BaseController
                 'contentFieldContainers' => 'content-integrations' === $section ? (new ExternalIntegrations())->getFieldContainers() : [],
                 'contentFieldContainerGuideUrl' => 'https://github.com/solspace/craft-freeform/blob/v5/packages/plugin/src/Library/Integrations/README.md#matrix-neo-and-content-block-fields',
                 'externalIntegrationIconUrls' => $integrationIconUrls,
-                'externalIntegrationDefaultIconSvg' => 'content-integrations' === $section ? (new ExternalIntegrations())->getDefaultIconSvg() : '',
+                'defaultFreeformIconSvg' => ('content-integrations' === $section || ('general' === $section && Freeform::getInstance()->isPro()))
+                    ? (new ExternalIntegrations())->getDefaultIconSvg()
+                    : '',
             ]
         );
     }

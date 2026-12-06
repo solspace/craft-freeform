@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use Dompdf\Dompdf;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Controllers\ExportController;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveyPdfRenderer;
@@ -17,7 +15,8 @@ if (\PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-$autoload = getenv('FREEFORM_PDF_AUTOLOAD') ?: dirname(__DIR__, 6).'/vendor/autoload.php';
+$autoload = getenv('FREEFORM_PDF_AUTOLOAD') ?: \dirname(__DIR__, 6).'/vendor/autoload.php';
+
 require $autoload;
 
 if (($argv[1] ?? null) === '--current') {
@@ -29,10 +28,10 @@ if (($argv[1] ?? null) === '--current') {
     require $legacyController;
     $image = 'data:image/png;base64,'.base64_encode(file_get_contents($argv[2]));
     if (!class_exists('Craft', false)) {
-        class Craft
-        {
+        $stub = new class {
             public static object $app;
-        }
+        };
+        class_alias($stub::class, 'Craft');
     }
     Craft::$app = new class($image) {
         public object $request;
@@ -76,6 +75,7 @@ if (($argv[1] ?? null) === '--candidate') {
     }
 
     candidate($tmp.'/live.png', $tmp.'/candidate/live.pdf', $argv[3] ?? '');
+
     exit;
 }
 
@@ -90,7 +90,7 @@ foreach (['current', 'candidate'] as $outputDirectory) {
         throw new RuntimeException('Use a fresh output directory for the comparison.');
     }
 }
-$words = dirname((new ReflectionClass(Dompdf::class))->getFileName(), 2).'/lib/fonts/DejaVuSans.ttf';
+$words = \dirname((new ReflectionClass(Dompdf::class))->getFileName(), 2).'/lib/fonts/DejaVuSans.ttf';
 
 function survey(string $path, int $width, int $height, bool $translucent, int $sliceHeight, string $font): void
 {
@@ -109,7 +109,7 @@ function survey(string $path, int $width, int $height, bool $translucent, int $s
     for ($row = 0; $row * $rowHeight < $height; ++$row) {
         $y = $row * $rowHeight;
         imageline($image, 0, $y, $width - 1, $y, $grid);
-        imagettftext($image, 22 * $scale, 0, (int) (34 * $scale), $y + (int) (46 * $scale), $ink, $font, sprintf('%02d. Survey question - response distribution', $row + 1));
+        imagettftext($image, 22 * $scale, 0, (int) (34 * $scale), $y + (int) (46 * $scale), $ink, $font, \sprintf('%02d. Survey question - response distribution', $row + 1));
         for ($bar = 0; $bar < 3; ++$bar) {
             $line = $y + (int) ((73 + 30 * $bar) * $scale);
             imagettftext($image, 12 * $scale, 0, (int) (38 * $scale), $line + (int) (12 * $scale), $muted, $font, 'Response '.($bar + 1));
@@ -146,8 +146,8 @@ foreach ([
     mkdir($nativeTmp);
     $source = $tmp.'/'.$label.'.png';
     survey($source, $width, $height, $alpha, $sliceHeight, $words);
-    $runner = proc_open([PHP_BINARY, '-d', 'sys_temp_dir='.$nativeTmp, __FILE__, '--current', $source], [0 => ['file', '/dev/null', 'r'], 1 => ['file', $tmp.'/current/'.$label.'.pdf', 'w'], 2 => STDERR], $pipes);
-    if (!is_resource($runner) || 0 !== proc_close($runner)) {
+    $runner = proc_open([\PHP_BINARY, '-d', 'sys_temp_dir='.$nativeTmp, __FILE__, '--current', $source], [0 => ['file', '/dev/null', 'r'], 1 => ['file', $tmp.'/current/'.$label.'.pdf', 'w'], 2 => \STDERR], $pipes);
+    if (!\is_resource($runner) || 0 !== proc_close($runner)) {
         throw new RuntimeException('TCPDF export failed.');
     }
     candidate($source, $tmp.'/candidate/'.$label.'.pdf');

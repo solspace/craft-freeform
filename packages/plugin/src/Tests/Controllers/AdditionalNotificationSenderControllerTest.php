@@ -66,6 +66,19 @@ class AdditionalNotificationSenderControllerTest extends TestCase
         self::assertSame($expected, $sent);
     }
 
+    #[TestWith([0, 422])]
+    #[TestWith([1, 200])]
+    public function testBulkResendReportsFailureWhenNothingWasAccepted(int $secondSend, int $status): void
+    {
+        [$controller, $mailer] = $this->fixture(['emails' => 'team@example.test']);
+        $mailer->expects(self::exactly(2))->method('sendEmail')->willReturnOnConsecutiveCalls(0, $secondSend);
+
+        $response = $controller->actionSend();
+
+        self::assertSame($status, $response->statusCode);
+        self::assertSame($secondSend ? true : 'No notifications were sent. Review the Freeform logs for details.', $response->data);
+    }
+
     #[TestWith([[]])]
     #[TestWith([['unrelated@example.test']])]
     public function testEmptyOrStaleSelectionsDoNotSend(array $selected): void

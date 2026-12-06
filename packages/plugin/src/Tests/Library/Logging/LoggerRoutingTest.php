@@ -23,6 +23,7 @@ use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Activity\ActivityContext;
+use Solspace\Freeform\Library\Activity\ActivityExport;
 use Solspace\Freeform\Library\AI\AiFieldFailures;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
 use Solspace\Freeform\Library\Logging\FreeformLogRecord;
@@ -32,6 +33,7 @@ use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\Ai\AiService;
 use Solspace\Freeform\Services\ErrorNotificationsService;
 use Solspace\Freeform\Services\LoggerService;
+use Solspace\Freeform\Services\MailerService;
 use yii\db\Connection;
 use yii\web\Response;
 
@@ -171,6 +173,52 @@ class LoggerRoutingTest extends TestCase
             self::assertSame(22, $errors[0]->getContext()['integrationId']);
         }
         self::assertCount(0, $this->service->getLogReader('freeform-integrations.log'));
+    }
+
+    public function testNotificationFailureWritesOnlySafeFactsToClassicLogAndActivityExport(): void
+    {
+        $this->notifications->expects(self::never())->method('handle');
+        $activityMetadata = [];
+        $this->activity->expects(self::once())->method('record')->with('email-error', 12, 42, self::isType('array'))
+            ->willReturnCallback(static function ($event, $formId, $submissionId, $metadata) use (&$activityMetadata): void {
+                $activityMetadata = $metadata;
+            })
+        ;
+        $logger = $this->service->getLogger('notification-failure-privacy', 'freeform-email.log', Logger::DEBUG);
+        $mailer = $this->createPartialMock(MailerService::class, []);
+        $mailer->reportNotificationFailure(
+            ActivityContext::MAIL_VARIABLES_FAILED,
+            12,
+            42,
+            3,
+            1,
+            $logger,
+            new \TypeError('Private form answer visitor@example.test token=private-token {% include "private-source" %}'),
+        );
+
+        $errors = $this->service->getLogReader()->getLines(20, readFromEnd: false);
+        self::assertCount(1, $errors);
+        self::assertSame('Notification variables could not be prepared', $errors[0]->getMessage());
+        self::assertSame(3, $errors[0]->getContext()['notificationId']);
+        self::assertCount(0, $this->service->getLogReader('freeform-email.log'));
+
+        $stream = fopen('php://memory', 'w+');
+
+        try {
+            ActivityExport::write($stream, [[
+                'id' => 1, 'event' => 'email-error', 'formId' => 12, 'submissionId' => 42,
+                'dateCreated' => '2026-12-03 19:00:00', 'metadata' => $activityMetadata,
+            ]], 'json');
+            rewind($stream);
+            $export = stream_get_contents($stream);
+        } finally {
+            fclose($stream);
+        }
+        self::assertSame(ActivityContext::MAIL_VARIABLES_FAILED, json_decode($export, true)[0]['metadata']['mailStage']);
+        $outputs = $export.file_get_contents($this->logPath.'/freeform.log');
+        foreach (['Private form answer', 'visitor@example.test', 'private-token', 'private-source'] as $private) {
+            self::assertStringNotContainsString($private, $outputs);
+        }
     }
 
     public function testDefaultLoggerWritesEachErrorOnce(): void

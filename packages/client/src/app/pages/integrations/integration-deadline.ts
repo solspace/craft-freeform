@@ -7,6 +7,19 @@ const dateFormat = new Intl.DateTimeFormat(integrationLocale, {
   dateStyle: "medium",
 });
 
+const relativeDateFormat = new Intl.RelativeTimeFormat(integrationLocale, {
+  numeric: "auto",
+});
+
+export const formatIntegrationCountdown = (days: number) =>
+  relativeDateFormat.format(days, "day");
+
+export const getIntegrationNoticeAnchor = (
+  id: number,
+  status: "retiring" | "upgrade",
+  date: string,
+) => `integration-notice-${id}-${status}-${date}`;
+
 export type Deadline = {
   date: string;
   formattedDate: string;

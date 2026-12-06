@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Widgets\Pro;
 
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Resources\Bundles\Widgets\Dashboard\IntegrationStatusBundle;
 use Solspace\Freeform\Services\Integrations\IntegrationStatusService;
 use Solspace\Freeform\Widgets\AbstractWidget;
 use Solspace\Freeform\Widgets\ExtraWidgetInterface;
@@ -37,8 +38,11 @@ class IntegrationStatusWidget extends AbstractWidget implements ExtraWidgetInter
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
 
-        return \Craft::$app->getView()->renderTemplate('freeform/_widgets/integration-status/body', [
-            'notices' => (new IntegrationStatusService())->getNotices(),
+        $view = \Craft::$app->getView();
+        $view->registerAssetBundle(IntegrationStatusBundle::class);
+
+        return $view->renderTemplate('freeform/_widgets/integration-status/body', [
+            'status' => (new IntegrationStatusService())->getWidgetStatus(),
         ]);
     }
 }

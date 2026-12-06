@@ -14,9 +14,11 @@ const renderStatus = (
   saved: IntegrationNotice[],
   {
     configured = 0,
+    location = "/",
     formCounts = { configured: 0, attention: 0, upcoming: 0 },
   }: {
     configured?: number;
+    location?: string;
     formCounts?: {
       configured: number | null;
       attention: number | null;
@@ -70,9 +72,18 @@ const renderStatus = (
     formCounts,
   );
 
+  client.setQueryData(
+    [
+      ...QKIntegrations.all,
+      "affected-form-list",
+      integrationIds(["retired", "unavailable"]),
+    ],
+    [{ id: 123, name: "Contact", site: null, integrations: [12] }],
+  );
+
   const markup = renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[location]}>
         <IntegrationsEmptyView />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -90,19 +101,24 @@ const notice = {
   message: "Choose a replacement model.",
 };
 
-it("shows only the all-clear banner when no notices apply", () => {
+it("shows summary cards without tabs when no notices apply", () => {
   const page = renderStatus([]);
 
   expect(page.querySelector("h3")).toBeNull();
-  expect(page.querySelector('[role="status"]')?.textContent).toBe(
-    "There are no known integration issues.",
-  );
+  expect(page.querySelector('[role="tab"]')).toBeNull();
+  expect(page.querySelector('[role="tabpanel"]')).toBeNull();
+  expect(
+    page.querySelector('a[href*="?notice=integration-notice-"]'),
+  ).toBeNull();
+  expect(
+    Array.from(page.querySelectorAll("dt"), (label) => label.textContent),
+  ).toEqual(["Configured integrations", "Need attention", "Upcoming changes"]);
   expect(
     Array.from(
-      page.querySelectorAll("dd"),
+      page.querySelectorAll("dd, .ff-status-tab-value"),
       (value) => value.firstChild?.textContent,
     ),
-  ).toEqual(["0", "0", "0", "None scheduled"]);
+  ).toEqual(["0", "0", "0"]);
   expect(
     Array.from(page.querySelectorAll("small"), (value) => value.textContent),
   ).toEqual(["Used by 0 forms", "0 forms affected", "0 forms affected"]);
@@ -120,75 +136,114 @@ it("shows affected form counts beneath their corresponding status totals", () =>
     },
   );
   expect(
-    Array.from(page.querySelectorAll("dt"), (value) => value.textContent),
-  ).toEqual([
-    "Configured integrations",
-    "Needs attention",
-    "Upcoming changes",
-    "Next deadline",
-  ]);
-  const values = page.querySelectorAll("dd");
+    Array.from(
+      page.querySelectorAll("dt, .ff-status-tab-label"),
+      (value) => value.textContent,
+    ),
+  ).toEqual(["Configured integrations", "Needs attention", "Upcoming change"]);
+  const values = page.querySelectorAll("dd, .ff-status-tab-value");
   expect(values[0].firstChild?.textContent).toBe("3");
-  expect(values[0].querySelector("small")?.textContent).toBe("Used by 4 forms");
+  const details = Array.from(page.querySelectorAll("small"));
+  expect(details[0].textContent).toBe("Used by 4 forms");
+  expect(details[1].textContent).toBe("2 forms affected");
+  expect(details[2].textContent).toBe("1 form affected");
   expect(
-    values[1].querySelector('button[aria-expanded="false"]')?.textContent,
-  ).toBe("2 forms affected");
+    page.querySelector(
+      '[role="tab"][aria-selected="true"] .ff-status-tab-label',
+    )?.textContent,
+  ).toBe("Needs attention");
+  const panel = page.querySelector('[role="tabpanel"]:not([hidden])');
+  expect(panel?.textContent).toContain(notice.message);
+  expect(panel?.querySelector("table")?.textContent).toContain("Contact");
+  expect(page.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(
+    1,
+  );
+});
+
+it("pluralizes the card titles based on each integration count", () => {
+  const page = renderStatus(
+    [
+      { ...notice, status: "retired" },
+      { ...notice, id: 13, status: "retired" },
+      { ...notice, id: 14, status: "retiring" },
+      { ...notice, id: 15, status: "upgrade" },
+    ],
+    { configured: 1 },
+  );
+
   expect(
-    values[2].querySelector('button[aria-expanded="false"]')?.textContent,
-  ).toBe("1 form affected");
+    Array.from(
+      page.querySelectorAll("dt, .ff-status-tab-label"),
+      (label) => label.textContent,
+    ),
+  ).toEqual(["Configured integration", "Need attention", "Upcoming changes"]);
 });
 
 it.each([
   ["retired", "Needs attention"],
-  ["retiring", "Upcoming changes"],
-] as const)(
-  "shows only the matching banner for a %s model",
-  (status, title) => {
-    const page = renderStatus([{ ...notice, status }]);
-    const headings = Array.from(page.querySelectorAll("h3"));
-
-    expect(headings.map((heading) => heading.textContent)).toEqual([title]);
-    const banner = headings[0].closest("section");
-    expect(banner?.textContent).toContain(notice.message);
-    expect(banner?.querySelector("a")?.getAttribute("href")).toBe(
-      `/${notice.path}`,
-    );
-    const counts = Array.from(
-      page.querySelectorAll("dd"),
-      (value) => value.firstChild?.textContent,
-    );
-    expect(counts).toEqual(
-      status === "retired"
-        ? ["0", "1", "0", "None scheduled"]
-        : ["0", "0", "1", "None scheduled"],
-    );
-  },
-);
+  ["retiring", "Upcoming change"],
+] as const)("defaults to the matching tab for a %s model", (status, title) => {
+  const page = renderStatus([{ ...notice, status }]);
+  expect(
+    page.querySelector(
+      '[role="tab"][aria-selected="true"] .ff-status-tab-label',
+    )?.textContent,
+  ).toBe(title);
+  const banner = page.querySelector('[role="tabpanel"]:not([hidden])');
+  expect(banner?.textContent).toContain(notice.message);
+  expect(
+    banner
+      ?.querySelector('a[aria-label="Review OpenAI"]')
+      ?.getAttribute("href"),
+  ).toBe(`/${notice.path}`);
+  const counts = Array.from(
+    page.querySelectorAll("dd, .ff-status-tab-value"),
+    (value) => value.firstChild?.textContent,
+  );
+  expect(counts).toEqual(
+    status === "retired" ? ["0", "1", "0"] : ["0", "0", "1"],
+  );
+});
 
 it.each([
-  ["2026-12-05", "1 day left", "error"],
-  ["2026-12-11", "7 days left", "error"],
-  ["2026-12-18", "14 days left", "error"],
-  ["2026-12-19", "15 days left", "warning"],
-  ["2027-01-15", "42 days left", "warning"],
-  ["2027-01-16", "43 days left", null],
-])("shows the earliest deadline on %s with %s", (deadline, countdown, tone) => {
+  ["2026-12-04", "today", "error"],
+  ["2026-12-05", "tomorrow", "error"],
+  ["2026-12-11", "in 7 days", "error"],
+  ["2026-12-18", "in 14 days", "error"],
+  ["2026-12-19", "in 15 days", "warning"],
+  ["2027-01-15", "in 42 days", "warning"],
+  ["2027-01-16", "in 43 days", null],
+])("links to the earliest deadline on %s", (deadline, countdown, tone) => {
   vi.setSystemTime(new Date(2026, 11, 4, 23, 55));
 
   try {
-    const page = renderStatus([
-      { ...notice, id: 1, status: "upgrade", date: "2027-03-30" },
-      { ...notice, id: 2, status: "retiring", date: "2026-12-03" },
-      { ...notice, id: 3, status: "retiring", date: deadline },
-      { ...notice, id: 4, status: "retiring" },
-    ]);
-    const date = page.querySelector(`time[datetime="${deadline}"]`);
-    const card = date?.closest("div");
+    const anchor = `integration-notice-3-retiring-${deadline}`;
+    const location = `/integrations?notice=${anchor}`;
+    const page = renderStatus(
+      [
+        { ...notice, id: 1, status: "upgrade", date: "2027-03-30" },
+        { ...notice, id: 2, status: "retiring", date: "2026-12-03" },
+        { ...notice, id: 3, status: "retiring", date: deadline },
+        { ...notice, id: 3, status: "retiring", date: "2027-04-10" },
+        { ...notice, id: 4, status: "retiring" },
+        { ...notice, id: 5, status: "retired" },
+      ],
+      { location },
+    );
+    const link = page.querySelector(`a[href="${location}"]`);
+    const panel = page.querySelector("#integration-status-panel-upcoming");
+    const target = panel?.querySelector(`#${anchor}`);
 
-    expect(card?.querySelector("dt")?.textContent).toBe("Next deadline");
-    expect(card?.querySelector("dd")?.textContent).toContain(countdown);
-    expect(card?.getAttribute("data-tone")).toBe(tone);
-    expect(date?.textContent).toContain("OpenAI on ");
+    expect(link?.textContent).toBe(`Next deadline: OpenAI ${countdown}`);
+    expect(link?.getAttribute("data-tone")).toBe(tone);
+    expect(link?.querySelector("time")?.getAttribute("datetime")).toBe(
+      deadline,
+    );
+    expect(panel?.hasAttribute("hidden")).toBe(false);
+    expect(target?.querySelector("time")?.getAttribute("datetime")).toBe(
+      deadline,
+    );
+    expect(target?.getAttribute("tabindex")).toBe("-1");
   } finally {
     vi.useRealTimers();
   }

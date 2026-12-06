@@ -1,13 +1,37 @@
-{% if notices %}
-    <ul>
-        {% for notice in notices|slice(0, 3) %}
-            <li>
-                <a href="{{ cpUrl('freeform/' ~ notice.path) }}" target="_top"><strong>{{ notice.name ?: notice.provider }}</strong></a><br>
-                {{ notice.message }}
-            </li>
-        {% endfor %}
-    </ul>
-    <p><a href="{{ cpUrl('freeform/integrations') }}" target="_top">{{ 'View Integration Status'|t('freeform') }}</a></p>
-{% else %}
-    <p>{{ 'There are no known updates for your enabled integrations.'|t('freeform') }}</p>
-{% endif %}
+{% import 'freeform/_components/status-icon' as statusIcons %}
+<section class="ff-integration-widget ff-status-theme" aria-label="{{ 'Integration Status'|t('freeform') }}">
+    {% if status.entries %}
+        <div class="ff-integration-widget-totals">
+            {% for metric in [
+                {level: 'error', count: status.attention, label: 'Needs attention'},
+                {level: 'warning', count: status.upcoming, label: 'Upcoming changes'},
+            ] %}
+                {% if metric.count %}
+                    <a class="ff-integration-widget-metric ff-status-surface" data-level="{{ metric.level }}" href="{{ cpUrl('freeform/integrations') }}" target="_top">
+                        <span class="ff-widget-status-metric-icon">{{ statusIcons.icon(metric.level) }}</span>
+                        <span class="ff-widget-status-metric-copy">{{ metric.count|number }} {{ metric.label|t('freeform') }}</span>
+                    </a>
+                {% endif %}
+            {% endfor %}
+        </div>
+        <ul class="ff-integration-widget-notices">
+            {% for notice in status.entries %}
+                <li data-level="{{ notice.level }}">
+                    <a href="{{ cpUrl('freeform/' ~ notice.path) }}" target="_top">
+                        {{ statusIcons.icon(notice.level) }}
+                        <span class="ff-integration-widget-notice-copy">
+                            <strong>{{ notice.name ?: notice.provider }}</strong>
+                            <span>{{ notice.summary ?? notice.message }}</span>
+                        </span>
+                        <span class="ff-widget-row-arrow">{{ statusIcons.arrow() }}</span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="ff-integration-widget-metric ff-status-surface" data-level="success" role="status">
+            <span class="ff-widget-status-metric-icon">{{ statusIcons.icon('success') }}</span>
+            <span class="ff-widget-status-metric-copy">{{ 'There are no known updates for your enabled integrations.'|t('freeform') }}</span>
+        </p>
+    {% endif %}
+</section>

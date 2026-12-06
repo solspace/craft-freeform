@@ -3,9 +3,11 @@
 namespace Solspace\Freeform\Services\Integrations;
 
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotV3;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 
 class IntegrationStatusService
 {
@@ -57,5 +59,59 @@ class IntegrationStatusService
         usort($notices, static fn (array $a, array $b) => [$priority[$a['status']], $a['date'] ?? '', $a['id']] <=> [$priority[$b['status']], $b['date'] ?? '', $b['id']]);
 
         return $notices;
+    }
+
+    public function getWidgetStatus(): array
+    {
+        $attention = $upcoming = [];
+        foreach ($this->getNotices() as $notice) {
+            if (\in_array($notice['status'], ['retired', 'unavailable'], true)) {
+                $attention[$notice['id']] = $notice + ['level' => 'error'];
+            } else {
+                $upcoming[$notice['id']] = $notice + ['level' => 'warning'];
+            }
+        }
+
+        $attention += $this->getConnectionErrors();
+
+        return [
+            'attention' => \count($attention),
+            'upcoming' => \count($upcoming),
+            'entries' => array_merge(array_values($attention), array_values($upcoming)),
+        ];
+    }
+
+    protected function getConnectionErrors(): array
+    {
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+            return [];
+        }
+
+        $freeform = Freeform::getInstance();
+        $types = array_column(\Craft::$container->get(IntegrationTypeProvider::class)->getAllTypeDefinitions(), null, 'class');
+        $checks = ConnectionCheckCache::fromCraft();
+        $errors = [];
+        foreach ($freeform->integrations->getAllIntegrations() as $integration) {
+            $type = $types[$integration->class] ?? null;
+            if (!$type || !$type->editionCheck($freeform->edition) || !$type->class::isInstallable()) {
+                continue;
+            }
+
+            $error = $checks->getError($integration);
+            if (false === $error) {
+                continue;
+            }
+
+            $errors[$integration->id] = [
+                'level' => 'error',
+                'name' => $integration->name ?: $type->name,
+                'summary' => \is_string($error)
+                    ? Freeform::t('Connection error. {error}', ['error' => Freeform::t($error)])
+                    : Freeform::t('Connection error'),
+                'path' => 'integrations/'.$type->type.'/'.$type->shortName.'/'.$integration->id,
+            ];
+        }
+
+        return $errors;
     }
 }

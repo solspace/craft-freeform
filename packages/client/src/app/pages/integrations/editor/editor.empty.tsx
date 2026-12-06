@@ -1,14 +1,14 @@
 import config from "@config/freeform/freeform.config";
 import translate from "@ff-client/utils/translations";
-import ExclamationIcon from "@ff-icons/actions/exclamation";
-import DOMPurify from "dompurify";
-import type { FC, PropsWithChildren } from "react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import type { FC, KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import {
   type Deadline,
+  formatIntegrationCountdown,
   getIntegrationDeadline,
+  getIntegrationNoticeAnchor,
   integrationLocale,
 } from "../integration-deadline";
 import { integrationLabel } from "../integration-label";
@@ -17,21 +17,20 @@ import {
   useIntegrationStatus,
 } from "../integration-status.queries";
 import { useIntegrationNavigation } from "../sidebar/sidebar.queries";
-import { type AffectedFormGroup, AffectedForms } from "./editor.affected-forms";
 import {
-  AffectedFormsToggle,
-  StatusActions,
-  StatusDeadlineMetric,
-  StatusList,
-  StatusMessage,
+  StatusDeadlineLink,
+  StatusHeader,
   StatusMetric,
+  StatusMetricBanner,
+  StatusMetricDetail,
   StatusMetrics,
   StatusPanel,
-  StatusRow,
   StatusSection,
-  StatusTitle,
+  StatusTabCard,
+  StatusTabCards,
 } from "./editor.empty.styles";
 import { ProviderUpdates } from "./editor.provider-updates";
+import { StatusTable } from "./editor.status-table";
 import { EditorContainer, EditorWrapper } from "./editor.styles";
 import { useConnectionErrors } from "./titlebar/titlebar.queries";
 
@@ -47,68 +46,93 @@ const affectedFormsLabel = (count: number | null | undefined) => {
       });
 };
 
-const StatusIcon: FC<{ status: "error" | "warning" }> = ({ status }) =>
-  status === "error" ? (
-    <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+type StatusCount = {
+  label: string;
+  icon: string;
+  tone?: "error" | "warning";
+  value?: number;
+  detail?: string;
+  pending: boolean;
+};
+
+const CountValue: FC<Pick<StatusCount, "value" | "pending">> = ({
+  value,
+  pending,
+}) =>
+  value === undefined ? (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="visually-hidden">
+        {translate(pending ? "Loading" : "Unavailable")}
+      </span>
+    </>
   ) : (
-    <ExclamationIcon aria-hidden="true" />
+    value.toLocaleString(integrationLocale)
   );
 
-type StatusItemProps = PropsWithChildren<{
-  name: string;
-  iconSvg?: string;
-  message: string;
-  path: string;
-}>;
-
-const StatusItem: FC<StatusItemProps> = ({
-  name,
-  iconSvg,
-  message,
-  path,
-  children,
+const SummaryCard: FC<{ metric: StatusCount; summary?: string }> = ({
+  metric: { label, icon, tone, value, detail, pending },
+  summary,
 }) => (
-  <StatusRow>
-    <StatusTitle>
-      {iconSvg && (
-        <span
-          aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(iconSvg) }}
-        />
-      )}
-      {name}
-    </StatusTitle>
-    <StatusMessage>{message}</StatusMessage>
-    <StatusActions>
-      <Link
-        aria-label={translate("Review {integration}", { integration: name })}
-        className="btn small"
-        to={path}
-      >
-        {translate("Review")}
-      </Link>
-      {children}
-    </StatusActions>
-  </StatusRow>
+  <StatusMetric data-summary={summary} data-tone={value ? tone : undefined}>
+    <StatusMetricBanner>
+      <i className={`fa-solid ${icon}`} aria-hidden="true" />
+      <dl>
+        <dt>{label}</dt>
+        <dd>
+          <CountValue value={value} pending={pending} />
+        </dd>
+      </dl>
+    </StatusMetricBanner>
+    {detail && <StatusMetricDetail>{detail}</StatusMetricDetail>}
+  </StatusMetric>
 );
 
-const ProviderNoticeLink: FC<{ source: string }> = ({ source }) => (
-  <a
-    aria-label={translate("Provider notice")}
-    className="btn small"
-    href={source}
-    target="_blank"
-    rel="noreferrer"
-  >
-    <span>{translate("Notice")}</span>
-    <i className="fa-solid fa-up-right-from-square" aria-hidden="true" />
-  </a>
-);
+const moveStatusTab = (event: KeyboardEvent<HTMLDivElement>): void => {
+  const key = event.key;
+  if (
+    ![
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+      "Home",
+      "End",
+    ].includes(key)
+  ) {
+    return;
+  }
+
+  const tabs = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      '[role="tab"]:enabled',
+    ),
+  );
+  const index = tabs.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+
+  event.preventDefault();
+  const direction = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+  const target =
+    tabs[
+      key === "Home"
+        ? 0
+        : key === "End"
+          ? tabs.length - 1
+          : (index + direction + tabs.length) % tabs.length
+    ];
+  target?.focus();
+  target?.click();
+};
+
+type AffectedFormGroup = "attention" | "upcoming";
 
 export const IntegrationsEmptyView: FC = () => {
-  const [expandedGroup, setExpandedGroup] = useState<AffectedFormGroup | null>(
-    null,
-  );
+  const { key: locationKey, search } = useLocation();
+  const [selection, setSelection] = useState<{
+    group: AffectedFormGroup;
+    locationKey: string;
+  }>();
   const notices = useIntegrationStatus();
   const navigation = useIntegrationNavigation();
   const canManage = config.permissions.integrations === "manage";
@@ -144,7 +168,6 @@ export const IntegrationsEmptyView: FC = () => {
     ({ status }) => status === "retiring" || status === "upgrade",
   );
   const hasAttention = errors.length > 0 || needsAttention.length > 0;
-  const hasItems = hasAttention || upcoming.length > 0;
   const isPending = notices.isPending || (canManage && navigation.isPending);
   const isError = notices.isError || (canManage && navigation.isError);
   const statusKnown = !isPending && !isError;
@@ -161,81 +184,115 @@ export const IntegrationsEmptyView: FC = () => {
     upcoming: statusKnown ? [...upcomingIds].sort((a, b) => a - b) : [],
   };
   const { data: formCounts } = useIntegrationFormCounts(formGroups);
-  const openGroup =
-    expandedGroup && formGroups[expandedGroup].length ? expandedGroup : null;
+  const availableGroups: AffectedFormGroup[] = [];
+  if (!isPending) {
+    if (hasAttention) availableGroups.push("attention");
+    if (upcoming.length) availableGroups.push("upcoming");
+  }
+  const selectedGroup =
+    selection?.locationKey === locationKey ? selection.group : undefined;
+  const searchParams = new URLSearchParams(search);
+  const noticeAnchor = searchParams.get("notice");
+  const noticeTarget =
+    !selectedGroup &&
+    noticeAnchor &&
+    upcoming.some(
+      ({ id, status, date }) =>
+        date &&
+        (status === "retiring" || status === "upgrade") &&
+        getIntegrationNoticeAnchor(id, status, date) === noticeAnchor,
+    )
+      ? noticeAnchor
+      : undefined;
+  const preferredGroup =
+    selectedGroup ?? (noticeTarget ? "upcoming" : undefined);
+  const activeGroup =
+    preferredGroup && availableGroups.includes(preferredGroup)
+      ? preferredGroup
+      : availableGroups[0];
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reopening the same link must refocus its notice.
+  useEffect(() => {
+    if (!noticeTarget || activeGroup !== "upcoming") return;
+
+    const target = document.getElementById(noticeTarget);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeGroup, locationKey, noticeTarget]);
+
   const configuredFormCount = instances.length ? formCounts?.configured : 0;
   const today = new Date();
-  let nextDeadline: (Deadline & { provider: string }) | undefined;
+  let nextDeadline:
+    | (Deadline & { provider: string; anchor: string })
+    | undefined;
 
-  for (const { date, provider } of upcoming) {
+  for (const { id, date, provider, status } of upcoming) {
+    if (status !== "retiring" && status !== "upgrade") continue;
+
     const deadline = getIntegrationDeadline(date, today);
     if (
       deadline &&
       deadline.daysLeft >= 0 &&
       (!nextDeadline || deadline.daysLeft < nextDeadline.daysLeft)
     ) {
-      nextDeadline = { ...deadline, provider };
+      nextDeadline = {
+        ...deadline,
+        provider,
+        anchor: getIntegrationNoticeAnchor(id, status, deadline.date),
+      };
     }
   }
 
-  let deadlineTone: "error" | "warning" | undefined;
-  let deadlineLabel = notices.isPending
-    ? translate("Loading…")
-    : translate("Unavailable");
-  if (notices.isSuccess) {
-    deadlineLabel = translate("None scheduled");
-    if (nextDeadline) {
-      const { daysLeft, tone } = nextDeadline;
-      deadlineTone = tone;
-      if (daysLeft === 0) {
-        deadlineLabel = translate("Today");
-      } else if (daysLeft === 1) {
-        deadlineLabel = translate("1 day left");
-      } else {
-        deadlineLabel = translate("{days} days left", {
-          days: daysLeft.toLocaleString(integrationLocale),
-        });
-      }
-    }
-  }
+  if (nextDeadline) searchParams.set("notice", nextDeadline.anchor);
 
-  const metrics = [
+  const configured: StatusCount = {
+    label: translate(
+      navigation.isSuccess && instances.length === 1
+        ? "Configured integration"
+        : "Configured integrations",
+    ),
+    icon: "fa-plug",
+    value: navigation.isSuccess ? instances.length : undefined,
+    detail:
+      !navigation.isSuccess || configuredFormCount == null
+        ? undefined
+        : translate(
+            configuredFormCount === 1
+              ? "Used by 1 form"
+              : "Used by {count} forms",
+            { count: configuredFormCount.toLocaleString(integrationLocale) },
+          ),
+    pending: navigation.isPending,
+  };
+  const metrics: Array<StatusCount & { group: AffectedFormGroup }> = [
     {
-      label: translate("Configured integrations"),
-      icon: "fa-plug",
-      tone: "configured",
-      value: navigation.isSuccess ? instances.length : undefined,
-      detail:
-        !navigation.isSuccess || configuredFormCount == null
-          ? undefined
-          : translate(
-              configuredFormCount === 1
-                ? "Used by 1 form"
-                : "Used by {count} forms",
-              { count: configuredFormCount.toLocaleString(integrationLocale) },
-            ),
-      pending: navigation.isPending,
-    },
-    {
-      label: translate("Needs attention"),
+      label: translate(
+        statusKnown && attentionIds.size !== 1
+          ? "Need attention"
+          : "Needs attention",
+      ),
       icon: "fa-circle-exclamation",
       tone: "error",
       value: statusKnown ? attentionIds.size : undefined,
       detail: statusKnown
         ? affectedFormsLabel(attentionIds.size ? formCounts?.attention : 0)
         : undefined,
-      formGroup: formCounts?.attention ? ("attention" as const) : undefined,
+      group: "attention",
       pending: isPending,
     },
     {
-      label: translate("Upcoming changes"),
+      label: translate(
+        notices.isSuccess && upcomingIds.size === 1
+          ? "Upcoming change"
+          : "Upcoming changes",
+      ),
       icon: "fa-triangle-exclamation",
       tone: "warning",
       value: notices.isSuccess ? upcomingIds.size : undefined,
       detail: statusKnown
         ? affectedFormsLabel(upcomingIds.size ? formCounts?.upcoming : 0)
         : undefined,
-      formGroup: formCounts?.upcoming ? ("upcoming" as const) : undefined,
+      group: "upcoming",
       pending: notices.isPending,
     },
   ];
@@ -244,103 +301,125 @@ export const IntegrationsEmptyView: FC = () => {
     <EditorContainer>
       <EditorWrapper>
         <StatusPanel aria-labelledby="integration-status-heading">
-          <h2 id="integration-status-heading">
-            {translate("Integration Status")}
-          </h2>
-          <StatusMetrics>
-            {metrics.map(
-              ({ label, icon, tone, value, detail, formGroup, pending }) => (
-                <StatusMetric
-                  key={icon}
-                  data-tone={
-                    value !== undefined && value > 0 ? tone : undefined
-                  }
-                >
-                  <i className={`fa-solid ${icon}`} aria-hidden="true" />
-                  <dt>{label}</dt>
-                  <dd>
-                    {value === undefined ? (
-                      <>
-                        <span aria-hidden="true">—</span>
-                        <span className="visually-hidden">
-                          {pending
-                            ? translate("Loading")
-                            : translate("Unavailable")}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        {value.toLocaleString(integrationLocale)}
-                        {detail && (
-                          <small>
-                            {formGroup ? (
-                              <AffectedFormsToggle
-                                type="button"
-                                aria-expanded={openGroup === formGroup}
-                                aria-controls={
-                                  openGroup === formGroup
-                                    ? "integration-affected-forms"
-                                    : undefined
-                                }
-                                onClick={() =>
-                                  setExpandedGroup(
-                                    openGroup === formGroup ? null : formGroup,
-                                  )
-                                }
-                              >
-                                <span>{detail}</span>
-                                <i
-                                  className={`fa-solid ${openGroup === formGroup ? "fa-chevron-up" : "fa-chevron-down"}`}
-                                  aria-hidden="true"
-                                />
-                              </AffectedFormsToggle>
-                            ) : (
-                              detail
-                            )}
-                          </small>
-                        )}
-                      </>
-                    )}
-                  </dd>
-                </StatusMetric>
-              ),
+          <StatusHeader>
+            <h2 id="integration-status-heading">
+              {translate("Integration Status")}
+            </h2>
+            {nextDeadline && (
+              <StatusDeadlineLink
+                to={{ search: searchParams.toString() }}
+                data-tone={nextDeadline.tone}
+              >
+                <i className="fa-solid fa-clock" aria-hidden="true" />
+                <span>
+                  {translate("Next deadline: {provider}", {
+                    provider: nextDeadline.provider,
+                  })}{" "}
+                  <time
+                    dateTime={nextDeadline.date}
+                    title={nextDeadline.formattedDate}
+                  >
+                    {formatIntegrationCountdown(nextDeadline.daysLeft)}
+                  </time>
+                </span>
+              </StatusDeadlineLink>
             )}
-            <StatusDeadlineMetric data-tone={deadlineTone}>
-              <i className="fa-solid fa-calendar-day" aria-hidden="true" />
-              <dt>{translate("Next deadline")}</dt>
-              <dd>
-                {deadlineLabel}
-                {notices.isSuccess && nextDeadline && (
-                  <small>
-                    <time dateTime={nextDeadline.date}>
-                      {translate("{provider} on {date}", {
-                        provider: nextDeadline.provider,
-                        date: nextDeadline.formattedDate,
-                      })}
-                    </time>
-                  </small>
-                )}
-              </dd>
-            </StatusDeadlineMetric>
-          </StatusMetrics>
-          {openGroup && (
-            <AffectedForms
-              group={openGroup}
-              integrationIds={formGroups[openGroup]}
-              iconsById={iconsById}
-              integrations={
-                openGroup === "attention"
-                  ? [
-                      ...errors.map(({ id, name }) => ({
-                        id: Number(id),
-                        name,
-                      })),
-                      ...needsAttention,
-                    ]
-                  : upcoming
+          </StatusHeader>
+          <StatusMetrics data-has-tabs={activeGroup ? "" : undefined}>
+            <SummaryCard metric={configured} summary="configured" />
+            <StatusTabCards
+              role={activeGroup ? "tablist" : undefined}
+              aria-labelledby={
+                activeGroup ? "integration-status-heading" : undefined
               }
-            />
-          )}
+              onKeyDown={activeGroup ? moveStatusTab : undefined}
+            >
+              {metrics.map((metric) => {
+                const { group, value, tone, icon, label, pending, detail } =
+                  metric;
+                if (!activeGroup)
+                  return <SummaryCard key={group} metric={metric} />;
+
+                const enabled = availableGroups.includes(group);
+                const selected = activeGroup === group;
+                return (
+                  <StatusTabCard
+                    key={group}
+                    id={`integration-status-tab-${group}`}
+                    data-tone={enabled ? tone : undefined}
+                    aria-controls={
+                      enabled ? `integration-status-panel-${group}` : undefined
+                    }
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    disabled={!enabled}
+                    onClick={() => setSelection({ group, locationKey })}
+                  >
+                    <StatusMetricBanner as="span">
+                      <i className={`fa-solid ${icon}`} aria-hidden="true" />
+                      <span className="ff-status-tab-copy">
+                        <span className="ff-status-tab-value">
+                          <CountValue value={value} pending={pending} />
+                        </span>
+                        <span className="ff-status-tab-label">{label}</span>
+                      </span>
+                    </StatusMetricBanner>
+                    {detail && (
+                      <StatusMetricDetail>{detail}</StatusMetricDetail>
+                    )}
+                  </StatusTabCard>
+                );
+              })}
+            </StatusTabCards>
+          </StatusMetrics>
+          {availableGroups.map((group) => {
+            const isAttention = group === "attention";
+
+            return (
+              <StatusSection
+                key={group}
+                $status={isAttention ? "error" : "warning"}
+                id={`integration-status-panel-${group}`}
+                role="tabpanel"
+                aria-labelledby={`integration-status-tab-${group}`}
+                hidden={group !== activeGroup}
+              >
+                {group === activeGroup && (
+                  <StatusTable
+                    integrationIds={formGroups[group]}
+                    entries={[
+                      ...(isAttention
+                        ? errors.map(
+                            ({
+                              id,
+                              name,
+                              iconSvg,
+                              path,
+                              connectionErrorSummary,
+                            }) => ({
+                              id: Number(id),
+                              name,
+                              iconSvg,
+                              path,
+                              connectionError: true,
+                              message: translate(connectionErrorSummary),
+                            }),
+                          )
+                        : []),
+                      ...(isAttention ? needsAttention : upcoming).map(
+                        (notice) => ({
+                          ...notice,
+                          name: notice.name || notice.provider,
+                          iconSvg: iconsById.get(String(notice.id)),
+                          path: `/${notice.path}`,
+                        }),
+                      ),
+                    ]}
+                  />
+                )}
+              </StatusSection>
+            );
+          })}
           {isPending && (
             <p role="status">{translate("Loading integration status…")}</p>
           )}
@@ -348,79 +427,6 @@ export const IntegrationsEmptyView: FC = () => {
             <p role="status">
               {translate("Could not load all integration status information.")}
             </p>
-          )}
-          {statusKnown && !hasItems && (
-            <p className="ff-integration-all-clear" role="status">
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
-              <span>{translate("There are no known integration issues.")}</span>
-            </p>
-          )}
-          {hasAttention && (
-            <StatusSection
-              $status="error"
-              aria-labelledby="integration-attention-heading"
-            >
-              <h3 id="integration-attention-heading">
-                <StatusIcon status="error" />
-                <span>{translate("Needs attention")}</span>
-              </h3>
-              <StatusList>
-                {errors.map((error) => (
-                  <StatusItem
-                    key={`error-${error.id}`}
-                    name={error.name}
-                    iconSvg={error.iconSvg}
-                    message={
-                      error.connectionErrorSummary
-                        ? translate("Connection error. {error}", {
-                            error: translate(error.connectionErrorSummary),
-                          })
-                        : translate("Connection error")
-                    }
-                    path={error.path}
-                  />
-                ))}
-                {needsAttention.map((notice) => (
-                  <StatusItem
-                    key={notice.id}
-                    name={notice.name || notice.provider}
-                    iconSvg={iconsById.get(String(notice.id))}
-                    message={notice.message}
-                    path={`/${notice.path}`}
-                  >
-                    {notice.source && (
-                      <ProviderNoticeLink source={notice.source} />
-                    )}
-                  </StatusItem>
-                ))}
-              </StatusList>
-            </StatusSection>
-          )}
-          {upcoming.length > 0 && (
-            <StatusSection
-              $status="warning"
-              aria-labelledby="integration-upcoming-heading"
-            >
-              <h3 id="integration-upcoming-heading">
-                <StatusIcon status="warning" />
-                <span>{translate("Upcoming changes")}</span>
-              </h3>
-              <StatusList>
-                {upcoming.map((notice) => (
-                  <StatusItem
-                    key={notice.id}
-                    name={notice.name || notice.provider}
-                    iconSvg={iconsById.get(String(notice.id))}
-                    message={notice.message}
-                    path={`/${notice.path}`}
-                  >
-                    {notice.source && (
-                      <ProviderNoticeLink source={notice.source} />
-                    )}
-                  </StatusItem>
-                ))}
-              </StatusList>
-            </StatusSection>
           )}
         </StatusPanel>
         <ProviderUpdates />

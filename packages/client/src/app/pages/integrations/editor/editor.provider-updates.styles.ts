@@ -1,4 +1,4 @@
-import { borderRadius, colors } from "@ff-client/styles/variables";
+import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 const impactColors = {
@@ -28,8 +28,34 @@ export const ProviderUpdatesSection = styled.section`
   }
 `;
 
+export const ProviderUpdatesIntro = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-block-end: 10px;
+
+  > a {
+    margin-inline-start: auto;
+  }
+`;
+
+export const ProviderUpdatesArchiveLink = styled.a`
+  &.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    > i {
+      font-size: 11px;
+      line-height: 1;
+    }
+  }
+`;
+
 export const ProviderUpdatesDescription = styled.p`
-  margin: 0 0 12px;
+  flex: 1 1 28rem;
+  margin: 0;
   color: ${colors.muted};
 `;
 
@@ -51,9 +77,6 @@ export const ProviderName = styled.div`
     width: 22px;
     height: 22px;
     place-items: center;
-    border: 1px solid ${colors.hairline};
-    border-radius: ${borderRadius.md};
-    background: ${colors.mutedSurface};
   }
 
   svg {

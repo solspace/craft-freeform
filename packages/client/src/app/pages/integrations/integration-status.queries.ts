@@ -67,7 +67,7 @@ export const useIntegrationFormCounts = (groups: IntegrationFormGroups) =>
     staleTime: 60_000,
   });
 
-type AffectedForm = {
+export type AffectedForm = {
   id: number;
   name: string;
   site: string | null;

@@ -9,7 +9,9 @@ import {
   ProviderName,
   ProviderUpdateDetailsLink,
   ProviderUpdateLabel,
+  ProviderUpdatesArchiveLink,
   ProviderUpdatesDescription,
+  ProviderUpdatesIntro,
   ProviderUpdatesLegend,
   ProviderUpdatesSection,
   ProviderUpdatesTable,
@@ -38,6 +40,20 @@ const dateFormat = new Intl.DateTimeFormat(integrationLocale, {
   timeZone: "UTC",
 });
 
+export const ProviderUpdatesDocsLink: FC<{ archive: string }> = ({
+  archive,
+}) => (
+  <ProviderUpdatesArchiveLink
+    className="btn"
+    href={archive}
+    target="_blank"
+    rel="noreferrer"
+  >
+    <span>{translate("Provider Updates in Docs")}</span>
+    <i className="fa-solid fa-up-right-from-square" aria-hidden="true" />
+  </ProviderUpdatesArchiveLink>
+);
+
 export const ProviderUpdates: FC = () => {
   const navigation = useIntegrationNavigation();
   const { data, isPending, isError } = useProviderUpdates();
@@ -60,11 +76,14 @@ export const ProviderUpdates: FC = () => {
       <h2 id="provider-updates-heading">
         {translate("Recent Provider Updates")}
       </h2>
-      <ProviderUpdatesDescription>
-        {translate(
-          "This feed covers provider changes across Freeform. Whether an update applies to this site depends on the integrations and settings in use.",
-        )}
-      </ProviderUpdatesDescription>
+      <ProviderUpdatesIntro>
+        <ProviderUpdatesDescription>
+          {translate(
+            "This feed covers provider changes across Freeform. Check each announcement to see if it affects your setup.",
+          )}
+        </ProviderUpdatesDescription>
+        {data?.archive && <ProviderUpdatesDocsLink archive={data.archive} />}
+      </ProviderUpdatesIntro>
       {isPending && (
         <p role="status">{translate("Loading provider updates…")}</p>
       )}

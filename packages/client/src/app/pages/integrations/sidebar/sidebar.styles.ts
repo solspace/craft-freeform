@@ -27,6 +27,7 @@ export const SearchWrapper = styled.div`
 `;
 
 export const CategoryList = styled.ul`
+  position: relative;
   list-style: none;
   padding: ${spacings.lg} ${spacings.sm} 0;
   margin: 0;

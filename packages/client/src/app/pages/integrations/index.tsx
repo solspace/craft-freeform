@@ -5,30 +5,16 @@ import { useSidebarSelect } from "@ff-client/hooks/use-sidebar-select";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
 import { Outlet, useMatch } from "react-router-dom";
-import {
-  IntegrationsEditorPanel,
-  ProviderUpdatesArchiveLink,
-} from "./index.styles";
+import { ProviderUpdatesDocsLink } from "./editor/editor.provider-updates";
+import { IntegrationsEditorPanel } from "./index.styles";
 import { useProviderUpdates } from "./provider-updates.queries";
 import { Sidebar } from "./sidebar/sidebar";
 
-const ProviderUpdatesDocsLink: React.FC = () => {
+const DisabledFeedDocsLink: React.FC = () => {
   const { data } = useProviderUpdates();
-  if (!data?.archive) {
-    return null;
-  }
-
-  return (
-    <ProviderUpdatesArchiveLink
-      className="btn"
-      href={data.archive}
-      target="_blank"
-      rel="noreferrer"
-    >
-      <span>{translate("Provider Updates in Docs")}</span>
-      <i className="fa-solid fa-up-right-from-square" aria-hidden="true" />
-    </ProviderUpdatesArchiveLink>
-  );
+  return data?.enabled === false && data.archive ? (
+    <ProviderUpdatesDocsLink archive={data.archive} />
+  ) : null;
 };
 
 export const Integrations: React.FC = () => {
@@ -38,7 +24,7 @@ export const Integrations: React.FC = () => {
   return (
     <div>
       <Breadcrumb id="integrations" label="Integrations" url="integrations" />
-      <HeaderContainer extra={overview && <ProviderUpdatesDocsLink />}>
+      <HeaderContainer extra={overview && <DisabledFeedDocsLink />}>
         {translate("Integrations")}
       </HeaderContainer>
       <IntegrationsWrapper>

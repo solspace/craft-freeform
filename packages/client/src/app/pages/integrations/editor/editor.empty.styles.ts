@@ -1,372 +1,317 @@
 import { colors } from "@ff-client/styles/variables";
+import { Link } from "react-router-dom";
 import styled from "styled-components";
 import { integrationStatusColors } from "../integration-status.styles";
 
+const statusColor = {
+  error: `var(--fg-error, ${integrationStatusColors.error.foreground})`,
+  warning: integrationStatusColors.warning.foreground,
+};
+
+const statusBorder = (tone: keyof typeof statusColor) =>
+  `color-mix(in srgb, ${statusColor[tone]} 65%, ${integrationStatusColors[tone].border})`;
+
 export const StatusPanel = styled.section`
   container-type: inline-size;
+`;
 
-  .ff-integration-all-clear {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+export const StatusHeader = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-block-end: 14px;
+
+  > h2 {
     margin: 0;
-    padding: 12px 16px;
-    border: 1px solid var(--border-success, ${colors.teal300});
-    border-radius: 8px;
-    background: var(--bg-success, ${colors.teal100});
-    color: var(--fg-success, ${colors.teal700});
-    font-weight: 600;
-    line-height: 22px;
-
-    > i {
-      flex: 0 0 18px;
-      font-size: 18px;
-      line-height: 1;
-      text-align: center;
-    }
   }
 `;
 
-export const StatusMetrics = styled.dl`
+export const StatusDeadlineLink = styled(Link)`
+  --deadline-tone: ${colors.muted};
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--deadline-tone);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: var(--deadline-tone);
+    text-decoration: underline;
+  }
+
+  > i {
+    flex: none;
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  time {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  &[data-tone="error"] {
+    --deadline-tone: light-dark(${colors.red700}, var(--fg-error));
+  }
+
+  &[data-tone="warning"] {
+    --deadline-tone: ${statusColor.warning};
+  }
+`;
+
+export const StatusMetrics = styled.div`
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: "configured tabs tabs";
   gap: 12px;
   margin: 0 0 14px;
 
-  @container (max-width: 57rem) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  &[data-has-tabs] {
+    margin-block-end: 0;
+
+    > [data-summary],
+    [role="tab"]:not([aria-selected="true"]) {
+      margin-block-end: 7px;
+    }
+  }
+
+  > [data-summary="configured"] { grid-area: configured; }
+
+  @container (max-width: 43rem) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "configured" "tabs";
   }
 
   @container (max-width: 27rem) {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+`;
+
+export const StatusTabCards = styled.div`
+  grid-area: tabs;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  @container (max-width: 27rem) {
     gap: 8px;
   }
 `;
 
 export const StatusMetric = styled.div`
   --status-tone-color: ${colors.muted};
-  --status-tone-background: ${colors.secondarySurface};
-  --status-tone-edge: ${colors.border};
-  --status-metric-wash: ${colors.surface};
+  --status-tone-border: ${colors.border};
+  --status-tone-accent: ${colors.border};
 
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  grid-template-areas: "icon label" "value value";
   align-content: start;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid ${colors.border};
-  border-block-start: 3px solid var(--status-tone-edge);
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 12px 9px;
+  border: 1px solid var(--status-tone-border);
+  border-block-start: 3px solid var(--status-tone-accent);
   border-radius: 8px;
-  background: linear-gradient(145deg, var(--status-metric-wash), ${colors.surface} 82%);
-
-  &[data-tone="configured"] {
-    --status-tone-color: var(--fg-success, ${colors.teal700});
-    --status-tone-background: var(--bg-success, ${colors.teal100});
-    --status-tone-edge: var(--bg-enabled, ${colors.teal550});
-  }
+  background: ${colors.surface};
+  color: var(--status-tone-color);
 
   &[data-tone="error"] {
-    --status-tone-color: ${integrationStatusColors.error.foreground};
-    --status-tone-background: ${integrationStatusColors.error.background};
-    --status-accent-border: ${integrationStatusColors.error.border};
+    --status-tone-color: ${statusColor.error};
+    --status-tone-border: ${integrationStatusColors.error.border};
+    --status-tone-accent: ${statusBorder("error")};
   }
 
   &[data-tone="warning"] {
-    --status-tone-color: ${integrationStatusColors.warning.foreground};
-    --status-tone-background: ${integrationStatusColors.warning.background};
-    --status-accent-border: ${integrationStatusColors.warning.border};
+    --status-tone-color: ${statusColor.warning};
+    --status-tone-border: ${integrationStatusColors.warning.border};
+    --status-tone-accent: ${statusBorder("warning")};
   }
+`;
 
-  &:is([data-tone="error"], [data-tone="warning"]) {
-    --status-tone-edge: color-mix(in srgb, var(--status-tone-color) 66%, var(--status-tone-background));
-  }
+export const StatusTabCard = styled(StatusMetric).attrs({
+  as: "button",
+  type: "button",
+  role: "tab",
+})`
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 
   &[data-tone] {
-    --status-metric-wash: color-mix(in srgb, var(--status-tone-background) 46%, ${colors.surface});
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--status-tone-accent) 14%, transparent),
+      transparent 65%
+    );
   }
 
+  &:enabled:hover:not([aria-selected="true"]) {
+    border-color: var(--status-tone-color);
+  }
+
+  &[aria-selected="true"] {
+    position: relative;
+    z-index: 1;
+    /* Cover the panel border at fractional zoom levels. */
+    margin-block-end: -2px;
+    border-inline-color: var(--status-tone-accent);
+    border-block-end-color: ${colors.surface};
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--link-color);
+    outline-offset: -4px;
+  }
+`;
+
+export const StatusMetricBanner = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+
   > i {
-    grid-area: icon;
     display: grid;
+    flex: 0 0 24px;
     place-items: center;
-    width: 22px;
-    height: 24px;
-    color: var(--status-tone-color);
     font-size: 17px;
     line-height: 1;
   }
 
-  > dt {
-    grid-area: label;
-    color: ${colors.text};
-    font-weight: 600;
-    line-height: 20px;
-  }
-
-  > dd {
-    grid-area: value;
+  > dl,
+  > .ff-status-tab-copy {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
     min-width: 0;
     margin: 0;
-    color: var(--status-value-color, ${colors.text});
-    font-size: 30px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 34px;
-  }
-
-  &[data-tone] > dd {
-    --status-value-color: var(--status-tone-color);
-  }
-
-  small {
-    display: block;
-    margin-block-start: 4px;
-    color: ${colors.muted};
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 1.4;
-  }
-`;
-
-export const StatusDeadlineMetric = styled(StatusMetric)`
-  > dd {
-    font-size: 20px;
     overflow-wrap: anywhere;
   }
 
-  &[data-tone] {
-    border-color: var(--status-accent-border);
-    border-block-start-color: var(--status-tone-edge);
-    background: color-mix(in srgb, var(--status-tone-background) 54%, ${colors.surface});
-
-    > dd {
-      font-size: 30px;
-    }
-  }
-`;
-
-export const AffectedFormsToggle = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: ${colors.link};
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    text-decoration: none;
-
-    > span {
-      text-decoration: underline;
-    }
-  }
-
-  &[aria-expanded="true"] > i {
-    color: var(--status-tone-color, ${colors.link});
-  }
-
-  > i {
-    font-size: 9px;
-    line-height: 1;
-  }
-`;
-
-export const AffectedFormsPanel = styled.section`
-  margin-block-end: 14px;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--affected-icon-color) 50%, ${colors.surface});
-  border-radius: 8px;
-  background: ${colors.surface};
-
-  &[data-tone="error"] {
-    --affected-icon-color: ${integrationStatusColors.error.foreground};
-  }
-
-  &[data-tone="warning"] {
-    --affected-icon-color: ${integrationStatusColors.warning.foreground};
-  }
-
-  > h3 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 0 14px;
-    font-size: 14px;
-
-    > i {
-      flex: none;
-      color: var(--affected-icon-color);
-      line-height: 1;
-    }
-  }
-
-  > p {
+  :is(dt, dd) {
     margin: 0;
-    color: ${colors.muted};
   }
 
-  > div {
-    max-height: 18rem;
-    overflow-y: auto;
+  dd,
+  .ff-status-tab-value {
+    font-variant-numeric: tabular-nums;
   }
 
-  table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    table-layout: fixed;
-  }
-
-  :is(th, td) {
-    padding: 8px;
-    text-align: start;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-
-  thead th {
-    position: sticky;
-    top: 0;
-    background: ${colors.secondarySurface};
-    color: ${colors.text};
-    font-size: 12px;
-
-    &:first-child {
-      width: 42%;
-      border-start-start-radius: 6px;
-    }
-
-    &:last-child {
-      width: 24%;
-      border-start-end-radius: 6px;
-    }
-  }
-
-  tbody > tr > :is(th, td) {
-    border-block-start: 1px solid ${colors.hairline};
-  }
-
-  tbody th {
-    font-weight: 600;
+  dd {
+    order: -1;
   }
 `;
 
-export const AffectedFormIntegrationName = styled.span`
-  display: inline-flex;
+export const StatusMetricDetail = styled.small`
+  padding-inline-start: 32px;
+  color: ${colors.muted};
+  font-size: 12px;
+  line-height: 1.4;
+`;
+
+export const DeadlineDetail = styled.small`
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-
-  > span[aria-hidden] {
-    display: flex;
-    flex: 0 0 16px;
-  }
-
-  svg {
-    display: block;
-    width: 16px;
-    height: 16px;
-  }
+  gap: 3px 6px;
+  margin-block-start: 4px;
 `;
 
 export const DeadlineCountdown = styled.span<{
   $tone?: "error" | "warning";
 }>`
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: ${colors.secondarySurface};
   color: ${colors.muted};
   font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 
   ${({ $tone }) =>
     $tone === "error" &&
     `
+    background-color: var(--bg-error, ${integrationStatusColors.error.background});
     color: light-dark(${colors.red700}, var(--fg-error));
   `}
 
   ${({ $tone }) =>
     $tone === "warning" &&
     `
+    background-color: var(--bg-warning, ${integrationStatusColors.warning.background});
     color: ${integrationStatusColors.warning.foreground};
   `}
 `;
 
 export const StatusSection = styled.section<{ $status: "error" | "warning" }>`
-  --integration-section-foreground: ${({ $status }) => integrationStatusColors[$status].foreground};
-  --integration-section-background: ${({ $status }) => integrationStatusColors[$status].background};
-  --integration-section-rule: ${({ $status }) => integrationStatusColors[$status].border};
-
-  border: 1px solid var(--integration-section-rule);
+  border: 1px solid ${({ $status }) => statusBorder($status)};
   border-radius: 8px;
-  background: color-mix(in srgb, var(--integration-section-background) 40%, ${colors.surface});
+  background: ${colors.surface};
+`;
 
-  & + & {
-    margin-block-start: 14px;
+export const StatusTableFrame = styled.div`
+  padding: 8px 12px 0;
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    min-width: 37rem;
+    border-spacing: 0;
+    table-layout: fixed;
   }
 
-  > h3 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--integration-section-rule);
-    border-start-start-radius: 7px;
-    border-start-end-radius: 7px;
-    background: var(--integration-section-background);
-    color: ${colors.text};
-    font-size: 14px;
-    line-height: 20px;
+  :is(th, td) {
+    padding: 9px 8px;
+    text-align: start;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
 
-    i,
-    svg {
-      flex: 0 0 16px;
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-      line-height: 1;
-      color: var(--integration-section-foreground);
-      fill: currentColor;
+  thead th {
+    background: ${colors.secondarySurface};
+    color: ${colors.text};
+    font-size: 12px;
+
+    &:first-child {
+      width: 19%;
+      border-start-start-radius: 6px;
+    }
+
+    &:nth-child(3) {
+      width: 27%;
+    }
+
+    &:last-child {
+      width: clamp(8rem, 13cqw, 10rem);
+      border-start-end-radius: 6px;
     }
   }
-`;
 
-export const StatusList = styled.ul`
-  margin: 0;
-  padding: 0;
-  list-style: none;
-`;
-
-export const StatusRow = styled.li`
-  display: grid;
-  grid-template-columns: 10.5rem minmax(0, 1fr) auto;
-  grid-template-areas: "provider message actions";
-  align-items: center;
-  gap: 4px 12px;
-  padding: 9px 12px;
-
-  & + & {
+  tbody :is(th, td) {
     border-block-start: 1px solid ${colors.hairline};
   }
 
-  @container (max-width: 50rem) {
-    grid-template-columns: minmax(8rem, 10.5rem) minmax(0, 1fr);
-    grid-template-areas: "provider message" ". actions";
-    align-items: start;
-  }
-
-  @container (max-width: 27rem) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "provider" "message" "actions";
+  tbody small {
+    color: ${colors.muted};
   }
 `;
 
-export const StatusTitle = styled.strong`
-  grid-area: provider;
+export const StatusTitle = styled.span`
   display: flex;
   align-items: center;
   gap: 6px;
@@ -386,15 +331,25 @@ export const StatusTitle = styled.strong`
   }
 `;
 
-export const StatusMessage = styled.p`
-  grid-area: message;
-  margin: 0;
+export const StatusMessage = styled.div`
   color: ${colors.text};
-  overflow-wrap: anywhere;
+
+  &:focus {
+    border-radius: 4px;
+    outline: 2px solid var(--link-color);
+    outline-offset: 2px;
+  }
+
+  & + & {
+    margin-block-start: 5px;
+  }
+`;
+
+export const ConnectionErrorLabel = styled.span`
+  color: light-dark(${colors.red700}, var(--fg-error));
 `;
 
 export const StatusActions = styled.div`
-  grid-area: actions;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

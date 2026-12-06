@@ -25,7 +25,6 @@
     "mollie/mollie-api-php": "^2.0",
     "ext-json": "*",
     "ext-zip": "*",
-    "phpoffice/phpspreadsheet": "^5.3",
     "composer/class-map-generator": "^1.1",
     "tecnickcom/tcpdf": "^6.4",
     "fakerphp/faker": "^1.0",

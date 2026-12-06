@@ -68,15 +68,26 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface, 
 
         $sites = \Craft::$app->getSites();
         $originalSiteId = $sites->getCurrentSite()->id;
+        $originalLanguage = \Craft::$app->language;
+        $site = null === $this->siteId ? $sites->getPrimarySite() : $sites->getSiteById($this->siteId, false);
+        if (!$site) {
+            $freeform->mailer->reportNotificationFailure(
+                ActivityContext::MAIL_FORM_RESOLUTION_FAILED,
+                $this->formId,
+                $this->submissionId,
+                $this->notificationId,
+                $this->siteId,
+            );
+
+            return;
+        }
 
         try {
-            $sites->setCurrentSite($this->siteId);
+            $sites->setCurrentSite($site);
+            \Craft::$app->language = $site->language;
 
-            // Set the application language to the site's primary language
-            \Craft::$app->language = $sites->getCurrentSite()->language;
-
-            // We need to pass in the site so when the form loads, we set the translated field labels for that forms site context.
-            $form = $freeform->forms->getFormById($this->formId, $sites->getCurrentSite()->handle);
+            // Load translated field labels in the notification's site context.
+            $form = $freeform->forms->getFormById($this->formId, $site->handle);
             if (!$form) {
                 // The form is not mapped to the submission's site (e.g. a site added after the form was created),
                 // so fall back to the site-less form, the same way Submission::getForm() does.
@@ -160,7 +171,7 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface, 
             // Stop leaking the notification site into the next job
             $sites->setCurrentSite($originalSiteId);
 
-            \Craft::$app->language = $sites->getCurrentSite()->language;
+            \Craft::$app->language = $originalLanguage;
         }
     }
 

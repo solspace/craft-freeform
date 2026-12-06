@@ -31,6 +31,7 @@ use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\SettingsService;
 use yii\base\Behavior;
+use yii\base\InvalidArgumentException;
 use yii\di\Container;
 
 #[CoversClass(SendNotificationsJob::class)]
@@ -41,18 +42,25 @@ class SendNotificationsJobTest extends TestCase
     #[TestWith([true, false])]
     #[TestWith([false, true, true])]
     #[TestWith([true, true, true])]
-    public function testInlineAndQueuedFailuresUseTypedActivity(bool $queued, bool $hasRecipients, bool $retryable = false): void
+    #[TestWith([false, false, false, true])]
+    #[TestWith([true, false, false, true])]
+    public function testInlineAndQueuedFailuresUseTypedActivity(bool $queued, bool $hasRecipients, bool $retryable = false, bool $siteDeleted = false): void
     {
         $activity = $this->createMock(ActivityService::class);
-        $reason = $hasRecipients ? ActivityContext::MAIL_VARIABLES_FAILED : ActivityContext::MAIL_NO_RECIPIENTS;
+        $reason = match (true) {
+            $siteDeleted => ActivityContext::MAIL_FORM_RESOLUTION_FAILED,
+            $hasRecipients => ActivityContext::MAIL_VARIABLES_FAILED,
+            default => ActivityContext::MAIL_NO_RECIPIENTS,
+        };
+        $siteId = $siteDeleted ? 3 : 2;
         $recover = $queued && $retryable;
         $events = [];
         $activity->expects(self::exactly($recover ? 2 : 1))->method('record')->willReturnCallback(
-            static function ($event, $formId, $submissionId, $data) use (&$events, $reason, $hasRecipients): void {
+            static function ($event, $formId, $submissionId, $data) use (&$events, $reason, $hasRecipients, $siteId): void {
                 $events[] = $event;
                 self::assertSame(12, $formId);
                 self::assertSame($hasRecipients ? 0 : 42, $submissionId);
-                self::assertSame(2, $data['siteId']);
+                self::assertSame($siteId, $data['siteId']);
                 self::assertSame('email-error' === $event ? $reason : null, $data['reasonCode'] ?? null);
             },
         );
@@ -101,7 +109,7 @@ class SendNotificationsJobTest extends TestCase
         );
         $app = new class($queue) {
             public int $siteId = 1;
-            public string $language = 'en';
+            public string $language = 'en-CA';
             public object $user;
             public object $view;
             public object $mailer;
@@ -164,9 +172,14 @@ class SendNotificationsJobTest extends TestCase
                 return $this;
             }
 
-            public function setCurrentSite(int $siteId): void
+            public function setCurrentSite(int|object $site): void
             {
-                $this->siteId = $siteId;
+                $site = \is_int($site) ? $this->getSiteById($site, false) : $site;
+                if (!$site) {
+                    throw new InvalidArgumentException('Invalid site');
+                }
+
+                $this->siteId = $site->id;
             }
 
             public function getCurrentSite(): object
@@ -174,8 +187,12 @@ class SendNotificationsJobTest extends TestCase
                 return $this->getSiteById($this->siteId);
             }
 
-            public function getSiteById(int $siteId): object
+            public function getSiteById(int $siteId, bool $withDisabled = true): ?object
             {
+                if (3 === $siteId) {
+                    return null;
+                }
+
                 return (object) ['id' => $siteId, 'handle' => 'site-'.$siteId, 'language' => 1 === $siteId ? 'en' : 'fr'];
             }
         };
@@ -197,7 +214,7 @@ class SendNotificationsJobTest extends TestCase
             (new FreeformQueueHandler($settings))->executeNotificationJob(new SendNotificationsJob([
                 'formId' => 12,
                 'submissionId' => $hasRecipients ? null : 42,
-                'siteId' => 2,
+                'siteId' => $siteId,
                 'recipients' => $hasRecipients ? RecipientCollection::fromArray(['visitor@example.test']) : null,
                 'template' => new NotificationTemplate(),
             ]));
@@ -222,7 +239,7 @@ class SendNotificationsJobTest extends TestCase
             self::assertSame($recover ? ['email-error', 'email-sent'] : ['email-error'], $events);
             self::assertSame($recover ? 1 : 0, $app->mailer->calls);
             self::assertSame(1, $app->siteId);
-            self::assertSame('en', $app->language);
+            self::assertSame('en-CA', $app->language);
         } finally {
             \Craft::$app = $originalApp;
             \Yii::$app = $originalYii;

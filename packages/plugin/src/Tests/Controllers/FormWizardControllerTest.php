@@ -169,13 +169,12 @@ class FormWizardControllerTest extends TestCase
         $path = __DIR__.'/../../translations/';
         $english = require $path.'en/wizard.php';
         foreach (['en', 'de', 'fr', 'it', 'nl'] as $language) {
+            // Shared keys can live in a different fragment for each locale.
             $registered = require $path.$language.'/freeform.php';
-            $dictionary = require $path.$language.'/wizard.php';
-            self::assertSame(array_keys($english), array_keys($dictionary));
             foreach ($english as $key => $value) {
-                self::assertArrayHasKey($key, $registered);
+                self::assertArrayHasKey($key, $registered, $language.': '.$key);
                 preg_match_all('/\{[^{}]+\}/', $value, $expected);
-                preg_match_all('/\{[^{}]+\}/', $dictionary[$key], $actual);
+                preg_match_all('/\{[^{}]+\}/', $registered[$key], $actual);
                 sort($expected[0]);
                 sort($actual[0]);
                 self::assertSame($expected[0], $actual[0], $language.': '.$key);

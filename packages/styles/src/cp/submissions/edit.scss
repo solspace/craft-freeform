@@ -1014,7 +1014,7 @@ label.required:after {
     [data-repeater-heading] { color: inherit; }
 
     [data-repeater-layout-row] > [data-field-container] {
-      > label, > fieldset > legend {
+      > label:not(:has(> input)), > fieldset > legend {
         display: block;
         margin-block-end: .25rem;
         font-weight: 600;

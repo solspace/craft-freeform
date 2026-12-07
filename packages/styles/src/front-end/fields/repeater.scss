@@ -309,6 +309,53 @@
   --ff-repeater-remove: #f1aeb5;
 }
 
+:is(.freeform-tailwind-4, .freeform-cp-repeater, .ff-daisy-form, .freeform-bootstrap-5) [data-freeform-repeater] :is([data-field-type="radios"], [data-field-type="checkboxes"]) {
+  > .input-group-one-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+  }
+
+  > label + label {
+    margin-block-start: .25rem;
+  }
+
+  > label, > .input-group-one-line > label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-inline: 0;
+
+    > input {
+      flex: none;
+      margin: 0;
+    }
+  }
+}
+
+.freeform-bootstrap-5 [data-freeform-repeater] :is([data-field-type="radios"], [data-field-type="checkboxes"]) > label:not(:has(> input)) {
+  display: block;
+}
+
+.freeform-tailwind-4 [data-freeform-repeater] [data-field-type="checkboxes"] input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 8 2.5 2.5L12 5' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100%;
+}
+
+.freeform-cp-repeater [data-freeform-repeater] :is([data-field-type="radios"], [data-field-type="checkboxes"]) {
+  > label, > .input-group-one-line > label {
+    font-weight: 400;
+
+    > input {
+      inline-size: 1rem;
+      block-size: 1rem;
+      accent-color: var(--ff-repeater-accent);
+    }
+  }
+}
+
 .freeform-tailwind-4[data-freeform-theme="dark"] [data-freeform-repeater] {
   --ff-repeater-border: color-mix(in srgb, white 16%, transparent);
   --ff-repeater-header: rgb(0 0 0 / 16%);

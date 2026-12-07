@@ -12,7 +12,16 @@
         {% for row in field.itemLayout(key ~ '') %}
             <div data-repeater-layout-row>
                 {% for child in row %}
-                    {% if controlPanel %}
+                    {% if controlPanel and child.type == 'dropdown' %}
+                        {{ child.renderContainerOpeningTag({attributes: {label: {'+class': child.required ? 'required' : ''}}}) }}
+                        {% set instructionsBelow = child.parameters.instructions|default('')|lower == 'below' %}
+                        {{ child.renderLabel }}
+                        {% if not instructionsBelow %}{{ child.renderInstructions }}{% endif %}
+                        <div class="select fullwidth">{{ child.renderInput }}</div>
+                        {% if instructionsBelow %}{{ child.renderInstructions }}{% endif %}
+                        {{ child.renderErrors }}
+                        {{ child.renderContainerClosingTag }}
+                    {% elseif controlPanel %}
                         {{ child.render({
                             attributes: {
                                 label: { '+class': child.required ? 'required' : '' },

@@ -20,6 +20,8 @@ use Twig\Markup;
 
 interface FieldInterface
 {
+    public const EVENT_RESOLVE_DEFAULT_VALUE = 'resolve-default-value';
+
     public const EVENT_TRANSFORM_FROM_POST = 'transform-from-post';
     public const EVENT_TRANSFORM_FROM_STORAGE = 'transform-from-storage';
     public const EVENT_TRANSFORM_FOR_STORAGE = 'transform-for-storage';

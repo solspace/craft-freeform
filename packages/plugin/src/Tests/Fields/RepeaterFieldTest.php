@@ -4,15 +4,23 @@ namespace Solspace\Freeform\Tests\Fields;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Form\Context\Request\DefaultValuesContext;
+use Solspace\Freeform\Bundles\Form\Context\Request\StorageContext;
+use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\TextField;
+use Solspace\Freeform\Form\Bags\PropertyBag;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Form\Layout\Row;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PreviewState;
+use Solspace\Freeform\Library\Translations\TranslationTable;
+use Solspace\Freeform\Services\Form\TranslationsService;
 use yii\base\Event;
 
 #[CoversClass(RepeaterField::class)]
@@ -56,6 +64,68 @@ class RepeaterFieldTest extends TestCase
         self::assertFalse($field->isValid());
     }
 
+    public function testBlankItemsDoNotSatisfyTheMinimumWhenChildFieldsAreOptional(): void
+    {
+        [$field, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $field->acceptPost(['complete' => '1', 'rows' => [
+            3 => ['_present' => '1', 'name-uid' => 'Ada'],
+            5 => ['_present' => '1'],
+            9 => ['_present' => '1'],
+        ]]);
+        $field->validate($form);
+
+        self::assertFalse($field->isValid());
+        self::assertSame([], $field->getItemErrors());
+        self::assertSame(['name-uid' => ''], $field->getValue()[1]);
+        self::assertFalse($field->isItemMissing('3'));
+        self::assertTrue($field->isItemMissing('5'));
+        self::assertFalse($field->isItemMissing('9'));
+        self::assertFalse($field->isItemMissing('__FF_REPEATER_ITEM__'));
+
+        $layout = new FormLayout();
+        $layout->getFields()->add($field);
+        $properties = new PropertyBag($form);
+        $properties->set(Form::PROPERTY_STORED_VALUES, ['attendees' => $field->getValue()]);
+        $form->method('getLayout')->willReturn($layout);
+        $form->method('getProperties')->willReturn($properties);
+        $storage = (new \ReflectionClass(StorageContext::class))->newInstanceWithoutConstructor();
+        $storage->loadStoredValues(new RegisterContextEvent($form));
+        self::assertSame([3, 5, 9], array_keys($field->getItems()));
+        self::assertTrue($field->isItemMissing('5'));
+
+        $field->setValue([]);
+        self::assertFalse($field->isItemMissing('5'));
+    }
+
+    public function testApiRowsWithZeroCountButWhitespaceOnlyRowsDoNot(): void
+    {
+        [$field, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $field->acceptApiValue([['name-uid' => 'Ada'], ['name-uid' => " \t"], ['name-uid' => 0]]);
+        $field->validate($form);
+
+        self::assertTrue($field->isValid());
+        self::assertSame('0', $field->getValue()[2]['name-uid']);
+
+        [$field, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $field->acceptApiValue([['name-uid' => 'Ada'], ['name-uid' => " \t"]]);
+        $field->validate($form);
+
+        self::assertFalse($field->isValid());
+    }
+
+    public function testHistoricalAnswersArePreservedButDoNotCountAsCurrentAnswers(): void
+    {
+        [$field, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $field->acceptPost(['complete' => '1', 'rows' => [
+            ['_present' => '1', 'name-uid' => 'Ada'],
+            ['_present' => '1'],
+        ]], [[], ['removed-uid' => 'Historical answer']]);
+        $field->validate($form);
+
+        self::assertFalse($field->isValid());
+        self::assertSame(['removed-uid' => 'Historical answer', 'name-uid' => ''], $field->getValue()[1]);
+    }
+
     public function testChildErrorsUseTheSubmittedItemIndex(): void
     {
         [$field, $form] = $this->makeField();
@@ -92,11 +162,65 @@ class RepeaterFieldTest extends TestCase
         self::assertSame([['name-uid' => 'Ada']], $field->getValue());
     }
 
-    private function makeField(): array
+    public function testNestedDefaultsEvaluateFakerAndKeepSubmittedValues(): void
+    {
+        $expression = '{{ faker.uuid|raw }}';
+        [$repeater] = $this->makeField($expression);
+
+        $translations = $this->getMockBuilder(TranslationsService::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getTranslationTable'])
+            ->getMock()
+        ;
+        $translations->method('getTranslationTable')->willReturn(new TranslationTable());
+        $context = new DefaultValuesContext(new TranslationProvider($translations));
+        $plugin = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
+        $plugin->set('translations', $translations);
+        $previousApp = \Craft::$app;
+        $previousYiiApp = \Yii::$app;
+        \Yii::$app = (object) ['loadedModules' => []];
+        Freeform::setInstance($plugin);
+        \Craft::$app = new class {
+            public function getLocale(): object
+            {
+                return (object) ['id' => 'en_US'];
+            }
+        };
+
+        try {
+            foreach (['0', '__FF_REPEATER_ITEM__'] as $index) {
+                $value = $repeater->getItemLayout($index)[0][0]->getValue();
+                self::assertMatchesRegularExpression('/^[a-f0-9-]{36}$/D', $value);
+            }
+
+            $first = $repeater->generateFakerValues();
+            $second = $repeater->generateFakerValues();
+            self::assertMatchesRegularExpression('/^[a-f0-9-]{36}$/D', $first['name-uid']);
+            self::assertMatchesRegularExpression('/^[a-f0-9-]{36}$/D', $second['name-uid']);
+            self::assertNotSame($first, $second);
+
+            $repeater->setValue([['name-uid' => '']]);
+            self::assertSame('', $repeater->getItemLayout('0')[0][0]->getValue());
+
+            $repeater->acceptPost(['complete' => '1', 'rows' => [
+                ['_present' => '1', 'name-uid' => $expression],
+            ]]);
+            self::assertSame($expression, $repeater->getItemLayout('0')[0][0]->getValue());
+        } finally {
+            \Craft::$app = $previousApp;
+            \Yii::$app = $previousYiiApp;
+            Event::off(Form::class, Form::EVENT_REGISTER_CONTEXT, [$context, 'handleDefaultValues']);
+            Event::off(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$context, 'handleDefaultValues']);
+            Event::off(Form::class, Form::EVENT_QUICK_LOAD, [$context, 'handleDefaultValues']);
+            Event::off(FieldInterface::class, FieldInterface::EVENT_RESOLVE_DEFAULT_VALUE, [$context, 'handleFieldDefaultValue']);
+        }
+    }
+
+    private function makeField(string $defaultValue = '', int $minimum = 0, bool $childRequired = true): array
     {
         $form = $this->createMock(Form::class);
         $child = new TextField($form);
-        foreach (['uid' => 'name-uid', 'handle' => 'renamedChild', 'label' => 'Renamed child', 'required' => true] as $key => $value) {
+        foreach (['uid' => 'name-uid', 'handle' => 'renamedChild', 'label' => 'Renamed child', 'required' => $childRequired, 'defaultValue' => $defaultValue] as $key => $value) {
             (new \ReflectionProperty(TextField::class, $key))->setValue($child, $value);
         }
 
@@ -113,7 +237,7 @@ class RepeaterFieldTest extends TestCase
             ->getMock()
         ;
         $field->method('translate')->willReturnCallback(static fn ($key, $default) => $default);
-        foreach (['layout' => $layout, 'handle' => 'attendees', 'maxItems' => 1] as $key => $value) {
+        foreach (['layout' => $layout, 'handle' => 'attendees', 'required' => $minimum > 0, 'minItems' => $minimum, 'maxItems' => $minimum > 0 ? 4 : 1] as $key => $value) {
             (new \ReflectionProperty(RepeaterField::class, $key))->setValue($field, $value);
         }
 

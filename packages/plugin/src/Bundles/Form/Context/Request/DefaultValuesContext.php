@@ -5,8 +5,10 @@ namespace Solspace\Freeform\Bundles\Form\Context\Request;
 use Faker\Factory;
 use Faker\Generator;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
+use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Fields\BaseOptionsField;
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Fields\Interfaces\DefaultValueInterface;
 use Solspace\Freeform\Fields\Interfaces\GeneratedOptionsInterface;
@@ -26,6 +28,7 @@ class DefaultValuesContext
         Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'handleDefaultValues']);
         Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'handleDefaultValues']);
         Event::on(Form::class, Form::EVENT_QUICK_LOAD, [$this, 'handleDefaultValues']);
+        Event::on(FieldInterface::class, FieldInterface::EVENT_RESOLVE_DEFAULT_VALUE, [$this, 'handleFieldDefaultValue']);
     }
 
     public function handleDefaultValues(FormEventInterface $event): void
@@ -41,46 +44,58 @@ class DefaultValuesContext
                 continue;
             }
 
-            if ($field instanceof BaseOptionsField && $field->isSampleDataEnabled()) {
-                $this->optionSamples ??= new OptionSampleDataService();
-                $field->setValue($this->optionSamples->getValue($field));
-
-                continue;
-            }
-
-            $value = null;
-            if ($field instanceof GeneratedOptionsInterface) {
-                $namespace = $this
-                    ->translationProvider
-                    ->getTranslation(
-                        $field,
-                        $field->getUid(),
-                        'optionConfiguration',
-                        null,
-                    )
-                ;
-
-                $value = $namespace->defaultValue ?? null;
-            }
-
-            if (null === $value) {
-                $value = $this
-                    ->translationProvider
-                    ->getTranslation(
-                        $field,
-                        $field->getUid(),
-                        'defaultValue',
-                        $field->getDefaultValue(),
-                    )
-                ;
-            }
-
-            if (TwigHelper::isTwigValue($value) && preg_match('/\bfaker\.\b/', $value)) {
-                $value = $this->getTwig()->render($value, ['faker' => $this->getFaker()]);
-            }
-
-            $field->setValue($value);
+            $field->setValue($this->resolveDefaultValue($field));
         }
+    }
+
+    public function handleFieldDefaultValue(TransformValueEvent $event): void
+    {
+        $field = $event->getField();
+        if ($field instanceof DefaultValueInterface && !$field instanceof CheckboxField) {
+            $event->setValue($this->resolveDefaultValue($field));
+        }
+    }
+
+    private function resolveDefaultValue(FieldInterface&DefaultValueInterface $field): mixed
+    {
+        if ($field instanceof BaseOptionsField && $field->isSampleDataEnabled()) {
+            $this->optionSamples ??= new OptionSampleDataService();
+
+            return $this->optionSamples->getValue($field);
+        }
+
+        $value = null;
+        if ($field instanceof GeneratedOptionsInterface) {
+            $namespace = $this
+                ->translationProvider
+                ->getTranslation(
+                    $field,
+                    $field->getUid(),
+                    'optionConfiguration',
+                    null,
+                )
+            ;
+
+            $value = $namespace->defaultValue ?? null;
+        }
+
+        if (null === $value) {
+            $value = $this
+                ->translationProvider
+                ->getTranslation(
+                    $field,
+                    $field->getUid(),
+                    'defaultValue',
+                    $field->getDefaultValue(),
+                )
+            ;
+        }
+
+        if (TwigHelper::isFakerValue($value)) {
+            $value = $this->getTwig()->render($value, ['faker' => $this->getFaker()]);
+        }
+
+        return $value;
     }
 
     private function getTwig(): IsolatedTwig

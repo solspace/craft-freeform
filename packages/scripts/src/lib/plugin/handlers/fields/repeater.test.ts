@@ -12,7 +12,7 @@ const item = (index: string) => `
     <button type="button" data-repeater-remove></button>
   </fieldset>`;
 
-function setup() {
+function setup(withFaker = false) {
   const form = document.createElement("form");
   form.innerHTML = `
     <fieldset data-freeform-repeater data-minimum="0" data-maximum="2"
@@ -23,6 +23,11 @@ function setup() {
       <button type="button" data-repeater-add>Add attendee</button>
       <div data-repeater-status role="status"></div>
     </fieldset>`;
+  if (withFaker) {
+    const root = form.querySelector<HTMLElement>("[data-freeform-repeater]")!;
+    root.dataset.repeaterFakerUrl = "/repeater/samples";
+    root.dataset.repeaterFakerFailed = "{item} added with defaults.";
+  }
   document.body.append(form);
 
   const reload = vi.fn();
@@ -36,7 +41,10 @@ function setup() {
   };
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
 
 describe("RepeaterHandler", () => {
   it("keeps posted indexes stable when adding and removing items", () => {
@@ -59,6 +67,96 @@ describe("RepeaterHandler", () => {
     add.click();
     expect(rows()[1].querySelector("label")?.htmlFor).toBe("name-4");
     expect(reload).toHaveBeenCalledTimes(3);
+  });
+
+  it("clears a missing item highlight when an answer is entered", () => {
+    const { rows } = setup();
+    const [row] = rows();
+    const field = row.querySelector<HTMLInputElement>(
+      "input:not([type=hidden])",
+    )!;
+    row.setAttribute("data-repeater-item-missing", "");
+    row.setAttribute("aria-invalid", "true");
+    row.setAttribute("aria-describedby", "min-error");
+
+    field.value = " ";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(row.hasAttribute("data-repeater-item-missing")).toBe(true);
+
+    field.value = "0";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(row.hasAttribute("data-repeater-item-missing")).toBe(false);
+    expect(row.hasAttribute("aria-invalid")).toBe(false);
+    expect(row.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("refreshes only the new row on each Add click", async () => {
+    const { add, rows } = setup(true);
+    const field = (row: HTMLElement) =>
+      row.querySelector<HTMLInputElement>("input:not([type=hidden])")!;
+    field(rows()[0]).value = "Entered value";
+
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ values: { "name-uid": "First sample" } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ values: { "name-uid": "Second sample" } }),
+      });
+    vi.stubGlobal("fetch", fetch);
+
+    add.click();
+    expect(add.disabled).toBe(true);
+    await vi.waitFor(() => expect(field(rows()[1]).value).toBe("First sample"));
+    expect(field(rows()[0]).value).toBe("Entered value");
+
+    rows()[1]
+      .querySelector<HTMLButtonElement>("[data-repeater-remove]")!
+      .click();
+    add.click();
+    await vi.waitFor(() =>
+      expect(field(rows()[1]).value).toBe("Second sample"),
+    );
+    expect(field(rows()[0]).value).toBe("Entered value");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds a row with its template defaults when sample refresh fails", async () => {
+    const { add, form, rows } = setup(true);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
+
+    add.click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    expect(add.disabled).toBe(false);
+    expect(form.querySelector("[data-repeater-status]")?.textContent).toBe(
+      "Attendee 2 added with defaults.",
+    );
+  });
+
+  it("discards a delayed response after form reset", async () => {
+    const { add, form, rows } = setup(true);
+    let complete!: (response: unknown) => void;
+    const fetch = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    add.click();
+    form.dispatchEvent(new Event(events.form.reset));
+    const [{ signal }] = fetch.mock.calls.map(([, options]) => options);
+    expect(signal.aborted).toBe(true);
+    complete({
+      ok: true,
+      json: async () => ({ values: { "name-uid": "Too late" } }),
+    });
+
+    await vi.waitFor(() => expect(add.disabled).toBe(false));
+    expect(rows()).toHaveLength(1);
   });
 
   it("restores the configured initial item count after submission", () => {

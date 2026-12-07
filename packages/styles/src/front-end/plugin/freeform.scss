@@ -12,6 +12,11 @@
 @use "../fields/error-colors";
 @use "../components/visual";
 
+// Remove the row margin when conditional rules hide its last visible field.
+[data-freeform-row]:has(> [data-field-container][data-hidden]):not(:has(> :not([data-hidden], [hidden], input[type="hidden"]))) {
+  display: none;
+}
+
 // A visual writing surface; the signature bitmap remains transparent.
 canvas[data-signature-customize-appearance="false"] {
   background-color: #fff;

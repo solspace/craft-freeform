@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
+use craft\helpers\UrlHelper;
 use craft\web\View;
 use GraphQL\Type\Definition\Type as GqlType;
 use Solspace\Freeform\Attributes\Field\Type;
@@ -32,12 +33,15 @@ use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\TwigHelper;
 use yii\base\Event;
+use yii\helpers\Json;
 
 #[Type(name: 'Repeater', typeShorthand: 'repeater', iconPath: __DIR__.'/../Icons/repeater.svg')]
 class RepeaterField extends AbstractField implements ExtraFieldInterface, NestedLayoutInterface
 {
     public const MAX_ITEMS = 100;
+    public const SAMPLE_TOKEN_PURPOSE = 'freeform-repeater-samples';
     private const MAX_BYTES = 1_000_000;
 
     #[ValueTransformer(GroupFieldLayoutTransformer::class)]
@@ -59,7 +63,7 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
 
     #[Section('repeater')]
     #[Translatable]
-    #[Input\Text(label: 'Item label', instructions: 'Use {n} for the item number.')]
+    #[Input\Text(label: 'Item label', instructions: 'Use `{n}` for the item number.')]
     protected string $itemLabel = 'Item {n}';
 
     #[Section('repeater')]
@@ -69,11 +73,12 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
 
     #[Section('repeater')]
     #[Translatable]
-    #[Input\Text(label: 'Remove button label', instructions: 'Use {n} for the item number.')]
+    #[Input\Text(label: 'Remove button label', instructions: 'Use `{n}` for the item number.')]
     protected string $removeLabel = 'Remove item {n}';
 
     /** @var array<int, array<string, AbstractField>> */
     private array $submittedFields = [];
+    private array $missingItemKeys = [];
     private ?string $requestError = null;
     private ?string $renderId = null;
 
@@ -171,6 +176,7 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         }
 
         $this->submittedFields = [];
+        $this->missingItemKeys = [];
         $this->requestError = null;
 
         return parent::setValue(\is_array($value) ? array_filter($value, 'is_array') : null);
@@ -284,6 +290,17 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         return $this->value ?? array_fill(0, $this->getInitialCount(), []);
     }
 
+    /** @return list<string> */
+    public function getMissingItemKeys(): array
+    {
+        return array_map('strval', array_keys($this->missingItemKeys));
+    }
+
+    public function isItemMissing(string $index): bool
+    {
+        return isset($this->missingItemKeys[$index]);
+    }
+
     public function getItemLayout(string $index): array
     {
         $values = $this->value[$index] ?? null;
@@ -304,7 +321,11 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
                 }
 
                 $field = $this->makeField($definition, $index);
-                $value = null === $values && $field instanceof DefaultValueInterface ? $field->getDefaultValue() : ($values[$uid] ?? null);
+                $value = $values[$uid] ?? null;
+                if (null === $values && $field instanceof DefaultValueInterface) {
+                    $value = $this->resolveDefaultValue($field);
+                }
+
                 if ($field instanceof CheckboxField) {
                     $field->setChecked(null === $values ? $field->isCheckedByDefault() : (bool) $value);
                 }
@@ -315,6 +336,37 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         }
 
         return $layout;
+    }
+
+    public function getFakerUrl(): ?string
+    {
+        $form = $this->getForm();
+        if (!$form->getId() || !$this->getFakerDefinitions()) {
+            return null;
+        }
+
+        $reference = Json::encode([
+            'formId' => $form->getId(),
+            'site' => $form->getSiteHandle(),
+            'fieldUid' => $this->getUid(),
+        ]);
+        $token = base64_encode(\Craft::$app->getSecurity()->encryptByKey($reference, info: self::SAMPLE_TOKEN_PURPOSE));
+
+        return UrlHelper::actionUrl('freeform/repeater/sample-values', ['token' => $token]);
+    }
+
+    /** @return array<string, string> */
+    public function generateFakerValues(): array
+    {
+        $values = [];
+        foreach ($this->getFakerDefinitions() as $uid => $field) {
+            $value = $this->resolveDefaultValue($field);
+            if (\is_scalar($value)) {
+                $values[$uid] = (string) $value;
+            }
+        }
+
+        return $values;
     }
 
     public static function supports(string $class): bool
@@ -350,8 +402,15 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
             return;
         }
 
-        if (\count($this->getValue()) < $this->getMinimum()) {
-            $this->addError(Freeform::t('Add at least {count} items.', ['count' => $this->getMinimum()]));
+        $minimum = $this->getMinimum();
+        if ($minimum > 0) {
+            $items = $this->getItems();
+            $blankItems = $this->getBlankItemKeys($items);
+            $missing = $minimum - (\count($items) - \count($blankItems));
+            if ($missing > 0) {
+                $this->missingItemKeys = array_fill_keys(\array_slice($blankItems, 0, $missing), true);
+                $this->addError(Freeform::t('Enter a value in each of at least {count} items.', ['count' => $minimum]));
+            }
         }
 
         foreach ($this->submittedFields as $fields) {
@@ -374,9 +433,31 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
     {
         return \Craft::$app->getView()->renderTemplate(
             'freeform-repeater/field',
-            ['field' => $this],
+            [
+                'field' => $this,
+                'controlPanel' => false === $this->getParameters()->useCustomAttributes && \Craft::$app->getRequest()->getIsCpRequest(),
+            ],
             View::TEMPLATE_MODE_SITE,
         );
+    }
+
+    private function getBlankItemKeys(array $items): array
+    {
+        $definitions = $this->getDefinitions();
+        $blank = [];
+        foreach ($items as $key => $item) {
+            foreach (array_intersect_key($item, $definitions) as $value) {
+                foreach ((array) $value as $answer) {
+                    if (\is_scalar($answer) && '' !== trim((string) $answer)) {
+                        continue 3;
+                    }
+                }
+            }
+
+            $blank[] = $key;
+        }
+
+        return $blank;
     }
 
     private function getDefinitions(): array
@@ -391,6 +472,25 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         }
 
         return $fields;
+    }
+
+    /** @return array<string, AbstractField&DefaultValueInterface> */
+    private function getFakerDefinitions(): array
+    {
+        return array_filter(
+            $this->getDefinitions(),
+            static fn (AbstractField $field) => $field instanceof DefaultValueInterface
+                && !$field instanceof CheckboxField
+                && TwigHelper::isFakerValue($field->getDefaultValue()),
+        );
+    }
+
+    private function resolveDefaultValue(AbstractField&DefaultValueInterface $field): mixed
+    {
+        $event = new TransformValueEvent($field, $field->getDefaultValue());
+        Event::trigger(FieldInterface::class, FieldInterface::EVENT_RESOLVE_DEFAULT_VALUE, $event);
+
+        return $event->getValue();
     }
 
     private function makeField(AbstractField $definition, string $index): AbstractField

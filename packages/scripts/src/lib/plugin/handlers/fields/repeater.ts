@@ -6,9 +6,13 @@ const selector = "[data-freeform-repeater]";
 const placeholder = "__FF_REPEATER_ITEM__";
 
 export default class RepeaterHandler implements FreeformHandler {
+  private pendingSamples = new WeakMap<HTMLElement, AbortController>();
+
   constructor(private freeform: Freeform) {
     const { form } = freeform;
     form.addEventListener("click", this.click);
+    form.addEventListener("input", this.clearMissingItem);
+    form.addEventListener("submit", this.cancelSampleRequests);
     form.addEventListener(events.form.reset, this.reset);
     this.reload();
   }
@@ -27,7 +31,7 @@ export default class RepeaterHandler implements FreeformHandler {
       "[data-repeater-add], [data-repeater-remove]",
     );
     const root = button?.closest<HTMLElement>(selector);
-    if (!root) return;
+    if (!button || !root) return;
 
     if (button.hasAttribute("data-repeater-add")) {
       if (button.getAttribute("aria-disabled") === "true") {
@@ -35,16 +39,7 @@ export default class RepeaterHandler implements FreeformHandler {
         return;
       }
 
-      const item = this.append(root);
-      this.update(root);
-      if (!item) return;
-      this.freeform._resetHandlers();
-      this.notify(root, "added", this.label(item));
-      const input = item.querySelector<HTMLElement>(
-        'input:not([type="hidden"], [disabled]), select:not([disabled]), textarea:not([disabled])',
-      );
-      (input ?? item).focus();
-      this.changed();
+      void this.addItem(root, button);
       return;
     }
 
@@ -66,6 +61,96 @@ export default class RepeaterHandler implements FreeformHandler {
     this.changed();
   };
 
+  private clearMissingItem = ({ target }: Event): void => {
+    if (
+      !(
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement
+      ) ||
+      !target.value.trim() ||
+      (target instanceof HTMLInputElement &&
+        (target.type === "hidden" ||
+          (["checkbox", "radio"].includes(target.type) && !target.checked)))
+    )
+      return;
+
+    const item = target.closest("[data-repeater-item-missing]");
+    if (!item) return;
+
+    item.removeAttribute("data-repeater-item-missing");
+    item.removeAttribute("aria-invalid");
+    item.removeAttribute("aria-describedby");
+  };
+
+  private async addItem(
+    root: HTMLElement,
+    button: HTMLButtonElement,
+  ): Promise<void> {
+    const url = root.dataset.repeaterFakerUrl;
+    let samples = new Map<string, string>();
+    let sampleFailed = false;
+
+    if (url) {
+      if (this.pendingSamples.has(root)) return;
+
+      const controller = new AbortController();
+      this.pendingSamples.set(root, controller);
+      button.disabled = true;
+      const timeout = window.setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch(url, {
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Could not refresh Repeater samples");
+        const data = (await response.json()) as {
+          values: Record<string, string>;
+        };
+        samples = new Map(Object.entries(data.values));
+      } catch {
+        sampleFailed = true;
+      } finally {
+        window.clearTimeout(timeout);
+        button.disabled = false;
+      }
+
+      if (this.pendingSamples.get(root) !== controller) return;
+      this.pendingSamples.delete(root);
+      if (!root.isConnected) return;
+    }
+
+    const item = this.append(root, samples);
+    this.update(root);
+    if (!item) return;
+
+    this.freeform._resetHandlers();
+    const label = this.label(item);
+    if (sampleFailed && root.dataset.repeaterFakerFailed) {
+      this.announce(
+        root,
+        root.dataset.repeaterFakerFailed.replaceAll("{item}", label),
+      );
+    } else {
+      this.notify(root, "added", label);
+    }
+    const input = item.querySelector<HTMLElement>(
+      'input:not([type="hidden"], [disabled]), select:not([disabled]), textarea:not([disabled])',
+    );
+    (input ?? item).focus();
+    this.changed();
+  }
+
+  private cancelSampleRequests = (): void => {
+    for (const root of this.freeform.form.querySelectorAll<HTMLElement>(
+      selector,
+    )) {
+      this.pendingSamples.get(root)?.abort();
+      this.pendingSamples.delete(root);
+    }
+  };
+
   private changed(): void {
     this.freeform.form.dispatchEvent(
       new CustomEvent("freeform-repeater-changed", { bubbles: true }),
@@ -73,6 +158,7 @@ export default class RepeaterHandler implements FreeformHandler {
   }
 
   private reset = (): void => {
+    this.cancelSampleRequests();
     this.freeform.form
       .querySelectorAll<HTMLElement>(selector)
       .forEach((root) => {
@@ -88,7 +174,10 @@ export default class RepeaterHandler implements FreeformHandler {
     this.freeform._resetHandlers();
   };
 
-  private append(root: HTMLElement): HTMLElement | null {
+  private append(
+    root: HTMLElement,
+    samples?: ReadonlyMap<string, string>,
+  ): HTMLElement | null {
     const template = root.querySelector<HTMLTemplateElement>(
       "[data-repeater-template]",
     );
@@ -107,6 +196,18 @@ export default class RepeaterHandler implements FreeformHandler {
             value.replaceAll(placeholder, String(index)),
           );
         }
+      }
+    }
+
+    if (samples?.size) {
+      for (const control of item.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      >(
+        'input:not([type="hidden"], [type="radio"], [type="checkbox"]), textarea, select',
+      )) {
+        const uid = control.name.match(/\[([^\]]+)\](?:\[\])?$/)?.[1];
+        const value = uid && samples.get(uid);
+        if (typeof value === "string") control.value = value;
       }
     }
 

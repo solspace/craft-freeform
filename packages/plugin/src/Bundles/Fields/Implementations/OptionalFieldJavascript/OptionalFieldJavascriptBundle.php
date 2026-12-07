@@ -5,7 +5,6 @@ namespace Solspace\Freeform\Bundles\Fields\Implementations\OptionalFieldJavascri
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\DatetimeField;
 use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
-use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -26,10 +25,8 @@ class OptionalFieldJavascriptBundle extends FeatureBundle
     {
         $form = $event->getForm();
         $attributes = $form->getAttributes();
-        foreach ($form->getLayout()->getFields() as $field) {
-            if (($field instanceof DatetimeField && $field->isUseDatepicker())
-                || ($field instanceof RepeaterField && $this->hasRepeaterDatepicker($field))
-            ) {
+        foreach ($form->getLayout()->getFieldsWithRepeaterChildren() as $field) {
+            if ($field instanceof DatetimeField && $field->isUseDatepicker()) {
                 $attributes->set('data-scripts-datepicker', true);
             }
 
@@ -41,18 +38,5 @@ class OptionalFieldJavascriptBundle extends FeatureBundle
                 $attributes->set('data-scripts-signature', true);
             }
         }
-    }
-
-    private function hasRepeaterDatepicker(RepeaterField $field): bool
-    {
-        foreach ($field->getLayout()?->getRows() ?? [] as $row) {
-            foreach ($row->getFields(DatetimeField::class) as $child) {
-                if ($child->isUseDatepicker() && $field->supportsDefinition($child)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 }

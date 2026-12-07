@@ -277,6 +277,25 @@ class SubmissionsController extends BaseController
             return $this->renderSubmissionEditor($model, $site);
         }
 
+        $newRepeaterAssets = [];
+        foreach ($model->getFieldCollection()->getList(RepeaterField::class) as $field) {
+            try {
+                $newRepeaterAssets = array_merge($newRepeaterAssets, Freeform::getInstance()->files->uploadRepeaterFiles($field, $model->getForm()));
+            } catch (\Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException) {
+                $errors = [$field->getHandle() => $field->getErrors()] + $field->getItemErrors();
+                if ($this->request->isAjax) {
+                    return $this->asJson(['success' => false, 'errors' => $errors]);
+                }
+
+                \Craft::$app->session->setError(Freeform::t('Review the highlighted fields before saving the submission.'));
+                $site = ($model->siteId ? \Craft::$app->sites->getSiteById($model->siteId) : null)
+                    ?? \Craft::$app->sites->getCurrentSite();
+
+                return $this->renderSubmissionEditor($model, $site);
+            }
+            $repeaterValues[$field->getHandle()] = $field->getValue();
+        }
+
         $this->removeStaleAssets($model, $post);
         $post = $this->uploadAndAddFiles($model->getForm(), $post);
         foreach ($model->getFieldCollection()->getList(AiField::class) as $field) {
@@ -288,6 +307,10 @@ class SubmissionsController extends BaseController
         $this->trigger(self::EVENT_BEFORE_UPDATE, $event);
 
         if ($event->isValid && \Craft::$app->getElements()->saveElement($model)) {
+            foreach (UnfinalizedFileRecord::findAll(['assetId' => $newRepeaterAssets]) as $record) {
+                $record->delete();
+            }
+
             // Update title for each site
             if ($model->getForm()->getSettings()->getGeneral()->translations) {
                 $sites = \Craft::$app->sites->getAllSiteIds();

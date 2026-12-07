@@ -5,14 +5,32 @@ namespace Solspace\Freeform\Tests\Fields;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Fields\Implementations\OptionalFieldJavascript\OptionalFieldJavascriptBundle;
+use Solspace\Freeform\Bundles\Fields\Implementations\PhoneField\PhoneFieldBundle;
+use Solspace\Freeform\Bundles\Fields\Validation\ConfirmationFieldValidation;
+use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
+use Solspace\Freeform\Bundles\Fields\Validation\PhoneValidation;
+use Solspace\Freeform\Bundles\Fields\Validation\RangeFieldValidation;
+use Solspace\Freeform\Bundles\Fields\Validation\RatingFieldValidation;
 use Solspace\Freeform\Bundles\Form\Context\Request\DefaultValuesContext;
 use Solspace\Freeform\Bundles\Form\Context\Request\StorageContext;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
 use Solspace\Freeform\Events\Forms\RegisterContextEvent;
+use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\CheckboxField;
+use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Fields\Implementations\HiddenField;
+use Solspace\Freeform\Fields\Implementations\Pro\ConfirmationField;
 use Solspace\Freeform\Fields\Implementations\Pro\DatetimeField;
+use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
+use Solspace\Freeform\Fields\Implementations\Pro\InvisibleField;
+use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
+use Solspace\Freeform\Fields\Implementations\Pro\PasswordField;
+use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
+use Solspace\Freeform\Fields\Implementations\Pro\RangeField;
+use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Bags\PropertyBag;
@@ -29,6 +47,7 @@ use yii\base\Event;
 
 #[CoversClass(RepeaterField::class)]
 #[CoversClass(OptionalFieldJavascriptBundle::class)]
+#[CoversClass(PhoneFieldBundle::class)]
 class RepeaterFieldTest extends TestCase
 {
     public function testHistoricalRowsAndRemovedChildValuesSurviveAnEdit(): void
@@ -154,6 +173,36 @@ class RepeaterFieldTest extends TestCase
         }
     }
 
+    public function testUncheckedRequiredCheckboxIsValidatedInItsOwnRow(): void
+    {
+        [$repeater, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $checkbox = new CheckboxField($form);
+        (new \ReflectionProperty(CheckboxField::class, 'required'))->setValue($checkbox, true);
+        $this->addItemFields($repeater, ['consent' => $checkbox]);
+
+        $validate = static function (ValidateEvent $event): void {
+            $field = $event->getField();
+            if ($field instanceof CheckboxField && $field->isRequired() && '' === $field->getValue()) {
+                $field->addError('Please confirm.');
+            }
+        };
+        Event::on(FieldInterface::class, FieldInterface::EVENT_VALIDATE, $validate);
+
+        try {
+            $repeater->acceptPost(['complete' => '1', 'rows' => [
+                2 => ['_present' => '1', 'name-uid' => 'Ada', 'consent' => 'yes'],
+                5 => ['_present' => '1', 'name-uid' => 'Lin'],
+            ]]);
+            $repeater->validate($form);
+
+            self::assertFalse($repeater->isValid());
+            self::assertSame(['attendees[rows][5][consent]' => ['Please confirm.']], $repeater->getItemErrors());
+            self::assertSame(['yes', ''], array_column($repeater->getValue(), 'consent'));
+        } finally {
+            Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, $validate);
+        }
+    }
+
     public function testPreviewRestoresRepeatedAnswersFromAnotherPage(): void
     {
         [$field, $form] = $this->makeField();
@@ -240,6 +289,153 @@ class RepeaterFieldTest extends TestCase
             $bundle->attachAttributes(new AttachFormAttributesEvent($form));
 
             self::assertSame($expected, $attributes->get('data-scripts-datepicker') === true, $picker);
+        }
+    }
+
+    public function testRepeaterPhoneRatingAndRangeUseTheirOwnValidationAndStorage(): void
+    {
+        [$repeater, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $phone = new PhoneField($form);
+        (new \ReflectionProperty(PhoneField::class, 'international'))->setValue($phone, true);
+        (new \ReflectionProperty(PhoneField::class, 'allowedCountries'))->setValue($phone, 'US,GB');
+        $fields = ['phone' => $phone, 'rating' => new RatingField($form), 'range' => new RangeField($form)];
+        $row = $repeater->getLayout()->getRows()->getIterator()->current();
+        foreach ($fields as $uid => $field) {
+            (new \ReflectionProperty($field, 'uid'))->setValue($field, $uid);
+            $row->getFields()->add($field);
+            $row->getAllFields()->add($field);
+        }
+
+        $layout = new FormLayout();
+        $layout->getFields()->add($repeater);
+        $form->method('getLayout')->willReturn($layout);
+        $assets = $this->createMock(RenderTagEvent::class);
+        $assets->method('isGenerateTag')->willReturn(true);
+        $assets->method('getForm')->willReturn($form);
+        $assets->expects(self::once())->method('addScript')->with('js/scripts/front-end/fields/phone.js')->willReturnSelf();
+        $bundle = (new \ReflectionClass(PhoneFieldBundle::class))->newInstanceWithoutConstructor();
+        $bundle->attachScripts($assets);
+
+        $validators = [new PhoneValidation(), new RatingFieldValidation(), new RangeFieldValidation()];
+        try {
+            $repeater->acceptPost(['complete' => '1', 'rows' => [
+                2 => ['_present' => '1', 'phone' => '(415) 555-2671', 'rating' => '4', 'range' => '22'],
+                5 => ['_present' => '1', 'phone' => '+44 20 7946 0018', 'rating' => '', 'range' => '0'],
+            ]]);
+            $repeater->validate($form);
+
+            self::assertTrue($repeater->isValid());
+            self::assertSame([
+                ['name-uid' => '', 'phone' => '+14155552671', 'rating' => '4', 'range' => 22],
+                ['name-uid' => '', 'phone' => '+442079460018', 'rating' => null, 'range' => 0],
+            ], $repeater->getValue());
+        } finally {
+            foreach ($validators as $validator) {
+                Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
+            }
+        }
+    }
+
+    public function testPrivateValuesAreValidatedPerItemAndNeverStored(): void
+    {
+        [$repeater, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $password = new PasswordField($form);
+        (new \ReflectionProperty(PasswordField::class, 'label'))->setValue($password, 'Password');
+        $confirmation = new ConfirmationField($form);
+        (new \ReflectionProperty(ConfirmationField::class, 'targetField'))->setValue($confirmation, $password);
+        $invisible = new InvisibleField($form);
+        (new \ReflectionProperty(InvisibleField::class, 'defaultValue'))->setValue($invisible, 'server value');
+        $this->addItemFields($repeater, [
+            'password' => $password,
+            'confirm' => $confirmation,
+            'hidden' => new HiddenField($form),
+            'invisible' => $invisible,
+            'location' => new LocationField($form),
+        ]);
+
+        $translations = $this->getMockBuilder(TranslationsService::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getTranslationTable'])
+            ->getMock()
+        ;
+        $translations->method('getTranslationTable')->willReturn(new TranslationTable());
+        $plugin = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
+        $plugin->set('translations', $translations);
+        $previousApp = \Craft::$app;
+        $previousYiiApp = \Yii::$app;
+        \Yii::$app = (object) ['loadedModules' => []];
+        Freeform::setInstance($plugin);
+        \Craft::$app = new class {
+            public function getLocale(): object
+            {
+                return (object) ['id' => 'en_US'];
+            }
+        };
+
+        $validator = new ConfirmationFieldValidation();
+        try {
+            $repeater->acceptPost(['complete' => '1', 'rows' => [
+                2 => ['_present' => '1', 'password' => 'First123!', 'confirm' => 'First123!', 'hidden' => 'reference', 'invisible' => 'spoofed', 'location' => ['city' => 'Winnipeg']],
+                5 => ['_present' => '1', 'password' => 'Second123!', 'confirm' => 'First123!', 'location' => ['city' => 'Calgary']],
+            ]]);
+            $repeater->validate($form);
+
+            self::assertSame(['attendees[rows][5][confirm]'], array_keys($repeater->getItemErrors()));
+            self::assertSame([
+                ['name-uid' => '', 'hidden' => 'reference', 'invisible' => 'server value', 'location' => ['city' => 'Winnipeg']],
+                ['name-uid' => '', 'hidden' => '', 'invisible' => 'server value', 'location' => ['city' => 'Calgary']],
+            ], $repeater->getValue());
+        } finally {
+            \Craft::$app = $previousApp;
+            \Yii::$app = $previousYiiApp;
+            Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
+            Event::off(\Solspace\Freeform\Services\SubmissionsService::class, \Solspace\Freeform\Services\SubmissionsService::EVENT_BEFORE_SUBMIT, [$validator, 'beforeSubmit']);
+        }
+    }
+
+    public function testFileReferencesAreScopedToAnExistingRow(): void
+    {
+        [$repeater, $form] = $this->makeField(minimum: 2, childRequired: false);
+        $this->addItemFields($repeater, [
+            'manual' => new FileUploadField($form),
+            'drop' => new FileDragAndDropField($form),
+        ]);
+        $previous = [
+            0 => ['manual' => [31, 32], 'drop' => [33]],
+            1 => ['manual' => [34], 'drop' => [35]],
+        ];
+        $repeater->acceptPost([
+            'complete' => '1',
+            'rows' => [
+                0 => ['_present' => '1', 'manual' => ['31', '34'], 'drop' => ['35']],
+                1 => ['_present' => '1'],
+            ],
+            'retainFiles' => [0 => ['manual' => '1'], 1 => ['drop' => '1']],
+        ], $previous);
+
+        self::assertSame([31], $repeater->getItemUploadField('attendees[rows][0][manual]')->getValue());
+        self::assertSame([33], $repeater->getItemUploadField('attendees[rows][0][drop]')->getValue());
+        self::assertSame([34], $repeater->getItemUploadField('attendees[rows][1][manual]')->getValue());
+        self::assertSame([], $repeater->getItemUploadField('attendees[rows][1][drop]')->getValue());
+        self::assertNull($repeater->getItemUploadField('attendees[rows][2147483648][drop]'));
+        self::assertNull($repeater->getItemUploadField('other[rows][0][drop]'));
+
+        $_FILES['attendees'] = ['name' => ['rows' => [1 => ['manual' => ['ticket.pdf']]]]];
+        try {
+            self::assertSame(['ticket.pdf'], FileUploadValidationHelper::getPostedFiles('attendees[rows][1][manual]')['name']);
+            self::assertSame([], FileUploadValidationHelper::getPostedFiles('attendees[rows][0][manual]'));
+        } finally {
+            unset($_FILES['attendees']);
+        }
+    }
+
+    private function addItemFields(RepeaterField $repeater, array $fields): void
+    {
+        $row = $repeater->getLayout()->getRows()->getIterator()->current();
+        foreach ($fields as $uid => $field) {
+            (new \ReflectionProperty($field, 'uid'))->setValue($field, $uid);
+            $row->getFields()->add($field);
+            $row->getAllFields()->add($field);
         }
     }
 

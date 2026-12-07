@@ -10,8 +10,13 @@
         </legend>
         <input type="hidden" name="{{ field.handle }}[rows][{{ key }}][_present]" value="1">
         {% for row in field.itemLayout(key ~ '') %}
+            {% for child in row|filter(child => child.type == 'hidden') %}
+                {{ child.renderInput }}
+            {% endfor %}
+            {% set visibleFields = row|filter(child => child.canRender) %}
+            {% if visibleFields %}
             <div data-repeater-layout-row>
-                {% for child in row %}
+                {% for child in visibleFields %}
                     {% if controlPanel and child.type == 'dropdown' %}
                         {{ child.renderContainerOpeningTag({attributes: {label: {'+class': child.required ? 'required' : ''}}}) }}
                         {% set instructionsBelow = child.parameters.instructions|default('')|lower == 'below' %}
@@ -21,14 +26,24 @@
                         {% if instructionsBelow %}{{ child.renderInstructions }}{% endif %}
                         {{ child.renderErrors }}
                         {{ child.renderContainerClosingTag }}
+                    {% elseif controlPanel and child.type == 'location' %}
+                        {{ child.render({
+                            locationLabelPosition: 'before',
+                            locationSearchLabel: false,
+                            attributes: { label: { '+class': child.required ? 'required' : '' } },
+                            locationAttributes: {
+                                searchInput: { '+class': 'text fullwidth' },
+                                componentInput: { '+class': 'text fullwidth' },
+                            },
+                        }) }}
                     {% elseif controlPanel %}
                         {{ child.render({
                             attributes: {
                                 label: { '+class': child.required ? 'required' : '' },
-                                input: { '+class': child.type in ['text', 'textarea', 'number', 'email', 'website', 'regex', 'datetime'] ? 'text fullwidth' : '' }
+                                input: { '+class': child.type in ['text', 'textarea', 'number', 'email', 'website', 'regex', 'datetime', 'phone', 'confirm', 'password'] ? 'text fullwidth' : '' }
                             }
                         }) }}
-                    {% elseif (floatingTemplate and child.type in ['text', 'textarea', 'email', 'website', 'regex', 'datetime', 'number']) or (floatingTemplate == 'bootstrap-5-floating-labels' and child.type in ['dropdown', 'multiple-select']) %}
+                    {% elseif (floatingTemplate and child.type in ['text', 'textarea', 'email', 'website', 'regex', 'datetime', 'number', 'phone', 'confirm', 'password']) or (floatingTemplate == 'bootstrap-5-floating-labels' and child.type in ['dropdown', 'multiple-select']) %}
                         {{ child.renderContainerOpeningTag }}
                         {% if child.type not in ['dropdown', 'multiple-select'] %}
                             {% do child.setParameters({attributes: {input: {placeholder: child.placeholder ?: ' '}}}) %}
@@ -43,6 +58,7 @@
                     {% endif %}
                 {% endfor %}
             </div>
+            {% endif %}
         {% endfor %}
     </fieldset>
 {% endmacro %}

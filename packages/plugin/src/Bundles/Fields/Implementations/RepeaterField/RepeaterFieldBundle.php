@@ -7,6 +7,7 @@ use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
+use Solspace\Freeform\Fields\Implementations\Pro\ConfirmationField;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
@@ -69,6 +70,7 @@ class RepeaterFieldBundle extends FeatureBundle
             $layouts[$row->uid] = $row->layoutUid;
         }
 
+        $fieldsByUid = array_column((array) ($payload->layout->fields ?? []), null, 'uid');
         foreach ($payload->layout->fields ?? [] as $field) {
             $layout = $layouts[$field->rowUid ?? ''] ?? '';
             if (!isset($repeaters[$layout])) {
@@ -81,6 +83,13 @@ class RepeaterFieldBundle extends FeatureBundle
             }
             if (!empty($field->properties->encrypted)) {
                 $errors[$field->uid]['encrypted'][] = Freeform::t('Encrypted fields cannot be placed inside a Repeater.');
+            }
+            if (ConfirmationField::class === ($field->typeClass ?? null)) {
+                $target = $fieldsByUid[$field->properties->targetField ?? ''] ?? null;
+                $targetLayout = $layouts[$target->rowUid ?? ''] ?? '';
+                if (!$target || $target->uid === $field->uid || (isset($repeaters[$targetLayout]) && $targetLayout !== $layout)) {
+                    $errors[$field->uid]['targetField'][] = Freeform::t('Choose a target field in this Repeater or outside a Repeater.');
+                }
             }
         }
 

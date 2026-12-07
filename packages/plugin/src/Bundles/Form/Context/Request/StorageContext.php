@@ -79,7 +79,7 @@ class StorageContext
                 continue;
             }
 
-            $storedValues[$field->getHandle()] = $field->getValue();
+            $storedValues[$field->getHandle()] = $field instanceof RepeaterField ? $field->getItems() : $field->getValue();
         }
 
         $bag->set(Form::PROPERTY_STORED_VALUES, $storedValues);

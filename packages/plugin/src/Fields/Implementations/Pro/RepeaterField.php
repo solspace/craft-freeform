@@ -12,6 +12,7 @@ use Solspace\Freeform\Attributes\Property\Section;
 use Solspace\Freeform\Attributes\Property\Translatable;
 use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Bundles\GraphQL\Types\FreeformJsonType;
+use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Fields\FieldInterface;
@@ -19,6 +20,8 @@ use Solspace\Freeform\Fields\Implementations\CheckboxesField;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Fields\Implementations\DropdownField;
 use Solspace\Freeform\Fields\Implementations\EmailField;
+use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Fields\Implementations\HiddenField;
 use Solspace\Freeform\Fields\Implementations\HtmlField;
 use Solspace\Freeform\Fields\Implementations\MultipleSelectField;
 use Solspace\Freeform\Fields\Implementations\NumberField;
@@ -28,11 +31,14 @@ use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Fields\Interfaces\DefaultValueInterface;
 use Solspace\Freeform\Fields\Interfaces\EncryptionInterface;
 use Solspace\Freeform\Fields\Interfaces\ExtraFieldInterface;
+use Solspace\Freeform\Fields\Interfaces\InputOnlyInterface;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
+use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\SignatureHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use yii\base\Event;
 use yii\helpers\Json;
@@ -184,6 +190,8 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
 
     public function acceptPost(mixed $payload, ?array $previous = null): void
     {
+        $isSubmissionEdit = null !== $previous;
+        $existingItems = $previous ?? $this->getItems();
         $this->setValue([]);
         if (!\is_array($payload) || !\in_array($payload['complete'] ?? null, ['1', 1], true)) {
             $this->requestError = Freeform::t('This section could not be received in full. Please try again.');
@@ -209,8 +217,18 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
 
             $values = array_diff_key($previous[$index] ?? [], $definitions);
             foreach ($definitions as $uid => $definition) {
+                if ($isSubmissionEdit && !$this->canStoreItemValue($definition)) {
+                    continue;
+                }
+
                 $field = $this->makeField($definition, (string) $index);
                 $raw = $row[$uid] ?? null;
+                if ($field instanceof PersistentValueInterface && $field instanceof DefaultValueInterface) {
+                    $values[$uid] = $existingItems[$index][$uid] ?? $this->resolveDefaultValue($field);
+
+                    continue;
+                }
+
                 if ($field instanceof MultiValueInterface) {
                     if (null !== $raw && (!\is_array($raw) || array_filter($raw, static fn ($item) => !\is_string($item)))) {
                         $this->requestError = Freeform::t('A field in this section has an invalid value.');
@@ -223,7 +241,20 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
                     return;
                 }
 
-                $event = new TransformValueEvent($field, $raw ?? ($field instanceof MultiValueInterface ? [] : ''));
+                if ($field instanceof FileUploadField && ($isSubmissionEdit || !$field instanceof FileDragAndDropField)) {
+                    $retained = (array) ($existingItems[$index][$uid] ?? []);
+                    if ($isSubmissionEdit) {
+                        $field->setParameters(['repeaterSubmissionEdit' => true]);
+                        if (\in_array($payload['retainFiles'][$index][$uid] ?? null, ['1', 1], true)) {
+                            $retained = array_values(array_intersect($retained, $raw ?? []));
+                        }
+                    }
+
+                    $raw = $retained;
+                    $field->setValue($raw);
+                }
+
+                $event = new TransformValueEvent($field, $raw ?? ($field instanceof MultiValueInterface ? [] : ''), $isSubmissionEdit);
                 Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, $event);
                 if (!$event->isValid) {
                     $this->requestError = Freeform::t('A field in this section has an invalid value.');
@@ -233,7 +264,9 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
 
                 $field->setValue($event->getValue());
                 $this->submittedFields[$index][$uid] = $field;
-                $values[$uid] = $field->getValue();
+                if ($this->canStoreItemValue($field)) {
+                    $values[$uid] = $field->getValue();
+                }
             }
 
             $this->value[$index] = $values;
@@ -261,7 +294,16 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
                     continue;
                 }
 
-                $text = \is_array($value) ? implode(', ', $value) : (string) $value;
+                $definition = $definitions[$uid] ?? null;
+                if ($definition && !$this->canStoreItemValue($definition)) {
+                    continue;
+                }
+
+                $text = match (true) {
+                    $definition instanceof SignatureField => Freeform::t('Signature provided'),
+                    \is_array($value) => implode(', ', $value),
+                    default => (string) $value,
+                };
                 $values[] = (($definitions[$uid] ?? null)?->getLabel() ?? $uid).': '.$text;
             }
 
@@ -305,24 +347,33 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
     {
         $values = $this->value[$index] ?? null;
         $layout = [];
-        foreach ($this->getLayout()?->getRows() ?? [] as $row) {
+        foreach ($this->getLayout()?->getAllRows() ?? [] as $row) {
             $fields = [];
-            foreach ($row as $definition) {
+            foreach ($row->getAllFields() as $definition) {
                 if (!$definition instanceof AbstractField || !$this->supportsDefinition($definition)) {
+                    continue;
+                }
+
+                if (false === $this->getParameters()->useCustomAttributes
+                    && !$definition instanceof InputOnlyInterface && !$this->canStoreItemValue($definition)
+                ) {
                     continue;
                 }
 
                 $uid = $definition->getUid();
                 $submitted = $this->submittedFields[$index][$uid] ?? null;
                 if ($submitted) {
+                    if (false === $this->getParameters()->useCustomAttributes) {
+                        $submitted->setParameters(['useCustomAttributes' => false]);
+                    }
                     $fields[] = $submitted;
 
                     continue;
                 }
 
                 $field = $this->makeField($definition, $index);
-                $value = $values[$uid] ?? null;
-                if (null === $values && $field instanceof DefaultValueInterface) {
+                $value = $this->canStoreItemValue($field) ? ($values[$uid] ?? null) : null;
+                if (null === $values && $field instanceof DefaultValueInterface && $this->canStoreItemValue($field)) {
                     $value = $this->resolveDefaultValue($field);
                 }
 
@@ -336,6 +387,85 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         }
 
         return $layout;
+    }
+
+    public function getItemUploadField(string $handle): ?FileUploadField
+    {
+        if (!preg_match('/^'.preg_quote($this->getHandle(), '/').'\[rows\]\[(0|[1-9][0-9]{0,9})\]\[([^\[\]]+)\]$/D', $handle, $parts)
+            || (float) $parts[1] > 2_147_483_647
+        ) {
+            return null;
+        }
+
+        [, $item, $uid] = $parts;
+        $definition = $this->getDefinitions()[$uid] ?? null;
+        if (!$definition instanceof FileUploadField) {
+            return null;
+        }
+
+        $field = $this->makeField($definition, $item);
+        $field->setValue($this->getItems()[$item][$uid] ?? []);
+
+        return $field;
+    }
+
+    public function removeSavedUpload(string $handle, int $id): bool
+    {
+        $field = $this->getItemUploadField($handle);
+        if (!$field instanceof FileDragAndDropField || !\in_array($id, $field->getValue(), true)) {
+            return false;
+        }
+
+        foreach ($this->getItems() as $index => $item) {
+            if ($handle === $this->getHandle().'[rows]['.$index.']['.$field->getUid().']') {
+                $this->value[$index][$field->getUid()] = array_values(array_diff($field->getValue(), [$id]));
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return iterable<FileUploadField> */
+    public function getStoredUploadFields(): iterable
+    {
+        $definitions = array_filter($this->getDefinitions(), static fn (AbstractField $field) => $field instanceof FileUploadField);
+        foreach ($this->getItems() as $index => $values) {
+            foreach (array_intersect_key($values, $definitions) as $uid => $ids) {
+                if ($ids) {
+                    $field = $this->makeField($definitions[$uid], (string) $index);
+                    $field->setValue($ids);
+
+                    yield $field;
+                }
+            }
+        }
+    }
+
+    /** @return iterable<FileUploadField> */
+    public function getPostedUploadFields(): iterable
+    {
+        foreach ($this->submittedFields as $fields) {
+            foreach ($fields as $field) {
+                if ($field instanceof FileUploadField
+                    && (!$field instanceof FileDragAndDropField || $field->getParameters()->repeaterSubmissionEdit)
+                ) {
+                    yield $field;
+                }
+            }
+        }
+    }
+
+    public function updateUploadedFiles(FileUploadField $field): void
+    {
+        foreach ($this->submittedFields as $index => $fields) {
+            if (($fields[$field->getUid()] ?? null) === $field) {
+                $this->value[$index][$field->getUid()] = $field->getValue();
+
+                return;
+            }
+        }
     }
 
     public function getFakerUrl(): ?string
@@ -384,6 +514,20 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
             WebsiteField::class,
             RegexField::class,
             DatetimeField::class,
+            PhoneField::class,
+            RangeField::class,
+            RatingField::class,
+            OpinionScaleField::class,
+            LocationField::class,
+            FileUploadField::class,
+            FileDragAndDropField::class,
+            ConfirmationField::class,
+            PasswordField::class,
+            SignatureField::class,
+            ImageField::class,
+            HiddenField::class,
+            InvisibleField::class,
+            CardsField::class,
             HtmlField::class,
             RichTextField::class,
         ], true);
@@ -413,9 +557,23 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
             }
         }
 
+        foreach ($this->submittedFields as $index => $fields) {
+            foreach ($fields as $uid => $field) {
+                $field->validate($form);
+                if ($field instanceof SignatureField && $field->getValue() && !SignatureHelper::decodeImage($field->getValue())) {
+                    $field->addError(Freeform::t('Please provide a valid signature.'));
+                }
+                if ($this->canStoreItemValue($field)) {
+                    $this->value[$index][$uid] = $field->getValue();
+                }
+            }
+        }
+
         foreach ($this->submittedFields as $fields) {
             foreach ($fields as $field) {
-                $field->validate($form);
+                if (!$this->canStoreItemValue($field)) {
+                    $field->setValue('');
+                }
             }
         }
 
@@ -446,11 +604,23 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         $definitions = $this->getDefinitions();
         $blank = [];
         foreach ($items as $key => $item) {
-            foreach (array_intersect_key($item, $definitions) as $value) {
+            foreach (array_intersect_key($item, $definitions) as $uid => $value) {
+                if ($definitions[$uid] instanceof HiddenField) {
+                    continue;
+                }
+
                 foreach ((array) $value as $answer) {
                     if (\is_scalar($answer) && '' !== trim((string) $answer)) {
                         continue 3;
                     }
+                }
+            }
+
+            foreach ($this->submittedFields[$key] ?? [] as $field) {
+                if (($field instanceof PasswordField && '' !== (string) $field->getValue())
+                    || ($field instanceof FileUploadField && array_filter((array) (FileUploadValidationHelper::getPostedFiles($field->getHandle())['tmp_name'] ?? []), static fn ($path) => \is_string($path) && '' !== $path))
+                ) {
+                    continue 2;
                 }
             }
 
@@ -465,7 +635,10 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         $fields = [];
         foreach ($this->getLayout()?->getAllRows() ?? [] as $row) {
             foreach ($row->getAllFields() as $field) {
-                if ($field instanceof AbstractField && $field->canStoreValues() && $this->supportsDefinition($field)) {
+                if ($field instanceof AbstractField
+                    && (!$field instanceof InputOnlyInterface || $field instanceof CheckboxField)
+                    && $this->supportsDefinition($field)
+                ) {
                     $fields[$field->getUid()] = $field;
                 }
             }
@@ -479,10 +652,35 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
     {
         return array_filter(
             $this->getDefinitions(),
-            static fn (AbstractField $field) => $field instanceof DefaultValueInterface
+            fn (AbstractField $field) => $field instanceof DefaultValueInterface
                 && !$field instanceof CheckboxField
+                && !$field instanceof PersistentValueInterface
+                && $this->canStoreItemValue($field)
                 && TwigHelper::isFakerValue($field->getDefaultValue()),
         );
+    }
+
+    private function canStoreItemValue(AbstractField $field): bool
+    {
+        return $field->canStoreValues()
+            && !($field instanceof ConfirmationField && false === $field->getTargetField()?->canStoreValues());
+    }
+
+    public function getConfirmationTarget(ConfirmationField $confirm): ?FieldInterface
+    {
+        $target = $confirm->getTargetField();
+        if (!$target) {
+            return null;
+        }
+
+        $uid = $target->getUid();
+        foreach ($this->submittedFields as $fields) {
+            if (($fields[$confirm->getUid()] ?? null) === $confirm) {
+                return $fields[$uid] ?? $this->getForm()->get($uid);
+            }
+        }
+
+        return null;
     }
 
     private function resolveDefaultValue(AbstractField&DefaultValueInterface $field): mixed

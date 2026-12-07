@@ -999,7 +999,104 @@ label.required:after {
   .so-footer .btn { min-height: var(--ui-control-height, 34px); }
 }
 
+[data-freeform] .freeform-phone-country {
+  --ff-phone-background: light-dark(#fff, #1c2229);
+  --ff-phone-selector-background: var(--ui-control-bg-static, light-dark(#f3f5f8, #262d35));
+  --ff-phone-selector-overlay: transparent;
+  --ff-phone-color: var(--text-color, light-dark(#334155, #e4e9ef));
+  --ff-phone-border: var(--hairline-color, light-dark(#d1d9e4, #444e59));
+  --ff-phone-highlight: light-dark(#eef2f6, #303a46);
+  --ff-phone-dial-color: var(--ff-phone-color);
+  --ff-phone-muted-color: light-dark(#64748b, #aab5c2);
+  --ff-phone-focus-color: var(--link-color, #63a5ef);
+}
+
 .freeform-cp-repeater {
+  --ff-cp-choice-bg: light-dark(#f8f9fb, #1d232a);
+  --ff-cp-choice-border: light-dark(#adbbcb, #737f8c);
+  --ff-cp-choice-accent: var(--link-color, #5088cc);
+
+  .freeform-location {
+    --ff-location-input-height: var(--ui-control-height, 34px);
+
+    .freeform-location-component {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: .25rem;
+    }
+  }
+
+  select[multiple]:not(.ff-searchable-native) {
+    display: block;
+    inline-size: 100%;
+    padding: .375rem .5rem;
+    border: var(--input-border, 1px solid var(--ff-cp-choice-border));
+    border-radius: var(--input-border-radius, 4px);
+    background: var(--ff-cp-choice-bg);
+    color: var(--input-color, inherit);
+
+    option { padding: .125rem .25rem; }
+
+    &:focus-visible {
+      outline: 2px solid var(--ff-cp-choice-accent);
+      outline-offset: 1px;
+    }
+  }
+
+  @media (forced-colors: none) {
+    input[type="checkbox"] {
+      appearance: none;
+      inline-size: 1rem;
+      block-size: 1rem;
+      border: 1px solid var(--ff-cp-choice-border);
+      border-radius: .1875rem;
+      background: var(--ff-cp-choice-bg);
+      cursor: pointer;
+
+      &:checked {
+        border-color: var(--ff-cp-choice-accent);
+        background: var(--ff-cp-choice-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 8 2.5 2.5L12 5' stroke='%2315202b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+      }
+    }
+
+    .ff-range input.ff-range-input[type="range"] {
+      appearance: none;
+      --ff-cp-range-direction: to right;
+
+      &:dir(rtl) { --ff-cp-range-direction: to left; }
+
+      @mixin cpRangeTrack {
+        height: .5rem;
+        border: 1px solid var(--ff-cp-choice-border);
+        border-radius: 999px;
+        background: linear-gradient(
+          var(--ff-cp-range-direction),
+          var(--ff-cp-choice-accent) var(--ff-range-progress, 0%),
+          var(--ff-cp-choice-bg) var(--ff-range-progress, 0%)
+        );
+      }
+
+      @mixin cpRangeThumb {
+        appearance: none;
+        box-sizing: border-box;
+        width: 1rem;
+        height: 1rem;
+        border: 1px solid var(--ff-cp-choice-accent);
+        border-radius: 50%;
+        background: var(--ff-cp-choice-accent);
+      }
+
+      &::-webkit-slider-runnable-track { @include cpRangeTrack; }
+      &::-moz-range-track { @include cpRangeTrack; }
+      &::-webkit-slider-thumb {
+        @include cpRangeThumb;
+        margin-top: -.3125rem;
+      }
+      &::-moz-range-thumb { @include cpRangeThumb; }
+    }
+  }
+
   [data-freeform-repeater] {
     --ff-repeater-border: var(--hairline-color, #cdd8e4);
     --ff-repeater-header: color-mix(in srgb, currentColor 5%, var(--pane-bg, #fff));

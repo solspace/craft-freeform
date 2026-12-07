@@ -11,20 +11,30 @@ import type { ChangeEvent, FreeformEventWithContainer } from "./types";
 class DragAndDropFile implements FreeformHandler {
   freeform;
 
+  private initialized = new WeakSet<HTMLElement>();
   private currentFileUploads = 0;
   private isFormLocked = false;
 
   constructor(freeform: Freeform) {
     this.freeform = freeform;
+    freeform.form.addEventListener(events.form.reset, () => {
+      for (const container of freeform.form.querySelectorAll<HTMLElement>(
+        "[data-freeform-file-upload]",
+      )) {
+        this.resetFiles(container);
+      }
+    });
     this.reload();
   }
 
   reload = (): void => {
-    const form = this.freeform.form;
     const fileUploads = this.freeform.form.querySelectorAll<HTMLElement>(
       "[data-freeform-file-upload]",
     );
     fileUploads.forEach((fileUpload) => {
+      if (this.initialized.has(fileUpload)) return;
+      this.initialized.add(fileUpload);
+
       fileUpload.style.setProperty("--accent", fileUpload.dataset.accent);
 
       fileUpload.addEventListener("dragenter", this.handleDrag(fileUpload));
@@ -48,7 +58,6 @@ class DragAndDropFile implements FreeformHandler {
       );
 
       loadExistingUploads(fileUpload, this.freeform);
-      form.addEventListener(events.form.reset, this.handleReset(fileUpload));
 
       fileUpload
         .querySelector<HTMLInputElement>(`input[type=file]`)
@@ -181,21 +190,13 @@ class DragAndDropFile implements FreeformHandler {
     }
   };
 
-  handleReset = (
-    container: HTMLElement,
-  ): EventListenerOrEventListenerObject => {
-    return (): void => {
-      const items = container.querySelectorAll("[data-file-preview]");
-      items.forEach((item) => {
-        item.parentNode.removeChild(item);
-      });
-      dispatchCustomEvent(
-        events.dragAndDrop.onChange,
-        { container },
-        container,
-      );
-    };
-  };
+  private resetFiles(container: HTMLElement): void {
+    const items = container.querySelectorAll("[data-file-preview]");
+    for (const item of items) {
+      item.remove();
+    }
+    dispatchCustomEvent(events.dragAndDrop.onChange, { container }, container);
+  }
 
   handleUploadLockdown = (): void => {
     if (this.currentFileUploads > 0) {

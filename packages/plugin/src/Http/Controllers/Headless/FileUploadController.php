@@ -121,7 +121,7 @@ final class FileUploadController extends HeadlessController
                     'name' => $asset->getFilename(),
                     'extension' => $asset->getExtension(),
                     'size' => $asset->size,
-                    'url' => $asset->getUrl(['width' => 150, 'height' => 150]),
+                    'url' => FilesService::getThumbnailUrl($asset),
                 ],
                 'meta' => [
                     'uploadToken' => $uploadToken,

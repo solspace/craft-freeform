@@ -62,7 +62,7 @@ final class FileUploadController
                 'name' => $asset->getFilename(),
                 'extension' => $asset->getExtension(),
                 'size' => $asset->getFormattedSize(1),
-                'url' => $asset->getUrl(['width' => 150, 'height' => 150]),
+                'url' => FilesService::getThumbnailUrl($asset),
             ];
         }
 

@@ -10,6 +10,7 @@
  */
 
 use CraftCms\Cms\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as LaravelPreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 use Solspace\Freeform\Http\Controllers\AbTesting\StatisticsTrackerController;
 use Solspace\Freeform\Http\Controllers\Api\NativeApiRoutes;
@@ -100,6 +101,7 @@ $registerSiteForm = static function (string $namePrefix): void {
     ;
 
     Route::match(['GET', 'POST'], NativeApiRoutes::REAL_QUEUE_PING_PATH, QueuePingController::class)
+        ->withoutMiddleware([LaravelPreventRequestForgery::class, PreventRequestForgery::class])
         ->name($namePrefix.'queue.ping')
     ;
 
@@ -162,6 +164,7 @@ Route::prefix(NativeApiRoutes::PARALLEL_PREFIX.'/files')->group(static function 
 });
 
 Route::match(['GET', 'POST'], NativeApiRoutes::PARALLEL_PREFIX.'/queue/ping', QueuePingController::class)
+    ->withoutMiddleware([LaravelPreventRequestForgery::class, PreventRequestForgery::class])
     ->name('freeform.api.native.queue.ping')
 ;
 
@@ -214,7 +217,7 @@ Route::get('freeform/payments/stripe/callback', [StripeCallbackController::class
     ->name('freeform.payments.stripe.callback')
 ;
 Route::match(['POST', 'GET'], 'freeform/payments/stripe/webhook', [StripeWebhookController::class, 'webhooks'])
-    ->withoutMiddleware([PreventRequestForgery::class])
+    ->withoutMiddleware([LaravelPreventRequestForgery::class, PreventRequestForgery::class])
     ->name('freeform.payments.stripe.webhook')
 ;
 Route::get('freeform/scripts/stripe.js', [StripeScriptsController::class, 'index'])
@@ -240,7 +243,7 @@ Route::get('freeform/payments/mollie/callback', [MolliePaymentController::class,
     ->name('freeform.payments.mollie.callback')
 ;
 Route::post('freeform/payments/mollie/webhook', [MollieWebhookController::class, 'index'])
-    ->withoutMiddleware([PreventRequestForgery::class])
+    ->withoutMiddleware([LaravelPreventRequestForgery::class, PreventRequestForgery::class])
     ->name('freeform.payments.mollie.webhook')
 ;
 

@@ -322,7 +322,7 @@ class DiagnosticsService extends BaseService
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-{{ value ? "enabled" : "disabled" }}"></span><span class="item-inline">'.Freeform::t('Run Queue Automatically').'</span>',
-                Cms::config()->runQueueAutomatically,
+                Cms::config()->queue->runAutomatically,
                 [
                     new NoticeValidator(
                         static fn ($value) => $value,
@@ -332,8 +332,8 @@ class DiagnosticsService extends BaseService
                 ]
             ),
             new DiagnosticItem(
-                '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('Max File Upload Size').': <b>'.self::convertBytesToMB(Cms::config()->maxUploadFileSize).'M</b></span>',
-                Cms::config()->maxUploadFileSize,
+                '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('Max File Upload Size').': <b>'.self::convertBytesToMB(Cms::config()->assets->maxUploadFileSize).'M</b></span>',
+                Cms::config()->assets->maxUploadFileSize,
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('Craft Email configuration').': <b>{{ value.transport }}</b></span>',

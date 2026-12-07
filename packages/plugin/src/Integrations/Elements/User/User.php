@@ -172,7 +172,7 @@ class User extends ElementIntegration
             $user->photoId = null;
         }
 
-        if (Cms::config()->useEmailAsUsername) {
+        if (Cms::config()->users->useEmailAsUsername) {
             $user->username = $user->email;
         }
 
@@ -216,7 +216,7 @@ class User extends ElementIntegration
         if ($this->isActive()) {
             Users::activateUser($element);
 
-            if (Cms::config()->autoLoginAfterAccountActivation) {
+            if (Cms::config()->users->autoLoginAfterAccountActivation) {
                 craftAuth()->login($element);
             }
         }

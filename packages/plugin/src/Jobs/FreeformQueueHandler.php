@@ -62,8 +62,8 @@ class FreeformQueueHandler
         }
 
         $queueName = $priority > 1024
-            ? Cms::config()->lowPriorityQueueName
-            : Cms::config()->queueName;
+            ? Cms::config()->queue->lowPriorityName
+            : Cms::config()->queue->name;
 
         $pending = dispatch($job)->onQueue($queueName);
         if (null !== $delay && $delay > 0) {

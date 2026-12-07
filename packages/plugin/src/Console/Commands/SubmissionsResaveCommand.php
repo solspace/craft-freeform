@@ -82,7 +82,7 @@ class SubmissionsResaveCommand extends Command
         GuzzleHelper::configure($baseQuery, $criteria);
 
         if ($afterId > 0) {
-            $baseQuery->andWhere(['>', 'elements.id', $afterId]);
+            $baseQuery->where('elements.id', '>', $afterId);
         }
 
         $total = (int) $baseQuery->count();
@@ -112,7 +112,7 @@ class SubmissionsResaveCommand extends Command
             $lastId = (int) end($ids);
             $chunkCount = \count($ids);
 
-            $baseQuery->andWhere(['>', 'elements.id', $lastId]);
+            $baseQuery->where('elements.id', '>', $lastId);
 
             if ($queue) {
                 if ($dryRun) {

@@ -17,16 +17,20 @@ use CraftCms\Cms\Asset\AssetsHelper;
 use CraftCms\Cms\Asset\Data\Volume;
 use CraftCms\Cms\Asset\Data\VolumeFolder;
 use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Asset\Exceptions\AssetTransformException;
 use CraftCms\Cms\Asset\Exceptions\UploadFailedException;
 use CraftCms\Cms\Asset\Validation\AssetRules;
 use CraftCms\Cms\Cms;
+use CraftCms\Cms\Filesystem\Exceptions\FilesystemException;
 use CraftCms\Cms\Filesystem\Exceptions\InvalidFsException;
 use CraftCms\Cms\Filesystem\Exceptions\InvalidSubpathException;
+use CraftCms\Cms\Shared\Exceptions\NotSupportedException;
 use CraftCms\Cms\Support\Facades\Assets as AssetsFacade;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\Folders;
 use CraftCms\Cms\Support\Facades\Volumes;
 use CraftCms\Cms\Support\File;
+use CraftCms\Cms\Support\Html;
 use CraftCms\Cms\Support\PHP;
 use CraftCms\Cms\Support\Query;
 use GuzzleHttp\Exception\GuzzleException;
@@ -70,6 +74,24 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
      * @deprecated 6.0.0 Listen for {@see AfterUploadEvent} via {@see FreeformDispatcher}
      */
     public const EVENT_AFTER_UPLOAD = 'afterUpload';
+
+    /**
+     * Resolve a transformed thumbnail URL without triggering Craft 6's deprecated Asset::getUrl($transform) path.
+     */
+    public static function getThumbnailUrl(Asset $asset, array $transform = ['width' => 150, 'height' => 150]): ?string
+    {
+        try {
+            $url = $asset->transform($transform)->url;
+        } catch (NotSupportedException) {
+            $url = $asset->getUrl();
+        } catch (AssetTransformException|FilesystemException $exception) {
+            report($exception);
+
+            return null;
+        }
+
+        return null !== $url ? Html::encodeSpaces($url) : null;
+    }
 
     /**
      * Uploads a file and flags it as "unfinalized"
@@ -675,7 +697,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
                 }
             }
         } else {
-            $allowedExtensions = Cms::config()->allowedFileExtensions;
+            $allowedExtensions = Cms::config()->assets->allowedFileExtensions;
         }
 
         // HEIC is accepted only as input for conversion to an already allowed JPEG output.
@@ -796,7 +818,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             throw new \RuntimeException(Freeform::t('Photo optimization requires JPEG uploads to be allowed.'));
         }
         $sourceBytes = filesize($path);
-        $craftLimit = PHP::sizeToBytes(Cms::config()->maxUploadFileSize);
+        $craftLimit = PHP::sizeToBytes(Cms::config()->assets->maxUploadFileSize);
         if (!$sourceBytes || $sourceBytes > min($field->getMaxFileSizeBytes(), $craftLimit)) {
             throw new \RuntimeException(Freeform::t('The original file exceeds the maximum upload size.'));
         }
@@ -848,7 +870,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $segments = explode('/', $renderedSubpath);
         foreach ($segments as &$segment) {
             $segment = File::sanitizeFilename($segment, [
-                'asciiOnly' => Cms::config()->convertFilenamesToAscii,
+                'asciiOnly' => Cms::config()->assets->convertFilenamesToAscii,
             ]);
         }
 

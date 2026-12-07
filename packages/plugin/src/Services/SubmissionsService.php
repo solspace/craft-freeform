@@ -564,7 +564,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         $query = $this
             ->getFindQuery()
             ->trashed(null)
-            ->andWhere(['<', Submission::TABLE.'.[[dateCreated]]', SoftQuery::prepareDateForDb($date)])
+            ->where(Submission::TABLE_STD.'.dateCreated', '<', SoftQuery::prepareDateForDb($date))
         ;
 
         if (null !== $formIds) {
@@ -572,7 +572,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             $formIds = array_unique($formIds);
             $formIds = array_filter($formIds);
 
-            $query->andWhere(['in', 'formId', $formIds]);
+            $query->whereIn(Submission::TABLE_STD.'.formId', $formIds);
         }
 
         foreach ($query->batch() as $results) {

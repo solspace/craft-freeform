@@ -125,7 +125,7 @@ class PostForwardingTrigger extends FeatureBundle
 
                 /** @var Asset $asset */
                 foreach ($assets as $asset) {
-                    $resource = $asset->getVolume()->getFileStream($asset->getPath());
+                    $resource = $asset->getStream();
                     $files[] = [
                         'name' => $field->getHandle(),
                         'contents' => $resource,

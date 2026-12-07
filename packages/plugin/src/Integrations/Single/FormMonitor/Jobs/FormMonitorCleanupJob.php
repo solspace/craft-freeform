@@ -15,13 +15,13 @@ class FormMonitorCleanupJob extends FreeformJob
         $date = new \DateTime('-1 days');
         $date->setTimezone(new \DateTimeZone('UTC'));
 
-        $dateColumn = Submission::TABLE.'.[[dateCreated]]';
-        $requestColumn = Submission::TABLE.'.[[requestId]]';
+        $dateColumn = Submission::TABLE_STD.'.dateCreated';
+        $requestColumn = Submission::TABLE_STD.'.requestId';
 
         $query = Submission::find()
             ->isHidden(true)
-            ->andWhere(['<', $dateColumn, Query::prepareDateForDb($date)])
-            ->andWhere(['IS NOT', $requestColumn, null])
+            ->where($dateColumn, '<', Query::prepareDateForDb($date))
+            ->whereNotNull($requestColumn)
         ;
 
         if (!$query->exists()) {

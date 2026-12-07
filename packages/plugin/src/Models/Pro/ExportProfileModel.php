@@ -214,12 +214,12 @@ class ExportProfileModel
 
         $dateRangeStart = $this->getDateRangeStart();
         if ($dateRangeStart) {
-            $query->andWhere(['>=', $table.'.[[dateCreated]]', Query::prepareDateForDb($dateRangeStart)]);
+            $query->where($table.'.dateCreated', '>=', Query::prepareDateForDb($dateRangeStart));
         }
 
         $dateRangeEnd = $this->getDateRangeEnd();
         if ($dateRangeEnd) {
-            $query->andWhere(['<=', $table.'.[[dateCreated]]', Query::prepareDateForDb($dateRangeEnd)]);
+            $query->where($table.'.dateCreated', '<=', Query::prepareDateForDb($dateRangeEnd));
         }
 
         if ($this->filters) {
@@ -234,26 +234,26 @@ class ExportProfileModel
                         continue;
                     }
 
-                    $fieldId = '[['.Submission::getFieldColumnName($field).']]';
+                    $fieldId = Submission::getFieldColumnName($field);
                 }
 
                 $fieldId = match ($fieldId) {
-                    'id' => $table.'.[[id]]',
-                    'dateCreated' => $table.'.[[dateCreated]]',
-                    'sourceUrl' => $table.'.[[sourceUrl]]',
-                    'status' => '[[sub_freeform_statuses]].[[name]]',
-                    'cc_amount' => 'p.[[amount]]',
-                    'cc_currency' => 'p.[[currency]]',
-                    'cc_status' => 'p.[[status]]',
-                    'cc_card' => 'p.[[last4]]',
+                    'id' => $table.'.id',
+                    'dateCreated' => $table.'.dateCreated',
+                    'sourceUrl' => $table.'.sourceUrl',
+                    'status' => 'freeform_statuses.name',
+                    'cc_amount' => 'p.amount',
+                    'cc_currency' => 'p.currency',
+                    'cc_status' => 'p.status',
+                    'cc_card' => 'p.last4',
                     default => $fieldId,
                 };
 
                 match ($type) {
-                    '=' => $query->andWhere([$fieldId => $value]),
-                    '!=' => $query->andWhere(['!=', $fieldId, $value]),
-                    'like' => $query->andWhere(['like', $fieldId, $value, false]),
-                    'not-like' => $query->andWhere(['not', ['like', $fieldId, $value, false]])
+                    '=' => $query->where($fieldId, $value),
+                    '!=' => $query->where($fieldId, '!=', $value),
+                    'like' => $query->where($fieldId, 'like', $value),
+                    'not-like' => $query->where($fieldId, 'not like', $value),
                 };
             }
         }
@@ -262,7 +262,7 @@ class ExportProfileModel
         }
 
         if (\is_array($this->statuses)) {
-            $query->andWhere(['IN', 'statusId', $this->statuses]);
+            $query->whereIn('statusId', $this->statuses);
         }
 
         return $query;

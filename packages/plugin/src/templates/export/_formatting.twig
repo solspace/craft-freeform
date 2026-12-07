@@ -25,7 +25,7 @@
             name: 'formatting[multiline]',
             label: 'Multiline Text'|t('freeform'),
             instructions: compact ? null : 'Choose how textarea content appears in the export.'|t('freeform'),
-            labelExtra: compact ? multilineHelp : null,
+            actions: compact ? multilineHelp : null,
             options: {preserve: 'Preserve line breaks'|t('freeform'), singleLine: 'Single line'|t('freeform')},
             value: formatting.multiline,
         }) }}
@@ -34,7 +34,7 @@
             name: 'formatting[tracking]',
             label: 'Tracked URL Parameters'|t('freeform'),
             instructions: compact ? null : 'Include recorded URL parameters, such as UTM campaign data.'|t('freeform'),
-            labelExtra: compact ? trackingHelp : null,
+            actions: compact ? trackingHelp : null,
             options: {exclude: 'Exclude'|t('freeform'), include: 'Include'|t('freeform')},
             value: formatting.tracking,
         }) }}

@@ -93,7 +93,12 @@ final class LegacyCraftAppBridge
 
         $collections = ['getAllSites', 'getEditableSites', 'getAllSiteIds', 'getEditableSiteIds', 'getViewableVolumes', 'getAllVolumes'];
         $bind(Sites::class, new LegacyServiceProxy('sites', collections: $collections));
-        $bind(Plugins::class, new LegacyServiceProxy('plugins'));
+        $bind(Plugins::class, new LegacyServiceProxy('plugins', fallback: new class {
+            public function getComposerPluginInfo(): array
+            {
+                return [];
+            }
+        }));
         $bind(ProjectConfig::class, new LegacyProjectConfigProxy());
         $bind(Gql::class, new LegacyServiceProxy('gql'));
         $bind('cache', new LegacyCacheProxy());

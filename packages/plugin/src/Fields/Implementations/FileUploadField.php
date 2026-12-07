@@ -37,6 +37,7 @@ use Solspace\Freeform\Fields\Interfaces\SkipGibberishCheckInterface;
 use Solspace\Freeform\Fields\Traits\EncryptionTrait;
 use Solspace\Freeform\Fields\Traits\FileUploadTrait;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Services\FilesService;
 use Solspace\Freeform\Services\SampleFileService;
 use Twig\Markup;
 
@@ -280,7 +281,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
             foreach ($assets as $asset) {
                 if ($asset->kind === 'image') {
                     $items .= Html::tag('img', '', [
-                        'src' => $asset->getUrl([
+                        'src' => FilesService::getThumbnailUrl($asset, [
                             'width' => 150,
                             'height' => 150,
                             'mode' => 'crop',

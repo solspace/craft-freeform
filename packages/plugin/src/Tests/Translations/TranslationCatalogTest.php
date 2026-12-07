@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Tests\Translations;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Library\Activity\ActivityContext;
 
 #[CoversNothing]
 class TranslationCatalogTest extends TestCase
@@ -36,6 +37,22 @@ class TranslationCatalogTest extends TestCase
             self::assertIsString($message);
             self::assertIsString($translation, $language.': '.$message);
             self::assertNotSame('', trim($translation), $language.': '.$message);
+        }
+    }
+
+    #[TestWith(['en'])]
+    #[TestWith(['de'])]
+    #[TestWith(['fr'])]
+    #[TestWith(['it'])]
+    #[TestWith(['nl'])]
+    public function testConnectionCheckFailureMessagesHaveTranslations(string $language): void
+    {
+        $catalog = require __DIR__.'/../../translations/'.$language.'/freeform.php';
+        foreach (ActivityContext::REASONS[ActivityContext::INTEGRATION_CHECK_FAILED] as $message) {
+            self::assertArrayHasKey($message, $catalog, $language.': '.$message);
+            if ('en' !== $language) {
+                self::assertNotSame($message, $catalog[$message], $language.': '.$message);
+            }
         }
     }
 

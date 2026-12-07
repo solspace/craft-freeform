@@ -549,11 +549,15 @@ class SettingsService extends BaseService
         return BooleanHelper::normalize($this->getSettingsModel()->digestOnlyOnProduction);
     }
 
-    public function getBadgeCount(): ?int
+    public function getBadgeCount(int $integrationNoticeCount = 0): ?int
     {
         $type = $this->getSettingsModel()->badgeType;
         if (!$type) {
             return null;
+        }
+
+        if ('integrations' === $type) {
+            return $integrationNoticeCount;
         }
 
         $freeform = Freeform::getInstance();
@@ -565,12 +569,13 @@ class SettingsService extends BaseService
             return $freeform->spamSubmissions->getSubmissionCount(null, null, true);
         }
 
-        $total = 0;
+        $includeIntegrationNotices = \in_array($type, ['errors-with-integrations', 'notices-with-integrations'], true);
+        $total = $includeIntegrationNotices ? $integrationNoticeCount : 0;
         if ('all' === $type || 'notices' === $type) {
             $total += $freeform->feed->getUnreadCount();
         }
 
-        if ('all' === $type || 'errors' === $type) {
+        if ('all' === $type || 'errors' === $type || $includeIntegrationNotices) {
             if (PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS) || PermissionHelper::checkPermission(Freeform::PERMISSION_ACTIVITY_ACCESS)) {
                 $total += match ($this->getSettingsModel()->getEffectiveLoggingStyle()) {
                     'classic' => PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS) ? $freeform->logger->getErrorLogLineCount() : 0,

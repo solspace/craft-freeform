@@ -37,6 +37,23 @@ class IntegrationStatusServiceTest extends TestCase
         self::assertSame(1234, $status['entries'][0]['connectionErrorSince']);
     }
 
+    public function testNavigationBadgeUsesOneCountAcrossNoticesAndVisibleErrors(): void
+    {
+        $service = $this->createPartialMock(IntegrationStatusService::class, ['getNotices', 'getConnectionStatus']);
+        $service->expects(self::exactly(2))->method('getNotices')->with(false)->willReturn([
+            ['id' => 1, 'status' => 'retiring'],
+            ['id' => 2, 'status' => 'upgrade'],
+        ]);
+        $service->expects(self::once())->method('getConnectionStatus')->willReturn([
+            'errors' => [1 => ['level' => 'error'], 3 => ['level' => 'error']],
+            'awaiting' => 1,
+            'confirmed' => 0,
+        ]);
+
+        self::assertSame(3, $service->getBadgeCount(true));
+        self::assertSame(2, $service->getBadgeCount(false));
+    }
+
     public function testWidgetIncludesStoredErrorsWithoutProviderNotices(): void
     {
         $service = $this->createPartialMock(IntegrationStatusService::class, ['getNotices', 'getConnectionStatus']);

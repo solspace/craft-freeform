@@ -103,7 +103,7 @@ class AiModelNotices
         return '' !== trim($replacementModel) && isset($notices[$previousModel]) && !isset($notices[$replacementModel]);
     }
 
-    public function savedNotices(): array
+    public function savedNotices(bool $recordActivity = true): array
     {
         $registry = self::registry();
         $notices = [];
@@ -122,7 +122,7 @@ class AiModelNotices
 
             $model = $integration->getModel();
             $notice = $registry[$provider][$model] ?? null;
-            if ($notice) {
+            if ($notice && $recordActivity) {
                 $this->logRetirement($integration, $notice);
             }
             if ('retired' !== ($notice['status'] ?? null) && $this->recentlyRejected($integration, $model)) {

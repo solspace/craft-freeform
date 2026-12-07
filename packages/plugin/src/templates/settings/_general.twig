@@ -135,13 +135,16 @@
     {% endif %}
 
     {% set badgeOptions = {
-        all: {label: 'Notices & Errors', description: 'Shows unread update notices and recorded errors that need attention.', path: 'M4 4h16v12H4ZM8 20h8M9 8h6M9 12h3'},
+        all: {label: 'Updates & Errors', description: 'Shows unread update notices and recorded errors that need attention.', path: 'M4 4h16v12H4ZM8 20h8M9 8h6M9 12h3'},
+        'errors-with-integrations': {label: 'Errors & Integrations', description: 'Counts logged errors and integrations with issues or upcoming changes.', path: 'M4 4h16v16H4ZM8 9h8M8 13h4m2 3 2 2 3-4'},
         notices: {label: 'Update Notices', description: 'Shows unread notices about Freeform updates and important changes.', path: 'M4 5h16v14H4ZM8 9h8M8 13h5'},
+        integrations: {label: 'Integration Notices', description: 'Counts each integration that needs attention or has an upcoming change.', path: 'm3 6 2 2 3-4M11 6h9M3 12l2 2 3-4M11 12h9M5 18h.01M11 18h9'},
         errors: {label: 'Logged Errors', description: 'Shows recorded errors to help you spot and troubleshoot problems.', path: 'M12 3 2 21h20ZM12 9v5M12 17h.01'},
         submissions: {label: 'Submissions', description: 'Shows the total number of saved submissions, excluding spam.', path: 'M4 4h16v16H4ZM4 13h5l2 3h2l2-3h5'},
         spam: {label: 'Spam Folder', description: 'Shows the number of submissions held in the Spam folder.', path: 'M12 3 20 6v6c0 5-8 9-8 9s-8-4-8-9V6ZM9 9l6 6m0-6-6 6'},
         '': {label: 'None', description: 'Hides the badge beside Freeform in the control panel.', path: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM6 6l12 12'},
     } %}
+    {% set selectedBadgeType = settings.badgeType == 'notices-with-integrations' ? 'errors-with-integrations' : settings.badgeType %}
     {% set badgeInput %}
         <div class="ff-choice-cards" data-columns="3">
             {% for value, option in badgeOptions %}
@@ -150,7 +153,7 @@
                     id: 'plugin-badge-' ~ (value ?: 'off'),
                     name: 'settings[badgeType]',
                     value: value,
-                    selected: settings.badgeType == value,
+                    selected: selectedBadgeType == value,
                     recommended: value == 'all',
                     disabled: readOnly,
                     label: option.label|t('freeform'),

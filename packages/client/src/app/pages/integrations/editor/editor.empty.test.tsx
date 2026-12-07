@@ -5,10 +5,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import type { IntegrationNotice } from "../integration-status.queries";
+import { Sidebar } from "../sidebar/sidebar";
 import { IntegrationsEmptyView } from "./editor.empty";
 
 vi.mock("@config/freeform/freeform.config", () => ({
-  default: { permissions: { integrations: "manage" } },
+  default: {
+    editions: { edition: "pro" },
+    permissions: { integrations: "manage" },
+  },
 }));
 
 const renderStatus = (
@@ -19,11 +23,13 @@ const renderStatus = (
     formCounts = { configured: 0, attention: 0, upcoming: 0 },
     connectionCheckStatus = "authorized",
     connectionErrorSince,
+    sidebarOnly = false,
   }: {
     configured?: number;
     location?: string;
     connectionCheckStatus?: "awaiting" | "authorized" | "error";
     connectionErrorSince?: number;
+    sidebarOnly?: boolean;
     formCounts?: {
       configured: number | null;
       attention: number | null;
@@ -37,7 +43,12 @@ const renderStatus = (
       handle: "ai",
       entries: [
         {
-          type: { editions: [], shortName: "OpenAIV1", type: "ai" },
+          type: {
+            editions: [],
+            name: "OpenAI",
+            shortName: "OpenAIV1",
+            type: "ai",
+          },
           instances: Array.from({ length: configured }, (_, index) => ({
             id: String(index + 12),
             name: "OpenAI",
@@ -92,7 +103,7 @@ const renderStatus = (
   const markup = renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[location]}>
-        <IntegrationsEmptyView />
+        {sidebarOnly ? <Sidebar /> : <IntegrationsEmptyView />}
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -108,6 +119,41 @@ const notice = {
   path: "integrations/ai/OpenAIV1/12",
   message: "Choose a replacement model.",
 };
+
+it("counts both severities once per integration in a single sidebar badge", () => {
+  const page = renderStatus(
+    [
+      { ...notice, status: "retired" },
+      { ...notice, status: "retiring" },
+      { ...notice, id: 13, status: "upgrade" },
+    ],
+    { configured: 1, connectionCheckStatus: "error", sidebarOnly: true },
+  );
+
+  const badges = page.querySelectorAll('a[href="/integrations"] [title]');
+  expect(badges).toHaveLength(1);
+  expect(badges[0]?.classList.contains("badge")).toBe(true);
+  expect(badges[0]?.textContent).toBe("2");
+  expect(badges[0]?.getAttribute("title")).toBe(
+    "1 Needs attention · 2 Upcoming changes",
+  );
+});
+
+it("shows upcoming changes in the sidebar while unchecked connections stay neutral", () => {
+  const options = {
+    configured: 1,
+    connectionCheckStatus: "awaiting" as const,
+    sidebarOnly: true,
+  };
+  const page = renderStatus([{ ...notice, status: "retiring" }], options);
+
+  const badges = page.querySelectorAll('a[href="/integrations"] [title]');
+  expect(badges).toHaveLength(1);
+  expect(badges[0]?.getAttribute("title")).toBe("1 Upcoming change");
+  expect(
+    renderStatus([], options).querySelector('a[href="/integrations"] [title]'),
+  ).toBeNull();
+});
 
 it("shows summary cards without tabs when no notices apply", () => {
   const page = renderStatus([]);

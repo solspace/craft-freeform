@@ -228,6 +228,15 @@ export const StatusNavigationItem = styled(Integration)`
   }
 `;
 
+export const StatusBadge = styled.span.attrs({ className: "badge" })<{
+  $tone: "error" | "warning";
+}>`
+  --nav-item-badge-bg: ${({ $tone }) => integrationStatusColors[$tone].selectedBackground};
+  --nav-item-badge-fg: var(--white, #fff);
+  flex-shrink: 0;
+  margin-inline-start: auto;
+`;
+
 export const IntegrationTitle = styled.span``;
 
 export const Icon = styled.span`

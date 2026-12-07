@@ -11,9 +11,9 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 
 class IntegrationStatusService
 {
-    public function getNotices(): array
+    public function getNotices(bool $recordActivity = true): array
     {
-        $notices = (new AiModelNotices())->savedNotices();
+        $notices = (new AiModelNotices())->savedNotices($recordActivity);
         $formatter = \Craft::$app->getFormatter();
         foreach ($notices as &$notice) {
             $params = $notice;
@@ -61,6 +61,14 @@ class IntegrationStatusService
         usort($notices, static fn (array $a, array $b) => [$priority[$a['status']], $a['date'] ?? '', $a['id']] <=> [$priority[$b['status']], $b['date'] ?? '', $b['id']]);
 
         return $notices;
+    }
+
+    public function getBadgeCount(bool $canManage): int
+    {
+        $noticeIds = array_column($this->getNotices(recordActivity: false), 'id');
+        $errorIds = $canManage ? array_keys($this->getConnectionStatus()['errors']) : [];
+
+        return \count(array_unique([...$noticeIds, ...$errorIds]));
     }
 
     public function getWidgetStatus(): array

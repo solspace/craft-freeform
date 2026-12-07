@@ -10,7 +10,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
- * Global and per-form headless access checks (config-driven for alpha).
+ * Global and per-form headless access checks.
  */
 class HeadlessAccessService
 {
@@ -41,24 +41,12 @@ class HeadlessAccessService
 
     public function canExposeManifest(Form $form): bool
     {
-        if (!$this->isEnabled()) {
-            return false;
-        }
-
-        $config = $this->getFormHeadlessConfig($form);
-
-        return (bool) ($config['exposeManifest'] ?? false);
+        return $this->canAccessForm($form, 'exposeManifest');
     }
 
     public function canSubmit(Form $form): bool
     {
-        if (!$this->isEnabled()) {
-            return false;
-        }
-
-        $config = $this->getFormHeadlessConfig($form);
-
-        return (bool) ($config['allowSubmit'] ?? false);
+        return $this->canAccessForm($form, 'allowSubmit');
     }
 
     public function requireManifestAccess(Form $form): void
@@ -199,6 +187,20 @@ class HeadlessAccessService
         }
 
         return array_values(array_unique($normalized));
+    }
+
+    private function canAccessForm(Form $form, string $legacyFlag): bool
+    {
+        if (!$this->isEnabled()) {
+            return false;
+        }
+
+        $config = $this->getFormHeadlessConfig($form);
+        if (\array_key_exists('publicAccess', $config)) {
+            return true === $config['publicAccess'];
+        }
+
+        return (bool) ($config[$legacyFlag] ?? false);
     }
 
     /**

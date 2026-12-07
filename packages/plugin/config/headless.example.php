@@ -15,11 +15,12 @@ return [
             'https://*.example.com',
         ],
 
-        // Per-form headless exposure (keyed by form handle).
+        // Per-form headless exposure (keyed by form handle). Use a PHP boolean.
+        // publicAccess controls both manifest access and submissions. When omitted,
+        // legacy exposeManifest and allowSubmit flags still apply independently.
         'forms' => [
             'contact' => [
-                'exposeManifest' => true,
-                'allowSubmit' => true,
+                'publicAccess' => true,
                 // Optional per-form CORS override (merged with global allowedOrigins).
                 'allowedOrigins' => [],
             ],

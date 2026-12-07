@@ -16,19 +16,30 @@ export const getExtraWidgetSizes = (type: string) => {
     label: string;
     dimensions: string;
   }[] = [];
-  if (type === "linear" || type === "recent" || type === "activity-health")
+  if (
+    type === "linear" ||
+    type === "recent" ||
+    type === "activity-health" ||
+    type === "integration-status"
+  )
     sizes.push({ size: "3x2", label: "Extra wide", dimensions: "3×2" });
   if (
     type === "quick-form" ||
     type === "recent" ||
     type === "radial" ||
-    type === "activity-health"
+    type === "activity-health" ||
+    type === "integration-status"
   )
     sizes.push({ size: "2x3", label: "Extra tall", dimensions: "2×3" });
   if (
-    ["linear", "recent", "radial", "quick-form", "activity-health"].includes(
-      type,
-    )
+    [
+      "linear",
+      "recent",
+      "radial",
+      "quick-form",
+      "activity-health",
+      "integration-status",
+    ].includes(type)
   )
     sizes.push({ size: "3x3", label: "Extra large", dimensions: "3×3" });
   return sizes;

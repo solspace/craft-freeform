@@ -1,4 +1,5 @@
 @use "../../shared/status.css";
+@use "status-widget";
 
 .ff-health-widget {
   --health-error: var(--ff-status-error-fg);
@@ -34,13 +35,11 @@
   transition: border-color .15s, box-shadow .15s;
 }
 a.ff-health-metric:hover { border-color: currentColor; box-shadow: 0 2px 6px #24334a08; }
-.ff-health-metric-icon { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; background: none; flex: none; }
-.ff-health-metric-icon svg { width: 20px; height: 20px; }
-.ff-health-all-clear .ff-health-metric-icon { width: 36px; height: 40px; }
-.ff-health-all-clear .ff-health-metric-icon svg { width: 32px; height: 32px; }
+.ff-health-all-clear .ff-widget-status-metric-icon { flex-basis: 36px; width: 36px; height: 40px; }
+.ff-health-all-clear .ff-widget-status-metric-icon > .ff-status-icon { width: 32px; height: 32px; }
 .ff-health-metric-value { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.ff-health-metric-value strong { font-size: 16px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: normal; flex: none; }
-.ff-health-metric-value > span { color: inherit; font-size: 16px; line-height: 24px; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ff-health-metric-value strong { font-weight: inherit; letter-spacing: normal; flex: none; }
+.ff-health-metric-value > span { color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ff-health-content { display: flex; flex-direction: column; gap: 16px; flex: 1 1 0; overflow: auto; min-height: 0; scrollbar-width: thin; }
 .ff-health-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
 .ff-health-total { color: var(--health-muted); font-size: 10px; white-space: nowrap; }
@@ -64,11 +63,8 @@ a.ff-health-metric:hover { border-color: currentColor; box-shadow: 0 2px 6px #24
 .ff-health-issue-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .ff-health-issue-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 16px; }
 .ff-health-issue-text time { font-size: 10px; line-height: 14px; color: var(--health-muted); }
-.ff-health-issue-arrow { color: var(--health-muted); opacity: 0; transition: opacity .15s; }
-.ff-health-issue-arrow svg { width: 13px; height: 13px; }
-.ff-health-recent li > a:is(:hover, :focus-visible) .ff-health-issue-arrow { opacity: 1; }
 .ff-health-clear-copy { display: flex; flex-direction: column; min-width: 0; }
-.ff-health-clear-copy strong { font-size: 16px; line-height: 24px; font-weight: 500; }
+.ff-health-clear-copy strong { font-weight: inherit; }
 .ff-health-retention { color: var(--health-muted); font-size: 10px; line-height: 14px; margin-top: 6px !important; }
 .ff-health-unavailable { flex: 1; }
 .ff-health-logging-off { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -134,5 +130,5 @@ a.ff-health-metric:hover { border-color: currentColor; box-shadow: 0 2px 6px #24
   .ff-health-recent ul { gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ff-health-metric, .ff-health-issue-arrow { transition: none; }
+  .ff-health-metric { transition: none; }
 }

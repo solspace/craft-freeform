@@ -42,8 +42,10 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
+use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\AI\OpenAI\Versions\OpenAIV1;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
+use Solspace\Freeform\Library\AI\AiModelUnavailableException;
 use Solspace\Freeform\Library\AI\FormGenerationException;
 use Solspace\Freeform\Library\AI\ReferenceFile;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
@@ -157,7 +159,9 @@ class FormGenerationService
         }
 
         try {
-            $response = $integration->processAiRequest($client, $systemPrompt, $userContent, $options);
+            $response = (new AiModelNotices())->request($integration, $client, $systemPrompt, $userContent, $options, 'Create with AI');
+        } catch (AiModelUnavailableException $exception) {
+            throw new FormGenerationException($exception->getMessage());
         } catch (GuzzleException $exception) {
             $status = $exception instanceof RequestException ? $exception->getResponse()?->getStatusCode() : null;
             $context = $exception instanceof RequestException || $exception instanceof ConnectException ? $exception->getHandlerContext() : [];

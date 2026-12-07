@@ -6,6 +6,7 @@ import type { FC } from "react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { Action } from "../titlebar.styles.ts";
 import { disableAndDeleteFormMonitor, disableFormMonitor } from "./actions";
 import {
   DisableAndDeleteMonitoringModal,
@@ -31,16 +32,16 @@ export const FormMonitorTitlebarActions: FC = () => {
 
   return (
     <>
-      <button type="button" className="btn small" onClick={onDisableMonitoring}>
+      <Action type="button" className="btn" onClick={onDisableMonitoring}>
         <span>{translate("Disable Monitoring")}</span>
-      </button>
-      <button
+      </Action>
+      <Action
         type="button"
-        className="btn small"
+        className="btn"
         onClick={onDisableAndDeleteMonitoring}
       >
         <span>{translate("Disable & Delete Monitoring Data")}</span>
-      </button>
+      </Action>
 
       {showDisable && (
         <DisableMonitoringModal

@@ -128,7 +128,7 @@
                                     {% if textSources[id] is defined and (canSplit or canCombine) %}
                                         {% set options = [{optgroup: 'Transform text'|t('freeform')}] %}
                                         {% if canSplit %}
-                                            {% set options = options|merge([{label: 'Split'|t('freeform'), value: 'rule:split'}]) %}
+                                            {% set options = options|merge([{label: 'Split text'|t('freeform'), value: 'rule:split'}]) %}
                                         {% endif %}
                                         {% if canCombine %}
                                             {% set options = options|merge([{label: 'Combine'|t('freeform'), value: 'rule:combine'}]) %}

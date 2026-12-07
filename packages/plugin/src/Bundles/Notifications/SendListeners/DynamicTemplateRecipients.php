@@ -17,6 +17,7 @@ use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
+use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Notifications\Components\Recipients\Recipient;
@@ -48,11 +49,24 @@ class DynamicTemplateRecipients extends FeatureBundle
         $template = $data['template'] ?? null;
         $recipients = $data['recipients'] ?? [];
 
-        if (empty($recipients) || !$template) {
+        if (empty($recipients)) {
             return;
         }
 
-        $notification = $this->plugin()->notifications->requireNotification($form, $template, 'Dynamic Notification from template params');
+        $notification = $template ? $this->plugin()->notifications->getNotificationById($template) : null;
+        if (!$notification) {
+            $event->getMailer()->reportNotificationFailure(
+                ActivityContext::MAIL_TEMPLATE_MISSING,
+                $form->getId(),
+                $event->getSubmission()->id,
+                null,
+                $event->getSiteId(),
+                form: $form,
+            );
+
+            return;
+        }
+
         $recipientCollection = new RecipientCollection();
 
         if (\is_array($recipients)) {

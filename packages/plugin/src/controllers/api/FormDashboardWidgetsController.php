@@ -9,6 +9,7 @@ use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Services\ActivityHealthService;
 use Solspace\Freeform\Services\FormDashboardWidgetsService;
 use Solspace\Freeform\Widgets\Pro\ActivityHealthWidget;
+use Solspace\Freeform\Widgets\Pro\IntegrationStatusWidget;
 use Solspace\Freeform\Widgets\QuickFormWidget;
 use yii\web\BadRequestHttpException;
 use yii\web\Response;
@@ -118,16 +119,18 @@ class FormDashboardWidgetsController extends BaseCpApiController
             }
         }
         $widget = $service->createWidget($siteId, $item);
-        if (!$widget instanceof QuickFormWidget && !$widget instanceof ActivityHealthWidget && ($item['settings']['formIds'] ?? null) === '*') {
+        $usesForms = !$widget instanceof ActivityHealthWidget && !$widget instanceof IntegrationStatusWidget;
+        if ($usesForms && !$widget instanceof QuickFormWidget && ($item['settings']['formIds'] ?? null) === '*') {
             $widget->formIds = '*';
         }
-        $formOptions = $widget instanceof ActivityHealthWidget ? [] : array_map(static fn ($form) => $form->getName(), $service->getForms($siteId, $item['type']));
+        $formOptions = !$usesForms ? [] : array_map(static fn ($form) => $form->getName(), $service->getForms($siteId, $item['type']));
         $template = match ($item['type']) {
             'linear' => 'linear-charts',
             'radial' => 'radial-charts',
             'recent' => 'recent',
             'quick-form' => 'quick-form',
             'activity-health' => 'activity-health',
+            'integration-status' => 'integration-status',
         };
         $context = ['settings' => $widget, 'formOptions' => $formOptions, 'formList' => $formOptions, 'dateRangeOptions' => Freeform::getInstance()->widgets->getDateRanges(), 'chartTypes' => $item['type'] === 'linear' ? ['line' => Freeform::t('Line'), 'bar' => Freeform::t('Bar')] : ['doughnut' => Freeform::t('Donut'), 'pie' => Freeform::t('Pie'), 'polarArea' => Freeform::t('Polar Area')]];
         if ($widget instanceof ActivityHealthWidget) {

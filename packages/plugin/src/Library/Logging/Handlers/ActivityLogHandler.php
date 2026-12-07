@@ -60,6 +60,7 @@ class ActivityLogHandler extends AbstractHandler
                 $extra = $record instanceof LogRecord ? $record->extra : ($record['extra'] ?? []);
                 $metadata = ActivityPolicy::metadata([
                     'reasonCode' => $reason ?? ($level >= Logger::ERROR ? ActivityContext::loggerReason($this->category) : null),
+                    'integrationId' => $context['activityIntegrationId'] ?? null,
                     'notificationId' => $context['activityNotificationId'] ?? null,
                     'diagnostics' => ActivityDiagnostics::fromLog($record instanceof LogRecord ? $record->message : ($record['message'] ?? ''), $context, \is_array($extra['fingerprints'] ?? null) ? $extra['fingerprints'] : []),
                 ]);

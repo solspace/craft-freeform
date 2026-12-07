@@ -16,7 +16,9 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
+use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
+use Solspace\Freeform\Library\AI\AiModelUnavailableException;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Integrations\Types\SpamBlocking\AsyncSpamBlockingIntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Types\SpamBlocking\SpamBlockingIntegration;
@@ -167,7 +169,9 @@ class AiSpamAnalysis extends SpamBlockingIntegration implements AsyncSpamBlockin
         $client = $clientProvider->getAuthorizedClient($this->integration);
 
         try {
-            return $this->integration->processAiRequest($client, $systemPrompt, $content, $options);
+            return (new AiModelNotices())->request($this->integration, $client, $systemPrompt, $content, $options, 'AI spam analysis', $form->getId());
+        } catch (AiModelUnavailableException) {
+            return null;
         } catch (\Throwable $e) {
             Freeform::getInstance()->logger->getLogger('ai')->error(
                 'AI Spam Analysis failed: '.$e->getMessage(),

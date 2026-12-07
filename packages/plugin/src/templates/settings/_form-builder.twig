@@ -68,6 +68,41 @@
     </div>
 
     {% if craft.freeform.pro %}
+        {% do view.registerTranslations('freeform', [
+            'Raw configuration',
+            'Visual editor',
+            'Toolbar preview',
+            'Add…',
+            'Add toolbar button',
+            'Divider',
+            'Reorder {button}',
+            'Remove {button}',
+            'No toolbar buttons selected.',
+            'This toolbar is managed by an environment variable. Edit its raw value below.',
+            'This configuration uses advanced syntax. Use the raw editor to preserve it.',
+            'Text style',
+            'Paragraph',
+            'Bold',
+            'Italic',
+            'Underline',
+            'Strikethrough',
+            'Text color',
+            'Background color',
+            'Alignment',
+            'Numbered list',
+            'Bullet list',
+            'Link',
+            'Image',
+            'Table',
+            'Clear formatting',
+            'Source code',
+            'Undo',
+            'Redo',
+            'Superscript',
+            'Subscript',
+            'Decrease indent',
+            'Increase indent',
+        ]) %}
 
         <div class="ff-toolbar-setting" data-toolbar-editor>
             {{ forms.autosuggestField({
@@ -116,6 +151,11 @@
     </div>
 
     {% set categoryIcons = {settings: 'gear', notifications: 'envelope', props: 'table-list'} %}
+    {% set optionGroupLabels = {
+        Global: 'Global Templates'|t('freeform'),
+        Solspace: 'Freeform Templates'|t('freeform'),
+        Custom: 'Custom Templates'|t('freeform'),
+    } %}
     {% for catName, category in settings.defaults|filter(def => def.enabled) %}
         <hr>
 
@@ -147,10 +187,21 @@
                                             disabled: readOnly,
                                         }) }}
                                     {% elseif item|implementsClass('Solspace\\Freeform\\Library\\DataObjects\\Form\\Defaults\\ConfigItems\\SelectItem') %}
+                                        {# Localize built-in choices and empty labels while preserving names from site configuration. #}
+                                        {% set translateOptions = item.optionsArray is not empty or (catName == 'settings' and subName == 'general' and itemName == 'formType') %}
+                                        {% set options = [] %}
+                                        {% for option in item.options.toTwigArray() %}
+                                            {% if option.optgroup is defined and optionGroupLabels[option.optgroup] is defined %}
+                                                {% set option = option|merge({optgroup: optionGroupLabels[option.optgroup]}) %}
+                                            {% elseif option.label is defined and option.label is not empty and (translateOptions or (option.value is same as('') and option.label is same as(item.emptyValue))) %}
+                                                {% set option = option|merge({label: option.label|t('freeform')}) %}
+                                            {% endif %}
+                                            {% set options = options|merge([option]) %}
+                                        {% endfor %}
                                         {{ forms.select({
                                             name: path~"[value]",
                                             value: item.value,
-                                            options: item.options.toTwigArray(),
+                                            options: options,
                                             class: 'fullwidth',
                                             disabled: readOnly,
                                             columns: 2
@@ -170,7 +221,7 @@
                                             unit: item.unit ? item.unit|t("freeform") : null,
                                             name: path~"[value]",
                                             value: item.value,
-                                            placeholder: item.placeholder,
+                                            placeholder: item.placeholder and not (item.placeholder starts with '#') ? item.placeholder|t('freeform') : item.placeholder,
                                             disabled: readOnly,
                                         }) }}
                                     {% endif %}

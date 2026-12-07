@@ -47,7 +47,7 @@ export const WysiwygEditor: FC<Props> = ({
 }) => {
   const {
     metadata: {
-      tinymce: { stylesPath },
+      tinymce: { stylesPath, ...localization },
     },
   } = config;
 
@@ -60,6 +60,7 @@ export const WysiwygEditor: FC<Props> = ({
         >
           <Editor
             init={{
+              ...localization,
               color_map: editorColorMap(),
               ...(fullHeight ? { height: "100%", resize: false } : {}),
               menubar: menu,

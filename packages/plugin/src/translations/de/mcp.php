@@ -18,7 +18,6 @@ return [
     '{count, plural, =0{No submission rows currently have stored content for this field.} one{# submission row currently has stored content for this field.} other{# submission rows currently have stored content for this field.}}' => '{count, plural, =0{Derzeit enthält keine Einsendung einen gespeicherten Wert für dieses Feld.} one{Derzeit enthält # Einsendung einen gespeicherten Wert für dieses Feld.} other{Derzeit enthalten # Einsendungen gespeicherte Werte für dieses Feld.}}',
     'I understand the consequences and want to remove this field.' => 'Ich verstehe die Folgen und möchte dieses Feld entfernen.',
     'I understand the consequences and want to apply this change.' => 'Ich verstehe die Folgen und möchte diese Änderung anwenden.',
-    'Remove field' => 'Feld entfernen',
     'Apply field change' => 'Feldänderung anwenden',
     'Confirm that you understand the consequences before proceeding.' => 'Bestätigen Sie vor dem Fortfahren, dass Sie die Folgen verstehen.',
     'Field change applied.' => 'Feldänderung wurde angewendet.',

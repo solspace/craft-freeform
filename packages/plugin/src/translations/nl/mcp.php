@@ -18,7 +18,6 @@ return [
     '{count, plural, =0{No submission rows currently have stored content for this field.} one{# submission row currently has stored content for this field.} other{# submission rows currently have stored content for this field.}}' => '{count, plural, =0{Geen enkele inzending bevat momenteel een opgeslagen waarde voor dit veld.} one{# inzending bevat momenteel een opgeslagen waarde voor dit veld.} other{# inzendingen bevatten momenteel opgeslagen waarden voor dit veld.}}',
     'I understand the consequences and want to remove this field.' => 'Ik begrijp de gevolgen en wil dit veld verwijderen.',
     'I understand the consequences and want to apply this change.' => 'Ik begrijp de gevolgen en wil deze wijziging toepassen.',
-    'Remove field' => 'Veld verwijderen',
     'Apply field change' => 'Veldwijziging toepassen',
     'Confirm that you understand the consequences before proceeding.' => 'Bevestig voordat je doorgaat dat je de gevolgen begrijpt.',
     'Field change applied.' => 'Veldwijziging toegepast.',

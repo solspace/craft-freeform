@@ -41,7 +41,7 @@ export const HtmlBodyInput: FC<InputControl> = (props) => {
   const {
     templates: { toolbar },
     metadata: {
-      tinymce: { stylesPath },
+      tinymce: { stylesPath, ...localization },
     },
   } = config;
 
@@ -50,6 +50,7 @@ export const HtmlBodyInput: FC<InputControl> = (props) => {
       <div className="ff-tinymce-editor">
         <Editor
           init={{
+            ...localization,
             color_map: editorColorMap(),
             branding: false,
             menubar: false,

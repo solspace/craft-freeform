@@ -52,8 +52,8 @@ Maps data to the following field types:
 
 ### 4. Verify Authorization
 
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
+- After the integration is saved, you should see an **Verify credentials** button at the top of the page.
+- Click the **Verify credentials** button.
 - If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
 
 ### 5. Configure the Form

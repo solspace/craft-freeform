@@ -51,6 +51,8 @@ type Config = {
     };
     tinymce: {
       stylesPath: string;
+      language?: string;
+      language_url?: string;
     };
   };
   editions: {

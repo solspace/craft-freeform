@@ -22,7 +22,9 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
     version: 'v2',
     readme: __DIR__.'/../README.md',
     iconPath: __DIR__.'/../icon.svg',
-    settingsWarning: 'Dotdigital has deprecated the contact endpoint used by v2. Choose Dotdigital v3 for new connections. Review the subscription differences in Show Instructions before switching.',
+    settingsWarning: 'Dotdigital has deprecated the contact endpoint used by v2.',
+    settingsWarningInstructions: 'switch-existing-connection',
+    settingsWarningReplacement: 'DotdigitalV3',
 )]
 class DotdigitalV2 extends BaseDotdigitalIntegration
 {

@@ -3,19 +3,12 @@
 {% endmacro %}
 
 {% import _self as sortUi %}
-{% set defaultSortLabel = 'Name (A–Z)'|t('freeform') %}
 {% set sortGroups = {
-    name: {
-        label: 'Name'|t('freeform'),
-        asc: defaultSortLabel,
-        desc: 'Name (Z–A)'|t('freeform'),
-    },
-    identifier: {
-        label: sortByHandle ? 'Handle'|t('freeform') : 'File name'|t('freeform'),
-        asc: sortByHandle ? 'Handle (A–Z)'|t('freeform') : 'File name (A–Z)'|t('freeform'),
-        desc: sortByHandle ? 'Handle (Z–A)'|t('freeform') : 'File name (Z–A)'|t('freeform'),
-    },
+    name: 'Name'|t('freeform'),
+    identifier: (sortByHandle ? 'Handle' : 'File name')|t('freeform'),
 } %}
+{% set directions = {asc: 'A–Z'|t('freeform'), desc: 'Z–A'|t('freeform')} %}
+{% set defaultSortLabel = '{field} ({direction})'|t('freeform', {field: sortGroups.name, direction: directions.asc}) %}
 
 <div id="ff-template-tools">
     <div class="ff-template-search texticon search icon">
@@ -34,16 +27,17 @@
         <span id="ff-template-sort-value">{{ defaultSortLabel }}</span>
     </button>
     <div class="menu ff-template-sort-menu" aria-labelledby="ff-template-sort-label">
-        {% for field, group in sortGroups %}
+        {% for field, fieldLabel in sortGroups %}
             {% if not loop.first %}<hr>{% endif %}
-            <div class="ff-template-sort-heading" id="ff-template-sort-group-{{ field }}">{{ group.label }}</div>
+            <div class="ff-template-sort-heading" id="ff-template-sort-group-{{ field }}">{{ fieldLabel }}</div>
             <ul aria-labelledby="ff-template-sort-group-{{ field }}">
-                {% for direction, label in {asc: group.asc, desc: group.desc} %}
+                {% for direction, directionLabel in directions %}
+                    {% set label = '{field} ({direction})'|t('freeform', {field: fieldLabel, direction: directionLabel}) %}
                     <li>
                         <a{% if field == 'name' and direction == 'asc' %} class="sel"{% endif %} data-field="{{ field }}" data-direction="{{ direction }}" data-label="{{ label }}">
                             <span class="ff-template-sort-option">
                                 {{ sortUi.sortIcon(direction) }}
-                                <span>{{ direction == 'asc' ? 'A–Z'|t('freeform') : 'Z–A'|t('freeform') }}</span>
+                                <span>{{ directionLabel }}</span>
                                 <svg class="ff-template-sort-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="m3.5 8 3 3 6-6"/>
                                 </svg>

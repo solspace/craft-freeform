@@ -9,6 +9,23 @@ import type { Integration } from "../integration.types";
 
 import { ModelInput } from "./editor.model-input";
 
+vi.mock("../integration-status.queries", () => ({
+  useIntegrationStatus: () => ({
+    data: {
+      registry: {},
+      saved: [
+        {
+          id: 23,
+          model: "retired-model",
+          status: "retired",
+          date: "2026-11-30",
+          replacement: "replacement-model",
+        },
+      ],
+    },
+  }),
+}));
+
 vi.mock("axios", () => ({ default: { post: vi.fn() } }));
 vi.mock("@ff-client/utils/translations", () => ({
   default: (value: string) => value,
@@ -113,6 +130,31 @@ afterEach(() => {
 });
 
 describe("AI model picker", () => {
+  it("warns about a retired saved model without selecting a replacement", async () => {
+    vi.useFakeTimers();
+    vi.mocked(axios.post).mockResolvedValue({
+      data: {
+        models: [{ id: "replacement-model", label: "Replacement" }],
+        available: true,
+      },
+    });
+    const onUpdate = mount(23, "retired-model");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "This model was retired",
+    );
+    expect(
+      container.querySelector<HTMLInputElement>(
+        '[aria-label="Custom model ID"]',
+      )?.value,
+    ).toBe("retired-model");
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
   it("preserves an existing model absent from the provider's list as Other", async () => {
     vi.useFakeTimers();
     vi.mocked(axios.post).mockResolvedValue({

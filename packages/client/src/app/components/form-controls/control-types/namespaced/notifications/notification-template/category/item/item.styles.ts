@@ -65,11 +65,27 @@ export const TemplateCard = styled.li`
   }
 
   &.active {
-    color: ${colors.text};
-    background-color: var(--ff-card-selected-bg);
+    --template-dark-selection: var(--bg-selection-dark, #43505e);
 
-    button svg {
-      fill: currentColor;
+    color: ${colors.white};
+    background-color: light-dark(${colors.gray500}, var(--template-dark-selection));
+
+    ${ButtonGroup} {
+      background-color: light-dark(
+        #51606c,
+        color-mix(in srgb, var(--template-dark-selection) 82%, #000)
+      );
+    }
+
+    ${Button} {
+      color: inherit;
+
+      &:hover {
+        background-color: light-dark(
+          ${colors.gray800},
+          color-mix(in srgb, var(--template-dark-selection) 65%, #000)
+        );
+      }
     }
   }
 `;

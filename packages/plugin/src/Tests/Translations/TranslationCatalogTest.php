@@ -2,6 +2,10 @@
 
 namespace Solspace\Freeform\Tests\Translations;
 
+use PhpParser\Node\ArrayItem;
+use PhpParser\Node\Scalar\String_;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -10,6 +14,35 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
 #[CoversNothing]
 class TranslationCatalogTest extends TestCase
 {
+    #[TestWith(['en'])]
+    #[TestWith(['de'])]
+    #[TestWith(['fr'])]
+    #[TestWith(['it'])]
+    #[TestWith(['nl'])]
+    public function testUnmergedCatalogsDefineEachKeyOnlyOnce(string $language): void
+    {
+        $parser = (new ParserFactory())->createForHostVersion();
+        $finder = new NodeFinder();
+        $definitions = [];
+
+        // Merging or requiring the catalogs would hide overwritten array keys.
+        foreach (glob(__DIR__.'/../../translations/'.$language.'/*.php') as $file) {
+            $nodes = $parser->parse(file_get_contents($file));
+            foreach ($finder->findInstanceOf($nodes, ArrayItem::class) as $item) {
+                self::assertInstanceOf(String_::class, $item->key);
+                $key = $item->key->value;
+                $location = basename($file).':'.$item->getStartLine();
+                self::assertArrayNotHasKey($key, $definitions, \sprintf(
+                    '%s duplicate translation at %s (first defined at %s).',
+                    $language,
+                    $location,
+                    $definitions[$key] ?? $location,
+                ));
+                $definitions[$key] = $location;
+            }
+        }
+    }
+
     #[TestWith(['en'])]
     #[TestWith(['de'])]
     #[TestWith(['fr'])]

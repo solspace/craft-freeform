@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Library\Activity;
 
+use Solspace\Freeform\Freeform;
+
 /** Fictional records using the exact same allowlist and presenter as the Activity feed. */
 class ActivityExamples
 {
@@ -58,7 +60,7 @@ class ActivityExamples
                 'event' => $event, 'formId' => \in_array($event, ['warning', 'email-error', 'integration-recovered', 'ai-model-replaced'], true) ? null : 12,
                 'submissionId' => \in_array($event, ['error', 'warning', 'validation', 'form-change', 'email-error', 'integration-recovered', 'ai-model-replaced'], true) ? null : 1042,
                 'metadata' => $metadata, 'dateCreated' => gmdate('Y-m-d H:i:s'),
-            ], [12 => 'Contact'], [4 => 'HubSpot', 5 => 'OpenAI'], [7 => 'Admin alert']);
+            ], [12 => 'Contact'], [4 => 'HubSpot', 5 => 'OpenAI'], [7 => Freeform::t('Admin alert')]);
         }
 
         return $examples;

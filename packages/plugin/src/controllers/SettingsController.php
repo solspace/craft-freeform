@@ -22,6 +22,7 @@ use Solspace\Freeform\Jobs\ManagedPingerDeregisterJob;
 use Solspace\Freeform\Jobs\ManagedPingerRegisterJob;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\ColorHelper;
 use Solspace\Freeform\Library\Helpers\DarkModeTipHelper;
 use Solspace\Freeform\Library\Helpers\DefaultViewHelper;
 use Solspace\Freeform\Library\Helpers\OverviewCardHelper;
@@ -385,6 +386,23 @@ class SettingsController extends BaseController
 
         $this->view->registerAssetBundle(CodepackBundle::class);
         $this->view->registerAssetBundle(SettingsBundle::class);
+        if ('form-builder' === $section) {
+            $this->view->registerTranslations('freeform', [
+                'Preset colors',
+                'Choose color',
+                'Color value',
+                'Custom color',
+                'Done',
+                'Use Left/Right for saturation and Up/Down for brightness.',
+                'Saturation and brightness',
+                'Saturation',
+                'Brightness',
+                'Hue',
+                'Transparent',
+                ...array_column(ColorHelper::getPalette(), 'label'),
+            ]);
+        }
+
         $integrationIcons = 'content-integrations' === $section
             ? $this->view->registerAssetBundle(IntegrationIconsAsset::class)
             : null;

@@ -1,6 +1,6 @@
 {
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js": {
-    "file": "assets/de-B5Replf9.js",
+    "file": "assets/de-CgyZmCme.js",
     "name": "de",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js": {
-    "file": "assets/fr-C5KFVzqT.js",
+    "file": "assets/fr-a9vSLW83.js",
     "name": "fr",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
     "isDynamicEntry": true,
@@ -18,7 +18,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js": {
-    "file": "assets/it-DKFLt0Qu.js",
+    "file": "assets/it-qN8ljTtQ.js",
     "name": "it",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
     "isDynamicEntry": true,
@@ -27,7 +27,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js": {
-    "file": "assets/nl-CNBuSWbA.js",
+    "file": "assets/nl-gksaEAsZ.js",
     "name": "nl",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
     "isDynamicEntry": true,
@@ -39,8 +39,8 @@
     "file": "assets/status-DQ2TQNLb.svg",
     "src": "../plugin/src/Resources/icons/status.svg"
   },
-  "_confirm-submissions.modal-BdGpiMky.js": {
-    "file": "assets/confirm-submissions.modal-BdGpiMky.js",
+  "_confirm-submissions.modal-DTTwbm7W.js": {
+    "file": "assets/confirm-submissions.modal-DTTwbm7W.js",
     "name": "confirm-submissions.modal",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
@@ -59,7 +59,7 @@
     "name": "rolldown-runtime"
   },
   "src/app/pages/ai/ai.usage-chart.tsx": {
-    "file": "assets/ai.usage-chart-D172MUGH.js",
+    "file": "assets/ai.usage-chart-Cx61akHw.js",
     "name": "ai.usage-chart",
     "src": "src/app/pages/ai/ai.usage-chart.tsx",
     "isDynamicEntry": true,
@@ -70,26 +70,26 @@
     ]
   },
   "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx": {
-    "file": "assets/settings.usage-BwVOy2Ip.js",
+    "file": "assets/settings.usage-C07gshVg.js",
     "name": "settings.usage",
     "src": "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "_react-redux-CbiLORzk.js",
-      "_confirm-submissions.modal-BdGpiMky.js",
+      "_confirm-submissions.modal-DTTwbm7W.js",
       "src/index.tsx"
     ]
   },
   "src/app/pages/forms/list/modals/wizard/wizard.tsx": {
-    "file": "assets/wizard-CDSjz1pt.js",
+    "file": "assets/wizard-9o0X7H3N.js",
     "name": "wizard",
     "src": "src/app/pages/forms/list/modals/wizard/wizard.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "_react-redux-CbiLORzk.js",
-      "_confirm-submissions.modal-BdGpiMky.js",
+      "_confirm-submissions.modal-DTTwbm7W.js",
       "src/index.tsx"
     ]
   },
@@ -98,14 +98,14 @@
     "src": "src/assets/icons/formatting-templates/daisyui.svg"
   },
   "src/index.tsx": {
-    "file": "assets/index-Buw6Vuk-.js",
+    "file": "assets/index-DFnWFgqF.js",
     "name": "index",
     "src": "src/index.tsx",
     "isEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "_react-redux-CbiLORzk.js",
-      "_confirm-submissions.modal-BdGpiMky.js"
+      "_confirm-submissions.modal-DTTwbm7W.js"
     ],
     "dynamicImports": [
       "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",

@@ -15,7 +15,8 @@ class SettingsControllerTest extends TestCase
 {
     #[TestWith(['requireMcpDestructiveConfirmation', ''])]
     #[TestWith(['allowMcpSubmissionValues', '1'])]
-    public function testSettingsAccessAloneCannotWeakenMcpPolicy(string $setting, string $value): void
+    #[TestWith(['headlessEnabled', '1'])]
+    public function testSettingsAccessAloneCannotChangeAdminSettings(string $setting, string $value): void
     {
         $request = $this->createStub(Request::class);
         $request->method('getIsPost')->willReturn(true);

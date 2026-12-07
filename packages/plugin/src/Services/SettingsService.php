@@ -416,6 +416,9 @@ class SettingsService extends BaseService
             [$icon, $description] = $details[$handle] ?? ['settings', null];
             $additionalLabels = [];
             if ('general' === $handle) {
+                if (PermissionHelper::isAdmin()) {
+                    $additionalLabels[] = 'Enable Headless API';
+                }
                 if (Freeform::getInstance()->isPro()) {
                     $additionalLabels[] = 'Control Panel Icon';
                 }

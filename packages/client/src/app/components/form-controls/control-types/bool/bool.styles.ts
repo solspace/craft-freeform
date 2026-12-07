@@ -1,4 +1,5 @@
 import type { RenderSize } from "@components/form-controls/context/render.context";
+import { toggleInstructionSpacing } from "@components/form-controls/control.styles";
 import { colors, spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
@@ -21,4 +22,6 @@ export const CheckboxWrapper = styled.div<CheckboxWrapperProps>`
 export const CheckboxItem = styled.div`
   padding: 0 !important;
 `;
-export const TextWrapper = styled.div``;
+export const TextWrapper = styled.div`
+  ${toggleInstructionSpacing}
+`;

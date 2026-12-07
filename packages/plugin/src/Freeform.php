@@ -200,6 +200,7 @@ class Freeform extends Plugin
     public const PERMISSION_FORMS_CREATE = 'freeform-formsCreate';
     public const PERMISSION_FORMS_DELETE = 'freeform-formsDelete';
     public const PERMISSION_FORMS_MANAGE = 'freeform-formsManage';
+    public const PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS = 'freeform-formsManageHeadlessAccess';
     public const PERMISSION_FORMS_MANAGE_INDIVIDUAL = 'freeform-formsManageIndividual';
     public const PERMISSION_MANAGE_PERMISSIONS = 'freeform-managePermissions';
     public const PERMISSION_SETTINGS_ACCESS = 'freeform-settingsAccess';

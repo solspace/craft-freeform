@@ -1,5 +1,6 @@
+import { LightSwitchWrapper } from "@components/elements/lightswitch/lightswitch.styles";
 import { colors, spacings } from "@ff-client/styles/variables";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 import { Label } from "./label.styles";
 
@@ -25,6 +26,12 @@ export const Instructions = styled.span`
     font-family: monospace;
     font-style: normal;
     color: ${colors.gray600};
+  }
+`;
+
+export const toggleInstructionSpacing = css`
+  > ${Instructions} {
+    margin-block-start: 2px;
   }
 `;
 
@@ -184,6 +191,10 @@ export const LabelGroup = styled.div`
 export const LabelInstructionsWrapper = styled.div`
   flex: 1;
   min-width: 0;
+
+  ${LabelGroup}:has(> :first-child ${LightSwitchWrapper}) & {
+    ${toggleInstructionSpacing}
+  }
 `;
 
 export const InstructionLabelRow = styled.div`
@@ -235,6 +246,10 @@ export const InstructionHelpContent = styled.div`
   min-height: 0;
   overflow: hidden;
   > ${Instructions} { margin-top: 6px; color: ${colors.gray500}; }
+
+  ${LabelGroup}:has(> :first-child ${LightSwitchWrapper}) & {
+    ${toggleInstructionSpacing}
+  }
 `;
 
 export const ExtraContent = styled.div``;

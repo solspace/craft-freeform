@@ -15,6 +15,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Rules\Types\ButtonRule;
 use Solspace\Freeform\Library\Rules\Types\FieldRule;
@@ -51,6 +52,7 @@ use Solspace\Freeform\Records\Rules\PageRuleRecord;
 use Solspace\Freeform\Records\Rules\RuleConditionRecord;
 use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\NotificationsService;
 
@@ -143,6 +145,17 @@ class FreeformImporter
                 $formRecord->uid = $form->uid;
             }
 
+            $currentHandle = $formRecord->handle;
+            $allowHeadlessAccess = !$formRecord->isNewRecord && true === (JsonHelper::decode($formRecord->metadata)->general->allowHeadlessAccess ?? false);
+            $headless = \Craft::$container->get(HeadlessAccessService::class);
+            if ($headless->handleChangeGrantsAccess($currentHandle, $form->handle, $allowHeadlessAccess) && !PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)) {
+                $this->sse->message('err', Freeform::t('You do not have permission to change headless access.'));
+                $this->sse->message('progress', 1);
+
+                continue;
+            }
+
+            $form->settings->getGeneral()->allowHeadlessAccess = $allowHeadlessAccess;
             $formRecord->name = $form->name;
             $formRecord->handle = $form->handle;
             $requestedType = $form->settings->getGeneral()->type;

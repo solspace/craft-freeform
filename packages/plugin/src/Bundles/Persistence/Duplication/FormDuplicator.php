@@ -41,7 +41,9 @@ use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
 use Solspace\Freeform\Services\Form\TranslationsService;
 use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use yii\db\ActiveRecord;
+use yii\web\ForbiddenHttpException;
 
 class FormDuplicator
 {
@@ -141,12 +143,18 @@ class FormDuplicator
             ? [$testCopy['name'], $testCopy['handle']]
             : $this->formsService->getUniqueNameAndHandle($formRecord->name, $formRecord->handle);
 
+        $headless = \Craft::$container->get(HeadlessAccessService::class);
+        if ($headless->handleChangeGrantsAccess(null, $clone->handle, false) && !PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)) {
+            throw new ForbiddenHttpException(Freeform::t('You do not have permission to change headless access.'));
+        }
+
         $metadata = JsonHelper::decode($clone->metadata);
         unset($metadata->{FormRecord::RETAINED_FIELD_IDS});
         $metadata->general->name = $clone->name;
         $metadata->general->handle = $clone->handle;
         // A clone receives a new public URL, which must be enabled separately.
         $metadata->general->allowHtmlEmbeds = false;
+        $metadata->general->allowHeadlessAccess = false;
         $clone->metadata = json_encode($metadata);
 
         if (!$clone->save()) {

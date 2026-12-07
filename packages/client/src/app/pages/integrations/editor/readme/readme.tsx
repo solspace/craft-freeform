@@ -7,14 +7,20 @@ import { Content, Instructions, MarkdownWrapper } from "./readme.styles";
 
 import "./markdown.css";
 
-type Props = {
-  active?: boolean;
-  content: string;
+export type ReadmeState = {
+  active: boolean;
+  section?: string;
 };
 
-export const Readme: FC<Props> = ({ active, content }) => {
+type Props = {
+  id: string;
+  state: ReadmeState;
+  content?: string;
+};
+
+export const Readme: FC<Props> = ({ id, state, content }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const html = useMemo(() => renderReadme(content), [content]);
+  const html = useMemo(() => renderReadme(content ?? ""), [content]);
   useEffect(() => {
     if (!html || !ref.current) return;
     const stopAnimation = animateReadmeDisclosures(ref.current);
@@ -25,13 +31,32 @@ export const Readme: FC<Props> = ({ active, content }) => {
     };
   }, [html]);
 
+  useEffect(() => {
+    if (!html || !state.active || !state.section) return;
+    const target = Array.from(
+      ref.current?.querySelectorAll<HTMLElement>("h2[id]") ?? [],
+    ).find((heading) => heading.id === state.section);
+    if (!target) return;
+
+    const frame = requestAnimationFrame(() => {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start", inline: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [html, state]);
+
   if (!content) {
     return <MarkdownWrapper />;
   }
 
   return (
     <MarkdownWrapper>
-      <Instructions className={classes("markdown-body", active && "active")}>
+      <Instructions
+        id={id}
+        inert={!state.active}
+        className={classes("markdown-body", state.active && "active")}
+      >
         <Content
           ref={ref}
           dangerouslySetInnerHTML={{

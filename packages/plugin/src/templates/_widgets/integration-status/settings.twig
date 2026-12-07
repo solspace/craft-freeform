@@ -1,0 +1,8 @@
+{% import '_includes/forms' as forms %}
+
+{{ forms.textField({
+    label: 'Title'|t('freeform'),
+    name: 'title',
+    value: settings.title,
+    maxlength: 100,
+}) }}

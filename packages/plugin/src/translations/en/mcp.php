@@ -18,7 +18,6 @@ return [
     '{count, plural, =0{No submission rows currently have stored content for this field.} one{# submission row currently has stored content for this field.} other{# submission rows currently have stored content for this field.}}' => '{count, plural, =0{No submission rows currently have stored content for this field.} one{# submission row currently has stored content for this field.} other{# submission rows currently have stored content for this field.}}',
     'I understand the consequences and want to remove this field.' => 'I understand the consequences and want to remove this field.',
     'I understand the consequences and want to apply this change.' => 'I understand the consequences and want to apply this change.',
-    'Remove field' => 'Remove field',
     'Apply field change' => 'Apply field change',
     'Confirm that you understand the consequences before proceeding.' => 'Confirm that you understand the consequences before proceeding.',
     'Field change applied.' => 'Field change applied.',

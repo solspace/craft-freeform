@@ -11,12 +11,12 @@ use Solspace\Freeform\Models\Settings;
 #[CoversNothing]
 class ActivityPolicyTest extends TestCase
 {
-    public function testMinimalRecordsOnlyFailuresAndCustomCanDisableEverything(): void
+    public function testMinimalRecordsFailuresAndRecoveriesAndCustomCanDisableEverything(): void
     {
-        self::assertSame(['error', 'email-error', 'integration-error'], array_keys(array_filter(ActivityPolicy::options('minimal'))));
+        self::assertSame(['error', 'email-error', 'integration-error', 'integration-recovered'], array_keys(array_filter(ActivityPolicy::options('minimal'))));
         self::assertSame([], array_filter(ActivityPolicy::options('custom', array_fill_keys(array_keys(ActivityPolicy::EVENTS), false))));
         self::assertSame(ActivityPolicy::options('standard'), ActivityPolicy::options('custom'));
-        self::assertCount(15, ActivityPolicy::EVENTS);
+        self::assertCount(17, ActivityPolicy::EVENTS);
     }
 
     public function testStandardAndDetailedHaveExplicitBoundaries(): void
@@ -27,10 +27,11 @@ class ActivityPolicyTest extends TestCase
         self::assertTrue($standard['email-skipped']);
         self::assertTrue($standard['integration-skipped']);
         self::assertTrue($standard['integration-action']);
+        self::assertTrue($standard['integration-recovered']);
         self::assertFalse($standard['integration-response']);
         self::assertFalse($standard['integration-started']);
         self::assertFalse($standard['integration-finished']);
-        self::assertCount(10, array_filter($standard));
+        self::assertCount(12, array_filter($standard));
         self::assertFalse($standard['validation']);
         self::assertFalse($standard['form-change']);
         self::assertNotContains(false, ActivityPolicy::options('detailed'));
@@ -42,6 +43,15 @@ class ActivityPolicyTest extends TestCase
         $options = ActivityPolicy::options('custom', ['email-error' => '0', 'error' => false, 'submission' => '1', 'spam' => 'false', 'form-change' => true, 'raw-payloads' => true]);
         self::assertSame(['submission', 'form-change'], array_keys(array_filter($options)));
         self::assertArrayNotHasKey('raw-payloads', $options);
+    }
+
+    public function testExistingCustomIntegrationFailureSettingsIncludeRecoveries(): void
+    {
+        self::assertTrue(ActivityPolicy::options('custom', ['integration-error' => true])['integration-recovered']);
+        self::assertFalse(ActivityPolicy::options('custom', ['integration-error' => true, 'integration-recovered' => false])['integration-recovered']);
+        self::assertFalse(ActivityPolicy::options('custom', ['integration-error' => false])['integration-recovered']);
+        self::assertSame(['failedSince' => 2_200_000_000], ActivityPolicy::metadata(['failedSince' => 2_200_000_000]));
+        self::assertSame([], ActivityPolicy::metadata(['failedSince' => 'untrusted']));
     }
 
     public function testMetadataCannotIncludeSecretsOrArbitraryTextEvenUnderAllowedKeys(): void

@@ -20,6 +20,8 @@ class ActivityPolicy
         'email-sent' => ['Email handoffs', 'Email accepted by mail transport', 'The mail transport accepted the email. Inbox delivery has not been confirmed.', 'success', 'email'],
         'email-skipped' => ['Cancelled emails', 'Notification cancelled', 'A notification was cancelled before reaching the mail transport.', 'info', 'email'],
         'integration-error' => ['Integration failures', 'Integration failed', 'An integration reported a failure. Review its connection settings, field mapping, and related processing events.', 'error', 'integrations'],
+        'integration-recovered' => ['Integration recoveries', 'Integration connection recovered', 'A fresh connection check passed after an earlier failure.', 'success', 'integrations'],
+        'ai-model-replaced' => ['AI model replacements', 'Retiring AI model replaced', 'A replacement model was saved and the retirement notice cleared.', 'success', 'integrations'],
         'integration-response' => ['Integration responses', 'Integration responded', 'An integration returned a non-error HTTP response. A successful HTTP response does not necessarily confirm that the external action completed.', 'info', 'integrations'],
         'integration-started' => ['Integration attempts', 'Integration processing started', 'Freeform started processing this integration attempt.', 'info', 'integrations'],
         'integration-finished' => ['Completed integration processing', 'Integration processing finished', 'The integration returned without an uncaught exception. Review related steps and responses. This does not confirm that the external action completed.', 'info', 'integrations'],
@@ -41,14 +43,18 @@ class ActivityPolicy
         $standard = [
             'error', 'warning', 'submission', 'spam',
             'email-error', 'email-sent', 'email-skipped',
-            'integration-error', 'integration-skipped', 'integration-action',
+            'integration-error', 'integration-recovered', 'ai-model-replaced', 'integration-skipped', 'integration-action',
         ];
         $enabled = match ($mode) {
             'standard' => $standard,
             'detailed' => array_keys(self::EVENTS),
             'custom' => [] === $custom ? $standard : array_keys(array_filter($custom, static fn ($value) => \in_array($value, [true, 1, '1', 'true'], true))),
-            default => ['error', 'email-error', 'integration-error'],
+            default => ['error', 'email-error', 'integration-error', 'integration-recovered'],
         };
+
+        if ('custom' === $mode && !isset($custom['integration-recovered']) && \in_array('integration-error', $enabled, true)) {
+            $enabled[] = 'integration-recovered';
+        }
 
         return array_replace(
             array_fill_keys(array_keys(self::EVENTS), false),
@@ -56,14 +62,28 @@ class ActivityPolicy
         );
     }
 
-    public static function metadata(array $metadata): array
+    public static function metadata(array $metadata, ?string $event = null): array
     {
         $clean = [];
-        // Only numeric operational facts are accepted, even in Detailed mode.
-        foreach (['httpStatus', 'notificationId', 'integrationId', 'siteId', 'errorCount', 'attempt', 'operationId', 'emailType', 'summaryIncomplete', 'reasonCode', 'spamChecks', 'durationMs', 'elapsedMs', ...array_keys(self::FORM_CHANGE_LABELS)] as $key) {
+        // Record operational facts with explicit allowlists, even in Detailed mode.
+        foreach (['httpStatus', 'notificationId', 'integrationId', 'siteId', 'errorCount', 'attempt', 'operationId', 'emailType', 'summaryIncomplete', 'reasonCode', 'mailStage', 'mailComponent', 'twigLine', 'spamChecks', 'durationMs', 'elapsedMs', ...array_keys(self::FORM_CHANGE_LABELS)] as $key) {
             $value = $metadata[$key] ?? null;
             if (\is_int($value) && $value > 0 && $value <= 2147483647) {
                 $clean[$key] = $value;
+            }
+        }
+
+        $failedSince = $metadata['failedSince'] ?? null;
+        if (\is_int($failedSince) && $failedSince > 0 && $failedSince <= 253402300799) {
+            $clean['failedSince'] = $failedSince;
+        }
+
+        if ('ai-model-replaced' === $event) {
+            foreach (['previousModel', 'replacementModel'] as $key) {
+                $model = $metadata[$key] ?? null;
+                if (\is_string($model) && preg_match('/^(?:ft:)?(?:gpt-|chatgpt-|claude-|o[1-9]$|o[1-9]-)[a-z0-9_.:-]{0,150}$/iD', $model)) {
+                    $clean[$key] = $model;
+                }
             }
         }
 
@@ -71,6 +91,12 @@ class ActivityPolicy
             unset($clean['reasonCode']);
         }
 
+        if (isset($clean['mailStage']) && !\in_array($clean['mailStage'], ActivityContext::MAIL_STAGES, true)) {
+            unset($clean['mailStage']);
+        }
+        if (isset($clean['mailComponent']) && !isset(ActivityContext::MAIL_COMPONENTS[$clean['mailComponent']])) {
+            unset($clean['mailComponent']);
+        }
         if (isset($clean['spamChecks']) && ($clean['spamChecks'] & ~SpamChecks::ALL)) {
             unset($clean['spamChecks']);
         }

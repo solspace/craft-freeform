@@ -36,7 +36,7 @@ grant usage, select on sequence public.freeform_submissions_id_seq to service_ro
 
 1. Visit **Freeform → Integrations** and add **Supabase** under **Other**.
 2. Set **Project URL**, **Secret API Key**, and **Database Schema**.
-3. Save the integration, click **Authorize** if shown, and verify its connection status. Authorization uses the saved API key; no Supabase sign-in popup is required.
+3. Save the integration, click **Verify credentials** if shown, and verify its connection status. Authorization uses the saved API key; no Supabase sign-in popup is required.
 
 All three connection settings support environment variables. Store the secret in your site's `.env`, then reference it as `$SUPABASE_SECRET_KEY` in Freeform. The API key is encrypted when stored in Freeform's integration metadata, but an environment variable is recommended to keep the literal value out of project config. Credentials are not included in the form's frontend integration settings.
 

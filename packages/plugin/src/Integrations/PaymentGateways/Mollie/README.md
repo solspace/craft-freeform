@@ -48,8 +48,8 @@ Open another browser tab and [log into your Mollie account](https://mollie.com):
   - Paste the Mollie _Webhook Secret_ token into the **Webhook Secret** setting in Freeform.
 - If you plan on testing the integration in test mode (recommended), enable the **Use Test Mode** setting.
 - Click the **Save** button.
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
+- After the integration is saved, you should see an **Verify credentials** button at the top of the page.
+- Click the **Verify credentials** button.
 - If successful, the flag at the top will turn green and display _Authorized_.
 
 ### 4. Configure the Form

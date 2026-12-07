@@ -34,7 +34,7 @@ class QuickFormWidget extends Widget implements ExtraWidgetInterface
 
     public static function icon(): string
     {
-        return '@freeform/icon-mask.svg';
+        return Freeform::getInstance()->getControlPanelIcon();
     }
 
     public function init(): void

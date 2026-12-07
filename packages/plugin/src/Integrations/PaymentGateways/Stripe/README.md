@@ -8,7 +8,7 @@ Connect Freeform to Stripe with API keys and a webhook. Freeform uses Stripe's P
 2. Copy the publishable key into **Publishable Key** and the matching secret key into **Secret Key**.
 3. Copy Freeform's **Webhook URL** and configure a webhook in Stripe. See **Set up the webhook** below.
 4. Paste that endpoint's signing secret into **Webhook Signing Secret**.
-5. Save the integration and use **Authorize** to check the connection.
+5. Save the integration and use **Verify credentials** to check the connection.
 
 The publishable key starts with `pk_`. The webhook signing secret starts with `whsec_` and is different from the API secret key. See [Stripe's key guide](https://docs.stripe.com/keys) if you need help finding them.
 

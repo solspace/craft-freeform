@@ -26,7 +26,7 @@ class ActivityHealthWidget extends AbstractWidget implements ExtraWidgetInterfac
 
     public static function icon(): ?string
     {
-        return '@freeform/icon-mask.svg';
+        return Freeform::getInstance()->getControlPanelIcon();
     }
 
     public function settingsAttributes(): array

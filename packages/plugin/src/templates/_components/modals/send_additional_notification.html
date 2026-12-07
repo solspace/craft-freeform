@@ -17,8 +17,14 @@
 
 <style>
     #notification-modal-wrapper {
-        overflow: hidden;
+        overflow: auto;
         border-radius: 10px;
+    }
+    #send-additional-notification-modal {
+        display: flex;
+        flex-direction: column;
+        /* Let the body shrink within the height set by Garnish. */
+        max-height: 100%;
     }
     #send-additional-notification-modal [hidden] {
         display: none !important;
@@ -63,6 +69,7 @@
     }
     #send-additional-notification-modal .header {
         display: flex;
+        flex-shrink: 0;
         align-items: center;
         gap: 14px;
         padding: 24px;
@@ -97,8 +104,8 @@
         line-height: 20px;
     }
     #send-additional-notification-modal .body {
+        min-height: 0;
         overflow-y: auto;
-        max-height: calc(100vh - 240px);
         width: min(600px, calc(100vw - 40px));
         padding: 24px;
     }
@@ -233,6 +240,7 @@
     }
     #send-additional-notification-modal .footer {
         display: flex;
+        flex-shrink: 0;
         align-items: center;
         justify-content: flex-end;
         height: auto;

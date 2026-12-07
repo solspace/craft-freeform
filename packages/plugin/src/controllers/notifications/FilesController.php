@@ -36,6 +36,7 @@ class FilesController extends AbstractNotificationsController
 
     public function actionCreate(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
         if (!$this->isEditable()) {
             throw new ForbiddenHttpException(Freeform::t('Creating file based notification templates is prohibited'));
         }
@@ -77,6 +78,7 @@ class FilesController extends AbstractNotificationsController
     public function actionDuplicate(): Response
     {
         $this->requirePostRequest();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
         if (!$this->isEditable()) {
             throw new ForbiddenHttpException(Freeform::t('Duplicating file based notifications is prohibited'));
         }
@@ -88,12 +90,17 @@ class FilesController extends AbstractNotificationsController
             return $this->asJson(['success' => false, 'errors' => ['Notification doesn\'t exist']]);
         }
 
-        $emailDirectory = $this->getSettingsService()->getSettingsModel()->getAbsoluteEmailTemplateDirectory();
-        $original = $emailDirectory.'/'.$notification->filepath;
-        $new = $emailDirectory.'/'.$notification->handle.'-copy.twig';
-        copy($original, $new);
+        return $this->asJson(['success' => $this->getService()->duplicate($notification)]);
+    }
 
-        return $this->asJson(['success' => true]);
+    public function actionSave(): ?Response
+    {
+        $this->requirePostRequest();
+        if (!$this->isEditable()) {
+            throw new ForbiddenHttpException(Freeform::t('Editing file based notifications is prohibited'));
+        }
+
+        return parent::actionSave();
     }
 
     public function actionDelete(): Response

@@ -343,6 +343,8 @@
 
     {% if
         not readOnly
+        and settings.allowFileTemplateEdit
+        and currentUser.can('freeform-notificationsManage')
         and craft.freeform.notifications.databaseNotificationCount > 0
         and settings.emailTemplateStorageType in ['files', 'files_database']
         and settings.emailTemplateMethod != 'form'
@@ -374,7 +376,7 @@
                                 checked
                         />
                         <label for="remove-files">
-                            {{ "Remove original database email templates after conversion"|t('freeform') }}
+                            {{ "Remove original database email templates after conversion, except those used as notification defaults"|t('freeform') }}
                         </label>
                     </div>
 

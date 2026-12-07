@@ -25,11 +25,13 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use yii\base\Event;
+use yii\queue\RetryableJobInterface;
 
-class SendNotificationsJob extends BaseJob implements NotificationJobInterface
+class SendNotificationsJob extends BaseJob implements NotificationJobInterface, RetryableJobInterface
 {
     public const EVENT_PREPARE_NOTIFICATION_JOB = 'prepare-send-notification';
 
@@ -66,15 +68,26 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
 
         $sites = \Craft::$app->getSites();
         $originalSiteId = $sites->getCurrentSite()->id;
+        $originalLanguage = \Craft::$app->language;
+        $site = null === $this->siteId ? $sites->getPrimarySite() : $sites->getSiteById($this->siteId, false);
+        if (!$site) {
+            $freeform->mailer->reportNotificationFailure(
+                ActivityContext::MAIL_FORM_RESOLUTION_FAILED,
+                $this->formId,
+                $this->submissionId,
+                $this->notificationId,
+                $this->siteId,
+            );
+
+            return;
+        }
 
         try {
-            $sites->setCurrentSite($this->siteId);
+            $sites->setCurrentSite($site);
+            \Craft::$app->language = $site->language;
 
-            // Set the application language to the site's primary language
-            \Craft::$app->language = $sites->getCurrentSite()->language;
-
-            // We need to pass in the site so when the form loads, we set the translated field labels for that forms site context.
-            $form = $freeform->forms->getFormById($this->formId, $sites->getCurrentSite()->handle);
+            // Load translated field labels in the notification's site context.
+            $form = $freeform->forms->getFormById($this->formId, $site->handle);
             if (!$form) {
                 // The form is not mapped to the submission's site (e.g. a site added after the form was created),
                 // so fall back to the site-less form, the same way Submission::getForm() does.
@@ -82,9 +95,12 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
             }
 
             if (!$form) {
-                \Craft::warning(
-                    \sprintf('Freeform notification skipped: form ID %d could not be loaded.', $this->formId),
-                    'freeform'
+                $freeform->mailer->reportNotificationFailure(
+                    ActivityContext::MAIL_FORM_RESOLUTION_FAILED,
+                    $this->formId,
+                    $this->submissionId,
+                    $this->notificationId,
+                    $this->siteId,
                 );
 
                 return;
@@ -95,14 +111,16 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
                 : null;
             $logger = $this->getLogger($notification, $form);
 
-            if (!$this->recipients) {
-                $logger->warning('No recipients found for the notification', ['form' => $form->getHandle(), 'activityReason' => ActivityContext::MAIL_NO_RECIPIENTS, 'activityFormId' => $form->getId(), 'activitySubmissionId' => $this->submissionId, 'activityNotificationId' => $this->notificationId]);
-
-                return;
-            }
-
-            if (!$this->template) {
-                $logger->warning('No template found for the notification', ['form' => $form->getHandle(), 'activityReason' => ActivityContext::MAIL_TEMPLATE_MISSING, 'activityFormId' => $form->getId(), 'activitySubmissionId' => $this->submissionId, 'activityNotificationId' => $this->notificationId]);
+            if (!$this->recipients || !$this->template) {
+                $freeform->mailer->reportNotificationFailure(
+                    !$this->recipients ? ActivityContext::MAIL_NO_RECIPIENTS : ActivityContext::MAIL_TEMPLATE_MISSING,
+                    $form->getId(),
+                    $this->submissionId,
+                    $this->notificationId,
+                    $this->siteId,
+                    $logger,
+                    form: $form,
+                );
 
                 return;
             }
@@ -137,7 +155,7 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
 
             $form->valuesFromSubmission($event->getSubmission());
 
-            $freeform->mailer->sendEmail(
+            $freeform->mailer->sendEmailForJob(
                 $form,
                 $this->recipients,
                 $this->template,
@@ -146,12 +164,30 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
                 $logger,
                 $notification,
             );
+        } catch (RetryableNotificationPreparationException $exception) {
+            // Start the queue's trace here, outside of the mailer call with submission arguments.
+            throw new RetryableNotificationPreparationException($exception->getMessage(), $exception->getCode());
         } finally {
             // Stop leaking the notification site into the next job
             $sites->setCurrentSite($originalSiteId);
 
-            \Craft::$app->language = $sites->getCurrentSite()->language;
+            \Craft::$app->language = $originalLanguage;
         }
+    }
+
+    public function getTtr(): int
+    {
+        return (int) \Craft::$app->getQueue()->ttr;
+    }
+
+    public function canRetry($attempt, $error): bool
+    {
+        $attempts = (int) \Craft::$app->getQueue()->attempts;
+        if ($error instanceof RetryableNotificationPreparationException) {
+            $attempts = max(2, $attempts);
+        }
+
+        return $attempt < $attempts;
     }
 
     protected function defaultDescription(): ?string

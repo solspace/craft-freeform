@@ -7,7 +7,7 @@
     </span>
 {% endmacro %}
 
-{% set actionLabels = {map: 'Map', add: 'Add', options: 'Merge options', skip: 'Exclude', split: 'Split', combine: 'Combine'} %}
+{% set actionLabels = {map: 'Map', add: 'Add', options: 'Merge options', skip: 'Exclude', split: 'Split text', combine: 'Combine'} %}
 {% set ruleInputs = review.textRules|reduce((ids, rule) => ids|merge(rule.inputs), []) %}
 <div class="ff-merge-table ff-merge-field-table ff-merge-review-mapping">
     <table class="data fullwidth">

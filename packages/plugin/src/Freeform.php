@@ -302,9 +302,22 @@ class Freeform extends Plugin
         }
     }
 
+    public function getControlPanelIcon(): string
+    {
+        if ($this->isPro()) {
+            $icon = $this->getSettings()->controlPanelIcon;
+            if ($this->formIcons->getSvg($icon)) {
+                return $icon;
+            }
+        }
+
+        return '@freeform/icon-mask.svg';
+    }
+
     public function getCpNavItem(): ?array
     {
         $navItem = parent::getCpNavItem();
+        $navItem['icon'] = $this->getControlPanelIcon();
 
         $event = new RegisterCpSubnavItemsEvent($navItem, []);
         $this->trigger(self::EVENT_REGISTER_SUBNAV_ITEMS, $event);

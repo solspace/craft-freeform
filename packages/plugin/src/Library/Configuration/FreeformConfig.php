@@ -38,6 +38,14 @@ class FreeformConfig implements \JsonSerializable
             $sites = [\Craft::$app->sites->getCurrentSite()];
         }
 
+        $editorLanguage = match (strtolower(strtok(\Craft::$app->language, '-_'))) {
+            'fr' => 'fr-FR',
+            'de' => 'de',
+            'it' => 'it',
+            'nl' => 'nl',
+            default => null,
+        };
+
         $this->config = [
             'templates' => [
                 'native' => (bool) $settingsModel->defaults->includeSampleTemplates,
@@ -70,6 +78,10 @@ class FreeformConfig implements \JsonSerializable
                 ],
                 'tinymce' => [
                     'stylesPath' => \Craft::$app->assetManager->getPublishedUrl('@freeform/Resources/css/cp/tinymce/style.css', true),
+                    ...($editorLanguage ? [
+                        'language' => $editorLanguage,
+                        'language_url' => \Craft::$app->assetManager->getPublishedUrl('@freeform/Resources/js/external/tinymce-langs/'.$editorLanguage.'.js', true),
+                    ] : []),
                 ],
             ],
             'editions' => [

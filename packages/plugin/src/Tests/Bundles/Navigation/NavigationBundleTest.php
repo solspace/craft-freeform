@@ -11,6 +11,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\ActivityService;
+use Solspace\Freeform\Services\FreeformFeedService;
 use Solspace\Freeform\Services\SettingsService;
 
 #[CoversNothing]
@@ -87,6 +88,80 @@ class NavigationBundleTest extends TestCase
             self::assertSame('freeform/export', $event->getSubnavItems()['export']['url']);
         } finally {
             \Craft::$app = $previousApp;
+        }
+    }
+
+    #[TestWith(['all', 6])]
+    #[TestWith(['notices', 2])]
+    #[TestWith(['errors', 4])]
+    #[TestWith(['integrations', 3])]
+    #[TestWith(['errors-with-integrations', 7])]
+    #[TestWith(['notices-with-integrations', 7])]
+    #[TestWith(['', null])]
+    public function testPluginBadgeChoicesCountTheConfiguredSources(string $type, ?int $expected): void
+    {
+        $previousApp = \Craft::$app;
+        $previousYiiApp = \Yii::$app;
+        $app = new class {
+            public array $loadedModules = [];
+            public object $request;
+
+            public function __construct()
+            {
+                $this->request = new class {
+                    public function getIsConsoleRequest(): bool
+                    {
+                        return true;
+                    }
+                };
+            }
+
+            public function getUser(): object
+            {
+                return new class {
+                    public function getIsAdmin(): bool
+                    {
+                        return false;
+                    }
+                };
+            }
+        };
+        \Craft::$app = \Yii::$app = $app;
+
+        try {
+            $settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
+            $settings->badgeType = $type;
+            $settings->loggingStyle = 'activity';
+            $settings->activityEnabled = '1';
+
+            $feed = $this->createMock(FreeformFeedService::class);
+            $feed->expects(\in_array($type, ['all', 'notices'], true) ? self::once() : self::never())
+                ->method('getUnreadCount')->willReturn(2)
+            ;
+            $activity = $this->createMock(ActivityService::class);
+            $activity->expects(\in_array($type, ['all', 'errors', 'errors-with-integrations', 'notices-with-integrations'], true) ? self::once() : self::never())
+                ->method('getErrorCount')->willReturn(4)
+            ;
+            $service = $this->createPartialMock(SettingsService::class, ['getSettingsModel']);
+            $service->method('getSettingsModel')->willReturn($settings);
+            $plugin = $this->createMock(Freeform::class);
+            $plugin->method('__get')->willReturnMap([['settings', $service], ['feed', $feed]]);
+            $plugin->method('get')->with('activity')->willReturn($activity);
+            $app->loadedModules[Freeform::class] = $plugin;
+
+            $bundle = $this->getMockBuilder(NavigationBundle::class)->disableOriginalConstructor()->onlyMethods(['plugin'])->getMock();
+            $bundle->method('plugin')->willReturn($plugin);
+            $event = new RegisterCpSubnavItemsEvent([], ['integrations' => ['badgeCount' => 3]]);
+
+            PermissionHelper::asAuthenticatedUser(
+                static fn () => $bundle->attachBadgeCount($event),
+                [strtolower(Freeform::PERMISSION_ACTIVITY_ACCESS)],
+            );
+
+            self::assertSame($expected, $event->getNav()['badgeCount'] ?? null);
+        } finally {
+            \Craft::$app = $previousApp;
+            \Yii::$app = $previousYiiApp;
         }
     }
 

@@ -135,6 +135,7 @@ class SettingsSearchIndex
 
     private const DESCRIPTIONS = [
         'Custom Plugin Name' => 'Change the name shown for Freeform in the control panel.',
+        'Control Panel Icon' => 'Choose the icon for Freeform in the sidebar, dashboard widgets, and field types.',
         'Default View' => 'Choose the page that opens when you enter Freeform.',
         'Form Creation Options' => 'Choose which options users see when creating a form.',
         'Queue Job Priority' => 'Set the priority of Freeform’s background jobs. Lower numbers run first.',

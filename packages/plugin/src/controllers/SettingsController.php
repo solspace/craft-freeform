@@ -22,6 +22,7 @@ use Solspace\Freeform\Jobs\ManagedPingerDeregisterJob;
 use Solspace\Freeform\Jobs\ManagedPingerRegisterJob;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\ColorHelper;
 use Solspace\Freeform\Library\Helpers\DarkModeTipHelper;
 use Solspace\Freeform\Library\Helpers\DefaultViewHelper;
 use Solspace\Freeform\Library\Helpers\OverviewCardHelper;
@@ -221,6 +222,7 @@ class SettingsController extends BaseController
         $postData = \Craft::$app->request->post('settings', []);
 
         if (array_intersect(array_keys($postData), [
+            'controlPanelIcon',
             'allowEmailResponses',
             'emailResponseWorkflow',
             'emailResponseSubject',
@@ -384,6 +386,23 @@ class SettingsController extends BaseController
 
         $this->view->registerAssetBundle(CodepackBundle::class);
         $this->view->registerAssetBundle(SettingsBundle::class);
+        if ('form-builder' === $section) {
+            $this->view->registerTranslations('freeform', [
+                'Preset colors',
+                'Choose color',
+                'Color value',
+                'Custom color',
+                'Done',
+                'Use Left/Right for saturation and Up/Down for brightness.',
+                'Saturation and brightness',
+                'Saturation',
+                'Brightness',
+                'Hue',
+                'Transparent',
+                ...array_column(ColorHelper::getPalette(), 'label'),
+            ]);
+        }
+
         $integrationIcons = 'content-integrations' === $section
             ? $this->view->registerAssetBundle(IntegrationIconsAsset::class)
             : null;
@@ -410,7 +429,9 @@ class SettingsController extends BaseController
                 'contentFieldContainers' => 'content-integrations' === $section ? (new ExternalIntegrations())->getFieldContainers() : [],
                 'contentFieldContainerGuideUrl' => 'https://github.com/solspace/craft-freeform/blob/v5/packages/plugin/src/Library/Integrations/README.md#matrix-neo-and-content-block-fields',
                 'externalIntegrationIconUrls' => $integrationIconUrls,
-                'externalIntegrationDefaultIconSvg' => 'content-integrations' === $section ? (new ExternalIntegrations())->getDefaultIconSvg() : '',
+                'defaultFreeformIconSvg' => ('content-integrations' === $section || ('general' === $section && Freeform::getInstance()->isPro()))
+                    ? (new ExternalIntegrations())->getDefaultIconSvg()
+                    : '',
             ]
         );
     }

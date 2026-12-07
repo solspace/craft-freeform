@@ -14,8 +14,9 @@ import { PropertyType } from "@ff-client/types/properties";
 import classes from "@ff-client/utils/classes";
 import { generateHandle } from "@ff-client/utils/strings";
 import translate from "@ff-client/utils/translations";
+import ExclamationIcon from "@ff-icons/actions/exclamation";
 import type { FC } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate, useParams } from "react-router-dom";
 import { integrationLabel } from "../integration-label";
 import { useIntegrationNavigation } from "../sidebar/sidebar.queries";
@@ -28,13 +29,15 @@ import {
 } from "./editor.queries";
 import {
   ActionsWrapper,
+  AddIntegrationButton,
   EditorContainer,
   EditorTabsWrapper,
   EditorWrapper,
   SettingsWarning,
+  SettingsWarningSwitchLink,
 } from "./editor.styles";
 import type { IntegrationState } from "./editor.types";
-import { Titlebar } from "./titlebar/titlebar";
+import { Titlebar, type TitlebarInstructions } from "./titlebar/titlebar";
 
 type Params = {
   type: IntegrationType;
@@ -44,10 +47,24 @@ type Params = {
 
 export const IntegrationsEditor: FC = () => {
   const navigate = useNavigate();
+  const instructions = useRef<TitlebarInstructions>(null);
 
   const { type, integration, id } = useParams<Params>();
   const { data, isFetching } = useIntegrationProperties(type, integration, id);
   const { data: navData } = useIntegrationNavigation();
+  const instructionSection = data?.type.readmeContent
+    ? data.type.settingsWarningInstructions
+    : undefined;
+  const [beforeInstructions, afterInstructions] = translate(
+    "For more information on switching, {instructions}.",
+  ).split("{instructions}");
+  const replacement = navData
+    ?.flatMap((category) => category.entries)
+    .find(
+      ({ type: candidate }) =>
+        candidate.type === data?.type.type &&
+        candidate.shortName === data.type.settingsWarningReplacement,
+    )?.type;
 
   useEffect(() => {
     if (navData && integration && !id) {
@@ -182,25 +199,24 @@ export const IntegrationsEditor: FC = () => {
 
         {canManage && (
           <ActionsWrapper>
-            <div className="btngroup">
-              {showAddButton && (
-                <button
-                  type="button"
-                  title={translate("Add new integration of the same type")}
-                  className={classes("btn", "add", "icon", "disabled")}
-                />
-              )}
-              <button
+            {showAddButton && (
+              <AddIntegrationButton
                 type="button"
-                className={classes(
-                  "btn",
-                  data?.supported && "submit",
-                  "disabled",
-                )}
-              >
-                {translate("Save")}
-              </button>
-            </div>
+                title={translate("Add new integration of the same type")}
+                className="btn add icon disabled"
+                disabled
+              />
+            )}
+            <button
+              type="button"
+              className={classes(
+                "btn",
+                data?.supported && "submit",
+                "disabled",
+              )}
+            >
+              {translate("Save")}
+            </button>
           </ActionsWrapper>
         )}
 
@@ -239,45 +255,76 @@ export const IntegrationsEditor: FC = () => {
 
       {canManage && (
         <ActionsWrapper>
-          <div className="btngroup">
-            {showAddButton && (
-              <button
-                type="button"
-                title={translate("Add new integration of the same type")}
-                className={classes(
-                  "btn",
-                  "add",
-                  "icon",
-                  !data.supported && "disabled",
-                )}
-                onClick={() =>
-                  navigate(`/integrations/${type}/${integration}/new`)
-                }
-              />
-            )}
-            <button
+          {showAddButton && (
+            <AddIntegrationButton
               type="button"
-              className={classes("btn", data.supported ? "submit" : "disabled")}
-              onClick={saveHandler}
+              title={translate("Add new integration of the same type")}
+              disabled={!data.supported}
+              className={classes(
+                "btn",
+                "add",
+                "icon",
+                !data.supported && "disabled",
+              )}
+              onClick={() =>
+                navigate(`/integrations/${type}/${integration}/new`)
+              }
+            />
+          )}
+          <button
+            type="button"
+            className={classes("btn", data.supported ? "submit" : "disabled")}
+            onClick={saveHandler}
+          >
+            <LoadingText
+              loading={isMutating}
+              loadingText={translate("Saving")}
+              spinner
             >
-              <LoadingText
-                loading={isMutating}
-                loadingText={translate("Saving")}
-                spinner
-              >
-                {translate("Save")}
-              </LoadingText>
-            </button>
-          </div>
+              {translate("Save")}
+            </LoadingText>
+          </button>
         </ActionsWrapper>
       )}
 
       <EditorWrapper>
-        <Titlebar integration={data} />
+        <Titlebar integration={data} instructionsRef={instructions} />
 
         {data.type.settingsWarning && (
           <SettingsWarning>
-            {translate(data.type.settingsWarning)}
+            <ExclamationIcon aria-hidden="true" />
+            <span>
+              <span className="visually-hidden">{translate("Warning")} </span>
+              {translate(data.type.settingsWarning)}
+              {instructionSection && (
+                <>
+                  {" "}
+                  {beforeInstructions}
+                  <a
+                    href={`#${instructionSection}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      instructions.current?.openAt(instructionSection);
+                    }}
+                  >
+                    {translate("see the instructions")}
+                  </a>
+                  {afterInstructions}
+                </>
+              )}
+              {replacement && (
+                <SettingsWarningSwitchLink
+                  to={`/integrations/${replacement.type}/${replacement.shortName}`}
+                >
+                  <span aria-hidden="true">→</span>
+                  <span>
+                    {translate("Open {integration} settings", {
+                      integration: translate(replacement.nameWithVersion),
+                    })}
+                  </span>
+                </SettingsWarningSwitchLink>
+              )}
+            </span>
           </SettingsWarning>
         )}
 

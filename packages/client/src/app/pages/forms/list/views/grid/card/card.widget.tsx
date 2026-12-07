@@ -35,7 +35,7 @@ const HealthContext = styled.span`
   font-size: 11px; line-height: 20px; white-space: nowrap;
   .health-scope { color: var(--gray-500, #7b8794); }
 `;
-const HealthLinks = styled.nav`
+const WidgetLinks = styled.nav`
   display: flex; align-items: center; gap: 10px; margin-inline-start: auto; flex-shrink: 0;
   a { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; font-size: 11px; font-weight: 500; white-space: nowrap; }
   a:hover { text-decoration: underline; }
@@ -46,9 +46,9 @@ const WidgetTile = styled(CardWrapper)`
   [data-health='true'] h2 { flex: 0 1 auto; min-width: 0; width: auto; }
   @container dashboard-widget (width < 700px) { .health-scope { display: none; } }
   @container dashboard-widget (width < 560px) {
-    ${HealthLinks} { gap: 4px; }
-    ${HealthLinks} a { width: 26px; justify-content: center; }
-    ${HealthLinks} a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    ${WidgetLinks} { gap: 4px; }
+    ${WidgetLinks} a { width: 26px; justify-content: center; }
+    ${WidgetLinks} a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
   @container dashboard-widget (width < 380px) { ${HealthContext} { display: none; } }
   justify-content: flex-start;
@@ -165,6 +165,17 @@ export const WidgetCard = ({
     (ready: boolean | null) => onHealthReady?.(key, ready),
     [onHealthReady, key],
   );
+  const navigation = widget.navigation;
+  const links =
+    widget.type === "integration-status"
+      ? [
+          {
+            label: translate("View Integration Status"),
+            url: Craft.getCpUrl("freeform/integrations"),
+          },
+        ]
+      : (navigation?.links ?? []);
+
   return (
     <WidgetTile
       data-id={`widget-${widget.uid}`}
@@ -188,37 +199,45 @@ export const WidgetCard = ({
     >
       <WidgetHeader data-health={widget.type === "activity-health"}>
         <Title title={widget.title}>{widget.title}</Title>
-        {widget.navigation && (
-          <>
-            <HealthContext
-              title={`${widget.navigation.period}, ${widget.navigation.scope}`}
-            >
-              <span>{widget.navigation.period}</span>
-              <span className="health-scope">{widget.navigation.scope}</span>
-            </HealthContext>
-            <HealthLinks aria-label={translate("Review logs")}>
-              {widget.navigation.links.map((link) => (
-                <a
-                  key={link.url}
-                  href={link.url}
-                  title={`${link.label} (${widget.navigation.period})`}
+        {navigation && (
+          <HealthContext title={`${navigation.period}, ${navigation.scope}`}>
+            <span>{navigation.period}</span>
+            <span className="health-scope">{navigation.scope}</span>
+          </HealthContext>
+        )}
+        {links.length > 0 && (
+          <WidgetLinks
+            aria-label={translate(
+              widget.type === "integration-status"
+                ? "Integration Status"
+                : "Review logs",
+            )}
+          >
+            {links.map((link) => (
+              <a
+                key={link.url}
+                href={link.url}
+                title={
+                  navigation
+                    ? `${link.label} (${navigation.period})`
+                    : link.label
+                }
+              >
+                <span>{link.label}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  <span>{link.label}</span>
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M7 17 17 7M7 7h10v10" />
-                  </svg>
-                </a>
-              ))}
-            </HealthLinks>
-          </>
+                  <path d="M7 17 17 7M7 7h10v10" />
+                </svg>
+              </a>
+            ))}
+          </WidgetLinks>
         )}
         <CardSizeMenu
           name={widget.title}

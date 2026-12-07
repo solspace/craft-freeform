@@ -51,7 +51,7 @@ class Table extends BaseCategory
     #[SetDefaultValue('Remove')]
     public TextItem $removeButtonLabel;
 
-    #[Label('Add Button Markup')]
+    #[Label('Remove Button Markup')]
     public TextItem $removeButtonMarkup;
 
     #[Label('Table Attributes')]

@@ -37,6 +37,8 @@ class Type implements \Stringable
         public ?string $iconPath = null,
         public ?string $navigationGroup = null,
         public ?string $settingsWarning = null,
+        public ?string $settingsWarningReplacement = null,
+        public ?string $settingsWarningInstructions = null,
     ) {}
 
     public function __toString(): string

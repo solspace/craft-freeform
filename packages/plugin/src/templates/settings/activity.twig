@@ -42,7 +42,7 @@
     {% set modeInput %}
     <div class="ff-activity-modes">
         {% set modes = {
-            minimal: ['Minimal', 'Failures only', 'System, email, and integration errors. The default for upgraded sites.'],
+            minimal: ['Minimal', 'Failures and connection recoveries', 'System, email, and integration errors, plus confirmed connection recoveries. The default for upgraded sites.'],
             standard: ['Standard', 'The important outcomes', 'Failures, warnings, saved submissions, spam, and key email and integration outcomes. The default for new installs.'],
             detailed: ['Detailed', 'Every supported event type', 'Everything in Standard, plus validation failures, HTTP responses, integration start/finish events, and form changes.'],
             custom: ['Custom', 'Your own combination', 'Start with Standard, then choose each event type. Your saved choices are remembered.']
@@ -84,6 +84,8 @@
             'email-error': ['Failures preparing or sending form notifications, or sending digest and export emails.', 'Related IDs, email type, failure reason, processing time, and sanitized diagnostics.', 'Email bodies and attachments.'],
             'email-sent': ['When the mail transport accepts an email. This does not confirm inbox delivery.', 'Form/submission and notification IDs, email type, site ID, and processing time.', 'Recipient addresses, email bodies, and delivery/open tracking.'],
             'integration-error': ['When an integration or webhook reports a failure.', 'Related record and processing IDs, failure reason, HTTP status, attempt, timing, and sanitized diagnostics.', 'Request/response bodies and external record contents.'],
+            'integration-recovered': ['When a fresh check confirms an integration connection recovered.', 'Integration ID and the time the issue was first identified, when available.', 'Provider response bodies and credentials.'],
+            'ai-model-replaced': ['When a retiring or retired model is replaced in integration settings.', 'Integration ID and the previous and replacement model IDs.', 'Provider response bodies and credentials.'],
             'integration-response': ['When a submission integration or webhook returns a non-error HTTP response. This does not guarantee the external action completed.', 'Related record and processing IDs, HTTP status, attempt, and response time.', 'Request/response bodies and external record contents.'],
             'email-skipped': ['When a before-send event handler cancels a notification.', 'Form/submission and notification IDs, cancellation reason, and processing time.', 'Recipient addresses, email bodies, and attachments.'],
             'integration-started': ['When Freeform starts a submission integration attempt.', 'Form/submission and integration IDs, processing ID, and attempt number.', 'Request/response bodies and external record contents.'],
@@ -94,17 +96,23 @@
         } %}
         {% set eventColors = {error:'red', warning:'orange', notice:'sky', success:'green', info:'blue'} %}
         {% set eventLevels = {error:'Error', warning:'Warning', notice:'Notice', success:'Success', info:'Information'} %}
-        {% set exampleTimes = {
-            error:'12 minutes ago', warning:'13 hours ago', submission:'2 minutes ago',
-            validation:('now'|date_modify('-3 hours'))|date('l, H:i'), spam:'45 minutes ago', 'email-error':'Yesterday, 09:18',
-            'email-sent':'Just now', 'email-skipped':'2 minutes ago', 'integration-started':'3 hours ago', 'integration-finished':'3 hours ago', 'integration-skipped':'3 hours ago', 'integration-action':'3 hours ago', 'integration-error':('now'|date_modify('-17 hours'))|date('l, H:i'),
-            'integration-response':'3 hours ago', 'form-change':'8 minutes ago'
+        {% set exampleNow = date() %}
+        {% set exampleMinutes = {
+            error:12, warning:780, submission:2, validation:180, spam:45,
+            'email-error':1440, 'email-sent':0, 'email-skipped':2,
+            'integration-started':180, 'integration-finished':180, 'integration-skipped':180,
+            'integration-action':180, 'integration-error':1020, 'integration-recovered':0,
+            'ai-model-replaced':0, 'integration-response':180, 'form-change':8
         } %}
         {% for key,definition in catalog %}
+            {% set guidance = eventGuidance[key] ?? null %}
+            {% set exampleTime = exampleMinutes[key] is defined
+                ? craft.app.formatter.asRelativeTime(exampleNow|date_modify('-' ~ exampleMinutes[key] ~ ' minutes'), exampleNow)
+                : null %}
             {% set control %}{{ forms.lightswitch({id:'activity-event-' ~ key, name:'settings[activityEvents][' ~ key ~ ']', on:options[key], disabled:readOnly, labelledBy:'activity-event-' ~ key ~ '-label', describedBy:'activity-event-' ~ key ~ '-description', containerAttributes:{data:{'event-option':key}}}) }}{% endset %}
             {% set icon %}{% include 'freeform/_components/activity-event-icon' with {key:key} only %}{% endset %}
             {% set example %}
-                {{ cards.example({caption:'Example summary'|t('freeform'), title:examples[key].title, description:examples[key].description, facts:examples[key].previewFacts, status:eventColors[definition[3]], statusLabel:eventLevels[definition[3]]|t('freeform'), time:exampleTimes[key]|t('freeform')}) }}
+                {{ cards.example({caption:'Example summary'|t('freeform'), title:examples[key].title, description:examples[key].description, facts:examples[key].previewFacts, status:eventColors[definition[3]], statusLabel:eventLevels[definition[3]]|t('freeform'), time:exampleTime}) }}
                 {% if examples[key].metadata.diagnostics is defined %}
                     <details class="ff-activity-data-disclosure ff-activity-example-details">
                         {% include 'freeform/settings/_activity-disclosure-summary' with {label:'Technical details'|t('freeform')} only %}
@@ -112,8 +120,8 @@
                     </details>
                 {% endif %}
             {% endset %}
-            {% set recordingDetails %}<dl><dt>{{ 'Recorded'|t('freeform') }}</dt><dd>{{ eventGuidance[key][1]|t('freeform') }}</dd><dt>{{ 'Excluded'|t('freeform') }}</dt><dd>{{ eventGuidance[key][2]|t('freeform') }}</dd></dl>{% endset %}
-            {{ cards.helper({layout:'split', id:'activity-event-' ~ key, label:definition[0]|t('freeform'), description:eventGuidance[key][0]|t('freeform'), icon:icon, control:control, controlHidden:settings.activityMode != 'custom', example:example, details:recordingDetails, tone:eventColors[definition[3]], attributes:{hidden:settings.activityMode != 'custom' and not options[key], data:{'event-row':true}}}) }}
+            {% set recordingDetails %}{% if guidance %}<dl><dt>{{ 'Recorded'|t('freeform') }}</dt><dd>{{ guidance[1]|t('freeform') }}</dd><dt>{{ 'Excluded'|t('freeform') }}</dt><dd>{{ guidance[2]|t('freeform') }}</dd></dl>{% endif %}{% endset %}
+            {{ cards.helper({layout:'split', id:'activity-event-' ~ key, label:definition[0]|t('freeform'), description:(guidance[0] ?? definition[2])|t('freeform'), icon:icon, control:control, controlHidden:settings.activityMode != 'custom', example:example, details:recordingDetails, tone:eventColors[definition[3]], attributes:{hidden:settings.activityMode != 'custom' and not options[key], data:{'event-row':true}}}) }}
         {% endfor %}
     </div>
     {% endset %}

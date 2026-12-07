@@ -13,6 +13,8 @@ export type TypeDefinition = {
   readmeContent?: string;
   iconSvg?: string;
   settingsWarning?: string;
+  settingsWarningReplacement?: string;
+  settingsWarningInstructions?: string;
 };
 
 export type Integration = {
@@ -24,7 +26,10 @@ export type Integration = {
   type: TypeDefinition;
   implements: string[];
   properties: Property[];
+  authorizationMode?: AuthorizationMode | null;
   errors?: Record<string, string[]>;
 };
+
+export type AuthorizationMode = "oauth" | "credentials" | "provider";
 
 export type AuthState = "authorized" | "unauthorized" | "pending" | "error";

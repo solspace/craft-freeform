@@ -4,10 +4,14 @@ Choose Dotdigital v3 for new connections. Freeform uses Dotdigital’s v3 Contac
 
 ## 1. Connect and authorize
 
-1. In Dotdigital, go to **Settings → Access → API users** and select **New user**. Set a password, enable the API user, and save. Copy the generated email address. [Dotdigital’s API user setup](https://marketing.help.dotdigital.com/en/articles/8199489-create-an-api-user)
+1. In Dotdigital Marketing, go to **Settings → Access → API users** and select **New user**. Set a password, enable the API user, and save. Copy the generated email address. [Dotdigital’s API user setup](https://marketing.help.dotdigital.com/en/articles/8199489-create-an-api-user)
 2. In Craft, open **Freeform → Integrations → Email Marketing → Dotdigital v3**. Enter the generated **API User Email** and the **API User Password**.
 3. Optionally select an **Email Opt In Type** and **Email Type**. Freeform sends only the selections you make. Forms can override those settings.
-4. Click **Save**, then **Authorize**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
+4. Click **Save**, then **Verify credentials**. **Authorized** confirms that Freeform can connect to the Dotdigital account.
+
+## Replacing an existing Dotdigital v2 connection
+
+Create the v3 connection alongside v2. Recreate each form’s mappings on a QA copy with only v3 enabled, then check list membership, mapped data, confirmation, and resubscription. When the tests pass, enable and map v3 on the live form and disable v2 for that form in the same save.
 
 ## 2. Map a form
 

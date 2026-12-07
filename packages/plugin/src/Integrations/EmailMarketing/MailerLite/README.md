@@ -14,7 +14,7 @@ Create any groups and custom subscriber fields you want to use in MailerLite bef
 
 - In Freeform, create a **MailerLite** email marketing integration.
 - Enter the token in **API Key**, or reference an environment variable containing it.
-- Save the integration and click **Authorize** to check the connection.
+- Save the integration and click **Verify credentials** to check the connection.
 
 ### 3. Configure Each Form
 

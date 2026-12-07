@@ -20,7 +20,12 @@ class ManifestController extends BaseHeadlessController
 
         $manifest = $this->getManifestService()->buildPublicManifest($form);
         $response = $this->asHeadlessJson($this->getResponseHelper()->success($manifest));
-        $this->getResponseHelper()->applyPublicManifestCache($response, $form);
+        if ($manifest['cache']['maxAge'] > 0) {
+            $this->getResponseHelper()->applyPublicManifestCache($response, $form);
+        } else {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->set('Vary', 'Origin');
+        }
 
         return $response;
     }

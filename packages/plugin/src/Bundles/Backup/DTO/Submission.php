@@ -11,6 +11,8 @@ class Submission implements CustomNormalizerInterface
     public string $status;
     private array $values = [];
 
+    public function __construct(private readonly array $sourceMetadata = []) {}
+
     public function __set(string $name, $value): void
     {
         $this->values[$name] = $value;
@@ -36,6 +38,7 @@ class Submission implements CustomNormalizerInterface
     public function toArray(): array
     {
         return [
+            ...$this->sourceMetadata,
             'title' => $this->title,
             'status' => $this->status,
             'values' => $this->values,

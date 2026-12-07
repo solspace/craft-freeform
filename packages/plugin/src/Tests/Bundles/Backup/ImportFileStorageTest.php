@@ -2,12 +2,26 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Backup;
 
+use craft\behaviors\CustomFieldBehavior;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Export\FileExportReader;
+use Solspace\Freeform\Bundles\Backup\Export\FreeformFormsExporter;
 use Solspace\Freeform\Bundles\Backup\Import\ImportFileStorage;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
+use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
+use Solspace\Freeform\Bundles\Rules\RuleProvider;
+use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Form\Layout\FormLayout;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Collections\FieldCollection;
+use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Integrations\IntegrationsService;
+use Solspace\Freeform\Services\NotificationsService;
+use Solspace\Freeform\Tests\Fixtures\CustomFieldQueryBehavior;
 use yii\caching\ArrayCache;
 use yii\di\Container;
 use yii\helpers\FileHelper;
@@ -97,6 +111,82 @@ class ImportFileStorageTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Import file is missing or expired');
         $this->invoke($this->reader(), 'collectFavorites');
+    }
+
+    public function testSubmissionExportIncludesSourceMetadataAndReaderAcceptsBothFormats(): void
+    {
+        $field = $this->createStub(FieldInterface::class);
+        $field->method('getHandle')->willReturn('id');
+        $field->method('getValue')->willReturn('Field value');
+        $fields = new FieldCollection([$field]);
+        $layout = $this->createStub(FormLayout::class);
+        $layout->method('getFields')->willReturn($fields);
+        $form = $this->createStub(Form::class);
+        $form->method('getId')->willReturn(1);
+        $form->method('getUid')->willReturn('form-uid');
+        $form->method('getName')->willReturn('Contact');
+        $form->method('getLayout')->willReturn($layout);
+        $forms = $this->createStub(FormsService::class);
+        $forms->method('getAllForms')->willReturn([$form]);
+        $submission = $this->getMockBuilder(Submission::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getStatus', 'getFieldCollection'])
+            ->getMock()
+        ;
+        $submission->method('getStatus')->willReturn('open');
+        $submission->method('getFieldCollection')->willReturn($fields);
+        $submission->id = 12345;
+        $submission->uid = 'submission-uid';
+        $submission->incrementalId = 678;
+        $submission->dateCreated = new \DateTime('2026-12-01T09:22:24-06:00');
+        $submission->title = 'Contact submission';
+
+        $exporter = new FreeformFormsExporter(
+            $this->createStub(NotificationsProvider::class),
+            $this->createStub(NotificationsService::class),
+            $this->createStub(PropertyProvider::class),
+            $this->createStub(RuleProvider::class),
+            $forms,
+            $this->createStub(IntegrationsService::class),
+        );
+        $legacy = ['title' => 'Contact submission', 'status' => 'open', 'values' => ['id' => 'Field value']];
+        $reader = $this->reader();
+        $previousYiiApp = \Yii::$app;
+        $previousYiiContainer = \Yii::$container;
+        \Yii::$app = (object) ['loadedModules' => []];
+        \Yii::$container = new Container(['definitions' => [CustomFieldBehavior::class => CustomFieldQueryBehavior::class]]);
+
+        try {
+            $plugin = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
+            $plugin->set('forms', $forms);
+            Freeform::setInstance($plugin);
+            $exported = (new \ReflectionMethod($exporter, 'collectSubmissions'))->invoke($exporter, ['form-uid'])->get('form-uid');
+            $record = $exported->getProcessor()($submission)->toArray();
+            self::assertSame([
+                'id' => 12345,
+                'uid' => 'submission-uid',
+                'incrementalId' => 678,
+                'dateCreated' => '2026-12-01T09:22:24-06:00',
+                ...$legacy,
+            ], $record);
+
+            $this->storage->store('token', $this->createZip([
+                'submissions-form-uid.jsonl' => json_encode($record, \JSON_THROW_ON_ERROR)."\n".json_encode($legacy, \JSON_THROW_ON_ERROR)."\n",
+            ]));
+
+            $imported = $this->invoke($reader, 'collectSubmissions', ['form-uid'])->get('form-uid');
+            $records = [];
+            foreach ($imported->submissionBatchProcessor->batch(100) as $batch) {
+                foreach ($batch as $row) {
+                    $records[] = $imported->getProcessor()($row)->toArray();
+                }
+            }
+            self::assertSame([$legacy, $legacy], $records);
+        } finally {
+            \Yii::$app = $previousYiiApp;
+            \Yii::$container = $previousYiiContainer;
+            $reader->destruct();
+        }
     }
 
     public function testMissingChunkThrowsAndRemovesWorkingFiles(): void

@@ -45,6 +45,11 @@ type Config = {
       canDelete: boolean;
       canOrganizeForms: boolean;
       canManageHtmlEmbeds: boolean;
+      canManageHeadlessAccess: boolean;
+      configuredHeadlessForms: Record<
+        string,
+        { exposeManifest: boolean; allowSubmit: boolean }
+      >;
       canUseSetupGuide?: boolean;
       darkModeTip?: { visible: boolean; userKey: string; dismissUrl: string };
       canViewActivity?: boolean;

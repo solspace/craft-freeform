@@ -33,6 +33,7 @@ use Solspace\Freeform\Library\Integrations\IntegrationIconsAsset;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Resources\Bundles\CodepackBundle;
 use Solspace\Freeform\Resources\Bundles\SettingsBundle;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\SettingsService;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
@@ -247,6 +248,21 @@ class SettingsController extends BaseController
             };
         }
 
+        if (\array_key_exists('headlessEnabled', $postData)) {
+            $this->requireCpRequest();
+            $this->requireAdmin();
+
+            if (null !== \Craft::$container->get(HeadlessAccessService::class)->getConfiguredEnabled()) {
+                unset($postData['headlessEnabled']);
+            } else {
+                $postData['headlessEnabled'] = match ($postData['headlessEnabled']) {
+                    true, 1, '1' => true,
+                    false, 0, '0', '' => false,
+                    default => throw new BadRequestHttpException(Freeform::t('Invalid headless API setting.')),
+                };
+            }
+        }
+
         if (\array_key_exists('purgableFormIds', $postData)) {
             $purgableFormIds = $postData['purgableFormIds'];
             if ('*' === $purgableFormIds) {
@@ -255,11 +271,16 @@ class SettingsController extends BaseController
         }
 
         $oldSettings = $this->getSettingsModel();
+        $headlessChanged = isset($postData['headlessEnabled']) && $oldSettings->headlessEnabled !== $postData['headlessEnabled'];
         $oldManagedPingerEnabled = isset($postData['managedPingerEnabled']) ? (bool) $oldSettings->managedPingerEnabled : null;
         $oldIntervalSeconds = isset($postData['queuePingMinIntervalMinutes']) ? (int) $oldSettings->queuePingMinIntervalSeconds : null;
 
         if ($this->getSettingsService()->saveSettings($postData)) {
             \Craft::$app->session->setSuccess(Freeform::t('Freeform settings saved.'));
+
+            if ($headlessChanged) {
+                \Craft::$app->getGql()->invalidateCaches();
+            }
 
             if (isset($postData['purgableSubmissionAgeInDays']) || isset($postData['purgableSpamAgeInDays'])) {
                 \Craft::$app->cache->delete(SettingsService::CACHE_KEY_PURGE);
@@ -383,6 +404,16 @@ class SettingsController extends BaseController
 
         $settingsService = $this->getSettingsService();
         $readOnly = !$settingsService->isAllowAdminEdit() && $settingsService->isSectionASetting($section);
+        $settings = $this->getSettingsModel();
+        $headlessConfigOverride = null;
+        $warnOnHeadlessEnable = false;
+        if ('general' === $section && PermissionHelper::isAdmin()) {
+            $headless = \Craft::$container->get(HeadlessAccessService::class);
+            $headlessConfigOverride = $headless->getConfiguredEnabled();
+            if (!$readOnly && null === $headlessConfigOverride && !$settings->headlessEnabled) {
+                $warnOnHeadlessEnable = $headless->hasFormsWithPublicAccess($this->getFormsService()->getAllForms());
+            }
+        }
 
         $this->view->registerAssetBundle(CodepackBundle::class);
         $this->view->registerAssetBundle(SettingsBundle::class);
@@ -417,12 +448,14 @@ class SettingsController extends BaseController
             'freeform/settings/'.($section ? '_'.(string) $section : ''),
             [
                 'forms' => $this->getFormsService()->getAllFormNames(),
-                'settings' => $this->getSettingsModel(),
+                'settings' => $settings,
                 'solspaceTemplates' => $this->getSettingsService()->getSolspaceFormTemplates(),
                 'formattingTemplateList' => $formattingTemplateList,
                 'successTemplateSamples' => MessageTemplateSamples::options('success'),
                 'emailTemplateSamples' => MessageTemplateSamples::options('email'),
                 'aiIntegrations' => 'general' === $section && Freeform::getInstance()->isPro() ? $this->getIntegrationsService()->getEnabledAiIntegrationOptions() : [],
+                'headlessConfigOverride' => $headlessConfigOverride,
+                'warnOnHeadlessEnable' => $warnOnHeadlessEnable,
                 'readOnly' => $readOnly,
                 'darkModeTip' => 'general' === $section ? DarkModeTipHelper::getConfig() : null,
                 'externalIntegrations' => 'content-integrations' === $section ? (new ExternalIntegrations())->getCatalog() : [],

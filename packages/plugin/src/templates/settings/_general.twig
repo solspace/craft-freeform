@@ -221,6 +221,27 @@
 
 	<hr>
 
+    {% if currentUser.admin %}
+        <h2>{{ heading.label('Headless Forms'|t('freeform'), 'code') }}</h2>
+        {% set headlessConfigManaged = headlessConfigOverride is not null %}
+        {{ forms.lightswitchField({
+            label: 'Enable Headless API'|t('freeform'),
+            instructions: 'Let trusted editors enable public headless access for individual forms.'|t('freeform'),
+            tip: headlessConfigManaged
+                ? 'This switch is read-only because {setting} is set in {configFile}.'|t('freeform', {setting: '`headless.enabled`', configFile: '`config/freeform.php`'})
+                : null,
+            warning: warnOnHeadlessEnable
+                ? 'Saving will restore public access to forms already enabled in the builder or in {configFile}.'|t('freeform', {configFile: '`config/freeform.php`'})
+                : null,
+            warningId: 'headless-enable-warning',
+            id: 'headlessEnabled',
+            name: 'settings[headlessEnabled]',
+            on: headlessConfigManaged ? headlessConfigOverride : settings.headlessEnabled,
+            disabled: readOnly or headlessConfigManaged,
+        }) }}
+        <hr>
+    {% endif %}
+
     {% if craft.freeformServices.settings.showMcpSettings() %}
         <h2 class="ff-settings-mcp-heading">{{ heading.label('MCP'|t('freeform'), '@app/icons/light/robot.svg') }}</h2>
         {{ forms.lightswitchField({
@@ -464,6 +485,10 @@
 {% endblock %}
 
 {% css %}
+    #headlessEnabled-field:has(#headlessEnabled[aria-checked="false"]) #headless-enable-warning {
+        display: none;
+    }
+
     .ff-settings-mcp-heading .ff-settings-heading-icon svg {
         overflow: visible;
     }

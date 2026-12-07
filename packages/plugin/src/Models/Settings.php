@@ -111,6 +111,7 @@ class Settings extends Model
     public string $defaultAiIntegration = '';
     public bool $requireMcpDestructiveConfirmation = true;
     public bool $allowMcpSubmissionValues = false;
+    public bool $headlessEnabled = false;
     public bool $allowEmailResponses = false;
     public string $emailResponseWorkflow = self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL;
     public string $emailResponseSubject = '';
@@ -313,7 +314,7 @@ class Settings extends Model
             ['formTemplateDirectory', 'folderExists'],
             ['formCreationOptions', 'validateFormCreationOptions', 'skipOnEmpty' => false],
             ['defaultAiIntegration', 'string', 'max' => 64],
-            [['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'], 'boolean'],
+            [['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues', 'headlessEnabled'], 'boolean'],
             ['allowEmailResponses', 'boolean'],
             ['emailResponseWorkflow', 'in', 'range' => [
                 self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL,

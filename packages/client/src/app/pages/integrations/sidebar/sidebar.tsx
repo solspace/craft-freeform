@@ -20,7 +20,7 @@ import {
 } from "./sidebar.styles";
 
 export const Sidebar: FC = () => {
-  const { data = [], dataUpdatedAt } = useIntegrationNavigation();
+  const { data = [] } = useIntegrationNavigation();
   const { data: status } = useIntegrationStatus();
   const affectedIds = new Set(status?.saved.map(({ id }) => String(id)));
   const hasWarning = (entry: (typeof data)[number]["entries"][number]) =>
@@ -78,7 +78,6 @@ export const Sidebar: FC = () => {
                 <EntryComponent
                   key={entry.type.shortName}
                   entry={entry}
-                  navigationUpdatedAt={dataUpdatedAt}
                   hasWarning={hasWarning(entry)}
                 />
               ))}
@@ -94,7 +93,6 @@ export const Sidebar: FC = () => {
                 <EntryComponent
                   key={entry.type.shortName}
                   entry={entry}
-                  navigationUpdatedAt={dataUpdatedAt}
                   hasWarning={hasWarning(entry)}
                 />
               ))}

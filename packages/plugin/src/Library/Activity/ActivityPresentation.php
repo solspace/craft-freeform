@@ -11,7 +11,7 @@ class ActivityPresentation
     {
         $definition = ActivityPolicy::EVENTS[$row['event']] ?? ActivityPolicy::EVENTS['error'];
         $decoded = \is_array($row['metadata'] ?? null) ? $row['metadata'] : json_decode($row['metadata'] ?? '{}', true);
-        $metadata = ActivityPolicy::metadata(\is_array($decoded) ? $decoded : []);
+        $metadata = ActivityPolicy::metadata(\is_array($decoded) ? $decoded : [], $row['event']);
         $reason = $metadata['reasonCode'] ?? ('integration-error' === $row['event'] ? ActivityContext::httpReason($metadata['httpStatus'] ?? 0) : null);
         $diagnostic = null !== $reason ? (ActivityContext::REASONS[$reason] ?? null) : null;
         $row['title'] = Freeform::t($diagnostic[0] ?? $definition[1]);
@@ -67,6 +67,11 @@ class ActivityPresentation
             $row['context'][Freeform::t('Email type')] = Freeform::t([1 => 'Form notification', 2 => 'Digest email', 3 => 'Export notification'][$metadata['emailType']]);
         }
         foreach (['httpStatus' => 'HTTP status', 'attempt' => 'Attempt', 'operationId' => 'Processing ID', 'errorCount' => 'Error count', 'siteId' => 'Site ID'] as $key => $label) {
+            if (isset($metadata[$key])) {
+                $row['context'][Freeform::t($label)] = $metadata[$key];
+            }
+        }
+        foreach (['previousModel' => 'Previous model', 'replacementModel' => 'Replacement model'] as $key => $label) {
             if (isset($metadata[$key])) {
                 $row['context'][Freeform::t($label)] = $metadata[$key];
             }

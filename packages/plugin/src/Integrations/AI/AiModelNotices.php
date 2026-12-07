@@ -76,6 +76,33 @@ class AiModelNotices
         return $notices;
     }
 
+    public function recordReplacement(AiIntegrationInterface $integration, string $previousModel): void
+    {
+        try {
+            $provider = $this->provider($integration);
+            $replacementModel = $integration->getModel();
+            if (null === $provider || !self::replacesRetiringModel($provider, $previousModel, $replacementModel)
+                || $this->recentlyRejected($integration, $replacementModel)) {
+                return;
+            }
+
+            Freeform::getInstance()->get('activity')->record('ai-model-replaced', metadata: [
+                'integrationId' => $integration->getId(),
+                'previousModel' => $previousModel,
+                'replacementModel' => $replacementModel,
+            ]);
+        } catch (\Throwable) {
+            // Activity recording is best-effort and must not affect the saved integration.
+        }
+    }
+
+    public static function replacesRetiringModel(string $provider, string $previousModel, string $replacementModel, ?\DateTimeImmutable $today = null): bool
+    {
+        $notices = self::registry($today)[$provider] ?? [];
+
+        return '' !== trim($replacementModel) && isset($notices[$previousModel]) && !isset($notices[$replacementModel]);
+    }
+
     public function savedNotices(): array
     {
         $registry = self::registry();

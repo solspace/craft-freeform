@@ -12,6 +12,7 @@
  */
 
 return [
+    'Freeform: Checking integration connections' => 'Freeform: integratieverbindingen controleren',
     '({date})' => '({date})',
     '1 form affected' => '1 formulier getroffen',
     'Access denied.' => 'Toegang geweigerd.',
@@ -23,6 +24,15 @@ return [
     'Announcement' => 'Aankondiging',
     'Authorization denied.' => 'Autorisatie geweigerd.',
     'Authorization failed.' => 'Autorisatie mislukt.',
+    'Check All' => 'Alles controleren',
+    'Checking connections…' => 'Verbindingen controleren…',
+    'Connection checks' => 'Verbindingscontroles',
+    '{done} of {total} checks finished' => '{done} van {total} controles voltooid',
+    'Some connections are still awaiting a check.' => 'Sommige verbindingen wachten nog op controle.',
+    'Connection checks complete.' => 'Verbindingscontroles voltooid.',
+    'Show connections' => 'Verbindingen tonen',
+    'Connect first' => 'Eerst verbinden',
+    'Awaiting check' => 'Wacht op controle',
     'Configured' => 'Geconfigureerd',
     'Configured integration' => 'Geconfigureerde integratie',
     'Configured integrations' => 'Geconfigureerde integraties',
@@ -44,6 +54,7 @@ return [
     'Loading integration status…' => 'Integratiestatus laden…',
     'Loading provider updates…' => 'Updates van aanbieders laden…',
     'Need attention' => 'Hebben aandacht nodig',
+    'Identified on {date}' => 'Vastgesteld op {date}',
     'Next deadline: {provider} {countdown}' => 'Volgende deadline: {provider} ({countdown})',
     'No action' => 'Geen actie nodig',
     'No provider updates yet.' => 'Nog geen updates van aanbieders.',

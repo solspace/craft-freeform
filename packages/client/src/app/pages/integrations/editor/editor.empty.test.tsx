@@ -17,9 +17,13 @@ const renderStatus = (
     configured = 0,
     location = "/",
     formCounts = { configured: 0, attention: 0, upcoming: 0 },
+    connectionCheckStatus = "authorized",
+    connectionErrorSince,
   }: {
     configured?: number;
     location?: string;
+    connectionCheckStatus?: "awaiting" | "authorized" | "error";
+    connectionErrorSince?: number;
     formCounts?: {
       configured: number | null;
       attention: number | null;
@@ -37,6 +41,9 @@ const renderStatus = (
           instances: Array.from({ length: configured }, (_, index) => ({
             id: String(index + 12),
             name: "OpenAI",
+            connectionCheckStatus,
+            hasConnectionError: connectionCheckStatus === "error",
+            connectionErrorSince,
           })),
         },
       ],
@@ -133,6 +140,35 @@ it("confirms when configured integrations have no known issues", () => {
     "Freeform hasn’t flagged any issues or upcoming changes for this installation’s integrations.",
   );
   expect(page.querySelector('[role="tablist"]')).toBeNull();
+});
+
+it("lists unchecked connections instead of confirming their status", () => {
+  const page = renderStatus([], {
+    configured: 1,
+    connectionCheckStatus: "awaiting",
+  });
+
+  expect(page.querySelector("#integration-checks-heading")?.textContent).toBe(
+    "Awaiting check 1",
+  );
+  expect(page.querySelector("summary")?.textContent).toBe("Show connections");
+  expect(page.querySelector("details a")?.getAttribute("href")).toContain(
+    "/12",
+  );
+  expect(page.querySelector('[role="status"]')).toBeNull();
+});
+
+it("shows when a recorded connection error first needed attention", () => {
+  const page = renderStatus([], {
+    configured: 1,
+    connectionCheckStatus: "error",
+    connectionErrorSince: 1796587200,
+  });
+
+  const started = page.querySelector('[role="tabpanel"] time');
+  expect(started?.getAttribute("datetime")).toBe("2026-12-06T20:00:00.000Z");
+  expect(started?.textContent).toContain("Identified on");
+  expect(page.querySelector('[role="status"]')).toBeNull();
 });
 
 it("shows affected form counts beneath their corresponding status totals", () => {

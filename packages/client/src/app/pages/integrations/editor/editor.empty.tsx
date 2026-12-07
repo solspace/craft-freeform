@@ -17,6 +17,7 @@ import {
   useIntegrationStatus,
 } from "../integration-status.queries";
 import { useIntegrationNavigation } from "../sidebar/sidebar.queries";
+import { ConnectionChecks } from "./editor.connection-checks";
 import {
   StatusDeadlineLink,
   StatusHeader,
@@ -33,7 +34,6 @@ import {
 import { ProviderUpdates } from "./editor.provider-updates";
 import { StatusTable } from "./editor.status-table";
 import { EditorContainer, EditorWrapper } from "./editor.styles";
-import { useConnectionErrors } from "./titlebar/titlebar.queries";
 
 const affectedFormsLabel = (count: number | null | undefined) => {
   if (count == null) {
@@ -157,9 +157,12 @@ export const IntegrationsEmptyView: FC = () => {
   const iconsById = new Map(
     instances.map(({ id, iconSvg }) => [String(id), iconSvg]),
   );
-  const errors = useConnectionErrors(
-    canManage ? instances : [],
-    navigation.dataUpdatedAt,
+  const connectionErrors = instances.filter(
+    ({ hasConnectionError }) => hasConnectionError,
+  );
+  const errors = canManage ? connectionErrors : [];
+  const awaitingChecks = instances.filter(
+    ({ connectionCheckStatus }) => connectionCheckStatus === "awaiting",
   );
   const savedNotices = notices.data?.saved ?? [];
   const needsAttention = savedNotices.filter(
@@ -175,11 +178,13 @@ export const IntegrationsEmptyView: FC = () => {
   const showHealthyBanner =
     statusKnown &&
     navigation.isSuccess &&
-    instances.length > 0 &&
+    instances.some(
+      ({ connectionCheckStatus }) => connectionCheckStatus === "authorized",
+    ) &&
     !hasAttention &&
     !upcoming.length &&
-    (canManage ||
-      !instances.some(({ hasConnectionError }) => hasConnectionError));
+    !connectionErrors.length &&
+    !awaitingChecks.length;
   const attentionIds = new Set(
     [...errors, ...needsAttention].map(({ id }) => Number(id)),
   );
@@ -420,12 +425,14 @@ export const IntegrationsEmptyView: FC = () => {
                               iconSvg,
                               path,
                               connectionErrorSummary,
+                              connectionErrorSince,
                             }) => ({
                               id: Number(id),
                               name,
                               iconSvg,
                               path,
                               connectionError: true,
+                              connectionErrorSince,
                               message: translate(connectionErrorSummary),
                             }),
                           )
@@ -444,6 +451,10 @@ export const IntegrationsEmptyView: FC = () => {
               </StatusSection>
             );
           })}
+          <ConnectionChecks
+            connections={awaitingChecks}
+            canManage={canManage}
+          />
           {isPending && (
             <p role="status">{translate("Loading integration status…")}</p>
           )}

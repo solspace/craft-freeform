@@ -391,6 +391,13 @@ export const ConnectionErrorLabel = styled.span`
   color: light-dark(${colors.red700}, var(--fg-error));
 `;
 
+export const ConnectionErrorSince = styled.time`
+  display: block;
+  margin-block-start: 4px;
+  color: ${colors.muted};
+  font-size: 12px;
+`;
+
 export const StatusActions = styled.div`
   display: flex;
   flex-wrap: wrap;

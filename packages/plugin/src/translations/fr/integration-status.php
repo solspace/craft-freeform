@@ -12,6 +12,7 @@
  */
 
 return [
+    'Freeform: Checking integration connections' => 'Freeform : vérification des connexions aux intégrations',
     '({date})' => '({date})',
     '1 form affected' => '1 formulaire concerné',
     'Access denied.' => 'Accès refusé.',
@@ -23,6 +24,15 @@ return [
     'Announcement' => 'Annonce',
     'Authorization denied.' => 'Autorisation refusée.',
     'Authorization failed.' => 'L’autorisation a échoué.',
+    'Check All' => 'Tout vérifier',
+    'Checking connections…' => 'Vérification des connexions…',
+    'Connection checks' => 'Vérifications des connexions',
+    '{done} of {total} checks finished' => '{done} vérifications sur {total} terminées',
+    'Some connections are still awaiting a check.' => 'Certaines connexions doivent encore être vérifiées.',
+    'Connection checks complete.' => 'Vérifications des connexions terminées.',
+    'Show connections' => 'Afficher les connexions',
+    'Connect first' => 'Connecter d’abord',
+    'Awaiting check' => 'En attente de vérification',
     'Configured' => 'Configurée',
     'Configured integration' => 'Intégration configurée',
     'Configured integrations' => 'Intégrations configurées',
@@ -44,6 +54,7 @@ return [
     'Loading integration status…' => 'Chargement de l’état des intégrations…',
     'Loading provider updates…' => 'Chargement des actualités des fournisseurs…',
     'Need attention' => 'À vérifier',
+    'Identified on {date}' => 'Détecté le {date}',
     'Next deadline: {provider} {countdown}' => 'Prochaine échéance : {provider} ({countdown})',
     'No action' => 'Aucune action requise',
     'No provider updates yet.' => 'Aucune actualité des fournisseurs pour le moment.',

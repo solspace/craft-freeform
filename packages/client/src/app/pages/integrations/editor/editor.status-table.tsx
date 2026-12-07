@@ -16,6 +16,7 @@ import {
 } from "../integration-status.queries";
 import {
   ConnectionErrorLabel,
+  ConnectionErrorSince,
   DeadlineCountdown,
   DeadlineDetail,
   StatusActions,
@@ -31,9 +32,26 @@ export type StatusTableEntry = {
   path: string;
   message: string;
   connectionError?: boolean;
+  connectionErrorSince?: number | null;
   date?: string;
   status?: IntegrationNotice["status"];
   source?: string;
+};
+
+const connectionDateFormat = new Intl.DateTimeFormat(integrationLocale, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+const ConnectionFailureStart: FC<{ timestamp: number }> = ({ timestamp }) => {
+  const date = new Date(timestamp * 1000);
+  return (
+    <ConnectionErrorSince dateTime={date.toISOString()}>
+      {translate("Identified on {date}", {
+        date: connectionDateFormat.format(date),
+      })}
+    </ConnectionErrorSince>
+  );
 };
 
 const IntegrationDeadline: FC<Pick<StatusTableEntry, "date" | "status">> = ({
@@ -157,39 +175,54 @@ export const StatusTable: FC<{
                   </StatusTitle>
                 </th>
                 <td>
-                  {items.map(({ message, date, status, connectionError }) => (
-                    <StatusMessage
-                      id={
-                        date && (status === "retiring" || status === "upgrade")
-                          ? getIntegrationNoticeAnchor(id, status, date)
-                          : undefined
-                      }
-                      tabIndex={
-                        date && (status === "retiring" || status === "upgrade")
-                          ? -1
-                          : undefined
-                      }
-                      key={JSON.stringify([
-                        status,
-                        date,
-                        message,
-                        connectionError,
-                      ])}
-                    >
-                      <div>
-                        {connectionError && (
-                          <>
-                            <ConnectionErrorLabel>
-                              {translate("Connection error")}
-                            </ConnectionErrorLabel>
-                            {message && ". "}
-                          </>
+                  {items.map(
+                    ({
+                      message,
+                      date,
+                      status,
+                      connectionError,
+                      connectionErrorSince,
+                    }) => (
+                      <StatusMessage
+                        id={
+                          date &&
+                          (status === "retiring" || status === "upgrade")
+                            ? getIntegrationNoticeAnchor(id, status, date)
+                            : undefined
+                        }
+                        tabIndex={
+                          date &&
+                          (status === "retiring" || status === "upgrade")
+                            ? -1
+                            : undefined
+                        }
+                        key={JSON.stringify([
+                          status,
+                          date,
+                          message,
+                          connectionError,
+                        ])}
+                      >
+                        <div>
+                          {connectionError && (
+                            <>
+                              <ConnectionErrorLabel>
+                                {translate("Connection error")}
+                              </ConnectionErrorLabel>
+                              {message && ". "}
+                            </>
+                          )}
+                          {message}
+                        </div>
+                        {connectionErrorSince != null && (
+                          <ConnectionFailureStart
+                            timestamp={connectionErrorSince}
+                          />
                         )}
-                        {message}
-                      </div>
-                      <IntegrationDeadline date={date} status={status} />
-                    </StatusMessage>
-                  ))}
+                        <IntegrationDeadline date={date} status={status} />
+                      </StatusMessage>
+                    ),
+                  )}
                 </td>
                 <td>
                   {formStatus ? (

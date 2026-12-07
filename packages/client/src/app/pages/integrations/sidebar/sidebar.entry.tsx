@@ -5,7 +5,6 @@ import DOMPurify from "dompurify";
 import type React from "react";
 import type { FC } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { useConnectionErrors } from "../editor/titlebar/titlebar.queries";
 import { integrationSidebarLabel } from "../integration-label";
 
 import type { Entry } from "./sidebar.queries";
@@ -19,13 +18,11 @@ import {
 
 type Props = {
   entry: Entry;
-  navigationUpdatedAt: number;
   hasWarning: boolean;
 };
 
 export const EntryComponent: FC<Props> = ({
   entry,
-  navigationUpdatedAt,
   hasWarning,
 }): React.JSX.Element => {
   const edition = config.editions.edition;
@@ -42,7 +39,7 @@ export const EntryComponent: FC<Props> = ({
     entry.type.editions.length > 0 && !entry.type.editions.includes(edition);
 
   const hasError =
-    useConnectionErrors(entry.instances, navigationUpdatedAt).length > 0 &&
+    entry.instances.some(({ hasConnectionError }) => hasConnectionError) &&
     !isUnsupportedEdition &&
     config.permissions.integrations === "manage";
 

@@ -30,6 +30,7 @@ class ConnectionCheckSummary
             1 === preg_match('/\b(?:access )?token (?:has )?expired\b|\bexpired (?:access )?token\b/i', $message) => 'Access token expired.',
             1 === preg_match('/\binvalid (?:access )?token\b|\b(?:access )?token (?:is )?invalid\b/i', $message) => 'Invalid access token.',
             1 === preg_match('/\bauthorization (?:has been )?denied\b/i', $message) => 'Authorization denied.',
+            400 === $status && 1 === preg_match('/"error"\s*:\s*"invalid_grant"/i', $message) => 'Authorization failed.',
             401 === $status => 'Authorization failed.',
             403 === $status => 'Access denied.',
             429 === $status => 'Provider rate limit reached.',

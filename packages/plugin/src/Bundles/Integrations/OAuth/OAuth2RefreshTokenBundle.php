@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\OAuth;
 
+use craft\helpers\Json;
 use GuzzleHttp\Exception\RequestException;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
@@ -15,7 +16,11 @@ use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2IssuedAtMilliseconds;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2RefreshTokenInterface;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
+use Solspace\Freeform\Models\IntegrationModel;
+use Solspace\Freeform\Records\IntegrationRecord;
+use Solspace\Freeform\Services\Integrations\ConnectionCheckStatus;
 use yii\base\Event;
+use yii\db\Query;
 
 class OAuth2RefreshTokenBundle extends FeatureBundle
 {
@@ -23,6 +28,7 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
     private const CHECK_BUFFER = 120;            // 2 minutes
 
     private static array $refreshedTokens = [];
+    private ?\WeakMap $backgroundRefreshes = null;
 
     public function __construct()
     {
@@ -122,7 +128,7 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
             return;
         }
 
-        $this->refreshToken($integration);
+        $this->refreshToken($integration, $event->backgroundCheck);
     }
 
     public function forceRefresh(FailedRequestEvent $event): void
@@ -141,13 +147,13 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
             return;
         }
 
-        $this->refreshToken($integration);
+        $this->refreshToken($integration, $event->backgroundCheck);
         $event->triggerRetry();
     }
 
-    private function refreshToken(OAuth2RefreshTokenInterface $integration): void
+    private function refreshToken(OAuth2RefreshTokenInterface $integration, ?IntegrationModel $backgroundCheck): void
     {
-        if (\in_array($integration->getId(), self::$refreshedTokens, true)) {
+        if ($backgroundCheck ? isset($this->backgroundRefreshes[$integration]) : \in_array($integration->getId(), self::$refreshedTokens, true)) {
             return;
         }
 
@@ -159,7 +165,22 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
             throw new IntegrationException('Some or all of the configuration values are missing');
         }
 
-        $client = \Craft::createGuzzleClient();
+        $integrationsService = Freeform::getInstance()->integrations;
+        $snapshot = null;
+        $model = null;
+        $db = \Craft::$app->getDb();
+        $identity = ['id' => $integration->getId(), 'enabled' => true, 'connectionEstablished' => true];
+        if ($backgroundCheck) {
+            $model = $backgroundCheck;
+            $snapshot = (new Query())->select(['metadata'])->from(IntegrationRecord::TABLE)
+                ->where($identity)->scalar($db)
+            ;
+            if (!\is_string($snapshot) || Json::decode($snapshot) !== $model->metadata) {
+                throw new IntegrationException('The integration changed during the connection check.');
+            }
+        }
+
+        $client = \Craft::createGuzzleClient($backgroundCheck ? IntegrationClientProvider::BACKGROUND_CHECK_OPTIONS : []);
 
         $payload = [
             'refresh_token' => $refreshToken,
@@ -178,13 +199,45 @@ class OAuth2RefreshTokenBundle extends FeatureBundle
                 new TokenPayloadEvent($integration, $responsePayload)
             );
 
-            self::$refreshedTokens[] = $integration->getId();
+            if ($backgroundCheck) {
+                // Update token properties only, provided no other request edited or reauthorized the connection.
+                $updated = clone $model;
+                $integrationsService->updateModelFromIntegration($updated, $integration);
+                $tokenProperties = array_flip(['accessToken', 'refreshToken', 'issuedAt', 'expiresIn']);
+                $metadata = array_replace($model->metadata, array_intersect_key($updated->metadata, $tokenProperties));
+                if ($metadata !== $model->metadata) {
+                    $updated->metadata = $metadata;
+                    $db->transaction(static function () use ($db, $identity, $snapshot, $model, $updated, $metadata): void {
+                        $saved = $db->createCommand()->update(
+                            IntegrationRecord::TABLE,
+                            ['metadata' => Json::encode($metadata)],
+                            $identity + ['class' => $model->class, 'metadata' => $snapshot],
+                        )->execute();
+                        if (!$saved) {
+                            throw new IntegrationException('The integration changed during the connection check.');
+                        }
 
-            $integrationsService = Freeform::getInstance()->integrations;
-            $model = $integrationsService->getById($integration->getId());
-            $integrationsService->save($model, $integration);
+                        ConnectionCheckStatus::fromCraft()->carryForwardAfterTokenRefresh($model, $updated);
+                    });
+                    $model->metadata = $metadata;
+                }
+            } else {
+                $model = $integrationsService->getById($integration->getId());
+                $integrationsService->save($model, $integration);
+            }
+
+            if ($backgroundCheck) {
+                $this->backgroundRefreshes ??= new \WeakMap();
+                $this->backgroundRefreshes[$integration] = true;
+            } else {
+                self::$refreshedTokens[] = $integration->getId();
+            }
         } catch (RequestException $e) {
-            $responseBody = (string) $e->getResponse()->getBody();
+            if ($backgroundCheck) {
+                throw $e;
+            }
+
+            $responseBody = (string) $e->getResponse()?->getBody();
 
             Freeform::getInstance()->logger->getLogger(FreeformLogger::INTEGRATION)->error($responseBody, ['exception' => $e->getMessage()]);
         }

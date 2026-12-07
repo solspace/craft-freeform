@@ -1,37 +1,22 @@
 import { QKIntegrations } from "@ff-client/queries/integrations";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import axios from "axios";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
+import type { Integration } from "../../integration.types";
+import { useAuthCheck } from "./titlebar.queries";
 
-import { useConnectionErrors } from "./titlebar.queries";
-
-it("shows a remembered connection error until a fresh check clears it", async () => {
+it("refreshes saved navigation status after a fresh connection check", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const queryFn = vi.fn();
-  const client = new QueryClient({ defaultOptions: { queries: { queryFn } } });
-  const container = document.createElement("div");
-  const root = createRoot(container);
-  const Status = ({
-    navigationUpdatedAt = 0,
-  }: {
-    navigationUpdatedAt?: number;
-  }) =>
-    useConnectionErrors(
-      [
-        { id: "12" },
-        {
-          id: "34",
-          hasConnectionError: true,
-          connectionErrorSummary: "Invalid API Key.",
-        },
-      ],
-      navigationUpdatedAt,
-    )
-      .map(
-        ({ id, connectionErrorSummary }) => `${id}: ${connectionErrorSummary}`,
-      )
-      .join(",");
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const request = vi.spyOn(axios, "get").mockResolvedValue({
+    data: { status: "authorized", errors: null },
+  });
+  const root = createRoot(document.createElement("div"));
+  const integration = { id: 12, implements: ["apiIntegration"] } as Integration;
+  const Status = () => useAuthCheck(integration).data?.status;
 
   try {
     await act(async () => {
@@ -41,52 +26,17 @@ it("shows a remembered connection error until a fresh check clears it", async ()
         </QueryClientProvider>,
       );
     });
-    expect(container.textContent).toBe("34: Invalid API Key.");
-
-    await act(async () => {
-      client.setQueryData(QKIntegrations.authCheck(12), {
-        status: "authorized",
-        errors: null,
-      });
-      client.setQueryData(QKIntegrations.authCheck(34), {
-        status: "pending",
-        errors: null,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(request).toHaveBeenCalledWith(
+      "/api/integrations/12/status",
+      undefined,
+    );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: QKIntegrations.navigation,
     });
-    expect(container.textContent).toBe("34: Invalid API Key.");
-
-    await act(async () => {
-      client.setQueryData(QKIntegrations.authCheck(34), {
-        status: "error",
-        errors: null,
-        connectionErrorSummary: "Access denied.",
-      });
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(container.textContent).toBe("34: Access denied.");
-
-    await act(async () => {
-      client.setQueryData(QKIntegrations.authCheck(34), {
-        status: "authorized",
-        errors: null,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(container.textContent).toBe("");
-
-    await act(async () => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <Status navigationUpdatedAt={Date.now() + 1_000} />
-        </QueryClientProvider>,
-      );
-    });
-    expect(container.textContent).toBe("34: Invalid API Key.");
-    expect(queryFn).not.toHaveBeenCalled();
   } finally {
     act(() => root.unmount());
     client.clear();
+    request.mockRestore();
     vi.unstubAllGlobals();
   }
 });

@@ -74,46 +74,63 @@ class IntegrationStatusService
             }
         }
 
-        $attention += $this->getConnectionErrors();
+        $connections = $this->getConnectionStatus();
+        foreach ($connections['errors'] as $id => $error) {
+            if (isset($attention[$id])) {
+                $attention[$id]['connectionErrorSummary'] = $error['summary'];
+                $attention[$id]['connectionErrorSince'] = $error['connectionErrorSince'];
+            } else {
+                $attention[$id] = $error;
+            }
+        }
 
         return [
             'attention' => \count($attention),
             'upcoming' => \count($upcoming),
+            'awaiting' => $connections['awaiting'],
+            'confirmed' => $connections['confirmed'],
             'entries' => array_merge(array_values($attention), array_values($upcoming)),
         ];
     }
 
-    protected function getConnectionErrors(): array
+    protected function getConnectionStatus(): array
     {
-        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
-            return [];
-        }
-
         $freeform = Freeform::getInstance();
         $types = array_column(\Craft::$container->get(IntegrationTypeProvider::class)->getAllTypeDefinitions(), null, 'class');
-        $checks = ConnectionCheckCache::fromCraft();
+        $integrations = $freeform->integrations->getAllIntegrations();
+        $checks = ConnectionCheckStatus::fromCraft()->getStatuses($integrations);
+        $canManage = PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
         $errors = [];
-        foreach ($freeform->integrations->getAllIntegrations() as $integration) {
+        $awaiting = $confirmed = 0;
+        foreach ($integrations as $integration) {
             $type = $types[$integration->class] ?? null;
-            if (!$type || !$type->editionCheck($freeform->edition) || !$type->class::isInstallable()) {
+            $check = $checks[$integration->id] ?? null;
+            if (!$check || !$type || !$type->editionCheck($freeform->edition) || !$type->class::isInstallable()) {
                 continue;
             }
 
-            $error = $checks->getError($integration);
-            if (false === $error) {
+            if ('awaiting' === $check['status']) {
+                ++$awaiting;
+
+                continue;
+            }
+            if ('authorized' === $check['status']) {
+                ++$confirmed;
+
                 continue;
             }
 
             $errors[$integration->id] = [
                 'level' => 'error',
                 'name' => $integration->name ?: $type->name,
-                'summary' => \is_string($error)
-                    ? Freeform::t('Connection error. {error}', ['error' => Freeform::t($error)])
+                'summary' => $canManage && null !== $check['summary']
+                    ? Freeform::t('Connection error. {error}', ['error' => Freeform::t($check['summary'])])
                     : Freeform::t('Connection error'),
+                'connectionErrorSince' => $check['failedSince'],
                 'path' => 'integrations/'.$type->type.'/'.$type->shortName.'/'.$integration->id,
             ];
         }
 
-        return $errors;
+        return ['errors' => $errors, 'awaiting' => $awaiting, 'confirmed' => $confirmed];
     }
 }

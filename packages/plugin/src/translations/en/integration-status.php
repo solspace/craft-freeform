@@ -12,6 +12,7 @@
  */
 
 return [
+    'Freeform: Checking integration connections' => 'Freeform: Checking integration connections',
     '({date})' => '({date})',
     '1 form affected' => '1 form affected',
     'Access denied.' => 'Access denied.',
@@ -23,6 +24,15 @@ return [
     'Announcement' => 'Announcement',
     'Authorization denied.' => 'Authorization denied.',
     'Authorization failed.' => 'Authorization failed.',
+    'Check All' => 'Check All',
+    'Checking connections…' => 'Checking connections…',
+    'Connection checks' => 'Connection checks',
+    '{done} of {total} checks finished' => '{done} of {total} checks finished',
+    'Some connections are still awaiting a check.' => 'Some connections are still awaiting a check.',
+    'Connection checks complete.' => 'Connection checks complete.',
+    'Show connections' => 'Show connections',
+    'Connect first' => 'Connect first',
+    'Awaiting check' => 'Awaiting check',
     'Configured' => 'Configured',
     'Configured integration' => 'Configured integration',
     'Configured integrations' => 'Configured integrations',
@@ -44,6 +54,7 @@ return [
     'Loading integration status…' => 'Loading integration status…',
     'Loading provider updates…' => 'Loading provider updates…',
     'Need attention' => 'Need attention',
+    'Identified on {date}' => 'Identified on {date}',
     'Next deadline: {provider} {countdown}' => 'Next deadline: {provider} {countdown}',
     'No action' => 'No action',
     'No provider updates yet.' => 'No provider updates yet.',

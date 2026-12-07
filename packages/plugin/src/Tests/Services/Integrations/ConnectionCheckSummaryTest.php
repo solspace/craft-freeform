@@ -6,6 +6,7 @@ use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Services\Integrations\ConnectionCheckRunner;
 use Solspace\Freeform\Services\Integrations\ConnectionCheckSummary;
 
 /**
@@ -13,6 +14,24 @@ use Solspace\Freeform\Services\Integrations\ConnectionCheckSummary;
  */
 class ConnectionCheckSummaryTest extends TestCase
 {
+    public function testAutomaticChecksDistinguishAuthorizationAndInconclusiveFailures(): void
+    {
+        $request = new Request('GET', 'https://example.test');
+        foreach ([429, 500, 503] as $status) {
+            $failure = new RequestException('Failed', $request, new Response($status));
+            self::assertNull(ConnectionCheckRunner::confirmedBackgroundFailure($failure, 'Invalid API Key.'));
+        }
+
+        self::assertNull(ConnectionCheckRunner::confirmedBackgroundFailure(null, null));
+        self::assertNull(ConnectionCheckRunner::confirmedBackgroundFailure(new \RuntimeException('timeout'), 'Connection timed out.'));
+        $unauthorized = new RequestException('Failed', $request, new Response(401));
+        self::assertSame('Authorization failed.', ConnectionCheckRunner::confirmedBackgroundFailure($unauthorized, null));
+
+        $invalidGrant = new RequestException('Failed', $request, new Response(400));
+        $summary = ConnectionCheckSummary::fromFailure($invalidGrant, '{"error":"invalid_grant"}');
+        self::assertSame('Authorization failed.', ConnectionCheckRunner::confirmedBackgroundFailure($invalidGrant, $summary));
+    }
+
     public function testUsesShortProviderMessagesAndExcludesUnexpectedDetails(): void
     {
         $unauthorized = new RequestException('Failed', new Request('GET', 'https://example.test'), new Response(401));

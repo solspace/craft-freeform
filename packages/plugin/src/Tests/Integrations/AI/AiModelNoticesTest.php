@@ -25,6 +25,18 @@ class AiModelNoticesTest extends TestCase
         self::assertNull(AiModelNotices::retirement('2026-13-05'));
     }
 
+    public function testReplacementRequiresAnExistingRetirementNoticeAndAClearReplacement(): void
+    {
+        $today = new \DateTimeImmutable('2026-12-06');
+
+        self::assertTrue(AiModelNotices::replacesRetiringModel('OpenAI', 'o3', 'gpt-6.2-sol', $today));
+        self::assertTrue(AiModelNotices::replacesRetiringModel('Anthropic', 'claude-sonnet-4-5', 'claude-sonnet-5-5', $today));
+        self::assertFalse(AiModelNotices::replacesRetiringModel('OpenAI', 'o3', 'o3', $today));
+        self::assertFalse(AiModelNotices::replacesRetiringModel('OpenAI', 'o3', 'gpt-5', $today));
+        self::assertFalse(AiModelNotices::replacesRetiringModel('OpenAI', 'gpt-6.2-sol', 'gpt-6-luna', $today));
+        self::assertFalse(AiModelNotices::replacesRetiringModel('OpenAI', 'o3', ' ', $today));
+    }
+
     public function testRejectionRequiresModelEvidenceAndPreservesTheResponseStream(): void
     {
         $requests = [

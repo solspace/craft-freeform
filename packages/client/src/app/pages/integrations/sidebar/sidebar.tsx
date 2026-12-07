@@ -62,7 +62,7 @@ export const Sidebar: FC = () => {
       <SearchWrapper>
         <StatusNavigationItem as="div">
           <NavLink to="/integrations" end>
-            <i className="fa-solid fa-gauge" aria-hidden="true" />
+            <i className="fa-solid fa-list-check" aria-hidden="true" />
             <span>{translate("Integration Status")}</span>
           </NavLink>
         </StatusNavigationItem>

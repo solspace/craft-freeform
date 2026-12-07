@@ -16,20 +16,21 @@ class IntegrationStatusService
         $notices = (new AiModelNotices())->savedNotices();
         $formatter = \Craft::$app->getFormatter();
         foreach ($notices as &$notice) {
+            $params = $notice;
+            if (!empty($notice['date'])) {
+                $params['date'] = $formatter->asDate($notice['date'], 'medium');
+            }
+
             $notice['message'] = match ($notice['status']) {
-                'retired' => Freeform::t('{model} was retired on {date}. Choose and test a supported model.', $notice),
-                'retiring' => Freeform::t('{model} is scheduled to retire on {date}. Choose and test a replacement before then.', $notice),
-                default => Freeform::t('The provider recently rejected {model}. Check the model ID and account access.', $notice),
+                'retired' => Freeform::t('{model} was retired on {date}. Choose and test a supported model.', $params),
+                'retiring' => Freeform::t('{model} is scheduled to retire on {date}. Choose and test a replacement before then.', $params),
+                default => Freeform::t('The provider recently rejected {model}. Check the model ID and account access.', $params),
             };
 
-            $summary = $notice;
-            if (!empty($notice['date'])) {
-                $summary['date'] = $formatter->asDate($notice['date'], 'medium');
-            }
             $notice['summary'] = match ($notice['status']) {
-                'retired' => Freeform::t('{model} retired on {date}.', $summary),
-                'retiring' => Freeform::t('{model} retires on {date}.', $summary),
-                default => Freeform::t('{model} is unavailable.', $summary),
+                'retired' => Freeform::t('{model} retired on {date}.', $params),
+                'retiring' => Freeform::t('{model} retires on {date}.', $params),
+                default => Freeform::t('{model} is unavailable.', $params),
             };
         }
         unset($notice);
@@ -41,17 +42,18 @@ class IntegrationStatusService
             }
 
             $date = '2027-03-30';
+            $formattedDate = $formatter->asDate($date, 'medium');
             $notices[] = [
                 'id' => $integration->getId(),
                 'name' => $integration->getName(),
                 'provider' => 'HubSpot',
                 'status' => 'upgrade',
                 'date' => $date,
-                'summary' => Freeform::t('v4 support ends on {date}.', ['date' => $formatter->asDate($date, 'medium')]),
+                'summary' => Freeform::t('v4 support ends on {date}.', ['date' => $formattedDate]),
                 'path' => 'integrations/crm/HubSpotV3/'.$integration->getId(),
                 'replacementPath' => 'integrations/crm/HubSpotServiceKey',
                 'source' => 'https://developers.hubspot.com/changelog/deprecating-support-for-hubspot-v4-apis',
-                'message' => Freeform::t('This connection uses HubSpot’s v4 API to link contacts, companies, and deals. HubSpot ends v4 support on March 30, 2027. Set up a separate HubSpot (Service Key) connection, which uses the date-based API, and test your form mappings before switching.'),
+                'message' => Freeform::t('This connection uses HubSpot’s v4 API to link contacts, companies, and deals. HubSpot ends v4 support on {date}. Set up a separate HubSpot (Service Key) connection, which uses the date-based API, and test your form mappings before switching.', ['date' => $formattedDate]),
             ];
         }
 

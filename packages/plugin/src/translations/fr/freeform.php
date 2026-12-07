@@ -1030,7 +1030,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Most Recent Test' => 'Test le plus récent',
     'Next Scheduled Test' => 'Prochain test planifié',
     'in' => 'dans',
-    'Integration Status' => 'Statut de l’intégration',
+    'Integration Status' => 'État des intégrations',
     'Service Status' => 'Statut du service',
     'Monitored URL' => 'URL surveillée',
     'Test Results' => 'Résultats des tests',

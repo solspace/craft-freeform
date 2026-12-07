@@ -1,4 +1,5 @@
 import { QKIntegrations } from "@ff-client/queries/integrations";
+import { replace } from "@ff-client/utils/translations";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
@@ -104,6 +105,7 @@ const notice = {
 it("shows summary cards without tabs when no notices apply", () => {
   const page = renderStatus([]);
 
+  expect(page.querySelector('[role="status"]')).toBeNull();
   expect(page.querySelector("h3")).toBeNull();
   expect(page.querySelector('[role="tab"]')).toBeNull();
   expect(page.querySelector('[role="tabpanel"]')).toBeNull();
@@ -124,6 +126,15 @@ it("shows summary cards without tabs when no notices apply", () => {
   ).toEqual(["Used by 0 forms", "0 forms affected", "0 forms affected"]);
 });
 
+it("confirms when configured integrations have no known issues", () => {
+  const page = renderStatus([], { configured: 3 });
+
+  expect(page.querySelector('[role="status"]')?.textContent).toBe(
+    "Freeform hasn’t flagged any issues or upcoming changes for this installation’s integrations.",
+  );
+  expect(page.querySelector('[role="tablist"]')).toBeNull();
+});
+
 it("shows affected form counts beneath their corresponding status totals", () => {
   const page = renderStatus(
     [
@@ -135,6 +146,7 @@ it("shows affected form counts beneath their corresponding status totals", () =>
       formCounts: { configured: 4, attention: 2, upcoming: 1 },
     },
   );
+  expect(page.querySelector('[role="status"]')).toBeNull();
   expect(
     Array.from(
       page.querySelectorAll("dt, .ff-status-tab-label"),
@@ -203,6 +215,37 @@ it.each([
   expect(counts).toEqual(
     status === "retired" ? ["0", "1", "0"] : ["0", "0", "1"],
   );
+});
+
+it("keeps the deadline time element in the position specified by the translation", () => {
+  vi.setSystemTime(new Date(2026, 11, 4, 12));
+  vi.stubGlobal("Craft", {
+    t: (
+      _category: string,
+      message: string,
+      params: Parameters<typeof replace>[1],
+    ) =>
+      replace(
+        message === "Next deadline: {provider} {countdown}"
+          ? "{countdown} — {provider}"
+          : message,
+        params,
+      ),
+  });
+
+  try {
+    const date = "2026-12-09";
+    const page = renderStatus([{ ...notice, status: "retiring", date }]);
+    const deadline = page.querySelector('a[href*="notice="]');
+
+    expect(deadline?.textContent).toBe("in 5 days — OpenAI");
+    expect(deadline?.querySelector("time")?.getAttribute("datetime")).toBe(
+      date,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });
 
 it.each([

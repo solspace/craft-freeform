@@ -79,7 +79,7 @@ export const ProviderUpdates: FC = () => {
       <ProviderUpdatesIntro>
         <ProviderUpdatesDescription>
           {translate(
-            "This feed covers provider changes across Freeform. Check each announcement to see if it affects your setup.",
+            "This feed can include updates from providers you don’t use. Check each announcement to see if it applies to this installation.",
           )}
         </ProviderUpdatesDescription>
         {data?.archive && <ProviderUpdatesDocsLink archive={data.archive} />}

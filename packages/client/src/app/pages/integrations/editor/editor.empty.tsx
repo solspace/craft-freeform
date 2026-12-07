@@ -20,6 +20,7 @@ import { useIntegrationNavigation } from "../sidebar/sidebar.queries";
 import {
   StatusDeadlineLink,
   StatusHeader,
+  StatusHealthyBanner,
   StatusMetric,
   StatusMetricBanner,
   StatusMetricDetail,
@@ -171,6 +172,14 @@ export const IntegrationsEmptyView: FC = () => {
   const isPending = notices.isPending || (canManage && navigation.isPending);
   const isError = notices.isError || (canManage && navigation.isError);
   const statusKnown = !isPending && !isError;
+  const showHealthyBanner =
+    statusKnown &&
+    navigation.isSuccess &&
+    instances.length > 0 &&
+    !hasAttention &&
+    !upcoming.length &&
+    (canManage ||
+      !instances.some(({ hasConnectionError }) => hasConnectionError));
   const attentionIds = new Set(
     [...errors, ...needsAttention].map(({ id }) => Number(id)),
   );
@@ -244,6 +253,12 @@ export const IntegrationsEmptyView: FC = () => {
   }
 
   if (nextDeadline) searchParams.set("notice", nextDeadline.anchor);
+  const [beforeCountdown, afterCountdown] = nextDeadline
+    ? translate("Next deadline: {provider} {countdown}", {
+        provider: nextDeadline.provider,
+        countdown: "{countdown}",
+      }).split("{countdown}")
+    : [];
 
   const configured: StatusCount = {
     label: translate(
@@ -312,15 +327,14 @@ export const IntegrationsEmptyView: FC = () => {
               >
                 <i className="fa-solid fa-clock" aria-hidden="true" />
                 <span>
-                  {translate("Next deadline: {provider}", {
-                    provider: nextDeadline.provider,
-                  })}{" "}
+                  {beforeCountdown}
                   <time
                     dateTime={nextDeadline.date}
                     title={nextDeadline.formattedDate}
                   >
                     {formatIntegrationCountdown(nextDeadline.daysLeft)}
                   </time>
+                  {afterCountdown}
                 </span>
               </StatusDeadlineLink>
             )}
@@ -372,6 +386,16 @@ export const IntegrationsEmptyView: FC = () => {
               })}
             </StatusTabCards>
           </StatusMetrics>
+          {showHealthyBanner && (
+            <StatusHealthyBanner role="status">
+              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <span>
+                {translate(
+                  "Freeform hasn’t flagged any issues or upcoming changes for this installation’s integrations.",
+                )}
+              </span>
+            </StatusHealthyBanner>
+          )}
           {availableGroups.map((group) => {
             const isAttention = group === "attention";
 

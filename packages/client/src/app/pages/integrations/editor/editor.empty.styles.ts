@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import styled from "styled-components";
 import { integrationStatusColors } from "../integration-status.styles";
 
+const stackedMetricsWidth = "43rem";
+
 const statusColor = {
   error: `var(--fg-error, ${integrationStatusColors.error.foreground})`,
   warning: integrationStatusColors.warning.foreground,
@@ -82,7 +84,7 @@ export const StatusMetrics = styled.div`
 
   > [data-summary="configured"] { grid-area: configured; }
 
-  @container (max-width: 43rem) {
+  @container (max-width: ${stackedMetricsWidth}) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "configured" "tabs";
   }
@@ -100,6 +102,29 @@ export const StatusTabCards = styled.div`
 
   @container (max-width: 27rem) {
     gap: 8px;
+  }
+`;
+
+export const StatusHealthyBanner = styled.p`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border-success, light-dark(#c0dfcf, #315449));
+  border-radius: 8px;
+  background: var(--bg-success, light-dark(#eef8f2, #1e352e));
+  color: var(--fg-success, light-dark(#247a62, #8fd6bd));
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+
+  > i {
+    display: grid;
+    flex: 0 0 20px;
+    place-items: center;
+    font-size: 16px;
+    line-height: 1;
   }
 `;
 
@@ -156,10 +181,11 @@ export const StatusTabCard = styled(StatusMetric).attrs({
   &[aria-selected="true"] {
     position: relative;
     z-index: 1;
-    /* Cover the panel border at fractional zoom levels. */
-    margin-block-end: -2px;
+    /* Overlap the panel's top stroke and continue the tab's side borders. */
+    margin-block-end: -1px;
+    padding-block-end: 10px;
     border-inline-color: var(--status-tone-accent);
-    border-block-end-color: ${colors.surface};
+    border-block-end: 0;
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
@@ -261,7 +287,25 @@ export const DeadlineCountdown = styled.span<{
 export const StatusSection = styled.section<{ $status: "error" | "warning" }>`
   border: 1px solid ${({ $status }) => statusBorder($status)};
   border-radius: 8px;
+  border-start-end-radius: ${({ $status }) => ($status === "warning" ? 0 : "8px")};
   background: ${colors.surface};
+
+  @container (max-width: ${stackedMetricsWidth}) {
+    border-start-start-radius: ${({ $status }) => ($status === "error" ? 0 : "8px")};
+  }
+`;
+
+export const StatusMessage = styled.div`
+  color: ${colors.text};
+
+  &:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  & + & {
+    margin-block-start: 5px;
+  }
 `;
 
 export const StatusTableFrame = styled.div`
@@ -306,6 +350,18 @@ export const StatusTableFrame = styled.div`
     border-block-start: 1px solid ${colors.hairline};
   }
 
+  tbody tr:has(${StatusMessage}:focus) {
+    background-color: light-dark(
+      color-mix(in srgb, ${colors.link} 10%, ${colors.surface}),
+      color-mix(in srgb, ${colors.link} 20%, ${colors.surface})
+    );
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   tbody small {
     color: ${colors.muted};
   }
@@ -328,20 +384,6 @@ export const StatusTitle = styled.span`
     display: block;
     width: 16px;
     height: 16px;
-  }
-`;
-
-export const StatusMessage = styled.div`
-  color: ${colors.text};
-
-  &:focus {
-    border-radius: 4px;
-    outline: 2px solid var(--link-color);
-    outline-offset: 2px;
-  }
-
-  & + & {
-    margin-block-start: 5px;
   }
 `;
 

@@ -1459,7 +1459,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Author' => 'Auteur',
     'Type' => 'Type',
     'Filters' => 'Filters',
-    'Add filters to narrow down your results. For wildcards, use LIKE and the `%` symbol, e.g. `cat%`. For searching into arrays (Checkboxes fields), use LIKE, quotes, and wrap values with `%`, e.g. `%"option a"%`.' => 'Voeg filters toe om uw resultaten te verfijnen. Gebruik voor jokertekens LIKE en het `%`-symbool, b.v. `kat%`. Voor het zoeken in arrays (selectievakjesvelden) gebruikt u LIKE, aanhalingstekens en omsluit waarden met `%`, b.v. `%\"optie a\"%`.',
+    'Choose **{like}** to match part of a value. For example, `cat%` matches values that start with `cat`. For Checkboxes, put the option value in double quotes with `%` on both sides, as in `%"option a"%`.' => 'Kies **{like}** om op een deel van een waarde te zoeken. Zo vindt `kat%` waarden die met `kat` beginnen. Zet bij selectievakjes de optiewaarde tussen dubbele aanhalingstekens en voeg aan beide kanten `%` toe, zoals in `%"optie a"%`.',
     'Field' => 'Veld',
     'Filter Type' => 'Filtertype',
     'Equal To' => 'Gelijk aan',

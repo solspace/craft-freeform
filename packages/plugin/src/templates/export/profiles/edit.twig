@@ -155,142 +155,82 @@
 
         <hr>
 
-        <div class="field">
-            <div class="heading">
-                <label>{{ "Fields to export"|t('freeform') }}</label>
-                <div class="instructions">
-                    <p>{{ "Specify the fields you wish to export and their order."|t('freeform') }}</p>
+        <div class="ff-export-profile-columns">
+            <div class="field">
+                <div class="heading">
+                    <label>{{ "Fields to export"|t('freeform') }}</label>
+                    <div class="instructions">
+                        <p>{{ "Specify the fields you wish to export and their order."|t('freeform') }}</p>
+                    </div>
+                </div>
+                <div class="input">
+                    <table id="field-settings" class="data fullwidth collapsible">
+                        <thead>
+                        <th></th>
+                        <th width="50">{{ 'Enabled'|t('app') }}</th>
+                        <th>{{ 'Field Name'|t('freeform') }}</th>
+                        </thead>
+                        <tbody>
+                        {% for field in profile.fieldDescriptors %}
+                            <tr>
+                                <td class="thin">
+                                    <a class="move icon" title="{{ 'Reorder'|t('app') }}"></a>
+                                </td>
+                                <td width="50">
+                                    {{ forms.lightswitchField({
+                                        name: 'fieldSettings[' ~ field.id ~ '][checked]',
+                                        on: field.used
+                                    }) }}
+                                </td>
+                                <td>
+                                    {{ field.label|t('freeform') }}
+                                    <input type="hidden" name="fieldSettings[{{ field.id }}][label]" value="{{ field.label|t('freeform') }}" />
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="input">
-                <table id="field-settings" class="data fullwidth collapsible">
-                    <thead>
-                    <th></th>
-                    <th width="50">{{ 'Enabled'|t('app') }}</th>
-                    <th>{{ 'Field Name'|t('freeform') }}</th>
-                    </thead>
-                    <tbody>
-                    {% for field in profile.fieldDescriptors %}
-                        <tr>
-                            <td class="thin">
-                                <a class="move icon" title="{{ 'Reorder'|t('app') }}"></a>
-                            </td>
-                            <td width="50">
-                                {{ forms.lightswitchField({
-                                    name: 'fieldSettings[' ~ field.id ~ '][checked]',
-                                    on: field.used
-                                }) }}
-                            </td>
-                            <td>
-                                {{ field.label|t('freeform') }}
-                                <input type="hidden" name="fieldSettings[{{ field.id }}][label]" value="{{ field.label|t('freeform') }}" />
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
 
-        <hr>
-
-        <div class="field">
-            <div class="heading">
-                <label>{{ "Filters"|t('app') }}</label>
-                <div class="instructions">
-                    <p>{{ 'Add filters to narrow down your results. For wildcards, use LIKE and the `%` symbol, e.g. `cat%`. For searching into arrays (Checkboxes fields), use LIKE, quotes, and wrap values with `%`, e.g. `%"option a"%`.'|t('freeform') }}</p>
+            <div class="field">
+                <div class="heading">
+                    <label>{{ "Filters"|t('app') }}</label>
+                    <div class="instructions">
+                        <p>{{ 'Choose **{like}** to match part of a value. For example, `cat%` matches values that start with `cat`. For Checkboxes, put the option value in double quotes with `%` on both sides, as in `%"option a"%`.'|t('freeform', { like: 'Like'|t('freeform') })|md(inlineOnly=true, encode=true) }}</p>
+                    </div>
                 </div>
-            </div>
-            <div class="input">
-
-                <table class="fullwidth" id="filter-table"
-                       data-type="checkbox_group">
-                    <colgroup>
-                        <col class="filter-field">
-                        <col class="filter-type">
-                        <col>
-                        <col class="filter-action">
-                    </colgroup>
-                    <thead>
-                    <tr>
-                        <th class="header">{{ "Field"|t('freeform') }}</th>
-                        <th class="header">{{ "Filter Type"|t('freeform') }}</th>
-                        <th class="header filter-value" colspan="2">{{ "Value"|t('app') }}</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {% for filter in profile.filters %}
-                        {% set iterator = loop.index0 %}
-
-                        <tr data-iterator="{{ iterator }}">
-                            <td>
-                                <div class="select">
-                                    <select name="filters[{{ iterator }}][field]">
-                                        {% for field in profile.fieldDescriptors %}
-                                            <option value="{{ field.id }}"{{ field.id == filter.field ? ' selected' }}>
-                                                {{ field.label }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="select">
-                                    {{ forms.select({
-                                        name: 'filters['~iterator~'][type]',
-                                        value: filter.type,
-                                        options: {
-                                            '=': 'Equal To'|t('app'),
-                                            '!=': 'Not Equal To'|t('app'),
-                                            'like': 'Like'|t('app'),
-                                            'not-like': 'Not Like'|t('app'),
-                                        }
-                                    }) }}
-                                </div>
-                            </td>
-                            <td class="textual">
-                                <textarea class="text code" name="filters[{{ iterator }}][value]" rows="1">{{ filter.value }}</textarea>
-                            </td>
-                            <td class="thin action"><button type="button" class="delete icon" title="{{ 'Delete'|t('freeform') }}" aria-label="{{ 'Delete'|t('freeform') }}"></button></td>
-                        </tr>
-                    {% endfor %}
-                    <template>
-                        <tr data-iterator="__iterator__">
-                            <td>
-                                <div class="select">
-                                    <select name="filters[__iterator__][field]">
-                                        {% for field in profile.fieldDescriptors %}
-                                            <option value="{{ field.id }}">{{ field.label }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="select">
-                                    {{ forms.select({
-                                        name: 'filters[__iterator__][type]',
-                                        options: {
-                                            '=': 'Equal To'|t('freeform'),
-                                            '!=': 'Not Equal To'|t('freeform'),
-                                            'like': 'Like'|t('freeform'),
-                                            'not-like': 'Not Like'|t('freeform'),
-                                        }
-                                    }) }}
-                                </div>
-                            </td>
-                            <td class="textual">
-                                <textarea class="text code" name="filters[__iterator__][value]" rows="1"></textarea>
-                            </td>
-                            <td class="thin action"><button type="button" class="delete icon" title="{{ 'Delete'|t('freeform') }}" aria-label="{{ 'Delete'|t('freeform') }}"></button></td>
-                        </tr>
-                    </template>
-                    </tbody>
-                </table>
-
-                <button type="button" class="btn dashed add icon" id="add-filter">
-                    {{ addRowLabel is defined ? addRowLabel : "Add an option"|t('freeform') }}
-                </button>
-
+                <div class="input">
+                    {{ forms.editableTable({
+                        id: 'export-filters',
+                        name: 'filters',
+                        cols: {
+                            field: {
+                                heading: 'Field'|t('freeform'),
+                                type: 'select',
+                                options: profile.fieldDescriptors|map(field => { label: field.label, value: field.id }),
+                            },
+                            type: {
+                                heading: 'Filter Type'|t('freeform'),
+                                type: 'select',
+                                options: {
+                                    '=': 'Equal To'|t('freeform'),
+                                    '!=': 'Not Equal To'|t('freeform'),
+                                    'like': 'Like'|t('freeform'),
+                                    'not-like': 'Not Like'|t('freeform'),
+                                },
+                            },
+                            value: {
+                                heading: 'Value'|t('app'),
+                                type: 'multiline',
+                                code: true,
+                            },
+                        },
+                        rows: profile.filters ?? [],
+                        allowAdd: true,
+                        allowDelete: true,
+                    }) }}
+                </div>
             </div>
         </div>
 
@@ -345,116 +285,57 @@
             #date-range .field > .input { width: 100%; }
         }
 
-        #filter-table {
-            display: table;
+        .ff-export-profile-columns {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-items: start;
+            gap: 24px;
+        }
+
+        .ff-export-profile-columns > .field {
+            min-width: 0;
+            margin: 0;
+        }
+
+        .ff-export-profile-columns .instructions code {
+            white-space: nowrap;
+        }
+
+        @media (min-width: 1200px) {
+            .ff-export-profile-columns {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        #export-filters {
             table-layout: fixed;
-            border-collapse: separate;
-            border-spacing: 0;
-            border: 1px solid var(--hairline-color, #cdd8e4);
-            border-radius: 5px 5px 0 0;
-            overflow: hidden;
         }
 
-        #filter-table th {
-            padding: 8px;
-            text-align: start;
-            color: var(--light-text-color, #596673);
-            background: var(--ui-control-bg-color, #f3f5f7);
-            border-bottom: 1px solid var(--hairline-color, #cdd8e4);
-        }
-
-        #filter-table td {
-            padding: 8px;
-            vertical-align: middle;
-            background: var(--pane-bg, #fff);
-        }
-
-        #filter-table tr + tr td {
-            border-top: 1px solid var(--hairline-color, #cdd8e4);
-        }
-
-        #filter-table .filter-field {
+        #export-filters th:nth-child(1) {
             width: 40%;
         }
 
-        #filter-table .filter-type {
+        #export-filters th:nth-child(2) {
             width: 25%;
         }
 
-        #filter-table .filter-action {
-            width: 50px;
+        #export-filters th[scope="colgroup"] {
+            box-sizing: border-box;
+            width: calc(var(--touch-target-size, 24px) + 2 * var(--xs, 4px) + 1px);
+            padding-inline: 0;
         }
 
-        #filter-table .select,
-        #filter-table select {
-            width: 100%;
+        #export-filters td.action {
+            text-align: center;
+        }
+
+        #export-filters .select,
+        #export-filters select {
             max-width: 100%;
-            min-width: 0;
-            box-sizing: border-box;
         }
 
-        #filter-table select {
+        #export-filters select {
             text-overflow: ellipsis;
-        }
-
-        #filter-table textarea.text {
-            display: block;
-            box-sizing: border-box;
-            width: 100%;
-            height: 34px;
-            min-height: 34px;
-            margin: 0;
-            padding: 7px 10px;
-            line-height: 20px;
-            resize: vertical;
-        }
-
-        #filter-table .action .delete {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 34px;
-            height: 34px;
-            padding: 0;
-            color: var(--light-text-color, #596673);
-            background: transparent;
-            border: 0;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-
-        #filter-table .action .delete:hover {
-            color: var(--fg-error, #cf1124);
-            background: var(--bg-error, #fff0f0);
-        }
-
-        #filter-table .action .delete:focus-visible {
-            box-shadow: var(--focus-ring);
-        }
-
-        #add-filter {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            width: 100%;
-            min-height: 34px;
-            margin-top: -1px;
-            color: var(--text-color, #3f4d5a);
-            background: var(--pane-bg, #fff);
-            border: 1px dashed var(--hairline-color, #cdd8e4);
-            border-top: 0;
-            border-radius: 0 0 5px 5px;
-            box-shadow: none;
-        }
-
-        #add-filter:hover {
-            background: var(--ui-control-hover-bg-color, #e4e7eb);
-            border-color: var(--light-text-color, #596673);
-        }
-
-        #add-filter:focus-visible {
-            box-shadow: var(--focus-ring);
         }
     </style>
 {% endblock %}

@@ -1,5 +1,11 @@
 # Solspace Freeform Changelog
 
+## Unreleased
+
+### Changed
+
+- Renamed the `loops` notification template variable to `notification`. Existing `loops` expressions continue to work. Use the field picker to insert a field whose handle is `notification`.
+
 ## 6.0.0-beta.7 - 2026-11-17
 
 ### Added

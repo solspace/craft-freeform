@@ -503,7 +503,11 @@ class MailerService extends BaseService implements MailHandlerInterface
             new RenderEmailEvent($form, $template, $variables, $submission)
         );
 
-        return $renderEvent->getTwigVariables();
+        $variables = $renderEvent->getTwigVariables();
+        // Keep extensions that add to loops during the render event compatible.
+        $variables['notification'] = $variables['loops'] ?? [];
+
+        return $variables;
     }
 
     protected function recordActivity(string $event, ?int $formId, ?int $submissionId, array $metadata): void

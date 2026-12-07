@@ -6,11 +6,14 @@ use CraftCms\Cms\ProjectConfig\ProjectConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Rules\RuleValidator;
+use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
 use Solspace\Freeform\Services\ActivityService;
@@ -23,6 +26,7 @@ use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
 use Twig\Loader\ArrayLoader;
+use Twig\Markup;
 
 #[CoversClass(MailerService::class)]
 class MailerTemplateErrorsTest extends TestCase
@@ -92,6 +96,22 @@ class MailerTemplateErrorsTest extends TestCase
     protected function tearDown(): void
     {
         \Craft::$app = $this->previousApp;
+    }
+
+    public function testNotificationAndLegacyLoopsRenderTheSameContent(): void
+    {
+        $notification = $this->notification();
+        $notification->body = '{{ notification.fields.all }}{{ loops.fields.all }}';
+        $mailer = new MailerService([], $this->createStub(RuleValidator::class), $this->createStub(IsolatedTwig::class));
+        $handler = static function (RenderEmailEvent $event): void {
+            $event->setTwigVariable('loops', ['fields' => ['all' => new Markup('<ul><li>Contact</li></ul>', 'UTF-8')]]);
+        };
+        $mailer->on(MailerService::EVENT_BEFORE_RENDER, $handler);
+
+        $values = $mailer->compileTwigVariables($this->createStub(Form::class), $notification);
+        $message = $mailer->compileMessage($notification, $values);
+
+        self::assertSame('<ul><li>Contact</li></ul><ul><li>Contact</li></ul>', $message->getSymfonyEmail()->getHtmlBody());
     }
 
     #[TestWith(['fromName', 'From Name'])]

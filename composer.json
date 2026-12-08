@@ -29,7 +29,6 @@
     "doctrine/annotations": "^2.0",
     "phpoffice/phpspreadsheet": "^5.3",
     "composer/class-map-generator": "^1.1",
-    "tecnickcom/tcpdf": "^6.4",
     "fakerphp/faker": "^1.0",
     "giggsey/libphonenumber-for-php-lite": "^8.13|^9.0"
   },

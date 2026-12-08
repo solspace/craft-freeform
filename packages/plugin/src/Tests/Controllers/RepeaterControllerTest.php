@@ -20,6 +20,11 @@ class RepeaterControllerTest extends TestCase
 {
     private mixed $previousApp;
 
+    protected function tearDown(): void
+    {
+        \Craft::$app = $this->previousApp;
+    }
+
     public function testResolvesOnlyTheReferencedRepeaterAndDisablesCaching(): void
     {
         $repeater = $this->createMock(RepeaterField::class);
@@ -90,10 +95,5 @@ class RepeaterControllerTest extends TestCase
         $controller->request = $request;
 
         return $controller;
-    }
-
-    protected function tearDown(): void
-    {
-        \Craft::$app = $this->previousApp;
     }
 }

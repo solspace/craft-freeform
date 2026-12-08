@@ -34,7 +34,6 @@ class RatingFieldValidation extends FeatureBundle
             return;
         }
 
-
         $min = 1;
         $max = $field->getMaxValue();
 

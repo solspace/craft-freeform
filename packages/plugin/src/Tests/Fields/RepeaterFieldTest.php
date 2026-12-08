@@ -318,6 +318,7 @@ class RepeaterFieldTest extends TestCase
         $bundle->attachScripts($assets);
 
         $validators = [new PhoneValidation(), new RatingFieldValidation(), new RangeFieldValidation()];
+
         try {
             $repeater->acceptPost(['complete' => '1', 'rows' => [
                 2 => ['_present' => '1', 'phone' => '(415) 555-2671', 'rating' => '4', 'range' => '22'],
@@ -374,6 +375,7 @@ class RepeaterFieldTest extends TestCase
         };
 
         $validator = new ConfirmationFieldValidation();
+
         try {
             $repeater->acceptPost(['complete' => '1', 'rows' => [
                 2 => ['_present' => '1', 'password' => 'First123!', 'confirm' => 'First123!', 'hidden' => 'reference', 'invisible' => 'spoofed', 'location' => ['city' => 'Winnipeg']],
@@ -455,6 +457,7 @@ class RepeaterFieldTest extends TestCase
         self::assertNull($repeater->getItemUploadField('other[rows][0][drop]'));
 
         $_FILES['attendees'] = ['name' => ['rows' => [1 => ['manual' => ['ticket.pdf']]]]];
+
         try {
             self::assertSame(['ticket.pdf'], FileUploadValidationHelper::getPostedFiles('attendees[rows][1][manual]')['name']);
             self::assertSame([], FileUploadValidationHelper::getPostedFiles('attendees[rows][0][manual]'));

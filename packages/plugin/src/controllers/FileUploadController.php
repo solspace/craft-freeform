@@ -71,9 +71,8 @@ class FileUploadController extends BaseController
             }
 
             $field->validate($form);
-            $pattern = addcslashes($parent->getHandle().'[rows][', '%_'.chr(92))
-                .'%'.addcslashes(']['.$field->getUid().']', '%_'.chr(92))
-            ;
+            $pattern = addcslashes($parent->getHandle().'[rows][', '%_'.\chr(92))
+                .'%'.addcslashes(']['.$field->getUid().']', '%_'.\chr(92));
             $total = (int) (new Query())
                 ->from(UnfinalizedFileRecord::TABLE)
                 ->where(['formToken' => $token])

@@ -10,8 +10,8 @@ use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Section;
 use Solspace\Freeform\Attributes\Property\Translatable;
 use Solspace\Freeform\Attributes\Property\ValueTransformer;
-use Solspace\Freeform\Bundles\GraphQL\Types\FreeformJsonType;
 use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
+use Solspace\Freeform\Bundles\GraphQL\Types\FreeformJsonType;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Fields\FieldInterface;
@@ -32,8 +32,8 @@ use Solspace\Freeform\Fields\Interfaces\EncryptionInterface;
 use Solspace\Freeform\Fields\Interfaces\ExtraFieldInterface;
 use Solspace\Freeform\Fields\Interfaces\InputOnlyInterface;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
-use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
+use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Freeform;
@@ -552,6 +552,27 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         }
     }
 
+    public function getConfirmationTarget(ConfirmationField $confirm): ?FieldInterface
+    {
+        $target = $confirm->getTargetField();
+        if (!$target) {
+            return null;
+        }
+
+        $uid = $target->getUid();
+        foreach ($this->submittedFields as $fields) {
+            if (($fields[$confirm->getUid()] ?? null) === $confirm) {
+                return $fields[$uid] ?? (
+                    $this->resolveExternalConfirmationTarget
+                        ? ($this->resolveExternalConfirmationTarget)($uid)
+                        : $this->getForm()->get($uid)
+                );
+            }
+        }
+
+        return null;
+    }
+
     protected function validateValue(Form $form): void
     {
         if ($this->requestError) {
@@ -677,27 +698,6 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
     {
         return $field->canStoreValues()
             && !($field instanceof ConfirmationField && false === $field->getTargetField()?->canStoreValues());
-    }
-
-    public function getConfirmationTarget(ConfirmationField $confirm): ?FieldInterface
-    {
-        $target = $confirm->getTargetField();
-        if (!$target) {
-            return null;
-        }
-
-        $uid = $target->getUid();
-        foreach ($this->submittedFields as $fields) {
-            if (($fields[$confirm->getUid()] ?? null) === $confirm) {
-                return $fields[$uid] ?? (
-                    $this->resolveExternalConfirmationTarget
-                        ? ($this->resolveExternalConfirmationTarget)($uid)
-                        : $this->getForm()->get($uid)
-                );
-            }
-        }
-
-        return null;
     }
 
     private function resolveDefaultValue(AbstractField&DefaultValueInterface $field): mixed

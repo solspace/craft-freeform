@@ -33,6 +33,7 @@ use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
+use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Records\SubmissionNoteRecord;
@@ -289,7 +290,7 @@ class SubmissionsController extends BaseController
         foreach ($model->getFieldCollection()->getList(RepeaterField::class) as $field) {
             try {
                 $newRepeaterAssets = array_merge($newRepeaterAssets, Freeform::getInstance()->files->uploadRepeaterFiles($field, $model->getForm()));
-            } catch (\Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException) {
+            } catch (FileUploadException) {
                 $errors = [$field->getHandle() => $field->getErrors()] + $field->getItemErrors();
                 if ($this->request->isAjax) {
                     return $this->asJson(['success' => false, 'errors' => $errors]);

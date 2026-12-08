@@ -56,7 +56,7 @@ class DefaultValuesContext
         }
     }
 
-    private function resolveDefaultValue(FieldInterface&DefaultValueInterface $field): mixed
+    private function resolveDefaultValue(DefaultValueInterface&FieldInterface $field): mixed
     {
         if ($field instanceof BaseOptionsField && $field->isSampleDataEnabled()) {
             $this->optionSamples ??= new OptionSampleDataService();

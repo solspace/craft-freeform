@@ -104,7 +104,7 @@ class RepeaterProcessor extends AbstractFieldProcessor
         $field->metadata['minItems'] = $minimum;
         $field->metadata['maxItems'] = $maximum;
         $field->metadata['initialItems'] = min($maximum, max($minimum, (int) ($formField->defaultRows ?? $minimum)));
-        $field->metadata['addLabel'] = $formField->addRowLabel ?? 'Add item';
+        $field->metadata['addLabel'] = $formField->addLabel ?? $formField->addRowLabel ?? 'Add item';
         $field->metadata['removeLabel'] = $formField->removeRowLabel ?? 'Remove item {n}';
 
         return $field;
@@ -117,7 +117,7 @@ class RepeaterProcessor extends AbstractFieldProcessor
         // Add repeater-specific properties
         $metadata['minRows'] = $formField->minRows ?? 0;
         $metadata['maxRows'] = $formField->maxRows ?? '';
-        $metadata['addRowLabel'] = $formField->addRowLabel ?? 'Add Row';
+        $metadata['addRowLabel'] = $formField->addLabel ?? $formField->addRowLabel ?? 'Add Row';
         $metadata['removeRowLabel'] = $formField->removeRowLabel ?? 'Remove Row';
         $metadata['duplicateRowLabel'] = $formField->duplicateRowLabel ?? 'Duplicate Row';
         $metadata['reorderRows'] = $formField->reorderRows ?? false;

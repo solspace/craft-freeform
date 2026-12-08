@@ -1,5 +1,11 @@
 # Solspace Freeform Changelog
 
+## 5.19.5 - Unreleased
+
+### Fixed
+- Updated the Jira integration to use supported endpoints for loading issue types and selecting a default project. Existing connections and field mappings are preserved.
+- Fixed Jira field mappings so comma-separated values in **Labels** create separate labels on the issue.
+
 ## 5.19.4 - 2026-12-03
 
 ### Added

@@ -16,6 +16,7 @@ use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Other\Jira\BaseJiraIntegration;
+use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObjectOption;
 
@@ -91,32 +92,15 @@ class JiraCards extends BaseJiraIntegration
 
     public function fetchFields(string $category, Client $client): array
     {
-        $query = http_build_query([
-            'projectKeys' => $this->getProjectKey(),
-            'expand' => 'projects.issuetypes.fields',
-        ]);
-
-        [, $json] = $this->getJsonResponse(
-            $client->get(
-                $this->getEndpoint('issue/createmeta'),
-                ['query' => $query]
-            )
-        );
-
-        $userOptions = $this->getUserOptions($client);
-
-        $issueTypeOptions = [];
-        if (isset($json->projects[0])) {
-            $project = $json->projects[0];
-
-            foreach ($project->issuetypes as $issueType) {
-                $issueTypeOptions[] = [
-                    'key' => $issueType->name,
-                    'label' => $issueType->name,
-                    'description' => $issueType->description,
-                ];
+        if (!$this->getProjectKey()) {
+            $this->populateParameters($client);
+            if (!$this->getProjectKey()) {
+                throw new IntegrationException('No Jira project is available for issue creation.');
             }
         }
+
+        $issueTypeOptions = $this->getIssueTypeOptions($client);
+        $userOptions = $this->getUserOptions($client);
 
         $fields = [
             'issuetype' => new FieldObject(
@@ -215,11 +199,13 @@ class JiraCards extends BaseJiraIntegration
             return;
         }
 
-        $response = $client->get($this->getEndpoint('issue/createmeta'));
-        $json = json_decode((string) $response->getBody(), false);
+        [, $json] = $this->getJsonResponse($client->get(
+            $this->getEndpoint('project/search'),
+            ['query' => ['action' => 'create', 'maxResults' => 1]]
+        ));
 
-        if (isset($json->projects[0])) {
-            $this->setProjectKey($json->projects[0]->key);
+        if (isset($json->values[0]->key)) {
+            $this->setProjectKey($json->values[0]->key);
             $this->logger->debug('Project key auto-populated', ['projectKey' => $this->getProjectKey()]);
         }
     }
@@ -227,6 +213,42 @@ class JiraCards extends BaseJiraIntegration
     protected function getProcessableFields(string $category): array
     {
         return Freeform::getInstance()->crm->getFields($this, $category);
+    }
+
+    private function getIssueTypeOptions(Client $client): array
+    {
+        $projectKey = rawurlencode($this->getProjectKey());
+        $endpoint = $this->getEndpoint("issue/createmeta/{$projectKey}/issuetypes");
+        $options = [];
+        $startAt = 0;
+
+        do {
+            [, $page] = $this->getJsonResponse($client->get(
+                $endpoint,
+                ['query' => ['startAt' => $startAt]]
+            ));
+
+            if (!\is_array($page->issueTypes ?? null) || ($page->startAt ?? null) !== $startAt || !\is_int($page->total ?? null)) {
+                throw new IntegrationException('Jira returned an invalid page of issue types.');
+            }
+
+            if (!$page->issueTypes && $startAt < $page->total) {
+                throw new IntegrationException('Jira returned an incomplete list of issue types.');
+            }
+
+            foreach ($page->issueTypes as $issueType) {
+                $options[] = [
+                    // Existing form mappings store the Jira issue type name.
+                    'key' => $issueType->name,
+                    'label' => $issueType->name,
+                    'description' => $issueType->description ?? '',
+                ];
+            }
+
+            $startAt += \count($page->issueTypes);
+        } while ($startAt < $page->total);
+
+        return $options;
     }
 
     private function getUserOptions(Client $client): array

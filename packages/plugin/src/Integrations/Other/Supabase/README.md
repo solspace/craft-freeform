@@ -6,9 +6,9 @@ Send Freeform submissions to an existing Supabase database table. This Pro integ
 
 1. Create a table in your Supabase project with columns for the values you want to collect.
 2. Enable the **Data API** and expose the table's schema (usually `public`). OpenAPI support must also be enabled for table and column discovery.
-3. The `service_role` database role must have access to the schema and permission to insert into the table. Database-generated values may also require sequence privileges. Duplicate prevention needs access to the unique column used for conflict detection.
+3. Grant the `service_role` database role access to the schema and permission to insert into the table. New tables in `public` require explicit grants before the Data API can access them. Database-generated values may also require sequence privileges. Duplicate prevention needs access to the unique column used for conflict detection.
 4. Keep **Row Level Security** enabled to protect access from browsers and other public clients. This integration uses a server-side secret key, which bypasses RLS; it does not require public insert policies.
-5. Copy your project's HTTPS URL and a **secret API key** (`sb_secret_...`) from the Supabase dashboard. A legacy `service_role` key is also supported. Publishable keys and legacy `anon` keys are not supported.
+5. Copy your project's HTTPS URL and a **secret API key** (`sb_secret_...`) from the Supabase dashboard.
 
 Use schema, table, and column names containing only letters, numbers, and underscores, beginning with a letter or underscore. HTTPS custom domains and self-hosted project URLs are supported. URLs must not contain credentials, an API path, query parameters, or fragments.
 
@@ -36,7 +36,9 @@ grant usage, select on sequence public.freeform_submissions_id_seq to service_ro
 
 1. Visit **Freeform → Integrations** and add **Supabase** under **Other**.
 2. Set **Project URL**, **Secret API Key**, and **Database Schema**.
-3. Save the integration, click **Verify credentials** if shown, and verify its connection status. Authorization uses the saved API key; no Supabase sign-in popup is required.
+3. Save the integration, click **Verify credentials** if shown, and verify its connection status. The check verifies access to the schema’s API metadata. A form submission verifies insert permissions.
+
+For an existing connection using a legacy `service_role` key, switch to an `sb_secret_...` key before Supabase starts deprecating legacy keys in early 2027. Save, verify credentials, and confirm that a test submission creates a row. [Supabase’s API key migration guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)
 
 All three connection settings support environment variables. Store the secret in your site's `.env`, then reference it as `$SUPABASE_SECRET_KEY` in Freeform. The API key is encrypted when stored in Freeform's integration metadata, but an environment variable is recommended to keep the literal value out of project config. Credentials are not included in the form's frontend integration settings.
 
@@ -90,4 +92,8 @@ This does not add automatic retries or a historical backfill. Delivery uses Free
 
 This integration sends new submissions to Supabase. Editing or deleting a Freeform submission does not synchronize changes back to Supabase. Supabase Auth, Storage uploads, Edge Function invocation, and two-way synchronization are separate workflows.
 
-[Supabase Data API](https://supabase.com/docs/guides/api) · [API keys](https://supabase.com/docs/guides/getting-started/api-keys) · [Custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas)
+## Supabase references
+
+- [Data API](https://supabase.com/docs/guides/api)
+- [API keys](https://supabase.com/docs/guides/getting-started/api-keys)
+- [Custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas)

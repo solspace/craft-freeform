@@ -1,83 +1,56 @@
 # Setup Guide
 
-This guide assumes you have a [Constant Contact ](https://www.constantcontact.com) account already.
+Connect [Constant Contact](https://www.constantcontact.com) to create or update contacts from Freeform submissions and add them to a mailing list.
 
 ## Compatibility
 
-Uses OAuth flow on `v3` of the REST API.
-
-### Endpoints
-Maps data to the following endpoints:
-
-- **Contact Lists**
-
-### Fields
-Maps data to the following field types:
-
-- **Standard**
-- **Custom**
+Freeform uses OAuth 2.0 and the Constant Contact v3 API. Under **Contact Fields**, map standard details such as name, company, phone, and address, along with custom fields you’ve created in Constant Contact.
 
 ## Duplicate Check & Update
 
-If a duplicate email address is found in _Constant Contact_, the profile data will be updated with the latest information submitted.
+Freeform matches contacts by email address. A repeat signup updates the existing contact with the mapped details sent in the request.
 
 ## Setup Instructions
 
-### 1. Prepare your site's end for Integration
+<VerticalStepWrapper>
+### Copy the Freeform callback URL
 
-- Copy the URL in the **OAuth 2.0 Return URI** field to your clipboard.
-- Leave this page open.
+Copy the **OAuth 2.0 Return URI** shown in this integration. Use the URL from the Craft environment you want to connect.
 
-### 2. Prepare Constant Contact's end for Integration
+</StepMarkdown>
+### Register an application in Constant Contact
 
-- Open up a new browser tab and go to Constant Contact's API [*My Applications* website](https://app.constantcontact.com/pages/dma/portal/).
-- Log into your Constant Contact account there.
-- Go to the **My Applications** page.
-- Click on the **New Application** button at top right.
-    - In the modal window that pops up, enter a name for the application.
-    - Leave the other 2 settings as they are defaulted.
-    - Click the **Create** button.
-- Once saved, it'll display a list of your applications.
-- For the application you just created, click on the **Edit** button.
-    - In the Constant Contact **Redirect URI** field, click on the pencil icon at the right to edit the value.
-    - Paste the value you copied from Freeform's **OAuth 2.0 Return URI** field.
-    - Click the **Confirm** button.
-- Click the **Save** button at the top right.
-- On the **Details** page of your application, copy the `API Key` value.
-- Click the **Generate Client Secret** button beside the API Key field.
-    - On the confirm screen that loads, click the **Generate Client Secret** button.
-    - Copy the newly created **Application Secret** value from Constant Contact.
+1. Open [My Applications](https://app.constantcontact.com/pages/dma/portal/) and select **New Application**.
+2. Name the app, choose **Authorization Code Flow and Implicit Flow** as the OAuth2 option and **Rotating Refresh Tokens** as the refresh token type, then select **Create**. Freeform uses the authorization code flow.
+3. Edit the app and add the exact Freeform callback URL as a **Redirect URI**. Save the app, copy its **API Key**, and select **Generate Client Secret**. Copy the secret when it appears. Constant Contact displays it only once. [Constant Contact’s app setup guide](https://developer.constantcontact.com/api_guide/getting-started/getting-started)
 
-### 3. Prepare the Connection
+</StepMarkdown>
+### Save the connection
 
-- Switch back to this integration tab.
-- Paste the `API Key` value from Constant Contact into the the **Client ID** field in Freeform.
-- Paste the `Application Secret` value from Constant Contact into the the **Client Secret** field in Freeform.
-- Click the **Save** button.
+In Freeform, enter the Constant Contact **API Key** as **Client ID** and its **Client Secret** as **Client Secret**. Click **Save**.
 
-### 4. Finish & Verify the Integration
+</StepMarkdown>
+### Authorize the connection
 
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
-- A popup will load a Constant Contact OAuth page to allow permissions.
-    - If not currently logged in, fill in your credentials.
-    - Click **Allow Access** when asked for permissions.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
+Click **Authorize**, sign in as the Constant Contact user who registered the app for the initial authorization, and select **Allow Access**. Freeform checks that it can retrieve at least one contact list. If none appear, create a contact list in Constant Contact and check the connection again.
 
-### 5. Configure the Form
+</StepMarkdown>
+### Configure the Form
 
-To use this integration on your form(s), you'll need to configure each form individually.
+Open the form in the builder and enable **Constant Contact** in the **Integrations** tab.
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Constant Contact** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Choose a Freeform field to be the target opt-in field.
-    - Select a mailing list that new users should be subscribed to.
-    - Map Freeform fields to the Constant Contact fields as you wish.
+1. Choose the **Target Email Field** and the destination **Mailing List**.
+2. Select a consent checkbox as the **Opt-in Field**. Freeform skips submissions where the selected field is unchecked.
+3. Map **Contact Fields** and save the form.
 
-<span class="note warning"><b>Important:</b> Please note that if you set this up initially on a development environment, you will need to update your callback URL and reauthorize the connection on your production environment. However, your settings and field mappings will remain intact.</span>
+</StepMarkdown>
+<span class="note warning"><b>Collect consent before sending contacts.</b> Constant Contact’s signup endpoint can restore email permission for a previously unsubscribed contact. Use an opt-in field on forms that collect marketing consent. If **Confirmed Opt-In** is enabled in Constant Contact, new contacts may be pending until they confirm. <a href="https://developer.constantcontact.com/api_guide/contacts_create_or_update.html">Constant Contact’s signup behavior</a></span>
+
+## Test the Connection
+
+Submit to a designated test list. Verify the contact’s list membership, mapped values, and subscription status. Submit the same test email again with a changed mapped value and confirm the existing contact is updated. If you use an opt-in field, also submit with the checkbox unchecked and verify no contact is sent.
+
+When moving to production, register the exact callback URL shown in production and authorize from that environment.
 
 ---
 

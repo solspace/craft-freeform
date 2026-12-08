@@ -4,9 +4,9 @@
 
 <h2 id="switch-existing-connection">Switch an existing connection to Dotdigital v3</h2>
 
-1. Open **Dotdigital v3** from the warning. Set up a separate connection using its **Show Instructions** guide, then save and authorize it. Keep v2 enabled on your live forms while you test.
-2. On a QA copy of each form, enable only v3. Recreate the target email, mailing list, opt-in field, and contact data mappings. Review **Email Opt In Type** and **Email Type** on the connection and any form overrides. V3 only sends those settings when you choose them.
-3. Test with a new contact and a previously unsubscribed test contact. Verify list membership, mapped data, and confirmation behavior. Freeform v3 requests resubscription without a confirmation challenge unless you select **Verified Double**.
+1. Open **Dotdigital v3** from the warning. Set up a separate connection using its **Show Instructions** guide, then save and click **Verify credentials**. Keep v2 enabled on your live forms while you test.
+2. On a QA copy of each form, enable only v3. Recreate the target email, mailing list, opt-in field, and contact data mappings. Review **Email Opt In Type** and **Email Type** on the connection and any form overrides. In Freeform 5.19.1 and later, v3 sends each of those settings you select and omits any left blank.
+3. Test with a new contact and a previously unsubscribed test contact. Verify list membership, mapped data, and confirmation behavior. Choose **Verified Double** to let Dotdigital request confirmation when resubscribing. For other selections, including a blank opt-in type, Freeform requests resubscription without a confirmation challenge.
 4. After testing, apply the verified v3 settings to the live form, disable v2 for that form, and save both changes together. Keep the v2 connection available until all forms using it have switched.
 
 ## 1. Connect and authorize

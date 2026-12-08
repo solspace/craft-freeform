@@ -16,9 +16,9 @@ This integration requires Freeform Pro and a [Klaviyo](https://www.klaviyo.com) 
 
 Create a private API key in your [Klaviyo API key settings](https://www.klaviyo.com/settings/account/api-keys) with these scopes:
 
-- **List**: Full Access
-- **Profiles**: Full Access
-- **Subscriptions**: Full Access
+- **Lists** — Full Access (`lists:read` and `lists:write`)
+- **Profiles** — Full Access (for `profiles:write`)
+- **Subscriptions** — Full Access (for `subscriptions:write`)
 
 A public API key (site ID) cannot be used for this integration.
 
@@ -60,7 +60,9 @@ Klaviyo's subscription endpoint can resubscribe previously unsubscribed or manua
 
 Unmapped fields and blank mapped values are left unchanged. SMS subscriptions, events, and ecommerce data are not included in this integration.
 
-If the profile update succeeds but the subscription request fails, the profile changes remain in Klaviyo. Check Freeform's integration logs for the failed request. Confirm new profiles, existing profiles, custom properties, an unchecked opt-in, and double opt-in behavior with a test list before enabling the integration on a live form.
+If the profile update succeeds but the subscription request fails, the profile changes remain in Klaviyo. Check Freeform's integration logs for the failed request.
+
+Before enabling the integration on a live form, submit using a test list and an email address you control. Confirm the profile's mapped values and subscription status. For a double opt-in list, complete the confirmation email first. If you configured an optional checkbox, submit with it unchecked and confirm that Klaviyo receives neither update.
 
 ## API References
 

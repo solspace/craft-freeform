@@ -1,0 +1,97 @@
+{% macro item(field, key, number, controlPanel, floatingTemplate, opinionScaleTemplate) %}
+    {% set labelId = field.idAttribute ~ '-item-' ~ key ~ '-label' %}
+    <fieldset data-repeater-item="{{ key }}" tabindex="-1" aria-labelledby="{{ labelId }}"
+              {% if field.isItemMissing(key ~ '') %}
+                  data-repeater-item-missing aria-invalid="true" aria-describedby="{{ field.attributes.error.get('id') }}"
+              {% endif %}>
+        <legend data-repeater-heading>
+            <span id="{{ labelId }}" data-repeater-label>{{ field.itemLabel|replace({'{n}': number}) }}</span>
+            <button type="button"{% if controlPanel %} class="btn"{% endif %} data-repeater-remove>{{ field.removeLabel|replace({'{n}': number}) }}</button>
+        </legend>
+        <input type="hidden" name="{{ field.handle }}[rows][{{ key }}][_present]" value="1">
+        {% for row in field.itemLayout(key ~ '') %}
+            {% for child in row|filter(child => child.type == 'hidden') %}
+                {{ child.renderInput }}
+            {% endfor %}
+            {% set visibleFields = row|filter(child => child.canRender) %}
+            {% if visibleFields %}
+            <div data-repeater-layout-row>
+                {% for child in visibleFields %}
+                    {% if controlPanel and child.type == 'dropdown' %}
+                        {{ child.renderContainerOpeningTag({attributes: {label: {'+class': child.required ? 'required' : ''}}}) }}
+                        {% set instructionsBelow = child.parameters.instructions|default('')|lower == 'below' %}
+                        {{ child.renderLabel }}
+                        {% if not instructionsBelow %}{{ child.renderInstructions }}{% endif %}
+                        <div class="select fullwidth">{{ child.renderInput }}</div>
+                        {% if instructionsBelow %}{{ child.renderInstructions }}{% endif %}
+                        {{ child.renderErrors }}
+                        {{ child.renderContainerClosingTag }}
+                    {% elseif controlPanel and child.type == 'location' %}
+                        {{ child.render({
+                            locationLabelPosition: 'before',
+                            locationSearchLabel: false,
+                            attributes: { label: { '+class': child.required ? 'required' : '' } },
+                            locationAttributes: {
+                                searchInput: { '+class': 'text fullwidth' },
+                                componentInput: { '+class': 'text fullwidth' },
+                            },
+                        }) }}
+                    {% elseif controlPanel %}
+                        {{ child.render({
+                            attributes: {
+                                label: { '+class': child.required ? 'required' : '' },
+                                input: { '+class': child.type in ['text', 'textarea', 'number', 'email', 'website', 'regex', 'datetime', 'phone', 'confirm', 'password'] ? 'text fullwidth' : '' }
+                            }
+                        }) }}
+                    {% elseif opinionScaleTemplate and child.type == 'opinion-scale' %}
+                        {{ include(opinionScaleTemplate, { field: child }, false, true) ?: child.render() }}
+                    {% elseif (floatingTemplate and child.type in ['text', 'textarea', 'email', 'website', 'regex', 'datetime', 'number', 'phone', 'confirm', 'password']) or (floatingTemplate == 'bootstrap-5-floating-labels' and child.type in ['dropdown', 'multiple-select']) %}
+                        {{ child.renderContainerOpeningTag }}
+                        {% if child.type not in ['dropdown', 'multiple-select'] %}
+                            {% do child.setParameters({attributes: {input: {placeholder: child.placeholder ?: ' '}}}) %}
+                        {% endif %}
+                        {{ child.renderInput -}}
+                        {{- child.renderLabel }}
+                        {{ child.renderInstructions }}
+                        {{ child.renderErrors }}
+                        {{ child.renderContainerClosingTag }}
+                    {% else %}
+                        {{ child.render() }}
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endfor %}
+    </fieldset>
+{% endmacro %}
+
+{% set formAttributes = field.form.attributes.form %}
+{% set floatingTemplate = formAttributes.get('data-freeform-bootstrap-floating-labels') ? 'bootstrap-5-floating-labels'
+    : formAttributes.get('data-freeform-basic-floating-labels') ? 'basic-floating-labels' : null %}
+{% set opinionScaleTemplate = field.parameters.repeaterOpinionScaleTemplate|default(null) %}
+{% set fakerUrl = field.fakerUrl %}
+<fieldset id="{{ field.idAttribute }}" data-freeform-repeater="{{ field.handle }}"
+          data-minimum="{{ field.minimum }}" data-maximum="{{ field.maximum }}"
+          data-initial="{{ field.initialCount }}"
+          data-item-label="{{ field.itemLabel }}" data-remove-label="{{ field.removeLabel }}"
+          data-maximum-message="{{ 'Add no more than {count} items.'|t('freeform', {count: field.maximum}) }}"
+          data-added="{{ '{item} added.'|t('freeform', {item: '{item}'}) }}"
+          data-removed="{{ '{item} removed.'|t('freeform', {item: '{item}'}) }}"
+          {% if fakerUrl %}
+              data-repeater-faker-url="{{ fakerUrl }}"
+              data-repeater-faker-failed="{{ '{item} added. Sample values could not be refreshed.'|t('freeform', {item: '{item}'}) }}"
+          {% endif %}
+          {% if field.instructions or field.hasErrors %}
+              aria-describedby="{{ [field.instructions ? field.idAttribute ~ '-instructions', field.hasErrors ? field.idAttribute ~ '-error']|filter|join(' ') }}"
+          {% endif %}>
+    <legend class="{{ field.attributes.label.get('class') }}"{% if field.required %} data-repeater-required{% endif %}>{{ field.label }}</legend>
+    <div data-repeater-items>
+        {% for key, item in field.items %}
+            {{ _self.item(field, key, loop.index, controlPanel, floatingTemplate, opinionScaleTemplate) }}
+        {% endfor %}
+    </div>
+    <template data-repeater-template>{{ _self.item(field, '__FF_REPEATER_ITEM__', 1, controlPanel, floatingTemplate, opinionScaleTemplate) }}</template>
+    <button type="button"{% if controlPanel %} class="btn dashed"{% endif %} data-repeater-add>{{ field.addLabel }}</button>
+    <div role="status" data-repeater-status></div>
+    <input type="hidden" name="{{ field.handle }}[complete]" value="1">
+</fieldset>

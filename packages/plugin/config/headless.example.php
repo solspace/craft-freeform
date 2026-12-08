@@ -6,7 +6,8 @@
  */
 return [
     'headless' => [
-        // Master switch — headless endpoints return 404 when false.
+        // Optional override for Freeform → Settings → General → Enable Headless API.
+        // The API is off by default and headless endpoints return 404 when disabled.
         'enabled' => true,
 
         // Merged with per-form and per-profile origins for CORS (supports `*` wildcards).
@@ -15,7 +16,10 @@ return [
             'https://*.example.com',
         ],
 
-        // Per-form headless exposure (keyed by form handle).
+        // Optional overrides keyed by form handle. A listed form uses these flags
+        // (omitted flags default to false). Other forms use Settings → General
+        // → Public Headless Access, which defaults to off. Grant Manage Headless
+        // Access to editors who may publish forms they already manage.
         'forms' => [
             'contact' => [
                 'exposeManifest' => true,

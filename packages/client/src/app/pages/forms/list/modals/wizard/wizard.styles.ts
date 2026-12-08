@@ -106,7 +106,7 @@ export const WizardBody = styled.div`
   .wizard-toggle { align-items: flex-start; }
   .wizard-toggle button { flex: none; margin-top: 1px; }
   .wizard-toggle-text { flex: 1; min-width: 0; line-height: 20px; }
-  .wizard-toggle-instructions { margin: 3px 0 0; color: light-dark(#718196, var(--text-color)); font-size: 12px; line-height: 1.5; }
+  .wizard-toggle-instructions { margin: 2px 0 0; color: light-dark(#718196, var(--text-color)); font-size: 12px; line-height: 1.5; }
 
   .wizard-sites { border: 1px solid light-dark(#d8e2ed, var(--hairline-color)); border-radius: 6px; padding: 12px 16px; margin: 0 0 18px; }
   .wizard-sites legend { padding: 0 5px; font-size: 13px; font-weight: 600; }

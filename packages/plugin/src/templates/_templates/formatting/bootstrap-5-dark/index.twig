@@ -6,7 +6,7 @@
 {# Render the opening form tag #}
 {{ form.renderTag({
     attributes: {
-        form: { "data-freeform-theme": "dark", class: "freeform-form", "data-freeform-bootstrap-dark": true, "data-freeform-signature-responsive": true, "data-freeform-signature-theme": "bootstrap-5-dark", "data-freeform-signature-max-scale": 1.25 },
+        form: { "data-freeform-theme": "dark", class: "freeform-form freeform-bootstrap-5", "data-freeform-bootstrap-dark": true, "data-freeform-signature-responsive": true, "data-freeform-signature-theme": "bootstrap-5-dark", "data-freeform-signature-max-scale": 1.25 },
         row: { class: "row" },
         success: { class: "alert alert-success", role: "status" },
         errors: { class: "alert alert-danger", role: "alert" },
@@ -47,6 +47,11 @@
         "@group": {
             attributes: {
                 label: { "+class": "group-label" },
+            },
+        },
+        "@checkboxes, @radios": {
+            attributes: {
+                input: { "-class": "form-control", "+class": "form-check-input" },
             },
         },
         "@checkbox" : {

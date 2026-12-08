@@ -20,6 +20,8 @@ use Twig\Markup;
 
 interface FieldInterface
 {
+    public const EVENT_RESOLVE_DEFAULT_VALUE = 'resolve-default-value';
+
     public const EVENT_TRANSFORM_FROM_POST = 'transform-from-post';
     public const EVENT_TRANSFORM_FROM_STORAGE = 'transform-from-storage';
     public const EVENT_TRANSFORM_FOR_STORAGE = 'transform-for-storage';
@@ -74,6 +76,7 @@ interface FieldInterface
     public const TYPE_CARDS = 'cards';
     public const TYPE_IMAGE = 'image';
     public const TYPE_GROUP = 'group';
+    public const TYPE_REPEATER = 'repeater';
     public const TYPE_CREDIT_CARD_DETAILS = 'credit-card';
     public const TYPE_CREDIT_CARD_NUMBER = 'cc-number';
     public const TYPE_CREDIT_CARD_EXPIRY = 'cc-expiry';

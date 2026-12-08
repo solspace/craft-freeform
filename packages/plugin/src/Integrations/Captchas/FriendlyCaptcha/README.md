@@ -1,7 +1,6 @@
 # Friendly Captcha
 
-Freeform loads Friendly Captcha on your forms and verifies each submission on the server.
-Existing integrations keep their saved settings.
+Freeform loads the Friendly Captcha v2 widget on enabled forms and verifies each response on the server.
 
 ## Set up the integration
 
@@ -12,14 +11,13 @@ Existing integrations keep their saved settings.
 4. Click **Save**.
 5. Open your form in the builder, go to **Integrations → Captchas**, and select
    **Friendly Captcha**. Make sure it is enabled, review its settings, and save the form.
-6. Submit a test entry on your website.
+6. Confirm the widget loads on your site and submit a test entry. Test while signed out
+   if logged-in visitors bypass spam checks.
 
 ## Setup help and settings
 
 <details>
 <summary>Get your keys</summary>
-
-This integration uses **Friendly Captcha v2**.
 
 1. Open the [Friendly Captcha dashboard](https://app.friendlycaptcha.eu/).
 2. Create or open an application and copy its **Sitekey** into Freeform's
@@ -30,8 +28,8 @@ This integration uses **Friendly Captcha v2**.
 The API key stays on your server. You can use an environment variable such as
 `$FRIENDLY_CAPTCHA_API_KEY` instead of entering it directly.
 
-This integration uses Friendly Captcha's Global endpoint for both the widget
-and server verification. See its [getting started guide](https://developer.friendlycaptcha.com/docs/v2/getting-started).
+The built-in setup uses Friendly Captcha’s global endpoint for the widget and
+server verification. See its [getting started guide](https://developer.friendlycaptcha.com/docs/v2/getting-started).
 
 </details>
 
@@ -139,7 +137,7 @@ See its [Risk Intelligence guide](https://developer.friendlycaptcha.com/docs/v2/
   Security Policy rules blocking the provider. Confirm that the integration is
   enabled on the form.
 - **Verification fails:** Check the site key and server key. Make sure the keys
-  belong to the same provider account or widget and are valid for your site.
+  belong to the same Friendly Captcha account and are valid for your site.
 - **Testing while logged in:** If **Bypass All Spam Checks for Logged in Users**
   is enabled in Freeform's spam settings, test while signed out.
 

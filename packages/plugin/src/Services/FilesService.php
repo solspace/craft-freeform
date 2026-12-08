@@ -33,9 +33,11 @@ use Solspace\Freeform\Bundles\Form\Security\FormSecret;
 use Solspace\Freeform\Events\Files\UploadEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FileUploads\FileUploadResponse;
 use Solspace\Freeform\Library\FileUploads\ImageUploadProcessor;
@@ -69,11 +71,8 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return $this->uploadGraphQL($field, $form);
         }
 
-        if (!$_FILES || !isset($_FILES[$field->getHandle()])) {
-            return null;
-        }
-
-        if (!is_countable($_FILES[$field->getHandle()]['name'])) {
+        $posted = FileUploadValidationHelper::getPostedFiles($field->getHandle());
+        if (!isset($posted['name']) || !\is_array($posted['name'])) {
             return null;
         }
 
@@ -81,18 +80,16 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        $uploadedFileCount = \count($_FILES[$field->getHandle()]['name']);
-
+        $entries = (new FileUploadValidationHelper($this))->normalizeFilesInput($posted);
         $sampleIndexes = [];
         if ($field->isSampleDataEnabled()) {
             $samples = new SampleFileService($this);
-            $entries = (new FileUploadValidationHelper($this))->normalizeFilesInput($_FILES[$field->getHandle()]);
             foreach ($entries as $index => $entry) {
                 if ($samples->isSampleUpload($field, $entry)) {
                     $sampleIndexes[$index] = true;
                 }
             }
-            if ($sampleIndexes && \count($sampleIndexes) === $uploadedFileCount) {
+            if ($sampleIndexes && \count($sampleIndexes) === \count($entries)) {
                 return new FileUploadResponse([]);
             }
         }
@@ -107,7 +104,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $folder = $this->getFileUploadFolder($form, $field);
 
         $uploadedAssetIds = $errors = [];
-        for ($i = 0; $i < $uploadedFileCount; ++$i) {
+        foreach (array_keys($posted['name']) as $i) {
             if (isset($sampleIndexes[$i])) {
                 continue;
             }
@@ -131,6 +128,32 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $this->trigger(self::EVENT_AFTER_UPLOAD, new UploadEvent($field));
 
         return new FileUploadResponse($uploadedAssetIds, $errors);
+    }
+
+    public function uploadRepeaterFiles(RepeaterField $repeater, Form $form): array
+    {
+        $uploaded = [];
+        foreach ($repeater->getPostedUploadFields() as $field) {
+            $retained = $field->getValue();
+            $response = $this->uploadFile($field, $form);
+            if (!$response) {
+                continue;
+            }
+
+            $ids = $response->getAssetIds();
+            $field->setValue(array_values(array_unique([...$retained, ...$ids])));
+            $repeater->updateUploadedFiles($field);
+            if ($response->getErrors()) {
+                $field->addErrors($response->getErrors());
+                $repeater->addError(implode('. ', $response->getErrors()));
+
+                throw new FileUploadException(implode('. ', $response->getErrors()));
+            }
+
+            $uploaded = [...$uploaded, ...$ids];
+        }
+
+        return $uploaded;
     }
 
     public function getTableCellUploadedFiles(string $tableHandle, int $rowIndex, int $columnIndex): array
@@ -390,16 +413,12 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        if (!$_FILES || !isset($_FILES[$field->getHandle()])) {
-            return null;
-        }
-
-        if (is_countable($_FILES[$field->getHandle()]['name'])) {
+        $file = FileUploadValidationHelper::getPostedFiles($field->getHandle());
+        if (!isset($file['name']) || !\is_string($file['name'])) {
             return null;
         }
 
         // Upload restrictions must hold even when page or conditional validation is skipped.
-        $file = $_FILES[$field->getHandle()];
         if ((new SampleFileService($this))->isSampleUpload($field, $file)) {
             $field->addError(Freeform::t('Sample files are ignored on submission.'));
 

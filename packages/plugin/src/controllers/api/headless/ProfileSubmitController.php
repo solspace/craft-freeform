@@ -65,7 +65,7 @@ class ProfileSubmitController extends BaseHeadlessController
             return [];
         }
 
-        $user = $this->currentUser();
+        $user = $this->resolveIdentity();
         $defaults = $provider->getDefaultValues($form, $properties, $user);
         $protected = array_unique(array_merge(
             $provider->getHiddenFieldHandles($form, $properties, $user),
@@ -82,7 +82,7 @@ class ProfileSubmitController extends BaseHeadlessController
         return $overrides;
     }
 
-    private function currentUser(): ?User
+    private function resolveIdentity(): ?User
     {
         $identity = \Craft::$app->getUser()->getIdentity();
 

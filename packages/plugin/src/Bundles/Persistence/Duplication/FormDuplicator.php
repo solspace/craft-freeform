@@ -12,7 +12,7 @@ use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapI
 use Solspace\Freeform\Attributes\Property\Input\Field;
 use Solspace\Freeform\Attributes\Property\Input\Special\Properties\FieldMapping;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
@@ -41,7 +41,9 @@ use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
 use Solspace\Freeform\Services\Form\TranslationsService;
 use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use yii\db\ActiveRecord;
+use yii\web\ForbiddenHttpException;
 
 class FormDuplicator
 {
@@ -141,12 +143,18 @@ class FormDuplicator
             ? [$testCopy['name'], $testCopy['handle']]
             : $this->formsService->getUniqueNameAndHandle($formRecord->name, $formRecord->handle);
 
+        $headless = \Craft::$container->get(HeadlessAccessService::class);
+        if ($headless->handleChangeGrantsAccess(null, $clone->handle, false) && !PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)) {
+            throw new ForbiddenHttpException(Freeform::t('You do not have permission to change headless access.'));
+        }
+
         $metadata = JsonHelper::decode($clone->metadata);
         unset($metadata->{FormRecord::RETAINED_FIELD_IDS});
         $metadata->general->name = $clone->name;
         $metadata->general->handle = $clone->handle;
         // A clone receives a new public URL, which must be enabled separately.
         $metadata->general->allowHtmlEmbeds = false;
+        $metadata->general->allowHeadlessAccess = false;
         $clone->metadata = json_encode($metadata);
 
         if (!$clone->save()) {
@@ -224,7 +232,7 @@ class FormDuplicator
             $clone->formId = $form->id;
             $clone->rowId = $this->rows[$field->rowId]->id;
 
-            if (is_a($clone->type, GroupField::class, true)) {
+            if (is_a($clone->type, NestedLayoutInterface::class, true)) {
                 $metadata = JsonHelper::decode($clone->metadata);
                 $metadata->layout = $this->layoutsUids[$metadata->layout]->uid;
                 $clone->metadata = json_encode($metadata);

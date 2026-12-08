@@ -30,9 +30,19 @@ const persist: SaveSubscriber = (_, data) => {
 };
 
 const handleErrors: ErrorsSubscriber = (_, { dispatch, response }) => {
+  const errors = response.errors?.form as FormErrors;
   dispatch(formActions.clearErrors());
-  dispatch(formActions.setErrors(response.errors?.form as FormErrors));
-  notifications.error(translate("There were problems saving the form."));
+  dispatch(formActions.setErrors(errors));
+
+  const permissions = response.errors?.permissions as
+    | { allowHeadlessAccess?: string[] }
+    | undefined;
+  const handleError =
+    response.status === 403 ? errors?.general?.handle?.[0] : undefined;
+  const headlessError = handleError ?? permissions?.allowHeadlessAccess?.[0];
+  notifications.error(
+    headlessError ?? translate("There were problems saving the form."),
+  );
 };
 
 const handleUpsert: UpdatedSubscriber = (_, { dispatch }) => {

@@ -22,6 +22,7 @@ type Action = {
 };
 
 export type FreeformResponse = {
+  repeaterMissingItems?: Record<string, string[]>;
   success: boolean;
   finished: boolean;
   onSuccess: string;

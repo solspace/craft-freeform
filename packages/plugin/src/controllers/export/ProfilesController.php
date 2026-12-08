@@ -123,10 +123,10 @@ class ProfilesController extends BaseController
         if (\array_key_exists('allowedExportTypes', $post) && !\is_array($post['allowedExportTypes'])) {
             $post['allowedExportTypes'] = [];
         }
+        $post['filters'] = \is_array($post['filters'] ?? null) ? $post['filters'] : [];
         $profile->setAttributes($post);
 
         $profile->fields = $post['fieldSettings'];
-        $profile->filters = $post['filters'] ?? [];
 
         if ($this->getExportProfileService()->save($profile)) {
             // Return JSON response if the request is an AJAX request

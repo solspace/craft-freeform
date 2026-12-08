@@ -8,6 +8,7 @@ use Solspace\Freeform\Bundles\Form\Context\Request\EditSubmissionContext;
 use Solspace\Freeform\Bundles\Form\Context\Session\SessionContext;
 use Solspace\Freeform\Bundles\Form\Security\FormSecret;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
@@ -28,7 +29,7 @@ class FileUploadController extends BaseController
         $handle = $request->post('handle');
 
         $form = $this->getVerifiedForm();
-        $field = $form->get($handle);
+        $field = $this->getUploadField($form, $handle);
 
         if (!$field instanceof FileDragAndDropField) {
             return $this->createErrorResponse(['Invalid field type']);
@@ -55,12 +56,32 @@ class FileUploadController extends BaseController
         $handle = $request->post('handle');
 
         $form = $this->getVerifiedForm();
-        $field = $form->get($handle);
+        $field = $this->getUploadField($form, $handle);
 
         $token = FormSecret::get($form);
 
         if (!$field instanceof FileDragAndDropField) {
             return $this->createErrorResponse(['Invalid file upload field used']);
+        }
+
+        $parent = $field->getParentField();
+        if ($parent instanceof RepeaterField) {
+            if (!$token) {
+                return $this->createErrorResponse(['Invalid form used']);
+            }
+
+            $field->validate($form);
+            $pattern = addcslashes($parent->getHandle().'[rows][', '%_'.\chr(92))
+                .'%'.addcslashes(']['.$field->getUid().']', '%_'.\chr(92));
+            $total = (int) (new Query())
+                ->from(UnfinalizedFileRecord::TABLE)
+                ->where(['formToken' => $token])
+                ->andWhere(['like', 'fieldHandle', $pattern, false])
+                ->count()
+            ;
+            if ($total >= $parent->getMaximum() * $field->getFileCount()) {
+                return $this->createErrorResponse(['Too many files uploaded']);
+            }
         }
 
         $totalUploaded = (int) (new Query())
@@ -104,7 +125,7 @@ class FileUploadController extends BaseController
         $handle = \Craft::$app->request->post('handle');
         $uid = \Craft::$app->request->post('id');
 
-        if (!\is_string($handle) || !$form->get($handle) instanceof FileDragAndDropField) {
+        if (!\is_string($handle) || !$this->getUploadField($form, $handle) instanceof FileDragAndDropField) {
             return $this->createErrorResponse(['Invalid file upload field used']);
         }
 
@@ -123,7 +144,16 @@ class FileUploadController extends BaseController
 
             if ($submission && (int) $submission->formId === $form->getId()) {
                 try {
-                    $field = $submission->{$handle};
+                    $owner = $this->getUploadField($form, $handle)?->getParentField();
+                    if ($owner instanceof RepeaterField) {
+                        $repeater = clone $owner;
+                        $repeater->setValue($submission->getFormFieldValue($owner));
+                        if ($repeater->removeSavedUpload($handle, $asset->id)) {
+                            $submission->setFormFieldValues([$owner->getHandle() => $repeater->getValue()], false);
+                            $uploadedFileExists = \Craft::$app->elements->saveElement($submission);
+                        }
+                    }
+                    $field = $owner instanceof RepeaterField ? null : $submission->{$handle};
                     if ($field instanceof FileDragAndDropField) {
                         $uploadedAssets = $field->getValue();
                         $uploadedFileExists = \in_array($asset->id, $uploadedAssets, false);
@@ -167,6 +197,23 @@ class FileUploadController extends BaseController
         return $this->createErrorResponse(['File doesn\'t exist.']);
     }
 
+    private function getUploadField(Form $form, mixed $handle): ?FileDragAndDropField
+    {
+        if (!\is_string($handle)) {
+            return null;
+        }
+
+        $field = $form->get($handle);
+        if (!$field) {
+            $parent = $form->get(explode('[', $handle, 2)[0]);
+            if ($parent instanceof RepeaterField) {
+                $field = $parent->getItemUploadField($handle);
+            }
+        }
+
+        return $field instanceof FileDragAndDropField ? $field : null;
+    }
+
     private function getVerifiedForm(): Form
     {
         $request = \Craft::$app->request;
@@ -181,7 +228,9 @@ class FileUploadController extends BaseController
             );
         }
 
-        $form->handleRequest($request);
+        $handle = $request->post('handle');
+        $repeaterLookup = \is_string($handle) && str_contains($handle, '[rows][');
+        $form->handleRequest($request, lookupCall: $repeaterLookup);
         if ($form->isFormPosted()) {
             return $form;
         }

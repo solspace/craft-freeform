@@ -1,63 +1,43 @@
 # Setup Guide
 
-This guide assumes you have a [Campaign Monitor](https://www.campaignmonitor.com) account already.
+Connect [Campaign Monitor](https://www.campaignmonitor.com) to add or update subscribers from Freeform submissions. Each form sends subscribers to a list under the Campaign Monitor client you connect.
 
 ## Compatibility
 
-Uses API tokens on `v3.3` of the REST API.
-
-### Endpoints
-Maps data to the following endpoints:
-
-- **Subscribers**
-
-### Fields
-Maps data to the following field types:
-
-- **Standard**
-- **Custom**
-    - Text
-    - Number
-    - Multiple Options (can only select one)
-    - Multiple Options (can select many)
-    - Date
+Freeform uses an API key with Campaign Monitor’s v3.3 API. Map a subscriber’s **Name** and any custom fields on the selected list. Supported custom field types include text, number, date, single choice, and multiple choice.
 
 ## Setup Instructions
 
-### 1. Create & get API Key from Campaign Monitor
+<VerticalStepWrapper>
+### Find your API Key and Client ID
 
-- Go to the [Campaign Monitor website](https://campaignmonitor.com) and log into your account.
-- At the top right corner, click on the profile icon and select **Account Settings**.
-- On the next page, click the **API keys** link near the bottom of the page.
-- After the page reloads, click the **Show API Key** link to reveal your API key.
-- Leave this page open and open a new tab to go to the Craft control panel...
+In Campaign Monitor, open **Account settings → API keys**. Copy the **API Key** and the **Client ID** for the client whose lists you want to use. [Campaign Monitor’s credential guide](https://help.campaignmonitor.com/s/article/api-keys)
 
-### 2. Set up Integration on your site
+</StepMarkdown>
+### Connect Campaign Monitor in Freeform
 
-- Enter a name and handle for the integration.
-- Copy the value in the **API Key** field from Campaign Monitor and paste it into the **API Key** field in Freeform.
-- Copy the value in the **Client ID** field from Campaign Monitor and paste it into the **Client ID** field in Freeform.
-- At the top right corner of the Freeform page, click the **Save** button.
+Enter your Campaign Monitor **API Key** and **Client ID** in this integration, then click **Save**.
 
-### 3. Verify Authorization
+</StepMarkdown>
+### Verify credentials
 
-- After the integration is saved, you should see an **Verify credentials** button at the top of the page.
-- Click the **Verify credentials** button.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
+Click **Verify credentials**. The **Authorized** status confirms the API key can reach the account. If the expected lists are missing in the form builder, check that the **Client ID** belongs to the client that owns those lists.
 
-### 4. Configure the Form
+</StepMarkdown>
+### Configure the Form
 
-To use this integration on your form(s), you'll need to configure each form individually.
+Open the form in the builder and enable the Campaign Monitor connection in **Integrations**.
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Campaign Monitor** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Choose a Freeform field to be the target opt-in field.
-    - Select a mailing list that new users should be subscribed to.
-    - Map Freeform fields to the Campaign Monitor fields as you wish.
-    - Configure as needed.
+1. Choose the **Target Email Field** and the destination **Mailing List**.
+2. Select a consent checkbox as the **Opt-in Field** if only opted-in submissions should be sent. Freeform skips submissions where the selected field is unchecked.
+3. Under **Custom Fields**, map the subscriber’s **Name** and any list fields you want to populate, then save the form.
+
+</StepMarkdown>
+<span class="note warning"><b>Check consent and resubscription.</b> Freeform requests resubscription and restarts subscription-based autoresponders for returning subscribers. It also sends **Yes** for email tracking and SMS consent. Campaign Monitor records SMS consent only when a mobile number is supplied, and Freeform’s built-in mapping sends no mobile number. Configure your form to collect the applicable consent before sending submissions. <a href="https://www.campaignmonitor.com/api/v3-3/subscribers/">Campaign Monitor subscriber API</a></span>
+
+## Test the Connection
+
+Send a submission to a designated test list and verify list membership, the mapped values, and any confirmation email configured for the list. Submit again with the same test email and a changed mapped value to confirm Campaign Monitor updates the subscriber. If you configured an **Opt-in Field**, check that a submission with the box unchecked leaves the test subscriber’s data untouched.
 
 ---
 

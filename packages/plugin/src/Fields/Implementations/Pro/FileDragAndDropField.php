@@ -127,6 +127,10 @@ class FileDragAndDropField extends FileUploadField implements ExtraFieldInterfac
 
     public function getInputHtml(): string
     {
+        if (false === $this->getParameters()->useCustomAttributes && $this->getParentField() instanceof RepeaterField) {
+            return parent::getInputHtml();
+        }
+
         $messageFiles = Freeform::t(
             'Maximum file upload limit of {limit} reached',
             ['limit' => $this->getFileCount()]

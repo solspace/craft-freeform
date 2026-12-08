@@ -43,6 +43,7 @@ use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
@@ -431,6 +432,9 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         foreach ($this->getLayout()->getFields() as $field) {
             if ($field->hasErrors()) {
                 $fieldErrors[$field->getHandle()] = $field->getErrors();
+                if ($field instanceof RepeaterField) {
+                    $fieldErrors += $field->getItemErrors();
+                }
             }
         }
 

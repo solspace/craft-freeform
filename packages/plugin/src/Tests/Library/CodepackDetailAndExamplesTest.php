@@ -106,6 +106,40 @@ class CodepackDetailAndExamplesTest extends TestCase
         self::assertStringContainsString('One, &lt;Two&gt;', $html);
     }
 
+    public function testRepeaterTableAlignsSavedItemsAndEscapesValues(): void
+    {
+        $context = CodepackSubmissionsTest::context();
+        $context['submission'] = new class extends CodepackSubmission {
+            public function getIterator(): \Traversable
+            {
+                yield (object) ['handle' => 'attendees', 'label' => 'Attendees', 'type' => 'repeater'];
+            }
+
+            public function offsetExists(mixed $offset): bool
+            {
+                return 'attendees' === $offset;
+            }
+
+            public function offsetGet(mixed $offset): mixed
+            {
+                return [
+                    'itemLabel' => 'Attendee {n}',
+                    'layout' => ['allRows' => [['allFields' => [
+                        ['uid' => 'name-uid', 'label' => 'Full name'],
+                        ['uid' => 'tickets-uid', 'label' => 'Tickets'],
+                    ]]]],
+                    'value' => [['tickets-uid' => 0, 'name-uid' => '<Alex>', 'old-uid' => ['One', '<Two>']], ['tickets-uid' => 2]],
+                ];
+            }
+        };
+        $html = $this->twig()->render('demo/submissions/_detail.twig', $context);
+        self::assertStringContainsString('class="freeform-detail-table freeform-detail-repeater-table"', $html);
+        self::assertSame(2, substr_count($html, 'scope="row"'));
+        self::assertMatchesRegularExpression('~<th scope="col">Item</th>\s*<th scope="col">Full name</th><th scope="col">Tickets</th><th scope="col">old-uid</th>~', $html);
+        self::assertMatchesRegularExpression('~<th scope="row">Attendee 1</th>\s*<td>&lt;Alex&gt;</td>\s*<td>0</td>\s*<td>One, &lt;Two&gt;</td>~', $html);
+        self::assertMatchesRegularExpression('~<th scope="row">Attendee 2</th>\s*<td>.*?Not provided.*?</td>\s*<td>2</td>~s', $html);
+    }
+
     private function twig(): Environment
     {
         $templates = [];

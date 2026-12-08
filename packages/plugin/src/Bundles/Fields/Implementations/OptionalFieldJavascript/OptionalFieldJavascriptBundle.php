@@ -17,23 +17,26 @@ class OptionalFieldJavascriptBundle extends FeatureBundle
         Event::on(
             Form::class,
             Form::EVENT_ATTACH_TAG_ATTRIBUTES,
-            static function (AttachFormAttributesEvent $event) {
-                $form = $event->getForm();
-
-                foreach ($form->getLayout()->getFields() as $field) {
-                    if ($field instanceof DatetimeField && $field->isUseDatepicker()) {
-                        $form->getAttributes()->set('data-scripts-datepicker', true);
-                    }
-
-                    if ($field instanceof PhoneField && $field->isUseJsMask()) {
-                        $form->getAttributes()->set('data-scripts-js-mask', true);
-                    }
-
-                    if ($field instanceof SignatureField) {
-                        $form->getAttributes()->set('data-scripts-signature', true);
-                    }
-                }
-            }
+            [$this, 'attachAttributes'],
         );
+    }
+
+    public function attachAttributes(AttachFormAttributesEvent $event): void
+    {
+        $form = $event->getForm();
+        $attributes = $form->getAttributes();
+        foreach ($form->getLayout()->getFieldsWithRepeaterChildren() as $field) {
+            if ($field instanceof DatetimeField && $field->isUseDatepicker()) {
+                $attributes->set('data-scripts-datepicker', true);
+            }
+
+            if ($field instanceof PhoneField && $field->isUseJsMask()) {
+                $attributes->set('data-scripts-js-mask', true);
+            }
+
+            if ($field instanceof SignatureField) {
+                $attributes->set('data-scripts-signature', true);
+            }
+        }
     }
 }

@@ -11,6 +11,7 @@ import NumberHandler from "@lib/plugin/handlers/fields/number";
 import PasswordToggleHandler from "@lib/plugin/handlers/fields/password-toggle";
 import RangeHandler from "@lib/plugin/handlers/fields/range";
 import RatingHandler from "@lib/plugin/handlers/fields/rating";
+import RepeaterHandler from "@lib/plugin/handlers/fields/repeater";
 import SampleFilesHandler from "@lib/plugin/handlers/fields/sample-files";
 import SearchableSelectHandler from "@lib/plugin/handlers/fields/searchable-select";
 import SignatureHandler from "@lib/plugin/handlers/fields/signature";
@@ -97,6 +98,7 @@ export default class Freeform {
     WebsiteHandler,
     NumberHandler,
     RatingHandler,
+    RepeaterHandler,
     PasswordToggleHandler,
     SignatureHandler,
     TableHandler,
@@ -270,7 +272,9 @@ export default class Freeform {
         ),
       );
       const invalidFields = fields.filter(
-        (field) => field.getAttribute("aria-invalid") === "true",
+        (field) =>
+          field.getAttribute("aria-invalid") === "true" ||
+          field.closest("[data-repeater-item-missing]"),
       );
       for (const field of invalidFields.length ? invalidFields : fields) {
         const target = field.hasAttribute("data-freeform-file-upload")
@@ -767,6 +771,11 @@ export default class Freeform {
       removeElement(form.getElementsByClassName(errorClassList));
     }
     removeElement(form.querySelectorAll("[data-field-errors]"));
+    for (const item of form.querySelectorAll("[data-repeater-item-missing]")) {
+      item.removeAttribute("data-repeater-item-missing");
+      item.removeAttribute("aria-invalid");
+      item.removeAttribute("aria-describedby");
+    }
 
     if (errorClassField) {
       Array.from(form.getElementsByClassName(errorClassField)).forEach(
@@ -1022,7 +1031,11 @@ export default class Freeform {
     form.insertBefore(successMessage, form.childNodes[0]);
   };
 
-  _renderFieldErrors = (errors: Record<string, string[]>, html?: string) => {
+  _renderFieldErrors = (
+    errors: Record<string, string[]>,
+    html?: string,
+    repeaterMissingItems?: Record<string, string[]>,
+  ) => {
     const event = this._dispatchEvent(events.form.renderFieldErrors, {
       errors,
     });
@@ -1060,10 +1073,12 @@ export default class Freeform {
         (element) => element.dataset.fieldContainer === key,
       );
       const errorId = container.dataset.fieldErrorId;
-      const responseError = errorId
+      const responseErrorId =
+        responseContainer?.dataset.fieldErrorId ?? errorId;
+      const responseError = responseErrorId
         ? Array.from(
             responseContainer?.querySelectorAll<HTMLElement>("[id]") ?? [],
-          ).find((element) => element.id === errorId)
+          ).find((element) => element.id === responseErrorId)
         : null;
       const sourceTag = responseError?.tagName.toLowerCase();
       const errorsList = document.createElement(
@@ -1097,6 +1112,18 @@ export default class Freeform {
 
       if (errorId) {
         errorsList.id = errorId;
+      }
+
+      if (repeaterMissingItems?.[key]?.length) {
+        const missingItems = new Set(repeaterMissingItems[key]);
+        for (const item of container.querySelectorAll<HTMLElement>(
+          "[data-repeater-item]",
+        )) {
+          if (!missingItems.has(item.dataset.repeaterItem ?? "")) continue;
+          item.setAttribute("data-repeater-item-missing", "");
+          item.setAttribute("aria-invalid", "true");
+          if (errorId) this._addAriaDescribedBy(item, errorId);
+        }
       }
 
       if (responseContainer) {
@@ -1318,7 +1345,11 @@ export default class Freeform {
         this._dispatchEvent(events.form.afterFailedSubmit, {
           cancelable: false,
         });
-        this._renderFieldErrors(errors, responseData.html);
+        this._renderFieldErrors(
+          errors,
+          responseData.html,
+          responseData.repeaterMissingItems,
+        );
         this._renderFormErrors(formErrors);
       }
     } else {
@@ -1458,7 +1489,11 @@ export default class Freeform {
               this._dispatchEvent(events.form.afterFailedSubmit, {
                 cancelable: false,
               });
-              this._renderFieldErrors(errors, response.html);
+              this._renderFieldErrors(
+                errors,
+                response.html,
+                response.repeaterMissingItems,
+              );
               this._renderFormErrors(formErrors);
             }
           } else {

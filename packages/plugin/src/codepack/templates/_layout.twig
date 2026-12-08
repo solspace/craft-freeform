@@ -82,7 +82,7 @@
             <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
         {% endif %}
     {% endif %}
-    <link href="{{ assetBaseUrl }}/css/demo.css" rel="stylesheet">
+    <link href="{{ assetBaseUrl }}/css/demo.css?v={{ freeform.version|default(1) }}" rel="stylesheet">
     <script src="{{ assetBaseUrl }}/js/demo.js" defer></script>
     <link rel="apple-touch-icon" sizes="180x180" href="{{ assetBaseUrl }}/favicon/apple-icon-180x180.png">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ assetBaseUrl }}/favicon/favicon-32x32.png">

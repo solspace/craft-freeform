@@ -79,7 +79,10 @@ class Signature implements FreeformHandler {
       }
     });
 
-    if (!this.freeform.has("data-scripts-signature")) {
+    const canvasFields = form.querySelectorAll<HTMLCanvasElement>(
+      "canvas[data-signature-field]",
+    );
+    if (!this.freeform.has("data-scripts-signature") || !canvasFields.length) {
       return;
     }
 
@@ -94,9 +97,6 @@ class Signature implements FreeformHandler {
       return;
     }
 
-    const canvasFields = form.querySelectorAll<HTMLCanvasElement>(
-      "canvas[data-signature-field]",
-    );
     canvasFields.forEach((canvas) => {
       const existing = this.fields.get(canvas);
       if (existing) {

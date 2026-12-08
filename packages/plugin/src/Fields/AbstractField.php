@@ -220,6 +220,19 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
         return $this;
     }
 
+    public function forRepeatedItem(FieldInterface $owner, string $name, string $id): static
+    {
+        $field = clone $this;
+        $field->parameters = clone $this->parameters;
+        $field->parameters->add('id', $id);
+        $field->handle = $name;
+        $field->parentField = $owner;
+        $field->errors = [];
+        $field->validated = false;
+
+        return $field;
+    }
+
     public function getParentField(): ?FieldInterface
     {
         return $this->parentField;
@@ -653,7 +666,11 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
 
         if (!$event->isValid) {
             $this->errors = [];
+
+            return;
         }
+
+        $this->validateValue($form);
     }
 
     public function implements(string ...$interfaces): bool
@@ -681,6 +698,8 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
     {
         return '';
     }
+
+    protected function validateValue(Form $form): void {}
 
     protected function getContainerOpeningTagHtml(): string
     {

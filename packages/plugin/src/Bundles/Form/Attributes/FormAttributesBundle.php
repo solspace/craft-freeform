@@ -70,8 +70,12 @@ class FormAttributesBundle extends FeatureBundle
             $attributes->set('method', 'post');
         }
 
-        if ($form->getLayout()->getFields(FileUploadInterface::class)->count()) {
-            $attributes->replace('enctype', 'multipart/form-data');
+        foreach ($form->getLayout()->getFieldsWithRepeaterChildren() as $field) {
+            if ($field instanceof FileUploadInterface) {
+                $attributes->replace('enctype', 'multipart/form-data');
+
+                break;
+            }
         }
 
         $autoScroll = Freeform::getInstance()->settings->isAutoScroll();

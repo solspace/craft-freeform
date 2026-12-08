@@ -6,8 +6,10 @@ use Solspace\Freeform\Bundles\Form\SaveForm\LoadSavedForm;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\ResetEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Form\Form;
 use yii\base\Event;
@@ -36,6 +38,11 @@ class StorageContext
 
         foreach ($form->getLayout()->getFields() as $field) {
             if ($field instanceof PersistentValueInterface) {
+                continue;
+            }
+
+            // Keep posted row keys and item errors when rerendering a failed Repeater.
+            if ($event instanceof RegisterContextEvent && $field instanceof RepeaterField && $field->hasErrors()) {
                 continue;
             }
 
@@ -72,7 +79,7 @@ class StorageContext
                 continue;
             }
 
-            $storedValues[$field->getHandle()] = $field->getValue();
+            $storedValues[$field->getHandle()] = $field instanceof RepeaterField ? $field->getItems() : $field->getValue();
         }
 
         $bag->set(Form::PROPERTY_STORED_VALUES, $storedValues);

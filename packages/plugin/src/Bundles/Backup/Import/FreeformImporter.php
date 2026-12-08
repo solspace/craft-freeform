@@ -11,7 +11,7 @@ use Solspace\Freeform\Bundles\Backup\DTO\ImportStrategy;
 use Solspace\Freeform\Bundles\Backup\DTO\Layout;
 use Solspace\Freeform\Bundles\Backup\DTO\Templates\NotificationTemplate;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
@@ -574,7 +574,7 @@ class FreeformImporter
                     $field->metadata,
                 );
 
-                if (is_a($field->type, GroupField::class, true) && $field->layout) {
+                if (is_a($field->type, NestedLayoutInterface::class, true) && $field->layout) {
                     [$subLayout, $fieldRecordList] = $this->importLayout($field->layout, $formRecord);
                     $metadata['layout'] = $subLayout->uid;
                     $fieldRecords = array_merge($fieldRecords, $fieldRecordList);

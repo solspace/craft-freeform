@@ -179,6 +179,75 @@ describe("AJAX field error template overrides", () => {
     expect(input.getAttribute("aria-describedby")).toBe("email-instructions");
   });
 
+  it("highlights and focuses only the Repeater item returned as missing", () => {
+    const { form, freeform } = setup(
+      `<form data-freeform>
+        <div data-field-type="repeater" data-field-container="attendees" data-field-error-id="live-error">
+          <fieldset data-repeater-item="3"><input name="filled" value="Alex"></fieldset>
+          <fieldset data-repeater-item="7"><input name="missing"></fieldset>
+          <fieldset data-repeater-item="9"><input name="optional"></fieldset>
+        </div>
+      </form>`,
+    );
+    freeform._renderFieldErrors(
+      { attendees: ["Enter another attendee"] },
+      undefined,
+      { attendees: ["7"] },
+    );
+    const missing = form.querySelector('[data-repeater-item="7"]')!;
+    expect(form.querySelectorAll("[data-repeater-item-missing]")).toHaveLength(
+      1,
+    );
+    expect(missing.getAttribute("aria-describedby")).toBe("live-error");
+    expect(freeform._focusFirstError()).toBe(true);
+    expect(document.activeElement).toBe(missing.querySelector("input"));
+    freeform._removeMessages();
+    expect(missing.hasAttribute("data-repeater-item-missing")).toBe(false);
+    expect(missing.hasAttribute("aria-invalid")).toBe(false);
+    expect(missing.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("uses Repeater error styles when the response generates new IDs", () => {
+    const field = "attendees[rows][1][name]";
+    const { form, freeform } = setup(
+      `<form data-freeform>
+        <div data-field-container="attendees" data-field-error-id="live-repeater-error">
+          <div data-field-container="${field}" data-field-error-id="live-child-error">
+            <input name="${field}" class="outline-gray-300">
+          </div>
+        </div>
+      </form>`,
+    );
+
+    freeform._renderFieldErrors(
+      { attendees: ["Review the highlighted fields"], [field]: ["Required"] },
+      `<form>
+        <div data-field-container="attendees" data-field-error-id="response-repeater-error">
+          <div data-field-container="${field}" data-field-error-id="response-child-error">
+            <input name="${field}" class="outline-red-600">
+            <ul id="response-child-error" class="text-sm text-red-600"><li>Required</li></ul>
+          </div>
+          <ul id="response-repeater-error" class="text-sm text-red-600"><li>Review the highlighted fields</li></ul>
+        </div>
+      </form>`,
+    );
+
+    const input = form.querySelector("input")!;
+    const childError = form.querySelector("#live-child-error");
+    const repeaterError = form.querySelector("#live-repeater-error");
+    expect(input.getAttribute("aria-describedby")).toBe("live-child-error");
+    expect(input.classList.contains("outline-red-600")).toBe(true);
+    expect(childError?.className).toBe("text-sm text-red-600");
+    expect(childError?.textContent).toBe("Required");
+    expect(repeaterError?.className).toBe("text-sm text-red-600");
+    expect(repeaterError?.textContent).toBe("Review the highlighted fields");
+
+    input.dispatchEvent(new Event("change"));
+    expect(form.querySelector("#live-child-error")).toBeNull();
+    expect(input.classList.contains("outline-gray-300")).toBe(true);
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+  });
+
   it("keeps existing JS class overrides and the fallback when server markup is unavailable", () => {
     const { form, freeform } = setup(
       '<form data-freeform><div data-field-container="name" data-field-error-id="name-error"><input name="name"></div></form>',

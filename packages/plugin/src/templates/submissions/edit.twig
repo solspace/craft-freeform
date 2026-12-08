@@ -56,6 +56,9 @@
   data-id="{{ form.anchor }}"
   data-signature-filename="signature-{{ submission.formId }}-{{ submission.id }}"
   data-freeform
+  {% if form.layout.fieldsWithRepeaterChildren|filter(field => field.type == 'signature')|length %}
+    data-scripts-signature
+  {% endif %}
 
 {% endblock %}
 

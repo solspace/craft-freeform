@@ -5,9 +5,10 @@ namespace Solspace\Freeform\Fields\Parameters;
 /**
  * @property string $id
  * @property string $fieldIdPrefix
- * @property bool   $useCustomAttributes   Whether to include builder-defined HTML attributes (defaults to true).
- * @property string $locationLabelPosition Position of Location component labels (before or after inputs).
- * @property bool   $locationSearchLabel   Render the main label inside Location's search wrapper.
+ * @property bool   $useCustomAttributes          Whether to include builder-defined HTML attributes (defaults to true).
+ * @property string $locationLabelPosition        Position of Location component labels (before or after inputs).
+ * @property bool   $locationSearchLabel          Render the main label inside Location's search wrapper.
+ * @property string $repeaterOpinionScaleTemplate Sample template used for an Opinion Scale inside a Repeater.
  */
 class Parameters
 {

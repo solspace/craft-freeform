@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Form\Context\Request;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Events\Forms\GraphQLRequestEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Form\Form;
 use yii\base\Event;
@@ -36,6 +37,12 @@ class GraphQLContext
             }
 
             if (!$field->includeInGqlSchema()) {
+                continue;
+            }
+
+            if ($field instanceof RepeaterField) {
+                $field->acceptApiValue($arguments[$field->getContentGqlHandle()] ?? null);
+
                 continue;
             }
 

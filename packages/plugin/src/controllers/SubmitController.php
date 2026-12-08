@@ -18,6 +18,7 @@ use Solspace\Freeform\Bundles\Form\Context\Session\SessionContext;
 use Solspace\Freeform\Events\Controllers\ConfigureCORSEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
 use Solspace\Freeform\Events\Forms\SubmitResponseEvent;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
@@ -151,10 +152,11 @@ class SubmitController extends BaseController
         $submission = $form->getSubmission();
         $returnUrl = $this->getFormsService()->getReturnUrl($form);
 
-        $fieldErrors = [];
-        foreach ($form->getLayout()->getFields() as $field) {
-            if ($field->hasErrors()) {
-                $fieldErrors[$field->getHandle()] = $field->getErrors();
+        $fieldErrors = $form->getFieldErrors();
+        $repeaterMissingItems = [];
+        foreach ($form->getLayout()->getFields(RepeaterField::class) as $field) {
+            if ($keys = $field->getMissingItemKeys()) {
+                $repeaterMissingItems[$field->getHandle()] = $keys;
             }
         }
 
@@ -175,6 +177,7 @@ class SubmitController extends BaseController
             'hash' => $form->getHash(),
             'values' => $postedValues,
             'errors' => $fieldErrors,
+            'repeaterMissingItems' => (object) $repeaterMissingItems,
             'formErrors' => $form->getErrors(),
             'returnUrl' => $returnUrl,
             'submissionId' => $submission->id ?? null,

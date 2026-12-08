@@ -18,6 +18,7 @@ use craft\elements\db\AssetQuery;
 use craft\gql\interfaces\elements\Asset as FileUploadType;
 use craft\helpers\Assets;
 use craft\helpers\Html;
+use craft\web\View;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
@@ -28,6 +29,7 @@ use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Bundles\GraphQL\Types\Inputs\FileUploadInputType;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\EncryptionInterface;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
@@ -36,6 +38,7 @@ use Solspace\Freeform\Fields\Interfaces\SkipGibberishCheckInterface;
 use Solspace\Freeform\Fields\Traits\EncryptionTrait;
 use Solspace\Freeform\Fields\Traits\FileUploadTrait;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\FileUploadPreviewHelper;
 use Solspace\Freeform\Services\SampleFileService;
 use Twig\Markup;
 
@@ -285,8 +288,15 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
 
     public function getInputHtml(): string
     {
-        $preview = '';
+        if ($this->getParentField() instanceof RepeaterField && false === $this->getParameters()->useCustomAttributes) {
+            return \Craft::$app->getView()->renderTemplate('freeform/submissions/fields/file', [
+                'field' => $this,
+                'repeaterUpload' => true,
+                'uploadPreviews' => FileUploadPreviewHelper::getPreviews($this->getValue()),
+            ], View::TEMPLATE_MODE_CP);
+        }
 
+        $preview = '';
         $assets = $this->getAssets()->all();
         if (!empty($assets)) {
             $items = '';
@@ -315,7 +325,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
             ->getInput()
             ->clone()
             ->setIfEmpty('name', $this->getHandle().'[]')
-            ->setIfEmpty('type', $this->getType())
+            ->setIfEmpty('type', 'file')
             ->setIfEmpty('id', $this->getIdAttribute())
             ->set('multiple', $this->getFileCount() > 1)
             ->set($this->getRequiredAttribute())

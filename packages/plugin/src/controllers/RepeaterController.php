@@ -12,13 +12,13 @@ class RepeaterController extends BaseController
 {
     protected array|bool|int $allowAnonymous = ['sample-values'];
 
-    public function actionSampleValues(string $token): Response
+    public function actionSampleValues(string $sampleToken): Response
     {
         if (!$this->request->getIsGet()) {
             throw new MethodNotAllowedHttpException();
         }
 
-        $encrypted = base64_decode($token, true);
+        $encrypted = base64_decode($sampleToken, true);
         $reference = false === $encrypted ? false : \Craft::$app->getSecurity()->decryptByKey(
             $encrypted,
             info: RepeaterField::SAMPLE_TOKEN_PURPOSE,

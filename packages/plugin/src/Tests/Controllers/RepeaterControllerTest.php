@@ -45,8 +45,8 @@ class RepeaterControllerTest extends TestCase
             Json::encode(['formId' => 12, 'site' => 'demo', 'fieldUid' => 'attendees-uid']),
             info: RepeaterField::SAMPLE_TOKEN_PURPOSE,
         ));
-        $first = $controller->actionSampleValues($token);
-        $second = $controller->actionSampleValues($token);
+        $first = $controller->actionSampleValues(sampleToken: $token);
+        $second = $controller->actionSampleValues(sampleToken: $token);
 
         self::assertSame(['name-uid' => 'Alex'], (array) $first->data['values']);
         self::assertSame(['name-uid' => 'Sam'], (array) $second->data['values']);

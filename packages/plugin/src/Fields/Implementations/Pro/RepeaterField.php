@@ -484,7 +484,8 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         ]);
         $token = base64_encode(\Craft::$app->getSecurity()->encryptByKey($reference, info: self::SAMPLE_TOKEN_PURPOSE));
 
-        return UrlHelper::actionUrl('freeform/repeater/sample-values', ['token' => $token]);
+        // Craft reserves the token query parameter for its own routing.
+        return UrlHelper::actionUrl('freeform/repeater/sample-values', ['sampleToken' => $token]);
     }
 
     /** @return array<string, string> */

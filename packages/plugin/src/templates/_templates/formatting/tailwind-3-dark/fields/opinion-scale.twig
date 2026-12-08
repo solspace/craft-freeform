@@ -11,11 +11,12 @@
                     id="{{ field.idAttribute }}-{{ loop.index }}"
                     {{ field.value == scale.value ? "checked" }}
                     class="freeform-visually-hidden peer"
+                    {% if field.attributes.input.get("disabled") is not null %}disabled{% endif %}
                     {% if field.attributes.input.get("aria-describedby") %}aria-describedby="{{ field.attributes.input.get("aria-describedby") }}"{% endif %}
                     {% if field.hasErrors %}aria-invalid="true"{% endif %}
                 />
                 <label for="{{ field.idAttribute }}-{{ loop.index }}"
-                    class="inline-flex text-center w-full py-2 px-3 text-zinc-200 bg-zinc-900 cursor-pointer peer-checked:bg-zinc-700 hover:bg-black
+                    class="inline-flex items-center justify-center text-center w-full py-2 px-3 text-zinc-200 bg-zinc-900 cursor-pointer peer-checked:bg-zinc-700 hover:bg-black
                         {% if loop.index == 1 %}
                             border-r border-zinc-400 rounded-tl rounded-bl
                         {% elseif loop.index == field.scales|length %}

@@ -50,7 +50,7 @@ use Solspace\Freeform\Bundles\Backup\DTO\Translation;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
 use Solspace\Freeform\Elements\Submission as FFSubmission;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Form as FreeformForm;
 use Solspace\Freeform\Form\Layout\Layout as FreeformLayout;
 use Solspace\Freeform\Freeform;
@@ -530,12 +530,18 @@ class FreeformFormsExporter extends BaseExporter
             $formSubmissions->submissionBatchProcessor = new ElementQueryProcessor($submissions);
             $formSubmissions->setProcessor(
                 static function (FFSubmission $row) use ($form) {
-                    $exported = new Submission();
+                    $exported = new Submission([
+                        'id' => $row->id,
+                        'uid' => $row->uid,
+                        'incrementalId' => $row->incrementalId,
+                        'dateCreated' => $row->dateCreated?->format(\DATE_ATOM),
+                    ]);
                     $exported->title = $row->title ?? 'Submission #'.$row->id;
                     $exported->status = $row->status;
 
                     foreach ($form->getLayout()->getFields() as $field) {
-                        $exported->{$field->getHandle()} = $row->{$field->getHandle()}->getValue();
+                        $handle = $field->getHandle();
+                        $exported->{$handle} = $row->getFieldCollection()->get($handle)->getValue();
                     }
 
                     return $exported;
@@ -745,7 +751,7 @@ class FreeformFormsExporter extends BaseExporter
                 $exportedField->required = $field->isRequired();
                 $exportedField->metadata = json_decode($fieldRecord->metadata, true);
 
-                if ($field instanceof GroupField) {
+                if ($field instanceof NestedLayoutInterface && $field->getLayout()) {
                     $exportedField->layout = $this->compileLayout($field->getLayout(), $fieldRecordCache);
                 }
 

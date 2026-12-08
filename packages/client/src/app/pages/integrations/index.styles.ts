@@ -8,6 +8,7 @@ export const IntegrationsWrapper = styled.div`
 
 export const IntegrationsEditorPanel = styled.div`
   flex: 1;
+  min-width: 0;
   background-color: light-dark(${colors.white}, ${colors.surface});
   border-radius: 0 ${borderRadius.lg} ${borderRadius.lg} 0;
 `;

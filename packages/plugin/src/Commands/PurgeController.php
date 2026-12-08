@@ -4,13 +4,14 @@ namespace Solspace\Freeform\Commands;
 
 use craft\console\Controller;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Services\SubmissionReplyService;
 use yii\base\InvalidArgumentException;
 use yii\console\ExitCode;
 use yii\helpers\Console;
 
 class PurgeController extends Controller
 {
-    /** @var int the minimum age of submissions in days */
+    /** @var int the minimum age of submissions or sent replies in days */
     public $ageInDays;
 
     /** @var int the minimum age of unfinalized assets in minutes */
@@ -25,7 +26,7 @@ class PurgeController extends Controller
     public function options($actionID): array
     {
         $options = match ($actionID) {
-            'submissions', 'spam' => ['ageInDays', 'form', 'all'],
+            'submissions', 'spam', 'replies' => ['ageInDays', 'form', 'all'],
             'unfinalized-assets' => ['ageInMinutes', 'all'],
             default => [],
         };
@@ -56,6 +57,56 @@ class PurgeController extends Controller
     public function actionSpam(): int
     {
         return $this->purgeSubmissions(true);
+    }
+
+    /**
+     * Permanently deletes sent reply history while preserving replied status.
+     */
+    public function actionReplies(): int
+    {
+        if (!Freeform::getInstance()->isPro()) {
+            $this->stderr("Purging saved replies requires Freeform Pro.\n", Console::FG_RED);
+
+            return ExitCode::UNAVAILABLE;
+        }
+
+        try {
+            $age = $this->getAge($this->ageInDays, '--age-in-days');
+            if (null !== $age && false === filter_var($this->ageInDays, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 36500]])) {
+                throw new InvalidArgumentException('--age-in-days must be a whole number from 1 to 36500.');
+            }
+            [$formId, $scope] = $this->getFormScope();
+        } catch (InvalidArgumentException $e) {
+            $this->stderr($e->getMessage()."\n", Console::FG_RED);
+
+            return ExitCode::USAGE;
+        }
+
+        $replies = new SubmissionReplyService();
+        if (null === $age) {
+            if (!$this->canConfirmPurge()) {
+                return ExitCode::UNSPECIFIED_ERROR;
+            }
+
+            $count = $replies->countSentReplies($formId);
+            if (!$count) {
+                $this->stdout("No matching sent replies found {$scope}.\n");
+
+                return ExitCode::OK;
+            }
+
+            $recordType = 1 === $count ? 'sent reply' : 'sent replies';
+            if (!$this->confirmPurge(number_format($count)." {$recordType} {$scope}")) {
+                return ExitCode::UNSPECIFIED_ERROR;
+            }
+        } else {
+            $this->stdout("Purging replies sent at least {$age} days ago {$scope}...\n\n", Console::FG_BLUE);
+        }
+
+        $count = $this->ansiFormat($replies->purgeReplies($age, $formId), Console::FG_YELLOW);
+        $this->stdout("Purged {$count} replies\n", Console::FG_GREEN);
+
+        return ExitCode::OK;
     }
 
     /**
@@ -112,25 +163,12 @@ class PurgeController extends Controller
     private function purgeSubmissions(bool $spam): int
     {
         $type = $spam ? 'spam submissions' : 'submissions';
-        $scope = 'across all forms';
-        $formIds = null;
 
         try {
             $age = $this->getAge($this->ageInDays, '--age-in-days');
             $freeform = Freeform::getInstance();
-
-            if (null !== $this->form) {
-                $identifier = (string) $this->form;
-                $form = ctype_digit($identifier)
-                    ? $freeform->forms->getFormById((int) $identifier)
-                    : $freeform->forms->getFormByHandle($identifier);
-                if (!$form?->getId()) {
-                    throw new InvalidArgumentException('No form found. Specify a valid form handle or ID with --form.');
-                }
-
-                $formIds = [$form->getId()];
-                $scope = \sprintf('for form "%s" (ID %d)', $form->getHandle(), $form->getId());
-            }
+            [$formId, $scope] = $this->getFormScope();
+            $formIds = null === $formId ? null : [$formId];
         } catch (InvalidArgumentException $e) {
             $this->stderr($e->getMessage()."\n", Console::FG_RED);
 
@@ -167,6 +205,23 @@ class PurgeController extends Controller
         $this->echoAssetCount($assets);
 
         return ExitCode::OK;
+    }
+
+    /** @return array{?int, string} */
+    private function getFormScope(): array
+    {
+        if (null === $this->form) {
+            return [null, 'across all forms'];
+        }
+
+        $forms = Freeform::getInstance()->forms;
+        $identifier = (string) $this->form;
+        $form = ctype_digit($identifier) ? $forms->getFormById((int) $identifier) : $forms->getFormByHandle($identifier);
+        if (!$form?->getId()) {
+            throw new InvalidArgumentException('No form found. Specify a valid form handle or ID with --form.');
+        }
+
+        return [$form->getId(), \sprintf('for form "%s" (ID %d)', $form->getHandle(), $form->getId())];
     }
 
     private function canConfirmPurge(): bool

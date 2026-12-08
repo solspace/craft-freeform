@@ -119,6 +119,9 @@ $(() => {
   );
 
   mountSubmissionUploads(document.body);
+  document.addEventListener("freeform-repeater-changed", ({ target }) => {
+    if (target instanceof HTMLElement) mountSubmissionUploads(target);
+  });
   mountSignaturePreviews(document.body);
 
   // Keep custom CP field templates using the former canvas/link hooks working.

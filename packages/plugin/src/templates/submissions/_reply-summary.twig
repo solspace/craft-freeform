@@ -3,18 +3,18 @@
 {% elseif replyState == 'dismissed' %}
   <h2 class="ff-submission-replies__summary-heading">{{ 'No reply needed'|t('freeform') }}</h2>
 {% else %}
-  {% set replied = responseSummary.sentCount > 0 %}
+  {% set replied = replyState == 'replied' %}
   <h2 class="ff-submission-replies__summary-status">
     <span class="ff-submission-replies__summary-icon" aria-hidden="true">{{ iconSvg(replied ? 'check' : 'clock') }}</span>
     <span>{{ (replied ? 'Replied' : 'No reply yet')|t('freeform') }}</span>
   </h2>
-  {% if replied %}
+  {% if replied and not hasPurgedReplies and responseSummary.firstSentDate %}
     {% set sentDate = responseSummary.firstSentDate %}
     {% set formattedDate = sentDate|date('short') ~ ' ' ~ sentDate|time('short') %}
     <time class="ff-submission-replies__summary-date" datetime="{{ sentDate|date('c') }}">
       {{ (responseSummary.sentCount > 1 ? 'First response on {date}' : 'on {date}')|t('freeform', {date: formattedDate}) }}
     </time>
-  {% elseif submittedAt %}
+  {% elseif not replied and submittedAt %}
     {% set elapsedMinutes = (date().timestamp - submittedAt.timestamp) // 60 %}
     <time class="ff-submission-replies__summary-date" datetime="{{ submittedAt|date('c') }}"
           title="{{ submittedAt|date('short') }} {{ submittedAt|time('short') }}">

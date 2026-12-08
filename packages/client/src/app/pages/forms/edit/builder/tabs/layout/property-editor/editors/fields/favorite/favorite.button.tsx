@@ -73,7 +73,12 @@ export const FavoriteButton: React.FC<Props> = ({ field }) => {
     setHover(false);
   }, active);
 
-  if (!field?.uid || isContainer(field) || type.type === "content") {
+  if (
+    !field?.uid ||
+    isContainer(field) ||
+    type.type === "content" ||
+    type.type === "repeater"
+  ) {
     return null;
   }
 

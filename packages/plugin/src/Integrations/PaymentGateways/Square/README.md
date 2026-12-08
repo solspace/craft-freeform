@@ -37,8 +37,8 @@ Open another browser tab and [log into your Square Developer account](https://de
 - Switch back to the Square integration inside Freeform, and paste the Square tokens into the **Application ID**, **Access Token** and **Location ID** settings.
 - If you plan on testing the integration in sandbox mode (recommended), enable the **Use Sandbox** setting.
 - Click the **Save** button.
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
+- After the integration is saved, you should see an **Verify credentials** button at the top of the page.
+- Click the **Verify credentials** button.
 - If successful, the flag at the top will turn green and display _Authorized_.
 
 ### 4. Configure the Form

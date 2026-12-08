@@ -88,6 +88,7 @@ class Settings extends Model
     public const LOGGING_LEVEL_DEBUG = 'debug';
 
     public ?string $pluginName = null;
+    public string $controlPanelIcon = '';
 
     /** Missing keys retain the default enabled state for optional integrations. */
     public array $externalIntegrations = [];
@@ -111,11 +112,13 @@ class Settings extends Model
     public string $defaultAiIntegration = '';
     public bool $requireMcpDestructiveConfirmation = true;
     public bool $allowMcpSubmissionValues = false;
+    public bool $headlessEnabled = false;
     public bool $allowEmailResponses = false;
     public string $emailResponseWorkflow = self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL;
     public string $emailResponseSubject = '';
     public string $emailResponseGreeting = '';
     public string $emailResponseSignature = '';
+    public int|string|null $emailReplyRetentionDays = null;
 
     /** '*' allows all volumes, 'none' allows none, and arrays contain volume handles. */
     public array|string $allowedUploadVolumes = '*';
@@ -308,12 +311,12 @@ class Settings extends Model
     {
         return [
             ['externalIntegrations', 'validateExternalIntegrations', 'skipOnEmpty' => false],
-            ['externalIntegrationIcon', 'match', 'pattern' => '/^[a-z0-9-]{1,100}$/D'],
+            [['controlPanelIcon', 'externalIntegrationIcon'], 'match', 'pattern' => '/^[a-z0-9-]{1,100}$/D'],
             ['formTemplateDirectory', 'folderExists'],
             ['builderTemplateDirectory', 'validateBuilderTemplateDirectory'],
             ['formCreationOptions', 'validateFormCreationOptions', 'skipOnEmpty' => false],
             ['defaultAiIntegration', 'string', 'max' => 64],
-            [['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'], 'boolean'],
+            [['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues', 'headlessEnabled'], 'boolean'],
             ['allowEmailResponses', 'boolean'],
             ['emailResponseWorkflow', 'in', 'range' => [
                 self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL,
@@ -322,6 +325,7 @@ class Settings extends Model
             ], 'skipOnEmpty' => false],
             ['emailResponseSubject', 'string', 'max' => 255],
             [['emailResponseGreeting', 'emailResponseSignature'], 'string', 'max' => 2000],
+            ['emailReplyRetentionDays', 'integer', 'min' => 1, 'max' => 36500],
             ['allowedUploadVolumes', 'validateAllowedUploadVolumes', 'skipOnEmpty' => false],
             ['activityMode', 'in', 'range' => ActivityPolicy::MODES, 'skipOnEmpty' => false],
             ['loggingStyle', 'in', 'range' => ['activity', 'classic', 'none'], 'skipOnEmpty' => false],
@@ -341,6 +345,18 @@ class Settings extends Model
         }
 
         return 'none';
+    }
+
+    public function getEmailReplyRetentionDays(): ?int
+    {
+        $value = (string) $this->emailReplyRetentionDays;
+        if (!preg_match('/^\s*\+?[0-9]+\s*$/D', $value)) {
+            return null;
+        }
+
+        $days = (int) $value;
+
+        return $days >= 1 && $days <= 36500 ? $days : null;
     }
 
     public function validateExternalIntegrations(string $attribute): void

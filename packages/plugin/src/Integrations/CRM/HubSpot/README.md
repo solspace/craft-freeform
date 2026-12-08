@@ -2,6 +2,13 @@
 
 <span class="note warning"><b>HubSpot API support.</b> HubSpot ends support for the CRM v4 associations API in March 2027. For new connections, choose <b>HubSpot (Service Key)</b> to use the date-based <code>2026-09</code> API. Existing connections keep their credentials and mappings. To switch, set up and test a separate connection before disabling the old one. <a href="https://developers.hubspot.com/changelog/deprecating-support-for-hubspot-v4-apis">HubSpot’s v4 support announcement</a></span>
 
+<h2 id="switch-existing-connection">Switch an existing connection to HubSpot (Service Key)</h2>
+
+1. Open **HubSpot (Service Key)** from the warning. Create a separate connection and follow **Show Instructions** there to create the key, save the connection, and authorize it. Keep the old HubSpot connection enabled while you prepare the new one.
+2. For each form using the old connection, note its enabled CRM objects and field mappings. Recreate those mappings on the new connection in a QA copy of the form. Enable only the new connection on the QA copy so one test submission does not send data twice.
+3. Send a test submission and verify the mapped records and associations in HubSpot. If you rely on identifying contacts, map an email address. The Service Key connection uses email for contact lookup.
+4. Once the test passes, open the live form’s **Integrations** settings. Enable and map the new connection, disable the old connection for that form, and save both changes together. Keep the old connection available until you have switched every form that uses it.
+
 ## 1. Connect and authorize
 
 1. Open **Freeform → Integrations → CRM → HubSpot** in Craft.

@@ -17,6 +17,7 @@ use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
@@ -72,7 +73,7 @@ class FileUploadBundle extends FeatureBundle
     public function handleBasicUploadPost(TransformValueEvent $event): void
     {
         $field = $event->getField();
-        if (!$field instanceof FileUploadField || $field instanceof FileDragAndDropField) {
+        if ($event->isFromSubmission() || !$field instanceof FileUploadField || $field instanceof FileDragAndDropField) {
             return;
         }
 
@@ -82,7 +83,7 @@ class FileUploadBundle extends FeatureBundle
     public function handleDnDPost(TransformValueEvent $event): void
     {
         $field = $event->getField();
-        if (!$field instanceof FileDragAndDropField) {
+        if ($event->isFromSubmission() || !$field instanceof FileDragAndDropField) {
             return;
         }
 
@@ -144,7 +145,14 @@ class FileUploadBundle extends FeatureBundle
         $submission = $form->getSubmission();
         $editToken = EditSubmissionContext::getToken($form);
         if ($submission?->getId() && $editToken && $editToken === $submission->token && (int) $submission->formId === $form->getId()) {
-            $allowedIds = array_merge($allowedIds, (array) $submission->getFormFieldValue($field));
+            $parent = $field->getParentField();
+            if ($parent instanceof RepeaterField) {
+                $storedRepeater = clone $parent;
+                $storedRepeater->setValue($submission->getFormFieldValue($parent));
+                $allowedIds = array_merge($allowedIds, (array) $storedRepeater->getItemUploadField($field->getHandle())?->getValue());
+            } else {
+                $allowedIds = array_merge($allowedIds, (array) $submission->getFormFieldValue($field));
+            }
         }
 
         if (!$allowedIds) {
@@ -189,6 +197,18 @@ class FileUploadBundle extends FeatureBundle
                     'fieldHandle' => $field->getHandle(),
                     'formToken' => $secrets,
                 ]));
+            }
+        }
+
+        if ($secrets) {
+            foreach ($form->getLayout()->getFields(RepeaterField::class) as $repeater) {
+                foreach ($repeater->getStoredUploadFields() as $field) {
+                    $records = array_merge($records, UnfinalizedFileRecord::findAll([
+                        'assetId' => $field->getValue(),
+                        'fieldHandle' => $field->getHandle(),
+                        'formToken' => $secrets,
+                    ]));
+                }
             }
         }
 

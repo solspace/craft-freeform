@@ -1,6 +1,7 @@
 {% extends "freeform/notifications/_layout" %}
 
 {% set title = 'Database Templates'|t('freeform') %}
+{% set sortByHandle = true %}
 {% set showTemplateSearch = notifications|length and settings.emailTemplateMethod != 'form' %}
 
 {% set canManageTemplates = currentUser.can('freeform-notificationsManage') and settings.emailTemplateMethod != 'form' and settings.emailTemplateStorageType in ['database', 'files_database'] %}

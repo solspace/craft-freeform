@@ -3,7 +3,10 @@
 namespace Solspace\Freeform\controllers\migrations;
 
 use Solspace\Freeform\Bundles\Migrations\Notifications\NotificationsMigrator;
-use Solspace\Freeform\Controllers\BaseController;
+use Solspace\Freeform\controllers\BaseController;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 class NotificationsController extends BaseController
@@ -21,11 +24,13 @@ class NotificationsController extends BaseController
     {
         $this->requirePostRequest();
         $this->requireAcceptsJson();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        if (!$this->getSettingsService()->getSettingsModel()->allowFileTemplateEdit) {
+            throw new ForbiddenHttpException(Freeform::t('Creating file based notification templates is prohibited'));
+        }
 
         $removeDbNotifications = (bool) \Craft::$app->request->post('removeDbNotifications');
 
-        $this->migrator->migrate($removeDbNotifications);
-
-        return $this->asJson(['success' => true]);
+        return $this->asJson(['success' => $this->migrator->migrate($removeDbNotifications)]);
     }
 }

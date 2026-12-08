@@ -26,6 +26,9 @@ class ErrorNotificationsService extends BaseService
         if ('error' !== (ActivityPolicy::EVENTS[$event][3] ?? null)) {
             return;
         }
+        if ('email-error' === $event) {
+            unset($metadata['diagnostics']);
+        }
         $row = ActivityPresentation::present(['event' => $event, 'formId' => $formId, 'submissionId' => $submissionId, 'metadata' => $metadata, 'dateCreated' => new \DateTimeImmutable('now', new \DateTimeZone('UTC'))]);
         $this->handle(new FreeformLogRecord(
             message: $row['title'],
@@ -89,13 +92,13 @@ class ErrorNotificationsService extends BaseService
                     'fingerprint' => $fingerprint,
                 ],
                 'exception' => $this->exceptionToArray($exception),
-                'request' => $this->getRequestContext(),
+                'request' => 'email-error' === ($context['activityEvent'] ?? null) ? null : $this->getRequestContext(),
                 'site' => $this->getSiteContext(),
                 'cooldownSeconds' => self::CACHE_TTL_SECONDS,
                 'logReview' => $this->getLogReview(),
             ];
 
-            $message = $mailerService->compileMessage($notification, $variables, trustedTemplate: true);
+            $message = $mailerService->compileMessage($notification, $variables);
             $recipientList = $mailerService->processRecipients($recipients);
 
             if (!\count($recipientList)) {

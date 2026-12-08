@@ -15,7 +15,7 @@ function preview(hasNextPage: boolean, controls: string, reduceMotion = false) {
       {
         channel: "preview-channel",
         parentOrigin: "https://cp.test",
-        handles: ["name"],
+        handles: ["name", "attendees"],
         hasNextPage,
       },
     )}</script>
@@ -135,6 +135,32 @@ describe("preview submission controls", () => {
       },
       "https://cp.test",
     ]);
+  });
+
+  it("forwards repeated fields in item order with the other preview answers", () => {
+    const { doc, postMessage } = preview(
+      true,
+      `<fieldset data-freeform-repeater="attendees">
+        <fieldset data-repeater-item>
+          <input name="attendees[rows][2][_present]" type="hidden" value="1">
+          <input name="attendees[rows][2][name-uid]" value="Ada">
+          <input type="checkbox" name="attendees[rows][2][choices-uid][]" value="yes" checked>
+        </fieldset>
+        <fieldset data-repeater-item>
+          <input name="attendees[rows][8][name-uid]" value="Lin">
+        </fieldset>
+      </fieldset>
+      <button id="next" type="submit">Next</button>`,
+    );
+
+    doc.getElementById("next")!.click();
+    expect(postMessage.mock.calls[0][0].values).toEqual({
+      name: "Test",
+      attendees: [
+        JSON.stringify({ "name-uid": "Ada", "choices-uid": ["yes"] }),
+        JSON.stringify({ "name-uid": "Lin" }),
+      ],
+    });
   });
 
   it("preserves final-page Back and blocks Save without advancing", () => {

@@ -6,19 +6,27 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\ComparisonHelper;
 use Solspace\Freeform\Services\Headless\Profile\HeadlessProfileRegistry;
+use Solspace\Freeform\Services\SettingsService;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
- * Global and per-form headless access checks (config-driven for alpha).
+ * Global and per-form headless access checks.
  */
 class HeadlessAccessService
 {
+    public function __construct(private SettingsService $settings) {}
+
     public function isEnabled(): bool
     {
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
+        return $this->getConfiguredEnabled() ?? $this->settings->getSettingsModel()->headlessEnabled;
+    }
 
-        return (bool) ($config['headless']['enabled'] ?? false);
+    public function getConfiguredEnabled(): ?bool
+    {
+        $config = $this->getHeadlessConfig();
+
+        return \array_key_exists('enabled', $config) ? (bool) $config['enabled'] : null;
     }
 
     /**
@@ -26,8 +34,7 @@ class HeadlessAccessService
      */
     public function getGlobalAllowedOrigins(): array
     {
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
-        $origins = $config['headless']['allowedOrigins'] ?? [];
+        $origins = $this->getHeadlessConfig()['allowedOrigins'] ?? [];
 
         return \is_array($origins) ? $origins : [];
     }
@@ -45,9 +52,7 @@ class HeadlessAccessService
             return false;
         }
 
-        $config = $this->getFormHeadlessConfig($form);
-
-        return (bool) ($config['exposeManifest'] ?? false);
+        return $this->getFormAccess($form->getHandle(), $form->getSettings()->getGeneral()->allowHeadlessAccess)['exposeManifest'];
     }
 
     public function canSubmit(Form $form): bool
@@ -56,9 +61,60 @@ class HeadlessAccessService
             return false;
         }
 
-        $config = $this->getFormHeadlessConfig($form);
+        return $this->getFormAccess($form->getHandle(), $form->getSettings()->getGeneral()->allowHeadlessAccess)['allowSubmit'];
+    }
 
-        return (bool) ($config['allowSubmit'] ?? false);
+    public function isFormConfigured(string $handle): bool
+    {
+        return \array_key_exists($handle, $this->getConfiguredForms());
+    }
+
+    /** @return array<string, array{exposeManifest: bool, allowSubmit: bool}> */
+    public function getConfiguredFormAccess(): array
+    {
+        $forms = $this->getConfiguredForms();
+        $access = [];
+        foreach (array_keys($forms) as $handle) {
+            $access[$handle] = $this->resolveFormAccess($forms, (string) $handle, false);
+        }
+
+        return $access;
+    }
+
+    /** @return array{exposeManifest: bool, allowSubmit: bool} */
+    public function getFormAccess(string $handle, bool $allowHeadlessAccess): array
+    {
+        return $this->resolveFormAccess($this->getConfiguredForms(), $handle, $allowHeadlessAccess);
+    }
+
+    /** @param iterable<Form> $forms */
+    public function hasFormsWithPublicAccess(iterable $forms): bool
+    {
+        $configuredForms = $this->getConfiguredForms();
+        foreach ($forms as $form) {
+            $access = $this->resolveFormAccess(
+                $configuredForms,
+                $form->getHandle(),
+                $form->getSettings()->getGeneral()->allowHeadlessAccess,
+            );
+            if ($access['exposeManifest'] || $access['allowSubmit']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function handleChangeGrantsAccess(?string $currentHandle, string $newHandle, bool $allowHeadlessAccess): bool
+    {
+        if ($newHandle === $currentHandle) {
+            return false;
+        }
+
+        $current = null === $currentHandle ? [] : $this->getFormAccess($currentHandle, $allowHeadlessAccess);
+        $next = $this->getFormAccess($newHandle, $allowHeadlessAccess);
+
+        return [] !== array_diff_key(array_filter($next), array_filter($current));
     }
 
     public function requireManifestAccess(Form $form): void
@@ -145,19 +201,14 @@ class HeadlessAccessService
     public function resolveSharedCorsOrigins(): array
     {
         $origins = $this->getGlobalAllowedOrigins();
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
-        $forms = $config['headless']['forms'] ?? [];
+        foreach ($this->getConfiguredForms() as $formConfig) {
+            if (!\is_array($formConfig)) {
+                continue;
+            }
 
-        if (\is_array($forms)) {
-            foreach ($forms as $formConfig) {
-                if (!\is_array($formConfig)) {
-                    continue;
-                }
-
-                $formOrigins = $formConfig['allowedOrigins'] ?? [];
-                if (\is_array($formOrigins) && [] !== $formOrigins) {
-                    $origins = array_merge($origins, $formOrigins);
-                }
+            $formOrigins = $formConfig['allowedOrigins'] ?? [];
+            if (\is_array($formOrigins) && [] !== $formOrigins) {
+                $origins = array_merge($origins, $formOrigins);
             }
         }
 
@@ -206,15 +257,38 @@ class HeadlessAccessService
      */
     private function getFormHeadlessConfig(Form $form): array
     {
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
-        $forms = $config['headless']['forms'] ?? [];
+        $settings = $this->getConfiguredForms()[$form->getHandle()] ?? null;
 
-        if (!\is_array($forms)) {
-            return [];
+        return \is_array($settings) ? $settings : [];
+    }
+
+    private function getConfiguredForms(): array
+    {
+        $forms = $this->getHeadlessConfig()['forms'] ?? [];
+
+        return \is_array($forms) ? $forms : [];
+    }
+
+    /** @return array{exposeManifest: bool, allowSubmit: bool} */
+    private function resolveFormAccess(array $forms, string $handle, bool $allowHeadlessAccess): array
+    {
+        if (!\array_key_exists($handle, $forms)) {
+            return ['exposeManifest' => $allowHeadlessAccess, 'allowSubmit' => $allowHeadlessAccess];
         }
 
-        $handle = $form->getHandle();
+        $config = \is_array($forms[$handle]) ? $forms[$handle] : [];
 
-        return \is_array($forms[$handle] ?? null) ? $forms[$handle] : [];
+        return [
+            'exposeManifest' => (bool) ($config['exposeManifest'] ?? false),
+            'allowSubmit' => (bool) ($config['allowSubmit'] ?? false),
+        ];
+    }
+
+    private function getHeadlessConfig(): array
+    {
+        $config = \Craft::$app->config->getConfigFromFile('freeform');
+        $headless = \is_array($config) ? ($config['headless'] ?? null) : null;
+
+        return \is_array($headless) ? $headless : [];
     }
 }

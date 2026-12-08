@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Fields\Implementations\PhoneField;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use yii\base\Event;
@@ -26,11 +27,15 @@ class PhoneFieldBundle extends FeatureBundle
 
     public function attachScripts(RenderTagEvent $event): void
     {
-        if (!$event->isGenerateTag()) {
+        $generateTag = $event->isGenerateTag();
+        if (!$generateTag && !\Craft::$app->getRequest()->getIsCpRequest()) {
             return;
         }
-        foreach ($event->getForm()->getLayout()->getFields() as $field) {
-            if ($field instanceof PhoneField && $field->isInternational()) {
+
+        foreach ($event->getForm()->getLayout()->getFieldsWithRepeaterChildren() as $field) {
+            if ($field instanceof PhoneField && $field->isInternational()
+                && ($generateTag || $field->getParentField() instanceof RepeaterField)
+            ) {
                 $event->addScript(self::SCRIPT_PATH);
 
                 return;

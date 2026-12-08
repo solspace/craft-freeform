@@ -149,7 +149,8 @@ export const FieldCell: React.FC<Props> = memo(({ field }) => {
       data-field-type={type.type}
       className={classes(
         hasErrors(field.errors) && "errors",
-        (type.type === Type.Group || type.type === "form-section") && "group",
+        [Type.Group, Type.Repeater, "form-section"].includes(type.type) &&
+          "group",
         type.type === "form-section" && "form-section",
         hasContentPreview && "content-only",
         contentPreview.hasHeading && "section-heading",
@@ -185,7 +186,7 @@ export const FieldCell: React.FC<Props> = memo(({ field }) => {
 
       {instructions && <Instructions>{instructions}</Instructions>}
 
-      {type.type === Type.Group && (
+      {(type.type === Type.Group || type.type === Type.Repeater) && (
         <GroupFieldLayout field={field} layoutUid={field.properties?.layout} />
       )}
       {type.type === "form-section" && (
@@ -215,6 +216,7 @@ export const FieldCell: React.FC<Props> = memo(({ field }) => {
 
       {![
         Type.Group,
+        Type.Repeater,
         "layout",
         "content",
         "form-section",

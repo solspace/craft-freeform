@@ -38,6 +38,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
 use Solspace\Freeform\Fields\Implementations\Pro\RangeField;
 use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Fields\Implementations\Pro\RegexField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\RichTextField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
 use Solspace\Freeform\Fields\Implementations\Pro\SummaryField;
@@ -112,6 +113,7 @@ class FieldsBundle extends FeatureBundle
             RichTextField::class,
             SummaryField::class,
             GroupField::class,
+            RepeaterField::class,
             CalculationField::class,
             CardsField::class,
             BuilderTemplateField::class,

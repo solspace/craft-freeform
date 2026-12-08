@@ -6,14 +6,17 @@ use craft\helpers\ArrayHelper;
 use GuzzleHttp\HandlerStack;
 use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Models\IntegrationModel;
 
 class GetAuthorizedClientEvent extends ArrayableEvent
 {
     private array $config = [];
     private ?HandlerStack $stack = null;
 
-    public function __construct(private IntegrationInterface $integration)
-    {
+    public function __construct(
+        private IntegrationInterface $integration,
+        public readonly ?IntegrationModel $backgroundCheck = null,
+    ) {
         parent::__construct();
     }
 

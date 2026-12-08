@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Fields\Implementations\FileUpload;
 
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use yii\base\Event;
@@ -23,6 +24,14 @@ class FileRemovalOnSubmissionDelete extends FeatureBundle
         /** @var Submission $submission */
         $submission = $event->sender;
         $fields = $submission->getFieldCollection()->getList(FileUploadInterface::class);
+
+        foreach ($submission->getFieldCollection()->getList(RepeaterField::class) as $repeater) {
+            foreach ($repeater->getStoredUploadFields() as $field) {
+                foreach ($field->getValue() as $id) {
+                    \Craft::$app->elements->deleteElementById($id);
+                }
+            }
+        }
 
         foreach ($fields as $field) {
             $value = $submission->getFormFieldValue($field);

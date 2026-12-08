@@ -43,6 +43,21 @@ class JiraArrayProcessor extends FeatureBundle
         }
 
         $value = $event->getValue();
+        if ('labels' === $integrationField->getHandle()) {
+            // The shared array processor can wrap comma-separated text in a single array item.
+            $labels = [];
+            foreach ((array) $value as $item) {
+                if (\is_scalar($item)) {
+                    array_push($labels, ...explode(',', (string) $item));
+                }
+            }
+
+            $labels = array_filter(array_map('trim', $labels), static fn (string $label) => '' !== $label);
+            $event->setValue(array_values(array_unique($labels)));
+
+            return;
+        }
+
         if (\is_array($value)) {
             return;
         }

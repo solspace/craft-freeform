@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Form\Layout;
 
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\Collections\PageCollection;
 
@@ -42,6 +43,23 @@ class FormLayout implements \IteratorAggregate
         }
 
         return $this->fieldCollection;
+    }
+
+    /** @return iterable<FieldInterface> */
+    public function getFieldsWithRepeaterChildren(): iterable
+    {
+        foreach ($this->getFields() as $field) {
+            yield $field;
+            if ($field instanceof RepeaterField) {
+                foreach ($field->getLayout()?->getRows() ?? [] as $row) {
+                    foreach ($row->getFields() as $child) {
+                        if ($field->supportsDefinition($child)) {
+                            yield $child;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public function getIterator(): \ArrayIterator

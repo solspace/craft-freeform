@@ -26,6 +26,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
 use Solspace\Freeform\Fields\Implementations\Pro\RangeField;
 use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Fields\Implementations\Pro\RegexField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\RichTextField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
 use Solspace\Freeform\Fields\Implementations\Pro\SummaryField;
@@ -127,6 +128,28 @@ class ManifestFieldSerializer
             $data['content'] = ['rendered' => ['html' => (string) $field->renderInput()]];
         }
 
+        if ($field instanceof RepeaterField) {
+            $children = [];
+            $rows = [];
+            foreach ($field->getLayout()?->getRows() ?? [] as $row) {
+                $uids = [];
+                foreach ($row->getFields() as $child) {
+                    $uid = $child->getUid();
+                    if (!$uid || !$field->supportsDefinition($child)) {
+                        continue;
+                    }
+
+                    $uids[] = $uid;
+                    $children[$uid] = $this->serializeField($form, $child);
+                }
+                if ($uids) {
+                    $rows[] = ['uid' => $row->getUid(), 'fields' => $uids];
+                }
+            }
+
+            $data['layout'] = ['rows' => $rows, 'fields' => (object) $children];
+        }
+
         if ($field instanceof HtmlField || $field instanceof RichTextField) {
             $content = $field instanceof HtmlField ? $field->getContent() : (string) $field->getValue();
             $data['content'] = [
@@ -158,6 +181,16 @@ class ManifestFieldSerializer
      */
     private function serializeFrontendConfig(Form $form, FieldInterface $field): array
     {
+        if ($field instanceof RepeaterField) {
+            return [
+                'minimum' => $field->getMinimum(),
+                'maximum' => $field->getMaximum(),
+                'initial' => $field->getInitialCount(),
+                'itemLabel' => $field->getItemLabel(),
+                'addLabel' => $field->getAddLabel(),
+                'removeLabel' => $field->getRemoveLabel(),
+            ];
+        }
         if ($field instanceof LocationField) {
             return $field->getLocationConfig();
         }

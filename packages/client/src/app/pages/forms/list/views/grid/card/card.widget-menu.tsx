@@ -48,6 +48,11 @@ const choices = [
     label: "Activity & Health",
     path: "M3 12h4l3-8 4 16 3-8h4",
   },
+  {
+    type: "integration-status",
+    label: "Integration Status",
+    path: "M12 3 2.5 20h19L12 3ZM12 9v4m0 3h.01",
+  },
 ] as const;
 
 const Choice = styled(ToolbarMenuItem)`
@@ -116,11 +121,15 @@ export const WidgetTypeMenu = ({
             >
               <ul>
                 {choices
-                  .filter(
-                    ({ type }) =>
-                      type !== "activity-health" ||
-                      config.metadata?.freeform?.canViewActivity,
-                  )
+                  .filter(({ type }) => {
+                    if (type === "activity-health") {
+                      return config.metadata?.freeform?.canViewActivity;
+                    }
+                    if (type === "integration-status") {
+                      return config.permissions.integrations !== "none";
+                    }
+                    return true;
+                  })
                   .map(({ type, label, path }) => (
                     <li key={type}>
                       <Choice

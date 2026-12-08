@@ -32,6 +32,7 @@ import {
 import translate from "@ff-client/utils/translations";
 import template from "lodash/template";
 import { useMemo } from "react";
+import { getUploadRequirements } from "./upload-requirements";
 
 const emptyAssets: AssetUrlRecords = {};
 const compiledTemplates = new WeakMap<
@@ -82,6 +83,7 @@ export const useFieldPreview = (
 
     collection.generatedOptions = generatedOptions;
     collection.fetchedAssets = fetchedAssets;
+    collection.uploadRequirements = getUploadRequirements(type, collection);
     if (type?.type === "button-link")
       Object.assign(collection, buttonLinkPresentation(collection));
     if (type?.type === "icon")

@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Notifications\Parsers;
 
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Freeform;
 
 class HtmlTemplateParser
 {
@@ -30,7 +31,7 @@ class HtmlTemplateParser
                             return \sprintf(
                                 '<span contenteditable="false" data-freeform-token="%s">%s</span>',
                                 $token,
-                                $name,
+                                htmlspecialchars(Freeform::t($name), \ENT_NOQUOTES | \ENT_SUBSTITUTE, 'UTF-8'),
                             );
                         }
 

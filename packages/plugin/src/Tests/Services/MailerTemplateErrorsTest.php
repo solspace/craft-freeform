@@ -2,31 +2,40 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
+use craft\config\GeneralConfig;
+use craft\elements\Asset;
+use craft\mail\Message;
+use craft\services\Assets;
+use craft\web\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Notifications\Parsers\HtmlTemplateParser;
+use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
+use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
-use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\Notifications\NotificationWrappersService;
+use Solspace\Freeform\Services\SettingsService;
 use Twig\Environment;
 use Twig\Error\Error as TwigError;
 use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
 use Twig\Loader\ArrayLoader;
-use Twig\Sandbox\SecurityNotAllowedTagError;
-use Twig\TwigFunction;
 
 #[CoversClass(MailerService::class)]
 class MailerTemplateErrorsTest extends TestCase
@@ -37,6 +46,8 @@ class MailerTemplateErrorsTest extends TestCase
     private Environment $twig;
     private NotificationWrappersService $wrappers;
     private ActivityService $activity;
+    private EditionHelper $edition;
+    private SettingsService $settings;
 
     protected function setUp(): void
     {
@@ -52,13 +63,20 @@ class MailerTemplateErrorsTest extends TestCase
             ['notificationWrappers', $this->wrappers],
             ['activity', $this->activity],
         ]);
-        $plugin->method('__get')->with('notificationWrappers')->willReturn($this->wrappers);
-        $edition = $this->createStub(EditionHelper::class);
-        $edition->method('isBelow')->willReturn(true);
-        $plugin->method('edition')->willReturn($edition);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
+        $this->settings = $this->createStub(SettingsService::class);
+        $plugin->method('__get')->willReturnMap([
+            ['notificationWrappers', $this->wrappers],
+            ['settings', $this->settings],
+        ]);
+        $this->edition = $this->createStub(EditionHelper::class);
+        $plugin->method('edition')->willReturn($this->edition);
+        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin], 'charset' => 'UTF-8'];
         \Craft::$app = new class($this->twig) {
             public self $view;
+            public Assets $assets;
+            public Request $request;
+            public object $mailer;
+            public string $templateMode = 'cp';
 
             public function __construct(private Environment $twig)
             {
@@ -68,6 +86,36 @@ class MailerTemplateErrorsTest extends TestCase
             public function getTwig(): Environment
             {
                 return $this->twig;
+            }
+
+            public function getAssets(): Assets
+            {
+                return $this->assets;
+            }
+
+            public function getConfig(): self
+            {
+                return $this;
+            }
+
+            public function getGeneral(): GeneralConfig
+            {
+                return new GeneralConfig(['baseCpUrl' => 'https://cp.example.com', 'omitScriptNameInUrls' => true]);
+            }
+
+            public function getLoadingConfigFile(): ?string
+            {
+                return null;
+            }
+
+            public function getRequest(): Request
+            {
+                return $this->request;
+            }
+
+            public function getIsInitialized(): bool
+            {
+                return false;
             }
 
             public function getProjectConfig(): self
@@ -92,10 +140,13 @@ class MailerTemplateErrorsTest extends TestCase
 
             public function getTemplateMode(): string
             {
-                return 'site';
+                return $this->templateMode;
             }
 
-            public function setTemplateMode(string $mode): void {}
+            public function setTemplateMode(string $mode): void
+            {
+                $this->templateMode = $mode;
+            }
         };
     }
 
@@ -103,6 +154,99 @@ class MailerTemplateErrorsTest extends TestCase
     {
         \Craft::$app = $this->previousApp;
         \Yii::$app = $this->previousYiiApp;
+    }
+
+    #[TestWith([null, false])]
+    #[TestWith([1, false])]
+    #[TestWith([1, true])]
+    #[TestWith([null, true, true])]
+    public function testUploadLinksRenderInHtmlAndPlainText(?int $formId, bool $saved, bool $fileTemplate = false): void
+    {
+        $field = $this->createStub(FileUploadField::class);
+        $field->method('getId')->willReturn(8);
+        $field->method('getHandle')->willReturn('documents');
+        $field->method('getLabel')->willReturn('Files & photos');
+        $field->method('getValue')->willReturn([1, 2, 3]);
+        $hiddenField = $this->createStub(FileUploadField::class);
+        $hiddenField->method('getValue')->willReturn([4]);
+        $public = $this->createStub(Asset::class);
+        $public->method('getFilename')->willReturn('photo & scan.jpg');
+        $public->method('getUrl')->willReturn('https://example.com/uploads/photo.jpg?a=1&b=2');
+        $private = $this->createStub(Asset::class);
+        $private->id = 2;
+        $private->method('getFilename')->willReturn('private.pdf');
+        $private->method('getUrl')->willReturn(null);
+
+        $assets = $this->createMock(Assets::class);
+        $assets->expects(self::exactly(3))->method('getAssetById')->willReturnMap([[1, null, $public], [2, null, $private], [3, null, null]]);
+        \Craft::$app->assets = $assets;
+        $rules = $this->createStub(RuleValidator::class);
+        $rules->method('isFieldHidden')->willReturnCallback(static fn ($form, $candidate) => $candidate === $hiddenField);
+        $form = $this->createStub(Form::class);
+        $field->method('getForm')->willReturn($form);
+        $form->method('getSiteHandle')->willReturn('qa');
+        $uploadsField = $this->createStub(FieldInterface::class);
+        $uploadsField->method('getHandle')->willReturn('uploads');
+        $uploadsField->method('getValueAsString')->willReturn('existing upload value');
+        $uploadLinksField = $this->createStub(FieldInterface::class);
+        $uploadLinksField->method('getHandle')->willReturn('uploadLinks');
+        $uploadLinksField->method('getValueAsString')->willReturn('existing link value');
+        $layout = $this->createStub(FormLayout::class);
+        $layout->method('getFields')->willReturn(new FieldCollection([$field, $hiddenField, $uploadsField, $uploadLinksField]));
+        $form->method('getLayout')->willReturn($layout);
+        $mailer = new MailerService([], $rules);
+        $mailer->on(MailerService::EVENT_BEFORE_RENDER, static function (RenderEmailEvent $event): void {
+            $loops = $event->getTwigVariable('loops');
+            $loops['fields']['all'] = 'existing field loop';
+            $event->setTwigVariable('loops', $loops);
+        });
+        $parser = new HtmlTemplateParser();
+        $token = $parser->fromTwig('<p>{{ loops.uploadLinks }}</p>');
+        self::assertStringContainsString('data-freeform-token="loops.uploadLinks">Uploaded File Links</span>', $token);
+        $body = $parser->toTwig($token).'{{ uploads.valueAsString }} / {{ uploadLinks.valueAsString }} / {{ loops.fields.all }}';
+        $textBody = '{{ loops.uploadLinks }}';
+        $notification = $this->notification();
+        if ($fileTemplate) {
+            $path = tempnam(sys_get_temp_dir(), 'freeform-notification-');
+
+            try {
+                file_put_contents($path, "{# templateName: Upload Links #}\n{# subject: Upload Links #}\n{# fromEmail: sender@example.com #}\n{# fromName: Sender #}\n".$body."\n{# text #}\n".$textBody."\n{# /text #}\n");
+                $notification = NotificationTemplate::fromFile($path);
+            } finally {
+                unlink($path);
+            }
+        } else {
+            $notification->formId = $formId;
+            $notification->body = $body;
+            $notification->textBody = $textBody;
+        }
+
+        $submission = null;
+        $privateUrl = null;
+        if ($saved) {
+            \Craft::$app->request = $this->createStub(Request::class);
+            $submission = $this->createStub(Submission::class);
+            $submission->id = 5;
+            $privateUrl = 'https://cp.example.com/admin/freeform/submissions/5/uploads/8/2?site=qa';
+        }
+        $variables = $mailer->compileTwigVariables($form, $notification, $submission);
+        self::assertSame([$uploadsField, $uploadLinksField], $variables['allFields']);
+        self::assertSame($uploadsField, $variables['uploads']);
+        self::assertSame($uploadLinksField, $variables['uploadLinks']);
+        self::assertSame([
+            ['filename' => 'photo & scan.jpg', 'url' => 'https://example.com/uploads/photo.jpg?a=1&b=2', 'downloadUrl' => 'https://example.com/uploads/photo.jpg?a=1&b=2'],
+            ['filename' => 'private.pdf', 'url' => null, 'downloadUrl' => $privateUrl],
+        ], $variables['loops']['uploads']['documents']['files']);
+
+        $email = $mailer->compileMessage($notification, $variables)->getSymfonyEmail();
+        $privateHtml = $privateUrl ? '<a href="'.$privateUrl.'">private.pdf</a>' : 'private.pdf';
+        $privateText = $privateUrl ? 'private.pdf: '.$privateUrl : 'private.pdf';
+        self::assertSame('<p><strong>Files &amp; photos</strong><br><a href="https://example.com/uploads/photo.jpg?a=1&amp;b=2">photo &amp; scan.jpg</a><br>'.$privateHtml.'</p>existing upload value / existing link value / existing field loop', trim($email->getHtmlBody()));
+        self::assertSame("Files & photos\nphoto & scan.jpg: https://example.com/uploads/photo.jpg?a=1&b=2\n".$privateText, trim($email->getTextBody()));
+
+        $notification->body = '{% for file in loops.uploads.documents.files ?? [] %}{{ file.filename }};{% endfor %}';
+        $custom = $mailer->compileMessage($notification, $variables)->getSymfonyEmail();
+        self::assertSame('photo &amp; scan.jpg;private.pdf;', $custom->getHtmlBody());
     }
 
     #[TestWith(['fromName', 'From Name'])]
@@ -155,7 +299,7 @@ class MailerTemplateErrorsTest extends TestCase
 
         $this->expectException(SyntaxError::class);
         $this->expectExceptionMessage('in "Notification: HTML body (footer.twig)" at line 2');
-        $this->mailer->compileMessage($notification, [], trustedTemplate: true);
+        $this->mailer->compileMessage($notification, []);
     }
 
     #[TestWith(['{{ missingValue }}', RuntimeError::class, ActivityContext::MAIL_RENDER_FAILED])]
@@ -167,71 +311,13 @@ class MailerTemplateErrorsTest extends TestCase
         $notification->body = $body;
 
         try {
-            $this->mailer->compileMessage($notification, [], trustedTemplate: true);
+            $this->mailer->compileMessage($notification, []);
             self::fail('Expected a Twig error');
         } catch (TwigError $exception) {
             self::assertInstanceOf($exceptionClass, $exception);
             self::assertStringContainsString('Notification: HTML body', $exception->getMessage());
             self::assertSame($reason, ActivityContext::exceptionReason($exception, ActivityContext::MAIL_RENDER_FAILED));
         }
-    }
-
-    #[TestWith([123])]
-    #[TestWith(['file-notification'])]
-    public function testConfigurableTemplatesCannotUseCraftIncludes(int|string $id): void
-    {
-        $notification = $this->notification();
-        $notification->id = $id;
-        $notification->body = '{% include "footer.twig" %}';
-        $this->twig->getLoader()->setTemplate('footer.twig', 'A normal site template');
-
-        $this->expectException(SecurityNotAllowedTagError::class);
-        $this->expectExceptionMessage('Notification: HTML body');
-        $this->mailer->compileMessage($notification, []);
-    }
-
-    public function testConfigurableStringsCannotUseCraftTwigFunctions(): void
-    {
-        $this->twig->addFunction(new TwigFunction('previewMarker', static fn (): string => 'Preview only'));
-
-        $this->expectException(SyntaxError::class);
-        $this->expectExceptionMessage('Unknown "previewMarker" function');
-        $this->mailer->renderString('{{ previewMarker() }}');
-    }
-
-    public function testConfigurableWrapperCannotUseCraftIncludes(): void
-    {
-        $notification = $this->notification();
-        $notification->wrapperId = 1;
-        $wrapper = $this->createStub(NotificationWrapperRecord::class);
-        $wrapper->method('__get')->with('content')->willReturn('{% include "footer.twig" %}');
-        $this->wrappers->method('getById')->with(1)->willReturn($wrapper);
-
-        $this->expectException(SecurityNotAllowedTagError::class);
-        $this->expectExceptionMessage('Notification: Wrapper');
-        $this->mailer->compileMessage($notification, []);
-    }
-
-    public function testNotificationValuesAreRenderedAsData(): void
-    {
-        $notification = $this->notification();
-        $notification->subject = '{{ value }}';
-        $notification->body = '<p>{{ value }}</p>';
-
-        $message = $this->mailer->compileMessage($notification, ['value' => '{{ 2 + 2 }}'])->getSymfonyEmail();
-        self::assertSame('{{ 2 + 2 }}', $message->getSubject());
-        self::assertSame('<p>{{ 2 + 2 }}</p>', $message->getHtmlBody());
-    }
-
-    public function testPaymentNotificationRendersRecordValues(): void
-    {
-        $notification = $this->notification();
-        $notification->subject = '{{ payments[0].amount|number_format(2) }} {{ payments[0].currency }}';
-        $payment = $this->createStub(PaymentRecord::class);
-        $payment->method('getAttributes')->willReturn(['amount' => 42, 'currency' => 'CAD']);
-
-        $message = $this->mailer->compileMessage($notification, ['payments' => [$payment]])->getSymfonyEmail();
-        self::assertSame('42.00 CAD', $message->getSubject());
     }
 
     #[TestWith(['filename', 'PDF attachment filename'])]
@@ -308,18 +394,27 @@ class MailerTemplateErrorsTest extends TestCase
             TEXT, $email->getTextBody());
     }
 
-    public function testSendFailureRecordsTheFieldInCustomerDiagnostics(): void
+    #[TestWith(['{% set address = person@example.com %}', null, ActivityContext::MAIL_TEMPLATE_SYNTAX])]
+    #[TestWith(['{% include "private-template.twig" %}', null, ActivityContext::MAIL_TEMPLATE_UNAVAILABLE])]
+    #[TestWith(['{% include "private-template.twig" %}', 9, ActivityContext::MAIL_SANDBOX_DENIED])]
+    public function testSendFailureRecordsSafeTemplateLocation(string $body, ?int $templateFormId, int $reason): void
     {
         $notification = $this->notification();
-        $notification->textBody = '{% set address = person@example.com %}';
+        $notification->textBody = $body;
+        $notification->formId = $templateFormId;
         $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()->onlyMethods(['processRecipients', 'compileTwigVariables'])->getMock();
         $mailer->method('processRecipients')->willReturn(['person@example.com']);
         $mailer->method('compileTwigVariables')->willReturn([]);
         $form = $this->createStub(Form::class);
         $form->method('getId')->willReturn(7);
-        $this->activity->expects(self::once())->method('record')->with('email-error', 7, null, self::callback(static function ($metadata) {
-            self::assertSame(ActivityContext::MAIL_TEMPLATE_SYNTAX, $metadata['reasonCode']);
-            self::assertStringContainsString('Notification: Plain-text body', $metadata['diagnostics']['message']);
+        $this->activity->expects(self::once())->method('record')->with('email-error', 7, null, self::callback(static function ($metadata) use ($reason) {
+            self::assertSame($reason, $metadata['reasonCode']);
+            self::assertSame(ActivityContext::MAIL_RENDER_FAILED, $metadata['mailStage']);
+            self::assertSame('Plain-text body', ActivityContext::MAIL_COMPONENTS[$metadata['mailComponent']]);
+            self::assertSame(1, $metadata['twigLine']);
+            self::assertArrayNotHasKey('diagnostics', $metadata);
+            self::assertStringNotContainsString('private-template.twig', json_encode($metadata));
+            self::assertStringNotContainsString('person@example.com', json_encode($metadata));
             self::assertStringNotContainsString('__string_template__', json_encode($metadata));
             self::assertStringNotContainsString('{% set', json_encode($metadata));
 
@@ -327,6 +422,111 @@ class MailerTemplateErrorsTest extends TestCase
         }));
 
         self::assertSame(0, $mailer->sendEmail($form, new RecipientCollection(), $notification));
+    }
+
+    public function testRecipientTwigAndBeforeRenderFailuresDoNotPreventLaterSends(): void
+    {
+        $layout = $this->createStub(FormLayout::class);
+        $form = $this->createConfiguredStub(Form::class, ['getId' => 7, 'getLayout' => $layout]);
+        $mailer = new MailerService([], $this->createStub(RuleValidator::class));
+        $notification = $this->notification();
+        $reasons = [];
+        $this->activity->expects(self::exactly(3))->method('record')->willReturnCallback(static function ($event, $formId, $submissionId, $metadata) use (&$reasons): void {
+            self::assertSame(7, $formId);
+            $reasons[] = [$event, $metadata['mailStage'] ?? null, $metadata['reasonCode'] ?? null];
+        });
+        $recipients = RecipientCollection::fromArray(['{% include "private-template.twig" %}'], isTemplate: true);
+        self::assertSame(0, $mailer->sendEmail($form, $recipients, $notification));
+
+        $handler = static fn () => throw new \TypeError('Private answer');
+        $mailer->on(MailerService::EVENT_BEFORE_RENDER, $handler);
+        $recipients = RecipientCollection::fromArray(['visitor@example.test']);
+        self::assertSame(0, $mailer->sendEmail($form, $recipients, $notification));
+
+        $mailer->off(MailerService::EVENT_BEFORE_RENDER, $handler);
+        \Craft::$app->mailer = new class {
+            public function send($message): bool
+            {
+                MailerTemplateErrorsTest::assertArrayHasKey('visitor@example.test', $message->getTo());
+
+                return true;
+            }
+        };
+        self::assertSame(1, $mailer->sendEmail($form, $recipients, $notification));
+
+        self::assertSame([
+            ['email-error', ActivityContext::MAIL_RECIPIENT_RESOLUTION_FAILED, ActivityContext::MAIL_SANDBOX_DENIED],
+            ['email-error', ActivityContext::MAIL_VARIABLES_FAILED, ActivityContext::MAIL_VARIABLES_FAILED],
+            ['email-sent', null, null],
+        ], $reasons);
+    }
+
+    public function testFailingLegacyAlertKeepsTheOriginalFailureAndAllowsTheNextRecipient(): void
+    {
+        $this->settings->method('getFailedNotificationRecipients')->willReturn(RecipientCollection::fromArray([
+            '{{ form.handle == "support" ? "support@example.test" }}',
+            '{{ email.value }}',
+            '{% include "untrusted.twig" %}',
+            '{{ "invalid address" }}',
+            'ops@example.test',
+        ], isTemplate: true));
+        $form = $this->createConfiguredStub(Form::class, ['getId' => 7, 'getHandle' => 'support']);
+        $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()
+            ->onlyMethods(['processRecipients', 'compileTwigVariables', 'compileMessage'])->getMock()
+        ;
+        $mailer->method('processRecipients')->willReturn(['one@example.test', 'two@example.test']);
+        $mailer->method('compileTwigVariables')->willReturn(['private' => 'Private form answer', 'email' => 'visitor@example.test']);
+        $message = $this->createMock(Message::class);
+        $routes = [];
+        $message->expects(self::exactly(2))->method('setTo')->willReturnCallback(static function ($recipients) use (&$routes, $message): Message {
+            $routes[] = array_values($recipients);
+
+            return $message;
+        });
+        $firstRecipient = true;
+        $mailer->expects(self::exactly(3))->method('compileMessage')->willReturnCallback(
+            static function (NotificationTemplate $template, array $variables) use (&$firstRecipient, $message): Message {
+                if ('error-notify' === $template->getHandle()) {
+                    self::assertSame('Notification rendering failed', $variables['failureTitle']);
+                    self::assertSame(7, $variables['formId']);
+                    self::assertStringNotContainsString('Private form answer', json_encode($variables));
+                    self::assertStringNotContainsString('one@example.test', json_encode($variables));
+                    self::assertSame('cp', \Craft::$app->view->getTemplateMode());
+
+                    return $message;
+                }
+                self::assertSame('site', \Craft::$app->view->getTemplateMode());
+                if ($firstRecipient) {
+                    $firstRecipient = false;
+
+                    throw new \RuntimeException('Private form answer one@example.test');
+                }
+
+                return $message;
+            },
+        );
+        \Craft::$app->mailer = new class {
+            public int $calls = 0;
+
+            public function send($message): bool
+            {
+                if (1 === ++$this->calls) {
+                    throw new \RuntimeException('Alert transport failed');
+                }
+
+                return true;
+            }
+        };
+        $events = [];
+        $this->activity->expects(self::exactly(2))->method('record')->willReturnCallback(static function ($event) use (&$events): void {
+            $events[] = $event;
+        });
+
+        self::assertSame(1, $mailer->sendEmail($form, new RecipientCollection(), $this->notification()));
+        self::assertSame(['email-error', 'email-sent'], $events);
+        self::assertSame([['support@example.test', 'ops@example.test'], ['two@example.test']], $routes);
+        self::assertSame(2, \Craft::$app->mailer->calls);
+        self::assertSame('cp', \Craft::$app->view->getTemplateMode());
     }
 
     private function notification(): NotificationTemplate

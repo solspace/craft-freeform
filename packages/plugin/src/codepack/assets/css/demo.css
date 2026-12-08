@@ -844,6 +844,7 @@ body.freeform-spam-mode .freeform-submissions-tabs a[aria-current] { color: #8b6
 .freeform-detail-field dt { font: 500 13px/1.6 sans-serif; color: var(--browser-muted); overflow-wrap: anywhere; }
 .freeform-detail-field dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .freeform-detail-text { white-space: pre-wrap; }
+.freeform-detail-field.freeform-detail-field-repeater { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .freeform-detail-empty { color: var(--browser-muted); font: 400 13px/1.6 sans-serif; }
 .freeform-detail-meta > dl { margin: 0; padding: 18px 20px; display: grid; gap: 18px; }
 .freeform-detail-meta dt { color: var(--browser-muted); font: 400 11px/1.5 sans-serif; margin-bottom: 5px; }
@@ -863,6 +864,11 @@ body.freeform-spam-mode .freeform-submissions-tabs a[aria-current] { color: #8b6
 .freeform-detail-table th, .freeform-detail-table td { padding: 8px 12px; border-bottom: 1px solid var(--browser-border); min-width: 100px; }
 .freeform-detail-table th { background: var(--browser-soft); font-size: 12px; font-weight: 500; }
 .freeform-detail-table tr:last-child td { border-bottom: 0; }
+.freeform-detail-repeater-table :is(th, td) { vertical-align: top; }
+.freeform-detail-repeater-table :is(thead th:first-child, tbody th) { width: 1%; min-width: 5.5rem; }
+.freeform-detail-repeater-table tbody th { background: var(--browser-surface); font: inherit; font-weight: 600; }
+.freeform-detail-repeater-table tbody tr:last-child th { border-bottom: 0; }
+.freeform-detail-repeater-table td { white-space: pre-wrap; }
 .freeform-submission-detail a:focus-visible, .freeform-detail-table-scroll:focus-visible { outline: 2px solid var(--browser-blue); outline-offset: 2px; }
 @media (max-width: 900px) {
     .freeform-detail-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }

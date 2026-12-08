@@ -14,6 +14,7 @@
 namespace Solspace\Freeform\Services\Integrations;
 
 use craft\db\Query;
+use craft\helpers\Json;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Input\TabularData;
 use Solspace\Freeform\Attributes\Property\Property;
@@ -31,6 +32,7 @@ use Solspace\Freeform\Events\Integrations\SaveEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
+use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
 use Solspace\Freeform\Jobs\FormJobInterface;
@@ -40,6 +42,7 @@ use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundExcepti
 use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\PushableInterface;
 use Solspace\Freeform\Models\IntegrationModel;
@@ -121,7 +124,11 @@ class IntegrationsService extends BaseService
                 Event::trigger(self::class, self::EVENT_REGISTER_INTEGRATION_TYPES, $event);
 
                 $types = $event->getTypes();
-                usort($types, static fn (Type $a, Type $b) => strcmp($a->name, $b->name));
+                usort(
+                    $types,
+                    static fn (Type $a, Type $b) => strcmp($a->name, $b->name)
+                        ?: version_compare(ltrim($a->version ?? '', 'vV'), ltrim($b->version ?? '', 'vV')),
+                );
 
                 return $types;
             }
@@ -188,6 +195,15 @@ class IntegrationsService extends BaseService
         }
 
         return $integrations;
+    }
+
+    /** @return IntegrationModel[] */
+    public function getConnectedIntegrationsForChecks(): array
+    {
+        $this->getAllIntegrationTypes();
+        $rows = $this->getQuery()->andWhere(['integration.enabled' => true, 'integration.connectionEstablished' => true])->all();
+
+        return array_map($this->createIntegrationModel(...), $rows);
     }
 
     public function getById(int $id): ?IntegrationModel
@@ -395,10 +411,25 @@ class IntegrationsService extends BaseService
         $model->addErrors($record->getErrors());
 
         if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
-            $transaction = \Craft::$app->getDb()->beginTransaction();
+            $db = \Craft::$app->getDb();
+            $transaction = $db->beginTransaction();
 
             try {
-                $record->save(false);
+                $previousModel = null;
+                if (!$isNew && $model->enabled && $integration instanceof AiIntegrationInterface) {
+                    // Compare against the last committed selection, including concurrent saves.
+                    $metadata = $db->createCommand(
+                        'SELECT [[metadata]] FROM '.IntegrationRecord::TABLE.' WHERE [[id]] = :id AND [[enabled]] = :enabled AND [[class]] = :class FOR UPDATE',
+                        [':id' => $model->id, ':enabled' => true, ':class' => $model->class],
+                    )->queryScalar();
+                    $previousModel = Json::decodeIfJson($metadata)['model'] ?? null;
+                }
+
+                if (!$record->save(false)) {
+                    $transaction?->rollBack();
+
+                    return false;
+                }
 
                 if ($isNew) {
                     $model->id = $record->id;
@@ -407,6 +438,10 @@ class IntegrationsService extends BaseService
                 }
 
                 $transaction?->commit();
+
+                if (\is_string($previousModel) && $integration instanceof AiIntegrationInterface) {
+                    (new AiModelNotices())->recordReplacement($integration, $previousModel);
+                }
 
                 if ($triggerEvents) {
                     $this->trigger(self::EVENT_AFTER_SAVE, new SaveEvent($model, $integration, $isNew));
@@ -737,6 +772,8 @@ class IntegrationsService extends BaseService
             $type = $integration->getTypeDefinition();
             $logger = $this->loggerProvider->getLogger($integration);
 
+            $checkedAt = ConnectionCheckStatus::checkTimestamp();
+
             try {
                 $logger->info('Pushing data to '.$type->shortName, ['form' => $form->getHandle()]);
                 $freeform->get('activity')->observeIntegration($form, static fn () => $integration->push($form, $client), $integration->getId());
@@ -755,11 +792,16 @@ class IntegrationsService extends BaseService
                 if ($event->isRetry()) {
                     $client = $this->clientProvider->getAuthorizedClient($integration);
 
+                    $retryCheckedAt = ConnectionCheckStatus::checkTimestamp();
+
                     try {
                         $freeform->get('activity')->observeIntegration($form, static fn () => $integration->push($form, $client), $integration->getId(), 2);
-                    } catch (\Exception) {
+                    } catch (\Exception $retryFailure) {
                         // The Activity observer recorded the failed retry without retaining its message.
+                        $this->recordPushConnectionFailure($integration, $retryFailure, $retryCheckedAt);
                     }
+                } else {
+                    $this->recordPushConnectionFailure($integration, $exception, $checkedAt);
                 }
             }
         }
@@ -796,6 +838,23 @@ class IntegrationsService extends BaseService
     protected function createIntegrationModel(array $data): IntegrationModel
     {
         return new IntegrationModel($data);
+    }
+
+    private function recordPushConnectionFailure(IntegrationInterface $integration, \Throwable $failure, int $checkedAt): void
+    {
+        if (!$integration instanceof APIIntegration || null === $integration->getId() || !ConnectionCheckStatus::isPushAuthorizationFailure($failure)) {
+            return;
+        }
+
+        try {
+            // Use the base model rather than the form's copy with mapping overrides.
+            $model = $this->getById($integration->getId());
+            if ($model) {
+                ConnectionCheckStatus::fromCraft()->record($model, 'error', 'Authorization failed.', $checkedAt, 0);
+            }
+        } catch (\Throwable) {
+            // Connection status is informational and cannot affect form delivery.
+        }
     }
 
     private function cacheIntegrationModel(IntegrationModel $model): void

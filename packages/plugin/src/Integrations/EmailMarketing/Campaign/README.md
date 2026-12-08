@@ -1,40 +1,28 @@
 # Setup Guide
 
-This guide assumes you have the [Campaign plugin](https://putyourlightson.com/plugins/campaign) installed and set up already.
-
-## Compatibility
-
-Compatible with the `v2` version of the plugin.
-
-### Endpoints
-Maps data to the following endpoints:
-
-- **Mailing Lists** (including all Sites)
-
-### Fields
-Maps data to the following field types:
-
-- **Regular Text Fields**
+Connect the [Campaign plugin by PutYourLightsOn](https://putyourlightson.com/plugins/campaign) to add Freeform submissions to a mailing list in the same Craft install. This integration works with Campaign 3.x on Craft 5.
 
 ## Setup Instructions
-Freeform will detect if the _Campaign_ plugin is installed and then show it as an option to use. Because it's a Craft plugin, the setup is much simpler:
 
-### 1. Setup Integration on your site
+<VerticalStepWrapper>
+### Add the Campaign integration
 
-- Click the **Save** button.
+Install and enable Campaign in Craft and create at least one mailing list. Click **Save** on this Campaign integration. Freeform detects the installed plugin. The connection uses Craft directly and does not require an API key. If Freeform shows **Verify credentials**, use it to confirm that Campaign is installed.
 
-### 2. Configure the Form
+</StepMarkdown>
+### Configure the form
 
-To use this integration on your form(s), you'll need to configure each form individually.
+Enable the Campaign connection in the form builder’s **Integrations** tab. Choose the **Target Email Field** and a **Mailing List**. On a multi-site install, Freeform includes lists from all sites and shows the site beside each list name.
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Campaign** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Choose a Freeform field to be the target opt-in field.
-    - Select a mailing list that new users should be subscribed to.
-    - Map Freeform fields to the Campaign fields as you wish.
+If you only want opted-in submissions sent to Campaign, select an **Opt-in Field**. Freeform skips the integration when the selected field is unchecked. Under **Custom Fields**, map fields from Campaign’s contact field layout, such as plain text, numbers, or checkboxes. Save the form.
+
+</StepMarkdown>
+### Test the subscription
+
+Send a submission with a test address. In Campaign, open the selected mailing list and check the contact and mapped fields. Campaign uses the mailing list type’s subscription verification setting. If verification is required, open the confirmation email and confirm the test subscription before checking that it is active.
+
+</StepMarkdown>
+</VerticalStepWrapper>
 
 ---
 

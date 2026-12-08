@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Services;
 
+use craft\db\Query;
 use craft\elements\User;
 use craft\helpers\App;
 use Solspace\Freeform\Elements\Submission;
@@ -65,7 +66,7 @@ class SubmissionReplyService
 
     public function getReplyState(Submission $submission, bool $hasSentReply): string
     {
-        if ($hasSentReply) {
+        if ($hasSentReply || $submission->hasPurgedReplies) {
             return 'replied';
         }
 
@@ -178,6 +179,63 @@ class SubmissionReplyService
     public function getLatestSent(int $submissionId): ?SubmissionReplyRecord
     {
         return SubmissionReplyRecord::sentReplies()->andWhere(['reply.submissionId' => $submissionId])->one();
+    }
+
+    public function purgeExpiredReplies(): void
+    {
+        $days = $this->getSettings()->getEmailReplyRetentionDays();
+        if (!$days || !Freeform::getInstance()->isPro()) {
+            return;
+        }
+
+        // Limit each queue run so large backlogs can be cleared over several jobs.
+        $this->purgeReplies($days, maxBatches: 20);
+    }
+
+    public function countSentReplies(?int $formId): int
+    {
+        return (int) $this->getSentRepliesQuery($formId)->count();
+    }
+
+    public function purgeReplies(?int $days, ?int $formId = null, ?int $maxBatches = null): int
+    {
+        $query = $this->getSentRepliesQuery($formId);
+        if (null !== $days) {
+            $cutoff = new \DateTimeImmutable("-{$days} days", new \DateTimeZone('UTC'));
+            $query->andWhere(['<=', 'sentAt', $cutoff->format('Y-m-d H:i:s')]);
+        }
+
+        $db = \Craft::$app->getDb();
+        $table = SubmissionReplyRecord::tableName();
+        $query->select(['id', 'submissionId'])->orderBy(['sentAt' => \SORT_ASC, 'id' => \SORT_ASC])->limit(500);
+        $total = 0;
+
+        for ($batch = 0; null === $maxBatches || $batch < $maxBatches; ++$batch) {
+            $deleted = $db->transaction(static function () use ($db, $table, $query): int {
+                $rows = $query->all($db);
+                if (!$rows) {
+                    return 0;
+                }
+
+                $db->createCommand()->update(
+                    Submission::TABLE,
+                    ['hasPurgedReplies' => true],
+                    ['id' => array_unique(array_column($rows, 'submissionId')), 'hasPurgedReplies' => false],
+                )->execute();
+
+                return $db->createCommand()->delete(
+                    $table,
+                    ['and', $query->where, ['id' => array_column($rows, 'id')]],
+                )->execute();
+            });
+            $total += $deleted;
+
+            if ($deleted < 500) {
+                break;
+            }
+        }
+
+        return $total;
     }
 
     /**
@@ -350,6 +408,17 @@ class SubmissionReplyService
         $reply->refresh();
 
         return $claimed ? $this->deliver($submission, $reply, $senderName, $senderId) : $reply;
+    }
+
+    private function getSentRepliesQuery(?int $formId): Query
+    {
+        $query = (new Query())->from(SubmissionReplyRecord::tableName())->where(['status' => SubmissionReplyRecord::SENT]);
+        if (null !== $formId) {
+            $submissions = (new Query())->select('id')->from(Submission::TABLE)->where(['formId' => $formId]);
+            $query->andWhere(['submissionId' => $submissions]);
+        }
+
+        return $query;
     }
 
     private function isEnabled(): bool

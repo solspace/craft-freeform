@@ -58,7 +58,7 @@ class ActivityExport
                 'formId' => $row['formId'] ? (int) $row['formId'] : null,
                 'submissionId' => $row['submissionId'] ? (int) $row['submissionId'] : null,
                 'resolvedAtUtc' => !empty($row['resolvedAt']) ? (new \DateTimeImmutable($row['resolvedAt'], new \DateTimeZone('UTC')))->format(\DATE_ATOM) : null,
-                'metadata' => (object) ActivityPolicy::metadata(\is_array($metadata) ? $metadata : []),
+                'metadata' => (object) ActivityPolicy::metadata(\is_array($metadata) ? $metadata : [], $row['event']),
             ];
             if ('csv' === $format) {
                 $record['metadata'] = json_encode($record['metadata'], \JSON_THROW_ON_ERROR);

@@ -14,12 +14,17 @@ import axios from "axios";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Integration } from "../integration.types";
+import {
+  type ModelNotice,
+  useIntegrationStatus,
+} from "../integration-status.queries";
 
+import { InlineNoticeExternalIcon, SettingsWarning } from "./editor.styles";
 import type { IntegrationState } from "./editor.types";
 
 const OTHER = "__freeform_custom_model__";
 
-type Model = { id: string; label: string };
+type Model = { id: string; label: string; notice?: ModelNotice };
 type ModelResponse = { models: Model[]; available: boolean };
 
 type Props = {
@@ -71,6 +76,7 @@ export const ModelInput: FC<Props> = ({
   onUpdate,
 }) => {
   const provider = integration.type.name;
+  const { data: status } = useIntegrationStatus();
   const value = String(values.metadata.model ?? property.value ?? "");
   const apiKey = String(
     values.metadata.apiKey ??
@@ -119,7 +125,17 @@ export const ModelInput: FC<Props> = ({
   }, [apiKey, provider, refresh]);
 
   const models = result?.models ?? [];
-  const listed = models.some((model) => model.id === value);
+  const selected = models.find((model) => model.id === value);
+  const listed = !!selected;
+  const savedNotice = status?.saved.find(
+    (notice) => notice.id === integration.id && notice.model === value,
+  );
+  const notice =
+    savedNotice ??
+    (Object.hasOwn(status?.registry[provider] ?? {}, value)
+      ? status?.registry[provider]?.[value]
+      : undefined) ??
+    selected?.notice;
   const custom = showOther || (!!value && !listed && result !== undefined);
   const options: Option[] = useMemo(() => {
     const items = models.map((model) => ({
@@ -147,7 +163,12 @@ export const ModelInput: FC<Props> = ({
       return;
     }
 
-    const recommended = recommendModel(provider, models);
+    const availableModels = models.filter(
+      (model) =>
+        !model.notice &&
+        !Object.hasOwn(status?.registry[provider] ?? {}, model.id),
+    );
+    const recommended = recommendModel(provider, availableModels);
     if (recommended && recommended !== value) onUpdate?.("model", recommended);
   }, [
     integration.id,
@@ -155,6 +176,7 @@ export const ModelInput: FC<Props> = ({
     models,
     values.metadata.model,
     property.value,
+    status,
     provider,
     value,
     onUpdate,
@@ -163,7 +185,7 @@ export const ModelInput: FC<Props> = ({
   return (
     <>
       <Control property={property} errors={errors?.metadata?.model}>
-        <div className="flex" style={{ gap: 8 }}>
+        <div className="flex" style={{ alignItems: "stretch", gap: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <Dropdown
               value={custom ? OTHER : value}
@@ -224,6 +246,49 @@ export const ModelInput: FC<Props> = ({
             onUpdate?.("model", next);
           }}
         />
+      )}
+
+      {notice && (
+        <SettingsWarning role="status">
+          {notice.status === "retired" &&
+            translate(
+              "This model was retired on {date}. Select a supported model.",
+              { date: notice.date ?? "" },
+            )}
+          {notice.status === "retiring" &&
+            translate(
+              "This model is scheduled to retire on {date}. Select and test a replacement before then.",
+              { date: notice.date ?? "" },
+            )}
+          {notice.status === "unavailable" &&
+            translate(
+              "The provider recently rejected this model. Check the model ID and account access.",
+            )}
+          {notice.replacement && (
+            <>
+              {" "}
+              {translate("Provider recommendation: {model}.", {
+                model: notice.replacement,
+              })}
+            </>
+          )}
+          {notice.source && (
+            <>
+              {" "}
+              <a href={notice.source} target="_blank" rel="noreferrer">
+                {translate("Provider notice")}
+                <InlineNoticeExternalIcon aria-hidden="true" />
+              </a>
+            </>
+          )}
+        </SettingsWarning>
+      )}
+      {!notice && !!value && !!result?.available && !listed && (
+        <p role="status">
+          {translate(
+            "This model is not listed for this connection. Verify the ID and account access if requests fail.",
+          )}
+        </p>
       )}
     </>
   );

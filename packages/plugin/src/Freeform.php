@@ -64,6 +64,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
 use Solspace\Freeform\Fields\Implementations\Pro\RangeField;
 use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Fields\Implementations\Pro\RegexField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Implementations\Pro\WebsiteField;
@@ -195,6 +196,7 @@ class Freeform extends Plugin
     public const PERMISSION_FORMS_CREATE = 'freeform-formsCreate';
     public const PERMISSION_FORMS_DELETE = 'freeform-formsDelete';
     public const PERMISSION_FORMS_MANAGE = 'freeform-formsManage';
+    public const PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS = 'freeform-formsManageHeadlessAccess';
     public const PERMISSION_FORMS_MANAGE_INDIVIDUAL = 'freeform-formsManageIndividual';
     public const PERMISSION_MANAGE_PERMISSIONS = 'freeform-managePermissions';
     public const PERMISSION_SETTINGS_ACCESS = 'freeform-settingsAccess';
@@ -297,9 +299,22 @@ class Freeform extends Plugin
         }
     }
 
+    public function getControlPanelIcon(): string
+    {
+        if ($this->isPro()) {
+            $icon = $this->getSettings()->controlPanelIcon;
+            if ($this->formIcons->getSvg($icon)) {
+                return $icon;
+            }
+        }
+
+        return '@freeform/icon-mask.svg';
+    }
+
     public function getCpNavItem(): ?array
     {
         $navItem = parent::getCpNavItem();
+        $navItem['icon'] = $this->getControlPanelIcon();
 
         $event = new RegisterCpSubnavItemsEvent($navItem, []);
         $this->trigger(self::EVENT_REGISTER_SUBNAV_ITEMS, $event);
@@ -429,6 +444,7 @@ class Freeform extends Plugin
         $group->label = 'Special';
         $group->color = '#5d9901';
         $group->types = [
+            RepeaterField::class,
             TableField::class,
             ConfirmationField::class,
             PasswordField::class,

@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'Automatically Purge Saved Replies' => 'Opgeslagen antwoorden automatisch verwijderen',
+    'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.' => 'Schakel dit in om verzonden antwoorden die in Freeform zijn opgeslagen automatisch te verwijderen. De inzending blijft gemarkeerd als beantwoord.',
+    'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.' => 'Als u deze instelling opslaat, worden opgeslagen antwoorden definitief verwijderd zodra de gekozen bewaartermijn is verstreken. Dat geldt ook voor antwoorden die die termijn al hebben bereikt.',
+    'Days After Reply Was Sent to Purge' => 'Verwijderen na dit aantal dagen sinds verzending',
+    'Choose how many days to keep each reply after it was sent.' => 'Kies hoeveel dagen u elk antwoord na verzending wilt bewaren.',
+    'Freeform: Purging Old Submission Replies' => 'Freeform: Oude antwoorden op inzendingen verwijderen',
+    '{count, number} days' => '{count, number} dagen',
     'All workflows keep a history of sent replies.' => 'Alle workflows bewaren de geschiedenis van verzonden antwoorden.',
     'Allow Email Responses in the Control Panel' => 'E-mailantwoorden in het beheerpaneel toestaan',
     'Allow staff with permission to email a reply from a submission. The workflow and defaults below take effect when this is enabled.' => 'Medewerkers met toestemming kunnen vanuit een inzending per e-mail antwoorden. De workflow en standaardteksten hieronder gelden zodra deze optie aanstaat.',

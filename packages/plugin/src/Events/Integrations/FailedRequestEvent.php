@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Events\Integrations;
 use craft\events\CancelableEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Models\IntegrationModel;
 
 class FailedRequestEvent extends CancelableEvent
 {
@@ -14,6 +15,8 @@ class FailedRequestEvent extends CancelableEvent
         private ?Form $form,
         private IntegrationInterface $integration,
         private \Exception $exception,
+        public readonly bool $isConnectionCheck = false,
+        public readonly ?IntegrationModel $backgroundCheck = null,
     ) {
         parent::__construct();
     }

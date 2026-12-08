@@ -29,6 +29,7 @@ class SubmissionReplyTable
             ->addField('attempt', $migration->integer()->notNull()->defaultValue(1))
             ->addIndex(['submissionId', 'requestKey'], true)
             ->addIndex(['submissionId', 'status', 'sentAt', 'id'], name: 'last_sent_idx')
+            ->addIndex(['status', 'sentAt', 'id'])
             ->addForeignKey('submissionId', 'freeform_submissions', 'id', ForeignKey::CASCADE, name: $foreignKeyName)
         ;
     }

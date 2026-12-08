@@ -17,6 +17,7 @@ use craft\web\Response as CraftResponse;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Records\IntegrationRecord;
+use Solspace\Freeform\Services\Integrations\ScheduledConnectionChecks;
 
 class QueueController extends BaseController
 {
@@ -56,6 +57,7 @@ class QueueController extends BaseController
         $error = null;
 
         try {
+            \Craft::$container->get(ScheduledConnectionChecks::class)->enqueue();
             \Craft::$app->getQueue()->run();
             $processed = true;
         } catch (\Throwable $e) {

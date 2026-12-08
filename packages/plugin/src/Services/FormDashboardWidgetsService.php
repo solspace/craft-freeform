@@ -9,6 +9,7 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Records\FormGroupsRecord;
 use Solspace\Freeform\Widgets\Pro\ActivityHealthWidget;
+use Solspace\Freeform\Widgets\Pro\IntegrationStatusWidget;
 use Solspace\Freeform\Widgets\Pro\LinearChartsWidget;
 use Solspace\Freeform\Widgets\Pro\RadialChartsWidget;
 use Solspace\Freeform\Widgets\Pro\RecentWidget;
@@ -26,12 +27,13 @@ class FormDashboardWidgetsService
         'recent' => RecentWidget::class,
         'quick-form' => QuickFormWidget::class,
         'activity-health' => ActivityHealthWidget::class,
+        'integration-status' => IntegrationStatusWidget::class,
     ];
 
     private const EXTRA_SIZES = [
-        '3x2' => ['linear', 'recent', 'activity-health'],
-        '3x3' => ['linear', 'recent', 'radial', 'quick-form', 'activity-health'],
-        '2x3' => ['quick-form', 'recent', 'radial', 'activity-health'],
+        '3x2' => ['linear', 'recent', 'activity-health', 'integration-status'],
+        '3x3' => ['linear', 'recent', 'radial', 'quick-form', 'activity-health', 'integration-status'],
+        '2x3' => ['quick-form', 'recent', 'radial', 'activity-health', 'integration-status'],
     ];
 
     public function requireAccess(int $siteId): void
@@ -51,7 +53,11 @@ class FormDashboardWidgetsService
 
     public function getAvailableTypes(string $style = 'activity'): array
     {
-        return array_filter(self::TYPES, static fn ($class) => ActivityHealthWidget::class !== $class || ActivityHealthService::canAccess($style));
+        return array_filter(self::TYPES, static fn ($class) => match ($class) {
+            ActivityHealthWidget::class => ActivityHealthService::canAccess($style),
+            IntegrationStatusWidget::class => PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS),
+            default => true,
+        });
     }
 
     public function getItem(int $siteId, string $uid): array
@@ -103,6 +109,11 @@ class FormDashboardWidgetsService
             if (!ActivityHealthService::canAccess()) {
                 throw new ForbiddenHttpException('Activity access is required.');
             }
+
+            return $widget;
+        }
+        if ($widget instanceof IntegrationStatusWidget) {
+            PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
 
             return $widget;
         }

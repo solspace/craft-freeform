@@ -108,6 +108,10 @@ class PermissionsBundle extends FeatureBundle
                 'nested' => [
                     Freeform::PERMISSION_FORMS_CREATE => ['label' => Freeform::t('Create New Forms')],
                     Freeform::PERMISSION_FORMS_DELETE => ['label' => Freeform::t('Delete Forms')],
+                    Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS => [
+                        'label' => Freeform::t('Manage Headless Access'),
+                        'info' => Freeform::t('Allow users to publish forms they manage through the public headless API.'),
+                    ],
                     Freeform::PERMISSION_FORMS_MANAGE => [
                         'label' => Freeform::t('Manage All Forms'),
                         'info' => Freeform::t("If you'd like to give users access to all forms, check off this checkbox. It will also override any selections in the 'Manage Forms Individually' settings."),

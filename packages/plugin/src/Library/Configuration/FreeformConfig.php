@@ -10,6 +10,7 @@ use Solspace\Freeform\Library\Helpers\DarkModeTipHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Services\ActivityHealthService;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\SettingsService;
 
 class FreeformConfig implements \JsonSerializable
@@ -27,6 +28,8 @@ class FreeformConfig implements \JsonSerializable
         $settingsModel = $settings->getSettingsModel();
         $edition = $plugin->edition();
         $canOrganizeForms = PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE);
+        $headless = \Craft::$container->get(HeadlessAccessService::class);
+        $canManageHeadlessAccess = $headless->isEnabled() && PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS);
         $limitations = $limitedUserChecker->getAll();
         if (!$canOrganizeForms) {
             $limitations['layout.fieldManager'] = false;
@@ -37,6 +40,14 @@ class FreeformConfig implements \JsonSerializable
         if (empty($sites)) {
             $sites = [\Craft::$app->sites->getCurrentSite()];
         }
+
+        $editorLanguage = match (strtolower(strtok(\Craft::$app->language, '-_'))) {
+            'fr' => 'fr-FR',
+            'de' => 'de',
+            'it' => 'it',
+            'nl' => 'nl',
+            default => null,
+        };
 
         $this->config = [
             'templates' => [
@@ -64,12 +75,18 @@ class FreeformConfig implements \JsonSerializable
                     'canOrganizeForms' => $canOrganizeForms,
                     'canDelete' => PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_DELETE),
                     'canManageHtmlEmbeds' => PermissionHelper::isAdmin(),
+                    'canManageHeadlessAccess' => $canManageHeadlessAccess,
+                    'configuredHeadlessForms' => (object) ($canManageHeadlessAccess ? $headless->getConfiguredFormAccess() : []),
                     'canUseSetupGuide' => $settings->canUseSetupGuide(),
                     'darkModeTip' => DarkModeTipHelper::getConfig(),
                     'canViewActivity' => ActivityHealthService::canAccess($settingsModel->getEffectiveLoggingStyle()),
                 ],
                 'tinymce' => [
                     'stylesPath' => \Craft::$app->assetManager->getPublishedUrl('@freeform/Resources/css/cp/tinymce/style.css', true),
+                    ...($editorLanguage ? [
+                        'language' => $editorLanguage,
+                        'language_url' => \Craft::$app->assetManager->getPublishedUrl('@freeform/Resources/js/external/tinymce-langs/'.$editorLanguage.'.js', true),
+                    ] : []),
                 ],
             ],
             'editions' => [

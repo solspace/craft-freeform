@@ -6,6 +6,7 @@ use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Events\Forms\HeadlessRequestEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Form\Form;
 use yii\base\Event;
@@ -38,6 +39,12 @@ class HeadlessRequestContext
 
             // Resume hydrate often posts empty defaults — don't wipe loaded draft values.
             if ($draftLoaded && self::isEmptyPostedValue($posted) && !$this->isFieldValueEmpty($field->getValue())) {
+                continue;
+            }
+
+            if ($field instanceof RepeaterField) {
+                $field->acceptApiValue($posted);
+
                 continue;
             }
 

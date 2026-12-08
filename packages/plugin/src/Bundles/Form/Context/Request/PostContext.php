@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Form\Context\Request;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Form\Form;
 use yii\base\Event;
@@ -48,6 +49,11 @@ class PostContext
             }
 
             $postedValue = $request->post($field->getHandle());
+            if ($field instanceof RepeaterField) {
+                $field->acceptPost($postedValue);
+
+                continue;
+            }
 
             $event = new TransformValueEvent($field, $postedValue);
             Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, $event);

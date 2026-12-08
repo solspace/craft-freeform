@@ -1,77 +1,26 @@
-# Setup Guide
+# ActiveCampaign CRM setup
 
-This guide assumes you have an [ActiveCampaign](https://www.activecampaign.com) account already.
+Use **ActiveCampaign under CRM** to sync contacts and accounts and create deals. This connection uses the ActiveCampaign v3 API.
 
-## Compatibility
+## Connect ActiveCampaign
 
-Uses `v3` of the REST API.
+In ActiveCampaign, go to **Settings → Developer** and copy the **API URL** and **API Key**. In Freeform, paste the key into **API Token** and copy the API URL as shown in ActiveCampaign. Save the connection and click **Verify credentials**. [Find your API credentials in ActiveCampaign](https://help.activecampaign.com/hc/en-us/articles/207317590-Getting-started-with-the-API).
 
-### Endpoints
-Maps data to the following endpoints:
+### Configure the form
 
-- **Deals**
-- **Contact**
-- **Account**
+1. If the form creates deals, set the connection’s **Pipeline** and **Stage** by name or ID. Set **Owner** by username or ID unless the ActiveCampaign pipeline assigns owners automatically.
+2. In the form builder’s **Integrations** tab, enable the CRM connection. Turn on the record types you need: **Map to Contact**, **Map to Deal**, or **Map to Account**. Map the applicable standard and custom fields.
+3. For contacts, map **Email**. For accounts, map **Name**. For deals, map **Title**, **Value**, and **Currency**. Provide the pipeline, stage, and owner through the connection settings or the deal mappings. Enable contact mapping so the deal can be linked to its primary contact.
 
-### Fields
-Maps data to the following field types:
+Freeform matches contacts by email and reuses matching accounts by name. Each qualifying submission can create a new deal. If a contact is already linked to a different account, Freeform leaves that association in place.
 
-- **Standard**
-- **Custom**
+### Subscribe from the CRM connection
 
-## Duplicate Check & Update
+To subscribe a CRM contact without adding a separate Email Marketing connection, map the contact’s **List** field to a numeric ActiveCampaign list ID. Use a field populated only when the submitter has opted in. The CRM connection does not use the Email Marketing **Opt-in Field** setting.
 
-- Duplicate check on **Contact** email address (will update other details if it matches instead of creating a new contact).
-- Duplicate check on **Account** name (will use an existing account if the value matches instead of creating a new one).
+### Test the connection
 
-## Setup Instructions
-
-### 1. Create & get API Key from ActiveCampaign
-
-- Go to the [ActiveCampaign website](https://www.activecampaign.com) and log into your account.
-- At the bottom left corner, click on the Settings nav menu option / gear icon (above the profile icon).
-- On the next page, click the **Developer** subnav option near the middle of the page.
-- Copy the values in the **API URL** and **API Key** fields.
-
-### 2. Set up Integration on your site
-
-- Switch back to this integration tab.
-- Paste the **API URL** value from ActiveCampaign into the **API URL** field in Freeform.
-- Paste the **API Key** value from ActiveCampaign into the **API Key** field in Freeform.
-
-### 3. Additional Configuration
-
-- In the **Pipeline** field, enter the name or ID of the ActiveCampaign Pipeline you wish to have *Deal* data sent to, e.g. `My Pipeline`.
-- In the **Stage** field, enter the name or ID of the ActiveCampaign Stage you wish to have *Deal* data sent to, e.g. `To Contact`.
-- In the **Owner** field (optional), enter the username or ID of the ActiveCampaign user to assign as the *Deal* owner.
-- Click the **Save** button.
-
-### 4. Verify Authorization
-
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
-
-### 5. Configure the Form
-
-To use this integration on your form(s), you'll need to configure each form individually.
-
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **ActiveCampaign** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Select the API endpoints you wish to map to.
-    - Map Freeform fields to the ActiveCampaign fields as needed.
-
-## Notes
-
-When setting up the form inside the form builder, please be sure to map all required fields for *Deal*:
-- Currency, e.g. use a hidden field that contains `usd` or `eur`.
-- Owner (ID), e.g. use a hidden field that contains `1`.
-- Value ($ amount), e.g. use a hidden field that contains `500.00` or a regular input/select that allows the user to select the value, etc.
-
-If you want the form submitter to automatically (or optionally) be opted into an ActiveCampaign mailing list, use a hidden field or dropdown, radioes, checkbox, etc that contains the ID of the mailing list you wish to have them subscribed to. Then map that field to the **Mailing List ID** field under *Contact*.
+Submit test data and verify the expected contact, account, or deal in ActiveCampaign. For a deal, check the primary contact, pipeline, stage, owner, and value. ActiveCampaign requires custom fields without defaults to be present when a deal is created. Freeform sends its mapped deal custom fields after creation, so set defaults in ActiveCampaign for required custom fields and test before going live. [ActiveCampaign’s deal requirements](https://developers.activecampaign.com/reference/create-a-deal-new)
 
 ---
 

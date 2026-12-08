@@ -1,4 +1,5 @@
 import { FormComponent } from "@components/form-controls";
+import config from "@config/freeform/freeform.config";
 import { useAppDispatch } from "@editor/store";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
 import { formActions } from "@editor/store/slices/form";
@@ -10,6 +11,8 @@ import type { SettingsNamespace } from "@ff-client/types/forms";
 import type { Property } from "@ff-client/types/properties";
 import type React from "react";
 import { useSelector } from "react-redux";
+
+import { ConfiguredHeadlessAccess } from "./configured-headless-access";
 
 type Props = {
   namespace: string;
@@ -61,6 +64,27 @@ export const FieldComponent: React.FC<Props> = ({ namespace, property }) => {
 
   const errors: string[] | undefined =
     formErrors?.[namespace]?.[property.handle];
+
+  if (namespace === "general" && property.handle === "allowHeadlessAccess") {
+    const { canManageHeadlessAccess, configuredHeadlessForms } =
+      config.metadata.freeform;
+    if (!canManageHeadlessAccess) {
+      return null;
+    }
+
+    const handle = String(context.handle ?? form.handle);
+    if (
+      configuredHeadlessForms &&
+      Object.hasOwn(configuredHeadlessForms, handle)
+    ) {
+      return (
+        <ConfiguredHeadlessAccess
+          label={property.label}
+          {...configuredHeadlessForms[handle]}
+        />
+      );
+    }
+  }
 
   return (
     <FormComponent

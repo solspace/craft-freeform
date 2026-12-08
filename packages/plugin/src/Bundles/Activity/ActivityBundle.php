@@ -132,7 +132,8 @@ class ActivityBundle extends FeatureBundle
 
     public function integrationFailed(FailedRequestEvent $event): void
     {
-        if ($this->service()->hasRecordedIntegrationFailure($event->getException())) {
+        // Connection checks record their own activity when a new failure begins.
+        if ($event->isConnectionCheck || $this->service()->hasRecordedIntegrationFailure($event->getException())) {
             return;
         }
         $metadata = ActivityContext::integrationFailure($event->getException()) + ['integrationId' => $event->getIntegration()->getId(), 'attempt' => 1, 'diagnostics' => ActivityDiagnostics::fromException($event->getException())];

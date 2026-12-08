@@ -12,6 +12,70 @@
 ### Fixed
 - Fixed placement, sizing, and rendering of nested layouts, content, and Form areas across the builder, front end, and submission views.
 
+## 5.19.5 - 2026-12-08
+
+### Added
+- Added a **Repeater** field in Freeform Pro for repeatable groups of fields, with configurable item counts, per-item validation, and support for submission editing, exports, GraphQL, and the Headless API. [#2732](https://github.com/solspace/craft-freeform/pull/2732)
+- Added **Integration Status** with manual and background connection checks, affected form counts, and provider notices. Connection failures and recoveries appear in the Activity Log. Pro adds a Forms dashboard widget.
+- Added a **Pipedrive v2** integration with the same record creation and field mapping options as v1. People, organizations, deals, and duplicate searches use v2 endpoints. Leads, notes, and connection checks still use v1. Follow the [Pipedrive migration guide](https://docs.solspace.com/craft/freeform/v5/integrations/pipedrive/#switch-from-pipedrive-v1-to-v2) to test a separate connection and recreate your form mappings before switching.
+- Added **Enable Headless API** in General Settings and **Public Headless Access** in the form builder for editors with **Manage Headless Access** permission. Both settings default to off. Explicit settings in `config/freeform.php` take precedence.
+- Added source submission IDs, UIDs, incremental IDs, and creation dates to Freeform Data JSON exports that include submissions.
+- Added selectable control panel icons and **Plugin Badge** options for integration notices and errors.
+
+### Changed
+- Survey PDF exports now use Dompdf, replacing the TCPDF dependency.
+
+### Fixed
+- Improved notification failure reporting without logging submission values or recipient addresses. Eligible preparation failures retry, and Freeform reports failures for deleted sites and bulk resends with zero accepted notifications. [#2733](https://github.com/solspace/craft-freeform/pull/2733)
+- Fixed missing notification resend buttons on mobile. [#2738](https://github.com/solspace/craft-freeform/issues/2738)
+- Fixed a Craft 5.12 compatibility error in headless profile submissions. [#2740](https://github.com/solspace/craft-freeform/issues/2740)
+- The Formie v3 importer now converts compatible Repeater fields to Freeform Pro Repeater fields.
+- Updated the Jira integration to use supported endpoints for loading issue types and selecting a default project. Existing connections and field mappings are preserved.
+- Fixed Jira field mappings so comma-separated values in **Labels** create separate labels on the issue.
+- Filled in missing control panel translations and improved field styling in the builder and built-in form templates.
+
+### Security
+- Strengthened permission and file path checks for file-based notification templates, including templates created through migration.
+- Updated the `minimatch` build dependency to 11.0.10 to address a Dependabot alert.
+
+## 5.19.4 - 2026-12-03
+
+### Added
+- Added **Uploaded File Links** under **Submission** in the `@` picker for shared and form-specific notifications. Use `{{ loops.uploadLinks }}` for ready-made links or `loops.uploads` for custom markup. Private downloads require Craft permissions. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+- Added optional saved-reply cleanup in **Settings → Submission Replies** and via `freeform/purge/replies` in Freeform Pro. Cleanup preserves replied status.
+- Added Account creation to Microsoft Dynamics 365 and the option to link a new Contact to an existing Account or one created by the same submission.
+
+### Changed
+- Clarified accepted formats, file counts, and size limits in upload hints across the builder and built-in templates.
+
+### Fixed
+- Improved contrast for selected code in the notification editor and the File Upload preview in dark mode.
+- Improved Microsoft Dynamics 365 delivery logs with per-record outcomes and IDs when available. Dataverse errors now omit credentials and request and response bodies.
+
+### Security
+- Updated DOMPurify to 3.5.0 to address HTML sanitization vulnerabilities.
+
+## 5.19.3 - 2026-12-02
+
+### Added
+- Added sorting to the email template and wrapper lists. Sort by name, handle, or file name, depending on the list. The default is **Name (A–Z)**. [#2726](https://github.com/solspace/craft-freeform/discussions/2726)
+
+### Fixed
+- Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2730](https://github.com/solspace/craft-freeform/issues/2730)
+- Fixed headless File Drag & Drop so visitors can remove uploaded files and submit the files they keep. Headless projects using Freeform’s client need the updated `@solspace/freeform-core` and `@solspace/freeform-extensions` packages.
+- Removed a legacy index from the shared CRM field cache that caused Salesforce Lead fields to disappear from **Field Mapping**. [#2725](https://github.com/solspace/craft-freeform/issues/2725)
+- Fixed a regression from 5.13.6 that prevented custom submission attributes registered through Craft’s search events from being indexed. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
+- Improved the contrast of read-only text areas in the form builder in dark mode.
+- Aligned the **No results found** message with the template list when a search returns no matches.
+
+## 5.19.2 - 2026-12-02
+
+### Fixed
+- Temporarily restored shared notification template rendering from before the 5.19.1 sandbox expansion so env vars, `{% extends %}`, wrappers, and file-based templates work again without extra config. Form-specific templates remain sandboxed. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+
+### Security
+- Updated the `minimatch` build dependency to 11.0.8 to address Dependabot security alerts.
+
 ## 5.19.1 - 2026-12-02
 
 ### Added

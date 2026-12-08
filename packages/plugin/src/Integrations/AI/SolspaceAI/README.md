@@ -1,12 +1,32 @@
 # SolspaceAI Integration
 
-The **SolspaceAI** integration makes it easy to bring powerful AI capabilities directly into your forms with no extra setup required. [Generate entire forms from a prompt or reference PDF/image](https://docs.solspace.com/craft/freeform/v5/forms/builder/#create-forms-with-ai), [analyze and categorize submission data](https://docs.solspace.com/craft/freeform/v5/forms/fields/#ai), and [reduce spam with intelligent detection](https://docs.solspace.com/craft/freeform/v5/integrations/ai-spam-analysis/), all from within Freeform.
-
-Built and maintained by [Solspace](https://solspace.com), the team behind _Freeform_, SolspaceAI is a fully turnkey solution that doesn't use any third-party accounts, API keys, or complex configuration needed. You'll get started instantly with **1,000 free credits**, so you can explore its features risk-free. When you're ready to scale, simply purchase additional credit bundles to match your usage.
+Use SolspaceAI to create forms, process submissions with AI fields, or screen submissions for spam. Freeform Pro includes **1,000 starter credits**. SolspaceAI uses your Freeform license and chooses the model for you.
 
 ## Requirements
 
-- Freeform Pro 5.15+ (can be trial, licensed, expired)
+- Freeform Pro 5.15+ (trial, licensed, or expired)
+
+## Setup Instructions
+
+### 1. Enable SolspaceAI
+
+Confirm **Contact Email** and **Site URL**, enable the integration, and save.
+
+### 2. Authorize and check your credits
+
+Click **Authorize**. Freeform uses your Freeform Pro license to connect to SolspaceAI and shows **Authorized** when it succeeds. SolspaceAI selects the model and handles API credentials for you. Open **Freeform → Settings → SolspaceAI** to confirm your credit balance.
+
+### 3. Test your workflow
+
+- **Process a submission.** Add an AI field, select **SolspaceAI** under **AI Integration**, and set the **System Prompt** and **Fields to Process**. Save, submit a test entry, and check the result. [AI field setup](https://docs.solspace.com/craft/freeform/v5/forms/fields/ai/#ai)
+- **Create a form.** Open **Forms → Add new form → Create with AI**, select **SolspaceAI**, and generate a small form with Craft’s queue running. In Freeform 5.17+, you can also test a PDF, PNG, or JPEG reference. Reference size and page count affect credit usage. [Create Forms with AI](https://docs.solspace.com/craft/freeform/v5/forms/builder/create-with-ai/)
+- **Check for spam.** Enable **AI Spam Analysis** on the form and choose **SolspaceAI** as its AI integration. Test the prompt on a sample submission. [AI Spam Analysis setup](https://docs.solspace.com/craft/freeform/v5/integrations/ai-spam-analysis/)
+
+> **Queue processing**
+>
+> For AI fields on forms that store submissions, turn on **Use Queue for AI Processing** under **Freeform → Settings → Queue Processing**. Visitors can finish submitting while the AI job runs. **Create with AI** also needs a working Craft queue runner. [Queue Processing](https://docs.solspace.com/craft/freeform/v5/configuration/settings/queue-processing/#use-queue-for-ai-fields)
+>
+> If your site relies on Craft’s web queue runner and gets little control-panel traffic, activate [Form Monitor](https://docs.solspace.com/craft/freeform/v5/monitoring/) and enable **Use Queue Pinging Service** under **Queue Processing**. Form Monitor triggers the queue at regular intervals. [Queue Pinging Service](https://docs.solspace.com/craft/freeform/v5/configuration/settings/queue-processing/#managed-pinger-enabled)
 
 ## Credit Bundles
 
@@ -27,36 +47,13 @@ Here are some examples of how credits are used for AI requests within Freeform u
 
 | Activity                                                                                                    | Estimated Credits |
 | ----------------------------------------------------------------------------------------------------------- | -----------------:|
-| [Generating a new form](https://docs.solspace.com/craft/freeform/v5/integrations/ai-spam-analysis/)         | **6-10** credits* |
-| [AI spam analysis per submission reviewed](../integrations/ai-spam-analysis.mdx)                            | **1** credit*     |
-| [Categorize submission data through AI Field](https://docs.solspace.com/craft/freeform/v5/forms/fields/#ai) | **1** credit*     |
-| [Summarize submission data through AI Field](https://docs.solspace.com/craft/freeform/v5/forms/fields/#ai)  | **1-3** credits*  |
+| [Generating a form from a text prompt](https://docs.solspace.com/craft/freeform/v5/forms/builder/create-with-ai/)         | **6-10** credits* |
+| [AI spam analysis per submission reviewed](https://docs.solspace.com/craft/freeform/v5/integrations/ai-spam-analysis/)                            | **1** credit*     |
+| [Categorize submission data through AI Field](https://docs.solspace.com/craft/freeform/v5/forms/fields/ai/#ai) | **1** credit*     |
+| [Summarize submission data through AI Field](https://docs.solspace.com/craft/freeform/v5/forms/fields/ai/#ai)  | **1-3** credits*  |
 
 <small>_*Estimated credit usage. Results may vary._</small>
 
-## Setup Instructions
+## SolspaceAI Dashboard
 
-### 1. Enable & Configure the Integration
-- Confirm your email address and site URL or update as necessary.
-- Click the **Save** button.
-
-### 2. Authorize the Integration
-- After the integration is saved, you will see an **Authorize** button appear.
-- Click the **Authorize** button.
-- If authorized successfully, you'll see a green _Authorized_ status at the top beside the integration name.
-
-### 3. Configure the Form
-To use this integration within your form(s), you'll need to configure each form individually.
-
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **SolspaceAI** in the list of available integrations.
-- On the right side of the page:
-  - Enable the integration.
-
-### 4. View Usage or Purchase Additional Credits
-To view your usage stats or purchase additional credits, visit the **SolspaceAI** page in the Freeform **Settings** area.
-
-## Reference forms
-
-In Freeform 5.17+, **Create with AI** also accepts PDF, PNG, and JPEG references through SolspaceAI. Use the existing authorized integration and credits; no separate provider account or model selection is needed. Review the editable fields and layout in the builder after generation. Reference size and page count affect usage.
+Open **Freeform → Settings → SolspaceAI** to check credit usage or purchase another credit bundle.

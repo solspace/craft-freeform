@@ -79,7 +79,7 @@ class HeadlessSubmitService
         }
 
         $form->registerContext($context);
-        $uploadToken = FormSecret::getHeadlessUploadToken($request, $payload['uploadToken'] ?? null);
+        $uploadToken = FormSecret::getHeadlessUploadToken($request, $payload['uploadToken'] ?? $payload['meta']['uploadToken'] ?? null);
         FormSecret::addHeadlessUploadToken($form, $uploadToken);
         $form->getProperties()->set('headlessPayload', $payload);
         $form->getProperties()->set('headlessIntent', $intent);

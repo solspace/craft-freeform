@@ -4,15 +4,16 @@
 {% set replyAnywayLabel = 'Reply anyway'|t('freeform') %}
 {% set markReplyUnneededLabel = 'No reply needed'|t('freeform') %}
 {% set restoreReplyFlagLabel = 'Mark as needing a reply'|t('freeform') %}
-{% set showRepliesPanel = history or (canSend and (recipients or expectsReplies)) %}
-{% set showReplyTracking = expectsReplies and (responseSummary.sentCount or recipients or replyState == 'dismissed') %}
+{% set replied = replyState == 'replied' %}
+{% set showRepliesPanel = history or submission.hasPurgedReplies or (canSend and (recipients or expectsReplies)) %}
+{% set showReplyTracking = expectsReplies and (replyState != 'pending' or recipients) %}
 
 {% if showRepliesPanel %}
   {% set composeAction %}
     {% if canSend and recipients %}
       <button type="button" class="btn ff-submission-replies__compose" data-compose-reply>
         <span class="ff-submission-replies__icon" aria-hidden="true">{{ iconSvg('envelope') }}</span>
-        <span data-compose-label>{{ responseSummary.sentCount ? anotherReplyLabel : (replyState == 'dismissed' ? replyAnywayLabel : replyLabel) }}</span>
+        <span data-compose-label>{{ replied ? anotherReplyLabel : (replyState == 'dismissed' ? replyAnywayLabel : replyLabel) }}</span>
       </button>
     {% endif %}
   {% endset %}
@@ -21,11 +22,11 @@
            {% if showReplyTracking %}data-reply-tracking{% endif %}>
     <div class="ff-submission-replies__header">
       <div class="ff-submission-replies__summary" data-reply-summary>
-        {% include 'freeform/submissions/_reply-summary' with {submittedAt: submission.dateCreated} %}
+        {% include 'freeform/submissions/_reply-summary' with {submittedAt: submission.dateCreated, hasPurgedReplies: submission.hasPurgedReplies} %}
       </div>
       {% if canSend and recipients %}
         <div class="ff-submission-replies__actions">
-          {% if not responseSummary.sentCount and replyState != 'dismissed' %}{{ composeAction }}{% endif %}
+          {% if replyState == 'pending' %}{{ composeAction }}{% endif %}
           <button type="button" class="btn ff-submission-replies__tracking-action" data-reply-needed
                   {% if not allowsReplyDismissal or replyState == 'replied' %}hidden{% endif %}>
             <span class="ff-submission-replies__icon ff-submission-replies__tracking-icon" aria-hidden="true">{{ iconSvg('arrow-rotate-left') }}</span>
@@ -42,7 +43,7 @@
     <div class="ff-submission-replies__history" data-reply-history>
       {% include 'freeform/submissions/_reply-history' %}
     </div>
-    {% if responseSummary.sentCount %}{{ composeAction }}{% endif %}
+    {% if replied %}{{ composeAction }}{% endif %}
   </section>
 {% endif %}
 

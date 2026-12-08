@@ -44,6 +44,48 @@ const manifest: FreeformManifest = {
 };
 
 describe("submitForm", () => {
+  it.each(["json", "multipart"] as const)(
+    "sends the upload token header for %s submits",
+    async (encoding) => {
+      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+        expect(new Headers(init?.headers).get("X-Freeform-Upload-Token")).toBe(
+          "server-upload-token",
+        );
+        const payload =
+          init?.body instanceof FormData
+            ? init.body.get("_freeform")
+            : init?.body;
+        expect(JSON.parse(String(payload)).meta.uploadToken).toBe(
+          "server-upload-token",
+        );
+        return Response.json({ success: true });
+      });
+
+      await submitForm(
+        {
+          baseUrl: "https://example.com",
+          clientVersion: "1.0",
+          fetch: fetchMock,
+        },
+        {
+          manifest,
+          request: {
+            values: { attachments: ["asset-uid"] },
+            intent: "submit",
+            meta: { uploadToken: "server-upload-token" },
+          },
+          files:
+            encoding === "multipart"
+              ? { file: new File(["data"], "file.txt") }
+              : undefined,
+          csrf: null,
+        },
+      );
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+    },
+  );
+
   it("sends JSON with CSRF header", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/freeform/tokens")) {

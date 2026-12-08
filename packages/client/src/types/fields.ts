@@ -7,6 +7,7 @@ export enum Implementation {
 
 export enum Type {
   Group = "group",
+  Repeater = "repeater",
   Rating = "rating",
   OpinionScale = "opinion-scale",
 }

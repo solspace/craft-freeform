@@ -71,7 +71,8 @@ export function WizardBuilderSettings({
             (property) =>
               property.section === section &&
               property.visible &&
-              property.handle !== "allowHtmlEmbeds",
+              property.handle !== "allowHtmlEmbeds" &&
+              property.handle !== "allowHeadlessAccess",
           )
           .map((property) => (
             <div

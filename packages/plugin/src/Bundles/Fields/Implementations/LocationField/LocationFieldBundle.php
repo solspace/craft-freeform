@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Fields\Implementations\LocationField;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use yii\base\Event;
@@ -28,9 +29,18 @@ class LocationFieldBundle extends FeatureBundle
 
     public function attachScripts(RenderTagEvent $event): void
     {
-        if ($event->isGenerateTag() && $event->getForm()->getLayout()->getFields(LocationField::class)->count()) {
-            $event->addScript(self::SCRIPT_PATH);
-            $event->addStylesheet(self::STYLE_PATH);
+        $generateTag = $event->isGenerateTag();
+        if (!$generateTag && !\Craft::$app->getRequest()->getIsCpRequest()) {
+            return;
+        }
+
+        foreach ($event->getForm()->getLayout()->getFieldsWithRepeaterChildren() as $field) {
+            if ($field instanceof LocationField && ($generateTag || $field->getParentField() instanceof RepeaterField)) {
+                $event->addScript(self::SCRIPT_PATH);
+                $event->addStylesheet(self::STYLE_PATH);
+
+                return;
+            }
         }
     }
 }

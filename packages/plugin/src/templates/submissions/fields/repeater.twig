@@ -1,0 +1,5 @@
+{% set repeater = submission[field.handle] ?? field %}
+<div class="freeform-cp-repeater">
+    {{ repeater.renderInput({useCustomAttributes: false}) }}
+    {{ repeater.renderErrors() }}
+</div>

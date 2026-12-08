@@ -213,6 +213,14 @@ class GeneralSettings extends SettingsNamespace
     )]
     public bool $allowHtmlEmbeds = false;
 
+    #[Section(self::SECTION_GENERAL)]
+    #[Input\Boolean(
+        label: 'Public Headless Access',
+        instructions: 'Allow visitors to view and submit this form through the headless API.',
+        order: 12,
+    )]
+    public bool $allowHeadlessAccess = false;
+
     #[VisibilityFilter('Boolean(context.config.metadata.freeform.canManageHtmlEmbeds)')]
     #[Input\Textarea(
         label: 'Stylesheet URLs (CSS)',

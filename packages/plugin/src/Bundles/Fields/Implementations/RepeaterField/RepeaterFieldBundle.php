@@ -20,9 +20,11 @@ class RepeaterFieldBundle extends FeatureBundle
 
     public function __construct()
     {
-        Event::on(View::class, View::EVENT_REGISTER_SITE_TEMPLATE_ROOTS, static function ($event) {
+        $registerTemplateRoot = static function ($event) {
             $event->roots['freeform-repeater'] = __DIR__.'/Templates';
-        });
+        };
+        Event::on(View::class, View::EVENT_REGISTER_SITE_TEMPLATE_ROOTS, $registerTemplateRoot);
+        Event::on(View::class, View::EVENT_REGISTER_CP_TEMPLATE_ROOTS, $registerTemplateRoot);
 
         Event::on(Form::class, Form::EVENT_COLLECT_SCRIPTS, static fn (CollectScriptsEvent $event) => $event->addStylesheet('field.repeater', self::STYLE));
         Event::on(Form::class, Form::EVENT_RENDER_BEFORE_CLOSING_TAG, static function (RenderTagEvent $event): void {

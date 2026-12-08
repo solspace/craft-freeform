@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
 use craft\helpers\UrlHelper;
-use craft\web\View;
 use GraphQL\Type\Definition\Type as GqlType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\Layout\GroupFieldLayoutTransformer;
@@ -87,6 +86,9 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
     private array $missingItemKeys = [];
     private ?string $requestError = null;
     private ?string $renderId = null;
+
+    /** @var null|\Closure(string): ?FieldInterface */
+    private ?\Closure $resolveExternalConfirmationTarget = null;
 
     public function getType(): string
     {
@@ -538,6 +540,18 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         return self::supports($field::class) && (!$field instanceof EncryptionInterface || !$field->isEncrypted());
     }
 
+    /** @param \Closure(string): ?FieldInterface $resolveExternalTarget */
+    public function validateForSubmissionEdit(Form $form, \Closure $resolveExternalTarget): void
+    {
+        $this->resolveExternalConfirmationTarget = $resolveExternalTarget;
+
+        try {
+            $this->validate($form);
+        } finally {
+            $this->resolveExternalConfirmationTarget = null;
+        }
+    }
+
     protected function validateValue(Form $form): void
     {
         if ($this->requestError) {
@@ -595,7 +609,6 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
                 'field' => $this,
                 'controlPanel' => false === $this->getParameters()->useCustomAttributes && \Craft::$app->getRequest()->getIsCpRequest(),
             ],
-            View::TEMPLATE_MODE_SITE,
         );
     }
 
@@ -676,7 +689,11 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
         $uid = $target->getUid();
         foreach ($this->submittedFields as $fields) {
             if (($fields[$confirm->getUid()] ?? null) === $confirm) {
-                return $fields[$uid] ?? $this->getForm()->get($uid);
+                return $fields[$uid] ?? (
+                    $this->resolveExternalConfirmationTarget
+                        ? ($this->resolveExternalConfirmationTarget)($uid)
+                        : $this->getForm()->get($uid)
+                );
             }
         }
 

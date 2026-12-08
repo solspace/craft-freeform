@@ -23,6 +23,7 @@ use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Assets\RegisterEvent;
 use Solspace\Freeform\Events\Submissions\UpdateEvent;
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
@@ -246,7 +247,14 @@ class SubmissionsController extends BaseController
         $model->statusId = $post['statusId'];
         $repeaterErrors = [];
         $repeaterValues = [];
-        foreach ($model->getFieldCollection()->getList(RepeaterField::class) as $field) {
+        $submissionFields = $model->getFieldCollection();
+        $resolveConfirmationTarget = static function (string $uid) use ($submissionFields, $post): ?FieldInterface {
+            $target = $submissionFields->get($uid);
+
+            // Use the pending value without changing the submission before validation succeeds.
+            return $target ? (clone $target)->setValue($post[$target->getHandle()] ?? null) : null;
+        };
+        foreach ($submissionFields->getList(RepeaterField::class) as $field) {
             $handle = $field->getHandle();
             $previous = $field->getValue();
             if (!\array_key_exists($handle, $post)) {
@@ -256,7 +264,7 @@ class SubmissionsController extends BaseController
             }
 
             $field->acceptPost($post[$handle], $previous);
-            $field->validate($model->getForm());
+            $field->validateForSubmissionEdit($model->getForm(), $resolveConfirmationTarget);
             if ($field->hasErrors()) {
                 $repeaterErrors[$handle] = $field->getErrors();
                 $repeaterErrors += $field->getItemErrors();

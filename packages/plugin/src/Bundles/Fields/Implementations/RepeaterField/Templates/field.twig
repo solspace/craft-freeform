@@ -1,4 +1,4 @@
-{% macro item(field, key, number, controlPanel, floatingTemplate) %}
+{% macro item(field, key, number, controlPanel, floatingTemplate, opinionScaleTemplate) %}
     {% set labelId = field.idAttribute ~ '-item-' ~ key ~ '-label' %}
     <fieldset data-repeater-item="{{ key }}" tabindex="-1" aria-labelledby="{{ labelId }}"
               {% if field.isItemMissing(key ~ '') %}
@@ -43,6 +43,8 @@
                                 input: { '+class': child.type in ['text', 'textarea', 'number', 'email', 'website', 'regex', 'datetime', 'phone', 'confirm', 'password'] ? 'text fullwidth' : '' }
                             }
                         }) }}
+                    {% elseif opinionScaleTemplate and child.type == 'opinion-scale' %}
+                        {{ include(opinionScaleTemplate, { field: child }, false, true) ?: child.render() }}
                     {% elseif (floatingTemplate and child.type in ['text', 'textarea', 'email', 'website', 'regex', 'datetime', 'number', 'phone', 'confirm', 'password']) or (floatingTemplate == 'bootstrap-5-floating-labels' and child.type in ['dropdown', 'multiple-select']) %}
                         {{ child.renderContainerOpeningTag }}
                         {% if child.type not in ['dropdown', 'multiple-select'] %}
@@ -66,6 +68,7 @@
 {% set formAttributes = field.form.attributes.form %}
 {% set floatingTemplate = formAttributes.get('data-freeform-bootstrap-floating-labels') ? 'bootstrap-5-floating-labels'
     : formAttributes.get('data-freeform-basic-floating-labels') ? 'basic-floating-labels' : null %}
+{% set opinionScaleTemplate = field.parameters.repeaterOpinionScaleTemplate|default(null) %}
 {% set fakerUrl = field.fakerUrl %}
 <fieldset id="{{ field.idAttribute }}" data-freeform-repeater="{{ field.handle }}"
           data-minimum="{{ field.minimum }}" data-maximum="{{ field.maximum }}"
@@ -84,10 +87,10 @@
     <legend class="{{ field.attributes.label.get('class') }}"{% if field.required %} data-repeater-required{% endif %}>{{ field.label }}</legend>
     <div data-repeater-items>
         {% for key, item in field.items %}
-            {{ _self.item(field, key, loop.index, controlPanel, floatingTemplate) }}
+            {{ _self.item(field, key, loop.index, controlPanel, floatingTemplate, opinionScaleTemplate) }}
         {% endfor %}
     </div>
-    <template data-repeater-template>{{ _self.item(field, '__FF_REPEATER_ITEM__', 1, controlPanel, floatingTemplate) }}</template>
+    <template data-repeater-template>{{ _self.item(field, '__FF_REPEATER_ITEM__', 1, controlPanel, floatingTemplate, opinionScaleTemplate) }}</template>
     <button type="button"{% if controlPanel %} class="btn dashed"{% endif %} data-repeater-add>{{ field.addLabel }}</button>
     <div role="status" data-repeater-status></div>
     <input type="hidden" name="{{ field.handle }}[complete]" value="1">

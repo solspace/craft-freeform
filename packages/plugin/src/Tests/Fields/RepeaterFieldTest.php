@@ -43,6 +43,7 @@ use Solspace\Freeform\Library\Attributes\FormAttributesCollection;
 use Solspace\Freeform\Library\Helpers\PreviewState;
 use Solspace\Freeform\Library\Translations\TranslationTable;
 use Solspace\Freeform\Services\Form\TranslationsService;
+use Solspace\Freeform\Services\SubmissionsService;
 use yii\base\Event;
 
 #[CoversClass(RepeaterField::class)]
@@ -389,7 +390,40 @@ class RepeaterFieldTest extends TestCase
             \Craft::$app = $previousApp;
             \Yii::$app = $previousYiiApp;
             Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
-            Event::off(\Solspace\Freeform\Services\SubmissionsService::class, \Solspace\Freeform\Services\SubmissionsService::EVENT_BEFORE_SUBMIT, [$validator, 'beforeSubmit']);
+            Event::off(SubmissionsService::class, SubmissionsService::EVENT_BEFORE_SUBMIT, [$validator, 'beforeSubmit']);
+        }
+    }
+
+    public function testSubmissionEditUsesPendingTopLevelConfirmationTarget(): void
+    {
+        [$repeater, $form] = $this->makeField();
+        $reference = new TextField($form);
+        (new \ReflectionProperty(TextField::class, 'uid'))->setValue($reference, 'reference-uid');
+        $reference->setValue('Form default');
+        $form->method('get')->with('reference-uid')->willReturn($reference);
+
+        $confirmation = new ConfirmationField($form);
+        (new \ReflectionProperty(ConfirmationField::class, 'targetField'))->setValue($confirmation, $reference);
+        $this->addItemFields($repeater, ['confirm' => $confirmation]);
+        $repeater->acceptPost(['complete' => '1', 'rows' => [
+            ['_present' => '1', 'name-uid' => 'Ada revised', 'confirm' => 'Pending reference'],
+        ]]);
+
+        $validator = new ConfirmationFieldValidation();
+
+        try {
+            $pendingReference = (clone $reference)->setValue('Pending reference');
+            $repeater->validateForSubmissionEdit(
+                $form,
+                static fn (string $uid) => 'reference-uid' === $uid ? $pendingReference : null,
+            );
+
+            self::assertTrue($repeater->isValid());
+            self::assertSame([], $repeater->getItemErrors());
+            self::assertSame('Form default', $reference->getValue());
+        } finally {
+            Event::off(FieldInterface::class, FieldInterface::EVENT_VALIDATE, [$validator, 'validate']);
+            Event::off(SubmissionsService::class, SubmissionsService::EVENT_BEFORE_SUBMIT, [$validator, 'beforeSubmit']);
         }
     }
 

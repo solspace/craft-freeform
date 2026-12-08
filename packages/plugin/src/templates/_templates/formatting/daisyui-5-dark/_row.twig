@@ -7,6 +7,9 @@
     {% for row in rows %}
         {% tag form.attributes.row.tag with form.attributes.row.toHtmlTagArray %}
             {% for field in row %}
+                {% if field.type == 'repeater' %}
+                    {% do field.setParameters({ repeaterOpinionScaleTemplate: self.getFieldTemplate('opinion-scale') }) %}
+                {% endif %}
                 {% do field.setParameters({
                     attributes: {
                         container: { '+class': 'freeform-fieldtype-' ~ field.type },

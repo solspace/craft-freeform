@@ -10,6 +10,7 @@
 
 ### Removed
 
+- Removed legacy migrations from Freeform 1 through 4. Before upgrading to Freeform 6, complete the intermediate upgrades to the latest Freeform 5 release compatible with your Craft installation and run all pending migrations.
 - Removed Pipedrive v1, the legacy HubSpot OAuth integration, and Dotdigital v2. Before upgrading from Freeform 5, switch any affected forms to Pipedrive v2, HubSpot (Service Key), or Dotdigital v3 and verify their mappings with a test submission.
 
 ## 6.0.0-beta.7 - 2026-11-17

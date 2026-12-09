@@ -490,8 +490,8 @@ class FileExportReader extends BaseExporter
         $template->handle = $json['handle'];
         $template->description = $json['description'];
 
-        $template->fromName = $json['fromName'] ?? '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromName") }}';
-        $template->fromEmail = $json['fromEmail'] ?? '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromEmail") }}';
+        $template->fromName = $json['fromName'] ?? '{{ app("CraftCms\\\Cms\\\ProjectConfig\\\ProjectConfig").get("email.fromName") }}';
+        $template->fromEmail = $json['fromEmail'] ?? '{{ app("CraftCms\\\Cms\\\ProjectConfig\\\ProjectConfig").get("email.fromEmail") }}';
         $template->replyToName = $json['replyToName'] ?? null;
         $template->replyToEmail = $json['replyToEmail'] ?? null;
         $template->cc = $json['cc'] ?? [];

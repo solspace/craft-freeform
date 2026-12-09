@@ -71,7 +71,9 @@ describe("AJAX focus first error", () => {
 
       const banner = form.querySelector('[data-freeform-ajax-banner="error"]');
       expect(banner?.textContent).toContain("Try again");
-      expect(form.querySelector("[data-field-errors]")?.textContent).toBe("Required");
+      expect(form.querySelector("[data-field-errors]")?.textContent).toBe(
+        "Required",
+      );
       expect(document.activeElement).toBe(form.querySelector("input"));
 
       const target = customBanner

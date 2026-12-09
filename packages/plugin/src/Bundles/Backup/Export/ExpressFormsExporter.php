@@ -335,8 +335,8 @@ class ExpressFormsExporter extends BaseExporter
             $exported->handle = FreeformStringHelper::toCamelCase($notification->name);
             $exported->description = $notification->getDescription() ?? null;
 
-            $exported->fromName = $notification->fromName ?? '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromName") }}';
-            $exported->fromEmail = $notification->fromEmail ?? '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromEmail") }}';
+            $exported->fromName = $notification->fromName ?? '{{ app("CraftCms\\\Cms\\\ProjectConfig\\\ProjectConfig").get("email.fromName") }}';
+            $exported->fromEmail = $notification->fromEmail ?? '{{ app("CraftCms\\\Cms\\\ProjectConfig\\\ProjectConfig").get("email.fromEmail") }}';
             $exported->replyToName = $notification->replyTo ?? null;
             $exported->replyToEmail = $notification->replyTo ?? null;
             $exported->cc = FreeformStringHelper::extractSeparatedValues($notification->cc ?? '');

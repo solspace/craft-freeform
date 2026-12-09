@@ -1,5 +1,6 @@
 <?php
 
+use Composer\Autoload\ClassLoader;
 use CraftCms\Yii2Adapter\ClassAliases;
 
 echo "Freeform: Unit Test Suite\n";
@@ -28,6 +29,12 @@ if (\is_string($envAutoload) && '' !== trim($envAutoload)) {
 }
 
 require_once $autoloadPath;
+
+// An external Craft install can point its Freeform dependency at a different worktree.
+$checkoutLoader = new ClassLoader();
+$checkoutLoader->addPsr4('Solspace\\Freeform\\', dirname(__DIR__));
+$checkoutLoader->addPsr4('Solspace\\Freeform\\migrations\\', dirname(__DIR__, 2).'/migrations');
+$checkoutLoader->register(true);
 
 if (class_exists(ClassAliases::class)) {
     (new ClassAliases())->register();

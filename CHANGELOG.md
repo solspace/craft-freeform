@@ -6,6 +6,12 @@
 
 - Renamed the `loops` notification template variable to `notification`. Existing `loops` expressions continue to work. Use the field picker to insert a field whose handle is `notification`.
 
+- Renamed HubSpot (Service Key) to **HubSpot**. Existing service-key connections keep their credentials and mappings.
+
+### Removed
+
+- Removed Pipedrive v1, the legacy HubSpot OAuth integration, and Dotdigital v2. Before upgrading from Freeform 5, switch any affected forms to Pipedrive v2, HubSpot (Service Key), or Dotdigital v3 and verify their mappings with a test submission.
+
 ## 6.0.0-beta.7 - 2026-11-17
 
 ### Added

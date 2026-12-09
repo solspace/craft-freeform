@@ -406,15 +406,21 @@ class FormDuplicator
 
     private function cloneIntegrations(int $originalId, FormRecord $form, bool $disableDelivery): void
     {
+        $registeredClasses = array_column(Freeform::getInstance()->integrations->getAllIntegrationTypes(), 'class');
         $integrationClassMap = IntegrationRecord::find()
             ->select(['class'])
             ->indexBy('id')
             ->column()
         ;
+        $integrationClassMap = array_intersect($integrationClassMap, $registeredClasses);
 
         $records = FormIntegrationRecord::findAll(['formId' => $originalId]);
         foreach ($records as $record) {
-            $className = $integrationClassMap[$record->integrationId];
+            $className = $integrationClassMap[$record->integrationId] ?? null;
+            if (null === $className) {
+                continue;
+            }
+
             $clone = new FormIntegrationRecord();
             $clone->setAttributes($record->getAttributes());
             $clone->formId = $form->id;

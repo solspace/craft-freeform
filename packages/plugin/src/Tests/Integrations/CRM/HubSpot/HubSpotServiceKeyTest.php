@@ -12,19 +12,13 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
-use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
-use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\CRM\HubSpot\EventListeners\HubSpotClientConfiguration;
 use Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotServiceKey;
-use Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotV3;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use Solspace\Freeform\Models\IntegrationModel;
-use yii\di\Container;
 
 #[CoversClass(HubSpotServiceKey::class)]
 class HubSpotServiceKeyTest extends TestCase
@@ -179,57 +173,12 @@ class HubSpotServiceKeyTest extends TestCase
         ;
     }
 
-    public function testSavedHubSpotDescriptorStillLoadsTheLegacyIntegration(): void
+    public function testServiceKeyIntegrationKeepsItsClassAndUsesTheHubSpotName(): void
     {
-        $oldContainer = \Craft::$container;
-        $oldApp = \Craft::$app;
-
-        try {
-            \Craft::$container = new Container();
-            \Craft::$container->setSingleton(IntegrationTypeProvider::class, new IntegrationTypeProvider());
-            $logger = $this->createMock(IntegrationLoggerProvider::class);
-            $logger->method('getLogger')->willReturn(new NullLogger());
-            \Craft::$container->setSingleton(IntegrationLoggerProvider::class, $logger);
-            \Craft::$container->setSingleton(PropertyProvider::class, (new \ReflectionClass(PropertyProvider::class))->newInstanceWithoutConstructor());
-            \Craft::$app = new class {
-                public function getConfig(): self
-                {
-                    return $this;
-                }
-
-                public function getGeneral(): object
-                {
-                    return (object) ['securityKey' => 'test-security-key'];
-                }
-            };
-
-            $model = new IntegrationModel([
-                'id' => 42,
-                'handle' => 'existingHubSpot',
-                'type' => 'crm',
-                'class' => 'Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotV3',
-                'metadata' => [
-                    'accessToken' => 'existing-token',
-                    'mapContacts' => true,
-                    'contactMapping' => ['email' => ['type' => 'relation', 'value' => 'existing-email-uid']],
-                ],
-            ]);
-            $event = new RegisterIntegrationTypesEvent();
-            $event->addType($model->class)->addType(HubSpotServiceKey::class);
-            $types = $event->getTypes();
-
-            $integration = $model->getIntegrationObject();
-            self::assertInstanceOf(HubSpotV3::class, $integration);
-            self::assertSame(42, $integration->getId());
-            self::assertSame('existing-token', $integration->getAccessToken());
-            self::assertSame('https://api.hubapi.com/crm/v3', $integration->getApiRootUrl());
-            self::assertSame('existing-email-uid', (new \ReflectionProperty(HubSpotV3::class, 'contactMapping'))->getValue($integration)->getMapping()[0]->getValue());
-            self::assertSame('HubSpot', $types[$model->class]->name);
-            self::assertSame('HubSpot (Service Key)', $types[HubSpotServiceKey::class]->name);
-        } finally {
-            \Craft::$container = $oldContainer;
-            \Craft::$app = $oldApp;
-        }
+        $type = (new IntegrationTypeProvider())->getTypeDefinition(HubSpotServiceKey::class);
+        self::assertSame('HubSpot', $type->name);
+        self::assertSame('HubSpotServiceKey', $type->shortName);
+        self::assertStringContainsString('HubSpot Setup', $type->getReadmeContent());
     }
 
     private function integration(array $records, ?string $dealId = null): HubSpotServiceKey

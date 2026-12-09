@@ -18,13 +18,11 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\CRM\Pipedrive\BasePipedriveIntegration;
 use Solspace\Freeform\Integrations\CRM\Pipedrive\PipedriveV2Fields;
-use Solspace\Freeform\Integrations\CRM\Pipedrive\Versions\PipedriveV1;
 use Solspace\Freeform\Integrations\CRM\Pipedrive\Versions\PipedriveV2;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 
 #[CoversClass(BasePipedriveIntegration::class)]
-#[CoversClass(PipedriveV1::class)]
 #[CoversClass(PipedriveV2::class)]
 #[CoversClass(PipedriveV2Fields::class)]
 class PipedriveV2Test extends TestCase
@@ -35,39 +33,27 @@ class PipedriveV2Test extends TestCase
 
     private array $requests = [];
 
-    public function testVersionsHaveSeparateDefinitionsAndShareOAuthConfiguration(): void
+    public function testDefinitionAndConnectionCheckKeepRequiredLegacyEndpoints(): void
     {
         $provider = new IntegrationTypeProvider();
-        $v1Type = $provider->getTypeDefinition(PipedriveV1::class);
         $v2Type = $provider->getTypeDefinition(PipedriveV2::class);
-        self::assertSame(['Pipedrive', 'v1', 'PipedriveV1'], [$v1Type->name, $v1Type->version, $v1Type->shortName]);
         self::assertSame(['Pipedrive', 'v2', 'PipedriveV2'], [$v2Type->name, $v2Type->version, $v2Type->shortName]);
-        self::assertNotSame($v1Type->readme, $v2Type->readme);
-        self::assertSame($v2Type->shortName, $v1Type->settingsWarningReplacement);
-        self::assertStringContainsString('id="'.$v1Type->settingsWarningInstructions.'"', $v1Type->getReadmeContent());
         self::assertNull($v2Type->settingsWarning);
 
-        $v1 = new PipedriveV1(1, null, null, null, true, false, 'pipedrive', 'Pipedrive', $v1Type, new NullLogger());
         $v2 = $this->integration();
-        $v1->setApiDomain(self::DOMAIN);
-        self::assertSame(self::DOMAIN.'/api/v1', $v1->getApiRootUrl());
         self::assertSame(self::DOMAIN.'/api/v2', $v2->getApiRootUrl());
-        self::assertSame($v1->getAuthorizeUrl(), $v2->getAuthorizeUrl());
-        self::assertSame($v1->getAccessTokenUrl(), $v2->getAccessTokenUrl());
+        self::assertSame('https://oauth.pipedrive.com/oauth/authorize', $v2->getAuthorizeUrl());
+        self::assertSame('https://oauth.pipedrive.com/oauth/token', $v2->getAccessTokenUrl());
 
         $client = $this->client(
             $this->response(['id' => 9]),
-            $this->response([
-                ['key' => 'name', 'name' => 'Name', 'field_type' => 'varchar', 'mandatory_flag' => true],
-            ]),
             $this->response([
                 ['key' => 'title', 'name' => 'Title', 'field_type' => 'varchar', 'mandatory_flag' => true],
             ]),
         );
         self::assertTrue($v2->checkConnection($client));
-        self::assertSame(['name'], array_keys($this->indexFields($v1->fetchFields('Person', $client))));
         self::assertSame(['title', 'note'], array_keys($this->indexFields($v2->fetchFields('Lead', $client))));
-        self::assertSame(['GET /api/v1/users/me', 'GET /api/v1/personFields', 'GET /api/v1/dealFields'], $this->routes());
+        self::assertSame(['GET /api/v1/users/me', 'GET /api/v1/dealFields'], $this->routes());
     }
 
     public function testFetchFieldsReadsEveryPageAndKeepsWritableFieldsAndOptions(): void

@@ -48,7 +48,7 @@ class ActivityExamples
             'integration-error' => [
                 'exception' => 'GuzzleHttp\Exception\RequestException',
                 'message' => 'POST https://api.hubapi.com/crm/v3/objects/contacts returned HTTP 401',
-                'trace' => [['file' => 'HubSpotV3.php', 'function' => 'push', 'line' => 301]],
+                'trace' => [['file' => 'HubSpotServiceKey.php', 'function' => 'push', 'line' => 301]],
             ],
         ];
         $examples = [];

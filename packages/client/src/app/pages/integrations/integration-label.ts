@@ -1,5 +1,11 @@
 /** Keep renamed product labels current without overwriting saved connection names. */
 export function integrationLabel(name: string, shortName?: string): string {
+  if (
+    shortName === "HubSpotServiceKey" &&
+    name.trim() === "HubSpot (Service Key)"
+  ) {
+    return "HubSpot";
+  }
   if (shortName === "PardotV4" && name.trim() === "Pardot") {
     return "Salesforce Account Engagement";
   }

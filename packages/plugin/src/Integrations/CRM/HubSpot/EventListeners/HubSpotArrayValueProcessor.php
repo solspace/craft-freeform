@@ -14,7 +14,6 @@
 namespace Solspace\Freeform\Integrations\CRM\HubSpot\EventListeners;
 
 use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
-use Solspace\Freeform\Integrations\CRM\HubSpot\HubSpotIntegrationInterface;
 use Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotServiceKey;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -32,7 +31,7 @@ class HubSpotArrayValueProcessor extends FeatureBundle
     public function processValue(ProcessValueEvent $event): void
     {
         $integration = $event->getIntegration();
-        if (!$integration instanceof HubSpotIntegrationInterface && !$integration instanceof HubSpotServiceKey) {
+        if (!$integration instanceof HubSpotServiceKey) {
             return;
         }
 

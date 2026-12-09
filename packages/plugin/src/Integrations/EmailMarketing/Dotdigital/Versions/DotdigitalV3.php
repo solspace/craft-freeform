@@ -20,7 +20,7 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
     name: 'Dotdigital',
     type: Type::TYPE_EMAIL_MARKETING,
     version: 'v3',
-    readme: __DIR__.'/../README-v3.md',
+    readme: __DIR__.'/../README.md',
     iconPath: __DIR__.'/../icon.svg',
 )]
 class DotdigitalV3 extends BaseDotdigitalIntegration

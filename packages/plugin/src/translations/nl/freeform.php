@@ -4443,7 +4443,6 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Blocked Email Addresses' => 'Geblokkeerde e-mailadressen',
     'Entry' => 'Item',
     'Generic Webhook' => 'Generieke webhook',
-    'HubSpot (Service Key)' => 'HubSpot (servicesleutel)',
     'User' => 'Gebruiker',
     'Block Gibberish' => 'Onzintekst blokkeren',
     'Blocked Emails' => 'Geblokkeerde e-mails',

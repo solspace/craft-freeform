@@ -268,69 +268,6 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("Dotdigital email choices", () => {
-  it.each(["V2", "V3"])(
-    "preserves %s preferences and updates each choice independently",
-    (version) => {
-      mount(
-        "",
-        "",
-        false,
-        false,
-        false,
-        12,
-        "",
-        `Solspace\\Freeform\\Integrations\\EmailMarketing\\Dotdigital\\Versions\\Dotdigital${version}`,
-        [
-          {
-            handle: "optInType",
-            label: "Email Opt In Type",
-            type: PropertyType.ButtonGroup,
-            value: "Double",
-            options: [
-              { value: "Single", label: "Single" },
-              { value: "Double", label: "Double" },
-              { value: "VerifiedDouble", label: "Verified Double" },
-            ],
-          },
-          {
-            handle: "emailType",
-            label: "Email Type",
-            type: PropertyType.ButtonGroup,
-            value: "Html",
-            options: [
-              { value: "PlainText", label: "Plain Text" },
-              { value: "Html", label: "HTML" },
-            ],
-          },
-        ],
-      );
-      const radios = container.querySelectorAll<HTMLInputElement>(
-        '[role="radiogroup"][aria-label="Email Opt In Type"] input',
-      );
-      const buttons = container.querySelectorAll<HTMLButtonElement>(
-        '[role="group"][aria-label="Email Type"] button',
-      );
-      expect(radios).toHaveLength(3);
-      expect(radios[1].checked).toBe(true);
-      expect(buttons[1].getAttribute("aria-pressed")).toBe("true");
-      expect(container.textContent).toContain("Confirmation handled by you");
-      expect(container.textContent).toContain(
-        "The contact stays pending until they click the link.",
-      );
-      for (const button of buttons) {
-        expect(button.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
-      }
-      act(() => radios[2].click());
-      expect(radios[2].checked).toBe(true);
-      expect(buttons[1].getAttribute("aria-pressed")).toBe("true");
-      act(() => buttons[0].click());
-      expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
-      expect(radios[2].checked).toBe(true);
-    },
-  );
-});
-
 describe("Salesforce login options", () => {
   it.each([
     "Solspace\\Freeform\\Integrations\\CRM\\Pardot\\Versions\\PardotV4",

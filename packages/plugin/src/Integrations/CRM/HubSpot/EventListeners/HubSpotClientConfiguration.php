@@ -14,7 +14,6 @@
 namespace Solspace\Freeform\Integrations\CRM\HubSpot\EventListeners;
 
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
-use Solspace\Freeform\Integrations\CRM\HubSpot\HubSpotIntegrationInterface;
 use Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotServiceKey;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -31,18 +30,14 @@ class HubSpotClientConfiguration extends FeatureBundle
     public function configureClient(GetAuthorizedClientEvent $event): void
     {
         $integration = $event->getIntegration();
-        if ($integration instanceof HubSpotServiceKey) {
-            $token = $integration->getServiceKey();
-        } elseif ($integration instanceof HubSpotIntegrationInterface) {
-            $token = $integration->getAccessToken();
-        } else {
+        if (!$integration instanceof HubSpotServiceKey) {
             return;
         }
 
         $event->addConfig(
             [
                 'headers' => [
-                    'Authorization' => 'Bearer '.$token,
+                    'Authorization' => 'Bearer '.$integration->getServiceKey(),
                     'Content-Type' => 'application/json',
                 ],
             ],

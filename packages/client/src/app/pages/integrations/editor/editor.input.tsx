@@ -18,7 +18,6 @@ import { CaptchaChoices } from "./editor.captcha-choices";
 import { captchaProvider } from "./editor.captchas";
 import { controllingToggle } from "./editor.dependent-settings";
 import { hasIntegrationDisclosure } from "./editor.disclosures";
-import { DotdigitalChoices } from "./editor.dotdigital-choices";
 import { GoogleSheetsChoices } from "./editor.google-sheets-choices";
 import { ModelInput } from "./editor.model-input";
 import { RecaptchaChoices } from "./editor.recaptcha-choices";
@@ -48,10 +47,6 @@ export const EditorInput: React.FC<EditorInputProps> = ({
 }) => {
   const provider = captchaProvider(integration.type.class);
   const hasDisclosure = hasIntegrationDisclosure(integration.type.class);
-  const isDotdigital = [
-    "Solspace\\Freeform\\Integrations\\EmailMarketing\\Dotdigital\\Versions\\DotdigitalV2",
-    "Solspace\\Freeform\\Integrations\\EmailMarketing\\Dotdigital\\Versions\\DotdigitalV3",
-  ].includes(integration.type.class);
   const isRecaptcha =
     integration.type.class ===
     "Solspace\\Freeform\\Integrations\\Captchas\\ReCaptcha\\ReCaptcha";
@@ -162,33 +157,29 @@ export const EditorInput: React.FC<EditorInputProps> = ({
               handle === "insertOption" &&
               updatedProperty.type === PropertyType.ButtonGroup
             ? GoogleSheetsChoices
-            : isDotdigital &&
-                updatedProperty.type === PropertyType.ButtonGroup &&
-                ["optInType", "emailType"].includes(handle)
-              ? DotdigitalChoices
-              : hasDisclosure && handle === "showAdvanced"
-                ? DisclosureControl
-                : isRecaptcha && handle === "scoreThreshold"
-                  ? RecaptchaScore
-                  : isRecaptcha &&
+            : hasDisclosure && handle === "showAdvanced"
+              ? DisclosureControl
+              : isRecaptcha && handle === "scoreThreshold"
+                ? RecaptchaScore
+                : isRecaptcha &&
+                    updatedProperty.type === PropertyType.ButtonGroup &&
+                    ["verificationMode", "version"].includes(handle)
+                  ? RecaptchaChoices
+                  : provider &&
                       updatedProperty.type === PropertyType.ButtonGroup &&
-                      ["verificationMode", "version"].includes(handle)
-                    ? RecaptchaChoices
-                    : provider &&
-                        updatedProperty.type === PropertyType.ButtonGroup &&
-                        [
-                          "theme",
-                          "size",
-                          "failureBehavior",
-                          "frontendMode",
-                          "scriptDomain",
-                        ].includes(handle)
-                      ? CaptchaButtons
-                      : (provider === "hcaptcha" && handle === "version") ||
-                          (provider === "friendly-captcha" &&
-                            handle === "startMode")
-                        ? CaptchaChoices
-                        : undefined
+                      [
+                        "theme",
+                        "size",
+                        "failureBehavior",
+                        "frontendMode",
+                        "scriptDomain",
+                      ].includes(handle)
+                    ? CaptchaButtons
+                    : (provider === "hcaptcha" && handle === "version") ||
+                        (provider === "friendly-captcha" &&
+                          handle === "startMode")
+                      ? CaptchaChoices
+                      : undefined
       }
     >
       {children}

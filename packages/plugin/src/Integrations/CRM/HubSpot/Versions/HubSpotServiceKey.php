@@ -32,9 +32,9 @@ use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegration;
 
 #[Edition(Edition::PRO)]
 #[Type(
-    name: 'HubSpot (Service Key)',
+    name: 'HubSpot',
     type: Type::TYPE_CRM,
-    readme: __DIR__.'/../README-service-key.md',
+    readme: __DIR__.'/../README.md',
     iconPath: __DIR__.'/../icon.svg',
 )]
 class HubSpotServiceKey extends CRMIntegration

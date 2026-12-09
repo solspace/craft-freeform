@@ -17,7 +17,7 @@ use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Properties\Options\Elements\Types\Entries\Entries;
 use Solspace\Freeform\Fields\Properties\Options\Elements\Types\Users\Users;
-use Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotV3;
+use Solspace\Freeform\Integrations\CRM\HubSpot\Versions\HubSpotServiceKey;
 use Solspace\Freeform\Integrations\CRM\Salesforce\BaseSalesforceIntegration;
 use Solspace\Freeform\Integrations\CRM\Salesforce\Versions\SalesforceV58;
 use Solspace\Freeform\Integrations\Elements\Entry\Entry;
@@ -748,8 +748,8 @@ class ReadinessScanTest extends TestCase
         $scan = new IntegrationReadinessScan();
         $cases = [
             [SalesforceV58::class, ['mapLeads' => true], 'leadMapping', 'Lead Mapping'],
-            [HubSpotV3::class, ['mapContacts' => true], 'contactMapping', 'Contact Mapping'],
-            [HubSpotV3::class, ['mapCompanies' => true], 'companyMapping', 'Company Mapping'],
+            [HubSpotServiceKey::class, ['mapContacts' => true], 'contactMapping', 'Contact Mapping'],
+            [HubSpotServiceKey::class, ['mapCompanies' => true], 'companyMapping', 'Company Mapping'],
             [Entry::class, ['sectionEntry' => '1:2'], 'fieldMapping', 'Field Mapping'],
         ];
         foreach ($cases as [$class, $metadata, $property, $setting]) {
@@ -831,12 +831,12 @@ class ReadinessScanTest extends TestCase
             'phone' => ['type' => 'relation', 'value' => ''],
             'email' => ['type' => 'relation', 'value' => 'email-field'],
         ]];
-        $this->assertSame([], $scan->check(HubSpotV3::class, $metadata, ['email-field' => []], [], true));
-        $issues = $scan->check(HubSpotV3::class, $metadata, [], [], true);
+        $this->assertSame([], $scan->check(HubSpotServiceKey::class, $metadata, ['email-field' => []], [], true));
+        $issues = $scan->check(HubSpotServiceKey::class, $metadata, [], [], true);
         $this->assertCount(1, $issues);
         $this->assertSame(['setting' => 'Contact Mapping', 'target' => 'email'], $issues[0]['params']);
         $metadata['contactMapping']['email']['value'] = 42;
-        $issues = $scan->check(HubSpotV3::class, $metadata, [], [], true);
+        $issues = $scan->check(HubSpotServiceKey::class, $metadata, [], [], true);
         $this->assertCount(1, $issues);
         $this->assertStringContainsString('incomplete entry', $issues[0]['message']);
         $this->assertSame('email', $issues[0]['params']['target']);

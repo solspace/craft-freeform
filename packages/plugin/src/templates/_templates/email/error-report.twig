@@ -1,7 +1,7 @@
 {# subject: {{ craft.freeform.name }} Critical Error: {{ log.shortMessage }} #}
-{# fromEmail: {{ craft.app.projectConfig.get('email.fromEmail') }} #}
-{# fromName: {{ craft.app.projectConfig.get('email.fromName') }} #}
-{# replyToEmail: {{ craft.app.projectConfig.get('email.fromEmail') }} #}
+{# fromEmail: {{ app('CraftCms\\Cms\\ProjectConfig\\ProjectConfig').get('email.fromEmail') }} #}
+{# fromName: {{ app('CraftCms\\Cms\\ProjectConfig\\ProjectConfig').get('email.fromName') }} #}
+{# replyToEmail: {{ app('CraftCms\\Cms\\ProjectConfig\\ProjectConfig').get('email.fromEmail') }} #}
 {# includeAttachments: false #}
 
 {% extends 'freeform/_templates/email/layout/solspace' %}

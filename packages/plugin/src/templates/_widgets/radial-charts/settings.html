@@ -9,7 +9,7 @@
     id: 'title',
     name: 'title',
     value: settings.title,
-    errors: settings.getErrors('title')
+    errors: settings.errors().get('title')
 }) }}
 
 {{ forms.selectField({
@@ -18,7 +18,7 @@
     name: 'chartType',
     options: chartTypes,
     value: settings.chartType,
-    errors: settings.getErrors('chartType')
+    errors: settings.errors().get('chartType')
 }) }}
 
 {% include 'freeform/_widgets/chart-size' %}
@@ -29,7 +29,7 @@
     name: 'dateRange',
     options: dateRangeOptions,
     value: settings.dateRange,
-    errors: settings.getErrors('dateRange')
+    errors: settings.errors().get('dateRange')
 }) }}
 
 {{ forms.lightswitchField({
@@ -38,7 +38,7 @@
     id: 'includeSpam',
     name: 'includeSpam',
     on: settings.includeSpam,
-    errors: settings.getErrors('includeSpam')
+    errors: settings.errors().get('includeSpam')
 }) }}
 
 {% if fieldValueSettings is defined and fieldValueSettings %}
@@ -49,7 +49,7 @@
         name: 'formId',
         options: formOptions,
         value: settings.formId,
-        errors: settings.getErrors('formId')
+        errors: settings.errors().get('formId')
     }) }}
 
     {{ forms.selectField({
@@ -58,7 +58,7 @@
         name: 'fieldId',
         options: fieldList,
         value: settings.fieldId,
-        errors: settings.getErrors('fieldId')
+        errors: settings.errors().get('fieldId')
     }) }}
 
     {{ forms.lightswitchField({
@@ -66,7 +66,7 @@
         id: 'showEmpty',
         name: 'showEmpty',
         on: settings.showEmpty,
-        errors: settings.getErrors('showEmpty')
+        errors: settings.errors().get('showEmpty')
     }) }}
 
 {% else %}
@@ -78,7 +78,7 @@
         name: 'formIds',
         options: formOptions,
         values: settings.formIds|length ? settings.formIds : '*',
-        errors: settings.getErrors('formIds'),
+        errors: settings.errors().get('formIds'),
         showAllOption: true,
     }) }}
 

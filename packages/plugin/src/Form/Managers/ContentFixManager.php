@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Form\Managers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Library\Database\SoftSchema;
 
 class ContentFixManager
 {
@@ -16,8 +17,9 @@ class ContentFixManager
         $forms = DB::table('freeform_forms')->pluck('handle', 'id')->all();
         $count = 0;
 
-        foreach (Schema::getTableListing(null, false) as $table) {
-            if (!preg_match('/(freeform_submissions_)(.*)_(\d+)$/', $table, $matches)) {
+        $pattern = '/^'.preg_quote(SoftSchema::tablePrefix(), '/').'(freeform_submissions_)(.*)_(\d+)$/D';
+        foreach (SoftSchema::tableNames() as $table) {
+            if (!preg_match($pattern, $table, $matches)) {
                 continue;
             }
 

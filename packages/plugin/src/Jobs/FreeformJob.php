@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Jobs;
 
+use craft\queue\JobInterface as LegacyJobInterface;
 use CraftCms\Cms\Queue\Job as SoftJob;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
@@ -24,8 +25,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  * FreeformQueueHandler sync both call {@see handle()}.
  *
  * Concrete jobs keep {@see execute()} as the work method; {@see handle()} delegates to it.
+ * The adapter's interface lets jobs serialized before the native port finish through their existing wrapper.
  */
-abstract class FreeformJob extends SoftJob
+abstract class FreeformJob extends SoftJob implements LegacyJobInterface
 {
     public ?string $description = null;
 

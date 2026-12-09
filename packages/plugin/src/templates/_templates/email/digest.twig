@@ -1,6 +1,6 @@
-{# subject: {{ craft.freeform.name }} {{ daily ? 'Daily' : 'Weekly' }} Digest for {{ rangeStart|date("long") }}{% if not daily %} - {{ rangeEnd|date("long") }}{% endif %} ({{ craft.app.systemName }}) #}
-{# fromEmail: {{ craft.app.projectConfig.get('email.fromEmail') }} #}
-{# fromName: {{ craft.app.projectConfig.get('email.fromName') }} #}
+{# subject: {{ craft.freeform.name }} {{ daily ? 'Daily' : 'Weekly' }} Digest for {{ rangeStart|date("long") }}{% if not daily %} - {{ rangeEnd|date("long") }}{% endif %} ({{ systemName }}) #}
+{# fromEmail: {{ app('CraftCms\\Cms\\ProjectConfig\\ProjectConfig').get('email.fromEmail') }} #}
+{# fromName: {{ app('CraftCms\\Cms\\ProjectConfig\\ProjectConfig').get('email.fromName') }} #}
 {# includeAttachments: false #}
 
 {% extends 'freeform/_templates/email/layout/digest' %}
@@ -107,7 +107,7 @@
 {# text #}
 {% autoescape false %}
 {{ craft.freeform.name }} — {{ (daily ? 'Daily Digest' : 'Weekly Digest')|t('freeform') }}
-{{ craft.app.systemName }}
+{{ systemName }}
 {{ rangeStart|date('long') }}{% if not daily %} — {{ rangeEnd|date('long') }}{% endif %}
 
 {{ 'Form performance'|t('freeform') }}

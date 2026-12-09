@@ -1,5 +1,5 @@
 {# Match Craft's element source groups, including their inherited line spacing. #}
-{% set grouped = craft.app.view.doesTemplateExist('_includes/disclosure-toggle') %}
+{% set grouped = app('CraftCms\\Cms\\View\\TemplateResolver').exists('_includes/disclosure-toggle') %}
 {% set nested = false %}
 <nav>
     <ul{% if grouped %} class="sources-list"{% endif %}>

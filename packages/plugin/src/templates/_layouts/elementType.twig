@@ -7,7 +7,7 @@
 
 {% block toolbar %}
     {{ parent() }}
-    {% if craft.app.version >= '6.0.0' and elementType in ['Solspace\\Freeform\\Elements\\Submission', 'Solspace\\Freeform\\Elements\\SpamSubmission'] %}
+    {% if craft.version() >= '6.0.0' and elementType in ['Solspace\\Freeform\\Elements\\Submission', 'Solspace\\Freeform\\Elements\\SpamSubmission'] %}
         {% include 'freeform/submissions/_native-toolbar' %}
     {% endif %}
 {% endblock %}
@@ -26,7 +26,7 @@
 
 {% block content %}
     {{ parent() }}
-    {% if craft.app.version < '6.0.0' and elementType in ['Solspace\\Freeform\\Elements\\Submission', 'Solspace\\Freeform\\Elements\\SpamSubmission'] %}
+    {% if craft.version() < '6.0.0' and elementType in ['Solspace\\Freeform\\Elements\\Submission', 'Solspace\\Freeform\\Elements\\SpamSubmission'] %}
         {% include 'freeform/submissions/_undo' %}
     {% endif %}
 {% endblock %}

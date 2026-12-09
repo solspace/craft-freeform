@@ -24,7 +24,7 @@ class PurgeActivityJob extends FreeformJob
                 $service->invalidateErrorCount();
             }
             if ($deleted >= 10000) {
-                $queue->push(new self(['throughId' => $this->throughId]));
+                app(FreeformQueueHandler::class)->push(new self(['throughId' => $this->throughId]));
             }
 
             return;
@@ -32,7 +32,7 @@ class PurgeActivityJob extends FreeformJob
         $service = Freeform::getInstance()->activity;
         $service->purge();
         if ($service->shouldContinueCleanup()) {
-            $queue->push(new self());
+            app(FreeformQueueHandler::class)->push(new self());
         }
     }
 

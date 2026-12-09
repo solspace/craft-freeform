@@ -11,6 +11,7 @@ use Solspace\Freeform\Library\Helpers\FileUploadPreviewHelper;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\TwigFilter;
+use Twig\TwigFunction;
 
 #[CoversClass(FileUploadPreviewHelper::class)]
 class FileUploadPreviewHelperTest extends TestCase
@@ -181,10 +182,13 @@ class FileUploadPreviewHelperTest extends TestCase
             return $message;
         }));
 
+        $twig->addFunction(new TwigFunction('app', fn (string $id) => match ($id) {
+            \CraftCms\Cms\Asset\Assets::class => $this->assets,
+        }));
+
         return $twig->render('freeform/submissions/fields/'.$template, [
             'field' => ['label' => 'Attachment', 'handle' => 'attachment'],
             'uploadPreviews' => $previews,
-            'craft' => ['app' => ['assets' => $this->assets]],
         ]);
     }
 }

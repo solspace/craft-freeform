@@ -273,6 +273,11 @@ class FreeformVariable
         SoftAssetRegistrar::register(...$assets);
     }
 
+    public function statusIconUrl(): ?string
+    {
+        return ResourceUrlHelper::publishedUrl('@freeform-resources/icons/status.svg');
+    }
+
     public function getSettingsNavigation(): array
     {
         return $this->getSettingsService()->getSettingsNavigation();

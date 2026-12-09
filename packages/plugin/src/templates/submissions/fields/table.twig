@@ -177,7 +177,7 @@
                                 {% if assetIds is not empty %}
                                     <div class="file-preview elements chips chips-small">
                                         {% for assetId in assetIds %}
-                                            {% set asset = craft.app.assets.getAssetById(assetId) %}
+                                            {% set asset = app('CraftCms\\Cms\\Asset\\Assets').getAssetById(assetId) %}
                                             {% if asset %}
                                                 {% set thumbSizes = [30, 60, 100, 200] %}
                                                 {% set srcset = "" %}
@@ -188,7 +188,7 @@
                                                     {%- endfor -%}
                                                     {% set srcset = srcset|trim(", ") %}
                                                 {%- else -%}
-                                                    {% set srcset = craft.app.assets.thumbUrl(asset, 200, 200) %}
+                                                    {% set srcset = app('CraftCms\\Cms\\Asset\\Assets').getThumbUrl(asset, 200, 200) %}
                                                 {%- endif -%}
 
                                                 <div class="element small removable hasthumb chip" style="padding-right: 20px;">

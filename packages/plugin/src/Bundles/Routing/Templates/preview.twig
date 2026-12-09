@@ -1,6 +1,6 @@
 {% set clipHorizontalOverflow = not isCustomFormattingTemplate and formattingTemplate in ['tailwind-4-light/index.twig', 'tailwind-4-dark/index.twig'] %}
 <!doctype html>
-<html lang="{{ craft.app.language|e('html_attr') }}"{% if not isCustomFormattingTemplate and formattingTemplate == 'bootstrap-5-dark/index.twig' %} data-bs-theme="dark"{% endif %}>
+<html lang="{{ language|e('html_attr') }}"{% if not isCustomFormattingTemplate and formattingTemplate == 'bootstrap-5-dark/index.twig' %} data-bs-theme="dark"{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

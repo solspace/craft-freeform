@@ -8,7 +8,7 @@
     {% set srcset = srcset|trim(", ") %}
 {%- else -%}
     {# Use getThumbUrl for non-image files like PDFs #}
-    {% set srcset = craft.app.assets.thumbUrl(asset, 200, 200) %}
+    {% set srcset = app('CraftCms\\Cms\\Asset\\Assets').getThumbUrl(asset, 200, 200) %}
 {%- endif -%}
 
 <div data-editable-image=""

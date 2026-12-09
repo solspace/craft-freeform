@@ -29,7 +29,7 @@
                             {% for scope in selected.submissionId ? ['event', 'submission'] : ['event'] %}
                                 {% set resolved = scope == 'submission' ? selected.isResolved : selected.resolvedAt is not empty %}
                                 <form method="post" action="{{ cpUrl('freeform/activity/resolve') }}" class="ff-activity-resolution">
-                                    {{ csrfInput() }}{{ hiddenInput('eventId', selected.id) }}{{ hiddenInput('throughId', throughId) }}{{ hiddenInput('scope', scope) }}{{ hiddenInput('resolved', resolved ? '0' : '1') }}{{ hiddenInput('redirect', craft.app.request.url|hash) }}
+                                    {{ csrfInput() }}{{ hiddenInput('eventId', selected.id) }}{{ hiddenInput('throughId', throughId) }}{{ hiddenInput('scope', scope) }}{{ hiddenInput('resolved', resolved ? '0' : '1') }}{{ hiddenInput('redirect', app('request').getRequestUri()|hash) }}
                                     <button type="submit" class="btn ff-activity-related {{ not resolved and scope == 'event' ? 'ff-activity-resolve-button' }}">{% if not resolved and scope == 'event' %}<span data-icon="check" aria-hidden="true"></span>{% endif %}<span>{{ (scope == 'submission' ? (resolved ? 'Reopen submission issues' : 'Resolve submission issues') : (resolved ? 'Reopen event' : 'Mark resolved'))|t('freeform') }}</span></button>
                                 </form>
                             {% endfor %}

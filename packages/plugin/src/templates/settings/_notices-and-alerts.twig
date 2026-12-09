@@ -3,7 +3,8 @@
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
 
-{% set segment3 = craft.app.request.getSegment(3) %}
+{% set segments = app('request').craftPath()|split('/') %}
+{% set segment3 = segments[2] ?? null %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },

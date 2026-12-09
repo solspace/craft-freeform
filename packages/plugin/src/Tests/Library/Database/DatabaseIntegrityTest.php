@@ -22,6 +22,18 @@ class DatabaseIntegrityTest extends TestCase
         'indexes' => [['columns' => ['handle'], 'unique' => true, 'primary' => false]],
     ];
 
+    public function testSubmissionTablesInAnotherSchemaAreNotChecked(): void
+    {
+        DB::statement("ATTACH DATABASE ':memory:' AS other_site");
+        DB::statement('CREATE TABLE other_site.freeform_submissions_other_1 (id INTEGER PRIMARY KEY)');
+        DB::statement('CREATE TABLE freeform_submissions_local_1 (id INTEGER PRIMARY KEY)');
+
+        $tables = array_column((new DatabaseIntegrity())->getDefinitions(), 'table');
+
+        self::assertContains('{{%freeform_submissions_local_1}}', $tables);
+        self::assertNotContains('{{%freeform_submissions_other_1}}', $tables);
+    }
+
     public function testMissingTableAndColumnsAreReportedWithoutRowQueries(): void
     {
         $integrity = new DatabaseIntegrity();

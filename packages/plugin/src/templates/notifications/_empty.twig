@@ -1,5 +1,5 @@
 {% set canManage = currentUser.can('freeform-notificationsManage') %}
-{% set canConfigure = currentUser.can('freeform-settingsAccess') and craft.app.config.general.allowAdminChanges %}
+{% set canConfigure = currentUser.can('freeform-settingsAccess') and config('craft.general.allowAdminChanges') %}
 {% set formSpecific = kind != 'wrappers' and settings.emailTemplateMethod == 'form' %}
 {% set storageAllowed = kind == 'wrappers'
     or (kind == 'files' and settings.emailTemplateStorageType in ['files', 'files_database'])

@@ -1,5 +1,5 @@
 {# Only parse Craft 5's icon/disclosure APIs when they are available. #}
-{% if craft.app.view.doesTemplateExist('_includes/disclosure-toggle') %}
+{% if app('CraftCms\\Cms\\View\\TemplateResolver').exists('_includes/disclosure-toggle') %}
     {% include 'freeform/_components/sidebar-disclosure' with {
         heading: heading,
         controls: controls,

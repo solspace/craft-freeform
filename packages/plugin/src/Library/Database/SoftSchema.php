@@ -42,6 +42,14 @@ final class SoftSchema
         return $grammar->wrap($alias).'.'.$grammar->wrap($column);
     }
 
+    /**
+     * @return list<string> Physical table names in the connection's default schema.
+     */
+    public static function tableNames(): array
+    {
+        return Schema::getTableListing(Schema::getCurrentSchemaName(), false);
+    }
+
     public static function tablePrefix(): string
     {
         return Schema::getConnection()->getTablePrefix();

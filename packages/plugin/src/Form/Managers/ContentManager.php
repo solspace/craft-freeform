@@ -9,6 +9,7 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Managers\ContentManager\TableInfo;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 
@@ -189,21 +190,24 @@ class ContentManager
     {
         $this->table = null;
 
+        $tableName = Submission::getContentTableName($this->form);
+        $plain = self::plainTableName($tableName);
+        if (Schema::hasTable($plain)) {
+            $this->table = new TableInfo($tableName, Schema::getColumnListing($plain));
+
+            return;
+        }
+
         $formId = $this->form->getId();
-        $prefix = (string) DB::getTablePrefix();
+        $pattern = '/^'.preg_quote(SoftSchema::tablePrefix(), '/').'freeform_submissions_.*_'.$formId.'$/D';
+        $matchingTables = array_values(preg_grep($pattern, SoftSchema::tableNames()));
+        if (count($matchingTables) > 1) {
+            throw new RuntimeException("Multiple submission tables match Freeform form #{$formId}.");
+        }
 
-        foreach (Schema::getTableListing(null, false) as $name) {
-            $name = (string) $name;
-            if (preg_match('/^'.preg_quote($prefix, '/').'(freeform_submissions_.*_'.$formId.')$/', $name, $matches)
-                || preg_match('/^(freeform_submissions_.*_'.$formId.')$/', $name, $matches)) {
-                $plain = $matches[1];
-                $this->table = new TableInfo(
-                    '{{%'.$plain.'}}',
-                    Schema::getColumnListing($plain),
-                );
-
-                return;
-            }
+        if ($matchingTables) {
+            $plain = SoftSchema::softName($matchingTables[0]);
+            $this->table = new TableInfo('{{%'.$plain.'}}', Schema::getColumnListing($plain));
         }
     }
 

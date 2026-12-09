@@ -225,6 +225,9 @@ class NotificationEmptyStateTest extends TestCase
             'freeform/_components/empty-state' => file_get_contents(__DIR__.'/../../templates/_components/empty-state.twig'),
         ]), ['strict_variables' => true]);
         $twig->addFilter(new TwigFilter('t', static fn ($value) => $value));
+        $twig->addFunction(new TwigFunction('config', static fn (string $key) => match ($key) {
+            'craft.general.allowAdminChanges' => $allowAdminChanges,
+        }));
         $twig->addFunction(new TwigFunction('url', static fn ($value) => '/admin/'.$value));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($value) => '/admin/'.$value));
         $twig->addFunction(new TwigFunction('attr', Html::renderTagAttributes(...), ['is_safe' => ['html']]));
@@ -236,7 +239,6 @@ class NotificationEmptyStateTest extends TestCase
                 'freeform' => new class {
                     public function registerSoftAssets(string $class): void {}
                 },
-                'app' => ['config' => ['general' => ['allowAdminChanges' => $allowAdminChanges]]],
             ],
             'currentUser' => new class($permissions) {
                 public function __construct(private array $permissions) {}

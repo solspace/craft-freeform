@@ -5,7 +5,7 @@
 {% set selectedSubnavItem = 'settings' %}
 {% set fullPageForm = (fullPageForm ?? true) and not (readOnly ?? false) %}
 {% set mainFormAttributes = mainFormAttributes ?? { action: cpUrl('freeform/settings/save-settings') } %}
-{% set saveShortcutRedirect = saveShortcutRedirect ?? craft.app.request.absoluteUrl %}
+{% set saveShortcutRedirect = saveShortcutRedirect ?? app('request').fullUrl() %}
 {% set retainScrollOnSaveShortcut = true %}
 {% set formActions = formActions ?? [{
     label: 'Save and continue editing'|t('app'),
@@ -16,9 +16,9 @@
 
 {% set navItems = craft.freeform.settingsNavigation %}
 
-{% set segment2 = craft.app.request.getSegment(2) %}
-{% set segment3 = craft.app.request.getSegment(3) %}
-{% set segment4 = craft.app.request.getSegment(4) %}
+{% set segments = app('request').craftPath()|split('/') %}
+{% set segment3 = segments[2] ?? null %}
+{% set segment4 = segments[3] ?? null %}
 
 {% set settingsCrumbItems = [] %}
 {% for id, item in navItems %}

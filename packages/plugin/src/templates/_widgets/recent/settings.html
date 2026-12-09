@@ -9,7 +9,7 @@
     id: 'title',
     name: 'title',
     value: settings.title,
-    errors: settings.getErrors('title')
+    errors: settings.errors().get('title')
 }) }}
 
 {{ forms.textField({
@@ -21,7 +21,7 @@
     id: 'limit',
     name: 'limit',
     value: settings.limit,
-    errors: settings.getErrors('limit')
+    errors: settings.errors().get('limit')
 }) }}
 
 {{ forms.lightswitchField({
@@ -30,7 +30,7 @@
     id: 'showFilters',
     name: 'showFilters',
     on: settings.showFilters,
-    errors: settings.getErrors('showFilters')
+    errors: settings.errors().get('showFilters')
 }) }}
 
 {{ forms.lightswitchField({
@@ -39,7 +39,7 @@
     id: 'showPagination',
     name: 'showPagination',
     on: settings.showPagination,
-    errors: settings.getErrors('showPagination')
+    errors: settings.errors().get('showPagination')
 }) }}
 
 {{ forms.checkboxSelectField({
@@ -49,7 +49,7 @@
     name: 'formIds',
     options: formOptions,
     values: settings.formIds|length ? settings.formIds : '*',
-    errors: settings.getErrors('formIds'),
+    errors: settings.errors().get('formIds'),
     showAllOption: true,
 }) }}
 

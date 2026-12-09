@@ -3,6 +3,6 @@
 {% set bodyClass = (bodyClass ?? [])|explodeClass|push('freeform-settings') %}
 
 {% set selectedSubnavItem = 'export' %}
-{% set currentUrl = craft.app.request.absoluteUrl %}
+{% set currentUrl = app('request').fullUrl() %}
 
 {% block sidebar %}{% endblock %}

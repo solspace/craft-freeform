@@ -58,9 +58,10 @@ class SystemEmailTemplateTest extends TestCase
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path, $params = []) => 'https://craft5.test/admin/'.$path));
 
         return [$twig, [
-            'craft' => ['freeform' => ['name' => 'Freeform'], 'app' => ['language' => 'en', 'systemName' => 'QA']], 'freeform' => ['name' => 'Freeform'],
+            'craft' => ['freeform' => ['name' => 'Freeform']], 'freeform' => ['name' => 'Freeform'],
             'daily' => true, 'fullDigest' => true, 'rangeStart' => new \DateTimeImmutable('-1 day'), 'rangeEnd' => new \DateTimeImmutable(),
             'forms' => [], 'updates' => [['message' => 'RETIRED_FEED_ANNOUNCEMENT']], 'loggingStyle' => 'activity', 'activityRetentionDays' => 7,
+            'language' => 'en', 'systemName' => 'QA',
             'errors' => [['level' => 'Error', 'channel' => 'Email', 'date' => new \DateTimeImmutable(), 'message' => 'Mail transport rejected email', 'url' => 'https://craft5.test/admin/freeform/activity?view=events&eventId=262']],
         ]];
     }

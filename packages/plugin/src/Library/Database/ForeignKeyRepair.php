@@ -18,7 +18,7 @@ class ForeignKeyRepair
         $pattern = '/^'.preg_quote(SoftSchema::tablePrefix(), '/').'freeform_submissions_.*_\d+$/D';
 
         // Inspect physical tables, including tables whose forms have since been deleted.
-        foreach (Schema::getTableListing(null, false) as $name) {
+        foreach (SoftSchema::tableNames() as $name) {
             if (preg_match($pattern, $name)) {
                 $definitions[] = [null, '{{%'.SoftSchema::softName($name).'}}', 'id', '{{%freeform_submissions}}', 'id', ForeignKey::CASCADE, null];
             }

@@ -229,7 +229,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $html = $twig->render('wrapper-edit.twig', [
             'wrapper' => $wrapper,
             'title' => 'New Wrapper',
-            'craft' => ['freeform' => ['name' => 'Freeform'], 'app' => ['request' => ['getSegment' => null]]],
+            'craft' => ['freeform' => ['name' => 'Freeform']],
         ]);
 
         self::assertStringContainsString('new Craft.HandleGenerator', $html);
@@ -287,20 +287,19 @@ class Craft6TemplateErrorsTest extends TestCase
 
     public function testConsolidatedAlertsPageKeepsItsDigestBooleanMenuAndOmitsRetiredControls(): void
     {
-        $twig = $this->twig();
+        $twig = $this->twig('freeform/settings/notices-and-alerts');
         $twig->enableStrictVariables();
         $twig->getLoader()->addLoader(new ArrayLoader([
             'freeform/_components/digest-frequency' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/digest-frequency.twig'),
         ]));
-        $twig->addGlobal('craft', ['freeform' => ['name' => 'Freeform'], 'app' => [
-            'version' => '6.0.0',
-            'request' => new class {
-                public function getSegment(int $index): string
-                {
-                    return 'notices-and-alerts';
-                }
-            },
-        ]]);
+        $twig->addGlobal('craft', new class {
+            public array $freeform = ['name' => 'Freeform'];
+
+            public function version(): string
+            {
+                return '6.0.0';
+            }
+        });
         $html = $twig->render('settings/_notices-and-alerts.twig', [
             'settings' => new Settings(),
             'readOnly' => false,
@@ -327,7 +326,7 @@ class Craft6TemplateErrorsTest extends TestCase
         ]));
     }
 
-    private function twig(): Environment
+    private function twig(string $requestPath = 'freeform/notifications/wrappers/new'): Environment
     {
         $field = '<script data-field="{{ config.name ?? config.id ?? "" }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>';
         $macros = '';
@@ -355,6 +354,22 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig->addFilter(new TwigFilter('implementsClass', static fn (mixed $item, string $class): bool => $item instanceof $class));
         $twig->addFilter(new TwigFilter('kebab', static fn (string $text): string => Str::kebab($text)));
         $twig->addFunction(new TwigFunction('freeformBooleanMenu', static fn (array $config): string => ''));
+        $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {
+            'request' => new class($requestPath) {
+                public function __construct(private string $requestPath) {}
+
+                public function craftPath(): string
+                {
+                    return $this->requestPath;
+                }
+            },
+            \CraftCms\Cms\Asset\Volumes::class => new class {
+                public function getAllVolumes(): array
+                {
+                    return [];
+                }
+            },
+        }));
         $twig->addFunction(new TwigFunction('ui', static fn (string $name, array $config = []): string => ''));
         $twig->addFilter(new TwigFilter('fieldErrors', static function ($errors): array {
             self::assertIsArray($errors, 'The CP field must receive a list of messages, not a MessageBag.');

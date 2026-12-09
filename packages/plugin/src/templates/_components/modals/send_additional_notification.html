@@ -299,7 +299,7 @@
         <span hidden data-custom-template-anchor></span>
         <div data-template-field data-custom-template-label="{{ 'Template for All Recipients'|t('freeform') }}" data-configured-template-label="{{ 'Template for Additional Emails'|t('freeform') }}">
         {{ formFields.selectField({
-            label: craft.app.version starts with '6.' ? 'Template for All Recipients'|t('freeform') : templateLabel,
+            label: craft.version() starts with '6.' ? 'Template for All Recipients'|t('freeform') : templateLabel,
             name: "template",
             options: templates,
             value: "",

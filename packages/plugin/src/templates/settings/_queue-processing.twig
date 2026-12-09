@@ -3,7 +3,6 @@
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
 
-{% set segment3 = craft.app.request.getSegment(3) %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -96,7 +95,7 @@
         disabled: readOnly,
     }) }}
 
-    {% set disabled = not craft.app.config.general.allowAdminChanges ? 'disabled' : '' %}
+    {% set disabled = not config('craft.general.allowAdminChanges') ? 'disabled' : '' %}
 
     {% if settings.managedPingerEnabled %}
         <h3>{{ "Manage Queue Pinging Service"|t('freeform') }}</h3>
@@ -117,7 +116,7 @@
 {% if settings.managedPingerEnabled %}
     {% js %}
         var csrfData = {};
-        csrfData["{{ craft.app.config.general.csrfTokenName }}"] = "{{ craft.app.request.csrfToken }}";
+        csrfData["{{ config('session.csrf_token_name', '_token') }}"] = "{{ csrf_token() }}";
 
         $("#disable-pinger-btn").on("click", function() {
             if (!confirm('{{ "Pause queue pinging for this site?"|t('freeform') }}')) {

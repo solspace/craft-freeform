@@ -27,6 +27,9 @@ class ActivityTemplateTest extends TestCase
         foreach (['t', 'number', 'hash', 'date', 'time', 'datetime'] as $filter) {
             $twig->addFilter(new TwigFilter($filter, static fn ($value) => $value instanceof \DateTimeInterface ? $value->format('c') : $value));
         }
+        $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {
+            'request' => \Illuminate\Http\Request::create('/admin/freeform/activity'),
+        }));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => '/admin/'.$path));
         $twig->addFunction(new TwigFunction('actionUrl', static fn ($path) => '/actions/'.$path));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
@@ -37,7 +40,6 @@ class ActivityTemplateTest extends TestCase
             'resolvedAt' => $resolved ? '2026-11-16 12:01:00' : null, 'chainKey' => '1:10',
         ]);
         $html = $twig->render('results', [
-            'craft' => ['app' => ['request' => ['url' => '/admin/freeform/activity']]],
             'filters' => ['days' => 0, 'submissionId' => 0, 'q' => '', 'category' => '', 'level' => ''],
             'activityView' => 'events', 'rows' => [$row], 'selected' => $row, 'timeline' => [$row],
             'before' => 0, 'after' => 0, 'pageNumber' => 1, 'total' => 1, 'pageInfo' => [], 'throughId' => 20,
@@ -80,13 +82,16 @@ class ActivityTemplateTest extends TestCase
         ]), ['strict_variables' => true, 'autoescape' => 'html']);
         $twig->addFilter(new TwigFilter('t', static fn ($text) => $text));
         $twig->addFilter(new TwigFilter('number', static fn ($number) => $number));
+        $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {
+            'request' => \Illuminate\Http\Request::create('/admin/freeform/activity'),
+        }));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => '/admin/'.$path));
         $twig->addFunction(new TwigFunction('actionUrl', static fn ($path) => '/actions/'.$path));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
         $twig->addFunction(new TwigFunction('hiddenInput', static fn ($name, $value) => \sprintf('<input type="hidden" name="%s" value="%s">', $name, $value), ['is_safe' => ['html']]));
 
         $html = $twig->render('activity', [
-            'craft' => ['freeform' => ['name' => 'Freeform'], 'app' => ['request' => ['url' => '/admin/freeform/activity']]],
+            'craft' => ['freeform' => ['name' => 'Freeform']],
             'activityView' => $view,
             'canConfigure' => true,
             'canManage' => true,

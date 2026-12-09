@@ -115,7 +115,7 @@
 
     {% set uploadVolumeOptions = [] %}
     {% set uploadVolumeHandles = [] %}
-    {% for volume in craft.app.volumes.allVolumes %}
+    {% for volume in app('CraftCms\\Cms\\Asset\\Volumes').getAllVolumes() %}
         {% set uploadVolumeOptions = uploadVolumeOptions|merge([{value: volume.handle, label: volume.name}]) %}
         {% set uploadVolumeHandles = uploadVolumeHandles|merge([volume.handle]) %}
     {% endfor %}

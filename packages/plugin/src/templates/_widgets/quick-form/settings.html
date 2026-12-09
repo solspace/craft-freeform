@@ -8,7 +8,7 @@
         id: 'title',
         name: 'title',
         value: settings.title,
-        errors: settings.getErrors('title'),
+        errors: settings.errors().get('title'),
     }) }}
 
     {{ forms.textField({
@@ -18,7 +18,7 @@
         name: 'successMessage',
         placeholder: 'Form submitted successfully!'|t('freeform'),
         value: settings.successMessage,
-        errors: settings.getErrors('successMessage'),
+        errors: settings.errors().get('successMessage'),
     }) }}
 
     {{ forms.selectField({
@@ -26,7 +26,7 @@
         instructions: "Select the form to be displayed."|t('freeform'),
         id: 'formId',
         name: 'formId',
-        errors: settings.getErrors('formId'),
+        errors: settings.errors().get('formId'),
         options: formList,
         value: settings.formId,
     }) }}

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Events\Jobs;
 
+use craft\queue\LegacyJobWrapper;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -10,6 +11,7 @@ use Solspace\Freeform\Events\Jobs\QueueJobEvent;
 use Solspace\Freeform\Events\Notifications\PrepareSendNotificationEvent;
 use Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners\EmailOverrides;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
+use Solspace\Freeform\Jobs\PurgeActivityJob;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\FormsService;
@@ -20,6 +22,17 @@ use yii\base\Event;
 #[CoversClass(EmailOverrides::class)]
 class QueueJobNativeTest extends TestCase
 {
+    public function testQueuedActivityPurgeStillDeserializesInTheLegacyWrapper(): void
+    {
+        $job = new PurgeActivityJob(['throughId' => 42]);
+        $wrapped = unserialize(serialize(new LegacyJobWrapper($job)), [
+            'allowed_classes' => [LegacyJobWrapper::class, PurgeActivityJob::class],
+        ]);
+
+        self::assertInstanceOf(PurgeActivityJob::class, $wrapped->getLegacyJob());
+        self::assertSame(42, $wrapped->getLegacyJob()->throughId);
+    }
+
     public function testEventIsNativeAndCancelable(): void
     {
         self::assertFalse(is_subclass_of(QueueJobEvent::class, Event::class));

@@ -15,7 +15,7 @@ class DatabaseIntegrity
     {
         $definitions = (new Install())->getTableDefinitions();
         $pattern = '/^'.preg_quote(SoftSchema::tablePrefix(), '/').'freeform_submissions_.*_\d+$/D';
-        foreach (Schema::getTableListing(null, false) as $name) {
+        foreach (SoftSchema::tableNames() as $name) {
             if (preg_match($pattern, $name)) {
                 $definitions[] = ['table' => '{{%'.SoftSchema::softName($name).'}}', 'columns' => ['id'], 'indexes' => [['columns' => ['id'], 'unique' => true, 'primary' => true]]];
             }
@@ -37,7 +37,7 @@ class DatabaseIntegrity
         if (Schema::hasTable('freeform_forms')) {
             $formTables = [];
             $pattern = '/^'.preg_quote(SoftSchema::tablePrefix(), '/').'freeform_submissions_.*_(\d+)$/D';
-            foreach (Schema::getTableListing(null, false) as $name) {
+            foreach (SoftSchema::tableNames() as $name) {
                 if (preg_match($pattern, $name, $matches)) {
                     $formTables[(int) $matches[1]] = true;
                 }

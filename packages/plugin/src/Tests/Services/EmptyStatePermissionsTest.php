@@ -114,6 +114,9 @@ class EmptyStatePermissionsTest extends TestCase
         ]), ['strict_variables' => true]);
         $twig->addFilter(new TwigFilter('t', static fn ($value) => $value));
         $twig->addFilter(new TwigFilter('truncater', static fn ($value) => $value));
+        $twig->addFunction(new TwigFunction('config', static fn (string $key) => match ($key) {
+            'craft.general.allowAdminChanges' => true,
+        }));
         $twig->addFunction(new TwigFunction('url', static fn ($value) => '/admin/'.$value));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($value) => '/admin/'.$value));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
@@ -129,7 +132,6 @@ class EmptyStatePermissionsTest extends TestCase
                     return [];
                 }
             },
-            'app' => ['config' => ['general' => ['allowAdminChanges' => true]]],
         ];
         $twig->addGlobal('craft', $craft);
         $twig->addGlobal('view', new class {

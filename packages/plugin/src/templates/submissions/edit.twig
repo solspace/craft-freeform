@@ -107,7 +107,7 @@
       name: 'title',
       value: submission.title,
       placeholder: "Enter title"|t('freeform'),
-      errors: submission.getErrors('title')|merge(submission.getErrors('uri')),
+      errors: submission.errors().get('title')|merge(submission.errors().get('uri')),
     }) }}
 
     {{ forms.elementSelectField({

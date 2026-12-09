@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Database\SoftSchema;
 
 class RemoveForeignKeys extends FeatureBundle
 {
@@ -24,7 +25,7 @@ class RemoveForeignKeys extends FeatureBundle
         $prefix = Schema::getConnection()->getTablePrefix();
         $driver = Schema::getConnection()->getDriverName();
 
-        foreach (Schema::getTableListing(null, false) as $table) {
+        foreach (SoftSchema::tableNames() as $table) {
             if (!str_starts_with($table, $prefix.'freeform_')) {
                 continue;
             }

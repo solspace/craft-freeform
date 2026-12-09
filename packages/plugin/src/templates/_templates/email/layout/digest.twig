@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="{{ craft.app.language|replace({'_': '-'}) }}">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="{{ language|replace({'_': '-'}) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -58,7 +58,7 @@
     </style>
 </head>
 <body class="digest-bg digest-text" style="margin: 0; padding: 0; width: 100%; background-color: #f3f5f8; color: #1f2937;">
-<div aria-hidden="true" style="display: none; max-height: 0; max-width: 0; overflow: hidden; opacity: 0; mso-hide: all;">{{ 'Your form activity for {siteName}.'|t('freeform', {siteName: craft.app.systemName}) }}</div>
+<div aria-hidden="true" style="display: none; max-height: 0; max-width: 0; overflow: hidden; opacity: 0; mso-hide: all;">{{ 'Your form activity for {siteName}.'|t('freeform', {siteName: systemName}) }}</div>
 <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="digest-bg" bgcolor="#f3f5f8" style="width: 100%; background-color: #f3f5f8; font-family: Arial, Helvetica, sans-serif; font-size: 16px; line-height: 24px;">
     <tr>
         <td align="center" class="digest-outer" style="padding: 40px 16px;">
@@ -68,7 +68,7 @@
                     <td class="digest-padding digest-border" style="padding: 28px 32px; border-bottom: 1px solid #dce2ea;">
                         <p class="digest-link" style="margin: 0 0 18px; color: #1d4ed8; font-size: 16px; line-height: 24px; font-weight: bold;">{{ craft.freeform.name }}</p>
                         <h1 class="digest-title digest-text" style="margin: 0 0 8px; color: #1f2937; font-size: 32px; line-height: 40px; font-weight: bold;">{{ digestTitle }}</h1>
-                        <p class="digest-text" style="margin: 0 0 4px; color: #1f2937; font-size: 18px; line-height: 28px; overflow-wrap: anywhere; word-break: break-word;">{{ craft.app.systemName }}</p>
+                        <p class="digest-text" style="margin: 0 0 4px; color: #1f2937; font-size: 18px; line-height: 28px; overflow-wrap: anywhere; word-break: break-word;">{{ systemName }}</p>
                         <p class="digest-muted" style="margin: 0; color: #526175; font-size: 14px; line-height: 22px;">{{ rangeStart|date('long') }}{% if not daily %} &ndash; {{ rangeEnd|date('long') }}{% endif %}</p>
                     </td>
                 </tr>

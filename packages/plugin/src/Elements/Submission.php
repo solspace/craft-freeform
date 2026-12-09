@@ -210,6 +210,9 @@ class Submission extends Element
 
         $data = [];
         foreach ($fields as $field) {
+            $handle = $field->getHandle();
+            $data[$handle] = null;
+
             if (!$form->hasFieldBeenSubmitted($field)) {
                 continue;
             }
@@ -218,7 +221,7 @@ class Submission extends Element
                 continue;
             }
 
-            $data[$field->getHandle()] = $field->getValue();
+            $data[$handle] = $field->getValue();
         }
 
         return renderString($generalSettings->submissionTitle, array_merge(

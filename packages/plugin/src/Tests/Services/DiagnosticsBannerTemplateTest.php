@@ -23,12 +23,12 @@ class DiagnosticsBannerTemplateTest extends TestCase
             'banner' => file_get_contents(__DIR__.'/../../templates/settings/_diagnostics-banner.twig'),
             'freeform/_components/status-icon' => file_get_contents(__DIR__.'/../../templates/_components/status-icon.twig'),
         ]), ['strict_variables' => true, 'autoescape' => 'html']);
-        $twig->addGlobal('craft', ['app' => ['assetManager' => new class {
-            public function getPublishedUrl(...$args): string
+        $twig->addGlobal('craft', ['freeform' => new class {
+            public function statusIconUrl(): string
             {
                 return '/status.svg';
             }
-        }]]);
+        }]);
         $twig->addFilter(new TwigFilter('t', static fn ($text, $category, $params = []) => strtr($text, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($params)), array_values($params)))));
         $twig->addFilter(new TwigFilter('number', static fn ($number) => $number));
         $html = $twig->render('banner', ['counts' => ['error' => $errors, 'warning' => $warnings, 'notice' => $notices]]);

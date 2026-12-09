@@ -4,7 +4,7 @@
 {% set selectedSubnavItem = 'submissions' %}
 {% set elementType = 'Solspace\\Freeform\\Elements\\Submission' %}
 
-{% if craft.app.version < '5.0.0' %}
+{% if craft.version() < '5.0.0' %}
     {% css %}
         {% for status in statuses %}
             .status.{{ status.name }} {

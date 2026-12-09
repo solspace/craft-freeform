@@ -481,7 +481,7 @@
         new Garnish.MenuBtn($(button), {
             onOptionSelect: function(option) {
                 var data = { sample: $(option).data('sample') };
-                data["{{ craft.app.config.general.csrfTokenName }}"] = "{{ craft.app.request.csrfToken }}";
+                data["{{ config('session.csrf_token_name', '_token') }}"] = "{{ csrf_token() }}";
                 $.ajax({
                     url: endpoint,
                     type: 'post',

@@ -27,21 +27,16 @@ class ActivityHealthTemplateTest extends TestCase
         $warnings ??= $errors ? 2 : 0;
         $hasIssues = $errors || $warnings;
         $twig = new Environment(new ArrayLoader(['health' => file_get_contents(__DIR__.'/../../templates/_widgets/activity-health/body.html'), 'freeform/_components/status-icon' => file_get_contents(__DIR__.'/../../templates/_components/status-icon.twig')]), ['strict_variables' => true, 'autoescape' => 'html']);
-        $twig->addGlobal('craft', ['app' => ['assetManager' => new class {
-            public function getPublishedUrl(...$args): string
+        $twig->addGlobal('craft', ['freeform' => new class {
+            public function statusIconUrl(): string
             {
                 return '/status.svg';
             }
-        }]]);
+        }]);
         $twig->addFilter(new TwigFilter('t', static fn ($text, $category, $params = []) => strtr($text, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($params)), array_values($params)))));
         $twig->addFilter(new TwigFilter('number', static fn ($number) => $number));
         $twig->addFilter(new TwigFilter('datetime', static fn ($date) => $date));
-        $html = $twig->render('health', ['craft' => ['app' => ['request' => ['url' => '/health'], 'assetManager' => new class {
-            public function getPublishedUrl(...$args): string
-            {
-                return '/status.svg';
-            }
-        }]], 'health' => ['available' => $available, 'style' => $style, 'days' => 7, 'requestedDays' => 30, 'retentionDays' => 7, 'mode' => 'minimal', 'errors' => $errors, 'warnings' => $warnings, 'errorUrl' => '/activity?level=error', 'warningUrl' => '/activity?level=warning', 'settingsUrl' => $canEnableLogging ? '/settings/activity' : null, 'breakdown' => [['label' => 'Saved submissions', 'count' => 0, 'recording' => $recording, 'event' => 'submission']], 'recorded' => 3, 'trend' => [['count' => 3, 'height' => 100]], 'recent' => $errors ? [['title' => 'Known error', 'level' => 'error', 'date' => '2026-11-06 08:00:00', 'url' => '/event']] : [], 'links' => []]]);
+        $html = $twig->render('health', ['health' => ['available' => $available, 'style' => $style, 'days' => 7, 'requestedDays' => 30, 'retentionDays' => 7, 'mode' => 'minimal', 'errors' => $errors, 'warnings' => $warnings, 'errorUrl' => '/activity?level=error', 'warningUrl' => '/activity?level=warning', 'settingsUrl' => $canEnableLogging ? '/settings/activity' : null, 'breakdown' => [['label' => 'Saved submissions', 'count' => 0, 'recording' => $recording, 'event' => 'submission']], 'recorded' => 3, 'trend' => [['count' => 3, 'height' => 100]], 'recent' => $errors ? [['title' => 'Known error', 'level' => 'error', 'date' => '2026-11-06 08:00:00', 'url' => '/event']] : [], 'links' => []]]);
         self::assertStringContainsString('data-freeform-health-ready="'.($available ? 'true' : 'false').'"', $html);
         if (!$available) {
             self::assertStringContainsString('Activity could not be loaded.', $html);

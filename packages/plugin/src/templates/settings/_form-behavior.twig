@@ -48,22 +48,6 @@
         disabled: readOnly,
     }) }}
 
-    {% if (craft.app.config.general.asyncCsrfInputs) %}
-        {{ forms.selectField({
-            label: "CSRF Token Refresh"|t('freeform'),
-            instructions: "Choose whether Freeform refreshes CSRF tokens once per page view, before every request, or never. Once per page view is recommended when using page caching."|t('freeform'),
-            name: "settings[csrfRefresh]",
-            value: settings.csrfRefresh,
-            errors: settings.errors().get("csrfRefresh"),
-            disabled: readOnly,
-            options: {
-                "once": "Once Per Page View (recommended)"|t('freeform'),
-                "always": "Every Request"|t('freeform'),
-                "none": "Never"|t('freeform'),
-            },
-        }) }}
-    {% endif %}
-
 
     {% set scriptLocations = {
         footer: {label: 'Page Footer', description: 'Inserts scripts at the end of the page body.', path: 'M4 15h16M8 18h8'},

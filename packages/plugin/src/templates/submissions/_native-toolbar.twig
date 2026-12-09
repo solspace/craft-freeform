@@ -13,7 +13,7 @@
 {% endfor %}
 <div class="ff-native-index-tools" data-freeform-native-index data-spam="{{ isSpam ? 'true' : 'false' }}" data-statuses="{{ statusOptions|json_encode|e('html_attr') }}">
     {% if isSpam %}
-        {% set selectedReason = craft.app.request.getQueryParam('spamReason', '') %}
+        {% set selectedReason = app('request').query('spamReason', '') %}
         <craft-select-rich name="spamReason" class="ff-spam-reason-select" label="{{ 'Spam reason'|t('freeform') }}" label-sr-only>
             <craft-option value="" {{ selectedReason == '' ? 'selected' }}>
                 <span class="ff-spam-reason-choice">{{ spamUi.reasonIcon('') }}<span>{{ 'Reason'|t('freeform') }}</span></span>

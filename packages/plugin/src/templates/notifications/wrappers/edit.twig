@@ -4,7 +4,8 @@
 {% set selectedSubnavItem = "notifications" %}
 {% set saveShortcutRedirect = 'freeform/notifications/wrappers/{id}' %}
 
-{% set segment3 = craft.app.request.getSegment(3) %}
+{% set segments = app('request').craftPath()|split('/') %}
+{% set segment3 = segments[2] ?? null %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },

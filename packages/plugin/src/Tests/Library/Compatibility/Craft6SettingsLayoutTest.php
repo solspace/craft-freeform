@@ -80,21 +80,26 @@ class Craft6SettingsLayoutTest extends TestCase
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($url) => $url));
         $twig->addFunction(new TwigFunction('ui', static fn ($type, $config) => $config['content'] ?? ''));
         $request = new class($section, $record) {
-            public string $absoluteUrl = '/admin/freeform/settings/general';
+            public function fullUrl(): string
+            {
+                return 'https://example.test/admin/'.$this->craftPath();
+            }
 
             public function __construct(private string $section, private string $record) {}
 
-            public function getSegment(int $index): string
+            public function craftPath(): string
             {
-                return [2 => 'settings', 3 => $this->section, 4 => $this->record][$index] ?? '';
+                return 'freeform/settings/'.$this->section.('' !== $this->record ? '/'.$this->record : '');
             }
         };
+
+        $twig->addFunction(new TwigFunction('app', static fn (string $id) => 'request' === $id ? $request : null));
 
         return $twig->render('child', [
             'title' => $title,
             'crumbs' => $crumbs,
             'readOnly' => $readOnly,
-            'craft' => ['freeform' => ['name' => 'Freeform', 'settingsNavigation' => []], 'app' => ['request' => $request]],
+            'craft' => ['freeform' => ['name' => 'Freeform', 'settingsNavigation' => []]],
         ]);
     }
 }

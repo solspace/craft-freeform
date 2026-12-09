@@ -192,7 +192,7 @@ class FreeformImporter
 
             $formRecord->save();
 
-            if ($formRecord->hasErrors()) {
+            if ($formRecord->errors()->isNotEmpty()) {
                 $errors = $formRecord->getErrorSummary(false);
                 $this->sse->message('err', json_encode($errors));
                 $this->sse->message('progress', 1);

@@ -14,7 +14,7 @@ class FormFieldHandleTest extends TestCase
         $record = $this->record('hero');
         $record->setLayoutHandles(['current' => 'hero', 'other' => 'hero_1']);
         $record->validateFormHandleUniqueness('formId');
-        self::assertFalse($record->hasErrors());
+        self::assertTrue($record->errors()->isEmpty());
     }
 
     public function testStillRejectsRealDuplicatesIncludingCaseVariants(): void
@@ -22,7 +22,10 @@ class FormFieldHandleTest extends TestCase
         $record = $this->record('hero');
         $record->setLayoutHandles(['current' => 'hero', 'other' => 'Hero']);
         $record->validateFormHandleUniqueness('formId');
-        self::assertSame(['Handle used more than once.'], $record->getErrors('handle'));
+        self::assertTrue($record->errors()->has('handle'));
+        self::assertSame(['Handle used more than once.'], $record->errors()->get('handle'));
+        $record->clearErrors('handle');
+        self::assertTrue($record->errors()->isEmpty());
     }
 
     private function record(string $handle): FormFieldRecord

@@ -219,7 +219,7 @@ class StatusesService extends BaseService implements StatusHandlerInterface
         $beforeSaveEvent = new BeforeSaveEvent($model, $isNew);
         app(FreeformDispatcher::class)->dispatch($beforeSaveEvent);
 
-        if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
+        if ($beforeSaveEvent->isValid && $model->errors()->isEmpty()) {
             try {
                 DB::transaction(static function () use ($record, $model, $isNew, $soft): void {
                     if ($soft) {

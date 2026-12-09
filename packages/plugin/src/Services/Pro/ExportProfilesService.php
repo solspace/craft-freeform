@@ -149,7 +149,7 @@ class ExportProfilesService
             }
         }
 
-        return !$profile->hasErrors('allowedExportTypes');
+        return !$profile->errors()->has('allowedExportTypes');
     }
 
     public function createProfileExporter(string $type, ExportProfileModel $profile): SubmissionExportInterface
@@ -291,7 +291,7 @@ class ExportProfilesService
         $beforeSaveEvent = new BeforeSaveEvent($model, $isNew);
         app(FreeformDispatcher::class)->dispatch($beforeSaveEvent);
 
-        if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
+        if ($beforeSaveEvent->isValid && $model->errors()->isEmpty()) {
             try {
                 DB::transaction(static function () use ($record, $model, $isNew): void {
                     if (ExportProfileRepository::isAvailable()) {

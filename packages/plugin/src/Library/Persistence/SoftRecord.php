@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Library\Persistence;
 
 use CraftCms\Cms\Shared\BaseModel;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
 use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Models\Eloquent\EloquentFlags;
@@ -413,7 +414,7 @@ abstract class SoftRecord extends BaseModel
 
         $this->afterValidate();
 
-        return !$this->hasErrors();
+        return $this->errors()->isEmpty();
     }
 
     public function clearErrors($attribute = null): void
@@ -444,6 +445,11 @@ abstract class SoftRecord extends BaseModel
         }
 
         return $this->softErrors[(string) $attribute] ?? [];
+    }
+
+    public function errors(): MessageBag
+    {
+        return new MessageBag($this->softErrors);
     }
 
     public function hasErrors($attribute = null): bool

@@ -120,7 +120,7 @@ class ExportNotificationsService
         $beforeSaveEvent = new BeforeSaveEvent($record);
         app(FreeformDispatcher::class)->dispatch($beforeSaveEvent);
 
-        if ($beforeSaveEvent->isValid && !$record->hasErrors()) {
+        if ($beforeSaveEvent->isValid && $record->errors()->isEmpty()) {
             if (ExportNotificationRepository::isAvailable()) {
                 $repository = new ExportNotificationRepository();
                 $attributes = [

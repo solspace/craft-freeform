@@ -44,7 +44,7 @@ class NotesService extends BaseService
         $record->note = $note;
         $record->validate();
 
-        if (!$record->hasErrors()) {
+        if ($record->errors()->isEmpty()) {
             DB::transaction(static function () use ($record, $soft): void {
                 if ($soft) {
                     $record->save(false);

@@ -98,7 +98,7 @@ final class AbTestsController
         self::persistAbTest($record);
 
         // A failed save leaves no id to attach variants to (Yii went on and hit a NOT NULL violation → 500).
-        if ($record->hasErrors()) {
+        if ($record->errors()->isNotEmpty()) {
             $errorCollection->fromRecord('abTest', $record);
 
             return $this->apiErrorResponse(new ApiException(400, $errorCollection));
@@ -118,14 +118,14 @@ final class AbTestsController
             $variantRecord->weight = $variant['weight'];
             self::persistVariant($variantRecord, $repository);
 
-            if ($variantRecord->hasErrors()) {
+            if ($variantRecord->errors()->isNotEmpty()) {
                 $errorCollection->fromRecord('abTestVariant-'.($variant['id'] ?? ''), $variantRecord);
             } else {
                 $usedIds[] = $variantRecord->id;
             }
         }
 
-        if ($record->hasErrors()) {
+        if ($record->errors()->isNotEmpty()) {
             $errorCollection->fromRecord('abTest', $record);
         }
 

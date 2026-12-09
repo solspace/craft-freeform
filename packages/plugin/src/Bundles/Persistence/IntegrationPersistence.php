@@ -116,7 +116,7 @@ class IntegrationPersistence extends FeatureBundle
                 $this->persistFormIntegrationRecord($record);
             }
 
-            if ($record->hasErrors()) {
+            if ($record->errors()->isNotEmpty()) {
                 $errors[$id] = $record->getErrors();
             }
         }

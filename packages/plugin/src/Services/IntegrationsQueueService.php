@@ -103,7 +103,7 @@ class IntegrationsQueueService extends BaseService
         $record->validate();
         $model->addErrors($record->getErrors());
 
-        if (!$model->hasErrors()) {
+        if ($model->errors()->isEmpty()) {
             try {
                 DB::transaction(static function () use ($record, $isNew, $model): void {
                     if (IntegrationsQueueRepository::isAvailable()) {

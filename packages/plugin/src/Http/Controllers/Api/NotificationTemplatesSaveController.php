@@ -127,7 +127,7 @@ final class NotificationTemplatesSaveController
         $notification->setAttributes($this->postedContentProvider->convertPost($body));
         $notification->save();
 
-        if ($notification->hasErrors()) {
+        if ($notification->errors()->isNotEmpty()) {
             $errors = new ErrorCollection();
             foreach ($notification->getErrors() as $attribute => $errorList) {
                 $errors->add('notification', $attribute, $errorList);

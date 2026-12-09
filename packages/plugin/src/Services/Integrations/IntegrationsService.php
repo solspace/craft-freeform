@@ -452,7 +452,7 @@ class IntegrationsService extends BaseService
         $record->validate();
         $model->addErrors($record->getErrors());
 
-        if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
+        if ($beforeSaveEvent->isValid && $model->errors()->isEmpty()) {
             $previousModel = DB::transaction(static function () use ($record, $model, $integration, $isNew): ?string {
                 $previousModel = null;
                 if (!$isNew && $model->enabled && $integration instanceof AiIntegrationInterface) {

@@ -137,7 +137,7 @@ final class PdfTemplatesPageController
         $record->setAttributes($post);
         $this->persistPdfTemplate($record);
 
-        if ($record->hasErrors()) {
+        if ($record->errors()->isNotEmpty()) {
             if ($request->ajax()) {
                 return $this->jsonPayload(['success' => false]);
             }

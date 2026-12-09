@@ -104,7 +104,7 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
 
         $record->validate();
 
-        if (!$record->hasErrors()) {
+        if ($record->errors()->isEmpty()) {
             try {
                 DB::transaction(static function () use ($record, $isNew): void {
                     if (NotificationTemplateRepository::isAvailable()) {
@@ -143,7 +143,7 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
 
         $record->validate();
 
-        if ($record->hasErrors()) {
+        if ($record->errors()->isNotEmpty()) {
             throw new NotificationException($record->getFirstError('handle'));
         }
 

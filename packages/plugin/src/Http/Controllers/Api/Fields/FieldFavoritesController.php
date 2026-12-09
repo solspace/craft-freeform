@@ -76,7 +76,7 @@ final class FieldFavoritesController
             $record->metadata = self::prepareProperties($properties, $label, static fn (string $value): string => StringHelper::camelCase($value));
             self::persistFavorite($record);
 
-            if ($record->hasErrors()) {
+            if ($record->errors()->isNotEmpty()) {
                 $errors = $record->getErrorSummary(true);
             }
         }

@@ -47,7 +47,7 @@ class ExportProfileFormatsTest extends TestCase
     {
         $profile = new ExportProfileModel(['allowedExportTypes' => $types]);
         self::assertFalse($this->service()->save($profile));
-        self::assertTrue($profile->hasErrors('allowedExportTypes'));
+        self::assertTrue($profile->errors()->has('allowedExportTypes'));
     }
 
     public function testRemovingAFormatUsedByAnActiveNotificationIsBlocked(): void
@@ -92,7 +92,7 @@ class ExportProfileFormatsTest extends TestCase
         try {
             $notification = $this->notification($type, new ExportProfileModel(['allowedExportTypes' => ['csv']]));
             $notification->validateFileType('fileType');
-            self::assertSame($invalid, $notification->hasErrors('fileType'));
+            self::assertSame($invalid, $notification->errors()->has('fileType'));
         } finally {
             \Yii::$app = $previousApp;
         }
@@ -102,7 +102,7 @@ class ExportProfileFormatsTest extends TestCase
     {
         $notification = $this->notification('csv');
         $notification->validateFileType('fileType');
-        self::assertTrue($notification->hasErrors('profileId'));
+        self::assertTrue($notification->errors()->has('profileId'));
     }
 
     public function testScheduledExportsUseProfileFormattingWithoutAnInteractiveUser(): void
@@ -151,7 +151,7 @@ class ExportProfileFormatsTest extends TestCase
     {
         $profile = new ExportProfileModel(['formatting' => $formatting]);
         self::assertFalse($this->service()->save($profile));
-        self::assertTrue($profile->hasErrors('formatting'));
+        self::assertTrue($profile->errors()->has('formatting'));
     }
 
     public function testNewProfilesHaveCompleteIndependentFormattingDefaults(): void

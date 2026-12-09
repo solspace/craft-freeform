@@ -208,7 +208,7 @@ class LayoutPersistence extends FeatureBundle
             $record->order = $item->order;
             $record->save();
 
-            if (!$record->hasErrors()) {
+            if ($record->errors()->isEmpty()) {
                 $this->rowContents[$uid] = [];
             }
         }
@@ -285,11 +285,11 @@ class LayoutPersistence extends FeatureBundle
             $record->setLayoutHandles($handles);
             $record->save();
 
-            if (!$record->hasErrors()) {
+            if ($record->errors()->isEmpty()) {
                 $this->rowContents[$item->rowUid][] = $uid;
             }
 
-            if ($record->hasErrors()) {
+            if ($record->errors()->isNotEmpty()) {
                 $event->addErrorsToResponse(
                     'fields',
                     [$item->uid => $record->getErrors()]

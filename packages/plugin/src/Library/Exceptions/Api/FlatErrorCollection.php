@@ -9,7 +9,7 @@ class FlatErrorCollection implements ApiErrorCollectionInterface
     public static function fromModel(object $model): self
     {
         $instance = new self();
-        if (!$model->hasErrors()) {
+        if ($model->errors()->isEmpty()) {
             return $instance;
         }
 

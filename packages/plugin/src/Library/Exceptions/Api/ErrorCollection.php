@@ -8,7 +8,7 @@ class ErrorCollection implements ApiErrorCollectionInterface
 
     public function fromRecord(string $category, object $record): self
     {
-        if (!$record->hasErrors()) {
+        if ($record->errors()->isEmpty()) {
             return $this;
         }
 

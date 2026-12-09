@@ -177,7 +177,7 @@ class FormDuplicator
             $clone->formId = $form->id;
             $clone->save();
 
-            if ($clone->hasErrors()) {
+            if ($clone->errors()->isNotEmpty()) {
                 continue;
             }
 
@@ -197,7 +197,7 @@ class FormDuplicator
             $clone->layoutId = $this->layouts[$page->layoutId]->id;
             $clone->save();
 
-            if ($clone->hasErrors()) {
+            if ($clone->errors()->isNotEmpty()) {
                 continue;
             }
 
@@ -217,7 +217,7 @@ class FormDuplicator
             $clone->layoutId = $this->layouts[$row->layoutId]->id;
             $clone->save();
 
-            if ($clone->hasErrors()) {
+            if ($clone->errors()->isNotEmpty()) {
                 continue;
             }
 
@@ -243,7 +243,7 @@ class FormDuplicator
 
             $clone->save();
 
-            if ($clone->hasErrors()) {
+            if ($clone->errors()->isNotEmpty()) {
                 continue;
             }
 

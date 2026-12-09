@@ -7,12 +7,18 @@ import { notifications } from "@ff-client/utils/notifications";
 import translate from "@ff-client/utils/translations";
 import CheckmarkIcon from "@ff-icons/actions/checkmark";
 import CloseIcon from "@ff-icons/actions/delete";
-import ExclamationIcon from "@ff-icons/actions/exclamation";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import DOMPurify from "dompurify";
 import type { ElementType, FC, Ref } from "react";
-import { useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import {
+  createElement,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { AuthState, Integration } from "../../integration.types";
@@ -35,7 +41,7 @@ import {
   Actions,
   AuthChecker,
   Dot,
-  ErrorBanner,
+  ErrorMessages,
   FavoriteButton,
   Icon,
   Identity,
@@ -56,9 +62,14 @@ export type TitlebarInstructions = {
 type Props = {
   integration: Integration;
   instructionsRef: Ref<TitlebarInstructions>;
+  addUrl?: string;
 };
 
-export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
+export const Titlebar: FC<Props> = ({
+  integration,
+  instructionsRef,
+  addUrl,
+}) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const instructionsId = useId();
@@ -223,8 +234,21 @@ export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
               </Actions>
             )}
         </TitleContent>
-        {(hasReadme || canRemove) && (
+        {(addUrl || hasReadme || canRemove) && (
           <TitleUtilities>
+            {addUrl && (
+              <Action
+                type="button"
+                className="btn outlined"
+                title={translate("Add new integration of the same type")}
+                onClick={() => navigate(addUrl)}
+              >
+                <span aria-hidden="true">
+                  <i className="fa-solid fa-plus" />
+                </span>
+                <span>{translate("Add")}</span>
+              </Action>
+            )}
             {hasReadme && (
               <Action
                 type="button"
@@ -252,22 +276,23 @@ export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
         )}
       </Title>
 
-      {errors.length > 0 && (
-        <ErrorBanner role="status">
-          <ExclamationIcon aria-hidden="true" />
-          <div>
-            <strong>{translate("Connection error")}</strong>
-            <ul>
-              {errors.map((error, index) => (
-                <li key={index}>
-                  {connectionErrorMessage(error) ||
-                    translate("The provider returned an unexpected response.")}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </ErrorBanner>
-      )}
+      {errors.length > 0 &&
+        createElement(
+          "craft-callout",
+          {
+            variant: "danger",
+            label: translate("Connection error"),
+            role: "status",
+          },
+          <ErrorMessages>
+            {errors.map((error, index) => (
+              <li key={index}>
+                {connectionErrorMessage(error) ||
+                  translate("The provider returned an unexpected response.")}
+              </li>
+            ))}
+          </ErrorMessages>,
+        )}
 
       <Readme
         id={instructionsId}

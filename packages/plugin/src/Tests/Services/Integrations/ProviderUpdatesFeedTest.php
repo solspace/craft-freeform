@@ -7,10 +7,10 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Services\Integrations\ProviderUpdatesFeed;
-use yii\caching\ArrayCache;
-use yii\mutex\Mutex;
 
 /**
  * @coversNothing
@@ -20,7 +20,7 @@ class ProviderUpdatesFeedTest extends TestCase
     public function testCachesRecentUpdatesAndDropsRemoteLinks(): void
     {
         $history = [];
-        $feed = $this->feed(new ArrayCache(), $history, $this->jsonResponse([
+        $feed = $this->feed(new Repository(new ArrayStore()), $history, $this->jsonResponse([
             $this->entry('earlier-update', '2026-11-18'),
             $this->entry('recent-update', '2026-12-03'),
         ]));
@@ -45,7 +45,7 @@ class ProviderUpdatesFeedTest extends TestCase
             fn (int $day) => $this->entry("update-{$day}", \sprintf('2026-11-%02d', $day)),
             range(1, 12),
         );
-        $feed = $this->feed(new ArrayCache(), $history, $this->jsonResponse($entries));
+        $feed = $this->feed(new Repository(new ArrayStore()), $history, $this->jsonResponse($entries));
 
         self::assertSame(
             array_map(static fn (int $day) => "update-{$day}", range(12, 3)),
@@ -55,7 +55,7 @@ class ProviderUpdatesFeedTest extends TestCase
 
     public function testKeepsTheLastValidSnapshotAndBacksOffAfterFailure(): void
     {
-        $cache = new ArrayCache();
+        $cache = new Repository(new ArrayStore());
         $history = [];
         $valid = $this->jsonResponse([$this->entry('cached-update', '2026-12-03')]);
         $invalid = $this->jsonResponse([['impact' => 'maybe'] + $this->entry('invalid-update', '2026-12-03')]);
@@ -74,24 +74,22 @@ class ProviderUpdatesFeedTest extends TestCase
     public function testRejectsRedirectsAndOversizedBodies(): void
     {
         $history = [];
-        $feed = $this->feed(new ArrayCache(), $history, new Response(302, ['Location' => 'https://untrusted.test/']));
+        $feed = $this->feed(new Repository(new ArrayStore()), $history, new Response(302, ['Location' => 'https://untrusted.test/']));
         self::assertNull($feed->getUpdates());
         self::assertCount(1, $history);
 
         $history = [];
         $large = new Response(200, ['Content-Type' => 'application/json'], str_repeat(' ', 65537));
-        $feed = $this->feed(new ArrayCache(), $history, $large);
+        $feed = $this->feed(new Repository(new ArrayStore()), $history, $large);
         self::assertNull($feed->getUpdates());
     }
 
-    private function feed(ArrayCache $cache, array &$history, Response ...$responses): ProviderUpdatesFeed
+    private function feed(Repository $cache, array &$history, Response ...$responses): ProviderUpdatesFeed
     {
-        $mutex = $this->createMock(Mutex::class);
-        $mutex->method('acquire')->willReturn(true);
         $handler = HandlerStack::create(new MockHandler($responses));
         $handler->push(Middleware::history($history));
 
-        return new ProviderUpdatesFeed($cache, $mutex, new Client(['handler' => $handler]));
+        return new ProviderUpdatesFeed($cache, new Client(['handler' => $handler]));
     }
 
     private function jsonResponse(array $updates): Response

@@ -4,7 +4,7 @@ export const IntegrationsLayout = styled.div`
   --freeform-integration-padding-start: calc(var(--c-spacing-lg) + var(--c-spacing-sm));
 
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-columns: clamp(16rem, 22vw, 20rem) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: 'sidebar header' 'sidebar content';
   min-height: calc(100dvh - var(--cp-header-height) - 16px);

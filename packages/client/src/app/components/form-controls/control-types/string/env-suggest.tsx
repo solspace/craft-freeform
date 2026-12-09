@@ -63,7 +63,7 @@ export const EnvSuggestInput = ({
         showAllOnEmpty: true,
         readOnly,
         disabled: property.disabled || undefined,
-        placeholder: property.placeholder,
+        placeholder: property.placeholder ?? "",
         className: property.flags?.includes("code") ? "code" : undefined,
         "aria-label": property.label,
         "aria-invalid": errors?.length ? "true" : undefined,

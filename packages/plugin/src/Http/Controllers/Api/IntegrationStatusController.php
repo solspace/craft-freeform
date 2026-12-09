@@ -2,9 +2,11 @@
 
 namespace Solspace\Freeform\Http\Controllers\Api;
 
+use GuzzleHttp\Client;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
@@ -87,10 +89,12 @@ final class IntegrationStatusController
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
 
+        $feed = new ProviderUpdatesFeed(Cache::store(), new Client());
+
         return $this->jsonPayload([
             'archive' => ProviderUpdatesFeed::ARCHIVE_URL,
-            'enabled' => false,
-            'updates' => null,
+            'enabled' => true,
+            'updates' => $feed->getUpdates(),
         ])->header('Cache-Control', 'no-store, private');
     }
 

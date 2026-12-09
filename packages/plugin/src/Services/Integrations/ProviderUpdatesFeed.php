@@ -5,9 +5,9 @@ namespace Solspace\Freeform\Services\Integrations;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Utils;
+use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\LockProvider;
 use Psr\Http\Message\ResponseInterface;
-use yii\caching\CacheInterface;
-use yii\mutex\Mutex;
 
 class ProviderUpdatesFeed
 {
@@ -22,8 +22,7 @@ class ProviderUpdatesFeed
     private const KEEP_FOR = 2592000;
 
     public function __construct(
-        private CacheInterface $cache,
-        private Mutex $mutex,
+        private Repository $cache,
         private ClientInterface $client,
     ) {}
 
@@ -31,7 +30,13 @@ class ProviderUpdatesFeed
     {
         $cached = $this->cache->get(self::CACHE_KEY);
         $updates = $cached['updates'] ?? null;
-        if (($cached['refreshAfter'] ?? 0) > time() || !$this->mutex->acquire(self::CACHE_KEY, 0)) {
+        if (($cached['refreshAfter'] ?? 0) > time()) {
+            return $updates;
+        }
+
+        $store = $this->cache->getStore();
+        $lock = $store instanceof LockProvider ? $store->lock(self::CACHE_KEY.':refresh', 10) : null;
+        if ($lock && !$lock->get()) {
             return $updates;
         }
 
@@ -50,7 +55,7 @@ class ProviderUpdatesFeed
                 if ($age >= self::KEEP_FOR) {
                     $updates = null;
                 }
-                $this->cache->set(
+                $this->cache->put(
                     self::CACHE_KEY,
                     ['updates' => $updates, 'cachedAt' => $cachedAt, 'refreshAfter' => time() + self::RETRY_AFTER],
                     max(self::RETRY_AFTER, self::KEEP_FOR - $age),
@@ -60,7 +65,7 @@ class ProviderUpdatesFeed
             }
 
             $now = time();
-            $this->cache->set(
+            $this->cache->put(
                 self::CACHE_KEY,
                 ['updates' => $updates, 'cachedAt' => $now, 'refreshAfter' => $now + self::REFRESH_AFTER],
                 self::KEEP_FOR,
@@ -68,7 +73,7 @@ class ProviderUpdatesFeed
 
             return $updates;
         } finally {
-            $this->mutex->release(self::CACHE_KEY);
+            $lock?->release();
         }
     }
 

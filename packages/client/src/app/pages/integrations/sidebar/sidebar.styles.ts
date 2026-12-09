@@ -10,7 +10,7 @@ export const SidebarNavigation = styled.nav`
   align-self: start;
   display: flex;
   flex-direction: column;
-  width: 250px;
+  min-width: 0;
   max-height: calc(100dvh - var(--cp-header-height) - 16px);
   min-height: 0;
   padding: 0;
@@ -217,12 +217,13 @@ export const IntegrationTitle = styled.span`
 
 export const StatusNavigationItem = styled(Integration)`
   > a {
-    min-height: var(--c-size-control-md);
-    gap: 8px;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: var(--c-spacing-sm);
     font-weight: 600;
 
     > i {
       width: 14px;
+      justify-self: center;
       font-size: 14px;
       line-height: 1;
       text-align: center;

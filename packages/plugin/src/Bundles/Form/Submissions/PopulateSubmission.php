@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\Form\Submissions;
 
+use Solspace\Freeform\Bundles\Form\Context\Request\StorageContext;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -23,8 +23,11 @@ class PopulateSubmission extends FeatureBundle
         return 1;
     }
 
-    public function populateSubmissionValues(FormEventInterface $event): void
+    public function populateSubmissionValues(AfterHandleRequestEvent $event): void
     {
+        // Capture the submitted page before navigation changes the current one.
+        StorageContext::storeCurrentValues($event);
+
         $form = $event->getForm();
         $submission = $form->getSubmission();
         $generalSettings = $form->getSettings()->getGeneral();

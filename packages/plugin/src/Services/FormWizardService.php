@@ -10,6 +10,7 @@ use Solspace\Freeform\Bundles\Attributes\Form\SettingsProvider;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
+use Solspace\Freeform\Bundles\Persistence\ContentTables\FormContentTable;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
 use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
@@ -412,9 +413,11 @@ class FormWizardService
         $event = new CreatePersistFormEvent($payload);
         $createdTemplates = [];
         $requestedHandle = $payload->form->settings->general->handle;
+        $connection = DB::connection();
+        $deferContentTable = \in_array($connection->getDriverName(), ['mysql', 'mariadb'], true);
 
         try {
-            return DB::transaction(function () use ($dispatcher, &$event, $payload, &$createdTemplates, $requestedHandle, $useFieldHandles): Form {
+            $connection->transaction(function () use ($dispatcher, &$event, $payload, &$createdTemplates, $requestedHandle, $useFieldHandles, $deferContentTable): void {
                 $dispatcher->dispatch($event);
                 if (!$event->hasErrors() && $event->getForm()) {
                     if ($useFieldHandles && $event->getForm()->getHandle() !== $requestedHandle) {
@@ -430,21 +433,28 @@ class FormWizardService
                     }
                     // Upsert listeners (including notifications) require the newly assigned form ID.
                     $event = (new UpsertPersistFormEvent($payload, $event->getForm()->getId()))->setForm($event->getForm());
+                    $event->deferContentTable = $deferContentTable;
                     $dispatcher->dispatch($event);
                 }
                 if ($event->hasErrors() || !$event->getForm()) {
                     throw new \InvalidArgumentException(Freeform::t('The form could not be saved. Review your choices and your edition limits.'));
                 }
-                $event = $event->toPhase(AfterSavePersistFormEvent::class);
-                $dispatcher->dispatch($event);
-
-                return $event->getForm();
             });
+
+            // MySQL and MariaDB implicitly commit transactions when creating or altering a table.
+            if ($deferContentTable) {
+                app(FormContentTable::class)->createContentTable($event);
+            }
+
+            $event = $event->toPhase(AfterSavePersistFormEvent::class);
+            $dispatcher->dispatch($event);
+
+            return $event->getForm();
         } catch (\Throwable $exception) {
             foreach ($createdTemplates as $template) {
                 $this->notificationTemplates->remove($template);
             }
-            // Submission-table DDL can commit implicitly on MySQL.
+            // Content table creation or an after-save listener can fail after the form has committed.
             if ($id = $event->getForm()?->getId()) {
                 $this->forms->deleteById($id);
             }

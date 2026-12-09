@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Services;
 
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Database\SQLiteConnection;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -16,6 +17,7 @@ use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Bundles\Form\Types\Pages\Page;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Survey;
+use Solspace\Freeform\Bundles\Persistence\ContentTables\FormContentTable;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
 use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
@@ -416,6 +418,41 @@ class FormWizardServiceTest extends TestCase
         self::assertSame($form, $this->service()->create($this->input()));
         self::assertSame([42, 42], $seen);
         self::assertTrue($transaction->committed);
+    }
+
+    #[TestWith(['mysql'])]
+    #[TestWith(['mariadb'])]
+    public function testCreateMovesContentTableChangesOutsideMySqlTransactions(string $driver): void
+    {
+        app('config')->set('database.connections.wizard', ['driver' => $driver]);
+        DB::extend('wizard', static fn (array $config) => new SQLiteConnection(new \PDO('sqlite::memory:'), ':memory:', '', $config));
+        DB::setDefaultConnection('wizard');
+
+        $form = $this->createStub(Form::class);
+        $form->method('getId')->willReturn(42);
+        $dispatcher = app(FreeformDispatcher::class);
+        $dispatcher->listen(CreatePersistFormEvent::class, static fn (PersistFormEvent $event) => $event->setForm($form));
+        $dispatcher->listen(UpsertPersistFormEvent::class, static function (): void {
+            self::assertSame(1, DB::connection()->transactionLevel());
+        });
+
+        $createdTable = false;
+        $contentTables = $this->getMockBuilder(FormContentTable::class)->onlyMethods(['createContentTable'])->enableOriginalConstructor()->getMock();
+        $contentTables->expects(self::once())->method('createContentTable')->willReturnCallback(static function (PersistFormEvent $event) use (&$createdTable): void {
+            self::assertSame(42, $event->getFormId());
+            self::assertSame(0, DB::connection()->transactionLevel());
+            $createdTable = true;
+        });
+        app()->instance(FormContentTable::class, $contentTables);
+
+        $afterSave = false;
+        $dispatcher->listen(AfterSavePersistFormEvent::class, static function () use (&$afterSave, &$createdTable): void {
+            self::assertTrue($createdTable);
+            $afterSave = true;
+        });
+
+        self::assertSame($form, $this->service()->create($this->input()));
+        self::assertTrue($afterSave);
     }
 
     public function testErrorMessagesUseBehaviorSettingsAndRespectPermissions(): void

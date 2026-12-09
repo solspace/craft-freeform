@@ -5,7 +5,6 @@ namespace Solspace\Freeform\Bundles\Form\Context\Request;
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\LoadFormEvent;
 use Solspace\Freeform\Events\Fields\TransformFromStorageEvent;
 use Solspace\Freeform\Events\FormEventInterface;
-use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\BeforeResetEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
@@ -32,9 +31,6 @@ class StorageContext
         ;
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(LoadFormEvent::class, [$this, 'loadStoredValues'])
-        ;
-        ($dispatcher ?? app(FreeformDispatcher::class))
-            ->listen(AfterHandleRequestEvent::class, [$this, 'storeCurrentValues'])
         ;
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(BeforeResetEvent::class, [$this, 'handleReset'])
@@ -75,7 +71,7 @@ class StorageContext
         }
     }
 
-    public function storeCurrentValues(HandleRequestEvent $event): void
+    public static function storeCurrentValues(HandleRequestEvent $event): void
     {
         $form = $event->getForm();
         if (!$form->isFormPosted() || (!$form->isPagePosted() && !$form->isNavigatingBack())) {

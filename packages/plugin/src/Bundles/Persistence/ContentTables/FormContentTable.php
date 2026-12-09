@@ -12,7 +12,11 @@ class FormContentTable extends FeatureBundle
 {
     public function __construct()
     {
-        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'createContentTable']);
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, function (UpsertPersistFormEvent $event): void {
+            if (!$event->deferContentTable) {
+                $this->createContentTable($event);
+            }
+        });
     }
 
     public static function getPriority(): int

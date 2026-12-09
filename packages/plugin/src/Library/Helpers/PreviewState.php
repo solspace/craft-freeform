@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Library\Helpers;
 
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Fields\Interfaces\MultiDimensionalValueInterface;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
@@ -70,6 +71,14 @@ class PreviewState
                 // Apply answers directly to this preview instance, without request
                 // handling, validation, persistence, or submission event dispatch.
                 $value = $values[$handle];
+                if ($field instanceof RepeaterField) {
+                    if (!\is_array($value)) {
+                        throw new \InvalidArgumentException('This preview field requires an array of items.');
+                    }
+                    $field->acceptApiValue(array_map(static fn (string $row) => json_decode($row, true), $value));
+
+                    continue;
+                }
                 if ($field instanceof MultiValueInterface) {
                     $value = \is_array($value) ? $value : ('' === $value ? [] : [$value]);
                 } elseif (\is_array($value)) {

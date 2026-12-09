@@ -3,26 +3,38 @@
 namespace Solspace\Freeform\Http\Controllers\Api;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Services\FormsService;
+use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Native Craft 6 / Laravel CP endpoint.
- *
- * Read-only forms index using container-bound {@see FormsService}.
- * Legacy Yii route `freeform/api/forms` remains for the builder; this path proves
- * HasRoutes + DI without the Yii module controller stack.
- */
 final class FormsIndexController
 {
+    use RespondsWithSerializedJson;
+
     public function __construct(
         private readonly FormsService $forms,
+        private readonly FormTransformer $formTransformer,
     ) {}
 
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request): Response
+    {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+
+        $site = SitesHelper::getCurrentCpPageSiteHandle();
+        if (Freeform::getInstance()->settings->isSitesEnabled()) {
+            $site = $request->string('site')->trim()->value() ?: $site;
+        }
+
+        return $this->serializedJson($this->formTransformer->transformList($this->forms->getAllForms(sites: $site)));
+    }
+
+    public function compact(): JsonResponse
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
 

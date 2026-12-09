@@ -3,15 +3,17 @@ packages:
   - "packages/frontend/*"
   - "packages/frontend/themes/*"
 
+engineStrict: true
+
 overrides:
-  "monaco-editor>dompurify": "3.4.17"
+  "monaco-editor>dompurify": "3.5.0"
   "brace-expansion": "5.0.12"
   "immutable": "5.1.9"
   "shell-quote": "1.11.0"
   "source-map-js": "1.2.2"
   "follow-redirects": "1.16.2"
-  "glob": "14.0.2"
-  "minimatch": "11.0.1"
+  "glob": "14.0.6"
+  "minimatch": "11.0.10"
   "undici": "8.12.2"
 
 onlyBuiltDependencies:
@@ -23,6 +25,7 @@ allowBuilds:
   esbuild: true
 
 minimumReleaseAgeExclude:
-  - react-router-dom@7.18.1
-  - react-router@7.18.1
+  - glob@14.0.6
+  - react-router-dom@7.18.5
+  - react-router@7.18.5
   - styled-components@6.5.2

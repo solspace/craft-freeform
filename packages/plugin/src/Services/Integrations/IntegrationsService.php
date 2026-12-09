@@ -15,6 +15,7 @@ namespace Solspace\Freeform\Services\Integrations;
 
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Attributes\Property\Input\TabularData;
 use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Attributes\Property\TransformerInterface;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
@@ -32,6 +33,7 @@ use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
+use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
 use Solspace\Freeform\Library\Cache\Memo;
@@ -42,6 +44,7 @@ use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\PushableInterface;
 use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
@@ -159,7 +162,11 @@ class IntegrationsService extends BaseService
                 app(FreeformDispatcher::class)->dispatch($event);
 
                 $types = $event->getTypes();
-                usort($types, static fn (Type $a, Type $b) => strcmp($a->name, $b->name));
+                usort(
+                    $types,
+                    static fn (Type $a, Type $b) => strcmp($a->name, $b->name)
+                        ?: version_compare(ltrim($a->version ?? '', 'vV'), ltrim($b->version ?? '', 'vV')),
+                );
 
                 return $types;
             }
@@ -226,6 +233,19 @@ class IntegrationsService extends BaseService
         }
 
         return $integrations;
+    }
+
+    /** @return IntegrationModel[] */
+    public function getConnectedIntegrationsForChecks(): array
+    {
+        $this->getAllIntegrationTypes();
+
+        return DB::table('freeform_integrations')
+            ->where(['enabled' => true, 'connectionEstablished' => true])
+            ->get()
+            ->map(fn (object $row): IntegrationModel => $this->createIntegrationModel((array) $row))
+            ->all()
+        ;
     }
 
     public function getById(int $id): ?IntegrationModel
@@ -433,7 +453,17 @@ class IntegrationsService extends BaseService
         $model->addErrors($record->getErrors());
 
         if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
-            DB::transaction(static function () use ($record, $model, $integration, $isNew): void {
+            $previousModel = DB::transaction(static function () use ($record, $model, $integration, $isNew): ?string {
+                $previousModel = null;
+                if (!$isNew && $model->enabled && $integration instanceof AiIntegrationInterface) {
+                    $metadata = DB::table('freeform_integrations')
+                        ->where(['id' => $model->id, 'enabled' => true, 'class' => $model->class])
+                        ->lockForUpdate()
+                        ->value('metadata')
+                    ;
+                    $previousModel = json_decode((string) $metadata, true)['model'] ?? null;
+                }
+
                 if (IntegrationRepository::isAvailable()) {
                     $repository = new IntegrationRepository();
                     $attributes = [
@@ -466,7 +496,13 @@ class IntegrationsService extends BaseService
                     $model->uid = $record->uid;
                     $integration->setId($record->id);
                 }
+
+                return \is_string($previousModel) ? $previousModel : null;
             });
+
+            if (null !== $previousModel && $integration instanceof AiIntegrationInterface) {
+                (new AiModelNotices())->recordReplacement($integration, $previousModel);
+            }
 
             if ($triggerEvents) {
                 app(FreeformDispatcher::class)->dispatch(new AfterSaveEvent($model, $integration, $isNew));
@@ -518,12 +554,7 @@ class IntegrationsService extends BaseService
             }
 
             $value = $model->metadata[$property->handle] ?? null;
-            $isEnvVariable = StringHelper::isEnvVariable($value);
-            if (!$isEnvVariable && $value) {
-                $value = SecurityHelper::decrypt($value);
-            }
-
-            $model->metadata[$property->handle] = $value;
+            $model->metadata[$property->handle] = $value ? $model->propertyUpdateCallback($value, $property) : $value;
         }
     }
 
@@ -538,11 +569,8 @@ class IntegrationsService extends BaseService
                 continue;
             }
 
-            $isEncrypted = $property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED);
-            $isEnvVariable = StringHelper::isEnvVariable($value);
-
-            if ($value && $isEncrypted && !$isEnvVariable) {
-                $model->metadata[$property->handle] = SecurityHelper::encrypt($value);
+            if (null !== $value && $property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
+                $model->metadata[$handle] = $this->encryptPropertyValue($property, $value);
             }
 
             if ($property->hasFlag(IntegrationInterface::FLAG_READONLY)) {
@@ -563,16 +591,7 @@ class IntegrationsService extends BaseService
             $handle = $property->handle;
             $instanceProperty = $reflection->getProperty($handle);
 
-            $accessible = $instanceProperty->isPublic();
-            if (\PHP_VERSION_ID < 80100) {
-                $instanceProperty->setAccessible(true);
-            }
-
             $value = $instanceProperty->getValue($integration);
-
-            if (\PHP_VERSION_ID < 80100) {
-                $instanceProperty->setAccessible($accessible);
-            }
 
             if (!$value && $property->required && !$property->visibilityFilters) {
                 $model->addError(
@@ -592,10 +611,7 @@ class IntegrationsService extends BaseService
     public function processValueForSaving(Property $property, mixed $value): mixed
     {
         if ($property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
-            $isEnvVariable = StringHelper::isEnvVariable($value);
-            if (!$isEnvVariable) {
-                $value = SecurityHelper::encrypt($value);
-            }
+            $value = $this->encryptPropertyValue($property, $value);
         }
 
         if ($property->transformer instanceof TransformerInterface) {
@@ -603,6 +619,19 @@ class IntegrationsService extends BaseService
         }
 
         return $value;
+    }
+
+    public function encryptPropertyValue(Property $property, mixed $value): mixed
+    {
+        if (null === $value || StringHelper::isEnvVariable($value)) {
+            return $value;
+        }
+
+        if ($property instanceof TabularData) {
+            $value = json_encode(\is_array($value) ? $value : [], \JSON_THROW_ON_ERROR);
+        }
+
+        return SecurityHelper::encrypt($value);
     }
 
     public function getFirstForForm(
@@ -786,6 +815,8 @@ class IntegrationsService extends BaseService
             $type = $integration->getTypeDefinition();
             $logger = $this->loggerProvider->getLogger($integration);
 
+            $checkedAt = ConnectionCheckStatus::checkTimestamp();
+
             try {
                 $logger->info('Pushing data to '.$type->shortName, ['form' => $form->getHandle()]);
                 $freeform->activity->observeIntegration($form, static fn () => $integration->push($form, $client), $integration->getId());
@@ -801,11 +832,16 @@ class IntegrationsService extends BaseService
                 if ($event->isRetry()) {
                     $client = $this->clientProvider->getAuthorizedClient($integration);
 
+                    $retryCheckedAt = ConnectionCheckStatus::checkTimestamp();
+
                     try {
                         $freeform->activity->observeIntegration($form, static fn () => $integration->push($form, $client), $integration->getId(), 2);
-                    } catch (\Exception) {
+                    } catch (\Exception $retryFailure) {
                         // The Activity observer recorded the failed retry without retaining its message.
+                        $this->recordPushConnectionFailure($integration, $retryFailure, $retryCheckedAt);
                     }
+                } else {
+                    $this->recordPushConnectionFailure($integration, $exception, $checkedAt);
                 }
             }
         }
@@ -877,6 +913,23 @@ class IntegrationsService extends BaseService
             IntegrationRepository::isAvailable(...),
             static fn (): IntegrationRepository => new IntegrationRepository(),
         );
+    }
+
+    private function recordPushConnectionFailure(IntegrationInterface $integration, \Throwable $failure, int $checkedAt): void
+    {
+        if (!$integration instanceof APIIntegration || null === $integration->getId() || !ConnectionCheckStatus::isPushAuthorizationFailure($failure)) {
+            return;
+        }
+
+        try {
+            // Use the base model rather than the form's copy with mapping overrides.
+            $model = $this->getById($integration->getId());
+            if ($model) {
+                ConnectionCheckStatus::fromCraft()->record($model, 'error', 'Authorization failed.', $checkedAt, 0);
+            }
+        } catch (\Throwable) {
+            // Connection status is informational and cannot affect form delivery.
+        }
     }
 
     private function cacheIntegrationModel(IntegrationModel $model): void

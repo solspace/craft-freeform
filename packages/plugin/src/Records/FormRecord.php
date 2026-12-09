@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
+use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Persistence\Record;
 
 /**
@@ -33,6 +34,7 @@ class FormRecord extends Record
 {
     public const TABLE = '{{%freeform_forms}}';
     public const TABLE_STD = 'freeform_forms';
+    public const RETAINED_FIELD_IDS = 'retainedFieldIds';
 
     public static function tableName(): string
     {
@@ -48,6 +50,17 @@ class FormRecord extends Record
         $form->spamBlockCount = 0;
 
         return $form;
+    }
+
+    public function replaceSettingsMetadata(array|string $metadata): void
+    {
+        $retained = $this->getIsNewRecord() ? [] : JsonHelper::decode($this->metadata)->{self::RETAINED_FIELD_IDS} ?? [];
+        $settings = (array) JsonHelper::decode($metadata);
+        unset($settings[self::RETAINED_FIELD_IDS]);
+        if ($retained) {
+            $settings[self::RETAINED_FIELD_IDS] = $retained;
+        }
+        $this->metadata = $settings;
     }
 
     public function rules(): array

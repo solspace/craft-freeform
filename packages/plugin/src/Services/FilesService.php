@@ -45,10 +45,12 @@ use Solspace\Freeform\Events\Files\AfterUploadEvent;
 use Solspace\Freeform\Events\Files\BeforeUploadEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FileUploads\FileUploadResponse;
 use Solspace\Freeform\Library\FileUploads\ImageUploadProcessor;
@@ -110,26 +112,32 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return $this->uploadGraphQL($field, $form);
         }
 
-        if (!$_FILES || !isset($_FILES[$field->getHandle()])) {
+        $posted = FileUploadValidationHelper::getPostedFiles($field->getHandle());
+        if (!isset($posted['name']) || !\is_array($posted['name'])) {
             return null;
         }
 
-        if (!is_countable($_FILES[$field->getHandle()]['name'])) {
+        if (empty($posted['name'])) {
             return null;
         }
 
-        $uploadedFileCount = \count($_FILES[$field->getHandle()]['name']);
+        $entries = array_filter(
+            (new FileUploadValidationHelper($this))->normalizeFilesInput($posted),
+            static fn (array $entry) => \UPLOAD_ERR_NO_FILE !== $entry['error'],
+        );
+        if (!$entries) {
+            return null;
+        }
 
         $sampleIndexes = [];
         if ($field->isSampleDataEnabled()) {
             $samples = new SampleFileService($this);
-            $entries = (new FileUploadValidationHelper($this))->normalizeFilesInput($_FILES[$field->getHandle()]);
             foreach ($entries as $index => $entry) {
                 if ($samples->isSampleUpload($field, $entry)) {
                     $sampleIndexes[$index] = true;
                 }
             }
-            if ($sampleIndexes && \count($sampleIndexes) === $uploadedFileCount) {
+            if ($sampleIndexes && \count($sampleIndexes) === \count($entries)) {
                 return new FileUploadResponse([]);
             }
         }
@@ -143,7 +151,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $folder = $this->getFileUploadFolder($form, $field);
 
         $uploadedAssetIds = $errors = [];
-        for ($i = 0; $i < $uploadedFileCount; ++$i) {
+        foreach (array_keys($entries) as $i) {
             if (isset($sampleIndexes[$i])) {
                 continue;
             }
@@ -156,7 +164,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             $asset = $this->saveUploadedFileToFolder($uploadedFile, $folder, $errors, $field);
             if ($asset) {
                 $assetId = $asset->id;
-                $this->markAssetUnfinalized($assetId);
+                $this->markAssetUnfinalized($assetId, $field, FormSecret::get($form));
 
                 $uploadedAssetIds[] = $assetId;
             }
@@ -167,6 +175,32 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         app(FreeformDispatcher::class)->dispatch(new AfterUploadEvent($field));
 
         return new FileUploadResponse($uploadedAssetIds, $errors);
+    }
+
+    public function uploadRepeaterFiles(RepeaterField $repeater, Form $form): array
+    {
+        $uploaded = [];
+        foreach ($repeater->getPostedUploadFields() as $field) {
+            $retained = $field->getValue();
+            $response = $this->uploadFile($field, $form);
+            if (!$response) {
+                continue;
+            }
+
+            $ids = $response->getAssetIds();
+            $field->setValue(array_values(array_unique([...$retained, ...$ids])));
+            $repeater->updateUploadedFiles($field);
+            if ($response->getErrors()) {
+                $field->addErrors($response->getErrors());
+                $repeater->addError(implode('. ', $response->getErrors()));
+
+                throw new FileUploadException(implode('. ', $response->getErrors()));
+            }
+
+            $uploaded = [...$uploaded, ...$ids];
+        }
+
+        return $uploaded;
     }
 
     public function getTableCellUploadedFiles(string $tableHandle, int $rowIndex, int $columnIndex): array
@@ -347,7 +381,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
             if ($response) {
                 $assetId = $asset->id;
-                $this->markAssetUnfinalized($assetId);
+                $this->markAssetUnfinalized($assetId, $field, FormSecret::get($form));
 
                 $uploadedAssetIds[] = $assetId;
             } elseif ($asset) {
@@ -424,16 +458,12 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        if (!$_FILES || !isset($_FILES[$field->getHandle()])) {
-            return null;
-        }
-
-        if (is_countable($_FILES[$field->getHandle()]['name'])) {
+        $file = FileUploadValidationHelper::getPostedFiles($field->getHandle());
+        if (!isset($file['name']) || !\is_string($file['name'])) {
             return null;
         }
 
         // Upload restrictions must hold even when page or conditional validation is skipped.
-        $file = $_FILES[$field->getHandle()];
         if ((new SampleFileService($this))->isSampleUpload($field, $file)) {
             $field->addError(Freeform::t('Sample files are ignored on submission.'));
 
@@ -535,17 +565,25 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
     }
 
-    /**
-     * Remove all unfinalized assets which are older than the TTL
-     * specified in settings.
-     */
-    public function cleanUpUnfinalizedAssets(int $ageInMinutes): int
+    public function countUnfinalizedAssets(): int
     {
         if (!Schema::hasTable('freeform_unfinalized_files')) {
             return 0;
         }
 
-        if ($ageInMinutes <= 0) {
+        return (int) DB::table('freeform_unfinalized_files')->count();
+    }
+
+    /**
+     * Removes unfinalized assets older than the specified age, or of any age when explicitly requested.
+     */
+    public function cleanUpUnfinalizedAssets(?int $ageInMinutes, bool $all = false): int
+    {
+        if (!Schema::hasTable('freeform_unfinalized_files')) {
+            return 0;
+        }
+
+        if (!$all && (null === $ageInMinutes || $ageInMinutes <= 0)) {
             return 0;
         }
 
@@ -557,14 +595,13 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $deletedAssets = 0;
 
         try {
-            $date = new \DateTime("-{$ageInMinutes} minutes");
-            $date->setTimezone(new \DateTimeZone('UTC'));
+            $query = DB::table('freeform_unfinalized_files');
+            if (!$all) {
+                $date = new \DateTimeImmutable("-{$ageInMinutes} minutes", new \DateTimeZone('UTC'));
+                $query->where('dateCreated', '<', Query::prepareDateForDb($date));
+            }
 
-            $assetIds = DB::table('freeform_unfinalized_files')
-                ->where('dateCreated', '<', Query::prepareDateForDb($date))
-                ->pluck('assetId')
-                ->all()
-            ;
+            $assetIds = $query->pluck('assetId')->all();
 
             foreach ($assetIds as $assetId) {
                 try {

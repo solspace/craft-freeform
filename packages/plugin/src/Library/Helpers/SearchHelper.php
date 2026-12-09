@@ -60,13 +60,12 @@ class SearchHelper
 
         $submission->addIndexedAttribute($attribute);
 
-        // always allow some core attributes (title etc)
-        $alwaysAllow = ['title'];
-        if (\in_array($attribute, $alwaysAllow, true)) {
+        // Craft's keyword event can supply values for attributes outside the form layout.
+        if ('' !== $event->keywords || 'title' === $attribute) {
             return;
         }
 
-        // only allow attributes that belong to this submission's form
+        // Keep empty keywords only for fields on this submission's form.
         $form = $submission->getForm();
         if (!$form) {
             // No form? Don't index this attribute

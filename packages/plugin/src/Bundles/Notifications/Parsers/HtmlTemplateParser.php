@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Notifications\Parsers;
 
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Freeform;
 
 class HtmlTemplateParser
 {
@@ -34,7 +35,7 @@ class HtmlTemplateParser
                             return \sprintf(
                                 '<span contenteditable="false" data-freeform-token="%s">%s</span>',
                                 $match,
-                                $name,
+                                htmlspecialchars(Freeform::t($name), \ENT_NOQUOTES | \ENT_SUBSTITUTE, 'UTF-8'),
                             );
                         }
 
@@ -58,8 +59,8 @@ class HtmlTemplateParser
 
                 return \sprintf(
                     '<span contenteditable="false" data-freeform-token="fieldUids[\'%s\']">%s</span>',
-                    $fieldUid,
-                    $fieldLabel,
+                    htmlspecialchars($fieldUid, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8'),
+                    htmlspecialchars($fieldLabel, \ENT_NOQUOTES | \ENT_SUBSTITUTE, 'UTF-8'),
                 );
             },
             $parsedTemplate,

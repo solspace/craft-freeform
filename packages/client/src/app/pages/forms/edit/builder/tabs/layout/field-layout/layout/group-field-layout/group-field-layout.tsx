@@ -5,9 +5,9 @@ import { layoutActions } from "@editor/store/slices/layout/layouts";
 import { layoutSelectors } from "@editor/store/slices/layout/layouts/layouts.selectors";
 import { rowSelectors } from "@editor/store/slices/layout/rows/rows.selectors";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type React from "react";
 import { useEffect } from "react";
-import { v4 } from "uuid";
 
 import { Row } from "../../row/row";
 import { useLayoutDrop } from "../layout.drop";
@@ -36,7 +36,7 @@ export const GroupFieldLayout: React.FC<Props> = ({ field, layoutUid }) => {
 
   useEffect(() => {
     if (!layoutUid) {
-      const uid = v4();
+      const uid = generateUuid();
 
       dispatch(layoutActions.add({ uid }));
       dispatch(

@@ -23,6 +23,7 @@ class NavigationBundleTest extends TestCase
     #[TestWith(['freeform/export/profiles', true])]
     #[TestWith(['freeform/export/notifications/new', true])]
     #[TestWith(['freeform/export/forms', true])]
+    #[TestWith(['freeform/export/merge', true])]
     #[TestWith(['freeform/import/forms', true])]
     #[TestWith(['freeform/import/formie/v3', true])]
     #[TestWith(['freeform/notifications', false])]
@@ -107,12 +108,82 @@ class NavigationBundleTest extends TestCase
                 array_map(strtolower(...), $utility ? [Freeform::PERMISSION_EXPORT_PROFILES_ACCESS, Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS] : [Freeform::PERMISSION_EXPORT_PROFILES_ACCESS]),
             );
             self::assertSame($selected, $event->getSubnavItems()['export']['sel']);
-            self::assertSame('freeform/export/profiles', $event->getSubnavItems()['export']['url']);
+            self::assertSame('freeform/export', $event->getSubnavItems()['export']['url']);
             foreach (['express-forms', 'formie'] as $handle) {
                 self::assertSame($utility && \in_array($handle, $installedPlugins, true), isset($event->getSubnavItems()['export']['subnav']['import-'.$handle]));
             }
         } finally {
             \Craft::$app = $previousApp;
+        }
+    }
+
+    #[TestWith(['all', 4])]
+    #[TestWith(['notices', null])]
+    #[TestWith(['errors', 4])]
+    #[TestWith(['integrations', 3])]
+    #[TestWith(['errors-with-integrations', 7])]
+    #[TestWith(['notices-with-integrations', 7])]
+    #[TestWith(['', null])]
+    public function testPluginBadgeChoicesCountTheConfiguredSources(string $type, ?int $expected): void
+    {
+        $previousApp = \Craft::$app;
+        $previousYiiApp = \Yii::$app;
+        $app = new class {
+            public array $loadedModules = [];
+            public object $request;
+
+            public function __construct()
+            {
+                $this->request = new class {
+                    public function getIsConsoleRequest(): bool
+                    {
+                        return true;
+                    }
+                };
+            }
+
+            public function getUser(): object
+            {
+                return new class {
+                    public function getIsAdmin(): bool
+                    {
+                        return false;
+                    }
+                };
+            }
+        };
+        \Craft::$app = \Yii::$app = $app;
+
+        try {
+            $settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
+            $settings->badgeType = $type;
+            $settings->loggingStyle = 'activity';
+            $settings->activityEnabled = '1';
+
+            $activity = $this->createMock(ActivityService::class);
+            $activity->expects(\in_array($type, ['all', 'errors', 'errors-with-integrations', 'notices-with-integrations'], true) ? self::once() : self::never())
+                ->method('getErrorCount')->willReturn(4)
+            ;
+            $service = $this->createPartialMock(SettingsService::class, ['getSettingsModel']);
+            $service->method('getSettingsModel')->willReturn($settings);
+            $plugin = $this->createMock(Freeform::class);
+            $plugin->method('__get')->willReturnMap([['settings', $service], ['activity', $activity]]);
+            $app->loadedModules[Freeform::class] = $plugin;
+            app()->instance(Freeform::class, $plugin);
+
+            $bundle = $this->getMockBuilder(NavigationBundle::class)->disableOriginalConstructor()->onlyMethods(['plugin'])->getMock();
+            $bundle->method('plugin')->willReturn($plugin);
+            $event = new RegisterCpSubnavItemsEvent(new NavItem(['id' => 'freeform', 'label' => 'Freeform']), ['integrations' => ['badgeCount' => 3]]);
+
+            PermissionHelper::asAuthenticatedUser(
+                static fn () => $bundle->attachBadgeCount($event),
+                [strtolower(Freeform::PERMISSION_ACTIVITY_ACCESS)],
+            );
+
+            self::assertSame($expected, $event->getNav()->badgeCount ?: null);
+        } finally {
+            \Craft::$app = $previousApp;
+            \Yii::$app = $previousYiiApp;
         }
     }
 

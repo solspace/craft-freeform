@@ -49,6 +49,7 @@ class IntegrationDTOProvider
         $dto->handle = $integration->getHandle();
         $dto->enabled = (bool) $integration->isEnabled();
         $dto->type = $type->type;
+        $dto->navigationGroup = $type->navigationGroup;
         $dto->shortName = $type->shortName;
         $dto->icon = $icon;
         $dto->properties = $this->propertyProvider->getEditableProperties($integration);

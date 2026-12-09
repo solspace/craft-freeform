@@ -7,6 +7,7 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\Integrations\ConnectionCheckStatus;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 
 /**
@@ -42,22 +43,33 @@ final class IntegrationsNavigationController
         $types = $this->typeProvider->getAllTypeDefinitions();
         $integrations = $this->integrations->getAllIntegrations();
 
+        $connectionStatuses = ConnectionCheckStatus::fromCraft()->getStatuses($integrations);
+        $canManage = PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
         $sections = [];
         foreach ($types as $type) {
             if (!$type->class::isInstallable()) {
                 continue;
             }
 
-            $sections[$type->type][] = [
+            $sections[$type->navigationGroup ?? $type->type][] = [
                 'type' => $type,
                 'instances' => array_values(
                     array_map(
-                        static fn ($integration) => [
-                            'id' => $integration->id,
-                            'uid' => $integration->uid,
-                            'name' => $integration->name,
-                            'handle' => $integration->handle,
-                        ],
+                        static function ($integration) use ($connectionStatuses, $canManage): array {
+                            $connection = $connectionStatuses[$integration->id] ?? null;
+
+                            return [
+                                'id' => $integration->id,
+                                'uid' => $integration->uid,
+                                'name' => $integration->name,
+                                'handle' => $integration->handle,
+                                'connectionCheckStatus' => $connection['status'] ?? null,
+                                'connectionEstablished' => $integration->connectionEstablished,
+                                'hasConnectionError' => 'error' === ($connection['status'] ?? null),
+                                'connectionErrorSummary' => $canManage ? ($connection['summary'] ?? null) : null,
+                                'connectionErrorSince' => $connection['failedSince'] ?? null,
+                            ];
+                        },
                         array_filter(
                             $integrations,
                             static fn ($integration) => $integration->class === $type->class,

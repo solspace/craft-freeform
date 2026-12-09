@@ -19,14 +19,19 @@ use CraftCms\Cms\Email\Data\EmailSettings;
 use CraftCms\Cms\Support\Env;
 use CraftCms\Cms\Support\Facades\Assets as AssetsFacade;
 use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\View\TemplateMode;
 use Dompdf\Dompdf;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Mailer\AfterSendEmailEvent;
 use Solspace\Freeform\Events\Mailer\BeforeSendEmailEvent;
 use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\HtmlField;
 use Solspace\Freeform\Fields\Implementations\Pro\RichTextField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
@@ -36,7 +41,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldInterface;
 use Solspace\Freeform\Library\Activity\ActivityContext;
-use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
+use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
@@ -45,6 +50,8 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Mailing\CraftMessageAdapter;
 use Solspace\Freeform\Library\Mailing\MailHandlerInterface;
+use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
@@ -99,112 +106,51 @@ class MailerService extends BaseService implements MailHandlerInterface
         ?LoggerInterface $logger = null,
         ?NotificationInterface $notification = null,
     ): int {
-        $sentMailCount = 0;
+        return $this->sendNotification($form, $recipients, $notificationTemplate, $submission, $headers, $logger, $notification);
+    }
 
-        if (null === $notificationTemplate) {
-            $this->recordActivity('email-error', $form->getId(), $submission?->id, ['reasonCode' => ActivityContext::MAIL_TEMPLATE_MISSING, 'notificationId' => $notification?->getId()]);
-            $logger?->warning('No notification template specified.', ['activityRecorded' => true]);
+    public function sendEmailForJob(
+        Form $form,
+        RecipientCollection $recipients,
+        NotificationTemplate $notificationTemplate,
+        Submission $submission,
+        array $headers,
+        LoggerInterface $logger,
+        ?NotificationInterface $notification,
+    ): int {
+        return $this->sendNotification($form, $recipients, $notificationTemplate, $submission, $headers, $logger, $notification, allowPreparationRetry: true);
+    }
 
-            return 0;
+    public function reportNotificationFailure(
+        int $stage,
+        ?int $formId,
+        ?int $submissionId,
+        ?int $notificationId,
+        ?int $siteId,
+        ?LoggerInterface $logger = null,
+        ?\Throwable $exception = null,
+        ?float $started = null,
+        ?Form $form = null,
+    ): void {
+        $reason = $exception ? ActivityContext::exceptionReason($exception, $stage) : $stage;
+        $metadata = ActivityPolicy::metadata([
+            'reasonCode' => $reason,
+            'mailStage' => $stage,
+            'notificationId' => $notificationId,
+            'siteId' => $siteId,
+            'durationMs' => null === $started ? null : ActivityContext::elapsed($started),
+        ] + ActivityContext::mailTemplateLocation($exception));
+
+        $this->recordActivity('email-error', $formId, $submissionId, $metadata);
+
+        $title = ActivityContext::REASONS[$reason][0];
+
+        try {
+            $logger ??= Freeform::getInstance()->logger->getLogger(self::LOG_CATEGORY);
+            $logger->error($title, ['activityRecorded' => true, 'formId' => $formId, 'submissionId' => $submissionId] + $metadata);
+        } catch (\Throwable) {
+            // A logging failure must not interrupt email processing.
         }
-
-        $form = $this->resolveNotificationForm($form, $submission);
-        $recipients = $this->processRecipients($recipients, $form);
-        if (!$recipients) {
-            $this->recordActivity('email-error', $form->getId(), $submission?->id, ['reasonCode' => ActivityContext::MAIL_NO_RECIPIENTS, 'notificationId' => $notification?->getId()]);
-
-            return 0;
-        }
-        $twigVariables = $this->compileTwigVariables($form, $notificationTemplate, $submission);
-
-        return TemplateMode::with(TemplateMode::Site, function () use (
-            $form,
-            $recipients,
-            $notificationTemplate,
-            $submission,
-            $headers,
-            $logger,
-            $notification,
-            $twigVariables,
-            &$sentMailCount,
-        ): int {
-            foreach ($recipients as $recipientName => $emailAddress) {
-                if (filter_var($recipientName, \FILTER_VALIDATE_EMAIL)) {
-                    $emailAddress = $recipientName;
-                }
-
-                $started = microtime(true);
-                $stage = ActivityContext::MAIL_RENDER_FAILED;
-
-                try {
-                    $logger?->info('Sending email', [
-                        'recipient' => $emailAddress,
-                        'form' => $form->getName(),
-                        'template' => $notificationTemplate->getName(),
-                    ]);
-
-                    $email = $this->compileMessage($notificationTemplate, $twigVariables, $logger, $form);
-                    $email->setTo([$emailAddress]);
-
-                    if ($headers) {
-                        $headers = array_map('strval', $headers);
-                        $email->setHeaders($headers);
-                    }
-
-                    $sendEmailEvent = new BeforeSendEmailEvent(
-                        $email,
-                        $form,
-                        $notificationTemplate,
-                        $twigVariables,
-                        $submission,
-                        $notification,
-                    );
-
-                    $stage = ActivityContext::MAIL_PREPARATION_FAILED;
-                    $sendEmailEvent = app(FreeformDispatcher::class)->dispatch($sendEmailEvent);
-
-                    if (!$sendEmailEvent->isValid) {
-                        $this->recordActivity('email-skipped', $form->getId(), $submission?->id, ['notificationId' => $notification?->getId(), 'reasonCode' => ActivityContext::MAIL_CANCELLED, 'durationMs' => ActivityContext::elapsed($started)]);
-                        $logger?->info('Email sending was cancelled by an event listener');
-
-                        continue;
-                    }
-
-                    $stage = ActivityContext::MAIL_SEND_EXCEPTION;
-                    $emailSent = $email->send();
-
-                    $this->recordActivity(
-                        $emailSent ? 'email-sent' : 'email-error',
-                        $form->getId(),
-                        $submission?->id,
-                        ['notificationId' => $notification?->getId(), 'siteId' => $submission?->siteId, 'reasonCode' => $emailSent ? null : ActivityContext::MAIL_REJECTED, 'durationMs' => ActivityContext::elapsed($started)],
-                    );
-
-                    $stage = ActivityContext::MAIL_AFTER_SEND_FAILED;
-                    app(FreeformDispatcher::class)->dispatch(
-                        $sendEmailEvent->toPhase(AfterSendEmailEvent::class)
-                    );
-
-                    if ($emailSent) {
-                        ++$sentMailCount;
-                    } else {
-                        $logger?->warning('Email sending failed', ['activityRecorded' => true]);
-                    }
-                } catch (\Exception $exception) {
-                    $this->recordActivity('email-error', $form->getId(), $submission?->id, ['notificationId' => $notification?->getId(), 'reasonCode' => ActivityContext::exceptionReason($exception, $stage), 'durationMs' => ActivityContext::elapsed($started), 'diagnostics' => ActivityDiagnostics::fromException($exception, ['recipient' => $emailAddress])]);
-                    $message = $exception->getMessage();
-                    $context = [
-                        'activityRecorded' => true,
-                        'template' => $notificationTemplate->getHandle(),
-                        'form' => $form->getHandle(),
-                    ];
-
-                    $logger?->error($message, $context);
-                }
-            }
-
-            return $sentMailCount;
-        });
     }
 
     /**
@@ -233,12 +179,27 @@ class MailerService extends BaseService implements MailHandlerInterface
         ?LoggerInterface $logger = null,
         ?Form $form = null
     ): CraftMessageAdapter {
-        $fromName = $this->getSystemDefault('fromName', $notification->getFromName(), $values);
+        $sandboxed = null !== $notification->getFormId();
+        $templateValues = $sandboxed ? FormTemplateTwig::prepareContext($values) : $values;
+        $render = fn (string $source, string $field, bool $escapeHtml = false): string => $this->renderNotificationString(
+            $source,
+            $templateValues,
+            $field,
+            $sandboxed,
+            $escapeHtml,
+        );
+
+        $fromName = $this->getSystemDefault('fromName', $notification->getFromName(), $templateValues, $sandboxed);
         $fromName = htmlspecialchars_decode($fromName, \ENT_QUOTES);
-        $fromEmail = $this->getSystemDefault('fromEmail', $notification->getFromEmail(), $values);
-        $text = $this->renderNotificationString($notification->getTextBody(), $values, 'Plain-text body');
-        $html = $this->renderNotificationString($notification->getBody(), $values, 'HTML body');
-        $subject = $this->renderNotificationString($notification->getSubject(), $values, 'Subject');
+        $fromEmail = $this->getSystemDefault('fromEmail', $notification->getFromEmail(), $templateValues, $sandboxed);
+        $textValues = $templateValues;
+        if (($textValues['loops']['uploadLinks'] ?? null) instanceof Markup && \is_string($textValues['loops']['uploadLinksText'] ?? null)) {
+            $textValues['loops']['uploadLinks'] = new Markup($textValues['loops']['uploadLinksText'], 'UTF-8');
+            $textValues['notification']['uploadLinks'] = $textValues['loops']['uploadLinks'];
+        }
+        $text = $this->renderNotificationString($notification->getTextBody(), $textValues, 'Plain-text body', $sandboxed);
+        $html = $render($notification->getBody(), 'HTML body', true);
+        $subject = $render($notification->getSubject(), 'Subject');
         $subject = htmlspecialchars_decode($subject, \ENT_QUOTES);
 
         if ($notification->getWrapperId()) {
@@ -281,25 +242,26 @@ class MailerService extends BaseService implements MailHandlerInterface
         }
 
         if ($notification->getCc()) {
-            $cc = $this->renderNotificationString($notification->getCc(), $values, 'CC');
+            $cc = $render($notification->getCc(), 'CC');
             $cc = StringHelper::extractSeparatedValues($cc);
             if (!empty($cc)) {
-                $message->setCc($this->parseEnvInArray($cc));
+                $message->setCc($sandboxed ? $cc : $this->parseEnvInArray($cc));
             }
         }
 
         if ($notification->getBcc()) {
-            $bcc = $this->renderNotificationString($notification->getBcc(), $values, 'BCC');
+            $bcc = $render($notification->getBcc(), 'BCC');
             $bcc = StringHelper::extractSeparatedValues($bcc);
             if (!empty($bcc)) {
-                $message->setBcc($this->parseEnvInArray($bcc));
+                $message->setBcc($sandboxed ? $bcc : $this->parseEnvInArray($bcc));
             }
         }
 
         if ($notification->getReplyToEmail()) {
-            $replyToName = trim(Env::parse($this->renderNotificationString($notification->getReplyToName() ?? '', $values, 'Reply-To Name')));
+            $replyToName = $render($notification->getReplyToName() ?? '', 'Reply-To Name');
+            $replyToName = trim($sandboxed ? $replyToName : (string) Env::parse($replyToName));
             $replyToName = htmlspecialchars_decode($replyToName, \ENT_QUOTES);
-            $replyTo = $this->getSystemDefault('replyToEmail', $notification->getReplyToEmail(), $values);
+            $replyTo = $this->getSystemDefault('replyToEmail', $notification->getReplyToEmail(), $templateValues, $sandboxed);
             if (!empty($replyTo)) {
                 if ($replyToName) {
                     $replyTo = [$replyTo => $replyToName];
@@ -313,7 +275,8 @@ class MailerService extends BaseService implements MailHandlerInterface
 
         if ($presetAssets && Freeform::getInstance()->isPro()) {
             if (!\is_array($presetAssets) && TwigHelper::isTwigValue($presetAssets)) {
-                $presetAssets = trim(Env::parse($this->renderNotificationString($presetAssets, $values, 'Predefined Assets')));
+                $presetAssets = $render($presetAssets, 'Predefined Assets');
+                $presetAssets = trim($sandboxed ? $presetAssets : (string) Env::parse($presetAssets));
 
                 $delimiters = [',', '.', '|', '!', '?'];
 
@@ -348,7 +311,7 @@ class MailerService extends BaseService implements MailHandlerInterface
                     'contentType' => 'application/pdf',
                 ]);
 
-                $logger?->debug('Attached PDF to email', ['fileName' => $fileName]);
+                $logger?->debug('Attached PDF to email');
 
                 if (file_exists($pdfPath)) {
                     unset($pdfPath);
@@ -379,22 +342,13 @@ class MailerService extends BaseService implements MailHandlerInterface
                             ['fileName' => $asset->filename]
                         );
 
-                        $logger?->debug('Attached file to email', ['fileName' => $asset->filename]);
+                        $logger?->debug('Attached file to email');
                     }
                 }
             }
         }
 
-        $logger?->debug('Message compiled', [
-            'from' => $message->getFrom(),
-            'cc' => $message->getCc(),
-            'bcc' => $message->getBcc(),
-            'replyTo' => $message->getReplyTo(),
-            'subject' => $message->getSubject(),
-            'textBody' => $text,
-            'htmlBody' => $html,
-            'presetAssets' => $presetAssets,
-        ]);
+        $logger?->debug('Message compiled');
 
         return $message;
     }
@@ -425,7 +379,7 @@ class MailerService extends BaseService implements MailHandlerInterface
 
         $variables = [
             'form' => $form,
-            'allFields' => $form->getLayout()->getFields(),
+            'allFields' => iterator_to_array($form->getLayout()->getFields()),
         ];
 
         foreach ($form->getFields() as $field) {
@@ -433,7 +387,7 @@ class MailerService extends BaseService implements MailHandlerInterface
         }
 
         return $recipients->emailsToArray(
-            fn (string $recipient): string => $this->isolatedTwig->render($recipient, $variables),
+            static fn (string $recipient): string => FormTemplateTwig::render($recipient, $variables),
         );
     }
 
@@ -465,8 +419,16 @@ class MailerService extends BaseService implements MailHandlerInterface
         $variables = [];
         $usableFields = [];
         $fieldsAndBlocks = [];
+        $uploads = [];
 
         foreach ($fields as $field) {
+            if ($field instanceof FileUploadInterface && $field->getValue() && !$this->ruleValidator->isFieldHidden($form, $field)) {
+                $upload = $this->getNotificationUpload($field, $submission);
+                if ($upload['files']) {
+                    $uploads[$field->getHandle()] = $upload;
+                }
+            }
+
             if ($field instanceof HtmlField || $field instanceof RichTextField) {
                 $fieldsAndBlocks[] = $field;
 
@@ -498,6 +460,12 @@ class MailerService extends BaseService implements MailHandlerInterface
         $variables['submission'] = $submission;
         $variables['dateCreated'] = new \DateTime();
         $variables['token'] = $submission?->token;
+        [$uploadLinks, $uploadLinksText] = $this->formatNotificationUploadLinks($uploads);
+        $variables['loops'] = [
+            'uploads' => $uploads,
+            'uploadLinks' => $uploadLinks,
+            'uploadLinksText' => $uploadLinksText,
+        ];
 
         $renderEvent = app(FreeformDispatcher::class)->dispatch(
             new RenderEmailEvent($form, $template, $variables, $submission)
@@ -517,6 +485,159 @@ class MailerService extends BaseService implements MailHandlerInterface
         } catch (\Throwable) {
             // Optional diagnostics must not change email delivery or its original error handling.
         }
+    }
+
+    private function sendNotification(
+        Form $form,
+        RecipientCollection $recipients,
+        ?NotificationTemplate $notificationTemplate,
+        ?Submission $submission,
+        array $headers,
+        ?LoggerInterface $logger,
+        ?NotificationInterface $notification,
+        bool $allowPreparationRetry = false,
+    ): int {
+        $started = microtime(true);
+        $notificationId = $notification?->getId();
+        $siteId = $submission?->siteId ?: $form->getSiteId();
+
+        if (null === $notificationTemplate) {
+            $this->reportNotificationFailure(ActivityContext::MAIL_TEMPLATE_MISSING, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, form: $form);
+
+            return 0;
+        }
+
+        $stage = ActivityContext::MAIL_FORM_RESOLUTION_FAILED;
+
+        try {
+            $form = $this->resolveNotificationForm($form, $submission);
+            $stage = ActivityContext::MAIL_RECIPIENT_RESOLUTION_FAILED;
+            $addresses = $this->processRecipients($recipients, $form);
+            if (!$addresses) {
+                $this->reportNotificationFailure(ActivityContext::MAIL_NO_RECIPIENTS, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, form: $form);
+
+                return 0;
+            }
+
+            $stage = ActivityContext::MAIL_VARIABLES_FAILED;
+            $twigVariables = $this->compileTwigVariables($form, $notificationTemplate, $submission);
+        } catch (\Throwable $exception) {
+            $this->reportNotificationFailure($stage, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, $exception, $started, $form);
+
+            $retryable = $exception instanceof QueryException
+                ? !$exception instanceof UniqueConstraintViolationException && !str_starts_with((string) $exception->getCode(), '23')
+                : $exception instanceof \RuntimeException;
+            if ($allowPreparationRetry && $retryable) {
+                // Use catalog text to keep the scheduler's error record free of submission data.
+                throw new RetryableNotificationPreparationException(ActivityContext::REASONS[$stage][0], $stage);
+            }
+
+            return 0;
+        }
+
+        return TemplateMode::with(TemplateMode::Site, function () use ($form, $submission, $notificationTemplate, $notification, $headers, $logger, $addresses, $twigVariables, $notificationId, $siteId): int {
+            $sentMailCount = 0;
+            foreach ($addresses as $recipientName => $emailAddress) {
+                if (filter_var($recipientName, \FILTER_VALIDATE_EMAIL)) {
+                    $emailAddress = $recipientName;
+                }
+
+                $started = microtime(true);
+                $stage = ActivityContext::MAIL_RENDER_FAILED;
+                $metadata = ['notificationId' => $notificationId, 'siteId' => $siteId];
+
+                try {
+                    $logger?->info('Preparing email notification');
+                    $email = $this->compileMessage($notificationTemplate, $twigVariables, $logger, $form);
+
+                    $stage = ActivityContext::MAIL_PREPARATION_FAILED;
+                    $email->setTo([$emailAddress]);
+                    if ($headers) {
+                        $email->setHeaders(array_map('strval', $headers));
+                    }
+
+                    $sendEmailEvent = app(FreeformDispatcher::class)->dispatch(
+                        new BeforeSendEmailEvent($email, $form, $notificationTemplate, $twigVariables, $submission, $notification),
+                    );
+
+                    if (!$sendEmailEvent->isValid) {
+                        $this->recordActivity('email-skipped', $form->getId(), $submission?->id, $metadata + [
+                            'reasonCode' => ActivityContext::MAIL_CANCELLED,
+                            'durationMs' => ActivityContext::elapsed($started),
+                        ]);
+
+                        continue;
+                    }
+
+                    $stage = ActivityContext::MAIL_SEND_EXCEPTION;
+                    if ($email->send()) {
+                        ++$sentMailCount;
+                        $this->recordActivity('email-sent', $form->getId(), $submission?->id, $metadata + ['durationMs' => ActivityContext::elapsed($started)]);
+                    } else {
+                        $this->reportNotificationFailure(ActivityContext::MAIL_REJECTED, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, started: $started, form: $form);
+                    }
+
+                    $stage = ActivityContext::MAIL_AFTER_SEND_FAILED;
+                    app(FreeformDispatcher::class)->dispatch($sendEmailEvent->toPhase(AfterSendEmailEvent::class));
+                } catch (\Throwable $exception) {
+                    $this->reportNotificationFailure($stage, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, $exception, $started, $form);
+                }
+            }
+
+            return $sentMailCount;
+        });
+    }
+
+    private function getNotificationUpload(FieldInterface&FileUploadInterface $field, ?Submission $submission): array
+    {
+        $files = [];
+        foreach ((array) $field->getValue() as $id) {
+            $asset = AssetsFacade::getAssetById((int) $id);
+            if (!$asset) {
+                continue;
+            }
+
+            $url = $asset->getUrl();
+            $url = $url && !Url::isAbsoluteUrl($url) ? Url::absoluteUrl($url) : $url;
+            if ($url && !preg_match('~^https?://~i', $url)) {
+                $url = null;
+            }
+            $downloadUrl = $url;
+            if (null === $downloadUrl && $submission?->id && $field->getId()) {
+                $site = $field->getForm()->getSiteHandle();
+                $downloadUrl = Url::cpUrl(
+                    'freeform/submissions/'.$submission->id.'/uploads/'.$field->getId().'/'.$asset->id,
+                    $site ? ['site' => $site] : null,
+                );
+                if (!Url::isAbsoluteUrl($downloadUrl)) {
+                    $downloadUrl = Url::absoluteUrl($downloadUrl);
+                }
+            }
+
+            $files[] = ['filename' => $asset->getFilename(), 'url' => $url, 'downloadUrl' => $downloadUrl];
+        }
+
+        return ['handle' => $field->getHandle(), 'label' => $field->getLabel(), 'files' => $files];
+    }
+
+    private function formatNotificationUploadLinks(array $uploads): array
+    {
+        $html = [];
+        $text = [];
+        foreach ($uploads as $upload) {
+            $items = [];
+            $lines = [];
+            foreach ($upload['files'] as $file) {
+                $filename = $file['filename'];
+                $url = $file['downloadUrl'];
+                $items[] = $url ? Html::a(Html::encode($filename), $url) : Html::encode($filename);
+                $lines[] = $url ? $filename.': '.$url : $filename;
+            }
+            $html[] = '<strong>'.Html::encode($upload['label']).'</strong><br>'.implode('<br>', $items);
+            $text[] = $upload['label']."\n".implode("\n", $lines);
+        }
+
+        return [new Markup(implode('<br><br>', $html), 'UTF-8'), implode("\n\n", $text)];
     }
 
     private function resolveNotificationForm(Form $form, ?Submission $submission = null): Form
@@ -566,14 +687,36 @@ class MailerService extends BaseService implements MailHandlerInterface
             'contentType' => $image['mimeType'],
         ]);
 
-        $logger?->debug('Attached signature to email', ['fileName' => $fileName]);
+        $logger?->debug('Attached signature to email');
     }
 
-    private function getSystemDefault(string $key, string $address, array $twigVariables): string
+    private function getSystemDefault(string $key, string $address, array $twigVariables, bool $sandboxed): string
     {
         $currentSiteUid = Sites::getCurrentSite()->uid;
         $emailSettings = EmailSettings::fromProjectConfig();
         $overrides = $emailSettings->siteOverrides[$currentSiteUid] ?? null;
+        if ($sandboxed) {
+            $generalKey = match ($key) {
+                'fromName' => 'systemName',
+                'fromEmail' => 'systemEmail',
+                'replyToEmail' => 'systemReplyToEmail',
+            };
+            $isSystemDefault = preg_match(
+                '/\A{{\s*(?:general\.'.$generalKey.'|craft\.app\.projectConfig\.get\([\'"]email\.'.$key.'[\'"]\))\s*}}\z/',
+                $address,
+            );
+            if ($isSystemDefault) {
+                return trim((string) $emailSettings->resolveForSite(Sites::getCurrentSite()->id)->{$key});
+            }
+
+            if (str_starts_with($address, '$') && 'replyToEmail' !== $key) {
+                $settings = Freeform::getInstance()->settings->getSettingsModel();
+                $configuredDefault = 'fromEmail' === $key ? $settings->defaultFromEmail : $settings->defaultFromName;
+                if ($address === $configuredDefault) {
+                    return trim((string) Env::parse($configuredDefault));
+                }
+            }
+        }
         if ($overrides) {
             $overrideValue = match ($key) {
                 'fromName' => $overrides->fromName,
@@ -592,13 +735,17 @@ class MailerService extends BaseService implements MailHandlerInterface
             'replyToEmail' => 'Reply-To Email',
         };
 
-        return trim(Env::parse($this->renderNotificationString($address, $twigVariables, $field)));
+        $address = $this->renderNotificationString($address, $twigVariables, $field, $sandboxed);
+
+        return trim($sandboxed ? $address : (string) Env::parse($address));
     }
 
-    private function renderNotificationString(string $template, array $variables, string $field): string
+    private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = false, bool $escapeHtml = false): string
     {
         try {
-            return $this->renderString($template, $variables);
+            return $sandboxed
+                ? FormTemplateTwig::render($template, $variables, $escapeHtml)
+                : $this->renderString($template, $variables);
         } catch (TwigError $exception) {
             $source = $exception->getSourceContext();
             $name = 'Notification: '.$field;

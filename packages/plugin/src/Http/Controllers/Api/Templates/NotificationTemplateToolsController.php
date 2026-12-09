@@ -21,8 +21,8 @@ use Solspace\Freeform\Library\Exceptions\Api\ErrorCollection;
 use Solspace\Freeform\Library\Helpers\FileHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
-use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\MailerService;
+use Solspace\Freeform\Services\Notifications\BuilderNotificationAccess;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -43,12 +43,7 @@ use function CraftCms\Cms\craftAuth;
  *
  * Legacy Yii: `api/templates/NotificationsController::{actionPreviewTemplate,actionSendTest,actionDelete}`.
  *
- * *Diffs:* a missing / invalid `formId` is a 400 / 404 up front (Yii: `RuntimeException` → 400 on preview, 500 on
- * send-test); `send-test` without a `targetEmail` is a 400. **No permission gate on preview / send-test**
- * (matches legacy builder behavior without separate notification permissions).
- *
- * Dependencies: `NotificationTemplateRecord` (ActiveRecord), `Submission` (`craft\base\Element`),
- * `MailerService` (Twig + Craft mailer), and `Craft app->sites|user` for the posted-site context.
+ * Preview and test send both require permission to manage the form and its notification template.
  */
 final class NotificationTemplateToolsController
 {
@@ -58,7 +53,6 @@ final class NotificationTemplateToolsController
 
     public function __construct(
         private readonly MailerService $mailer,
-        private readonly FormsService $forms,
         private readonly FakeDataProvider $fakeDataProvider,
         private readonly NotificationLoggerProvider $loggerProvider,
         private readonly NotificationsPostedContentProvider $postedContentProvider,
@@ -68,10 +62,11 @@ final class NotificationTemplateToolsController
     {
         $post = $this->body($request);
         $formId = self::parseFormId($post);
+        $form = $this->requireBuilderAccess($post, $formId);
 
         try {
-            $email = $this->withPostedSiteContext($post, function () use ($post, $formId, $request) {
-                [$form, $template, $logger] = $this->extractVariables($post, $formId, $request);
+            $email = $this->withPostedSiteContext($post, function () use ($post, $form, $request) {
+                [$form, $template, $logger] = $this->extractVariables($post, $form, $request);
 
                 $variables = $this->mailer->compileTwigVariables($form, $template, $form->getSubmission());
                 $message = $this->mailer->compileMessage($template, $variables, $logger, $form);
@@ -111,14 +106,15 @@ final class NotificationTemplateToolsController
     {
         $post = $this->body($request);
         $formId = self::parseFormId($post);
+        $form = $this->requireBuilderAccess($post, $formId);
 
         $recipient = self::parseTargetEmail($post['targetEmail'] ?? null);
         if (null === $recipient) {
             throw new BadRequestHttpException('A target email is required');
         }
 
-        $isSent = $this->withPostedSiteContext($post, function () use ($post, $formId, $recipient, $request): int {
-            [$form, $template, $logger] = $this->extractVariables($post, $formId, $request);
+        $isSent = $this->withPostedSiteContext($post, function () use ($post, $form, $recipient, $request): int {
+            [$form, $template, $logger] = $this->extractVariables($post, $form, $request);
 
             return $this->mailer->sendEmail(
                 $form,
@@ -238,18 +234,28 @@ final class NotificationTemplateToolsController
         ];
     }
 
+    private function requireBuilderAccess(array $post, int $formId): Form
+    {
+        $templateId = $post['id'] ?? null;
+        $form = app(BuilderNotificationAccess::class)->requireForm($formId, $post['site'] ?? null, null === $templateId);
+
+        if (null !== $templateId && !NotificationTemplateRecord::findOne([
+            'id' => BuilderNotificationAccess::requireId($templateId),
+            'formId' => $formId,
+        ])) {
+            throw new NotFoundHttpException('Form template not found.');
+        }
+
+        return $form;
+    }
+
     /**
      * @param array<int|string, mixed> $post
      *
      * @return array{0: Form, 1: NotificationTemplate, 2: LoggerInterface}
      */
-    private function extractVariables(array $post, int $formId, Request $request): array
+    private function extractVariables(array $post, Form $form, Request $request): array
     {
-        $form = $this->forms->getFormById($formId, self::parseSiteHandle($post));
-        if (!$form) {
-            throw new NotFoundHttpException('Form not found');
-        }
-
         $post = self::withoutFormKeys($post);
 
         $fakeData = $this->fakeDataProvider->generate($form, $request->getPreferredLanguage());
@@ -274,6 +280,7 @@ final class NotificationTemplateToolsController
         $record = new NotificationTemplateRecord();
         $record->id = 'preview';
         $record->uid = 'preview';
+        $record->formId = $form->getId();
         $record->pdfTemplateIds = $post['pdfTemplateIds'] ?? [];
         $record->setAttributes($this->postedContentProvider->convertPost($post));
 

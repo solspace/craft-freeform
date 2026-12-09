@@ -1,6 +1,13 @@
 $borderColor: #cccccc;
 $rad: 3px;
 
+[data-freeform-theme="dark"] .opinion-scale {
+  --ff-opinion-scale-text: #f3f4f6;
+  --ff-opinion-scale-border: #707b86;
+  --ff-opinion-scale-selected: #34485f;
+  --ff-opinion-scale-focus: #a8ccf7;
+}
+
 .opinion-scale {
   ul {
     padding: 0;
@@ -10,25 +17,33 @@ $rad: 3px;
 
   .opinion-scale-scales {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 50px), 1fr));
     grid-gap: 0;
 
-    > * {
+    > li {
+      position: relative;
+      display: flex;
+      min-inline-size: 0;
+
       > label {
-        display: block;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        min-inline-size: 0;
         padding: 6px 12px;
         margin: 0 0 5px;
-        color: black !important;
+        color: var(--ff-opinion-scale-text, inherit);
         text-align: center;
 
-        white-space: nowrap;
+        overflow-wrap: anywhere;
         cursor: pointer;
 
-        border: 1px solid $borderColor;
+        border: 1px solid var(--ff-opinion-scale-border, #{$borderColor});
         border-left: none;
       }
 
-      input {
+      > input {
         position: absolute;
         padding: 0;
         margin: -1px;
@@ -37,16 +52,25 @@ $rad: 3px;
         border: 0;
         width: 1px;
         height: 1px;
+        padding: 0;
+        margin: -1px;
         overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
 
-        &:checked ~ label {
-          background: #e6e6e6;
+        &:checked + label {
+          background: var(--ff-opinion-scale-selected, #e6e6e6);
+        }
+
+        &:focus-visible + label {
+          outline: 2px solid var(--ff-opinion-scale-focus, #315f9a);
+          outline-offset: 1px;
         }
       }
 
       &:first-child {
         > label {
-          border-left: 1px solid $borderColor;
+          border-left: 1px solid var(--ff-opinion-scale-border, #{$borderColor});
 
           border-top-left-radius: $rad;
           border-bottom-left-radius: $rad;

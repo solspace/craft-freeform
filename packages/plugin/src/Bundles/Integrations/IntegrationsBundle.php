@@ -129,7 +129,7 @@ class IntegrationsBundle extends FeatureBundle
 
     public function logException(FailedRequestEvent $event): void
     {
-        if ($event->isRetry() || !$event->isValid) {
+        if ($event->backgroundCheck || $event->isRetry() || !$event->isValid) {
             return;
         }
 

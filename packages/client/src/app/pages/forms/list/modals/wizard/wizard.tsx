@@ -10,6 +10,7 @@ import { QKForms } from "@ff-client/queries/forms";
 import { QKNotifications } from "@ff-client/queries/notifications";
 import { generateHandle } from "@ff-client/utils/strings";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useId, useRef, useState } from "react";
@@ -86,7 +87,7 @@ function WizardContent({
     confirmationField: "",
     confirmationTemplate: "",
     confirmationNewTemplate: options.canCreateNotificationTemplates,
-    requestToken: crypto.randomUUID(),
+    requestToken: generateUuid(),
   }));
   const [step, setStep] = useState(0);
   const [furthest, setFurthest] = useState(0);
@@ -479,7 +480,7 @@ function WizardContent({
                     confirmationTemplate: "",
                     confirmationNewTemplate:
                       options.canCreateNotificationTemplates,
-                    requestToken: crypto.randomUUID(),
+                    requestToken: generateUuid(),
                   });
                   customHandle.current = false;
                   setAdvancedOpen(false);

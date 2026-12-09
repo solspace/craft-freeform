@@ -38,12 +38,14 @@ use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\ProcessSpamValidationJob;
 use Solspace\Freeform\Jobs\ProcessSubmissionJob;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
+use Solspace\Freeform\Library\AI\AiFieldFailures;
 use Solspace\Freeform\Library\Database\SubmissionHandlerInterface;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\FileUploadPreviewHelper;
@@ -208,7 +210,8 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         }
 
         $query = DB::table(Submission::TABLE_STD.' as submissions')
-            ->selectRaw('submissions.formId, COUNT(submissions.id) as submissionCount')
+            ->select('submissions.formId')
+            ->selectRaw('COUNT(*) as submission_count')
             ->join('elements as elements', 'elements.id', '=', 'submissions.id')
             ->where('submissions.isSpam', $isSpam)
             ->where('submissions.isHidden', false)
@@ -224,7 +227,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             $query->where('submissions.dateCreated', '<=', SoftQuery::prepareDateForDb($rangeEnd));
         }
 
-        $counts = $query->pluck('submissionCount', 'formId')->all();
+        $counts = $query->pluck('submission_count', 'formId')->all();
 
         if ($isCacheable) {
             self::$submissionCountByFormCache[$cacheKey] = $counts;
@@ -240,9 +243,10 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         }
 
         return self::$savedSubmissionCountByFormCache = DB::table('freeform_saved_forms')
-            ->selectRaw('formId, COUNT(*) as savedCount')
+            ->select('formId')
+            ->selectRaw('COUNT(*) as saved_count')
             ->groupBy('formId')
-            ->pluck('savedCount', 'formId')
+            ->pluck('saved_count', 'formId')
             ->all()
         ;
     }
@@ -329,25 +333,46 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             return false;
         }
 
+        $connection = config('queue.default');
+        $queue = config("queue.connections.{$connection}", []);
+        if ('database' === ($queue['driver'] ?? null)) {
+            $db = DB::connection($queue['connection'] ?? null);
+            $table = $queue['table'] ?? 'jobs';
+            if ($db->getSchemaBuilder()->hasTable($table)) {
+                $jobs = $db->table($table)
+                    ->whereNull('reserved_at')
+                    ->where('payload', 'like', '%ProcessSpamValidationJob%')
+                    ->select('payload')
+                    ->cursor()
+                ;
+                foreach ($jobs as $job) {
+                    $payload = json_decode($job->payload, true);
+                    $data = $payload['data'] ?? [];
+                    if (ProcessSpamValidationJob::class === ($data['commandName'] ?? null)
+                        && self::isSpamJobForSubmission($data['command'] ?? null, $submission->id)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
         if (!Schema::hasTable('queue') || !Schema::hasColumn('queue', 'job')) {
             return false;
         }
 
-        $rows = DB::table('queue')
-            ->where('fail', false)
-            ->whereNull('dateReserved')
-            ->pluck('job')
-            ->all()
-        ;
-
-        foreach ($rows as $payload) {
-            try {
-                $job = unserialize($payload, ['allowed_classes' => true]);
-            } catch (\Throwable) {
-                continue;
+        $jobs = DB::table('queue')->where('fail', false)->whereNull('dateReserved')->select('job')->cursor();
+        foreach ($jobs as $job) {
+            $payload = $job->job;
+            if (\is_resource($payload)) {
+                $payload = stream_get_contents($payload);
+                if (\is_string($payload) && str_starts_with($payload, 'x')) {
+                    $hex = substr($payload, 1);
+                    if (0 === \strlen($hex) % 2 && ctype_xdigit($hex)) {
+                        $payload = hex2bin($hex);
+                    }
+                }
             }
-
-            if ($job instanceof ProcessSpamValidationJob && (int) $job->submissionId === (int) $submission->id) {
+            if (self::isSpamJobForSubmission($payload, $submission->id)) {
                 return true;
             }
         }
@@ -531,50 +556,38 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         $output = template($hasTemplate ? $templatePath : self::DEFAULT_FIELD_TEMPLATE, [
             'field' => $field,
             'submission' => $submission,
+            'aiFailure' => $field instanceof AiField && '' === trim((string) $submission->{$field->getHandle()}?->getValue())
+                ? AiFieldFailures::message($submission->id, $field->getId())
+                : null,
             'uploadPreviews' => $field instanceof FileUploadInterface
                 ? FileUploadPreviewHelper::getPreviews($submission->{$field->getHandle()}->getValue())
                 : [],
-        ]);
+        ], TemplateMode::Cp);
 
         return new Markup($output, 'UTF-8');
     }
 
+    public function countPurgeableSubmissions(?array $formIds = null): int
+    {
+        $query = $this->getPurgeQuery(null, $formIds, true);
+
+        return (int) $query?->skipContent(true)->count();
+    }
+
     /**
-     * Removes all old submissions according to the submission age set in settings.
+     * Removes submissions older than the specified age, or of any age when explicitly requested.
      *
      * @return array [submissions purged, assets purged]
      */
-    public function purgeSubmissions(?int $age = null, ?array $formIds = null): array
+    public function purgeSubmissions(?int $age = null, ?array $formIds = null, bool $all = false): array
     {
-        if (!$this instanceof SpamSubmissionsService) {
-            if (!Freeform::getInstance()->isPro()) {
-                return [0, 0];
-            }
-        }
-
-        if (null === $age || $age <= 0) {
+        $query = $this->getPurgeQuery($age, $formIds, $all);
+        if (!$query) {
             return [0, 0];
         }
 
-        $date = new \DateTime("-{$age} days");
-        $date->setTimezone(new \DateTimeZone('UTC'));
-
         $deletedSubmissions = 0;
         $deletedAssets = 0;
-
-        $query = $this
-            ->getFindQuery()
-            ->trashed(null)
-            ->where(Submission::TABLE_STD.'.dateCreated', '<', SoftQuery::prepareDateForDb($date))
-        ;
-
-        if (null !== $formIds) {
-            $formIds = array_map('intval', $formIds);
-            $formIds = array_unique($formIds);
-            $formIds = array_filter($formIds);
-
-            $query->whereIn(Submission::TABLE_STD.'.formId', $formIds);
-        }
 
         foreach ($query->batch() as $results) {
             $assetIds = [];
@@ -611,6 +624,58 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             ->where('submissions.isSpam', false)
             ->whereNull('elements.dateDeleted')
         ;
+    }
+
+    private static function isSpamJobForSubmission(mixed $payload, int $submissionId): bool
+    {
+        $jobClass = ProcessSpamValidationJob::class;
+        $jobPrefix = 'O:'.\strlen($jobClass).':"'.$jobClass.'":';
+        if (!\is_string($payload) || !str_starts_with($payload, $jobPrefix)) {
+            return false;
+        }
+
+        // Inspect stored properties without constructing a queued class.
+        try {
+            $job = @unserialize($payload, ['allowed_classes' => false]);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return $job instanceof \__PHP_Incomplete_Class && $submissionId === (((array) $job)['submissionId'] ?? null);
+    }
+
+    private function getPurgeQuery(?int $age, ?array $formIds, bool $all): ?SubmissionQuery
+    {
+        if (!$this instanceof SpamSubmissionsService && !Freeform::getInstance()->isPro()) {
+            return null;
+        }
+
+        if (!$all && (null === $age || $age <= 0)) {
+            return null;
+        }
+
+        $query = $this->getFindQuery()->trashed(null);
+        if ($all) {
+            $query->site('*')->unique()->status(null);
+        } else {
+            $date = new \DateTime("-{$age} days");
+            $date->setTimezone(new \DateTimeZone('UTC'));
+            $query->where(Submission::TABLE_STD.'.dateCreated', '<', SoftQuery::prepareDateForDb($date));
+        }
+
+        if (null !== $formIds) {
+            $formIds = array_map('intval', $formIds);
+            $formIds = array_unique($formIds);
+            $formIds = array_filter($formIds);
+
+            if (!$formIds) {
+                return null;
+            }
+
+            $query->formId(array_values($formIds));
+        }
+
+        return $query;
     }
 
     private function deleteSubmissions(ElementQueryInterface $query, bool $bypassPermissionCheck, bool $hardDelete, bool $recordUndo): bool

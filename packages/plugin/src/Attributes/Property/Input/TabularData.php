@@ -17,6 +17,8 @@ class TabularData extends Property
         ?array $value = null,
         ?int $width = null,
         public array|string|TabularDataConfiguration|null $configuration = null,
+        public array $sampleRows = [],
+        public ?string $sampleLabel = null,
     ) {
         parent::__construct(
             label: $label,

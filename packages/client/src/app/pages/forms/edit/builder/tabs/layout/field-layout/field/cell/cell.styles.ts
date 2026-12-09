@@ -162,6 +162,7 @@ export const FieldCellWrapper = styled.div`
     textarea,
     div.select,
     select,
+    .file-upload-sample,
     .ff-signature-preview__pad {
       border-color: ${colors.error} !important;
     }
@@ -236,11 +237,22 @@ export const FieldCellWrapper = styled.div`
 
   input:not([type='checkbox']):not([type='radio']),
   textarea,
-  select {
+  select,
+  .file-upload-sample {
     ${textControl}
     pointer-events: none;
     width: 100%;
     color: var(--c-text-default);
+  }
+
+  .file-upload-sample {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--c-size-control-md);
+    padding-inline-end: 32px;
+    line-height: 20px;
   }
 
   input:not([type='checkbox']):not([type='radio']),

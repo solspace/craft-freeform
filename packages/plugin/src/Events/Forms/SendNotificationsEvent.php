@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Events\Forms;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Jobs\ProcessAiFieldsJob;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\MailerService;
@@ -19,6 +20,8 @@ class SendNotificationsEvent extends CancelableEvent
         private Submission $submission,
         private MailerService $mailer,
         private ?int $siteId = null,
+        private ?ProcessAiFieldsJob $deferredAiFieldsJob = null,
+        private ?array $conditionalNotificationIds = null,
     ) {}
 
     public function getForm(): Form
@@ -44,5 +47,16 @@ class SendNotificationsEvent extends CancelableEvent
     public function getSiteId(): ?int
     {
         return $this->siteId;
+    }
+
+    public function getDeferredAiFieldsJob(): ?ProcessAiFieldsJob
+    {
+        return $this->deferredAiFieldsJob;
+    }
+
+    /** @return null|int[] */
+    public function getConditionalNotificationIds(): ?array
+    {
+        return $this->conditionalNotificationIds;
     }
 }

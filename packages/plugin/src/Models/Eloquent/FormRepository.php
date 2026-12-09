@@ -13,7 +13,10 @@
 
 namespace Solspace\Freeform\Models\Eloquent;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Persistence\FormPersistence;
+use Solspace\Freeform\Records\FormRecord;
 
 /**
  * Thin repository over {@see FormModel}.
@@ -85,7 +88,7 @@ class FormRepository
      */
     public function findRowById(int $id): ?array
     {
-        $model = FormModel::query()->where('id', $id)->first(self::ROW_COLUMNS);
+        $model = $this->visibleQuery()->where('id', $id)->first(self::ROW_COLUMNS);
 
         return $model ? self::toRow($model->getAttributes()) : null;
     }
@@ -95,7 +98,7 @@ class FormRepository
      */
     public function findRowByHandle(string $handle): ?array
     {
-        $model = FormModel::query()->where('handle', $handle)->first(self::ROW_COLUMNS);
+        $model = $this->visibleQuery()->where('handle', $handle)->first(self::ROW_COLUMNS);
 
         return $model ? self::toRow($model->getAttributes()) : null;
     }
@@ -107,7 +110,7 @@ class FormRepository
      */
     public function allRows(bool $excludeArchived = false): array
     {
-        $query = FormModel::query()->orderBy('order');
+        $query = $this->visibleQuery()->orderBy('order');
         if ($excludeArchived) {
             $query->whereNull('dateArchived');
         }
@@ -191,5 +194,15 @@ class FormRepository
     public static function toRow(array $attributes): array
     {
         return RowNormalizer::normalize($attributes, self::ROW_COLUMNS, self::INT_COLUMNS);
+    }
+
+    private function visibleQuery(): Builder
+    {
+        $query = FormModel::query();
+        if (Schema::hasColumn(FormRecord::TABLE_STD, 'dateTrashed')) {
+            $query->whereNull('dateTrashed');
+        }
+
+        return $query;
     }
 }

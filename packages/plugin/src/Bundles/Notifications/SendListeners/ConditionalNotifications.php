@@ -15,8 +15,10 @@ namespace Solspace\Freeform\Bundles\Notifications\SendListeners;
 
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleValidator;
+use Solspace\Freeform\Events\Forms\SendDeferredConditionalNotificationsEvent;
 use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
 use Solspace\Freeform\Events\Mailer\BeforeSendEmailEvent;
+use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -32,6 +34,10 @@ class ConditionalNotifications extends NotificationListener
     ) {
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(SendNotificationsEvent::class, [$this, 'sendToRecipients'])
+        ;
+
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SendDeferredConditionalNotificationsEvent::class, [$this, 'sendToRecipients'])
         ;
 
         ($dispatcher ?? app(FreeformDispatcher::class))
@@ -62,8 +68,20 @@ class ConditionalNotifications extends NotificationListener
 
         $submission = $event->getSubmission();
         $postedData = $submission->getFormFieldValues();
+        $notificationIds = $event->getConditionalNotificationIds();
+        $aiJob = $event->getDeferredAiFieldsJob();
 
         foreach ($notifications as $notification) {
+            if (null !== $notificationIds && !\in_array($notification->getId(), $notificationIds, true)) {
+                continue;
+            }
+
+            if ($aiJob && $this->usesAiField($notification)) {
+                $aiJob->conditionalNotificationIds[] = $notification->getId();
+
+                continue;
+            }
+
             if (!$this->ruleValidator->isPassing($notification, $form)) {
                 continue;
             }
@@ -71,16 +89,11 @@ class ConditionalNotifications extends NotificationListener
             $recipients = $notification->getRecipients();
             $template = $notification->getTemplate();
 
-            [$recipients, $template] = $this->getProcessedRecipientsAndTemplate(
-                $form,
-                $notification,
-                $recipients,
-                $template,
-            );
-
-            if (!$recipients->count() || !$template) {
+            $prepared = $this->getProcessedRecipientsAndTemplate($event, $notification, $recipients, $template);
+            if (!$prepared) {
                 continue;
             }
+            [$recipients, $template] = $prepared;
 
             $this->queueHandler->executeNotificationJob(
                 new SendNotificationsJob([
@@ -110,5 +123,16 @@ class ConditionalNotifications extends NotificationListener
         if (!$rulesPass) {
             $event->isValid = false;
         }
+    }
+
+    private function usesAiField(Conditional $notification): bool
+    {
+        foreach ($notification->getRule()?->getConditions() ?? [] as $condition) {
+            if ($condition->getField() instanceof AiField) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

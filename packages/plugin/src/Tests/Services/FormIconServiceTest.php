@@ -27,19 +27,9 @@ class FormIconServiceTest extends TestCase
         }
     }
 
-    public function testCraft4IgnoresEvenSavedIcons(): void
-    {
-        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['isSupported', 'renderIcon'])->getMock();
-        $service->method('isSupported')->willReturn(false);
-        $service->expects(self::never())->method('renderIcon');
-
-        self::assertNull($service->getSvg('envelope'));
-    }
-
     public function testOnlySystemIconNamesAreResolvedAndRepeatedIconsAreCached(): void
     {
-        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['isSupported', 'renderIcon'])->getMock();
-        $service->method('isSupported')->willReturn(true);
+        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['renderIcon'])->getMock();
         $service->expects(self::once())->method('renderIcon')->with('envelope')->willReturn('<svg/>');
         foreach (['', null, '../envelope', '/etc/passwd', '@appicons/envelope.svg', '<svg/>', 'https://example.test/icon.svg', str_repeat('a', 101)] as $invalid) {
             self::assertNull($service->getSvg($invalid));
@@ -50,8 +40,7 @@ class FormIconServiceTest extends TestCase
 
     public function testNumericIconNamesIncludingZeroAreSupported(): void
     {
-        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['isSupported', 'renderIcon'])->getMock();
-        $service->method('isSupported')->willReturn(true);
+        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['renderIcon'])->getMock();
         $service->expects(self::once())->method('renderIcon')->with('0')->willReturn('<svg/>');
         self::assertSame('<svg/>', $service->getSvg('0'));
     }
@@ -76,8 +65,7 @@ class FormIconServiceTest extends TestCase
 
     public function testUnknownIconsFallBackToNoIcon(): void
     {
-        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['isSupported', 'renderIcon'])->getMock();
-        $service->method('isSupported')->willReturn(true);
+        $service = $this->getMockBuilder(FormIconService::class)->onlyMethods(['renderIcon'])->getMock();
         $service->expects(self::once())->method('renderIcon')->willReturn('');
         self::assertNull($service->getSvg('unknown-icon'));
         self::assertNull($service->getSvg('unknown-icon'));

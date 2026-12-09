@@ -6,6 +6,7 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Jobs\ProcessAiFieldsJob;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 /**
@@ -13,6 +14,9 @@ use Solspace\Freeform\Library\Events\FreeformDispatcher;
  */
 class ProcessSubmissionEvent extends CancelableEvent implements FormEventInterface
 {
+    private ?ProcessAiFieldsJob $deferredAiFieldsJob = null;
+    private ?\Closure $enqueueAiFields = null;
+
     public function __construct(
         private Form $form,
         private Submission $submission,
@@ -31,5 +35,24 @@ class ProcessSubmissionEvent extends CancelableEvent implements FormEventInterfa
     public function getSubmission(): Submission
     {
         return $this->submission;
+    }
+
+    public function deferAiFieldsJob(ProcessAiFieldsJob $job, \Closure $enqueue): void
+    {
+        $this->deferredAiFieldsJob = $job;
+        $this->enqueueAiFields = $enqueue;
+    }
+
+    public function getDeferredAiFieldsJob(): ?ProcessAiFieldsJob
+    {
+        return $this->deferredAiFieldsJob;
+    }
+
+    public function enqueueDeferredAiFields(): void
+    {
+        $enqueue = $this->enqueueAiFields;
+        $this->enqueueAiFields = null;
+        $this->deferredAiFieldsJob = null;
+        $enqueue?->__invoke();
     }
 }

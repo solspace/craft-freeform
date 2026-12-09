@@ -1,7 +1,13 @@
-<div class="field ff-submission-upload" data-submission-upload data-remove-confirm="{{ 'Remove this file from the submission?'|t('freeform') }}">
-    <div class="heading">
-        <label for="submission-upload-{{ field.handle }}">{{ field.label }}</label>
-    </div>
+{% set repeaterUpload = repeaterUpload ?? false %}
+{% set inputId = repeaterUpload ? field.idAttribute : 'submission-upload-' ~ field.handle %}
+<div class="{% if not repeaterUpload %}field {% endif %}ff-submission-upload" data-submission-upload data-remove-confirm="{{ 'Remove this file from the submission?'|t('freeform') }}">
+    {% if repeaterUpload %}
+        <input type="hidden" name="{{ field.handle|replace({'[rows]': '[retainFiles]'}) }}" value="1">
+    {% else %}
+        <div class="heading">
+            <label for="{{ inputId }}">{{ field.label }}</label>
+        </div>
+    {% endif %}
     <div class="file-preview elements chips chips-small">
         {% if uploadPreviews %}
             {% for preview in uploadPreviews %}
@@ -50,7 +56,7 @@
         <p class="light ff-submission-upload-empty" data-upload-empty{% if uploadPreviews %} hidden{% endif %}>{{ 'No files uploaded'|t('freeform') }}</p>
     </div>
     <div class="ff-submission-upload-controls">
-        <input type="file" id="submission-upload-{{ field.handle }}" name="{{ field.handle }}[]" multiple data-upload-input />
+        <input type="file" id="{{ inputId }}" name="{{ field.handle }}[]"{% if not repeaterUpload or field.fileCount > 1 %} multiple{% endif %} data-upload-input />
         <button type="button" class="btn add icon" data-upload-choose hidden>{{ 'Upload files'|t('freeform') }}</button>
         <button type="button" class="ff-submission-upload-clear" data-upload-clear hidden>{{ 'Clear selection'|t('freeform') }}</button>
     </div>

@@ -153,6 +153,11 @@ class FieldProvider
         $this->favoritesEloquent()->set($repository);
     }
 
+    public function clearCache(): void
+    {
+        $this->cache->clear();
+    }
+
     private function warmCache(): void
     {
         if ($this->cache->get(self::KEY_ALL)) {

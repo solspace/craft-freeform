@@ -4,57 +4,57 @@ namespace Solspace\Freeform\Console\Commands;
 
 use CraftCms\Cms\Console\CraftCommand;
 use Illuminate\Console\Command;
-use Solspace\Freeform\Commands\PurgeController;
+use Solspace\Freeform\Console\Commands\Concerns\HandlesPurgeScope;
 use Solspace\Freeform\Freeform;
 
-/**
- * Craft 6 controller for Yii {@see PurgeController::actionSpam()}.
- */
 class PurgeSpamCommand extends Command
 {
     use CraftCommand;
+    use HandlesPurgeScope;
 
     protected $signature = 'freeform:purge:spam
         {--age-in-days= : Age of spam submissions in days to purge}
         {--d= : Alias for --age-in-days}
+        {--form= : Limit the purge to a form handle or ID}
+        {--f= : Alias for --form}
+        {--all : Purge records of any age after interactive confirmation}
     ';
 
-    protected $description = 'Removes old Freeform spam submissions based on the specified age.';
+    protected $description = 'Removes Freeform spam submissions and associated uploads.';
 
     protected $aliases = ['freeform/purge/spam'];
 
     public function handle(): int
     {
-        $age = $this->resolveDays();
-        if (null === $age) {
+        try {
+            $age = $this->purgeAge('age-in-days', 'd');
+            [$formId, $scope] = $this->purgeFormScope();
+        } catch (\InvalidArgumentException $exception) {
+            $this->error($exception->getMessage());
+
             return self::INVALID;
         }
 
-        $this->info("Purging spam submissions which are at least {$age} days old...");
+        $formIds = null === $formId ? null : [$formId];
+        $service = Freeform::getInstance()->spamSubmissions;
+        if (null === $age) {
+            $count = $service->countPurgeableSubmissions($formIds);
+            if (!$count) {
+                $this->info("No matching spam submissions found {$scope}.");
 
-        [$submissions, $assets] = Freeform::getInstance()->spamSubmissions->purgeSubmissions($age);
+                return self::SUCCESS;
+            }
+            if (!$this->confirmPurge(number_format($count)." matching spam submissions {$scope} and their uploads")) {
+                return self::FAILURE;
+            }
+        } else {
+            $this->info("Purging spam submissions at least {$age} days old {$scope}...");
+        }
+
+        [$submissions, $assets] = $service->purgeSubmissions($age, $formIds, all: null === $age);
         $this->info("Purged {$submissions} submissions");
         $this->info("Purged {$assets} assets");
 
         return self::SUCCESS;
-    }
-
-    private function resolveDays(): ?int
-    {
-        $days = $this->option('age-in-days') ?? $this->option('d');
-        if (!is_numeric($days)) {
-            $this->error('--age-in-days [-d] parameter not specified or is empty');
-
-            return null;
-        }
-
-        $days = (int) $days;
-        if ($days <= 0) {
-            $this->error(\sprintf('--age-in-days [-d] must be greater than 0. You specified %s', $this->option('age-in-days') ?? $this->option('d')));
-
-            return null;
-        }
-
-        return $days;
     }
 }

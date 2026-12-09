@@ -58,10 +58,9 @@ class ProcessSpamValidationJob extends FreeformJob implements AiFieldsJobInterfa
         if ($form->isMarkedAsSpam()) {
             $freeform->activity->recordForForm('spam', $form, SpamChecks::metadata($form->getSpamReasons()));
             $submission->isSpam = true;
-            $spamEvent = new SubmitEvent($form, $submission);
-            $spamControl->persistSpamReasons($spamEvent);
-
-            Elements::saveElement($submission, false, false, true);
+            if (Elements::saveElement($submission, false, false, true)) {
+                $spamControl->persistSpamReasons(new SubmitEvent($form, $submission));
+            }
 
             if (!$originalIsSpam) {
                 $form->removeMarkedAsSpam();

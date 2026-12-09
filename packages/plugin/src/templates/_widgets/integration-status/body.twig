@@ -1,0 +1,46 @@
+{% import 'freeform/_components/status-icon' as statusIcons %}
+<section class="ff-integration-widget ff-status-theme" aria-label="{{ 'Integration Status'|t('freeform') }}">
+    {% if status.entries or status.awaiting %}
+        <div class="ff-integration-widget-totals">
+            {% for metric in [
+                {level: 'error', count: status.attention, label: 'Needs attention'},
+                {level: 'warning', count: status.upcoming, label: 'Upcoming changes'},
+                {level: 'notice', count: status.awaiting, label: 'Awaiting check'},
+            ] %}
+                {% if metric.count %}
+                    <a class="ff-integration-widget-metric ff-status-surface" data-level="{{ metric.level }}" href="{{ cpUrl('freeform/integrations') }}" target="_top">
+                        <span class="ff-widget-status-metric-icon">{{ statusIcons.icon(metric.level) }}</span>
+                        <span class="ff-widget-status-metric-copy">{{ metric.count|number }} {{ metric.label|t('freeform') }}</span>
+                    </a>
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% if status.entries %}
+            <ul class="ff-integration-widget-notices">
+                {% for notice in status.entries %}
+                    <li data-level="{{ notice.level }}">
+                        <a href="{{ cpUrl('freeform/' ~ notice.path) }}" target="_top">
+                            {{ statusIcons.icon(notice.level) }}
+                            <span class="ff-integration-widget-notice-copy">
+                                <strong>{{ notice.name ?: notice.provider }}</strong>
+                                <span>{{ notice.summary ?? notice.message }}</span>
+                                {% if notice.connectionErrorSummary ?? false %}
+                                    <span>{{ notice.connectionErrorSummary }}</span>
+                                {% endif %}
+                                {% if notice.connectionErrorSince ?? false %}
+                                    <span>{{ 'Identified on {date}'|t('freeform', {date: notice.connectionErrorSince|datetime('medium')}) }}</span>
+                                {% endif %}
+                            </span>
+                            <span class="ff-widget-row-arrow">{{ statusIcons.arrow() }}</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    {% else %}
+        <p class="ff-integration-widget-metric ff-status-surface" data-level="{{ status.confirmed ? 'success' : 'notice' }}" role="status">
+            <span class="ff-widget-status-metric-icon">{{ statusIcons.icon(status.confirmed ? 'success' : 'notice') }}</span>
+            <span class="ff-widget-status-metric-copy">{{ 'There are no known updates for your enabled integrations.'|t('freeform') }}</span>
+        </p>
+    {% endif %}
+</section>

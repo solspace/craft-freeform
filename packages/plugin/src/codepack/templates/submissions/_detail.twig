@@ -26,7 +26,7 @@
             <div class="freeform-submissions-toolbar"><h3 id="submission-fields-title">Submitted fields</h3></div>
             <dl class="freeform-detail-values">
                 {% for field in submission %}
-                    <div class="freeform-detail-field">
+                    <div class="freeform-detail-field{{ field.type == 'repeater' ? ' freeform-detail-field-repeater' }}">
                         <dt>{{ field.label }}</dt>
                         <dd>
                             {% if field.type in ['file', 'file-dnd'] %}
@@ -53,6 +53,53 @@
                                             <tbody>
                                                 {% for row in submission[field.handle].value %}
                                                     <tr>{% for index, column in field.tableLayout %}{% set cell = row[index] ?? null %}<td>{{ cell is iterable ? cell|join(', ') : cell }}</td>{% endfor %}</tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {% else %}<span class="freeform-detail-empty">Not provided</span>{% endif %}
+                            {% elseif field.type == 'repeater' %}
+                                {% set repeater = submission[field.handle] %}
+                                {% if repeater.value %}
+                                    {% set submittedColumns = {} %}
+                                    {% for item in repeater.value %}
+                                        {% for uid in item|keys %}
+                                            {% set submittedColumns = submittedColumns|merge({(uid): uid}) %}
+                                        {% endfor %}
+                                    {% endfor %}
+                                    {% set columns = {} %}
+                                    {% for layoutRow in repeater.layout.allRows ?? [] %}
+                                        {% for child in layoutRow.allFields %}
+                                            {% if submittedColumns[child.uid] is defined %}
+                                                {% set columns = columns|merge({(child.uid): child.label}) %}
+                                            {% endif %}
+                                        {% endfor %}
+                                    {% endfor %}
+                                    {% set columns = columns|merge(submittedColumns|filter((label, uid) => columns[uid] is not defined)) %}
+                                    <div class="freeform-detail-table-scroll" tabindex="0" role="region" aria-label="{{ field.label }} table">
+                                        <table class="freeform-detail-table freeform-detail-repeater-table">
+                                            <caption class="freeform-submissions-sr-only">{{ field.label }}</caption>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Item</th>
+                                                    {% for label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for item in repeater.value %}
+                                                    <tr>
+                                                        <th scope="row">{{ repeater.itemLabel|replace({'{n}': loop.index}) }}</th>
+                                                        {% for uid, label in columns %}
+                                                            {% set cell = item[uid] ?? null %}
+                                                            <td>
+                                                                {%- if cell is null or cell is same as('') or cell is same as([]) -%}
+                                                                    <span class="freeform-detail-empty" aria-hidden="true">—</span><span class="freeform-submissions-sr-only">Not provided</span>
+                                                                {%- else -%}
+                                                                    {{ cell is iterable ? cell|join(', ') : cell is same as(true) ? 'Yes' : cell is same as(false) ? 'No' : cell }}
+                                                                {%- endif -%}
+                                                            </td>
+                                                        {% endfor %}
+                                                    </tr>
                                                 {% endfor %}
                                             </tbody>
                                         </table>

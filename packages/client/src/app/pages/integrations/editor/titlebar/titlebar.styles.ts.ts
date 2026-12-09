@@ -1,27 +1,51 @@
 import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
+import { integrationStatusColors } from "../../integration-status.styles";
 
 export const Title = styled.div`
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
   flex-wrap: wrap;
+  gap: 8px;
+`;
+
+export const TitleContent = styled.div`
+  display: flex;
+  flex: 1 1 378px;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--c-spacing-sm) var(--c-spacing-md);
+`;
+
+export const Identity = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+`;
+
+export const IdentityLabel = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: last baseline;
+  gap: 10px;
 
   > span {
     font-size: 20px;
-    font-weight: 700;
-    line-height: 28px;
+    font-weight: bold;
     color: var(--c-text-default);
+    overflow-wrap: anywhere;
   }
 `;
 
 export const VersionString = styled.small`
-  margin-top: 0;
+  flex: none;
 
   font-size: 12px;
   font-weight: normal;
   font-family: monospace;
-  color: light-dark(${colors.gray300}, ${colors.muted});
+  color: var(--c-text-quiet);
 `;
 
 export const FavoriteButton = styled.button.attrs({ type: "button" })`
@@ -74,6 +98,7 @@ export const Icon = styled.div`
   flex-shrink: 0;
 
   svg {
+    display: block;
     width: 30px;
     height: 30px;
   }
@@ -85,12 +110,11 @@ export const Icon = styled.div`
 `;
 
 export const AuthChecker = styled.div`
-  display: grid;
-  grid-template-columns: min-content auto;
-  grid-template-rows: auto;
-
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 8px;
 `;
 
 export const Dot = styled.div`
@@ -110,29 +134,31 @@ export const MessageBox = styled.div`
 
 export const Indicator = styled.div`
   display: inline-flex;
-  flex-wrap: nowrap;
-  display: inline-flex;
   align-items: center;
   gap: 5px;
 
   width: fit-content;
-  padding: 3px 8px;
+  padding: 3px 10px;
 
   border-radius: 100px;
   text-transform: uppercase;
   font-size: 12px;
   font-weight: bold;
 
-  &.authorized {
-    background-color: rgba(34, 197, 94, 0.2);
-
-    ${Dot} {
-      background: #27ae60;
-      border: 1px solid #27ae60;
-    }
+  > svg {
+    display: block;
+    flex: none;
+    width: 14px;
+    height: 14px;
   }
 
-  &.unauthorized {
+  &[data-state="authorized"],
+  &[data-state="saved"] {
+    background-color: var(--bg-success, ${colors.teal100});
+    color: var(--fg-success, ${colors.teal700});
+  }
+
+  &[data-state="unauthorized"] {
     background-color: rgba(51, 197, 255, 0.2);
 
     ${Dot} {
@@ -141,27 +167,41 @@ export const Indicator = styled.div`
     }
   }
 
-  &.pending {
-    background-color: rgba(55, 65, 81, 0.05);
+  &[data-state="pending"] {
+    background-color: ${colors.mutedSurface};
 
-    ${Dot} {
-      background: #ccd1d6;
-      border: 1px solid #ccd1d6;
+    svg {
+      color: ${colors.muted};
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner-path {
+        animation: none;
+      }
     }
   }
 
-  &.error {
-    background-color: rgba(239, 68, 68, 0.2);
-
-    ${Dot} {
-      background: #d0021b;
-      border: 1px solid #d0021b;
-    }
+  &[data-state="error"] {
+    background-color: var(--bg-error, ${colors.red100});
+    color: var(--bg-disabled, ${colors.red600});
   }
 `;
 
+export const TitleUtilities = styled.div`
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: auto;
+`;
+
 export const RemoveButtonWrapper = styled.div`
-  margin-left: auto;
+  display: flex;
+
+  &:not(:first-child) {
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid ${colors.border};
+  }
 
   > button {
     display: inline-flex;
@@ -179,71 +219,86 @@ export const RemoveButtonWrapper = styled.div`
 
 export const Actions = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 `;
 
-export const Action = styled.a`
+export const Action = styled.button`
   display: inline-flex;
   align-items: center;
   gap: 5px;
 
-  display: inline-flex;
-
-  &&.btn {
-    min-height: 34px;
-    padding: 6px 10px;
-    font-size: 14px;
+  &.btn {
+    min-height: var(--c-size-control-md);
+    padding-inline: 8px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
-  &&.info-button {
-    min-height: var(--c-size-control-sm);
-    padding: 4px 8px;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    color: var(--c-text-quiet);
-    font-size: 12px;
-    line-height: 18px;
-    border-radius: var(--c-radius-sm);
-    &:hover, &[aria-expanded='true'] {
-      background: var(--c-color-neutral-fill-quiet);
-      color: var(--c-text-default);
-    }
-    svg { width: 14px; height: 14px; }
+  &[aria-disabled="true"] {
+    opacity: 0.65;
+    cursor: default;
   }
 
-  i,
+  &.btn:is(.outlined, .quiet, .instructions) {
+    --button-bg: transparent;
+    --button-bg--hover: var(--c-color-neutral-fill-quiet);
+    --button-border: 1px solid transparent;
+    --button-border--hover: var(--button-border);
+  }
+
+  &.btn.outlined {
+    --button-border: 1px solid var(--c-color-neutral-border-normal);
+  }
+
+  &.btn.instructions {
+    --button-bg: var(--c-color-accent-fill-quiet);
+    --button-bg--hover: var(--c-color-accent-fill-normal);
+    font-weight: 600;
+  }
+
+  > span[aria-hidden="true"] {
+    display: grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+  }
+
   svg {
-    font-size: 14px;
+    display: block;
     width: 16px;
     height: 16px;
   }
+
+  &.outlined svg {
+    width: 14px;
+    height: 14px;
+  }
 `;
 
-export const ErrorList = styled.ul`
-  padding: 10px;
+export const ErrorBanner = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
 
-  border: 1px solid light-dark(${colors.red200}, var(--border-error));
+  border: 1px solid ${integrationStatusColors.error.border};
   border-radius: 5px;
+  background-color: ${integrationStatusColors.error.background};
+  color: ${integrationStatusColors.error.foreground};
+  overflow-wrap: anywhere;
 
-  background-color: light-dark(${colors.red100}, var(--bg-error));
+  > svg {
+    flex: 0 0 1em;
+    width: 1em;
+    height: 1em;
+    margin-top: 0.2em;
+    fill: currentColor;
+  }
 
-  color: light-dark(${colors.red600}, var(--fg-error));
-  font-size: 14px;
-
-  width: 100%;
-  max-width: 100%;
-
-  pre {
+  ul {
     margin: 0;
-    font-size: 12px;
-    line-height: 1.4;
-
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    word-break: break-all;
-    overflow-wrap: break-word;
-
-    overflow-x: auto;
+    padding: 0;
+    list-style: none;
   }
 `;

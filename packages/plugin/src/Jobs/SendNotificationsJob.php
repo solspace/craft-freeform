@@ -14,7 +14,6 @@
 namespace Solspace\Freeform\Jobs;
 
 use CraftCms\Cms\Support\Facades\Sites;
-use Illuminate\Support\Facades\Log;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
@@ -27,6 +26,7 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 
@@ -37,6 +37,8 @@ class SendNotificationsJob extends FreeformJob implements NotificationJobInterfa
      */
     public const EVENT_PREPARE_NOTIFICATION_JOB = 'prepare-send-notification';
 
+    public int $tries = 2;
+
     public ?int $formId = null;
     public ?int $submissionId = null;
     public array $postedData = [];
@@ -44,7 +46,7 @@ class SendNotificationsJob extends FreeformJob implements NotificationJobInterfa
     public ?NotificationTemplate $template = null;
     public ?int $siteId = null;
     public array $headers = [];
-    public ?string $notificationType;
+    public ?string $notificationType = null;
     public ?int $notificationId = null;
     public ?string $submissionIp = null;
 
@@ -65,15 +67,26 @@ class SendNotificationsJob extends FreeformJob implements NotificationJobInterfa
         $notificationProvider = app(NotificationsProvider::class);
 
         $originalSiteId = Sites::getCurrentSite()->id;
+        $originalLanguage = app()->getLocale();
+        $site = null === $this->siteId ? Sites::getPrimarySite() : Sites::getSiteById($this->siteId, false);
+        if (!$site) {
+            $freeform->mailer->reportNotificationFailure(
+                ActivityContext::MAIL_FORM_RESOLUTION_FAILED,
+                $this->formId,
+                $this->submissionId,
+                $this->notificationId,
+                $this->siteId,
+            );
+
+            return;
+        }
 
         try {
-            Sites::setCurrentSite($this->siteId);
+            Sites::setCurrentSite($site);
+            app()->setLocale($site->language);
 
-            // Set the application language to the site's primary language
-            app()->setLocale(Sites::getCurrentSite()->language);
-
-            // We need to pass in the site so when the form loads, we set the translated field labels for that forms site context.
-            $form = $freeform->forms->getFormById($this->formId, Sites::getCurrentSite()->handle);
+            // Load translated field labels in the notification's site context.
+            $form = $freeform->forms->getFormById($this->formId, $site->handle);
             if (!$form) {
                 // The form is not mapped to the submission's site (e.g. a site added after the form was created),
                 // so fall back to the site-less form, the same way Submission::getForm() does.
@@ -81,7 +94,13 @@ class SendNotificationsJob extends FreeformJob implements NotificationJobInterfa
             }
 
             if (!$form) {
-                Log::warning(\sprintf('Freeform notification skipped: form ID %d could not be loaded.', $this->formId), ['category' => 'freeform']);
+                $freeform->mailer->reportNotificationFailure(
+                    ActivityContext::MAIL_FORM_RESOLUTION_FAILED,
+                    $this->formId,
+                    $this->submissionId,
+                    $this->notificationId,
+                    $this->siteId,
+                );
 
                 return;
             }
@@ -91,14 +110,16 @@ class SendNotificationsJob extends FreeformJob implements NotificationJobInterfa
                 : null;
             $logger = $this->getLogger($notification, $form);
 
-            if (!$this->recipients) {
-                $logger->warning('No recipients found for the notification', ['form' => $form->getHandle(), 'activityReason' => ActivityContext::MAIL_NO_RECIPIENTS, 'activityFormId' => $form->getId(), 'activitySubmissionId' => $this->submissionId, 'activityNotificationId' => $this->notificationId]);
-
-                return;
-            }
-
-            if (!$this->template) {
-                $logger->warning('No template found for the notification', ['form' => $form->getHandle(), 'activityReason' => ActivityContext::MAIL_TEMPLATE_MISSING, 'activityFormId' => $form->getId(), 'activitySubmissionId' => $this->submissionId, 'activityNotificationId' => $this->notificationId]);
+            if (!$this->recipients || !$this->template) {
+                $freeform->mailer->reportNotificationFailure(
+                    !$this->recipients ? ActivityContext::MAIL_NO_RECIPIENTS : ActivityContext::MAIL_TEMPLATE_MISSING,
+                    $form->getId(),
+                    $this->submissionId,
+                    $this->notificationId,
+                    $this->siteId,
+                    $logger,
+                    form: $form,
+                );
 
                 return;
             }
@@ -134,7 +155,7 @@ class SendNotificationsJob extends FreeformJob implements NotificationJobInterfa
 
             $form->valuesFromSubmission($event->getSubmission());
 
-            $freeform->mailer->sendEmail(
+            $freeform->mailer->sendEmailForJob(
                 $form,
                 $this->recipients,
                 $this->template,
@@ -143,11 +164,14 @@ class SendNotificationsJob extends FreeformJob implements NotificationJobInterfa
                 $logger,
                 $notification,
             );
+        } catch (RetryableNotificationPreparationException $exception) {
+            // Start the queue's trace here, outside of the mailer call with submission arguments.
+            throw new RetryableNotificationPreparationException($exception->getMessage(), $exception->getCode());
         } finally {
             // Stop leaking the notification site into the next job
             Sites::setCurrentSite($originalSiteId);
 
-            app()->setLocale(Sites::getCurrentSite()->language);
+            app()->setLocale($originalLanguage);
         }
     }
 

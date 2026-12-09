@@ -25,3 +25,8 @@
 
 /* Bootstrap legends use the same typography as ordinary field labels. */
 .freeform-form fieldset[data-field-container] > legend { float: none; font-size: inherit; line-height: inherit; }
+
+.freeform-bootstrap-5[data-freeform-theme="dark"] .ff-range input.ff-range-input[type="range"] {
+  color-scheme: dark;
+  accent-color: var(--bs-link-color, #6ea8fe);
+}

@@ -18,6 +18,7 @@ use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\HiddenField;
 use Solspace\Freeform\Fields\Implementations\NumberField;
 use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\RadiosField;
 use Solspace\Freeform\Fields\Implementations\TextareaField;
 use Solspace\Freeform\Fields\Implementations\TextField;
@@ -88,8 +89,23 @@ class RepeaterProcessor extends AbstractFieldProcessor
         $field->required = $formField->required ?? false;
         $field->metadata = $this->getFieldMetadata($formField);
 
-        // Create layout for the GroupField with proper nested field structure
         $field->layout = $this->createLayout($formField, $formUid, $index);
+        foreach ($field->layout->rows as $row) {
+            foreach ($row->fields as $child) {
+                if (!RepeaterField::supports($child->type) || !empty($child->metadata['encrypted'])) {
+                    return $field;
+                }
+            }
+        }
+
+        $field->type = RepeaterField::class;
+        $minimum = min(RepeaterField::MAX_ITEMS, max(0, (int) ($formField->minRows ?? 0)));
+        $maximum = min(RepeaterField::MAX_ITEMS, max(1, $minimum, (int) (($formField->maxRows ?? null) ?: RepeaterField::MAX_ITEMS)));
+        $field->metadata['minItems'] = $minimum;
+        $field->metadata['maxItems'] = $maximum;
+        $field->metadata['initialItems'] = min($maximum, max($minimum, (int) ($formField->defaultRows ?? $minimum)));
+        $field->metadata['addLabel'] = $formField->addLabel ?? $formField->addRowLabel ?? 'Add item';
+        $field->metadata['removeLabel'] = $formField->removeRowLabel ?? 'Remove item {n}';
 
         return $field;
     }
@@ -101,7 +117,7 @@ class RepeaterProcessor extends AbstractFieldProcessor
         // Add repeater-specific properties
         $metadata['minRows'] = $formField->minRows ?? 0;
         $metadata['maxRows'] = $formField->maxRows ?? '';
-        $metadata['addRowLabel'] = $formField->addRowLabel ?? 'Add Row';
+        $metadata['addRowLabel'] = $formField->addLabel ?? $formField->addRowLabel ?? 'Add Row';
         $metadata['removeRowLabel'] = $formField->removeRowLabel ?? 'Remove Row';
         $metadata['duplicateRowLabel'] = $formField->duplicateRowLabel ?? 'Duplicate Row';
         $metadata['reorderRows'] = $formField->reorderRows ?? false;

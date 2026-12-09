@@ -3,24 +3,19 @@ import { css } from "styled-components";
 export const RatingCell = css`
   .ff-rating {
     display: flex;
-    justify-content: flex-start;
     flex-wrap: wrap;
+    gap: 0.125em;
+    margin-block-end: 5px;
+    font-size: 200%;
 
     > span {
-      display: block;
-      cursor: pointer;
-
-      font-size: 200%;
-      font-weight: 100;
-      font-family: sans-serif;
-
-      &:after {
-        content: '★ ';
-      }
-
-      &:last-child {
-        margin: 0 0 5px;
-      }
+      flex: 0 0 1em;
+      block-size: 1em;
+      background-color: currentColor;
+      clip-path: polygon(
+        50% 0%, 65% 32%, 100% 38%, 75% 64%, 80% 100%,
+        50% 83%, 20% 100%, 25% 64%, 0% 38%, 35% 32%
+      );
     }
   }
 `;

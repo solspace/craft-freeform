@@ -1,0 +1,46 @@
+.ff-widget-status-metric-icon {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+
+  > .ff-status-icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.ff-widget-status-metric-copy {
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+}
+
+.ff-widget-row-arrow {
+  flex: none;
+  align-self: center;
+  margin-inline-start: auto;
+  color: var(--light-text-color, #677788);
+  opacity: 0;
+  transition: opacity .15s;
+
+  > svg[aria-hidden="true"] {
+    display: block;
+    width: 13px;
+    height: 13px;
+  }
+}
+
+a:is(:hover, :focus-visible) > .ff-widget-row-arrow {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-widget-row-arrow {
+    transition: none;
+  }
+}

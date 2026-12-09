@@ -1,55 +1,26 @@
 # Setup Guide
 
-This guide assumes you have a [SugarAI](https://sugarai.com) (formerly SugarCRM) account already.
-
-## Compatibility
-
-Uses `v1.2` of the REST API.
-
-### Endpoints
-Maps data to the following endpoints:
-
-- **Contacts**
-
-### Fields
-Maps data to the following field types:
-
-- **Standard**
-- **Custom**
+Connect SugarAI, formerly SugarCRM, to create leads, contacts, accounts, and opportunities through the Sugar REST API v11.
 
 ## Setup Instructions
 
-### 1. Create & get API Key from SugarAI
+### 1. Allow Freeform in Sugar
 
-- Open a new tab and visit [SugarAI](https://account.sugarai.com/) and log into your account.
-- At the top right corner, click on the profile icon and select **Settings**.
-- On the next page, on the left side Settings panel, under **SugarAI API**, click the **API Settings** link.
-- You'll then see your keys for SugarAI API under Account ID and Secret Key. Click the **Generate New API Keys** button if you wish to generate new ones (optional).
-- Copy the Account ID and Secret Key.
+In your Sugar instance, go to **Admin → Configure API Platforms**. Add `freeform` and save. Use a Sugar account that can sign in with a username and password, read Leads for the connection check, and create records in the modules you plan to map. [Sugar’s API platform settings](https://support.sugarai.com/documentation/sugar_versions/26.2/serve/administration_guide/developer_tools/)
 
-### 2. Set up Integration on your site
+### 2. Save and authorize the connection
 
-- Switch back to this integration tab.
-- Paste the SugarAI **Account ID** and **Secret Key** into the **Account ID** and **Secret Key** field, respectively, in Freeform.
-- Click the **Save** button.
+In **Domain Name**, enter your Sugar instance’s URL, for example `https://your-company.sugarcrm.eu`. Enter the Sugar **Username** and **Password**, save, and click **Authorize**.
 
-### 3. Authorize the Integration
+If authorization fails, check the URL, the credentials, and the `freeform` API platform entry. If your organization uses SSO, confirm with your Sugar administrator that the account can authenticate through Sugar’s password-based API login. [Sugar REST API authentication](https://support.sugarai.com/documentation/sugar_developer/sugar_developer_guide_26.1/integration/web_services/rest_api/)
 
-- After the integration is saved, you will see an **Authorize** button appear.
-- Click the **Authorize** button.
-- If authorized successfully, you'll see a green _Authorized_ status at the top beside the integration name.
+### 3. Configure the form
 
-### 4. Configure the Form
+In the form builder’s **Integrations** tab, enable **SugarAI**. Turn on **Map to Leads**, **Map to Contacts**, **Map to Accounts**, or **Map to Opportunities** for each record type you want to create. Map the Sugar fields your instance requires and save the form. Freeform loads supported standard and custom fields from each module.
 
-To use this integration on your form(s), you'll need to configure each form individually.
+### 4. Verify a test submission
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **SugarAI** in the list of available integrations.
-- On the right side of the page:
-  - Enable the integration.
-  - Select the API endpoints you wish to map to.
-  - Map Freeform fields to the SugarAI fields as needed.
+Submit a test entry and check that the expected records and mapped values appear in Sugar. Freeform sends a create request for each enabled, mapped record type. If a record is missing, check the account’s module permissions, required fields, and Freeform’s logs.
 
 ---
 

@@ -55,9 +55,14 @@ class FormStatsService
 
     protected function getStoredCounts(int $formId): array
     {
-        return DB::table('freeform_submissions as s')
+        $query = DB::table('freeform_submissions as s');
+        $dateCreated = $query->getGrammar()->wrap('s.dateCreated');
+        $lastSubmissionAt = $query->getGrammar()->wrap('lastSubmissionAt');
+
+        return $query
             ->join('elements as e', 'e.id', '=', 's.id')
-            ->selectRaw('s.isSpam as spam, COUNT(*) as count, MAX(s.dateCreated) as lastSubmissionAt')
+            ->select('s.isSpam as spam')
+            ->selectRaw("COUNT(*) as count, MAX({$dateCreated}) as {$lastSubmissionAt}")
             ->where('s.formId', $formId)
             ->where('s.isHidden', false)
             ->whereNull('e.dateDeleted')
@@ -75,14 +80,19 @@ class FormStatsService
 
     protected function getDailyCounts(int $formId, Carbon $start, Carbon $end): array
     {
-        return DB::table('freeform_submissions as s')
+        $query = DB::table('freeform_submissions as s');
+        $dateCreated = $query->getGrammar()->wrap('s.dateCreated');
+
+        return $query
             ->join('elements as e', 'e.id', '=', 's.id')
-            ->selectRaw('DATE(s.dateCreated) as date, s.isSpam as spam, COUNT(*) as count')
+            ->select('s.isSpam as spam')
+            ->selectRaw("DATE({$dateCreated}) as date, COUNT(*) as count")
             ->where('s.formId', $formId)
             ->where('s.isHidden', false)
             ->whereNull('e.dateDeleted')
             ->whereBetween('s.dateCreated', [$start->toDateTimeString(), $end->toDateTimeString()])
-            ->groupByRaw('DATE(s.dateCreated), s.isSpam')
+            ->groupBy('s.isSpam')
+            ->groupByRaw("DATE({$dateCreated})")
             ->get()
             ->map(static fn ($row) => (array) $row)
             ->all()

@@ -1,0 +1,244 @@
+{% extends 'freeform/_layouts/settings' %}
+{% import '_includes/forms' as forms %}
+{% import 'freeform/_components/settings-cards' as cards %}
+
+{% set title = 'Submission Replies'|t('freeform') %}
+{% set crumbs = [
+    {label: craft.freeform.name, url: url('freeform')},
+    {label: 'Settings'|t('freeform'), url: url('freeform/settings')},
+] %}
+
+{% block content %}
+    {{ parent() }}
+
+    <input type="hidden" name="action" value="freeform/settings/save-settings">
+    {{ redirectInput('freeform/settings/submission-replies') }}
+    {{ csrfInput() }}
+
+    {{ forms.lightswitchField({
+        label: 'Allow Email Responses in the Control Panel'|t('freeform'),
+        fieldClass: 'first',
+        instructions: 'Allow staff with permission to email a reply from a submission. The workflow and defaults below take effect when this is enabled.'|t('freeform'),
+        id: 'allowEmailResponses',
+        name: 'settings[allowEmailResponses]',
+        on: settings.allowEmailResponses,
+        disabled: readOnly,
+    }) }}
+
+    <fieldset id="email-response-defaults"{% if readOnly or not settings.allowEmailResponses %} disabled{% endif %}>
+        {% set replyWorkflows = {
+            optional: {
+                label: 'Replies are optional',
+                description: 'Reply from the control panel as needed, without ‘Needs reply’ flags.',
+                path: 'M4 6h16v12H4ZM4 7l8 6 8-6',
+            },
+            expected: {
+                label: 'Replies are expected',
+                description: 'Flag replies due. Mark exceptions as ‘No reply needed’.',
+                path: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 7v5l3 2',
+            },
+            trackUntilReplied: {
+                label: 'Track until replied',
+                description: 'Keep ‘Needs reply’ flags visible until a reply is sent.',
+                path: 'M4 5h16v14H4ZM8 12l3 3 5-6',
+            },
+        } %}
+        {% set replyWorkflowInput %}
+            <div class="ff-choice-cards">
+                {% for value, option in replyWorkflows %}
+                    {% set workflowIcon %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ option.path }}"/></svg>{% endset %}
+                    {{ cards.compactChoice({
+                        id: 'email-response-workflow-' ~ value,
+                        name: 'settings[emailResponseWorkflow]',
+                        value: value,
+                        selected: settings.emailResponseWorkflow == value,
+                        disabled: readOnly,
+                        label: option.label|t('freeform'),
+                        description: option.description|t('freeform'),
+                        icon: workflowIcon,
+                    }) }}
+                {% endfor %}
+            </div>
+        {% endset %}
+        {{ forms.field({
+            id: 'emailResponseWorkflow',
+            fieldset: true,
+            label: 'Reply workflow'|t('freeform'),
+            instructions: 'All workflows keep a history of sent replies.'|t('freeform'),
+            errors: settings.getErrors('emailResponseWorkflow'),
+        }, replyWorkflowInput) }}
+        {% set subjectActions %}
+            {% if not readOnly %}
+                <button type="button" class="btn small" data-response-alias="@subject" aria-controls="emailResponseSubject">
+                    {{ 'Insert Submission Title'|t('freeform') }}
+                </button>
+            {% endif %}
+        {% endset %}
+        {{ forms.textField({
+            label: 'Default Subject'|t('freeform'),
+            labelExtra: subjectActions,
+            instructions: 'Use @subject to insert the submission title.'|t('freeform'),
+            instructionsPosition: 'after',
+            placeholder: 'Re: @subject'|t('freeform'),
+            id: 'emailResponseSubject',
+            name: 'settings[emailResponseSubject]',
+            value: settings.emailResponseSubject,
+            maxlength: 255,
+            errors: settings.getErrors('emailResponseSubject'),
+            disabled: readOnly,
+        }) }}
+        {% set greetingActions %}
+            {% if not readOnly %}
+                <div class="flex flex-wrap gap-xs">
+                    <button type="button" class="btn small" data-response-alias="@name" aria-controls="emailResponseGreeting">{{ 'Insert Name'|t('freeform') }}</button>
+                    <button type="button" class="btn small" data-response-alias="@firstName" aria-controls="emailResponseGreeting">{{ 'Insert First Name'|t('freeform') }}</button>
+                </div>
+            {% endif %}
+        {% endset %}
+        {{ forms.textareaField({
+            label: 'Default Opening Greeting'|t('freeform'),
+            labelExtra: greetingActions,
+            instructions: 'Use @name or @firstName to personalize the greeting. Freeform skips a personalized greeting when the name is unavailable.'|t('freeform'),
+            instructionsPosition: 'after',
+            id: 'emailResponseGreeting',
+            name: 'settings[emailResponseGreeting]',
+            value: settings.emailResponseGreeting,
+            rows: 2,
+            maxlength: 2000,
+            errors: settings.getErrors('emailResponseGreeting'),
+            disabled: readOnly,
+        }) }}
+        {{ forms.textareaField({
+            label: 'Default Signature'|t('freeform'),
+            id: 'emailResponseSignature',
+            name: 'settings[emailResponseSignature]',
+            value: settings.emailResponseSignature,
+            rows: 5,
+            maxlength: 2000,
+            errors: settings.getErrors('emailResponseSignature'),
+            disabled: readOnly,
+        }) }}
+
+        {% set retentionDays = settings.getEmailReplyRetentionDays() %}
+        {% set retentionEnabled = retentionDays or settings.errors().has('emailReplyRetentionDays') %}
+        {% set retentionChoices = [1, 2, 3, 4, 5, 6, 7, 14, 30, 60, 90, 120, 180, 365] %}
+        {% set customRetentionDays = retentionDays and retentionDays not in retentionChoices ? retentionDays : null %}
+        {% if customRetentionDays %}
+            {% set retentionChoices = retentionChoices|merge([retentionDays])|sort %}
+        {% endif %}
+        {% set retentionOptions = [{value: '', label: 'Please select'|t('freeform')}] %}
+        {% for days in retentionChoices %}
+            {% set retentionOptions = retentionOptions|merge([{
+                value: days,
+                label: days == customRetentionDays
+                    ? '{count, number} days'|t('freeform', {count: days})
+                    : (days ~ (days == 1 ? ' day' : ' days'))|t('freeform'),
+            }]) %}
+        {% endfor %}
+
+        {{ forms.lightswitchField({
+            label: 'Automatically Purge Saved Replies'|t('freeform'),
+            instructions: 'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.'|t('freeform'),
+            warning: 'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.'|t('freeform'),
+            id: 'purgeSavedReplies',
+            on: retentionEnabled,
+            toggle: 'reply-retention-period',
+            containerAttributes: {aria: {controls: 'reply-retention-period'}},
+            disabled: readOnly or not settings.allowEmailResponses,
+        }) }}
+        {{ hiddenInput('settings[emailReplyRetentionDays]', '', {
+            id: 'emailReplyRetentionOff',
+            disabled: readOnly or retentionEnabled,
+        }) }}
+        <div id="reply-retention-period" class="{{ retentionEnabled ? '' : 'hidden' }}">
+            {{ forms.selectField({
+                label: 'Days After Reply Was Sent to Purge'|t('freeform'),
+                instructions: 'Choose how many days to keep each reply after it was sent.'|t('freeform'),
+                id: 'emailReplyRetentionDays',
+                name: 'settings[emailReplyRetentionDays]',
+                options: retentionOptions,
+                value: retentionDays ?? '',
+                errors: settings.getErrors('emailReplyRetentionDays'),
+                inputAttributes: {required: true, disabled: readOnly or not retentionEnabled},
+                disabled: readOnly,
+            }) }}
+        </div>
+    </fieldset>
+{% endblock %}
+
+{% js %}
+    const replySettings = $('#email-response-defaults');
+    const purgeSavedReplies = document.getElementById('purgeSavedReplies');
+    $('#allowEmailResponses:not(:disabled)').on('change', function() {
+        const disabled = !this.checked;
+        replySettings.prop('disabled', disabled);
+        purgeSavedReplies.closest('craft-switch').toggleAttribute('disabled', disabled);
+    });
+
+    const replyRetentionDays = document.getElementById('emailReplyRetentionDays');
+    $(purgeSavedReplies).on('change', function() {
+        const enabled = this.checked;
+        replyRetentionDays.disabled = !enabled;
+        $('#emailReplyRetentionOff').prop('disabled', enabled);
+    });
+    replyRetentionDays.form?.addEventListener('submit', (event) => {
+        if (!replyRetentionDays.reportValidity()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    document.querySelectorAll('[data-response-alias]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = document.getElementById(button.getAttribute('aria-controls'));
+            const alias = button.dataset.responseAlias;
+            const {selectionStart, selectionEnd} = input;
+            input.focus();
+            if (input.value.length - (selectionEnd - selectionStart) + alias.length <= input.maxLength) {
+                input.setRangeText(alias, selectionStart, selectionEnd, 'end');
+                input.dispatchEvent(new Event('input', {bubbles: true}));
+            }
+        });
+    });
+{% endjs %}
+
+{% css %}
+    #email-response-defaults {
+        min-inline-size: 0;
+        margin: var(--m) 0 0;
+        padding: 0;
+        border: 0;
+    }
+
+    #email-response-defaults:disabled .text {
+        background-color: color-mix(in srgb, var(--text-color, currentColor) 9%, transparent);
+        border-color: color-mix(in srgb, var(--text-color, currentColor) 20%, transparent);
+        color: var(--medium-text-color, currentColor);
+        resize: none;
+    }
+
+    #email-response-defaults:disabled .ff-choice-card {
+        filter: grayscale(1);
+    }
+
+    #purgeSavedReplies:disabled {
+        cursor: not-allowed;
+        filter: grayscale(1);
+        opacity: 0.6;
+    }
+
+    #email-response-defaults:disabled [data-response-alias] {
+        opacity: 0.6;
+    }
+
+    #email-response-defaults .heading {
+        align-items: center;
+    }
+
+    #email-response-defaults [data-response-alias] {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+        margin: 0;
+    }
+{% endcss %}

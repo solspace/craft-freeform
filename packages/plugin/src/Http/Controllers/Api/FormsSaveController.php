@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Http\Controllers\Api;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
 use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
@@ -17,9 +18,11 @@ use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\FormSaveRejectedException;
 use Solspace\Freeform\Library\Helpers\FormSavePayloadGuard;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\FormMergeService;
 use Solspace\Freeform\Services\FormsService;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Native Craft 6 CP endpoint — persist a form from the builder.
@@ -72,10 +75,17 @@ final class FormsSaveController
             return $this->serializedJson($errors, 400, ['preserve_empty_objects' => true]);
         }
 
+        $lock = null === $id ? null : Cache::lock(FormMergeService::layoutLock($id), 300);
+        if ($lock && !$lock->get()) {
+            throw new ConflictHttpException(Freeform::t('This form is being updated. Try saving again.'));
+        }
+
         try {
             $event = $this->persist($data, $id);
         } catch (ApiException $exception) {
             return $this->jsonPayload(['errors' => $exception->getErrors()->asArray()], $exception->getCode());
+        } finally {
+            $lock?->release();
         }
 
         $status = self::resolveStatus($event->getStatus());

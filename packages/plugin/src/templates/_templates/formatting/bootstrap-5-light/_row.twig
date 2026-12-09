@@ -14,6 +14,9 @@
         {% tag attributes.tag with attributes.toHtmlTagArray %}
 
             {% for field in row %}
+                {% if field.type == 'repeater' %}
+                    {% do field.setParameters({ repeaterOpinionScaleTemplate: self.getFieldTemplate('opinion-scale') }) %}
+                {% endif %}
 
                 {% do field.setParameters({
                     attributes: {

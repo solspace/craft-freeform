@@ -63,7 +63,7 @@ class LinearChartsWidget extends AbstractChartWidget implements ExtraWidgetInter
     #[\Override]
     public static function icon(): string
     {
-        return '@freeform/icon-mask.svg';
+        return Freeform::getInstance()->getControlPanelIcon();
     }
 
     #[\Override]

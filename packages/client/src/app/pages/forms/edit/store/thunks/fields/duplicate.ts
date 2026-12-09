@@ -4,7 +4,7 @@ import { type Field, fieldActions } from "@editor/store/slices/layout/fields";
 import { layoutActions } from "@editor/store/slices/layout/layouts";
 import { rowActions } from "@editor/store/slices/layout/rows";
 import { Fields } from "@ff-client/types/field.classes";
-import { v4 } from "uuid";
+import { generateUuid } from "@ff-client/utils/uuid";
 
 const isContainer = (field: Field) => field.typeClass === Fields.Group;
 
@@ -31,13 +31,13 @@ export const duplicateField = (
       !ancestors.has(source.uid)
     ) {
       const nextAncestors = new Set(ancestors).add(source.uid);
-      const layoutUid = v4();
+      const layoutUid = generateUuid();
       dispatch(layoutActions.add({ uid: layoutUid }));
       state.layout.rows
         .filter((row) => row.layoutUid === source.properties.layout)
         .sort((a, b) => a.order - b.order)
         .forEach((row) => {
-          const newRowUid = v4();
+          const newRowUid = generateUuid();
           dispatch(rowActions.add({ uid: newRowUid, layoutUid }));
           state.layout.fields
             .filter((field) => field.rowUid === row.uid)
@@ -50,13 +50,13 @@ export const duplicateField = (
     }
     dispatch(
       fieldActions.duplicate({
-        uid: v4(),
+        uid: generateUuid(),
         rowUid,
         field: { ...source, properties },
       }),
     );
   };
-  const rowUid = v4();
+  const rowUid = generateUuid();
   dispatch(
     rowActions.add({
       uid: rowUid,

@@ -43,7 +43,7 @@ final class SoftSchema
     }
 
     /**
-     * @return list<string> Physical table names in the connection's default schema.
+     * @return list<string> physical table names in the connection's default schema
      */
     public static function tableNames(): array
     {

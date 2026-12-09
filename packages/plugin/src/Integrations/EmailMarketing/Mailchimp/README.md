@@ -1,103 +1,73 @@
 # Setup Guide
 
-This guide assumes you have a [Mailchimp](https://mailchimp.com) account already.
+Connect [Mailchimp](https://mailchimp.com) to add or update audience contacts from Freeform submissions. Map contact fields, tags, groups, and marketing permissions on each form.
 
 ## Compatibility
 
-Uses OAuth flow on `v3` of the REST API.
-
-### Endpoints
-Maps data to the following endpoints:
-
-- **Members** (Contacts)
-- **Member Tags** (Contact Tags)
-- **Interests** (Contact Groups)
+Freeform connects with OAuth 2.0 and uses the Mailchimp Marketing API v3.
 
 ### Fields
-Maps data to the following **Standard** and **Custom** field types:
 
-- **Text**
-- **Website**
-- **URL**
-- **Dropdown**
-- **Radio**
-- **Date**
-- **Zip**
-- **Contact Tags**
-- **Contact Groups**
-- **GDPR consent / Marketing settings**
+Freeform can map Mailchimp audience fields for text, website or URL, dropdown, radio, number, phone, date, birthday, and ZIP code. It also supports [contact tags](#contact-tags), [contact groups](#contact-groups), and [marketing permissions](#marketing-permissions).
 
 ## Duplicate Check & Update
 
-If a duplicate email address is found in _Mailchimp_, the profile data will be updated with the latest information submitted.
+Freeform matches contacts by email address in the selected audience. A repeat submission updates the mapped details on that contact.
 
 ## Setup Instructions
 
-### 1. Prepare your site's end for Integration
+<VerticalStepWrapper>
+### Copy the Freeform callback URL
 
-- Copy the URL in the **OAuth 2.0 Return URI** field to your clipboard.
-- Leave this page open.
+Copy the **OAuth 2.0 Return URI** shown in this integration. Use the URL from the Craft environment you want to connect.
 
-### 2. Prepare Mailchimp's end for Integration
+</StepMarkdown>
+### Register an OAuth app in Mailchimp
 
-- Open up a new browser tab and go to [Mailchimp website](https://mailchimp.com) and log into your account.
-- Click on your account avatar at the top right corner and choose **Account & Billing**.
-- On the next page, select the **Extras > Registered Apps** sub navigation option.
-- Click the **Register an App** button.
-- Fill out all of the fields for the app (all are mandatory except _Upload a logo_).
-- On the next page, paste the value you copied from Freeform's **OAuth 2.0 Return URI** field into the Mailchimp **Redirect URI** field.
-- Click the **Create** button at the bottom to save the app.
-- After the page reloads, scroll down to the bottom of the page and copy the following newly created credentials:
-    - **Client ID**
-    - **Client Secret**
+In Mailchimp, open **Account & Billing → Extras → Registered Apps** and select **Register an App**. Paste Freeform’s callback URL into **Redirect URI** exactly as it appears in Craft. Save the app and copy its **Client ID** and **Client Secret**. [Mailchimp’s OAuth setup guide](https://mailchimp.com/developer/marketing/build/start-developing/set-up-an-oauth-app)
 
-### 3. Prepare the Connection
+</StepMarkdown>
+### Save the connection
 
-- Switch back to this integration tab.
-- Paste the Mailchimp **Client ID** value into the **Client ID** field in Freeform.
-- Paste the Mailchimp **Client Secret** value into the **Client Secret** field in Freeform.
-- Click the **Save** button.
+Enter the Mailchimp **Client ID** and **Client Secret** in Freeform, then click **Save**.
 
-### 4. Finish & Verify the Integration
+</StepMarkdown>
+### Authorize the connection
 
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
-- A popup will load a Mailchimp OAuth page to allow permissions.
-    - If not currently logged in, fill in your credentials.
-    - Click **Allow** when asked for permissions.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
+Click **Authorize**, sign in to the Mailchimp account that owns your audience, and select **Allow**. Freeform shows **Authorized** when the connection is ready.
 
-### 5. Configure the Form
+</StepMarkdown>
+### Configure the Form
 
-To use this integration on your form(s), you'll need to configure each form individually.
+Open the form in the builder and enable your Mailchimp connection in the **Integrations** tab.
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Mailchimp** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Choose a Freeform field to be the target opt-in field.
-    - Select a mailing list that new users should be subscribed to.
-    - Map Freeform fields to the Mailchimp fields as you wish.
-    - Configure *Contact Tags*, *Contact Groups* and *Marketing Permissions* as needed.
+1. Choose the **Target Email Field** and the **Mailing List** that corresponds to your Mailchimp audience.
+2. If only opted-in submissions should be sent, select an **Opt-in Field**. Freeform skips submissions where that field is unchecked.
+3. Turn on **Use Double Opt-in** if contacts should confirm by email. Freeform sends the contact as pending so Mailchimp can send the confirmation.
+4. Map **Contact Fields** and any tags, groups, or marketing permissions you need, then save the form.
+
+</StepMarkdown>
+<span class="note warning"><b>Moving to production.</b> Register the exact callback URL from your production Freeform connection in Mailchimp and authorize from production.</span>
 
 ## Additional Features
 
 ### Contact Tags
-To map *Contact Tags*, in the **Contact Tags** field mapping area in the form builder for the form, select a Freeform field that will contain Tag value(s). This could be a select dropdown, checkboxes, radios, hidden field, etc. When specifying multiples, separate by comma.
 
-- By default, the Mailchimp integration will replace/overwrite any existing Contact Tags if it finds an existing contact for the email address in Mailchimp. If you'd like it to append/add to the existing Contact Tags instead, enable the **Append Mailchimp Contact Tags on update instead of overwriting?** setting inside the integration settings.
+Map a field that contains tag names. Use a comma-separated list when a single field value contains multiple tags.
+
+By default, Freeform removes existing tags that aren’t included in the submission. An empty tag selection can clear the contact’s tags. Turn on **Append Tags on Update Instead of Overwriting** on the form to keep existing tags and add new ones.
 
 ### Contact Groups
-To map a *Contact Interest/Group*, in the **Contact Groups** field mapping area in the form builder for the form, select a Freeform field that will contain an Interest/Group name value(s). This could be a select dropdown, a checkboxes, radios, hidden field, etc.
 
-- Values should be entered exactly as it is in Mailchimp, e.g. `My Group Name`.
-- It can accept more than one group.
+Map a field that contains the group option name exactly as it appears in Mailchimp, including capitalization. For multiple group options in a single text value, separate the names with commas.
 
 ### Marketing Permissions
-To map *GDPR consent / Marketing settings* options, in the **Marketing Permissions** field mapping area in the form builder for the form, select the Freeform field(s) which will represent opting into the corresponding options. ANY value included in these will be considered an opt-in (regardless of whether it's `yes` or `y`, etc). You will need to map a field to each setting individually, so you'll likely need to use a separate checkbox field for each.
 
-<span class="note warning"><b>Important:</b> Please note that if you set this up initially on a development environment, you will need to update your callback URL and reauthorize the connection on your production environment. However, your settings and field mappings will remain intact.</span>
+Map each Mailchimp permission to its own Freeform field, such as a checkbox. A nonempty consent value enables the permission. An empty value for a mapped permission disables it.
+
+## Test the Connection
+
+Use a test audience or a designated test contact. Submit the same email twice and verify the contact is updated in the selected audience. If you enable double opt-in, check for the confirmation email and verify the contact’s status after confirming. If you map tags or marketing permissions, test both selected and empty values.
 
 ---
 

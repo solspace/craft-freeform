@@ -39,15 +39,17 @@ class FileDragAndDropUploadValidation extends FeatureBundle
     public function validate(ValidateEvent $event): void
     {
         $field = $event->getField();
-        if (!$field instanceof FileDragAndDropField) {
+        if (!$field instanceof FileDragAndDropField || $field->getParameters()->repeaterSubmissionEdit) {
             return;
         }
 
         $handle = $field->getHandle();
-        $isUploaded = isset($_FILES[$handle]) && !empty($_FILES[$handle]['name']);
-
-        $file = $_FILES[$handle] ?? null;
+        $file = FileUploadValidationHelper::getPostedFiles($handle);
+        $isUploaded = !empty($file['name']);
         if (!$file) {
+            if (\count($field->getValue()) > $field->getFileCount()) {
+                $field->addError(Freeform::t('Too many files uploaded'));
+            }
             if ($field->isRequired() && empty($field->getValue()) && !$this->sampleFiles->hasSubmittedSample($field)) {
                 $field->addError(Freeform::t('This field is required'));
             }

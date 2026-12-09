@@ -55,16 +55,11 @@ class AdminNotifications extends NotificationListener
             $recipients = $notification->getRecipients();
             $template = $notification->getTemplate();
 
-            [$recipients, $template] = $this->getProcessedRecipientsAndTemplate(
-                $form,
-                $notification,
-                $recipients,
-                $template
-            );
-
-            if (!$recipients->count() || !$template) {
+            $prepared = $this->getProcessedRecipientsAndTemplate($event, $notification, $recipients, $template);
+            if (!$prepared) {
                 continue;
             }
+            [$recipients, $template] = $prepared;
 
             $this->queueHandler->executeNotificationJob(
                 new SendNotificationsJob([

@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Library\Activity;
 
+use Solspace\Freeform\Freeform;
+
 /** Fictional records using the exact same allowlist and presenter as the Activity feed. */
 class ActivityExamples
 {
@@ -17,6 +19,8 @@ class ActivityExamples
             'email-sent' => ['notificationId' => 7, 'siteId' => 1, 'durationMs' => 237],
             'email-skipped' => ['reasonCode' => ActivityContext::MAIL_CANCELLED, 'notificationId' => 7, 'durationMs' => 12],
             'integration-error' => ['integrationId' => 4, 'httpStatus' => 401, 'reasonCode' => ActivityContext::INTEGRATION_AUTH, 'attempt' => 1, 'operationId' => 123456, 'elapsedMs' => 312],
+            'integration-recovered' => ['integrationId' => 4, 'failedSince' => time() - 3600],
+            'ai-model-replaced' => ['integrationId' => 5, 'previousModel' => 'o3', 'replacementModel' => 'gpt-6.2-sol'],
             'integration-response' => ['integrationId' => 4, 'httpStatus' => 200, 'attempt' => 1, 'operationId' => 123456, 'elapsedMs' => 246],
             'integration-started' => ['integrationId' => 4, 'attempt' => 1, 'operationId' => 123456],
             'integration-finished' => ['integrationId' => 4, 'attempt' => 1, 'operationId' => 123456, 'durationMs' => 346],
@@ -53,10 +57,10 @@ class ActivityExamples
                 $metadata['diagnostics'] = ActivityDiagnostics::clean($diagnostics[$event]);
             }
             $examples[$event] = ActivityPresentation::present([
-                'event' => $event, 'formId' => \in_array($event, ['warning', 'email-error'], true) ? null : 12,
-                'submissionId' => \in_array($event, ['error', 'warning', 'validation', 'form-change', 'email-error'], true) ? null : 1042,
+                'event' => $event, 'formId' => \in_array($event, ['warning', 'email-error', 'integration-recovered', 'ai-model-replaced'], true) ? null : 12,
+                'submissionId' => \in_array($event, ['error', 'warning', 'validation', 'form-change', 'email-error', 'integration-recovered', 'ai-model-replaced'], true) ? null : 1042,
                 'metadata' => $metadata, 'dateCreated' => gmdate('Y-m-d H:i:s'),
-            ], [12 => 'Contact'], [4 => 'HubSpot'], [7 => 'Admin alert']);
+            ], [12 => 'Contact'], [4 => 'HubSpot', 5 => 'OpenAI'], [7 => Freeform::t('Admin alert')]);
         }
 
         return $examples;

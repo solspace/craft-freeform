@@ -206,9 +206,12 @@ class CraftMessageAdapter
         $adapter = $this;
 
         return new class($adapter) extends CraftMailable {
-            public function __construct(private CraftMessageAdapter $adapter)
+            public function __construct(private CraftMessageAdapter $adapter) {}
+
+            protected function buildView()
             {
-                parent::__construct();
+                // A plain-text reply sets its body on the Symfony message.
+                return parent::buildView() ?? [];
             }
 
             public function build(): static

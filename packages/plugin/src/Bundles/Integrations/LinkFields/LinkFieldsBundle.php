@@ -16,6 +16,8 @@ class LinkFieldsBundle extends FeatureBundle
 {
     public function __construct()
     {
+        // Keep optional adapters outside Bundles: the bundle loader reflects every
+        // class there, including on sites without Hyper or Linkit.
         $integrations = new ExternalIntegrations();
         if ($integrations->canRegister('craft-link')) {
             app(LinkTypes::class)->register(CraftFormLink::class);

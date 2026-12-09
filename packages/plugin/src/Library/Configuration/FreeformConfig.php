@@ -14,6 +14,7 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Services\ActivityHealthService;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\SettingsService;
 
 class FreeformConfig implements \JsonSerializable
@@ -35,12 +36,28 @@ class FreeformConfig implements \JsonSerializable
         $plugin = Freeform::getInstance();
         $settingsModel = $settings->getSettingsModel();
         $edition = $plugin->edition();
+        $canOrganizeForms = PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE);
+        $headless = app(HeadlessAccessService::class);
+        $canManageHeadlessAccess = $headless->isEnabled() && PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS);
+        $limitations = $limitedUserChecker->getAll();
+        if (!$canOrganizeForms) {
+            $limitations['layout.fieldManager'] = false;
+        }
 
         $currentSiteId = SitesHelper::getCurrentCpPageSiteId();
         $sites = Sites::getEditableSites()->all();
         if (empty($sites)) {
             $sites = [Sites::getCurrentSite()];
         }
+
+        $locale = I18N::getLocale()->id;
+        $editorLanguage = match (strtolower(strtok($locale, '-_'))) {
+            'fr' => 'fr-FR',
+            'de' => 'de',
+            'it' => 'it',
+            'nl' => 'nl',
+            default => null,
+        };
 
         $this->config = [
             'api' => self::buildApiConfig(),
@@ -59,21 +76,27 @@ class FreeformConfig implements \JsonSerializable
                 'craft' => [
                     'is5' => version_compare(Cms::version(), '5.0.0', '>='),
                     'version' => Cms::version(),
-                    'locale' => I18N::getLocale()->id,
+                    'locale' => $locale,
                 ],
                 'freeform' => [
                     'version' => $plugin->getVersion(),
                     'canCreate' => PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_CREATE),
                     'formCreationOptions' => $settingsModel->getEnabledFormCreationOptions(),
                     'defaultAiIntegration' => $settingsModel->defaultAiIntegration,
-                    'canOrganizeForms' => PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE),
+                    'canOrganizeForms' => $canOrganizeForms,
                     'canDelete' => PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_DELETE),
                     'canManageHtmlEmbeds' => PermissionHelper::isAdmin(),
+                    'canManageHeadlessAccess' => $canManageHeadlessAccess,
+                    'configuredHeadlessForms' => (object) ($canManageHeadlessAccess ? $headless->getConfiguredFormAccess() : []),
                     'canUseSetupGuide' => $settings->canUseSetupGuide(),
                     'canViewActivity' => ActivityHealthService::canAccess(),
                 ],
                 'tinymce' => [
                     'stylesPath' => ResourceUrlHelper::publishedUrl('@freeform/Resources/css/cp/tinymce/style.css', true),
+                    ...($editorLanguage ? [
+                        'language' => $editorLanguage,
+                        'language_url' => ResourceUrlHelper::publishedUrl('@freeform/Resources/js/external/tinymce-langs/'.$editorLanguage.'.js', true),
+                    ] : []),
                 ],
             ],
             'editions' => [
@@ -111,7 +134,7 @@ class FreeformConfig implements \JsonSerializable
                 ),
             ],
             'limitations' => [
-                'items' => $limitedUserChecker->getAll(),
+                'items' => $limitations,
             ],
         ];
     }

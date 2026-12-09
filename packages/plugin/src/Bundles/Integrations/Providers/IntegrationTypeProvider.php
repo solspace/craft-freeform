@@ -34,6 +34,11 @@ class IntegrationTypeProvider
             $type->class = $integrationClass;
             $type->shortName = $reflectionClass->getShortName();
 
+            // Keep the Calendar Events icon current on sites running older Calendar releases.
+            if ('Solspace\Calendar\Integrations\Plugins\Freeform\CalendarEvents\CalendarEvents' === $integrationClass) {
+                $type->iconPath = __DIR__.'/calendar-events.svg';
+            }
+
             $editions = AttributeHelper::findAttributes($reflectionClass, Edition::class);
             foreach ($editions as $edition) {
                 $type->editions[] = $edition->name;
@@ -70,6 +75,7 @@ class IntegrationTypeProvider
             'payment-gateways' => Freeform::t('Payment Gateways'),
             'webhooks' => Freeform::t('Webhooks'),
             'single' => Freeform::t('General'),
+            Type::GROUP_TRACKING_MONITORING => Freeform::t('Tracking & Monitoring'),
             'other' => Freeform::t('Other'),
             'ai' => Freeform::t('AI'),
             default => $handle,

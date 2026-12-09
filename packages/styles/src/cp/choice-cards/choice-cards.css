@@ -1,3 +1,10 @@
+:root {
+  --ff-card-selected-bg: var(
+    --ui-card-selected-bg,
+    light-dark(#e4e7eb, var(--ui-control-hover-bg-color, #30363d))
+  );
+}
+
 .ff-choice-cards {
   display: flex;
   flex-wrap: wrap;

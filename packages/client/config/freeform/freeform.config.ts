@@ -35,7 +35,6 @@ type Config = {
   };
   metadata: {
     craft: {
-      is5: boolean;
       version: string;
       locale: string;
       is: SemverCompare;
@@ -48,11 +47,18 @@ type Config = {
       canDelete: boolean;
       canOrganizeForms: boolean;
       canManageHtmlEmbeds: boolean;
+      canManageHeadlessAccess: boolean;
+      configuredHeadlessForms: Record<
+        string,
+        { exposeManifest: boolean; allowSubmit: boolean }
+      >;
       canUseSetupGuide?: boolean;
       canViewActivity?: boolean;
     };
     tinymce: {
       stylesPath: string;
+      language?: string;
+      language_url?: string;
     };
   };
   editions: {

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 use Solspace\Freeform\Http\Controllers\AbTesting\StatisticsTrackerController;
 use Solspace\Freeform\Http\Controllers\Api\NativeApiRoutes;
 use Solspace\Freeform\Http\Controllers\Api\TokensController;
+use Solspace\Freeform\Http\Controllers\Cp\RepeaterController;
 use Solspace\Freeform\Http\Controllers\Embed\EmbedController;
 use Solspace\Freeform\Http\Controllers\Files\FileUploadController;
 use Solspace\Freeform\Http\Controllers\Headless\FileUploadController as HeadlessFileUploadController;
@@ -194,6 +195,10 @@ Route::get(NativeApiRoutes::PARALLEL_PREFIX.'/oauth/callback', [OAuth2AuthCallba
 // Soft OAuth2 callback at the real site URL (Yii OAuth2AuthController deleted).
 Route::get('freeform/oauth/callback', [OAuth2AuthCallbackController::class, 'callback'])
     ->name('freeform.oauth.callback')
+;
+
+Route::get('freeform/repeater/sample-values', [RepeaterController::class, 'sampleValues'])
+    ->name('freeform.repeater.sample-values')
 ;
 
 // Soft AB test tracker (Yii StatisticsTracker deleted).

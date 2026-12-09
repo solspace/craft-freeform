@@ -14,10 +14,10 @@ import { useQueryFormsWithStats } from "@ff-client/queries/forms";
 import { PropertyType } from "@ff-client/types/properties";
 import { notifications } from "@ff-client/utils/notifications";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import TrashIcon from "@ff-icons/actions/trash-can";
 import type React from "react";
 import { useMemo, useState } from "react";
-import { v4 } from "uuid";
 
 import { generateABTestHandle } from "./ab-tests.operations";
 import { useAbTestUpsertMutation } from "./ab-tests.queries";
@@ -230,7 +230,7 @@ export const ABTestModal: React.FC<ModalContainerProps<ModalData>> = ({
                   ...prev,
                   variants: [
                     ...prev.variants,
-                    { id: v4(), formId: undefined, weight: 50 },
+                    { id: generateUuid(), formId: undefined, weight: 50 },
                   ],
                 }))
               }

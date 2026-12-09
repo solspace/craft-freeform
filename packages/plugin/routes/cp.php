@@ -96,14 +96,18 @@ use Solspace\Freeform\Http\Controllers\Cp\DiagnosticsPageController;
 use Solspace\Freeform\Http\Controllers\Cp\ExportPagesController;
 use Solspace\Freeform\Http\Controllers\Cp\FormsPageController;
 use Solspace\Freeform\Http\Controllers\Cp\IntegrationsAuthorizeController;
+use Solspace\Freeform\Http\Controllers\Cp\McpFieldRemovalController;
+use Solspace\Freeform\Http\Controllers\Cp\MergeController;
 use Solspace\Freeform\Http\Controllers\Cp\NativeCpRoutes;
 use Solspace\Freeform\Http\Controllers\Cp\NotificationsMigrationController;
 use Solspace\Freeform\Http\Controllers\Cp\NotificationsPageController;
 use Solspace\Freeform\Http\Controllers\Cp\NotificationsSenderController;
+use Solspace\Freeform\Http\Controllers\Cp\OverviewController;
 use Solspace\Freeform\Http\Controllers\Cp\PdfTemplatesPageController;
 use Solspace\Freeform\Http\Controllers\Cp\QuickExportPageController;
 use Solspace\Freeform\Http\Controllers\Cp\SettingsPageController;
 use Solspace\Freeform\Http\Controllers\Cp\StatusesPageController;
+use Solspace\Freeform\Http\Controllers\Cp\SubmissionRepliesController;
 use Solspace\Freeform\Http\Controllers\Cp\SubmissionsIndexMutationsController;
 use Solspace\Freeform\Http\Controllers\Cp\SubmissionsPageController;
 use Solspace\Freeform\Http\Controllers\Cp\WidgetsRefreshController;
@@ -118,7 +122,7 @@ use Solspace\Freeform\Http\Controllers\Surveys\SurveysController;
 use Solspace\Freeform\Http\Controllers\Surveys\SurveySettingsController;
 use Solspace\Freeform\Library\Cp\SettingsPageContext;
 
-Route::prefix('freeform/api/native')->group(static function () {
+Route::prefix('freeform/api/native')->middleware('can:accessPlugin-freeform')->group(static function () {
     Route::get('forms', FormsIndexController::class)
         ->name('freeform.api.native.forms')
     ;
@@ -440,6 +444,10 @@ Route::prefix('freeform/api/native')->group(static function () {
         ->name('freeform.api.native.forms.sort')
     ;
 
+    Route::match(['GET', 'POST'], 'forms/trash', [FormsActionsController::class, 'trash'])
+        ->name('freeform.api.native.forms.trash')
+    ;
+
     Route::post('forms/delete', [FormsActionsController::class, 'delete'])
         ->name('freeform.api.native.forms.delete')
     ;
@@ -485,6 +493,16 @@ Route::prefix('freeform/api/native')->group(static function () {
     Route::delete('integrations/{id}', [IntegrationsSaveController::class, 'destroy'])
         ->whereNumber('id')
         ->name('freeform.api.native.integrations.destroy')
+    ;
+
+    Route::get('integrations/integration-status', [IntegrationStatusController::class, 'notices'])
+        ->name('freeform.api.native.integrations.notices')
+    ;
+    Route::post('integrations/affected-forms', [IntegrationStatusController::class, 'affectedForms'])
+        ->name('freeform.api.native.integrations.affected-forms')
+    ;
+    Route::get('integrations/provider-updates', [IntegrationStatusController::class, 'providerUpdates'])
+        ->name('freeform.api.native.integrations.provider-updates')
     ;
 
     Route::get('integrations/{id}/status', IntegrationStatusController::class)
@@ -605,8 +623,7 @@ Route::prefix('freeform/api/native')->group(static function () {
         ->name('freeform.api.native.forms.card-activity')
     ;
 
-    // Same Yii action as `GET forms` (the legacy `modal/forms` rule), so it shares the native forms index.
-    Route::get('modal/forms', FormsIndexController::class)
+    Route::get('modal/forms', [FormsIndexController::class, 'compact'])
         ->name('freeform.api.native.modal.forms')
     ;
 
@@ -881,6 +898,13 @@ Route::get(NativeApiRoutes::REAL_PREFIX.'/form-monitor/mailer-info', [FormMonito
 $registerCpPages = static function (string $namePrefix): void {
     Route::get('forms', [FormsPageController::class, 'index'])->name($namePrefix.'forms');
 
+    Route::match(['GET', 'POST'], 'forms/mcp-field-removal', [McpFieldRemovalController::class, 'review'])
+        ->name($namePrefix.'forms.mcp-field-removal')
+    ;
+    Route::match(['GET', 'POST'], 'forms/mcp-field-change', [McpFieldRemovalController::class, 'reviewChange'])
+        ->name($namePrefix.'forms.mcp-field-change')
+    ;
+
     Route::get('forms/{path}', [FormsPageController::class, 'index'])
         ->where('path', NativeCpRoutes::FORMS_PATH_PATTERN)
         ->name($namePrefix.'forms.path')
@@ -1007,12 +1031,23 @@ $registerCpPages = static function (string $namePrefix): void {
     Route::post('submissions/validate-export', [SubmissionsPageController::class, 'validateExport'])
         ->name($namePrefix.'submissions.validate-export')
     ;
+    Route::post('submission-replies/send', [SubmissionRepliesController::class, 'send'])
+        ->name($namePrefix.'submission-replies.send')
+    ;
+    Route::post('submission-replies/set-reply-needed', [SubmissionRepliesController::class, 'setReplyNeeded'])
+        ->name($namePrefix.'submission-replies.set-reply-needed')
+    ;
+
     Route::post('submissions/save', [SubmissionsPageController::class, 'save'])
         ->name($namePrefix.'submissions.save')
     ;
     Route::post('submissions/delete', [SubmissionsPageController::class, 'delete'])
         ->defaults('spam', false)
         ->name($namePrefix.'submissions.delete')
+    ;
+    Route::get('submissions/{id}/uploads/{fieldId}/{assetId}', [SubmissionsPageController::class, 'downloadUpload'])
+        ->whereNumber(['id', 'fieldId', 'assetId'])
+        ->name($namePrefix.'submissions.download-upload')
     ;
     Route::get('submissions/{id}', [SubmissionsPageController::class, 'edit'])
         ->whereNumber('id')
@@ -1070,6 +1105,8 @@ $registerCpPages = static function (string $namePrefix): void {
 
     // Export profiles / export notifications (+ mutations + quick-export).
     Route::get('export/export-dialogue', [QuickExportPageController::class, 'dialogue'])->name($namePrefix.'export.dialogue');
+    Route::get('export', OverviewController::class)->name($namePrefix.'export.overview');
+    Route::match(['GET', 'POST'], 'export/merge', MergeController::class)->name($namePrefix.'export.merge');
     Route::post('export/quick-export', [QuickExportPageController::class, 'export'])->name($namePrefix.'export.quick-export');
     Route::get('export/profiles', [ExportPagesController::class, 'profiles'])->name($namePrefix.'export.profiles');
     Route::get('export/profiles/new/{formHandle}', [ExportPagesController::class, 'createProfile'])

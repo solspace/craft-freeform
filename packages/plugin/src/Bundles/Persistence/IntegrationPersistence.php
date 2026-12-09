@@ -79,10 +79,11 @@ class IntegrationPersistence extends FeatureBundle
 
             $properties = $this->propertyProvider->getEditableProperties($integrationClass);
             foreach ($properties as $property) {
-                if (isset($metadata[$property->handle])) {
-                    if ($property->hasFlag(IntegrationInterface::FLAG_AS_READONLY_IN_INSTANCE)) {
-                        unset($metadata[$property->handle]);
-                    }
+                $handle = $property->handle;
+                if ($property->hasFlag(IntegrationInterface::FLAG_AS_READONLY_IN_INSTANCE)) {
+                    unset($metadata[$handle]);
+                } elseif (isset($values[$handle]) && $property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
+                    $metadata[$handle] = $this->plugin()->integrations->encryptPropertyValue($property, $values[$handle]);
                 }
             }
 

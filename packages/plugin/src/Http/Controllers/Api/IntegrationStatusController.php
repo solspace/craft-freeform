@@ -2,29 +2,22 @@
 
 namespace Solspace\Freeform\Http\Controllers\Api;
 
-use GuzzleHttp\Exception\BadResponseException;
 use Illuminate\Http\JsonResponse;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
-use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
-use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Integrations\AI\AiModelNotices;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\APIIntegration;
+use Solspace\Freeform\Services\Integrations\ConnectionCheckRunner;
+use Solspace\Freeform\Services\Integrations\IntegrationFormImpact;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
+use Solspace\Freeform\Services\Integrations\IntegrationStatusService;
+use Solspace\Freeform\Services\Integrations\ProviderUpdatesFeed;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-/**
- * Native Craft 6 CP endpoint — integration connection check.
- * `GET freeform/api/native/integrations/{id}/status`.
- *
- * Mirrors Yii {@see IntegrationsController::actionStatusCheck()}:
- * `PERMISSION_INTEGRATIONS_ACCESS`; 404 for unknown / non-API integrations; payload
- * `{status: unauthorized|pending|authorized|error, errors: null|string[]}`; a failed check dispatches
- * {@see FailedRequestEvent} once and re-checks when a listener asks for a retry (token refresh).
- *
- * Dependencies: the integration objects / OAuth clients (Guzzle + `IntegrationModel`).
- */
 final class IntegrationStatusController
 {
     use AuthorizesFreeformRequests;
@@ -37,8 +30,7 @@ final class IntegrationStatusController
 
     public function __construct(
         private readonly IntegrationsService $integrations,
-        private readonly IntegrationClientProvider $clientProvider,
-        private readonly FreeformDispatcher $dispatcher,
+        private readonly ConnectionCheckRunner $checks,
     ) {}
 
     public function __invoke(int $id): JsonResponse
@@ -51,39 +43,55 @@ final class IntegrationStatusController
             throw new NotFoundHttpException('Integration not found');
         }
 
-        if (!$integration->connectionEstablished) {
-            return $this->jsonPayload(self::payload(self::STATUS_UNAUTHORIZED));
+        $result = $this->checks->run($integration, $integrationObject);
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+            unset($result['connectionErrorSummary'], $result['authorizationRequired']);
+            $result['errors'] = null;
         }
 
-        try {
-            $client = $this->clientProvider->getAuthorizedClient($integrationObject);
-        } catch (\Exception $exception) {
-            return $this->jsonPayload(self::payload(self::STATUS_ERROR, [$exception->getMessage()]));
-        }
+        return $this->jsonPayload($result)->header('Cache-Control', 'no-store, private');
+    }
 
-        if (!$client) {
-            return $this->jsonPayload(self::payload(self::STATUS_PENDING));
-        }
+    public function notices(IntegrationStatusService $service): Response
+    {
+        $this->requireFreeformPermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
 
-        try {
-            return $this->jsonPayload(self::payload(self::connectionStatus($integrationObject->checkConnection($client))));
-        } catch (\Exception $exception) {
-            $event = $this->dispatcher->dispatch(new FailedRequestEvent(null, $integrationObject, $exception));
+        return $this->serializedJson([
+            'registry' => AiModelNotices::registry(),
+            'saved' => $service->getNotices(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
 
-            if ($event->isRetry()) {
-                $client = $this->clientProvider->getAuthorizedClient($integrationObject);
+    public function affectedForms(Request $request, IntegrationFormImpact $impact): JsonResponse
+    {
+        $this->requireFreeformPermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
 
-                try {
-                    return $this->jsonPayload(self::payload(self::connectionStatus($integrationObject->checkConnection($client))));
-                } catch (\Exception $retryException) {
-                    // Fall through to report the original failure, like the Yii controller.
-                }
+        $post = $request->post();
+        $positiveId = static fn ($id): bool => \is_int($id) && $id > 0;
+        if (true === ($post['list'] ?? null)) {
+            $ids = array_filter((array) ($post['integrationIds'] ?? []), $positiveId);
+            $result = ['forms' => $impact->listAffectedForms($ids)];
+        } else {
+            $groups = [];
+            foreach (['configured', 'attention', 'upcoming'] as $group) {
+                $groups[$group] = array_filter((array) ($post[$group] ?? []), $positiveId);
             }
 
-            $body = $exception instanceof BadResponseException ? (string) $exception->getResponse()->getBody() : null;
-
-            return $this->jsonPayload(self::payload(self::STATUS_ERROR, [self::errorMessage($exception->getMessage(), $body)]));
+            $result = $impact->countByGroup($groups);
         }
+
+        return $this->jsonPayload($result)->header('Cache-Control', 'no-store, private');
+    }
+
+    public function providerUpdates(): JsonResponse
+    {
+        $this->requireFreeformPermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
+
+        return $this->jsonPayload([
+            'archive' => ProviderUpdatesFeed::ARCHIVE_URL,
+            'enabled' => false,
+            'updates' => null,
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     /**

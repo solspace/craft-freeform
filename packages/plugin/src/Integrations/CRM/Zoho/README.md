@@ -1,71 +1,38 @@
 # Setup Guide
 
-This guide assumes you have a [Zoho CRM](https://www.zoho.com/crm/) account already.
-
-## Compatibility
-
-Uses OAuth flow on `v2` of the REST API.
-
-### Endpoints
-Maps data to the following modules:
-
-- **Leads**
-- **Deals**
-- **Contacts**
-- **Accounts**
-
-### Fields
-Maps data to the following field types:
-
-- **Standard**
-- **Custom**
+Send Freeform submissions to leads, deals, contacts, and accounts through the Zoho CRM REST API v2.
 
 ## Setup Instructions
 
-### 1. Prepare Freeform's end for Integration
+### 1. Copy Freeform’s return URI
 
-- Leave this page open and open a new tab to go to the Zoho site...
+Copy the **OAuth 2.0 Return URI** from the environment you want to authorize.
 
-### 2. Prepare Zoho's end for Integration
+### 2. Register a server-based application
 
-- Go to the Zoho *Developer Console* website ([accounts.zoho.com/developerconsole](https://accounts.zoho.com/developerconsole)).
-- Click the **Add Client** button to begin:
-  - Choose the **Server-based Applications** card
-    - For **Client Name**, enter whatever you like, e.g. `My Website`.
-    - For **Homepage URL**, enter the URL of the website you're using this one, e.g. `https://my-precio.us`.
-    - For **Authorized Redirect URIs**, enter the automatically generated **OAuth 2.0 Return URI** from the **Freeform CRM Integration** page. e.g. `https://my-precio.us/admin/freeform/settings/crm/myZohoIntegration`
-    - Then click **Create** to save the new Client ID.
-- On the next page, take note and copy the *Client ID* and *Client Secret* tokens.
+In the [Zoho API Console](https://api-console.zoho.com/), sign in with your Zoho account and create a **Server-based Applications** client. Enter a client name and your site’s **Homepage URL**. Paste the exact URI from Freeform into **Authorized Redirect URIs**, create the client, and copy its **Client ID** and **Client Secret**. [Zoho’s application registration guide](https://www.zoho.com/developer/oauth/register-app.html)
 
-### 3. Continue the Integration on your site
+### 3. Save and authorize the connection
 
-- Switch back to this integration tab.
-- Paste the Zoho **Client ID** value into the **Client ID** field in Freeform.
-- Paste the Salesforce **Client Secret** value into the **Client Secret** field in Freeform.
-- Click the **Save** button.
+Enter the **Client ID** and **Client Secret** in Freeform, save, and click **Authorize**. Sign in to the Zoho CRM organization you want to connect and grant access using a user who can read module and field settings and create or update records in the modules you plan to use.
 
-### 4. Finish & Verify the Integration
+For a Zoho sandbox or developer organization, use the corresponding mode under **Advanced settings** and authorize against that organization. When moving from staging to production, add the production return URI to the Zoho client and authorize from the production control panel.
 
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
-- A popup will load a Zoho OAuth page to allow permissions.
-    - If not currently logged in, fill in your credentials.
-    - Click **Allow** when asked for permissions.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
+### 4. Map and test the form
 
-### 5. Configure the Form
+In the form builder’s **Integrations** tab, enable Zoho. Turn on **Map Leads**, **Map Deals**, **Map Account**, or **Map Contact** for the modules you want to send to. Map the required fields for your Zoho layouts, including any required custom fields. Save the form and send a test submission. Confirm that the expected records, values, and links appear in Zoho.
 
-To use this integration on your form(s), you'll need to configure each form individually.
+## How records are matched
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Zoho** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Select the API endpoints you wish to map to.
-    - Map Freeform fields to the Zoho CRM fields as needed.
+- **Leads and deals:** Freeform sends a create request for each mapped record. For deals, set **Deal Stage** to a stage in your Zoho pipeline. When the setting is unset, Freeform uses `Qualification`.
+- **Accounts and contacts:** Zoho creates or updates accounts by **Account Name** and contacts by **Email**. Test again with the same name or email and a changed value to confirm the intended record is updated.
+- **Related records:** When the same submission maps an account, contact, and deal, Freeform uses the returned record IDs to link them. If the form maps both a contact and a deal, set **Default Contact Role ID** to the Zoho role you want on the deal.
 
-<span class="note warning"><b>Important:</b> Please note that if you set this up initially on a development environment, you will need to update your callback URL and reauthorize the connection on your production environment. However, your settings and field mappings will remain intact.</span>
+## Troubleshooting
+
+- **Authorization fails:** Compare the exact Freeform return URI with the one saved in Zoho. If you use a different Zoho data center, check the client’s regional settings. [Zoho’s data center guide](https://www.zoho.com/crm/developer/docs/api/v8/multi-dc.html)
+- **A lead or contact is missing:** Check the Freeform integration log for Zoho’s response. Check the required name field in the destination layout. Zoho’s announced API changes allow layouts to require **First Name** or **Last Name**. [Zoho’s mandatory field update](https://help.zoho.com/portal/en/community/topic/crm-developer-update-mandatory-field-behavior-changes-in-zoho-crm-apis)
+- **Requests fail with a TLS error:** Zoho is ending support for older cipher suites across all data centers by **December 31, 2026**. Test from the Craft server so the check uses the same runtime as Freeform. [Zoho’s TLS update and test](https://help.zoho.com/portal/en/community/topic/crm-security-update-deprecation-of-weak-tls-cipher-suites-action-required)
 
 ---
 

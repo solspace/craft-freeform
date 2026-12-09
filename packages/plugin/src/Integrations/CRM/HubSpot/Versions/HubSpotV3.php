@@ -39,6 +39,9 @@ use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
     version: 'v3',
     readme: __DIR__.'/../README.md',
     iconPath: __DIR__.'/../icon.svg',
+    settingsWarning: 'HubSpot ends support for CRM v4 associations in March 2027.',
+    settingsWarningInstructions: 'switch-existing-connection',
+    settingsWarningReplacement: 'HubSpotServiceKey',
 )]
 class HubSpotV3 extends BaseHubSpotIntegration
 {

@@ -71,13 +71,25 @@ class ActivityPresentationTest extends TestCase
         $examples = ActivityExamples::all();
         self::assertSame(array_keys(ActivityPolicy::EVENTS), array_keys($examples));
         foreach ($examples as $example) {
-            $record = ActivityPresentation::present($example, [12 => 'Contact'], [4 => 'HubSpot'], [7 => 'Admin alert']);
+            $record = ActivityPresentation::present($example, [12 => 'Contact'], [4 => 'HubSpot', 5 => 'OpenAI'], [7 => 'Admin alert']);
             self::assertSame($example, $record);
         }
         self::assertSame('HubSpot · Integration authorization rejected', $examples['integration-error']['title']);
         self::assertSame(401, $examples['integration-error']['context']['HTTP status']);
         self::assertSame('Yes', $examples['form-change']['changes']['Form settings changed']);
         self::assertNull($examples['warning']['submissionId']);
+    }
+
+    public function testModelReplacementShowsBothModelsAndFiltersCredentials(): void
+    {
+        $examples = ActivityExamples::all();
+        $replacement = $examples['ai-model-replaced'];
+        self::assertSame('OpenAI · Retiring AI model replaced', $replacement['title']);
+        self::assertSame('o3', $replacement['context']['Previous model']);
+        self::assertSame('gpt-6.2-sol', $replacement['context']['Replacement model']);
+        self::assertSame('success', $replacement['level']);
+        self::assertSame(['previousModel' => 'o3'], ActivityPolicy::metadata(['previousModel' => 'o3', 'replacementModel' => 'sk-test-private'], 'ai-model-replaced'));
+        self::assertSame([], ActivityPolicy::metadata(['replacementModel' => 'gpt-6.2-sol'], 'integration-error'));
     }
 
     public function testOldAndDeletedRecordsRemainUsefulWithoutLabelsOrPrivateText(): void

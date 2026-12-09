@@ -1,73 +1,45 @@
-# AI Spam
+# AI Spam Analysis
 
-AI-based spam analysis for Freeform submissions. This integration sends selected field values to a configured AI integration (e.g. Solspace AI, OpenAI, or Gemini) and flags the submission as spam when the AI response indicates spam.
+AI Spam Analysis sends selected submission fields to a configured AI provider. Review flagged entries and the model’s explanation in the submission details.
 
-## Settings
-- AI Integration (per-form, required)
-- Fields to Analyze (per-form)
-- System Prompt (per-form, optional)
-- Include Field Labels (per-form)
-- Wait for Analysis Before Processing Submission Actions (per-form, **on by default**)
-- Display Errors (per-form option)
+## Setup Instructions
 
-<span class="note tip">
+### 1. Connect an AI provider
 
-**NOTE:**
-- This integration appears in every form's integration tab but must be manually enabled per form.
-- AI parameters (model, max tokens, temperature) are configured in the AI integration settings, not here.
-- When **Wait for Analysis Before Processing Submission Actions** is enabled (the default), emails, CRM, webhooks, and other actions wait for AI analysis. If spam is detected, they are not sent. Disable it to analyze spam in the background without delaying notifications.
+Authorize [SolspaceAI](https://docs.solspace.com/craft/freeform/v5/integrations/solspace-ai/) or configure a [third-party AI integration](https://docs.solspace.com/craft/freeform/v5/integrations/#ai). Then save this integration once to make it available in the form builder.
 
-</span>
+### 2. Enable analysis on the form
 
-## Behavior
-The AI Spam Analysis runs **after** the submission is stored.
+Open **Integrations → AI Spam Analysis** in the form builder and enable it. Select the provider under **AI Integration** and choose which values to send under **Fields to Analyze**. For a contact form, start with the message and add other fields only if they help distinguish spam. **Include Field Labels** gives the model context for each value.
 
-By default, **Wait for Analysis Before Processing Submission Actions** is enabled:
+Leave **System Prompt** blank to use Freeform’s default, or describe what to flag and what to allow. For example:
 
-1. Submission is saved to the database.
-2. AI analyzes the selected field content.
-3. If **spam** → the submission is marked spam and no email notifications or integrations are run.
-4. If **not** spam → email notifications, CRM, webhooks, elements, and other actions are run.
+> Flag unsolicited sales pitches and unrelated links. Allow requests for a quote, including messages that mention a product or include a relevant reference link.
 
-If you disable **Wait for Analysis Before Processing Submission Actions**, AI Spam Analysis runs in the background and may mark the submission as spam later. Notifications and integrations may already have run by then.
+### 3. Choose when submission actions run
 
-## How Spam Is Identified
+**Wait for Analysis Before Processing Submission Actions** is on by default for new setups. Keep it on if Freeform should hold its notifications, webhooks, and other built-in actions until a submission passes the check. Turn it off if those actions should run immediately and you’re comfortable with a submission being flagged afterward. With submission storage off, keep **Wait for Analysis Before Processing Submission Actions** enabled so analysis can run during the submission request.
 
-- Looks for spam indicators like `spam`, `suspicious`, `promotional`, etc.
-- Recognizes confidence levels if provided, e.g. `DEFINITELY_SPAM`, `LIKELY_SPAM`, etc.
-- Falls back to general spam detection for any response format.
-- Only blocks when clear spam indicators are present.
+> **Queue processing**
+>
+> For forms that store submissions, turn on **Use Queue for AI Processing** under **Freeform → Settings → Queue Processing** to run the analysis in Craft’s queue. With the wait setting on, Freeform releases held actions for submissions that pass the check. If the queue stops or backs up, those actions stay pending until analysis runs. [Queue Processing](https://docs.solspace.com/craft/freeform/v5/configuration/settings/queue-processing/#use-queue-for-ai-fields)
+>
+> If your site relies on Craft’s web queue runner and gets little control-panel traffic, activate Form Monitor and enable **Use Queue Pinging Service** to trigger the queue at regular intervals. [Queue Pinging Service](https://docs.solspace.com/craft/freeform/v5/configuration/settings/queue-processing/#managed-pinger-enabled)
 
-## Example
+### 4. Test a legitimate and a spam submission
 
-### Form fields (with "Include Field Labels" enabled)
+Save the form, then submit a legitimate message and a clearly promotional message. Test while signed out if [logged-in users bypass spam checks](https://docs.solspace.com/craft/freeform/v5/configuration/settings/spam-protection/#bypass-spam-check-on-logged-in-users). If you enabled queue processing, let the queue run before checking results.
 
-- Name: `Great Deals Ltd`
-- Email: `promos@deals.example`
-- Message: `Buy now! Limited time offer. Visit http://spammysite.example for 90% OFF!!`
-- Phone: `+1 555 000 1111`
+Check the flagged submission’s **Spam Reason**. Confirm the legitimate entry reached its configured actions. With **Wait for Analysis Before Processing Submission Actions** on, confirm the flagged entry skipped them.
 
-### Result in Spam Reasons
+## Additional settings
 
-- `AI: Repetitive promotional language with external link [Definitely spam, 9/10]`
+Set the model and token limit in the selected AI integration. **Display Errors** shows the visitor the spam reason when the check runs during the submission request. Queued analysis records the result on the stored submission.
 
-## System Prompt Example
+## Submission timing notes
 
-You can leave this empty to use the default. To customize the analysis, a good starting prompt is:
+Existing forms keep their saved wait setting.
 
-> Analyze the following form submission and decide if it is spam. Consider factors like promotional or sales language, excessive links, irrelevant content, suspicious patterns, profanity, or automation signals.
-
-## Known Limitations
-
-**Wait for Analysis Before Processing Submission Actions** is enabled by default when AI Spam Analysis is enabled for a form. Existing forms retain their previously saved setting.
-
-When enabled, keep the following limitations in mind:
-
-- **Built-in actions only**
-  - Freeform delays its own email notifications, integrations, webhooks, element integrations, POST forwarding, and related processing. Custom code or plugins listening directly to `Form::EVENT_AFTER_SUBMIT` are not automatically delayed.
-- **Queued AI analysis**
-  - When AI processing uses Craft's queue, delayed actions run through the queue worker rather than the original browser request. Ensure the queue is running reliably in production, as stopped or backlogged jobs can leave submissions waiting to be processed.
-- **Payment forms**
-  - Payment gateways such as Mollie may require additional testing because submission actions can depend on both AI analysis and payment webhooks. Test the complete submission and payment flow before using this setting in production.
-- **Job retries**
-  - Freeform does not currently store the completed AI validation state on the submission. If a job fails after partially completing and is retried, integrations that do not prevent duplicate processing could run more than once.
+- **Custom submission listeners.** The wait setting holds Freeform’s built-in actions, including notifications, webhooks, CRM and element integrations, and POST forwarding. Custom code listening to `Form::EVENT_AFTER_SUBMIT` can still run before analysis finishes.
+- **Payment forms.** Test payment completion and confirm that the expected actions run once. This matters for flows such as Mollie checkout, where a payment webhook can also trigger submission processing.
+- **Queue retries.** A retry can repeat actions that succeeded before the job failed. Check Freeform’s logs and the receiving app before retrying a partially completed job.

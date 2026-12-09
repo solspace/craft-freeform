@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\GraphQL\Arguments\Inputs;
 
 use CraftCms\Cms\Gql\Arguments\Arguments;
+use GraphQL\Type\Definition\Type as GraphQLType;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\GraphQL\Types\Inputs\CaptchaInputType;
 use Solspace\Freeform\Form\Form;
@@ -34,6 +35,11 @@ class CaptchaInputArguments extends Arguments
                 'name' => 'captcha',
                 'type' => CaptchaInputType::getType(),
                 'description' => 'The Captcha field input name and value.',
+            ],
+            'captchas' => [
+                'name' => 'captchas',
+                'type' => GraphQLType::listOf(GraphQLType::nonNull(CaptchaInputType::getType())),
+                'description' => 'Named CAPTCHA responses for forms that use multiple providers.',
             ],
         ];
     }

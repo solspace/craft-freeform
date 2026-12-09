@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Library\Activity;
 
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ class ActivityTemplateTest extends TestCase
             $twig->addFilter(new TwigFilter($filter, static fn ($value) => $value instanceof \DateTimeInterface ? $value->format('c') : $value));
         }
         $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {
-            'request' => \Illuminate\Http\Request::create('/admin/freeform/activity'),
+            'request' => Request::create('/admin/freeform/activity'),
         }));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => '/admin/'.$path));
         $twig->addFunction(new TwigFunction('actionUrl', static fn ($path) => '/actions/'.$path));
@@ -69,9 +70,8 @@ class ActivityTemplateTest extends TestCase
 
     #[TestWith(['submissions'])]
     #[TestWith(['events'])]
-    public function testActivityRendersWithCraft4HelpersAndAccessibleViewButtons(string $view): void
+    public function testActivityRendersAccessibleViewButtons(string $view): void
     {
-        // Craft 4 has neither iconSvg() nor the forms.buttonGroup() macro.
         $twig = new Environment(new ArrayLoader([
             'activity' => file_get_contents(__DIR__.'/../../../templates/activity/index.twig'),
             'freeform/_layouts/main' => '{% block actionButton %}{% endblock %}{% block content %}{% endblock %}',
@@ -83,7 +83,7 @@ class ActivityTemplateTest extends TestCase
         $twig->addFilter(new TwigFilter('t', static fn ($text) => $text));
         $twig->addFilter(new TwigFilter('number', static fn ($number) => $number));
         $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {
-            'request' => \Illuminate\Http\Request::create('/admin/freeform/activity'),
+            'request' => Request::create('/admin/freeform/activity'),
         }));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => '/admin/'.$path));
         $twig->addFunction(new TwigFunction('actionUrl', static fn ($path) => '/actions/'.$path));

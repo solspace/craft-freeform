@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\PurgeSpamJob;
+use Solspace\Freeform\Jobs\PurgeSubmissionRepliesJob;
 use Solspace\Freeform\Jobs\PurgeSubmissionsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Services\SettingsService;
@@ -45,6 +46,10 @@ class PurgeSubmissions extends FeatureBundle
         $spamAge = $this->settings->getPurgableSpamAgeInDays();
         if ($spamAge > 0) {
             $this->queueHandler->queueSingleJobInstance(new PurgeSpamJob(['age' => $spamAge]));
+        }
+
+        if (Freeform::getInstance()->isPro() && $this->settings->getSettingsModel()->getEmailReplyRetentionDays()) {
+            $this->queueHandler->push(new PurgeSubmissionRepliesJob());
         }
     }
 }

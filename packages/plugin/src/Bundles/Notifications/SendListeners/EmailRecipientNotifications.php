@@ -76,12 +76,11 @@ class EmailRecipientNotifications extends NotificationListener
             $recipientCollection = new RecipientCollection();
             $recipientCollection->add(new Recipient($recipient));
 
-            [$recipientCollection, $notificationTemplate] = $this->getProcessedRecipientsAndTemplate(
-                $form,
-                $notification,
-                $recipientCollection,
-                $notificationTemplate
-            );
+            $prepared = $this->getProcessedRecipientsAndTemplate($event, $notification, $recipientCollection, $notificationTemplate);
+            if (!$prepared) {
+                continue;
+            }
+            [$recipientCollection, $notificationTemplate] = $prepared;
 
             $this->queueHandler->executeNotificationJob(
                 new SendNotificationsJob([

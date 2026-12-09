@@ -147,7 +147,6 @@ class GeneralSettings extends SettingsNamespace
     public string $color = '';
 
     #[Section(self::SECTION_GENERAL)]
-    #[VisibilityFilter('Boolean(context.config.metadata.craft.is5)')]
     #[Validators\IconName]
     #[Input\IconPicker(
         label: 'Form Icon',
@@ -164,6 +163,14 @@ class GeneralSettings extends SettingsNamespace
         order: 11,
     )]
     public bool $allowHtmlEmbeds = false;
+
+    #[Section(self::SECTION_GENERAL)]
+    #[Input\Boolean(
+        label: 'Public Headless Access',
+        instructions: 'Allow visitors to view and submit this form through the headless API.',
+        order: 12,
+    )]
+    public bool $allowHeadlessAccess = false;
 
     #[VisibilityFilter('Boolean(context.config.metadata.freeform.canManageHtmlEmbeds)')]
     #[Input\Textarea(

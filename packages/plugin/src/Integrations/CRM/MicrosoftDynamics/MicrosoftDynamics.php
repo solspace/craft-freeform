@@ -3,6 +3,12 @@
 namespace Solspace\Freeform\Integrations\CRM\MicrosoftDynamics;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\TransferException;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
+use Psr\Http\Message\ResponseInterface;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Delimiter;
 use Solspace\Freeform\Attributes\Property\Edition;
@@ -31,11 +37,16 @@ use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegration;
 class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInterface
 {
     public const CATEGORY_LEAD = 'lead';
+    public const CATEGORY_ACCOUNT = 'account';
     public const CATEGORY_CONTACT = 'contact';
 
     protected const LOG_CATEGORY = 'Microsoft Dynamics 365';
 
-    private const ENTITY_SETS = [self::CATEGORY_LEAD => 'leads', self::CATEGORY_CONTACT => 'contacts'];
+    private const ENTITY_SETS = [self::CATEGORY_LEAD => 'leads', self::CATEGORY_ACCOUNT => 'accounts', self::CATEGORY_CONTACT => 'contacts'];
+    private const ACCOUNT_LINK_NONE = 'none';
+    private const ACCOUNT_LINK_EXISTING = 'existing';
+    private const ACCOUNT_LINK_NEW = 'new';
+    private const GUID_PATTERN = '[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}';
 
     #[Required]
     #[Flag(self::FLAG_GLOBAL_PROPERTY)]
@@ -86,6 +97,24 @@ class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInt
 
     #[Flag(self::FLAG_INSTANCE_ONLY)]
     #[VisibilityFilter('Boolean(enabled)')]
+    #[Delimiter('Accounts')]
+    #[Input\Boolean(label: 'Map to Accounts', instructions: 'Create an Account for each submission with mapped Account values.', order: 15)]
+    protected bool $mapAccounts = false;
+
+    #[Flag(self::FLAG_INSTANCE_ONLY)]
+    #[ValueTransformer(FieldMappingTransformer::class)]
+    #[VisibilityFilter('Boolean(enabled)')]
+    #[VisibilityFilter('values.mapAccounts')]
+    #[Input\Special\Properties\FieldMapping(
+        instructions: 'Map the Account Name and any other writable Account fields your setup requires.',
+        order: 16,
+        source: 'api/integrations/crm/fields/'.self::CATEGORY_ACCOUNT,
+        parameterFields: ['id' => 'id'],
+    )]
+    protected ?FieldMapping $accountMapping = null;
+
+    #[Flag(self::FLAG_INSTANCE_ONLY)]
+    #[VisibilityFilter('Boolean(enabled)')]
     #[Delimiter('Contacts')]
     #[Input\Boolean(label: 'Map to Contacts', instructions: 'Create a new Contact for each submission. Existing Contacts are not updated.', order: 20)]
     protected bool $mapContacts = false;
@@ -101,6 +130,25 @@ class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInt
         parameterFields: ['id' => 'id'],
     )]
     protected ?FieldMapping $contactMapping = null;
+
+    #[Flag(self::FLAG_INSTANCE_ONLY)]
+    #[VisibilityFilter('Boolean(enabled) && values.mapContacts')]
+    #[Input\Select(
+        label: 'Contact Company',
+        instructions: 'Link the Contact to a specific Account or to the Account created by this submission.',
+        order: 22,
+        options: [
+            self::ACCOUNT_LINK_NONE => 'No Account',
+            self::ACCOUNT_LINK_EXISTING => 'Existing Account',
+            self::ACCOUNT_LINK_NEW => 'Account Created by This Submission',
+        ],
+    )]
+    protected string $contactAccountMode = self::ACCOUNT_LINK_NONE;
+
+    #[Flag(self::FLAG_INSTANCE_ONLY)]
+    #[VisibilityFilter('Boolean(enabled) && values.mapContacts && values.contactAccountMode === "existing"')]
+    #[Input\Text(label: 'Existing Account ID', instructions: 'Enter the GUID of an Account in the connected Dynamics environment.', order: 23)]
+    protected string $contactAccountId = '';
 
     public function getEnvironmentUrl(): string
     {
@@ -148,7 +196,7 @@ class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInt
 
     public function checkConnection(Client $client): bool
     {
-        $response = $client->get($this->getEndpoint('WhoAmI'));
+        $response = $this->request($client, 'GET', 'WhoAmI');
         $data = json_decode((string) $response->getBody(), true);
 
         return 200 === $response->getStatusCode() && !empty($data['UserId']);
@@ -243,7 +291,7 @@ class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInt
     public function push(Form $form, Client $client): void
     {
         $payloads = [];
-        foreach ([self::CATEGORY_LEAD => $this->mapLeads, self::CATEGORY_CONTACT => $this->mapContacts] as $category => $enabled) {
+        foreach ([self::CATEGORY_LEAD => $this->mapLeads, self::CATEGORY_ACCOUNT => $this->mapAccounts, self::CATEGORY_CONTACT => $this->mapContacts] as $category => $enabled) {
             if (!$enabled) {
                 continue;
             }
@@ -256,21 +304,95 @@ class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInt
         }
 
         // Prepare every mapping before writing, so a local conversion error cannot cause a partial push.
+        $linkToNewAccount = false;
+        $accountId = null;
+        if (!empty($payloads[self::CATEGORY_CONTACT])) {
+            $linkToNewAccount = self::ACCOUNT_LINK_NEW === $this->contactAccountMode;
+            if ($linkToNewAccount && empty($payloads[self::CATEGORY_ACCOUNT])) {
+                throw new IntegrationException('Map an Account for this submission before linking its Microsoft Dynamics Contact.');
+            }
+
+            if (self::ACCOUNT_LINK_EXISTING === $this->contactAccountMode) {
+                $accountId = $this->getGuidSetting($this->contactAccountId, 'Dynamics Account ID');
+            }
+        }
+
         foreach ($payloads as $category => $payload) {
             if (!$payload) {
                 continue;
             }
 
-            $response = $client->post($this->getEndpoint($this->getEntitySet($category)), [
+            if (self::CATEGORY_CONTACT === $category && null !== $accountId) {
+                $payload['parentcustomerid_account@odata.bind'] = '/accounts('.$accountId.')';
+            }
+
+            $recordId = $this->createRecord($form, $client, $category, $payload);
+            if ($linkToNewAccount && self::CATEGORY_ACCOUNT === $category) {
+                if (null === $recordId) {
+                    throw new IntegrationException('Microsoft Dynamics created the Account but did not return its ID. The Contact was not sent.');
+                }
+                $accountId = $recordId;
+            }
+        }
+    }
+
+    private function createRecord(Form $form, Client $client, string $category, array $payload): ?string
+    {
+        $entitySet = $this->getEntitySet($category);
+        $context = ['submissionId' => $form->getSubmission()?->id, 'recordType' => $category];
+
+        try {
+            $response = $this->request($client, 'POST', $entitySet, [
                 'headers' => ['Prefer' => 'return=minimal', 'MSCRM.SuppressDuplicateDetection' => 'false'],
                 'json' => $payload,
             ]);
-            if (!\in_array($response->getStatusCode(), [201, 204], true)) {
-                throw new IntegrationException('Microsoft Dynamics did not confirm creation of the '.$category.'.');
+        } catch (TransferException $exception) {
+            $status = $exception instanceof RequestException ? $exception->getResponse()?->getStatusCode() : null;
+            $rejected = null !== $status && $status >= 400 && $status < 500 && 408 !== $status;
+            $this->logger->warning('Microsoft Dynamics '.$category.($rejected ? ' creation was rejected.' : ' creation could not be confirmed.'), $context + ['httpStatus' => $status]);
+
+            throw $exception;
+        }
+
+        if (!\in_array($response->getStatusCode(), [201, 204], true)) {
+            $this->logger->warning('Microsoft Dynamics '.$category.' creation could not be confirmed.', $context + ['httpStatus' => $response->getStatusCode()]);
+
+            throw new IntegrationException('Microsoft Dynamics did not confirm creation of the '.$category.'.');
+        }
+
+        // Keep only the record GUID from the OData response.
+        $entityId = $response->getHeaderLine('OData-EntityId');
+        if (preg_match('~(?:^|/)'.$entitySet.'\(('.self::GUID_PATTERN.')\)$~iD', $entityId, $matches)) {
+            $context['recordId'] = $matches[1];
+        }
+
+        $this->logger->info('Microsoft Dynamics '.$category.' created.', $context + ['activityReason' => ActivityContext::INTEGRATION_CREATED]);
+        $this->triggerAfterResponseEvent($category, $response);
+
+        return $context['recordId'] ?? null;
+    }
+
+    private function request(Client $client, string $method, string $endpoint, array $options = []): ResponseInterface
+    {
+        try {
+            return $client->request($method, $this->getEndpoint($endpoint), $options + ['allow_redirects' => false, 'http_errors' => true]);
+        } catch (TransferException $exception) {
+            // Keep the method and status for Freeform diagnostics. The original exception
+            // can contain the bearer token, submission payload, and Dataverse error body.
+            $request = new Request($method, '/api/data/v9.2/'.$endpoint);
+
+            if ($exception instanceof ConnectException) {
+                $errno = $exception->getHandlerContext()['errno'] ?? null;
+                $context = \is_int($errno) ? ['errno' => $errno] : [];
+
+                throw new ConnectException('Could not connect to Microsoft Dynamics.', $request, null, $context);
             }
 
-            $this->triggerAfterResponseEvent($category, $response);
-            $this->logger->info('Microsoft Dynamics '.$category.' created.', ['activityReason' => ActivityContext::INTEGRATION_CREATED]);
+            $status = $exception instanceof RequestException ? $exception->getResponse()?->getStatusCode() : null;
+            $response = null === $status ? null : new Response($status);
+            $message = null === $status ? 'The Microsoft Dynamics request failed.' : 'Microsoft Dynamics returned HTTP '.$status.'.';
+
+            throw new RequestException($message, $request, $response);
         }
     }
 
@@ -286,7 +408,7 @@ class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInt
     private function getGuidSetting(string $value, string $label): string
     {
         $value = trim((string) $this->getProcessedValue($value));
-        if (!preg_match('/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iD', $value)) {
+        if (!preg_match('/^'.self::GUID_PATTERN.'$/iD', $value)) {
             throw new IntegrationException('Enter a valid Microsoft '.$label.'.');
         }
 
@@ -309,7 +431,7 @@ class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInt
 
     private function getMetadata(Client $client, string $endpoint, array $query): array
     {
-        $response = $client->get($this->getEndpoint($endpoint), ['query' => $query]);
+        $response = $this->request($client, 'GET', $endpoint, ['query' => $query]);
         $data = json_decode((string) $response->getBody(), true);
         // Dataverse metadata queries return all matching definitions without paging.
         if (200 !== $response->getStatusCode() || !isset($data['value']) || !\is_array($data['value'])) {

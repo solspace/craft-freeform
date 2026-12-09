@@ -209,3 +209,18 @@ it("puts the health period and selected log links next to the widget title", asy
     "Review logs",
   );
 });
+
+it("links to the full Integration Status page from the widget header", async () => {
+  await render({
+    ...widget,
+    type: "integration-status",
+    title: "Integration Status",
+  });
+
+  const link = host.querySelector<HTMLAnchorElement>("nav a");
+  expect(link?.textContent).toBe("View Integration Status");
+  expect(link?.href).toBe("https://craft.test/admin/freeform/integrations");
+  expect(host.querySelector("nav")?.getAttribute("aria-label")).toBe(
+    "Integration Status",
+  );
+});

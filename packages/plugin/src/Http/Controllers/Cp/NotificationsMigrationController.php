@@ -8,6 +8,8 @@ use Solspace\Freeform\Bundles\Migrations\Notifications\NotificationsMigrator;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Services\SettingsService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Native Craft 6 CP: migrate database notification templates to files.
@@ -24,13 +26,17 @@ final class NotificationsMigrationController
         private readonly NotificationsMigrator $migrator,
     ) {}
 
-    public function dbToFile(Request $request): JsonResponse
+    public function dbToFile(Request $request, SettingsService $settings): JsonResponse
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_SETTINGS_ACCESS);
 
-        $removeDbNotifications = (bool) $request->input('removeDbNotifications');
-        $this->migrator->migrate($removeDbNotifications);
+        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        if (!$settings->getSettingsModel()->allowFileTemplateEdit) {
+            throw new AccessDeniedHttpException(Freeform::t('Creating file based notification templates is prohibited'));
+        }
 
-        return $this->jsonPayload(['success' => true]);
+        $removeDbNotifications = (bool) $request->post('removeDbNotifications');
+
+        return $this->jsonPayload(['success' => $this->migrator->migrate($removeDbNotifications)]);
     }
 }

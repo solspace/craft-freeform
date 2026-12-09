@@ -1,6 +1,7 @@
 import { SearchBar, SearchKeyHelper } from "@components/search/search.style";
 import { scrollBar } from "@ff-client/styles/mixins";
 import styled from "styled-components";
+import { integrationStatusColors } from "../integration-status.styles";
 
 export const SidebarNavigation = styled.nav`
   grid-area: sidebar;
@@ -25,6 +26,8 @@ export const SidebarNavigation = styled.nav`
 `;
 
 export const SearchWrapper = styled.div`
+  display: grid;
+  gap: var(--c-spacing-sm);
   padding: var(--c-spacing-md);
   border-bottom: 1px solid var(--c-color-border-quiet);
 
@@ -50,6 +53,7 @@ export const SearchWrapper = styled.div`
 `;
 
 export const CategoryList = styled.ul`
+  position: relative;
   list-style: none;
   padding: var(--c-spacing-md);
   margin: 0;
@@ -145,12 +149,94 @@ export const Integration = styled.li`
       outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
       outline-offset: var(--c-focus-outline-offset);
     }
+    &.integration-warning {
+      --integration-status-accent: ${integrationStatusColors.warning.foreground};
+      --integration-status-background: ${integrationStatusColors.warning.background};
+      --integration-status-selected-accent: ${integrationStatusColors.warning.selectedAccent};
+      --integration-status-selected-background: ${integrationStatusColors.warning.selectedBackground};
+    }
+
+    &.connection-error {
+      --integration-status-accent: ${integrationStatusColors.error.foreground};
+      --integration-status-background: ${integrationStatusColors.error.background};
+      --integration-status-selected-accent: ${integrationStatusColors.error.selectedAccent};
+      --integration-status-selected-background: ${integrationStatusColors.error.selectedBackground};
+    }
+
+    &:is(.integration-warning, .connection-error) {
+      &:not(.active) {
+        color: var(--c-text-default);
+        background: var(--integration-status-background);
+
+        &:hover {
+          background: color-mix(in srgb, var(--integration-status-accent) 8%, var(--integration-status-background));
+        }
+
+        .ff-integration-version {
+          color: inherit;
+        }
+      }
+
+      &.active {
+        --integration-status-accent: var(--integration-status-selected-accent);
+        color: #fff;
+        background: var(--integration-status-selected-background);
+
+        .ff-integration-version {
+          opacity: 1;
+        }
+      }
+
+      &,
+      &:hover,
+      &.active:hover {
+        ${StatusIndicator} {
+          &:not(.active) {
+            border-color: var(--integration-status-accent);
+            color: var(--integration-status-accent);
+          }
+
+          &.active {
+            background-color: var(--integration-status-accent);
+            color: light-dark(#fff, #252019);
+          }
+        }
+      }
+
+      &.active ${StatusIndicator}.active {
+        color: #252019;
+      }
+    }
   }
 `;
 
 export const IntegrationTitle = styled.span`
   min-width: 0;
   overflow-wrap: anywhere;
+`;
+
+export const StatusNavigationItem = styled(Integration)`
+  > a {
+    min-height: var(--c-size-control-md);
+    gap: 8px;
+    font-weight: 600;
+
+    > i {
+      width: 14px;
+      font-size: 14px;
+      line-height: 1;
+      text-align: center;
+    }
+  }
+`;
+
+export const StatusBadge = styled.span.attrs({ className: "badge" })<{
+  $tone: "error" | "warning";
+}>`
+  --nav-item-badge-bg: ${({ $tone }) => integrationStatusColors[$tone].selectedBackground};
+  --nav-item-badge-fg: var(--white, #fff);
+  flex-shrink: 0;
+  margin-inline-start: auto;
 `;
 
 export const Icon = styled.span`

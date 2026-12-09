@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
+use CraftCms\Cms\Support\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\Field\FieldTransformer;
@@ -87,6 +88,19 @@ class ConfirmationField extends AbstractField implements ExtraFieldInterface, Pl
                 ->replace('id', $this->getIdAttribute())
                 ->replace('value', $this->getValue())
             ;
+
+            if ($this->getParentField() instanceof RepeaterField) {
+                $attributes->replace('type', match ($field->getType()) {
+                    self::TYPE_PASSWORD => 'password',
+                    self::TYPE_EMAIL => 'email',
+                    self::TYPE_PHONE => 'tel',
+                    self::TYPE_WEBSITE => 'url',
+                    default => 'text',
+                });
+                $attributes->set($this->getRequiredAttribute());
+
+                return Html::tag('input', '', $attributes->toHtmlTagArray(['field' => $this]));
+            }
 
             $output = $field->getInputHtml();
 

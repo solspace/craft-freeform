@@ -5,4 +5,9 @@
 {% set selectedSubnavItem = 'export' %}
 {% set currentUrl = app('request').fullUrl() %}
 
+{% css %}
+:is(.ff-form-merge, .ff-merge-detail) { max-width: 90rem; }
+:is(.ff-form-merge, .ff-merge-detail) button:disabled { cursor: not-allowed; }
+{% endcss %}
+
 {% block sidebar %}{% endblock %}

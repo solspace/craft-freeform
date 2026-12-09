@@ -20,14 +20,43 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
     name: 'Dotdigital',
     type: Type::TYPE_EMAIL_MARKETING,
     version: 'v3',
-    readme: __DIR__.'/../README.md',
+    readme: __DIR__.'/../README-v3.md',
     iconPath: __DIR__.'/../icon.svg',
 )]
 class DotdigitalV3 extends BaseDotdigitalIntegration
 {
-    // ==========================================
-    //               Contact Data
-    // ==========================================
+    private const OPT_IN_TYPES = [
+        'single' => 'Single',
+        'double' => 'Double',
+        'verifiedDouble' => 'Verified Double',
+        'unknown' => 'Unknown',
+    ];
+
+    private const EMAIL_TYPES = [
+        'plainText' => 'Plain Text',
+        'html' => 'HTML',
+    ];
+
+    // Separate handles keep historically unused settings from affecting existing connections.
+    #[VisibilityFilter('Boolean(enabled)')]
+    #[Input\Select(
+        label: 'Email Opt In Type',
+        instructions: 'Choose which opt-in type to send to Dotdigital. Verified Double also allows a resubscription challenge.',
+        order: 4,
+        emptyOption: 'Do not send an opt-in type',
+        options: self::OPT_IN_TYPES,
+    )]
+    protected string $emailChannelOptInType = '';
+
+    #[VisibilityFilter('Boolean(enabled)')]
+    #[Input\Select(
+        label: 'Email Type',
+        instructions: 'Choose which email format to send to Dotdigital.',
+        order: 5,
+        emptyOption: 'Do not send an email type',
+        options: self::EMAIL_TYPES,
+    )]
+    protected string $emailChannelType = '';
 
     #[Flag(self::FLAG_INSTANCE_ONLY)]
     #[ValueTransformer(FieldMappingTransformer::class)]
@@ -35,7 +64,7 @@ class DotdigitalV3 extends BaseDotdigitalIntegration
     #[VisibilityFilter('Boolean(values.mailingList)')]
     #[Input\Special\Properties\FieldMapping(
         label: 'Contact Data',
-        instructions: 'Select the Freeform fields to be mapped to the applicable Dotdigital, Contact Data fields.',
+        instructions: 'Map Freeform fields to Dotdigital contact data fields.',
         order: 6,
         source: 'api/integrations/email-marketing/fields/'.self::CATEGORY_CONTACT_DATA,
         parameterFields: [
@@ -89,6 +118,19 @@ class DotdigitalV3 extends BaseDotdigitalIntegration
         $email = strtolower($email);
         $encodedEmail = rawurlencode($email);
 
+        $emailProperties = [
+            'resubscribeOptions' => [
+                'resubscribeWithNoChallenge' => 'verifiedDouble' !== $this->emailChannelOptInType,
+            ],
+        ];
+        if (isset(self::OPT_IN_TYPES[$this->emailChannelOptInType])) {
+            $emailProperties['optInType'] = $this->emailChannelOptInType;
+        }
+
+        if (isset(self::EMAIL_TYPES[$this->emailChannelType])) {
+            $emailProperties['emailType'] = $this->emailChannelType;
+        }
+
         $contactData = [
             'identifiers' => [
                 'email' => $email,
@@ -98,12 +140,7 @@ class DotdigitalV3 extends BaseDotdigitalIntegration
                 (int) $listId,
             ],
             'channelProperties' => [
-                'email' => [
-                    'resubscribeOptions' => [
-                        'returnContact' => true,
-                        'resubscribeWithNoChallenge' => true,
-                    ],
-                ],
+                'email' => $emailProperties,
             ],
         ];
 

@@ -24,6 +24,26 @@ class SettingsTest extends TestCase
         app()->instance(ValidationFactory::class, new Factory(new Translator(new ArrayLoader(), 'en'), app()));
     }
 
+    public function testDestructiveMcpConfirmationDefaultsToOnAndAcceptsAnExplicitOptOut(): void
+    {
+        $settings = $this->normalize([]);
+        self::assertTrue($settings->requireMcpDestructiveConfirmation);
+        $settings->setAttributes(['requireMcpDestructiveConfirmation' => false]);
+        self::assertFalse($settings->requireMcpDestructiveConfirmation);
+        self::assertTrue($settings->validate(['requireMcpDestructiveConfirmation']));
+        $settings->setAttributes(['requireMcpDestructiveConfirmation' => true]);
+        self::assertTrue($settings->requireMcpDestructiveConfirmation);
+    }
+
+    public function testMcpSubmissionValuesDefaultToOffAndAcceptAnExplicitOptIn(): void
+    {
+        $settings = $this->normalize([]);
+        self::assertFalse($settings->allowMcpSubmissionValues);
+        $settings->setAttributes(['allowMcpSubmissionValues' => true]);
+        self::assertTrue($settings->allowMcpSubmissionValues);
+        self::assertTrue($settings->validate(['allowMcpSubmissionValues']));
+    }
+
     public function testClassicSettingsUpgradeToActivityAndDiscardRetiredOptions(): void
     {
         foreach (['true', 'false', '$FREEFORM_FILE_LOGGING'] as $guard) {
@@ -124,6 +144,17 @@ class SettingsTest extends TestCase
             $settings->validate(['formCreationOptions']);
             self::assertTrue($settings->errors()->has('formCreationOptions'));
         }
+    }
+
+    public function testQuickSetupStartingPointsCanBeTurnedOffAndSurviveOtherSettingsSaves(): void
+    {
+        $settings = $this->normalize([]);
+        self::assertTrue($settings->allowQuickSetupStartingPoints);
+        $settings->setAttributes(['allowQuickSetupStartingPoints' => ''], false);
+        $settings->setAttributes(['formCreationOptions' => ['blank']], false);
+        self::assertFalse($settings->allowQuickSetupStartingPoints);
+        $settings->setAttributes(['allowQuickSetupStartingPoints' => '1'], false);
+        self::assertTrue($settings->allowQuickSetupStartingPoints);
     }
 
     public function testDefaultBooleanStringsAreNormalized(): void

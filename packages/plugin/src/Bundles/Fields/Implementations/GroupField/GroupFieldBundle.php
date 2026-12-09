@@ -3,7 +3,7 @@
 namespace Solspace\Freeform\Bundles\Fields\Implementations\GroupField;
 
 use Solspace\Freeform\Events\Fields\RemoveFieldRecordEvent;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
@@ -22,7 +22,7 @@ class GroupFieldBundle extends FeatureBundle
     public function removeField(RemoveFieldRecordEvent $event): void
     {
         $record = $event->getRecord();
-        if (!is_a($record->type, GroupField::class, true)) {
+        if (!is_a($record->type, NestedLayoutInterface::class, true)) {
             return;
         }
 
@@ -33,11 +33,11 @@ class GroupFieldBundle extends FeatureBundle
 
     private function removeNestedFields(FormFieldRecord $record): void
     {
-        if (is_a($record->type, GroupField::class, true)) {
+        if (is_a($record->type, NestedLayoutInterface::class, true)) {
             $metadata = json_decode($record->metadata, true);
             $layoutUid = $metadata['layout'] ?? null;
             if ($layoutUid) {
-                $layout = FormLayoutRecord::findOne(['uid' => $layoutUid]);
+                $layout = FormLayoutRecord::findOne(['uid' => $layoutUid, 'formId' => $record->formId]);
                 if ($layout) {
                     $rows = FormRowRecord::findAll(['layoutId' => $layout->id]);
                     foreach ($rows as $row) {

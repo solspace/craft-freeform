@@ -20,6 +20,7 @@ use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
 #[Type(
     name: 'URL Parameter Tracking',
     type: Type::TYPE_SINGLE,
+    navigationGroup: Type::GROUP_TRACKING_MONITORING,
     readme: __DIR__.'/README.md',
     iconPath: __DIR__.'/icon.svg',
 )]

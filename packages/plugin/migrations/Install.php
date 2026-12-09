@@ -3,9 +3,13 @@
 namespace Solspace\Freeform\migrations;
 
 use Solspace\Freeform\Library\Activity\ActivityTable;
+use Solspace\Freeform\Library\AI\AiFieldFailures;
+use Solspace\Freeform\Library\Forms\Merge\BackgroundMergeTables;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 use Solspace\Freeform\Library\Migrations\StreamlinedInstallMigration;
 use Solspace\Freeform\Library\Migrations\Table;
+use Solspace\Freeform\Library\Submissions\SubmissionReplyTable;
+use Solspace\Freeform\Services\Integrations\ConnectionCheckStatus;
 
 /**
  * Install migration.
@@ -70,6 +74,8 @@ class Install extends StreamlinedInstallMigration
     {
         return [
             ActivityTable::definition($this),
+            ConnectionCheckStatus::definition($this),
+            ...BackgroundMergeTables::definitions($this),
             (new Table('freeform_forms'))
                 ->addField('id', $this->primaryKey())
                 ->addField('type', $this->string(200)->notNull())
@@ -95,7 +101,9 @@ class Install extends StreamlinedInstallMigration
                     ForeignKey::SET_NULL,
                     ForeignKey::CASCADE
                 )
-                ->addField('dateArchived', $this->dateTime()->null()),
+                ->addField('dateArchived', $this->dateTime()->null())
+                ->addField('dateTrashed', $this->dateTime()->null())
+                ->addField('trashedFromMerge', $this->boolean()->notNull()->defaultValue(false)),
 
             (new Table('freeform_forms_sites'))
                 ->addField('id', $this->primaryKey())
@@ -273,6 +281,8 @@ class Install extends StreamlinedInstallMigration
                 ->addField('sourceUrl', $this->text()->null())
                 ->addField('isSpam', $this->boolean()->defaultValue(false))
                 ->addField('isHidden', $this->boolean()->defaultValue(false))
+                ->addField('replyDismissed', $this->boolean()->notNull()->defaultValue(false))
+                ->addField('hasPurgedReplies', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('idempotencyKey', $this->string(255)->null())
                 ->addField('duplicateCheckIdentity', $this->string(64)->null())
                 ->addField('requestId', $this->string(255)->null())
@@ -370,6 +380,9 @@ class Install extends StreamlinedInstallMigration
                 ->addField('submissionId', $this->integer()->notNull())
                 ->addField('note', $this->text())
                 ->addForeignKey('submissionId', 'freeform_submissions', 'id', ForeignKey::CASCADE),
+
+            SubmissionReplyTable::definition($this),
+            AiFieldFailures::definition($this),
 
             (new Table('freeform_spam_reason'))
                 ->addField('id', $this->primaryKey())

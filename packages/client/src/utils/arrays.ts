@@ -43,3 +43,14 @@ export const indexedColumn = <T>(
 
   return indexed;
 };
+
+export const moveArrayItem = <T>(
+  items: readonly T[],
+  fromIndex: number,
+  toIndex: number,
+): T[] => {
+  const reordered = [...items];
+  const [item] = reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, item);
+  return reordered;
+};

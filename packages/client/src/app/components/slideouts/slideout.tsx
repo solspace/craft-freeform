@@ -78,17 +78,43 @@ export const NativeSlideout: React.FC<Props> = ({
     panelRef.current = panel;
     let disposed = false;
     let closed = false;
+    let closeTimeout: ReturnType<typeof setTimeout> | undefined;
     const finishClose = (): void => {
+      clearTimeout(closeTimeout);
       if (!disposed && !closed) {
         closed = true;
         onCloseRef.current();
       }
     };
     panel.on("close", finishClose);
+    panel.on("beforeClose", () => {
+      if (disposed || closed) return;
+      // A slideout without transitions may never emit transitionend.
+      const styles = getComputedStyle(panel.container);
+      const longestTime = (times: string): number =>
+        Math.max(
+          0,
+          ...times
+            .split(",")
+            .map(
+              (time) =>
+                (parseFloat(time) || 0) *
+                (time.trim().endsWith("ms") ? 1 : 1000),
+            ),
+        );
+      clearTimeout(closeTimeout);
+      closeTimeout = setTimeout(
+        finishClose,
+        longestTime(styles.transitionDuration) +
+          longestTime(styles.transitionDelay) +
+          50,
+      );
+    });
     panel.open();
 
     return () => {
       disposed = true;
+      clearTimeout(closeTimeout);
       // Closing unregisters the native panel stack before destroying the DOM.
       panel.close();
       panel.destroy();

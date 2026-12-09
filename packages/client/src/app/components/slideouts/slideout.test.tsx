@@ -13,6 +13,7 @@ class CraftSlideout {
   container = document.createElement("div");
   outerContainer = document.createElement("div");
   onClose?: () => void;
+  onBeforeClose?: () => void;
   open = vi.fn();
   close = vi.fn();
   destroy = vi.fn(() => this.outerContainer.remove());
@@ -27,6 +28,7 @@ class CraftSlideout {
 
   on(event: string, callback: () => void) {
     if (event === "close") this.onClose = callback;
+    else if (event === "beforeClose") this.onBeforeClose = callback;
     else throw new Error(`Unexpected event: ${event}`);
   }
 }
@@ -87,6 +89,19 @@ describe("native Craft manager slideout", () => {
     );
     expect(panel.close).toHaveBeenCalledOnce();
   });
+  it("finishes closing when no transition event fires", () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    const panel = setup(
+      <NativeSlideout content={() => <input />} onClose={onClose} />,
+    );
+    act(() => panel.onBeforeClose?.());
+    act(() => vi.advanceTimersByTime(50));
+    expect(onClose).toHaveBeenCalledOnce();
+    act(() => panel.onClose?.());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("opens a named manager with Craft 6's DOM-based slideout API", () => {
     const onClose = vi.fn();
     const panel = setup(
@@ -100,7 +115,6 @@ describe("native Craft manager slideout", () => {
       "Field Manager",
     );
     expect(panel.open).toHaveBeenCalledOnce();
-    act(() => panel.onClose?.());
     act(() => panel.onClose?.());
     expect(onClose).toHaveBeenCalledOnce();
   });

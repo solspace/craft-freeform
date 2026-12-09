@@ -24,6 +24,7 @@ use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsCardsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\SettingsService;
 
 /**
@@ -47,6 +48,7 @@ final class SettingsPageContext
         'template-manager',
         'spam',
         'queue-processing',
+        'submission-replies',
     ];
 
     /** `external-integrations` was merged into `content-integrations`. */
@@ -127,7 +129,19 @@ final class SettingsPageContext
 
         $integrationIconUrls = $isContentIntegrations ? self::softIntegrationIconUrls() : [];
 
+        $headlessConfigOverride = null;
+        $warnOnHeadlessEnable = false;
+        if ('general' === $section && PermissionHelper::isAdmin()) {
+            $headless = app(HeadlessAccessService::class);
+            $headlessConfigOverride = $headless->getConfiguredEnabled();
+            if (!$readOnly && null === $headlessConfigOverride && !$headless->isEnabled()) {
+                $warnOnHeadlessEnable = $headless->hasFormsWithPublicAccess($freeform->forms->getAllForms());
+            }
+        }
+
         return [
+            'headlessConfigOverride' => $headlessConfigOverride,
+            'warnOnHeadlessEnable' => $warnOnHeadlessEnable,
             'forms' => $freeform->forms->getAllFormNames(),
             'settings' => $settingsService->getSettingsModel(),
             'solspaceTemplates' => $settingsService->getSolspaceFormTemplates(),

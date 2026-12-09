@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Form\Context\Request;
 use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
 use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
@@ -49,6 +50,11 @@ class PostContext
             }
 
             $postedValue = $request->post($field->getHandle());
+            if ($field instanceof RepeaterField) {
+                $field->acceptPost($postedValue);
+
+                continue;
+            }
 
             $event = app(FreeformDispatcher::class)->dispatch(
                 new TransformFromPostEvent($field, $postedValue)

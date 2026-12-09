@@ -15,10 +15,11 @@ use Solspace\Freeform\Bundles\Backup\DTO\ImportStrategy;
 use Solspace\Freeform\Bundles\Backup\DTO\Layout;
 use Solspace\Freeform\Bundles\Backup\DTO\Templates\NotificationTemplate;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Rules\Types\ButtonRule;
 use Solspace\Freeform\Library\Rules\Types\FieldRule;
@@ -57,6 +58,7 @@ use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
 use Solspace\Freeform\Records\SoftFavoriteFieldRecord;
 use Solspace\Freeform\Records\SoftLimitedUsersRecord;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\NotificationsService;
 
@@ -151,6 +153,17 @@ class FreeformImporter
                 $formRecord->uid = $form->uid;
             }
 
+            $currentHandle = $formRecord->handle;
+            $allowHeadlessAccess = !$formRecord->isNewRecord && true === (JsonHelper::decode($formRecord->metadata)->general->allowHeadlessAccess ?? false);
+            $headless = app(HeadlessAccessService::class);
+            if ($headless->handleChangeGrantsAccess($currentHandle, $form->handle, $allowHeadlessAccess) && !PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)) {
+                $this->sse->message('err', Freeform::t('You do not have permission to change headless access.'));
+                $this->sse->message('progress', 1);
+
+                continue;
+            }
+
+            $form->settings->getGeneral()->allowHeadlessAccess = $allowHeadlessAccess;
             $formRecord->name = $form->name;
             $formRecord->handle = $form->handle;
             $requestedType = $form->settings->getGeneral()->type;
@@ -175,7 +188,7 @@ class FreeformImporter
             }
 
             $serialized = $this->serializer->serialize($form->settings, 'json');
-            $formRecord->metadata = $serialized;
+            $formRecord->replaceSettingsMetadata($serialized);
 
             $formRecord->save();
 
@@ -247,7 +260,7 @@ class FreeformImporter
                 );
 
                 $form->settings->getGeneral()->sites = array_filter($updatedSiteIds);
-                $formRecord->metadata = $this->serializer->serialize($form->settings, 'json');
+                $formRecord->replaceSettingsMetadata($this->serializer->serialize($form->settings, 'json'));
                 $formRecord->save();
 
                 foreach ($formSites as $formSite) {
@@ -569,7 +582,7 @@ class FreeformImporter
                     $field->metadata,
                 );
 
-                if (is_a($field->type, GroupField::class, true) && $field->layout) {
+                if (is_a($field->type, NestedLayoutInterface::class, true) && $field->layout) {
                     [$subLayout, $fieldRecordList] = $this->importLayout($field->layout, $formRecord);
                     $metadata['layout'] = $subLayout->uid;
                     $fieldRecords = array_merge($fieldRecords, $fieldRecordList);

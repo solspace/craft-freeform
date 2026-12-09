@@ -19,9 +19,7 @@ class FreeformSerializer extends Serializer
 {
     public function __construct()
     {
-        $loader = new AttributeLoader();
-
-        $classMetadataFactory = new ClassMetadataFactory($loader);
+        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
 
         $metadataAwareNameConverter = new MetadataAwareNameConverter($classMetadataFactory);
         $propertyAccessor = new PropertyAccessor();

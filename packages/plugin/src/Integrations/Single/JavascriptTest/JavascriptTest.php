@@ -19,6 +19,7 @@ use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
 #[Type(
     name: 'Javascript Test',
     type: Type::TYPE_SINGLE,
+    navigationGroup: Type::TYPE_SPAM_BLOCK,
     readme: __DIR__.'/README.md',
     iconPath: __DIR__.'/icon.svg',
 )]

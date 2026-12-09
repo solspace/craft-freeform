@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Persistence\Duplication;
 
 use CraftCms\Cms\Database\Table;
+use CraftCms\Cms\Support\Facades\UserPermissions;
 use CraftCms\Cms\Support\Query;
 use CraftCms\Cms\User\Models\UserPermission;
 use Illuminate\Support\Facades\DB;
@@ -11,11 +12,13 @@ use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapI
 use Solspace\Freeform\Attributes\Property\Input\Field;
 use Solspace\Freeform\Attributes\Property\Input\Special\Properties\FieldMapping;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Integrations\DeliveryIntegrations;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
@@ -29,6 +32,7 @@ use Solspace\Freeform\Records\Form\FormSiteRecord;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\FormTranslationRecord;
 use Solspace\Freeform\Records\IntegrationRecord;
+use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\Rules\ButtonRuleRecord;
 use Solspace\Freeform\Records\Rules\FieldRuleRecord;
 use Solspace\Freeform\Records\Rules\NotificationRuleRecord;
@@ -38,6 +42,8 @@ use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
 use Solspace\Freeform\Services\Form\TranslationsService;
 use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 use function CraftCms\Cms\craftAuth;
 
@@ -74,33 +80,58 @@ class FormDuplicator
 
     public function clone(int $id): bool
     {
-        $form = $this->cloneForm($id);
-        if (!$form) {
-            return false;
-        }
-
-        $this->warmUpLayout($id);
-
-        $this->cloneLayouts($form);
-        $this->clonePages($form);
-        $this->cloneRows($form);
-        $this->cloneFields($form);
-        $this->cloneTranslations($id, $form);
-        $this->cloneSites($id, $form);
-        $this->cloneNotifications($id, $form);
-        $this->cloneRules($id, $form);
-        $this->cloneIntegrations($id, $form);
-        $this->updatePermissions($id, $form);
-
-        $form = $this->formsService->getFormById($form->id);
-
-        $contentManager = new ContentManager($form, $this->fields);
-        $contentManager->performDatabaseColumnAlterations();
-
-        return true;
+        return null !== $this->duplicate($id);
     }
 
-    private function cloneForm(int $id): ?FormRecord
+    public function copyForTesting(int $id, string $name, string $handle): ?int
+    {
+        return $this->duplicate($id, ['name' => $name, 'handle' => $handle]);
+    }
+
+    private function duplicate(int $id, ?array $testCopy = null): ?int
+    {
+        $form = $this->cloneForm($id, $testCopy);
+        if (!$form) {
+            return null;
+        }
+
+        try {
+            $this->warmUpLayout($id);
+            $this->cloneLayouts($form);
+            $this->clonePages($form);
+            $this->cloneRows($form);
+            $this->cloneFields($form);
+            $this->cloneTranslations($id, $form);
+            $this->cloneSites($id, $form);
+            $this->cloneNotifications($id, $form, null !== $testCopy);
+            $this->cloneRules($id, $form);
+            $this->cloneIntegrations($id, $form, null !== $testCopy);
+            if (null === $testCopy) {
+                $this->updatePermissions($id, $form);
+            }
+            $copy = $this->formsService->getFormById($form->id);
+            (new ContentManager($copy, $this->fields))->performDatabaseColumnAlterations();
+
+            if (null !== $testCopy && !PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE)) {
+                $userId = craftAuth()->id();
+                if (!$userId) {
+                    throw new AccessDeniedHttpException();
+                }
+                $permission = PermissionHelper::prepareNestedPermission(Freeform::PERMISSION_FORMS_MANAGE, $form->id);
+                UserPermissions::saveUserPermissions($userId, [...UserPermissions::getPermissionsByUserId($userId)->all(), $permission]);
+            }
+        } catch (\Throwable $exception) {
+            if (null !== $testCopy) {
+                $this->formsService->deleteById($form->id);
+            }
+
+            throw $exception;
+        }
+
+        return (int) $form->id;
+    }
+
+    private function cloneForm(int $id, ?array $testCopy): ?FormRecord
     {
         $formRecord = FormRecord::findOne(['id' => $id]);
         if (!$formRecord) {
@@ -111,18 +142,25 @@ class FormDuplicator
         $clone->setAttributes($formRecord->getAttributes(), false);
         $clone->uid = StringHelper::UUID();
         $clone->id = null;
-        [$clone->name, $clone->handle] = $this->formsService->getUniqueNameAndHandle($formRecord->name, $formRecord->handle);
+        [$clone->name, $clone->handle] = $testCopy
+            ? [$testCopy['name'], $testCopy['handle']]
+            : $this->formsService->getUniqueNameAndHandle($formRecord->name, $formRecord->handle);
+
+        $headless = app(HeadlessAccessService::class);
+        if ($headless->handleChangeGrantsAccess(null, $clone->handle, false) && !PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)) {
+            throw new AccessDeniedHttpException(Freeform::t('You do not have permission to change headless access.'));
+        }
 
         $metadata = JsonHelper::decode($clone->metadata);
+        unset($metadata->{FormRecord::RETAINED_FIELD_IDS});
         $metadata->general->name = $clone->name;
         $metadata->general->handle = $clone->handle;
         // A clone receives a new public URL, which must be enabled separately.
         $metadata->general->allowHtmlEmbeds = false;
+        $metadata->general->allowHeadlessAccess = false;
         $clone->metadata = json_encode($metadata);
 
-        $clone->save();
-
-        if ($clone->hasErrors()) {
+        if (!$clone->save()) {
             return null;
         }
 
@@ -197,7 +235,7 @@ class FormDuplicator
             $clone->formId = $form->id;
             $clone->rowId = $this->rows[$field->rowId]->id;
 
-            if (is_a($clone->type, GroupField::class, true)) {
+            if (is_a($clone->type, NestedLayoutInterface::class, true)) {
                 $metadata = JsonHelper::decode($clone->metadata);
                 $metadata->layout = $this->layoutsUids[$metadata->layout]->uid;
                 $clone->metadata = json_encode($metadata);
@@ -260,17 +298,37 @@ class FormDuplicator
         }
     }
 
-    private function cloneNotifications(int $originalId, FormRecord $form): void
+    private function cloneNotifications(int $originalId, FormRecord $form, bool $disableDelivery): void
     {
+        $templates = [];
+        if ($disableDelivery) {
+            foreach (NotificationTemplateRecord::findAll(['formId' => $originalId]) as $template) {
+                $copy = new NotificationTemplateRecord();
+                $copy->setAttributes($template->getAttributes(), false);
+                $copy->id = null;
+                $copy->formId = $form->id;
+                $copy->handle = 'copy_'.str_replace('-', '', StringHelper::UUID());
+                if (!$copy->save()) {
+                    throw new \RuntimeException('Could not copy a form-specific notification template.');
+                }
+                $templates[$template->id] = $copy->id;
+            }
+        }
         $records = FormNotificationRecord::findAll(['formId' => $originalId]);
         foreach ($records as $record) {
             $clone = new FormNotificationRecord();
             $clone->setAttributes($record->getAttributes());
             $clone->formId = $form->id;
             $clone->uid = StringHelper::UUID();
+            if ($disableDelivery) {
+                $clone->enabled = false;
+            }
             $clone->save();
 
             $metadata = json_decode($clone->metadata);
+            if (isset($metadata->template) && \is_scalar($metadata->template) && isset($templates[$metadata->template])) {
+                $metadata->template = $templates[$metadata->template];
+            }
 
             switch ($clone->class) {
                 case Conditional::class:
@@ -346,7 +404,7 @@ class FormDuplicator
         }
     }
 
-    private function cloneIntegrations(int $originalId, FormRecord $form): void
+    private function cloneIntegrations(int $originalId, FormRecord $form, bool $disableDelivery): void
     {
         $integrationClassMap = IntegrationRecord::find()
             ->select(['class'])
@@ -356,14 +414,17 @@ class FormDuplicator
 
         $records = FormIntegrationRecord::findAll(['formId' => $originalId]);
         foreach ($records as $record) {
+            $className = $integrationClassMap[$record->integrationId];
             $clone = new FormIntegrationRecord();
             $clone->setAttributes($record->getAttributes());
             $clone->formId = $form->id;
             $clone->uid = StringHelper::UUID();
+            if ($disableDelivery && DeliveryIntegrations::includes($className)) {
+                $clone->enabled = false;
+            }
 
             $metadata = json_decode($clone->metadata);
 
-            $className = $integrationClassMap[$record->integrationId];
             $properties = $this->propertyProvider->getEditableProperties($className);
 
             foreach ($properties as $property) {
@@ -396,7 +457,26 @@ class FormDuplicator
             }
 
             $clone->metadata = json_encode($metadata);
-            $clone->save();
+            if (!$clone->save() && $disableDelivery) {
+                throw new \RuntimeException('Could not copy an integration configuration.');
+            }
+            unset($integrationClassMap[$record->integrationId]);
+        }
+        if ($disableDelivery) {
+            foreach ($integrationClassMap as $id => $className) {
+                if (!DeliveryIntegrations::includes($className)) {
+                    continue;
+                }
+                $override = new FormIntegrationRecord();
+                $override->formId = $form->id;
+                $override->integrationId = $id;
+                $override->enabled = false;
+                $override->uid = StringHelper::UUID();
+                $override->metadata = '{}';
+                if (!$override->save()) {
+                    throw new \RuntimeException('Could not disable inherited delivery on the copy.');
+                }
+            }
         }
     }
 
@@ -458,6 +538,7 @@ class FormDuplicator
 
     private function warmUpLayout(int $formId): void
     {
+        $this->fieldUidMap = $this->pageUidMap = [];
         $this->layouts = $this->fetchRecords(FormLayoutRecord::class, $formId);
         $this->layoutsUids = $this->fetchRecords(FormLayoutRecord::class, $formId, 'uid');
         $this->pages = $this->fetchRecords(FormPageRecord::class, $formId);

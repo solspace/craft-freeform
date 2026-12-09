@@ -5,9 +5,9 @@ import {
 import { NumberInput } from "@components/elements/number-input/number-input";
 import translate from "@ff-client/utils/translations";
 import { generateUrl } from "@ff-client/utils/urls";
+import { generateUuid } from "@ff-client/utils/uuid";
 import axios from "axios";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { v4 as uuid } from "uuid";
 import { permissionPresets } from "../limited-users/limited-users.presets";
 import {
   changedSetupValues,
@@ -177,7 +177,7 @@ export const SetupGuide = ({
   const [visitorName, setVisitorName] = useState(
     translate("Visitor confirmation"),
   );
-  const requestId = useRef(uuid());
+  const requestId = useRef(generateUuid());
   const saveRequest = useRef<AbortController | undefined>(undefined);
   const leaveAllowed = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
@@ -205,7 +205,7 @@ export const SetupGuide = ({
           setSelected({});
           setCreateProfile(false);
           setCreateTemplates(false);
-          requestId.current = uuid();
+          requestId.current = generateUuid();
         }
       })
       .catch(() => {

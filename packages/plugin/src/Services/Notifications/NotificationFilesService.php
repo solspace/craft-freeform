@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Services\Notifications;
 
-use CraftCms\Cms\Support\File;
 use CraftCms\Cms\Support\Flash;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\DataObjects\EmailTemplateException;
@@ -63,14 +62,14 @@ class NotificationFilesService extends BaseService implements NotificationsServi
         return null;
     }
 
-    public function create(string $name): NotificationTemplateRecord
+    public function create(string $name, ?string $sample = null): NotificationTemplateRecord
     {
         $settings = $this->getSettingsService()->getSettingsModel();
 
         $templateName = StringHelper::toSnakeCase($name);
         $extension = '.twig';
 
-        $templateDirectory = $settings->getAbsoluteEmailTemplateDirectory();
+        $templateDirectory = $this->getTemplateDirectory();
         if (null === $templateDirectory) {
             throw new NotificationException(
                 Freeform::t('Email Template directory not set'),
@@ -78,8 +77,8 @@ class NotificationFilesService extends BaseService implements NotificationsServi
             );
         }
 
-        $templatePath = $templateDirectory.'/'.$templateName.$extension;
-        if (file_exists($templatePath)) {
+        $templatePath = $this->getTemplatePath($templateDirectory, $templateName.$extension);
+        if (null === $templatePath || file_exists($templatePath)) {
             throw new NotificationException(
                 Freeform::t("Template '{name}' already exists", ['name' => $templateName.$extension]),
                 NotificationException::EXISTS,
@@ -87,8 +86,12 @@ class NotificationFilesService extends BaseService implements NotificationsServi
         }
 
         try {
-            File::writeToFile($templatePath, $settings->getEmailTemplateContent());
+            $written = $this->writeTemplate($templatePath, $settings->getEmailTemplateContent($sample), replaceExisting: false);
         } catch (\Exception) {
+            $written = false;
+        }
+
+        if (!$written) {
             throw new NotificationException(
                 'Could not get email template content. Please contact Solspace.',
                 NotificationException::NO_CONTENT,
@@ -98,12 +101,32 @@ class NotificationFilesService extends BaseService implements NotificationsServi
         return $this->getById($templateName.$extension);
     }
 
-    public function save(NotificationTemplateRecord $record): bool
+    public function save(NotificationTemplateRecord $record, bool $replaceExisting = true): bool
     {
-        $emailDirectory = Freeform::getInstance()->settings->getSettingsModel()->getAbsoluteEmailTemplateDirectory();
+        $emailDirectory = $this->getTemplateDirectory();
+        if (null === $emailDirectory) {
+            $record->addError('handle', 'Email Template directory not set');
 
-        $filepath = $emailDirectory.'/'.$record->filepath;
-        if (!file_exists($filepath)) {
+            return false;
+        }
+
+        $handle = $record->handle;
+        if (!\is_string($handle) || '' === trim($handle) || '.' === $handle || '..' === $handle) {
+            $record->addError('handle', 'Invalid template file name');
+
+            return false;
+        }
+
+        $newName = $handle.'.twig';
+        $target = $this->getTemplatePath($emailDirectory, $newName);
+        if (null === $target) {
+            $record->addError('handle', 'Invalid template file name');
+
+            return false;
+        }
+
+        $filepath = null !== $record->filepath ? $this->getTemplatePath($emailDirectory, $record->filepath) : null;
+        if (null !== $record->filepath && (null === $filepath || !is_file($filepath))) {
             $record->addError('handle', 'File does not exist');
 
             return false;
@@ -148,19 +171,54 @@ class NotificationFilesService extends BaseService implements NotificationsServi
             $output .= \PHP_EOL;
         }
 
-        $newName = $record->handle.'.twig';
-        if ($newName !== $record->filepath) {
-            @unlink($filepath);
-            $filepath = $emailDirectory.'/'.$newName;
+        $originalInode = null !== $filepath && $filepath !== $target ? @fileinode($filepath) : false;
+        $sameFile = false !== $originalInode && @fileinode($target) === $originalInode;
+        if (!$this->writeTemplate($target, $output, $filepath, $replaceExisting)) {
+            $record->addError('handle', 'Could not write the template file');
+
+            return false;
         }
 
-        $resource = fopen($filepath, 'w');
-        fwrite($resource, $output);
-        fclose($resource);
+        if (false !== $originalInode) {
+            clearstatcache(true);
+            $sourceInode = @fileinode($filepath);
+            $targetInode = @fileinode($target);
+            // Replacing a file may preserve its original casing on case-insensitive filesystems.
+            if ($sameFile && false !== $sourceInode && $sourceInode === $targetInode) {
+                if (!@rename($filepath, $target)) {
+                    $record->addError('handle', 'Could not rename the template file');
+
+                    return false;
+                }
+            } elseif ($sourceInode === $originalInode && false !== $targetInode && !@unlink($filepath)) {
+                $record->addError('handle', 'Could not remove the original template file');
+
+                return false;
+            }
+        }
 
         $record->id = $newName;
+        $record->filepath = $newName;
 
         return true;
+    }
+
+    public function duplicate(NotificationTemplateRecord $record): bool
+    {
+        $directory = $this->getTemplateDirectory();
+        if (null === $directory || null === $record->filepath) {
+            return false;
+        }
+
+        $source = $this->getTemplatePath($directory, $record->filepath);
+        $target = $this->getTemplatePath($directory, $record->handle.'-copy.twig');
+        if (null === $source || null === $target || !is_file($source)) {
+            return false;
+        }
+
+        $content = @file_get_contents($source);
+
+        return false !== $content && $this->writeTemplate($target, $content);
     }
 
     public function delete(mixed $id): bool
@@ -170,9 +228,129 @@ class NotificationFilesService extends BaseService implements NotificationsServi
             return false;
         }
 
-        $emailDirectory = $this->getSettingsService()->getSettingsModel()->getAbsoluteEmailTemplateDirectory();
-        unlink($emailDirectory.'/'.$record->filepath);
+        $directory = $this->getTemplateDirectory();
+        if (null === $directory || null === $record->filepath) {
+            return false;
+        }
 
-        return true;
+        $path = $this->getTemplatePath($directory, $record->filepath);
+
+        return null !== $path && is_file($path) && @unlink($path);
+    }
+
+    private function getTemplateDirectory(): ?string
+    {
+        $configured = $this->getSettingsService()->getSettingsModel()->getAbsoluteEmailTemplateDirectory();
+        $directory = null !== $configured && '' !== $configured ? realpath($configured) : false;
+
+        return false !== $directory && is_dir($directory) && \dirname($directory) !== $directory ? $directory : null;
+    }
+
+    private function getTemplatePath(string $directory, string $filename): ?string
+    {
+        // Existing file templates can contain spaces, dots, and other valid filename characters.
+        if (
+            '' === $filename
+            || '.' === $filename
+            || '..' === $filename
+            || str_contains($filename, '/')
+            || str_contains($filename, '\\')
+            || str_contains($filename, "\0")
+            || ('\\' === \DIRECTORY_SEPARATOR && str_contains($filename, ':'))
+        ) {
+            return null;
+        }
+
+        $path = $directory.\DIRECTORY_SEPARATOR.$filename;
+
+        return is_link($path) || (file_exists($path) && !is_file($path)) ? null : $path;
+    }
+
+    private function writeTemplate(string $target, string $content, ?string $original = null, bool $replaceExisting = true): bool
+    {
+        if (is_file($target)) {
+            if (!$replaceExisting) {
+                // A conversion can be retried after an identical copy was published.
+                return @file_get_contents($target) === $content;
+            }
+
+            return $this->updateTemplate($target, $content);
+        }
+
+        $directory = \dirname($target);
+        $temporary = @tempnam($directory, '.ff-notification-');
+        if (false === $temporary) {
+            return false;
+        }
+
+        try {
+            if (\dirname($temporary) !== $directory || @file_put_contents($temporary, $content) !== \strlen($content)) {
+                return false;
+            }
+
+            $permissions = null !== $original ? @fileperms($original) : false;
+
+            if (!@chmod($temporary, false === $permissions ? 0666 & ~umask() : $permissions & 0777)) {
+                return false;
+            }
+
+            return $replaceExisting ? @rename($temporary, $target) : @link($temporary, $target);
+        } finally {
+            if (is_file($temporary)) {
+                @unlink($temporary);
+            }
+        }
+    }
+
+    private function updateTemplate(string $path, string $content): bool
+    {
+        // Keep ownership and ACLs, and allow edits when the directory itself is read-only.
+        $file = @fopen($path, 'r+');
+        if (false === $file) {
+            return false;
+        }
+
+        try {
+            if (!flock($file, \LOCK_EX)) {
+                return false;
+            }
+
+            clearstatcache(true, $path);
+            $entry = @lstat($path);
+            $opened = fstat($file);
+            if (
+                false === $entry || false === $opened
+                || 0100000 !== ($entry['mode'] & 0170000)
+                || 1 !== $opened['nlink']
+                || $entry['dev'] !== $opened['dev']
+                || $entry['ino'] !== $opened['ino']
+            ) {
+                return false;
+            }
+
+            $previousContent = stream_get_contents($file);
+            if (false === $previousContent) {
+                return false;
+            }
+
+            if ($this->writeTemplateContents($file, $content)) {
+                return true;
+            }
+
+            $this->writeTemplateContents($file, $previousContent);
+
+            return false;
+        } finally {
+            fclose($file);
+        }
+    }
+
+    /** @param resource $file */
+    private function writeTemplateContents($file, string $content): bool
+    {
+        return rewind($file)
+            && @fwrite($file, $content) === \strlen($content)
+            && @ftruncate($file, \strlen($content))
+            && @fflush($file);
     }
 }

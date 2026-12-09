@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Library\Helpers;
 
 use craft\models\Volume;
+use CraftCms\Cms\Asset\Assets;
 use CraftCms\Cms\Asset\Elements\Asset;
 use Illuminate\Filesystem\FilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -183,7 +184,7 @@ class FileUploadPreviewHelperTest extends TestCase
         }));
 
         $twig->addFunction(new TwigFunction('app', fn (string $id) => match ($id) {
-            \CraftCms\Cms\Asset\Assets::class => $this->assets,
+            Assets::class => $this->assets,
         }));
 
         return $twig->render('freeform/submissions/fields/'.$template, [

@@ -5,7 +5,9 @@ namespace Solspace\Freeform\Tests\Events\Notifications;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Notifications\SendListeners\NotificationListener;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
 use Solspace\Freeform\Events\Notifications\AfterSaveNotificationEvent;
 use Solspace\Freeform\Events\Notifications\AfterSaveWrapperEvent;
 use Solspace\Freeform\Events\Notifications\BeforeSaveNotificationEvent;
@@ -21,6 +23,7 @@ use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
+use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\Notifications\NotificationWrappersService;
 use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 use yii\base\Event;
@@ -70,13 +73,17 @@ class NotificationLifecycleNativeTest extends TestCase
         });
 
         $listener = new class extends NotificationListener {
-            public function process(Form $form, NotificationInterface $notification, ?RecipientCollection $recipients, ?NotificationTemplate $template): array
+            public function process(SendNotificationsEvent $event, NotificationInterface $notification, ?RecipientCollection $recipients, ?NotificationTemplate $template): array
             {
-                return $this->getProcessedRecipientsAndTemplate($form, $notification, $recipients, $template);
+                return $this->getProcessedRecipientsAndTemplate($event, $notification, $recipients, $template);
             }
         };
 
-        [$recipients, $template] = $listener->process($this->createStub(Form::class), $notification, null, null);
+        [$recipients, $template] = $listener->process(new SendNotificationsEvent(
+            $this->createStub(Form::class),
+            $this->createStub(Submission::class),
+            $this->createStub(MailerService::class),
+        ), $notification, null, null);
 
         self::assertSame($replacement, $template);
         self::assertSame(['team@example.test'], $recipients->emailsToArray());

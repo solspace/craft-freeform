@@ -34,6 +34,7 @@ use Solspace\Freeform\Form\Settings\Settings as FormSettings;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Cache\Memo;
 use Solspace\Freeform\Library\Database\FormHandlerInterface;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FormExceptions\InvalidFormTypeException;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
@@ -170,6 +171,7 @@ class FormsService extends BaseService implements FormHandlerInterface
             ->join('sites as sites', 'sites.id', '=', 'forms_sites.siteId')
         ;
 
+        $this->excludeTrashedForms($query);
         if ($siteIds) {
             $query->whereIn('sites.id', $siteIds);
         }
@@ -215,7 +217,7 @@ class FormsService extends BaseService implements FormHandlerInterface
 
     public function getAllFormIds(?string $type = null): array
     {
-        $query = DB::table(FormRecord::TABLE_STD.' as forms')
+        $query = $this->excludeTrashedForms(DB::table(FormRecord::TABLE_STD.' as forms'))
             ->orderBy('forms.order', 'asc')
             ->orderBy('forms.name', 'asc')
         ;
@@ -228,7 +230,7 @@ class FormsService extends BaseService implements FormHandlerInterface
 
     public function getAllFormNames(bool $indexById = true, bool $orderByName = false): array
     {
-        $forms = DB::table(FormRecord::TABLE_STD.' as forms')
+        $forms = $this->excludeTrashedForms(DB::table(FormRecord::TABLE_STD.' as forms'))
             ->orderBy('forms.order', 'asc')
             ->orderBy('forms.name', 'asc')
             ->pluck('forms.name', 'forms.id')
@@ -368,10 +370,22 @@ class FormsService extends BaseService implements FormHandlerInterface
         );
     }
 
-    public function deleteById(int $formId): bool
+    public function deleteById(int $formId, bool $onlyIfEmpty = false, bool $trashOnly = false): bool
     {
         maxPowerCaptain();
-        $record = $this->getFormById($formId);
+        $supportsTrash = Schema::hasColumn(FormRecord::TABLE_STD, 'dateTrashed');
+        if ($trashOnly && !$supportsTrash) {
+            return false;
+        }
+
+        $record = $trashOnly
+            ? $this->loadForm(
+                static fn (Builder $query) => $query->where('forms.id', $formId)->whereNotNull('forms.dateTrashed'),
+                null,
+                null,
+                includeTrash: true,
+            )
+            : $this->getFormById($formId);
         if (!$record) {
             return false;
         }
@@ -382,39 +396,41 @@ class FormsService extends BaseService implements FormHandlerInterface
             return false;
         }
 
-        try {
-            $affectedRows = DB::transaction(static function () use ($formId): int {
-                $submissionQuery = Submission::find()
-                    ->formId($formId)
-                    ->skipContent(true)
-                ;
-
-                foreach ($submissionQuery->batch() as $submissions) {
-                    $ids = array_map(
-                        static fn (Submission $submission) => $submission->getId(),
-                        $submissions
-                    );
-
-                    if ($ids) {
-                        DB::table('elements')->whereIn('id', $ids)->delete();
-                    }
-                }
-
-                return DB::table(FormRecord::TABLE_STD)->where('id', $formId)->delete();
-            });
-
-            $contentTable = Submission::generateContentTableName($formId, $record->getHandle());
-            if (\is_string($contentTable) && str_starts_with($contentTable, '{{%') && str_ends_with($contentTable, '}}')) {
-                $contentTable = substr($contentTable, 3, -2);
+        $affectedRows = DB::transaction(static function () use ($formId, $onlyIfEmpty, $trashOnly, $supportsTrash): int {
+            $formQuery = DB::table(FormRecord::TABLE_STD)->where('id', $formId);
+            $row = (clone $formQuery)->lockForUpdate()->first($supportsTrash ? ['dateTrashed'] : ['id']);
+            if (!$row || $trashOnly !== (null !== ($row->dateTrashed ?? null))) {
+                return 0;
             }
-            Schema::dropIfExists($contentTable);
 
-            app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($record));
+            $submissions = DB::table(Submission::TABLE_STD)->where('formId', $formId);
+            if ($onlyIfEmpty && (clone $submissions)->lockForUpdate()->first(['id'])) {
+                return 0;
+            }
+            if (!$onlyIfEmpty) {
+                $submissions->select('id')->chunkById(100, static function ($rows): void {
+                    DB::table('elements')->whereIn('id', $rows->pluck('id')->all())->delete();
+                });
+            }
 
-            return (bool) $affectedRows;
-        } catch (\Exception $exception) {
-            throw $exception;
+            return $formQuery->delete();
+        });
+
+        if (!$affectedRows) {
+            return false;
         }
+
+        $contentTable = Submission::generateContentTableName($formId, $record->getHandle());
+        Schema::dropIfExists(SoftSchema::softName($contentTable));
+        $this->clearFormCache();
+        app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($record));
+
+        return true;
+    }
+
+    public function clearFormCache(): void
+    {
+        $this->cache->clear();
     }
 
     public function renderFormTemplate(Form $form, ?string $templateName): ?Markup
@@ -646,9 +662,9 @@ class FormsService extends BaseService implements FormHandlerInterface
      * @deprecated external callers should use {@see getAllForms()} / {@see getAllFormIds()} /
      *             {@see getAllFormNames()} or Illuminate `DB::table(FormRecord::TABLE_STD)`
      */
-    public function getFormQuery(): Builder
+    public function getFormQuery(bool $includeTrash = false): Builder
     {
-        return DB::table(FormRecord::TABLE_STD.' as forms')
+        $query = DB::table(FormRecord::TABLE_STD.' as forms')
             ->select([
                 'forms.uid',
                 'forms.id',
@@ -666,6 +682,8 @@ class FormsService extends BaseService implements FormHandlerInterface
             ->orderBy('forms.order', 'asc')
             ->orderBy('forms.name', 'asc')
         ;
+
+        return $includeTrash ? $query : $this->excludeTrashedForms($query);
     }
 
     /**
@@ -720,6 +738,15 @@ class FormsService extends BaseService implements FormHandlerInterface
     {
         $this->eloquentForms = $repository;
         $this->eloquentFormsFailed = false;
+    }
+
+    private function excludeTrashedForms(Builder $query): Builder
+    {
+        if (Schema::hasColumn(FormRecord::TABLE_STD, 'dateTrashed')) {
+            $query->whereNull('forms.dateTrashed');
+        }
+
+        return $query;
     }
 
     private function attachSitesToQuery(Builder $query, array|string|null $sites = null): void
@@ -843,12 +870,13 @@ class FormsService extends BaseService implements FormHandlerInterface
         ?string $site,
         ?string $uniqueId,
         ?callable $eloquentLookup = null,
+        bool $includeTrash = false,
     ): ?Form {
         $result = null;
         $resolved = false;
 
         // Site-scoped lookups need the freeform_forms_sites/sites joins.
-        if (null === $site && $eloquentLookup) {
+        if (!$includeTrash && null === $site && $eloquentLookup) {
             $repository = $this->getEloquentForms();
             if ($repository) {
                 try {
@@ -861,7 +889,7 @@ class FormsService extends BaseService implements FormHandlerInterface
         }
 
         if (!$resolved) {
-            $query = $this->getFormQuery();
+            $query = $this->getFormQuery($includeTrash);
             $whereModifier($query);
             $this->attachSitesToQuery($query, $site);
 
@@ -878,7 +906,7 @@ class FormsService extends BaseService implements FormHandlerInterface
         }
 
         try {
-            if ($uniqueId || $site) {
+            if ($uniqueId || $site || $includeTrash) {
                 return $this->createForm($result);
             }
 

@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Integrations\SpamBlocking;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\AfterFieldValidationEvent;
 use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
 use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
@@ -33,6 +34,10 @@ class SpamBlockingBundle extends FeatureBundle
 
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(BeforeValidateEvent::class, [$this, 'validate'])
+        ;
+
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterFieldValidationEvent::class, [$this, 'validateRemoteFilters'])
         ;
 
         ($dispatcher ?? app(FreeformDispatcher::class))
@@ -67,12 +72,44 @@ class SpamBlockingBundle extends FeatureBundle
             ->getForForm(
                 $form,
                 SpamBlockingIntegrationInterface::class,
-                filter: static fn ($integration) => !$integration instanceof AsyncSpamBlockingIntegrationInterface
+                filter: static fn ($integration) => !$integration instanceof AsyncSpamBlockingIntegrationInterface && !$integration instanceof RemoteSpamFilter
             )
         ;
 
         foreach ($integrations as $integration) {
             $integration->validate($form, $isDisplayErrors);
+        }
+    }
+
+    public function validateRemoteFilters(ValidationEvent $event): void
+    {
+        $form = $event->getForm();
+        if (!$event->isValid || !$form->isValid() || (!$form->isLastPage() && !$form->isGraphQLPosted()) || $form->isMarkedAsSpam()) {
+            return;
+        }
+
+        if ($form->isHeadlessPosted() && !\in_array($form->getProperties()->get('headlessIntent'), ['submit', 'next'], true)) {
+            return;
+        }
+
+        $settings = $this->plugin()->settings;
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
+            return;
+        }
+
+        if (app(FormMonitorProvider::class)->isRequestFromFormMonitor($form)) {
+            return;
+        }
+
+        foreach ($this->integrationsProvider->getForForm($form, RemoteSpamFilter::class) as $integration) {
+            $integration->validate($form, $settings->isSpamBehaviorDisplayErrors());
+            if ($form->isMarkedAsSpam()) {
+                break;
+            }
+        }
+
+        if ($form->hasErrors()) {
+            $event->setValidationOverride(false);
         }
     }
 

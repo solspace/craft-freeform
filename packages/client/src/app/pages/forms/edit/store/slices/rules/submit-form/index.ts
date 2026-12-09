@@ -1,8 +1,8 @@
 import type { Condition, SubmitFormRule } from "@ff-client/types/rules";
 import { Combinator, Operator } from "@ff-client/types/rules";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
-import { v4 } from "uuid";
 
 type SubmitFormRuleState = {
   item?: SubmitFormRule;
@@ -19,12 +19,12 @@ export const submitFormRulesSlice = createSlice({
     },
     add: (state) => {
       state.item = {
-        uid: v4(),
+        uid: generateUuid(),
         enabled: true,
         combinator: Combinator.Or,
         conditions: [
           {
-            uid: v4(),
+            uid: generateUuid(),
             field: "",
             operator: Operator.Equals,
             value: "",

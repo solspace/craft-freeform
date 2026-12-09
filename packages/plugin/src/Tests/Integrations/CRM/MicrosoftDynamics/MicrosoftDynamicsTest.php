@@ -10,14 +10,18 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
 use Solspace\Freeform\Bundles\Integrations\IntegrationsBundle;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Fields\FieldInterface;
@@ -291,6 +295,137 @@ class MicrosoftDynamicsTest extends TestCase
         }
     }
 
+    public function testDiscoversAccountFields(): void
+    {
+        $fields = $this->integration()->fetchFields('account', $this->client([
+            $this->metadata([$this->attribute('name', 'String', ['RequiredLevel' => ['Value' => 'ApplicationRequired']])]),
+        ]));
+
+        self::assertSame('account', $fields[0]->getCategory());
+        self::assertSame('name', $fields[0]->getHandle());
+        self::assertTrue($fields[0]->isRequired());
+        self::assertSame("/api/data/v9.2/EntityDefinitions(LogicalName='account')/Attributes", rawurldecode($this->history[0]['request']->getUri()->getPath()));
+    }
+
+    #[DataProvider('accountDeliveryProvider')]
+    public function testCreatesAccountsAndLinksContacts(array $settings, array $responses, array $expectedRequests): void
+    {
+        $integration = $this->integration($settings + [
+            'leadMapping' => (new FieldMapping())->add('subject', FieldMapItem::TYPE_PRESET, 'Test Lead'),
+            'accountMapping' => (new FieldMapping())->add('name', FieldMapItem::TYPE_PRESET, 'Test Company'),
+            'contactMapping' => (new FieldMapping())->add('lastname', FieldMapItem::TYPE_PRESET, 'Test Contact'),
+        ], [
+            new FieldObject('subject', 'Topic', 'string', 'lead'),
+            new FieldObject('name', 'Account Name', 'string', 'account'),
+            new FieldObject('lastname', 'Last Name', 'string', 'contact'),
+        ]);
+
+        $integration->push($this->form([]), $this->client($responses));
+
+        $requests = array_map(static fn ($entry) => [
+            $entry['request']->getUri()->getPath(),
+            json_decode((string) $entry['request']->getBody(), true),
+        ], $this->history);
+        self::assertSame($expectedRequests, $requests);
+    }
+
+    public static function accountDeliveryProvider(): iterable
+    {
+        $accountId = 'aabbccdd-1234-5678-abcd-0123456789ef';
+        $accountRequest = ['/api/data/v9.2/accounts', ['name' => 'Test Company']];
+        $contactRequest = ['/api/data/v9.2/contacts', ['lastname' => 'Test Contact', 'parentcustomerid_account@odata.bind' => '/accounts('.$accountId.')']];
+
+        yield 'account only' => [
+            ['mapAccounts' => true],
+            [new Response(204)],
+            [$accountRequest],
+        ];
+
+        yield 'existing account' => [
+            ['mapContacts' => true, 'contactAccountMode' => 'existing', 'contactAccountId' => $accountId],
+            [new Response(204)],
+            [$contactRequest],
+        ];
+
+        yield 'account created with the contact' => [
+            ['mapLeads' => true, 'mapAccounts' => true, 'mapContacts' => true, 'contactAccountMode' => 'new'],
+            [new Response(204), new Response(204, ['OData-EntityId' => 'https://example.crm4.dynamics.com/api/data/v9.2/accounts('.$accountId.')']), new Response(204)],
+            [['/api/data/v9.2/leads', ['subject' => 'Test Lead']], $accountRequest, $contactRequest],
+        ];
+
+        yield 'standalone contact alongside an account' => [
+            ['mapAccounts' => true, 'mapContacts' => true, 'contactAccountMode' => 'none'],
+            [new Response(204), new Response(204)],
+            [$accountRequest, ['/api/data/v9.2/contacts', ['lastname' => 'Test Contact']]],
+        ];
+
+        yield 'empty contact mapping skips relationship' => [
+            ['mapAccounts' => true, 'mapContacts' => true, 'contactAccountMode' => 'new', 'contactMapping' => null],
+            [new Response(204)],
+            [$accountRequest],
+        ];
+    }
+
+    #[DataProvider('invalidAccountLinkProvider')]
+    public function testInvalidAccountLinksStopBeforeWriting(array $settings, string $error): void
+    {
+        $integration = $this->integration($settings + [
+            'mapLeads' => true,
+            'leadMapping' => (new FieldMapping())->add('name', FieldMapItem::TYPE_PRESET, 'Test Lead'),
+            'mapContacts' => true,
+            'contactMapping' => (new FieldMapping())->add('lastname', FieldMapItem::TYPE_PRESET, 'Test Contact'),
+        ], [new FieldObject('name', 'Name', 'string', 'lead'), new FieldObject('lastname', 'Last Name', 'string', 'contact')]);
+        $this->expectException(IntegrationException::class);
+        $this->expectExceptionMessage($error);
+
+        try {
+            $integration->push($this->form([]), $this->client([]));
+        } finally {
+            self::assertSame([], $this->history);
+        }
+    }
+
+    public static function invalidAccountLinkProvider(): iterable
+    {
+        yield 'invalid existing account ID' => [
+            ['contactAccountMode' => 'existing', 'contactAccountId' => '/accounts(invalid)'],
+            'Dynamics Account ID',
+        ];
+
+        yield 'no account values to create' => [
+            ['contactAccountMode' => 'new', 'mapAccounts' => true],
+            'Map an Account for this submission',
+        ];
+    }
+
+    #[DataProvider('unavailableAccountProvider')]
+    public function testContactIsNotSentWithoutTheCreatedAccountId(Response $accountResponse, string $exception, string $message): void
+    {
+        $integration = $this->integration([
+            'mapAccounts' => true,
+            'accountMapping' => (new FieldMapping())->add('name', FieldMapItem::TYPE_PRESET, 'Test Company'),
+            'mapContacts' => true,
+            'contactMapping' => (new FieldMapping())->add('lastname', FieldMapItem::TYPE_PRESET, 'Test Contact'),
+            'contactAccountMode' => 'new',
+        ], [new FieldObject('name', 'Account Name', 'string', 'account'), new FieldObject('lastname', 'Last Name', 'string', 'contact')]);
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+
+        try {
+            $integration->push($this->form([]), $this->client([$accountResponse]));
+        } finally {
+            self::assertCount(1, $this->history);
+            self::assertSame('/api/data/v9.2/accounts', $this->history[0]['request']->getUri()->getPath());
+        }
+    }
+
+    public static function unavailableAccountProvider(): iterable
+    {
+        yield 'account creation rejected' => [new Response(400), RequestException::class, 'HTTP 400'];
+
+        yield 'account ID missing' => [new Response(204), IntegrationException::class, 'did not return its ID'];
+    }
+
     public function testPushUsesRealMappingPipelineAndPreservesTypedValues(): void
     {
         $fields = [
@@ -332,6 +467,68 @@ class MicrosoftDynamicsTest extends TestCase
         } finally {
             self::assertSame([], $this->history);
         }
+    }
+
+    #[DataProvider('partialDeliveryFailureProvider')]
+    public function testPartialDeliveryReportsRecordIdAndSafeFailure(ConnectException|Response $failure, string $message, ?int $status): void
+    {
+        $handler = new TestHandler();
+        $integration = $this->integration([
+            'mapLeads' => true,
+            'leadMapping' => (new FieldMapping())->add('lastname', FieldMapItem::TYPE_PRESET, 'Private submission value'),
+            'mapContacts' => true,
+            'contactMapping' => (new FieldMapping())->add('lastname', FieldMapItem::TYPE_PRESET, 'Private submission value'),
+        ], [new FieldObject('lastname', 'Last name', 'string', 'lead')], new Logger('dynamics', [$handler]));
+        $recordId = 'aabbccdd-1234-5678-abcd-0123456789ef';
+        $client = $this->client([
+            new Response(204, ['OData-EntityId' => 'https://example.crm4.dynamics.com/api/data/v9.2/leads('.$recordId.')']),
+            $failure,
+        ], ['headers' => ['Authorization' => 'Bearer private-token']]);
+        $submission = $this->createMock(Submission::class);
+        $submission->id = 42;
+        $form = $this->form([]);
+        $form->method('getSubmission')->willReturn($submission);
+
+        try {
+            $integration->push($form, $client);
+            self::fail('Expected the contact write to fail.');
+        } catch (ConnectException|RequestException $exception) {
+            self::assertSame('/api/data/v9.2/contacts', (string) $exception->getRequest()->getUri());
+            self::assertFalse($exception->getRequest()->hasHeader('Authorization'));
+            self::assertSame('', (string) $exception->getRequest()->getBody());
+            self::assertNull($exception->getPrevious());
+            if ($exception instanceof ConnectException) {
+                self::assertSame(['errno' => 28], $exception->getHandlerContext());
+            } else {
+                self::assertSame($status, $exception->getResponse()->getStatusCode());
+                self::assertSame('', (string) $exception->getResponse()->getBody());
+            }
+            self::assertStringNotContainsString('Private submission value', $exception->getMessage());
+        }
+
+        self::assertCount(2, $this->history);
+        $records = array_values(array_filter($handler->getRecords(), static fn ($record) => isset($record['context']['recordType'])));
+        self::assertCount(2, $records);
+        self::assertSame('Microsoft Dynamics lead created.', $records[0]['message']);
+        self::assertSame(42, $records[0]['context']['submissionId']);
+        self::assertSame($recordId, $records[0]['context']['recordId']);
+        self::assertSame($message, $records[1]['message']);
+        self::assertSame(['submissionId' => 42, 'recordType' => 'contact', 'httpStatus' => $status], $records[1]['context']);
+    }
+
+    public static function partialDeliveryFailureProvider(): iterable
+    {
+        yield 'rejected write' => [
+            new Response(403, [], '{"error":{"message":"Private submission value"}}'),
+            'Microsoft Dynamics contact creation was rejected.',
+            403,
+        ];
+
+        yield 'transport timeout' => [
+            new ConnectException('Private submission value', new Request('POST', '/contacts', ['Authorization' => 'Bearer private-token'], 'Private submission value'), null, ['errno' => 28, 'error' => 'Private submission value']),
+            'Microsoft Dynamics contact creation could not be confirmed.',
+            null,
+        ];
     }
 
     #[DataProvider('skipProvider')]
@@ -471,9 +668,9 @@ class MicrosoftDynamicsTest extends TestCase
         self::assertFalse(MicrosoftDynamicsValueConverter::convert($field, '', $unchecked));
     }
 
-    private function integration(array $properties = [], ?array $fields = null): MicrosoftDynamics
+    private function integration(array $properties = [], ?array $fields = null, ?LoggerInterface $logger = null): MicrosoftDynamics
     {
-        $arguments = [1, 2, 'integration-uid', 'instance-uid', true, false, 'dynamics', 'Dynamics', new Type('Microsoft Dynamics 365', Type::TYPE_CRM), new NullLogger()];
+        $arguments = [1, 2, 'integration-uid', 'instance-uid', true, false, 'dynamics', 'Dynamics', new Type('Microsoft Dynamics 365', Type::TYPE_CRM), $logger ?? new NullLogger()];
         if (null === $fields) {
             $integration = new MicrosoftDynamics(...$arguments);
         } else {

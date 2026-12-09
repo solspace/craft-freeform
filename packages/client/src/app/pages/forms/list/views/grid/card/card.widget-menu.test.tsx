@@ -7,9 +7,17 @@ import { WidgetTypeMenu } from "./card.widget-menu";
 vi.mock("@ff-client/utils/translations", () => ({
   default: (text: string) => text,
 }));
-const permission = vi.hoisted(() => ({ activity: true }));
+const permission = vi.hoisted(() => ({
+  activity: true,
+  integrations: "manage",
+}));
 vi.mock("@config/freeform/freeform.config", () => ({
   default: {
+    permissions: {
+      get integrations() {
+        return permission.integrations;
+      },
+    },
     metadata: {
       freeform: {
         get canViewActivity() {
@@ -27,6 +35,7 @@ beforeEach(async () => {
   ).IS_REACT_ACT_ENVIRONMENT = true;
   select.mockReset();
   permission.activity = true;
+  permission.integrations = "manage";
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -49,6 +58,7 @@ it.each([
   ["Recent Submissions", "recent"],
   ["Quick Form", "quick-form"],
   ["Activity & Health", "activity-health"],
+  ["Integration Status", "integration-status"],
 ])("selects %s and closes the menu", async (label, type) => {
   const trigger = host.querySelector("button");
   await act(async () => {
@@ -63,6 +73,7 @@ it.each([
     "Recent Submissions",
     "Quick Form",
     "Activity & Health",
+    "Integration Status",
   ]);
   await act(async () =>
     buttons.find((button) => button.textContent === label).click(),
@@ -93,5 +104,13 @@ it("does not offer log data to users without log access", async () => {
   await act(async () => host.querySelector("button").click());
   expect(document.querySelector('[role="dialog"]').textContent).not.toContain(
     "Activity & Health",
+  );
+});
+
+it("does not offer Integration Status without integrations access", async () => {
+  permission.integrations = "none";
+  await act(async () => host.querySelector("button").click());
+  expect(document.querySelector('[role="dialog"]').textContent).not.toContain(
+    "Integration Status",
   );
 });

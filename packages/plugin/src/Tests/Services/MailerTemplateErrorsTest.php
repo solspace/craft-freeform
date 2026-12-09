@@ -222,7 +222,8 @@ class MailerTemplateErrorsTest extends TestCase
         $form->method('getId')->willReturn(7);
         $this->activity->expects(self::once())->method('record')->with('email-error', 7, null, self::callback(static function ($metadata) {
             self::assertSame(ActivityContext::MAIL_TEMPLATE_SYNTAX, $metadata['reasonCode']);
-            self::assertStringContainsString('Notification: Plain-text body', $metadata['diagnostics']['message']);
+            self::assertSame('Plain-text body', ActivityContext::MAIL_COMPONENTS[$metadata['mailComponent']]);
+            self::assertSame(1, $metadata['twigLine']);
             self::assertStringNotContainsString('__string_template__', json_encode($metadata));
             self::assertStringNotContainsString('{% set', json_encode($metadata));
 

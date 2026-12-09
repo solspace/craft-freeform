@@ -1,5 +1,10 @@
 # Solspace Freeform Changelog
 
+## 5.19.6 - 2026-12-09
+
+### Fixed
+- Fixed upgrades on MySQL with `sql_require_primary_key=ON` by adding a primary key when Freeform creates the AI field failures table. [#2741](https://github.com/solspace/craft-freeform/issues/2741)
+
 ## 5.19.5 - 2026-12-08
 
 ### Added

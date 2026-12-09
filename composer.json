@@ -1,7 +1,7 @@
 {
   "name": "solspace/craft-freeform",
   "description": "Client-friendly form builder with email notifications and submissions.",
-  "version": "5.19.5",
+  "version": "5.19.6",
   "type": "craft-plugin",
   "authors": [
     {

@@ -25,7 +25,12 @@ use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegration;
 
 #[Edition(Edition::PRO)]
-#[Type(name: 'Tripleseat', type: Type::TYPE_CRM, readme: __DIR__.'/README.md')]
+#[Type(
+    name: 'Tripleseat',
+    type: Type::TYPE_CRM,
+    readme: __DIR__.'/README.md',
+    iconPath: __DIR__.'/icon.svg',
+)]
 class Tripleseat extends CRMIntegration
 {
     protected const LOG_CATEGORY = 'Tripleseat';

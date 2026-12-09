@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SiteCrumb } from "./breadcrumbs.site";
+import { CraftSiteCrumb, SiteCrumb } from "./breadcrumbs.site";
 
 const { change } = vi.hoisted(() => ({ change: vi.fn() }));
 vi.mock("@config/freeform/freeform.config", () => ({
@@ -76,4 +76,26 @@ describe("breadcrumb site switcher", () => {
     await act(() => document.body.click());
     expect(container.querySelector("#site-crumb-menu")).toBeNull();
   });
+});
+
+it("passes site choices and selection to Craft's native action menu", async () => {
+  class ActionMenu extends HTMLElement {
+    actions: {
+      label: string;
+      current: boolean;
+      onClick: () => void;
+    }[] = [];
+  }
+
+  customElements.define("craft-action-menu", ActionMenu);
+  await act(() => root.render(<CraftSiteCrumb />));
+  const crumb = container.querySelector("craft-breadcrumb-item");
+  const menu = crumb?.querySelector<ActionMenu>("craft-action-menu");
+  expect(menu?.getAttribute("slot")).toBe("suffix");
+  expect(menu?.actions.map(({ label, current }) => [label, current])).toEqual([
+    ["English", true],
+    ["French", false],
+  ]);
+  menu?.actions[1].onClick();
+  expect(change).toHaveBeenCalledWith("french");
 });

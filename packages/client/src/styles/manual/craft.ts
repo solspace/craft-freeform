@@ -1,45 +1,24 @@
 import { createGlobalStyle } from "styled-components";
 
 const style = createGlobalStyle`
-  /* Only lay out our React breadcrumbs; Craft owns the surrounding header. */
-  .cp-header-bar__breadcrumbs:has(> .freeform-breadcrumbs) {
-    display: flex;
-    align-items: center;
-    gap: var(--c-spacing-md);
-    min-width: 0;
-  }
+  .cp-header-bar__breadcrumbs craft-breadcrumbs.freeform-breadcrumbs {
+    --c-icon-size: var(--c-size-icon-xs);
+    margin-inline-start: 1px;
 
-  .cp-header-bar__breadcrumbs > .freeform-breadcrumbs {
-    min-width: 0;
-    font-size: var(--text-xs, 0.75rem);
-
-    ul {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: var(--c-spacing-md);
-      margin: 0;
-      padding: 0;
-      list-style: none;
+    craft-breadcrumb-item > .cp-link:hover {
+      text-decoration: underline;
     }
 
-    li {
-      display: flex;
-      align-items: center;
-      gap: var(--c-spacing-md);
-
-      &::before {
-        content: '/';
-        color: var(--c-text-quiet);
-      }
-
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
+    .freeform-site-crumb-trigger {
+      margin-inline-start: calc(var(--c-spacing-sm) * -1);
     }
   }
 
+  .cp-header-bar__breadcrumbs:has(
+    .cp-header-bar__system:not(.cp-header-bar__system--collapsed)
+  ) craft-breadcrumbs.freeform-breadcrumbs {
+    margin-inline-start: calc(var(--c-spacing-md) * 2 + 1px);
+  }
 `;
 
 export default style;

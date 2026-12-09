@@ -1,7 +1,9 @@
+import translate from "@ff-client/utils/translations";
 import type React from "react";
 import type { PropsWithChildren } from "react";
 import {
   createContext,
+  createElement,
   useCallback,
   useContext,
   useEffect,
@@ -11,7 +13,7 @@ import {
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 
-import { SiteCrumb } from "./breadcrumbs.site";
+import { CraftSiteCrumb, SiteCrumb } from "./breadcrumbs.site";
 import type { Breadcrumb } from "./breadcrumbs.types";
 
 type ContextType = {
@@ -52,9 +54,12 @@ export const BreadcrumbProvider: React.FC<PropsWithChildren> = ({
   children,
 }) => {
   const [stack, setStack] = useState<Breadcrumb[]>([]);
-  const portal =
-    document.getElementById("crumbs") ??
-    document.querySelector<HTMLElement>(".cp-header-bar__breadcrumbs");
+  const craftHeader = document.querySelector<HTMLElement>(
+    ".cp-header-bar__breadcrumbs",
+  );
+  // The native row also holds Craft's home control on narrow or condensed headers.
+  const craftRow = craftHeader?.firstElementChild ?? craftHeader;
+  const legacyHeader = document.getElementById("crumbs");
 
   const push = useCallback((crumb: Breadcrumb): void => {
     setStack((stack) => {
@@ -110,35 +115,69 @@ export const BreadcrumbProvider: React.FC<PropsWithChildren> = ({
   }, []);
 
   useEffect(() => {
-    const crumbs = document.getElementById("crumbs");
-    if (!crumbs) return;
-    crumbs.style.display = "block";
-    crumbs.style.overflow = "initial";
-    crumbs.classList.remove("empty");
-  }, []);
+    if (craftHeader || !legacyHeader) return;
+    legacyHeader.style.display = "block";
+    legacyHeader.style.overflow = "initial";
+    legacyHeader.classList.remove("empty");
+  }, [craftHeader, legacyHeader]);
 
   return (
     <BreadcrumbContext.Provider value={{ stack, push, pop, update }}>
       {children}
-      {portal &&
-        createPortal(
-          <nav
-            aria-label="Breadcrumbs"
-            className="breadcrumbs freeform-breadcrumbs"
-          >
-            <ul id="crumb-list" className="breadcrumb-list">
-              <SiteCrumb />
-              {stack.map(({ label, url, external }, i) => (
-                <li key={i} className="crumb">
-                  {external && <a href={url}>{label}</a>}
-                  {!external && <Link to={url}>{label}</Link>}
-                </li>
-              ))}
-            </ul>
-          </nav>,
-          portal,
-        )}
-      {}
+      {craftRow
+        ? createPortal(
+            createElement(
+              "craft-breadcrumbs",
+              {
+                className: "text-xs freeform-breadcrumbs",
+                label: translate("Breadcrumbs"),
+              },
+              <CraftSiteCrumb />,
+              stack.map(({ id, label, url, external }, index) => {
+                const labelElement = (
+                  <span className="text-box-trim">{label}</span>
+                );
+                const className = "inline-flex cp-link";
+                const content =
+                  index === stack.length - 1 ? (
+                    labelElement
+                  ) : external ? (
+                    <a className={className} href={url}>
+                      {labelElement}
+                    </a>
+                  ) : (
+                    <Link className={className} to={url}>
+                      {labelElement}
+                    </Link>
+                  );
+
+                return createElement(
+                  "craft-breadcrumb-item",
+                  { key: id },
+                  content,
+                );
+              }),
+            ),
+            craftRow,
+          )
+        : legacyHeader &&
+          createPortal(
+            <nav
+              aria-label="Breadcrumbs"
+              className="breadcrumbs freeform-breadcrumbs"
+            >
+              <ul id="crumb-list" className="breadcrumb-list">
+                <SiteCrumb />
+                {stack.map(({ id, label, url, external }) => (
+                  <li key={id} className="crumb">
+                    {external && <a href={url}>{label}</a>}
+                    {!external && <Link to={url}>{label}</Link>}
+                  </li>
+                ))}
+              </ul>
+            </nav>,
+            legacyHeader,
+          )}
     </BreadcrumbContext.Provider>
   );
 };

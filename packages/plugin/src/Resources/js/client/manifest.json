@@ -1,6 +1,6 @@
 {
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js": {
-    "file": "assets/de-B2f-Vlls.js",
+    "file": "assets/de-BHBrpd9L.js",
     "name": "de",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js": {
-    "file": "assets/fr-D9ZhK_yC.js",
+    "file": "assets/fr-Cvfq_0Nz.js",
     "name": "fr",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
     "isDynamicEntry": true,
@@ -18,7 +18,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js": {
-    "file": "assets/it-Bfkm3cpQ.js",
+    "file": "assets/it-BLGVu1wF.js",
     "name": "it",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
     "isDynamicEntry": true,
@@ -27,7 +27,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js": {
-    "file": "assets/nl-CK7YWMxB.js",
+    "file": "assets/nl-DChCqIEc.js",
     "name": "nl",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
     "isDynamicEntry": true,
@@ -39,16 +39,16 @@
     "file": "assets/status-DQ2TQNLb.svg",
     "src": "../plugin/src/Resources/icons/status.svg"
   },
-  "_confirm-submissions.modal-DJV8p9Mk.js": {
-    "file": "assets/confirm-submissions.modal-DJV8p9Mk.js",
+  "_confirm-submissions.modal-Dj47zk_i.js": {
+    "file": "assets/confirm-submissions.modal-Dj47zk_i.js",
     "name": "confirm-submissions.modal",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-BcKeSvLj.js"
+      "_react-redux-BISUfQIy.js"
     ]
   },
-  "_react-redux-BcKeSvLj.js": {
-    "file": "assets/react-redux-BcKeSvLj.js",
+  "_react-redux-BISUfQIy.js": {
+    "file": "assets/react-redux-BISUfQIy.js",
     "name": "react-redux",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js"
@@ -59,37 +59,37 @@
     "name": "rolldown-runtime"
   },
   "src/app/pages/ai/ai.usage-chart.tsx": {
-    "file": "assets/ai.usage-chart-Ls9Nm8jM.js",
+    "file": "assets/ai.usage-chart-pyWdNPGD.js",
     "name": "ai.usage-chart",
     "src": "src/app/pages/ai/ai.usage-chart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-BcKeSvLj.js",
+      "_react-redux-BISUfQIy.js",
       "src/index.tsx"
     ]
   },
   "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx": {
-    "file": "assets/settings.usage-CDLC-oDI.js",
+    "file": "assets/settings.usage-DOqkhzJZ.js",
     "name": "settings.usage",
     "src": "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-BcKeSvLj.js",
-      "_confirm-submissions.modal-DJV8p9Mk.js",
+      "_react-redux-BISUfQIy.js",
+      "_confirm-submissions.modal-Dj47zk_i.js",
       "src/index.tsx"
     ]
   },
   "src/app/pages/forms/list/modals/wizard/wizard.tsx": {
-    "file": "assets/wizard-D0X6xMJ8.js",
+    "file": "assets/wizard-SIrVm6s0.js",
     "name": "wizard",
     "src": "src/app/pages/forms/list/modals/wizard/wizard.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-BcKeSvLj.js",
-      "_confirm-submissions.modal-DJV8p9Mk.js",
+      "_react-redux-BISUfQIy.js",
+      "_confirm-submissions.modal-Dj47zk_i.js",
       "src/index.tsx"
     ]
   },
@@ -98,14 +98,14 @@
     "src": "src/assets/icons/formatting-templates/daisyui.svg"
   },
   "src/index.tsx": {
-    "file": "assets/index-BLIjrqWX.js",
+    "file": "assets/index-fUDU81oK.js",
     "name": "index",
     "src": "src/index.tsx",
     "isEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-BcKeSvLj.js",
-      "_confirm-submissions.modal-DJV8p9Mk.js"
+      "_react-redux-BISUfQIy.js",
+      "_confirm-submissions.modal-Dj47zk_i.js"
     ],
     "dynamicImports": [
       "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",

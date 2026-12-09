@@ -54,6 +54,7 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\SpamReasonRecord;
+use Solspace\Freeform\Records\StatusRecord;
 use Solspace\Freeform\Services\NotesService;
 
 use function CraftCms\Cms\craftAuth;
@@ -694,10 +695,18 @@ class Submission extends Element
 
     public static function sortOptions(): array
     {
-        return array_merge(
-            ['title' => Freeform::t('Submission')],
-            parent::sortOptions()
-        );
+        $options = parent::sortOptions();
+        foreach (['status' => StatusRecord::TABLE_STD.'.name', 'form' => FormRecord::TABLE_STD.'.name'] as $attribute => $column) {
+            if (isset($options[$attribute]) && \is_string($options[$attribute])) {
+                $options[$attribute] = [
+                    'label' => $options[$attribute],
+                    'attribute' => $attribute,
+                    'orderBy' => $column,
+                ];
+            }
+        }
+
+        return ['title' => Freeform::t('Submission'), ...$options];
     }
 
     public function getCurrentRevision(): ?ElementInterface

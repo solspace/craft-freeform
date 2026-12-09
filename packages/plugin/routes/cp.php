@@ -997,7 +997,7 @@ $registerCpPages = static function (string $namePrefix): void {
     Route::post('widgets/refresh', [WidgetsRefreshController::class, 'refresh'])->name($namePrefix.'widgets.refresh');
 
     // Submissions + spam: Soft index mutations + index/edit HTML + export/save/delete/allow/block-ip.
-    Route::get('submissions', [SubmissionsPageController::class, 'index'])
+    Route::match(['GET', 'POST'], 'submissions', [SubmissionsPageController::class, 'index'])
         ->defaults('spam', false)
         ->name($namePrefix.'submissions')
     ;
@@ -1035,7 +1035,7 @@ $registerCpPages = static function (string $namePrefix): void {
         ->name($namePrefix.'submissions.undo')
     ;
 
-    Route::get('spam', [SubmissionsPageController::class, 'index'])
+    Route::match(['GET', 'POST'], 'spam', [SubmissionsPageController::class, 'index'])
         ->defaults('spam', true)
         ->name($namePrefix.'spam')
     ;

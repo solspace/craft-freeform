@@ -84,9 +84,12 @@ final class SubmissionsPageController
         private readonly IntegrationsService $integrations,
     ) {}
 
-    public function index(?string $formHandle = null, bool $spam = false): Response
+    public function index(Request $request): Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
+
+        $formHandle = $request->route('formHandle');
+        $spam = (bool) $request->route('spam', false);
 
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SubmissionIndexLegacyAsset::class);
 

@@ -2,11 +2,15 @@
 
 namespace Solspace\Freeform\Tests\Elements;
 
+use CraftCms\Cms\Element\ElementIndexes;
+use CraftCms\Cms\Element\ElementSources as ElementSourcesService;
+use CraftCms\Cms\Support\Facades\ElementSources;
 use CraftCms\Cms\Support\Facades\Template;
 use CraftCms\Cms\View\TemplateManager;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
@@ -69,6 +73,41 @@ class SubmissionNativeDatabaseTest extends TestCase
         $submission = $this->createPartialMock(Submission::class, []);
 
         self::assertSame('Anonymous Patel', Submission::generateTitle($submission, $form));
+    }
+
+    #[TestWith(['status', 'asc', [2, 1]])]
+    #[TestWith(['status', 'desc', [1, 2]])]
+    #[TestWith(['form', 'asc', [1, 2]])]
+    public function testNativeIndexSortsByStatusAndFormNames(string $field, string $direction, array $expected): void
+    {
+        DB::statement('CREATE TABLE freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER, statusId INTEGER)');
+        DB::statement('CREATE TABLE freeform_forms (id INTEGER PRIMARY KEY, name TEXT)');
+        DB::statement('CREATE TABLE freeform_statuses (id INTEGER PRIMARY KEY, name TEXT)');
+        DB::table('freeform_submissions')->insert([
+            ['id' => 1, 'formId' => 2, 'statusId' => 1],
+            ['id' => 2, 'formId' => 1, 'statusId' => 2],
+        ]);
+        DB::table('freeform_forms')->insert([['id' => 1, 'name' => 'Support'], ['id' => 2, 'name' => 'Contact']]);
+        DB::table('freeform_statuses')->insert([['id' => 1, 'name' => 'Open'], ['id' => 2, 'name' => 'Closed']]);
+
+        $sources = $this->createStub(ElementSourcesService::class);
+        $sources->method('getAvailableTableAttributes')->willReturn(collect([
+            'status' => ['label' => 'Status'],
+            'form' => ['label' => 'Form'],
+        ]));
+        ElementSources::swap($sources);
+        $builder = DB::table('freeform_submissions')
+            ->join('freeform_forms', 'freeform_forms.id', '=', 'freeform_submissions.formId')
+            ->join('freeform_statuses', 'freeform_statuses.id', '=', 'freeform_submissions.statusId')
+        ;
+        $query = $this->createStub(SubmissionQuery::class);
+        $query->method('getQuery')->willReturn($builder);
+
+        (new ElementIndexes($sources))->applySort(Submission::class, $query, '*', [
+            ['field' => $field, 'direction' => $direction],
+        ]);
+
+        self::assertSame($expected, $builder->pluck('freeform_submissions.id')->all());
     }
 
     public function testFormsWithStoredContentIgnoreSpamTrashedAndOtherForms(): void

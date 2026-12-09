@@ -57,7 +57,6 @@
 ]|filter(section => section.cards) %}
 <div class="ff-overview">
     {% for group in cardGroups ?? (cards ? [{cards: cards, title: null}] : []) %}
-        {% if not loop.first %}<hr>{% endif %}
         {% if group.title %}
             <section class="ff-overview-group" aria-labelledby="ff-overview-group-{{ loop.index }}">
                 <h2 id="ff-overview-group-{{ loop.index }}">{{ group.title }}</h2>
@@ -68,7 +67,6 @@
         {% endif %}
     {% endfor %}
     {% for section in sections %}
-        {% if cards or not loop.first %}<hr>{% endif %}
         <section class="ff-overview-restricted ff-overview-{{ section.handle }}" aria-labelledby="ff-overview-{{ section.handle }}-heading">
             <h2 id="ff-overview-{{ section.handle }}-heading">
                 {{ overview.icon(section.icon) }}
@@ -97,24 +95,40 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto 1fr;
     align-items: center;
-    gap: .625rem .75rem;
+    column-gap: .75rem;
     height: 100%;
     padding: .875rem 1rem;
-    border: 1px solid var(--hairline-color, #dbe3eb);
-    border-radius: .5rem;
-    color: var(--text-color, inherit);
+    border: 1px solid var(--c-color-neutral-border-quiet);
+    border-radius: var(--c-radius-md);
+    color: var(--c-text-default);
+}
+
+a.ff-overview-card {
+    background: var(--c-surface-raised);
 }
 
 a.ff-overview-card:is(:hover, :focus-visible) {
-    color: var(--text-color, inherit);
+    color: var(--c-color-info-on-quiet);
     text-decoration: none;
-    border-color: var(--link-color, #0b69a3);
-    background: color-mix(in srgb, var(--link-color, #0b69a3) 4%, transparent);
+    border-color: var(--c-color-info-border-quiet);
+    background: var(--c-color-info-fill-quiet);
 }
 
-.ff-overview-arrow,
+a.ff-overview-card:is(:hover, :focus-visible) :is(h2, h3, p, .ff-overview-icon, .ff-overview-arrow) {
+    color: inherit;
+}
+
+a.ff-overview-card:is(:hover, :focus-visible) .ff-overview-icon {
+    background: color-mix(in oklab, currentColor 12%, transparent);
+}
+
+.ff-overview-arrow {
+    color: var(--c-text-link);
+}
+
 a.ff-overview-card .ff-overview-icon {
-    color: var(--link-color, #0b69a3);
+    color: var(--c-color-accent-on-quiet);
+    background: var(--c-color-accent-fill-quiet);
 }
 
 .ff-overview-card :is(h2, h3) {
@@ -124,10 +138,10 @@ a.ff-overview-card .ff-overview-icon {
 }
 
 .ff-overview-card p {
-    grid-column: 1 / -1;
+    grid-column: 2 / -1;
     align-self: start;
     margin: 0;
-    color: var(--medium-text-color, #596775);
+    color: var(--c-text-quiet);
     line-height: 1.5;
 }
 
@@ -138,6 +152,7 @@ a.ff-overview-card .ff-overview-icon {
     block-size: 2.25rem;
     border-radius: .5rem;
     background: color-mix(in srgb, currentColor 8%, transparent);
+    translate: 0 var(--c-spacing-sm);
 }
 
 .ff-overview-icon svg {
@@ -159,9 +174,8 @@ a.ff-overview-card .ff-overview-icon {
     transform: scaleX(-1);
 }
 
-.ff-overview > hr {
-    margin-block: 1.25rem 1rem;
-    margin-inline: calc(-1 * var(--pane-padding, 24px));
+.ff-overview > section:not(:first-child) {
+    margin-block-start: var(--c-spacing-xl);
 }
 
 .ff-overview-group > h2 {
@@ -174,12 +188,8 @@ a.ff-overview-card .ff-overview-icon {
     align-items: center;
     gap: .375rem;
     margin: 0 0 .75rem;
-    color: #737c88;
+    color: var(--c-text-quiet);
     font-size: .875rem;
-}
-
-:root[data-dark-mode="dark"] .ff-overview-restricted > h2 {
-    color: #a0a8b3;
 }
 
 .ff-overview-restricted > h2 svg {
@@ -189,18 +199,9 @@ a.ff-overview-card .ff-overview-icon {
 }
 
 .ff-overview-restricted .ff-overview-card {
-    gap: .375rem .5rem;
+    column-gap: .5rem;
     padding: .625rem .75rem;
-    border-color: color-mix(in srgb, var(--hairline-color, #dbe3eb) 70%, transparent);
-    color: #a9b1bc;
-}
-
-:root[data-dark-mode="dark"] .ff-overview-restricted .ff-overview-card {
-    color: #67717e;
-}
-
-.ff-overview-restricted .ff-overview-card :is(h3, .ff-overview-icon) {
-    color: color-mix(in srgb, currentColor 88%, var(--text-color, #3f4d5a));
+    color: var(--c-text-quiet);
 }
 
 .ff-overview-restricted .ff-overview-card h3 {
@@ -209,13 +210,8 @@ a.ff-overview-card .ff-overview-icon {
 }
 
 .ff-overview-restricted .ff-overview-card p {
-    color: #b8bfc9;
     font-size: .8125rem;
     line-height: 1.45;
-}
-
-:root[data-dark-mode="dark"] .ff-overview-restricted .ff-overview-card p {
-    color: #59636f;
 }
 
 .ff-overview-restricted .ff-overview-icon {

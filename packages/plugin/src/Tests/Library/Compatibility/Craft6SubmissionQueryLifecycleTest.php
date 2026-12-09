@@ -41,13 +41,45 @@ class Craft6SubmissionQueryLifecycleTest extends TestCase
         $query->applyBeforeQueryCallbacks();
     }
 
+    public function testFormAndStatusSortByNameInTheRequestedOrder(): void
+    {
+        $query = $this->query();
+        $builder = $query->getQuery();
+        $connection = $builder->getConnection();
+        $connection->statement('CREATE TABLE freeform_forms (id INTEGER PRIMARY KEY, name TEXT)');
+        $connection->statement('CREATE TABLE freeform_statuses (id INTEGER PRIMARY KEY, name TEXT)');
+        $connection->table('freeform_forms')->insert([
+            ['id' => 1, 'name' => 'Second'], ['id' => 2, 'name' => 'First'],
+        ]);
+        $connection->table('freeform_statuses')->insert([
+            ['id' => 2, 'name' => 'Closed'], ['id' => 3, 'name' => 'Open'], ['id' => 1, 'name' => 'Pending'],
+        ]);
+        $builder->select('freeform_submissions.id')
+            ->join('freeform_forms', 'freeform_forms.id', '=', 'freeform_submissions.formId')
+            ->join('freeform_statuses', 'freeform_statuses.id', '=', 'freeform_submissions.statusId')
+            ->reorder()
+        ;
+        $query->orderBy('form')->orderByDesc('status')->orderBy('freeform_submissions.id');
+
+        (new \ReflectionMethod(SubmissionQuery::class, 'prepareOrderBy'))->invoke($query, []);
+
+        self::assertSame([
+            ['column' => 'freeform_forms.name', 'direction' => 'asc'],
+            ['column' => 'freeform_statuses.name', 'direction' => 'desc'],
+            ['column' => 'freeform_submissions.id', 'direction' => 'asc'],
+        ], $builder->orders);
+        self::assertSame([23, 22, 11], $builder->pluck('freeform_submissions.id')->all());
+    }
+
     private function query(): SubmissionQuery
     {
         $connection = new Connection(new \PDO('sqlite::memory:'));
         $connection->setQueryGrammar(new SQLiteGrammar($connection));
-        $connection->statement('CREATE TABLE freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER)');
+        $connection->statement('CREATE TABLE freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER, statusId INTEGER)');
         $connection->table('freeform_submissions')->insert([
-            ['id' => 11, 'formId' => 1], ['id' => 22, 'formId' => 2], ['id' => 23, 'formId' => 2],
+            ['id' => 11, 'formId' => 1, 'statusId' => 1],
+            ['id' => 22, 'formId' => 2, 'statusId' => 2],
+            ['id' => 23, 'formId' => 2, 'statusId' => 3],
         ]);
 
         return new class($connection) extends SubmissionQuery {

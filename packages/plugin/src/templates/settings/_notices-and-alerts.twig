@@ -2,6 +2,7 @@
 
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% set segments = app('request').craftPath()|split('/') %}
 {% set segment3 = segments[2] ?? null %}
@@ -22,7 +23,7 @@
 
     {% if freeform.edition.isAtLeast('lite') %}
 
-        <h2 class="first">{{ "Email Alerts"|t('freeform') }}</h2>
+        <h2 class="first">{{ heading.label('Email Alerts'|t('freeform'), 'envelope') }}</h2>
 
         {{ forms.textField({
             class: "code",
@@ -37,7 +38,7 @@
 
         <hr>
 
-        <h2>{{ "Digests"|t('freeform') }}</h2>
+        <h2>{{ heading.label('Digests'|t('freeform'), 'envelopes-bulk') }}</h2>
 
         <p>{{ "Digests cover the preceding day or week. Sending depends on site activity and Craft’s queue."|t('freeform') }}</p>
 

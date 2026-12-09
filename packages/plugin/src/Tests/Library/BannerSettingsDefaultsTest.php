@@ -85,6 +85,21 @@ class BannerSettingsDefaultsTest extends TestCase
         self::assertSame('#dc2626', $legacy->errorColor);
     }
 
+    public function testErrorSummaryIsAFormLevelOptIn(): void
+    {
+        $provider = $this->provider(true);
+        $property = $provider->getEditableProperties(BehaviorSettings::class)->get('showErrorSummary');
+        self::assertTrue($property->visible);
+        self::assertFalse($property->value);
+
+        $legacy = new Settings(['behavior' => ['successMessage' => 'Existing message']], $provider);
+        self::assertFalse($legacy->getBehavior()->showErrorSummary);
+        foreach ([true, false] as $enabled) {
+            $settings = new Settings(['behavior' => ['showErrorSummary' => $enabled]], $provider);
+            self::assertSame($enabled, $settings->getBehavior()->showErrorSummary);
+        }
+    }
+
     public function testOneLimitedUserPermissionControlsAllFourAppearanceSettings(): void
     {
         $properties = $this->provider(false)->getEditableProperties(BehaviorSettings::class);

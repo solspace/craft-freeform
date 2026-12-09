@@ -99,7 +99,9 @@ class FormAttributesBundle extends FeatureBundle
 
         $attributes->replace('data-success-message', $form->getSuccessMessage());
         $attributes->replace('data-error-message', $form->getErrorMessage());
-        $attributes->replace('data-error-summary-message', Freeform::t('Please correct the following fields:'));
+        if ($behaviorSettings->showErrorSummary) {
+            $attributes->replace('data-error-summary-message', Freeform::t('Please correct the following fields:'));
+        }
 
         if ($behaviorSettings->customMessageColors) {
             $dark = true === $attributes->getForm()->get('data-freeform-sample-dark');

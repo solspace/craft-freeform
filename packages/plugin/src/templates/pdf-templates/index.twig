@@ -29,8 +29,8 @@
 {% block content %}
     {% if craft.freeform.pro == 'pro' %}
         <div id="pdf-template-list"{% if not templates|length %} hidden{% endif %}>
-            <div class="tablepane ff-pdf-tablepane">
-                <table id="templates" class="cp-table cp-table--spacious ff-pdf-templates">
+            <div class="tablepane ff-settings-table ff-pdf-tablepane">
+                <table id="templates" class="cp-table cp-table--spacious cp-table--flush ff-pdf-templates">
                     <thead>
                         <tr>
                             <th scope="col" class="ff-pdf-template-column">{{ 'Template'|t('freeform') }}</th>
@@ -96,7 +96,7 @@
     .ff-pdf-templates .ff-pdf-template-column { width: 48%; }
     .ff-pdf-templates .ff-pdf-actions-column { width: 60px; }
     .ff-pdf-template-heading { display: flex; align-items: center; gap: 10px; min-height: 28px; }
-    .ff-pdf-template-heading > a, .ff-pdf-template-heading > span:first-child { min-width: 0; font-size: 14px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+    .ff-pdf-template-heading > a, .ff-pdf-template-heading > span:first-child { min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
     .ff-pdf-template-id { flex-shrink: 0; font-size: 11px; line-height: 18px; font-weight: normal; color: var(--light-text-color, #667789); opacity: .8; }
     .ff-pdf-template-description { margin: 3px 0 0; max-width: 72ch; font-size: 13px; line-height: 1.45; font-weight: normal; color: var(--light-text-color, #667789); overflow-wrap: anywhere; }
     .ff-pdf-filename-wrap { position: relative; }
@@ -111,13 +111,13 @@
     .ff-pdf-actions-cell { text-align: end; }
     @media (max-width: 700px) {
         .ff-pdf-templates thead { display: none; }
-        .ff-pdf-templates tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) 40px; border-bottom: 1px solid var(--hairline-color, #dfe5ec); }
+        .ff-pdf-templates tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) max-content; border-block-end: 1px solid var(--c-table-border-color); }
         .ff-pdf-templates tbody > tr:last-child { border-bottom: 0; }
-        .ff-pdf-template-cell { grid-column: 1; grid-row: 1; }
-        .ff-pdf-actions-cell { grid-column: 2; grid-row: 1; align-self: start; }
-        .ff-pdf-templates tbody > tr > .ff-pdf-filename-cell { grid-column: 1 / -1; padding-top: 0; }
+        .ff-pdf-templates tbody > tr > :is(th, td) { width: auto; border: 0; padding-inline: var(--cp-container-padding); }
+        .ff-pdf-templates tbody > tr > .ff-pdf-template-cell { grid-column: 1; grid-row: 1; padding-inline-end: var(--c-spacing-md); }
+        .ff-pdf-templates tbody > tr > .ff-pdf-filename-cell { grid-column: 1 / -1; padding-block-start: 0; }
+        .ff-pdf-templates tbody > tr > .ff-pdf-actions-cell { grid-column: 2; grid-row: 1; align-self: start; padding-inline-start: 0; }
         .ff-pdf-template-heading { gap: 8px; }
-        .ff-pdf-templates tbody > tr > .ff-pdf-actions-cell { padding-inline: 0 8px; }
     }
 {% endcss %}
 

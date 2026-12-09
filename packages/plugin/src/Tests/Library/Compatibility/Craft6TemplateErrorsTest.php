@@ -374,6 +374,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig->addFilter(new TwigFilter('implementsClass', static fn (mixed $item, string $class): bool => $item instanceof $class));
         $twig->addFilter(new TwigFilter('kebab', static fn (string $text): string => Str::kebab($text)));
         $twig->addFunction(new TwigFunction('svg', static fn (string $path): string => ''));
+        $twig->addFunction(new TwigFunction('iconSvg', static fn (string $name): string => ''));
         $twig->addFilter(new TwigFilter('attr', static fn (string $html, array $attributes): string => $html));
         $twig->addFunction(new TwigFunction('freeformBooleanMenu', static fn (array $config): string => ''));
         $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {

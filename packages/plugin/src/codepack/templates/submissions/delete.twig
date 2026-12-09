@@ -3,12 +3,12 @@
 {% set pageTitle = "Delete submission" %}
 
 {% block content %}
-    {% set token = craft.app.request.segment(baseUrlSegments + 4) %}
+    {% set token = app('request').segment(baseUrlSegments + 4) %}
 
     {# Allow Admins only to modify submission data for Demo Templates by default. #}
     {% if currentUser and currentUser.admin %}
         {% set submission = form ? freeform.submissions({formId: form.id, token: token}).one : null %}
-        {% set deleteAttempted = craft.app.request.isPost and submission %}
+        {% set deleteAttempted = app('request').isMethod('POST') and submission %}
         {% set deleted = deleteAttempted ? freeform.deleteSubmissionByToken(token) : false %}
         {% include "demo/submissions/_delete" %}
     {% else %}

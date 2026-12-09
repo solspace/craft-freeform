@@ -1,3 +1,8 @@
+import {
+  craftRequestFixture,
+  expectCpPost,
+  jsonResponse,
+} from "@lib/cp/request-fixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initRecent } from "./recent";
 
@@ -167,13 +172,7 @@ describe("recent submissions browser", () => {
     fresh.querySelector("[data-recent-list]")!.append(...originalRows);
     const html = fresh.outerHTML;
     fresh.remove();
-    vi.stubGlobal("Craft", {
-      sendActionRequest: vi
-        .fn()
-        .mockResolvedValue({ data: { html, headHtml: "", bodyHtml: "" } }),
-      appendHeadHtml: vi.fn().mockResolvedValue(undefined),
-      appendBodyHtml: vi.fn().mockResolvedValue(undefined),
-    });
+    mockWidgetRequests(vi.fn().mockResolvedValue(widgetResponse(html)));
     const search = root.querySelector<HTMLInputElement>(
       "[data-recent-search]",
     )!;
@@ -199,7 +198,7 @@ describe("recent submissions browser", () => {
   it("allows refresh on an empty widget and keeps data usable on failure", async () => {
     const root = fixture();
     const request = vi.fn().mockRejectedValue(new Error("Offline"));
-    vi.stubGlobal("Craft", { sendActionRequest: request });
+    mockWidgetRequests(request);
     click(root, "refresh");
     await vi.waitFor(() =>
       expect(
@@ -245,25 +244,27 @@ function serverFixture() {
   initRecent(root);
   return root;
 }
-function response(html: string) {
-  return { data: { html, headHtml: "", bodyHtml: "" } };
+function widgetResponse(html: string) {
+  return jsonResponse({ html, headHtml: "", bodyHtml: "" });
 }
-function api(sendActionRequest = vi.fn()) {
-  window.Craft = {
+
+function mockWidgetRequests(request: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal("fetch", request);
+  vi.stubGlobal("Craft", {
+    ...craftRequestFixture,
     t: (_category: string, message: string) => message,
-    sendActionRequest,
     appendHeadHtml: vi.fn().mockResolvedValue(undefined),
     appendBodyHtml: vi.fn().mockResolvedValue(undefined),
-  };
-  return sendActionRequest;
+  });
+  return request;
 }
 
 it("searches 200 forms with the keyboard and loads a form outside the initial results", async () => {
-  const send = api(
+  const send = mockWidgetRequests(
     vi
       .fn()
       .mockResolvedValue(
-        response(serverMarkup("200", ["Older form submission"])),
+        widgetResponse(serverMarkup("200", ["Older form submission"])),
       ),
   );
   const root = serverFixture();
@@ -279,8 +280,9 @@ it("searches 200 forms with the keyboard and loads a form outside the initial re
     new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
   );
   await vi.waitFor(() => expect(root.isConnected).toBe(false));
-  expect(send).toHaveBeenCalledWith("POST", "freeform/widgets/refresh", {
-    data: { widgetId: 8, formId: "200" },
+  expectCpPost(send, 1, "freeform/widgets/refresh", {
+    widgetId: "8",
+    formId: "200",
   });
   const next = document.body.firstElementChild as HTMLElement;
   expect(visible(next)).toEqual(["Older form submission"]);
@@ -292,11 +294,16 @@ it("searches 200 forms with the keyboard and loads a form outside the initial re
   ).toBe("200");
   click(next, "refresh");
   await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-  expect(send.mock.calls[1][2].data.formId).toBe("200");
+  expectCpPost(send, 2, "freeform/widgets/refresh", {
+    widgetId: "8",
+    formId: "200",
+  });
 });
 
 it("restores the selected form and existing rows after a failed request, allowing retry", async () => {
-  const send = api(vi.fn().mockRejectedValue(new Error("offline")));
+  const send = mockWidgetRequests(
+    vi.fn().mockRejectedValue(new Error("offline")),
+  );
   const root = serverFixture();
   const select = root.querySelector<HTMLSelectElement>("[data-recent-form]")!;
   select.value = "200";
@@ -310,18 +317,18 @@ it("restores the selected form and existing rows after a failed request, allowin
   expect(
     root.querySelector<HTMLElement>("[data-widget-feedback]")!.hidden,
   ).toBe(false);
-  send.mockResolvedValue(response(serverMarkup("200")));
+  send.mockResolvedValue(widgetResponse(serverMarkup("200")));
   select.value = "200";
   select.dispatchEvent(new Event("change"));
   await vi.waitFor(() => expect(root.isConnected).toBe(false));
 });
 
 it("keeps empty forms selectable and clears back to all forms", async () => {
-  const send = api(
+  const send = mockWidgetRequests(
     vi
       .fn()
-      .mockResolvedValueOnce(response(serverMarkup("200", [])))
-      .mockResolvedValueOnce(response(serverMarkup())),
+      .mockResolvedValueOnce(widgetResponse(serverMarkup("200", [])))
+      .mockResolvedValueOnce(widgetResponse(serverMarkup())),
   );
   const root = serverFixture();
   const select = root.querySelector<HTMLSelectElement>("[data-recent-form]")!;
@@ -335,15 +342,18 @@ it("keeps empty forms selectable and clears back to all forms", async () => {
   );
   click(next, "clear");
   await vi.waitFor(() => expect(next.isConnected).toBe(false));
-  expect(send.mock.calls[1][2].data.formId).toBe("");
+  expectCpPost(send, 2, "freeform/widgets/refresh", {
+    widgetId: "8",
+    formId: "",
+  });
   expect(visible(document.body.firstElementChild as HTMLElement)).toEqual([
     "Loaded submission",
   ]);
 });
 
 it("ignores a delayed response when a newer form selection has been requested", async () => {
-  let finishFirst!: (value: ReturnType<typeof response>) => void;
-  const send = api(
+  let finishFirst!: (value: ReturnType<typeof widgetResponse>) => void;
+  const send = mockWidgetRequests(
     vi
       .fn()
       .mockImplementationOnce(
@@ -353,7 +363,7 @@ it("ignores a delayed response when a newer form selection has been requested", 
           }),
       )
       .mockResolvedValueOnce(
-        response(serverMarkup("200", ["Newest selection"])),
+        widgetResponse(serverMarkup("200", ["Newest selection"])),
       ),
   );
   const root = serverFixture();
@@ -362,7 +372,7 @@ it("ignores a delayed response when a newer form selection has been requested", 
   select.dispatchEvent(new Event("change"));
   select.value = "200";
   select.dispatchEvent(new Event("change"));
-  finishFirst(response(serverMarkup("100", ["Stale selection"])));
+  finishFirst(widgetResponse(serverMarkup("100", ["Stale selection"])));
   await vi.waitFor(() => expect(root.isConnected).toBe(false));
   expect(visible(document.body.firstElementChild as HTMLElement)).toEqual([
     "Newest selection",

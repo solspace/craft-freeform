@@ -18,8 +18,10 @@ use Illuminate\Translation\ArrayLoader;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Cp\ControlPanelIconSet;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\SettingsService;
@@ -144,6 +146,29 @@ class SettingsServiceTest extends TestCase
         $validSettings = new Settings(['formTemplateDirectory' => __DIR__]);
         self::assertTrue($validSettings->validate());
         self::assertSame([], $validSettings->getErrors());
+    }
+
+    #[TestWith([ControlPanelIconSet::HANDLE.':clipboard-list', 'clipboard-list'])]
+    #[TestWith([ControlPanelIconSet::HANDLE.':freeform-logo', ''])]
+    #[TestWith(['', ''])]
+    #[TestWith(['envelope', 'envelope'])]
+    public function testControlPanelIconSelectionsKeepTheStoredSettingsFormat(string $selection, string $expected): void
+    {
+        $plugin = $this->plugin();
+        $plugin->setSettings(['controlPanelIcon' => 'star']);
+        $projectConfig = $this->createMock(ProjectConfig::class);
+        $projectConfig->expects(self::once())->method('set')->willReturnCallback(
+            static function (string $path, array $value) use ($expected): bool {
+                self::assertSame('plugins.freeform.settings', $path);
+                self::assertSame($expected, ProjectConfigHelper::unpackAssociativeArrays($value)['controlPanelIcon']);
+
+                return true;
+            }
+        );
+        app()->instance(ProjectConfig::class, $projectConfig);
+
+        self::assertTrue((new SettingsService())->saveSettings(['controlPanelIcon' => $selection]));
+        self::assertSame($expected, $plugin->getSettings()->controlPanelIcon);
     }
 
     private function plugin(): Freeform

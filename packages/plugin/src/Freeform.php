@@ -17,6 +17,7 @@ use CraftCms\Aliases\Aliases;
 use CraftCms\Cms\Cms;
 use CraftCms\Cms\Cp\Data\NavItem;
 use CraftCms\Cms\Cp\Icons;
+use CraftCms\Cms\Cp\IconSets;
 use CraftCms\Cms\Database\MigrationRepository;
 use CraftCms\Cms\Database\Table;
 use CraftCms\Cms\Field\FieldTypes;
@@ -115,6 +116,7 @@ use Solspace\Freeform\Library\Bundles\BundleLoader;
 use Solspace\Freeform\Library\Compatibility\Craft6PluginTrait;
 use Solspace\Freeform\Library\Compatibility\FreeformMigrator;
 use Solspace\Freeform\Library\Compatibility\YiiComponentPluginTrait;
+use Solspace\Freeform\Library\Cp\ControlPanelIconSet;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Library\Helpers\SearchHelper;
@@ -432,6 +434,7 @@ class Freeform extends Plugin
     public function boot(): void
     {
         $this->bootFreeformApplication();
+        $this->app->make(IconSets::class)->defer(fn (IconSets $sets) => $sets->register(new ControlPanelIconSet($this->formIcons)));
     }
 
     public function getCpNavItem(): array|NavItem|null

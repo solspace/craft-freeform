@@ -40,8 +40,8 @@
             formHashInput.setAttribute('value', '{{ form.hash }}');
 
             // Locate and update the CSRF input
-            var csrfInput = form.querySelector('input[name={{ craft.app.config.general.csrfTokenName|e('js') }}]');
-            csrfInput.value = '{{ craft.app.request.csrfToken|e('js') }}';
+            var csrfInput = form.querySelector('input[name="_token"]');
+            if (csrfInput) csrfInput.value = '{{ csrf_token()|e('js') }}';
         </script>
 
             </div>

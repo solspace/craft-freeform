@@ -26,7 +26,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Yii route only.
  *
  * Dependencies: `SitesHelper::getFrontendSiteHandle()` (`Craft app->sites`),
- * `Form::render()` and the `form.twig` template (`craft.app.language`) — all resolved through the adapter.
+ * `Form::render()` and the `form.twig` template.
  */
 final class EmbedController
 {

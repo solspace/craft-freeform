@@ -923,6 +923,11 @@ $registerCpPages = static function (string $namePrefix): void {
         ->name($namePrefix.'settings.section')
     ;
     Route::post('settings/save-settings', [SettingsPageController::class, 'saveSettings'])->name($namePrefix.'settings.save');
+    // Craft's bridged full-page form posts to the current section URL.
+    Route::post('settings/{section}', [SettingsPageController::class, 'saveSettings'])
+        ->where('section', implode('|', array_diff(SettingsPageContext::SECTIONS, ['external-integrations'])))
+        ->name($namePrefix.'settings.section.save')
+    ;
     Route::post('settings/add-email-template', [SettingsPageController::class, 'addEmailTemplate'])->name($namePrefix.'settings.add-email-template');
     Route::post('settings/add-success-template', [SettingsPageController::class, 'addSuccessTemplate'])->name($namePrefix.'settings.add-success-template');
     Route::post('settings/disable-pinger', [SettingsPageController::class, 'disablePinger'])->name($namePrefix.'settings.disable-pinger');

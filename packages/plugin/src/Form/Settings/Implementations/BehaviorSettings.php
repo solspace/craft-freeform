@@ -147,6 +147,14 @@ class BehaviorSettings extends SettingsNamespace
     public string $errorMessage = self::DEFAULT_ERROR_MESSAGE;
 
     #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
+    #[Input\Boolean(
+        label: 'Show Error Summary',
+        instructions: 'List the fields that need attention and their validation messages above the form.',
+        order: 10,
+    )]
+    public bool $showErrorSummary = false;
+
+    #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
     #[DefaultValue('settings.successAndErrors.customMessageColors')]
     #[Limitation('settings.tab.success-and-errors.customMessageColors')]
     #[Input\Boolean(

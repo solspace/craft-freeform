@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Library;
 
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Tests\Fixtures\CodepackSubmission;
@@ -16,18 +17,11 @@ class CodepackDemoContextTest extends TestCase
 {
     public function testUnavailableFormMessageEscapesTheHandleAndKeepsTheDemoPrefix(): void
     {
-        $request = new class {
-            public function segment(int $index): ?string
-            {
-                return null;
-            }
-        };
         $html = $this->twig()->render('demo/forms/form.twig', [
             'form' => null,
             'formHandle' => '<script>missing</script>',
             'pageTemplate' => 'freeform-light',
             'baseUrlSegments' => 2,
-            'craft' => (object) ['app' => (object) ['request' => $request]],
             'demoBaseUrl' => '/nested/demo',
         ]);
         self::assertStringContainsString('Form not found', $html);
@@ -38,12 +32,6 @@ class CodepackDemoContextTest extends TestCase
 
     public function testSubmissionMessageDoesNotQueryDataForGuestsOrNonAdmins(): void
     {
-        $request = new class {
-            public function segment(int $index): string
-            {
-                return '1042';
-            }
-        };
         $freeform = new class {
             public function submissions(array $criteria): never
             {
@@ -51,11 +39,10 @@ class CodepackDemoContextTest extends TestCase
             }
         };
         foreach ([null, (object) ['admin' => false]] as $user) {
-            $html = $this->twig()->render('demo/submissions/view.twig', [
+            $html = $this->twig(Request::create('/demo/submissions/contact/1042'))->render('demo/submissions/view.twig', [
                 'currentUser' => $user,
                 'freeform' => $freeform,
                 'baseUrlSegments' => 1,
-                'craft' => (object) ['app' => (object) ['request' => $request]],
                 'demoBaseUrl' => '/nested/demo',
             ]);
             self::assertStringContainsString('This page is for administrators', $html);
@@ -82,18 +69,10 @@ class CodepackDemoContextTest extends TestCase
                     return true;
                 }
             };
-            $request = new class($post) {
-                public function __construct(public bool $isPost) {}
-
-                public function segment(int $index): string
-                {
-                    return 'token-1042';
-                }
-            };
-            $html = $this->twig()->render('demo/submissions/delete.twig', [
+            $request = Request::create('/demo/submissions/delete/contact/token-1042', $post ? 'POST' : 'GET');
+            $html = $this->twig($request)->render('demo/submissions/delete.twig', [
                 'currentUser' => (object) ['admin' => $admin],
                 'freeform' => $freeform,
-                'craft' => (object) ['app' => (object) ['request' => $request]],
                 'baseUrlSegments' => 1,
                 'form' => $this->form(),
                 'demoBaseUrl' => '/nested/demo',
@@ -227,7 +206,7 @@ class CodepackDemoContextTest extends TestCase
         return ['id' => 1, 'handle' => 'contact', 'name' => 'Contact <team>'];
     }
 
-    private function twig(): Environment
+    private function twig(?Request $request = null): Environment
     {
         $templates = ['demo/_layout' => '{% block content %}{% endblock %}'];
         foreach (['_message.twig', 'submissions/view.twig', 'submissions/delete.twig', 'submissions/_delete.twig', 'forms/form.twig', 'forms/_edit-heading.twig', 'extras/manual-multipage.twig', 'extras/_items.twig', 'extras/_example-header.twig', 'extras/_setup.twig', 'extras/_setup-notice.twig'] as $path) {
@@ -235,6 +214,8 @@ class CodepackDemoContextTest extends TestCase
             $templates['demo/'.$path] = $templates['demo/'.preg_replace('/\.twig$/', '', $path)];
         }
         $twig = new Environment(new ArrayLoader($templates), ['autoescape' => 'html', 'strict_variables' => true]);
+        $request ??= Request::create('/nested/demo/extras/manual-multipage');
+        $twig->addFunction(new TwigFunction('app', static fn (string $service) => $request));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => new Markup('<input type="hidden" name="test-csrf" value="test">', 'UTF-8')));
         $twig->addFilter(new TwigFilter('t', static fn ($text) => $text));
 

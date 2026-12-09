@@ -81,18 +81,23 @@
 }
 
 .ff-settings-choice:has(.radio:checked) {
-  border-color: var(--choice-color);
-  background: light-dark(var(--choice-wash), color-mix(in srgb, var(--choice-color) 4%, var(--card-surface)));
+  color: var(--choice-selected-text);
+  border-color: var(--choice-selected-border);
+  background: var(--choice-selected-background);
   box-shadow: none;
 }
 
-.ff-settings-choice:has(.radio:not(:disabled)):hover {
+.ff-settings-choice:has(.radio:checked) :is(.instructions, .ff-settings-choice-footer) {
+  color: inherit;
+}
+
+.ff-settings-choice:has(.radio:not(:disabled, :checked)):hover {
   border-color: var(--choice-color);
   box-shadow: none;
 }
 
 .ff-settings-choice:has(.radio:focus-visible) {
-  outline: 2px solid var(--choice-color);
+  outline: 2px solid var(--c-color-focus-outline);
   outline-offset: 3px;
 }
 
@@ -436,8 +441,6 @@
   .ff-settings-helper[data-layout=split] { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 
-.ff-settings-choice:has(.radio:checked):hover { box-shadow: 0 0 0 2px var(--choice-color), 0 8px 24px #3f6b9a15; }
-
 // Honor the native hidden state regardless of a card variant's display layout.
 .ff-settings-helper[hidden], .ff-settings-helper-control[hidden] {
   display: none !important;
@@ -451,16 +454,16 @@
 .ff-settings-helper.is-muted .ff-settings-helper-details { color: var(--card-muted); }
 
 .ff-settings-choice .radio:checked + label::before {
-  border-color: var(--choice-color);
-  background: var(--choice-color);
-  box-shadow: 0 0 0 4px var(--card-surface);
+  border-color: var(--choice-selected-text);
+  background: var(--choice-selected-text);
+  box-shadow: 0 0 0 4px var(--choice-selected-background);
 }
 .ff-settings-choice .radio:checked + label::after {
   width: 8px;
   height: 14px;
   inset-block-start: 29px;
   inset-inline-end: 28px;
-  border: solid #fff;
+  border: solid var(--choice-selected-background);
   border-width: 0 3px 3px 0;
   border-radius: 0;
   background: none;

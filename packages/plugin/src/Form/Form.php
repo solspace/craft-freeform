@@ -700,6 +700,10 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function getErrorSummary(): array
     {
+        if (!$this->getSettings()->getBehavior()->showErrorSummary) {
+            return [];
+        }
+
         $summary = [];
         foreach ($this->getFields() as $field) {
             if (!$field->hasErrors() || !$field->canRender()) {

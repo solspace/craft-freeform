@@ -2,6 +2,7 @@
 
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 
 {% set crumbs = [
@@ -98,7 +99,7 @@
     {% set disabled = not config('craft.general.allowAdminChanges') ? 'disabled' : '' %}
 
     {% if settings.managedPingerEnabled %}
-        <h3>{{ "Manage Queue Pinging Service"|t('freeform') }}</h3>
+        <h3>{{ heading.label('Manage Queue Pinging Service'|t('freeform'), 'clock-rotate-left') }}</h3>
         <div class="buttons">
             <button type="button" class="btn {{ disabled }}" id="disable-pinger-btn" {{ disabled }}>
                 {{ "Pause Queue Pinging"|t('freeform') }}

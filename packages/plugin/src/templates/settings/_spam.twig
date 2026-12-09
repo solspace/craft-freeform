@@ -99,7 +99,7 @@
 
         <hr>
 
-        <h2>{{ "Submission Limits"|t('freeform') }}</h2>
+        <h2>{{ heading.label('Submission Limits'|t('freeform'), 'gauge') }}</h2>
 
         {% set input %}
             <div class="freeform-throttling-inputs">
@@ -135,7 +135,7 @@
         }, input) }}
 
         <hr>
-        <h2>{{ "Submission Timing"|t('freeform') }}</h2>
+        <h2>{{ heading.label('Submission Timing'|t('freeform'), 'clock') }}</h2>
 
         {{ measurement.field({
             label: "Minimum Submission Time"|t('freeform'),

@@ -79,6 +79,16 @@ form[data-freeform-disabled] {
   white-space: nowrap;
 }
 
+[data-freeform-error-summary-heading] {
+  padding-block-start: .65em;
+  margin-block: 0 .25em;
+}
+
+[data-freeform-error-summary] {
+  padding-inline-start: 1.5em;
+  list-style: disc;
+}
+
 .freeform-page-heading {
   margin-block: 1em .5em;
   font-size: 1.25em;

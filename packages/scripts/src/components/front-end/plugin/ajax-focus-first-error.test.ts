@@ -43,6 +43,51 @@ afterEach(() => {
 });
 
 describe("AJAX focus first error", () => {
+  it.each([
+    { enabled: false, customBanner: false },
+    { enabled: true, customBanner: false },
+    { enabled: false, customBanner: true },
+    { enabled: true, customBanner: true },
+  ])(
+    "renders the summary only when enabled ($enabled, custom banner: $customBanner)",
+    async ({ enabled, customBanner }) => {
+      const { form, freeform } = setup(`
+        <form data-freeform data-ajax data-error-message="Try again">
+          <div data-field-container="email"><label for="email">Email</label><input id="email" name="email"></div>
+        </form>
+      `);
+      if (enabled) form.dataset.errorSummaryMessage = "Check these fields:";
+      if (customBanner) {
+        form.addEventListener("freeform-render-form-errors", (event) => {
+          event.preventDefault();
+          form.insertAdjacentHTML(
+            "afterbegin",
+            '<div data-freeform-ajax-banner="error"><div data-freeform-error-summary-target>Try again</div></div>',
+          );
+        });
+      }
+
+      await submitWithErrors(freeform, { email: ["Required"] });
+
+      const banner = form.querySelector('[data-freeform-ajax-banner="error"]');
+      expect(banner?.textContent).toContain("Try again");
+      expect(form.querySelector("[data-field-errors]")?.textContent).toBe("Required");
+      expect(document.activeElement).toBe(form.querySelector("input"));
+
+      const target = customBanner
+        ? banner?.querySelector("[data-freeform-error-summary-target]")
+        : banner;
+      const summary = target?.querySelector("[data-freeform-error-summary]");
+      if (enabled) {
+        expect(target?.textContent).toContain("Check these fields:");
+        expect(summary?.textContent).toBe("Email: Required");
+        expect(summary?.querySelector("a")).toBeNull();
+      } else {
+        expect(summary).toBeNull();
+      }
+    },
+  );
+
   it("focuses a real option inside the first invalid fieldset", async () => {
     const { form, freeform } = setup(`
       <form data-freeform data-ajax>

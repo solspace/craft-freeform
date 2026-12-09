@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\migrations;
 
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
 use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Models\Settings;
 
@@ -9,7 +10,7 @@ class m261116_173000_ConsolidateErrorAlertsAndRemoveNotices extends Craft6Schema
 {
     public function safeUp(): bool
     {
-        $projectConfig = \Craft::$app->projectConfig;
+        $projectConfig = app(ProjectConfig::class);
         $incomingSchema = $projectConfig->get('plugins.freeform.schemaVersion', true);
         // Incoming YAML and read-only environments use the same normalization
         // when the settings model loads, without changing deployed config.

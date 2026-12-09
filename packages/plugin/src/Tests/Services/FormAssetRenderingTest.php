@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\web\View;
+use CraftCms\Cms\Support\Facades\HtmlStack;
+use CraftCms\Cms\View\Enums\Position;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -22,10 +23,19 @@ class FormAssetRenderingTest extends TestCase
     #[TestWith(['manual'])]
     public function testAssetsUseExternalFilesAndRespectPlacement(string $location): void
     {
-        $previousApp = \Craft::$app;
         $cache = new \ReflectionProperty(RenderTagEvent::class, 'addedScriptCache');
         $previousCache = $cache->getValue();
         $cache->setValue(null, []);
+
+        $tmpDir = sys_get_temp_dir().'/ff_asset_test_'.bin2hex(random_bytes(4));
+        $publicDir = $tmpDir.'/public';
+        mkdir($publicDir, 0775, true);
+        $scriptFile = $tmpDir.'/freeform-external-script.js';
+        $styleFile = $tmpDir.'/freeform-external-style.css';
+        file_put_contents($scriptFile, '// js');
+        file_put_contents($styleFile, '/* css */');
+        app()->instance('path.public', $publicDir);
+
         $settings = new Settings(['scriptInsertLocation' => $location, 'scriptInsertType' => 'inline']);
         $provider = $this->createStub(SettingsService::class);
         $provider->method('getSettingsModel')->willReturn($settings);
@@ -34,66 +44,68 @@ class FormAssetRenderingTest extends TestCase
         $form->method('isPreview')->willReturn(false);
         $event = $this->getMockBuilder(RenderTagEvent::class)->setConstructorArgs([$form])->onlyMethods(['getSettingsService'])->getMock();
         $event->method('getSettingsService')->willReturn($provider);
-        $view = new class {
+
+        $stack = new class {
             public array $scripts = [];
             public array $styles = [];
 
-            public function registerJsFile($url, $options): void
+            public function jsFile(string $url, array $options = []): void
             {
                 $this->scripts[] = [$url, $options];
             }
 
-            public function registerCssFile($url, $options): void
+            public function cssFile(string $url, array $options = []): void
             {
                 $this->styles[] = [$url, $options];
             }
         };
-        \Craft::$app = new class($view) {
-            public object $assetManager;
-
-            public function __construct(private object $view)
-            {
-                $this->assetManager = new class {
-                    public function getPublishedUrl($path, $publish): string
-                    {
-                        return '/assets/'.basename($path);
-                    }
-                };
-            }
-
-            public function getView(): object
-            {
-                return $this->view;
-            }
-        };
+        HtmlStack::swap($stack);
 
         try {
-            // These paths deliberately contain no files: normal rendering must
-            // publish URLs without reading and embedding their source content.
-            $event->addScript('/tmp/freeform-external-script.js', ['defer' => true]);
-            $event->addScript('/tmp/freeform-external-script.js', ['defer' => true]);
-            $event->addStylesheet('/tmp/freeform-external-style.css');
+            $event->addScript($scriptFile, ['defer' => true]);
+            $event->addScript($scriptFile, ['defer' => true]);
+            $event->addStylesheet($styleFile);
+
             if ('footer' === $location) {
-                self::assertSame([['/assets/freeform-external-script.js', ['position' => View::POS_END, 'defer' => true]]], $view->scripts);
-                self::assertSame([['/assets/freeform-external-style.css', ['position' => View::POS_END]]], $view->styles);
+                self::assertCount(1, $stack->scripts);
+                self::assertStringEndsWith('/freeform-external-script.js', $stack->scripts[0][0]);
+                self::assertSame(['defer' => true, 'position' => Position::BodyEnd->value], $stack->scripts[0][1]);
+                self::assertCount(1, $stack->styles);
+                self::assertStringEndsWith('/freeform-external-style.css', $stack->styles[0][0]);
                 self::assertSame('', $event->getChunksAsString());
             } elseif ('form' === $location) {
-                self::assertStringContainsString('src="/assets/freeform-external-script.js"', $event->getChunksAsString());
-                self::assertStringContainsString('href="/assets/freeform-external-style.css"', $event->getChunksAsString());
+                self::assertStringContainsString('/freeform-external-script.js"', $event->getChunksAsString());
+                self::assertStringContainsString('/freeform-external-style.css"', $event->getChunksAsString());
                 self::assertStringContainsString('defer', $event->getChunksAsString());
                 self::assertSame(1, substr_count($event->getChunksAsString(), '<script'));
-                self::assertSame([], $view->scripts);
-                self::assertSame([], $view->styles);
+                self::assertSame([], $stack->scripts);
+                self::assertSame([], $stack->styles);
             } else {
                 self::assertSame('', $event->getChunksAsString());
                 self::assertSame([], $event->getScripts());
                 self::assertSame([], $event->getStyles());
-                self::assertSame([], $view->scripts);
-                self::assertSame([], $view->styles);
+                self::assertSame([], $stack->scripts);
+                self::assertSame([], $stack->styles);
             }
         } finally {
-            \Craft::$app = $previousApp;
+            HtmlStack::clearResolvedInstances();
             $cache->setValue(null, $previousCache);
+            $this->removeDirectory($tmpDir);
         }
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $it = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($it as $item) {
+            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+        }
+        @rmdir($dir);
     }
 }

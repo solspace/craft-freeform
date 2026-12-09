@@ -11,10 +11,9 @@ use Illuminate\Container\Container;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Connectors\ConnectionFactory;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Foundation\Application;
-use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Facade;
@@ -31,7 +30,7 @@ trait UsesCraft6Container
     {
         $this->previousLaravelContainer = Container::getInstance();
         $this->previousLaravelFacadeApplication = Facade::getFacadeApplication();
-        Container::setInstance(new Application(sys_get_temp_dir()));
+        Container::setInstance(new BridgeApplication(sys_get_temp_dir()));
         app()->instance('config', new Repository([
             'app' => ['url' => 'https://example.test', 'key' => str_repeat('x', 32)],
             'database' => ['default' => 'testing', 'connections' => ['testing' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]],
@@ -43,19 +42,24 @@ trait UsesCraft6Container
         $dispatcher = new Dispatcher(app());
         app()->instance('events', $dispatcher);
         app()->instance(\Illuminate\Contracts\Events\Dispatcher::class, $dispatcher);
+        Model::setEventDispatcher($dispatcher);
         (new DatabaseServiceProvider(app()))->register();
-        app()->instance('db', new DatabaseManager(app(), new ConnectionFactory(app())));
+        $db = new DatabaseManager(app(), new ConnectionFactory(app()));
+        app()->instance('db', $db);
+        app()->singleton('db.schema', static fn () => app('db')->connection()->getSchemaBuilder());
+        Model::setConnectionResolver($db);
         app()->instance(GeneralConfig::class, new GeneralConfig(['baseCpUrl' => 'https://example.test/admin']));
         $fields = $this->createStub(Fields::class);
         $fields->method('getAllFields')->willReturn(collect());
         app()->instance(Fields::class, $fields);
         $sites = $this->createStub(Sites::class);
         $sites->method('isMultiSite')->willReturn(false);
-        app()->instance(Sites::class, $sites);
+        app()->instance(Sites::class, new LegacyServiceProxy('sites', collections: ['getAllSites', 'getEditableSites', 'getAllSiteIds', 'getEditableSiteIds'], fallback: $sites));
         Facade::clearResolvedInstances();
         Facade::setFacadeApplication(app());
-        app()->instance('request', Request::create('/'));
+        app()->instance('request', BridgeRequest::create('/'));
         app()->instance('session', new Store('test', new ArraySessionHandler(120)));
+        LegacyCraftAppBridge::bindMissing(app());
     }
 
     #[After]
@@ -64,5 +68,8 @@ trait UsesCraft6Container
         Facade::clearResolvedInstances();
         Facade::setFacadeApplication($this->previousLaravelFacadeApplication);
         Container::setInstance($this->previousLaravelContainer);
+        if ($this->previousLaravelContainer->bound('db')) {
+            Model::setConnectionResolver($this->previousLaravelContainer->make('db'));
+        }
     }
 }

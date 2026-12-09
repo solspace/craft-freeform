@@ -17,9 +17,8 @@ use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\DatetimeField;
 use Solspace\Freeform\Integrations\EmailMarketing\Mailchimp\MailchimpIntegrationInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use yii\base\Event;
 
 class MailchimpBirthdayValueProcessor extends FeatureBundle
 {
@@ -49,13 +48,11 @@ class MailchimpBirthdayValueProcessor extends FeatureBundle
         'j n',
     ];
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'processValue']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'processValue'])
+        ;
     }
 
     public function processValue(ProcessValueEvent $event): void

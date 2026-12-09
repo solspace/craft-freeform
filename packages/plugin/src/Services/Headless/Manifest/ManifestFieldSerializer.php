@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Services\Headless\Manifest;
 
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Fields\Implementations\DropdownField;
@@ -229,7 +230,7 @@ class ManifestFieldSerializer
                 'dateTimeType' => $field->getDateTimeType(),
                 'useNativeTypes' => $field->isUseNativeTypes(),
                 'useDatepicker' => $field->isUseDatepicker(),
-                'locale' => $field->getLocale() ?: \Craft::$app->locale->id,
+                'locale' => $field->getLocale() ?: app()->getLocale(),
                 'format' => $field->getFormat(),
                 'nativeInputType' => $field->getInputType(),
                 'clock24h' => $field->isClock24h(),
@@ -265,7 +266,7 @@ class ManifestFieldSerializer
                     $field->getId(),
                 ]),
                 'publishableKey' => $integration?->getPublicKey(),
-                'site' => \Craft::$app->getSites()->getCurrentSite()->handle,
+                'site' => Sites::getCurrentSite()->handle,
                 'paymentType' => $field->getPaymentType(),
                 'amountType' => $field->getAmountType(),
                 'amountFields' => array_values($amountFields),

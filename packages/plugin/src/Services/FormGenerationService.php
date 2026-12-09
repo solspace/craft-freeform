@@ -2,16 +2,16 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\helpers\StringHelper;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Property\Validators\ReservedWord;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
-use Solspace\Freeform\controllers\api\FormsController;
-use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Fields\Implementations\CheckboxesField;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Fields\Implementations\DropdownField;
@@ -46,9 +46,10 @@ use Solspace\Freeform\Integrations\AI\OpenAI\Versions\OpenAIV1;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Library\AI\FormGenerationException;
 use Solspace\Freeform\Library\AI\ReferenceFile;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use yii\base\Event;
 
 class FormGenerationService
 {
@@ -309,29 +310,30 @@ class FormGenerationService
 
     private function persistGeneratedForm(\stdClass $payload, string $formName): Form
     {
-        $event = new PersistFormEvent($payload);
-        $transaction = \Craft::$app->db->beginTransaction();
+        $dispatcher = app(FreeformDispatcher::class);
+        $event = new CreatePersistFormEvent($payload);
 
         try {
-            if (empty(trim($formName))) {
-                $event->addErrorsToResponse('form', ['name' => [Freeform::t('Name cannot be empty')]]);
-            }
-            Event::trigger(FormsController::class, FormsController::EVENT_CREATE_FORM, $event);
-            if (!$event->hasErrors()) {
-                Event::trigger(FormsController::class, FormsController::EVENT_UPSERT_FORM, $event);
-            }
-            if ($event->hasErrors()) {
-                throw new FormGenerationException(Freeform::t('The generated form could not be saved. Review the reference and try a smaller section.'));
-            }
-            $form = $event->getForm();
-            if (!$form instanceof Form) {
-                throw new FormGenerationException(Freeform::t('Form could not be created.'));
-            }
-            $transaction->commit();
+            return DB::transaction(static function () use ($dispatcher, &$event, $formName): Form {
+                if (empty(trim($formName))) {
+                    $event->addErrorsToResponse('form', ['name' => [Freeform::t('Name cannot be empty')]]);
+                }
+                $dispatcher->dispatch($event);
+                if (!$event->hasErrors()) {
+                    $event = $event->toPhase(UpsertPersistFormEvent::class);
+                    $dispatcher->dispatch($event);
+                }
+                if ($event->hasErrors()) {
+                    throw new FormGenerationException(Freeform::t('The generated form could not be saved. Review the reference and try a smaller section.'));
+                }
+                $form = $event->getForm();
+                if (!$form instanceof Form) {
+                    throw new FormGenerationException(Freeform::t('Form could not be created.'));
+                }
 
-            return $form;
+                return $form;
+            });
         } catch (\Throwable $exception) {
-            $transaction->rollBack();
             // MySQL schema changes may commit implicitly. Remove only the new
             // form owned by this generation if any persistence already committed.
             $id = $event->getForm()?->getId();
@@ -586,7 +588,7 @@ class FormGenerationService
                 $candidate .= 'Field';
             }
 
-            // De-dupe by suffixing 1, 2, ...
+            // De-dupe by suffixing 1, 2,..
             $base = $candidate;
             $suffix = 1;
             while (isset($used[strtolower($candidate)])) {
@@ -675,7 +677,7 @@ class FormGenerationService
             return 'form';
         }
 
-        $handle = preg_replace('/[^a-zA-Z0-9_]/', '', StringHelper::camelCase(StringHelper::toAscii($name, \Craft::$app->language ?? 'en')));
+        $handle = preg_replace('/[^a-zA-Z0-9_]/', '', StringHelper::camelCase(StringHelper::toAscii($name, app()->getLocale() ?? 'en')));
 
         return '' !== $handle ? $handle : 'form';
     }
@@ -696,7 +698,7 @@ class FormGenerationService
      * Assigns each field to a row index. Full-width types (Textarea, FileUpload, etc.) get their own row;
      * compact types (Text, Email, Dropdown, etc.) share 2 per row.
      *
-     * @param list<array{type: string, ...}> $fieldsData
+     * @param list<array{type: string,..}> $fieldsData
      *
      * @return list<int> row index for each field
      */

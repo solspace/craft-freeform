@@ -4,18 +4,19 @@ namespace Solspace\Freeform\Events\Submissions;
 
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class RenderTableValueEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class RenderTableValueEvent
 {
     private ?string $output = null;
 
     public function __construct(
         private FieldInterface $field,
         private Submission $submission,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getField(): FieldInterface
     {

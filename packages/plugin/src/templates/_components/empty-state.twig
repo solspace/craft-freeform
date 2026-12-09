@@ -6,7 +6,7 @@
     Use embed and override the icon block for a different illustration.
     Layout is shared with React via packages/styles/src/shared/empty-state.css.
 #}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\EmptyStateBundle') %}
+{% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\EmptyStateLegacyAsset') %}
 <div{% if id|default(null) %} id="{{ id }}"{% endif %} class="ff-empty-state"{% if hidden|default(false) %} hidden{% endif %}>
     <div class="ff-empty-state-icon" aria-hidden="true">
         {% block icon %}

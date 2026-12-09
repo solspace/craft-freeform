@@ -2,8 +2,9 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export\FormieV3\Fields\Processors;
 
-use craft\elements\Asset;
-use craft\elements\db\AssetQuery;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Element\Queries\AssetQuery;
+use CraftCms\Cms\Support\Facades\Volumes;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 
 class FileUploadProcessor extends AbstractFieldProcessor
@@ -37,7 +38,7 @@ class FileUploadProcessor extends AbstractFieldProcessor
             if (str_starts_with($formField->uploadLocationSource, 'volume:')) {
                 $volumeUuid = substr($formField->uploadLocationSource, 7); // Remove "volume:" prefix
                 // Convert UUID to volume ID
-                $volume = \Craft::$app->getVolumes()->getVolumeByUid($volumeUuid);
+                $volume = Volumes::getVolumeByUid($volumeUuid);
                 if ($volume) {
                     $assetSourceId = $volume->id;
                 }
@@ -55,7 +56,7 @@ class FileUploadProcessor extends AbstractFieldProcessor
             if (null === $assetSourceId && isset($settings['uploadLocationSource']) && !empty($settings['uploadLocationSource'])) {
                 if (str_starts_with($settings['uploadLocationSource'], 'volume:')) {
                     $volumeUuid = substr($settings['uploadLocationSource'], 7);
-                    $volume = \Craft::$app->getVolumes()->getVolumeByUid($volumeUuid);
+                    $volume = Volumes::getVolumeByUid($volumeUuid);
                     if ($volume) {
                         $assetSourceId = $volume->id;
                     }

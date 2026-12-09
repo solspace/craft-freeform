@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor;
 
-use craft\helpers\DateTimeHelper;
+use CraftCms\Cms\Support\DateTimeHelper;
+use CraftCms\Cms\Support\Facades\I18N;
 use GuzzleHttp\Client;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Edition;
@@ -196,7 +197,7 @@ class FormMonitor extends APIIntegration
 
         if ($this->getLiveOnly()) {
             $payload['environment'] = [
-                'isProduction' => 'production' === strtolower(\Craft::$app->getConfig()->env),
+                'isProduction' => 'production' === strtolower((string) app()->environment()),
             ];
         }
 
@@ -226,9 +227,9 @@ class FormMonitor extends APIIntegration
             }
 
             return [
-                'formatted' => \Craft::$app->getFormatter()->asDatetime(
+                'formatted' => I18N::getFormatter()->asDatetime(
                     $date,
-                    \Craft::$app->getLocale()->getDateTimeFormat('short')
+                    'short'
                 ),
                 'date' => $date->format('Y-m-d'),
             ];
@@ -265,7 +266,8 @@ class FormMonitor extends APIIntegration
             }
 
             // Always create 30 days of data, starting from today
-            $today = DateTimeHelper::now();
+            // Laravel now().
+            $today = now();
             $currentDate = clone $today;
 
             // Go back 29 days to have a total of 30 days including today

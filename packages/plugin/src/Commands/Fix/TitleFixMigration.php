@@ -2,19 +2,21 @@
 
 namespace Solspace\Freeform\Commands\Fix;
 
-use craft\db\Query;
-use craft\migrations\BaseContentRefactorMigration;
+use CraftCms\Cms\Database\Migrations\BaseContentRefactorMigration;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Submission;
 
+/**
+ * {@see BaseContentRefactorMigration} + Illuminate query.
+ */
 class TitleFixMigration extends BaseContentRefactorMigration
 {
     protected bool $preserveOldData = true;
 
     public function run(): void
     {
-        // update users
         $this->updateElements(
-            (new Query())->from(Submission::TABLE),
+            DB::table(str_replace(['{{%', '}}'], '', Submission::TABLE))->select('id'),
             null,
         );
     }

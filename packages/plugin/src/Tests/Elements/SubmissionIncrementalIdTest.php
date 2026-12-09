@@ -2,34 +2,34 @@
 
 namespace Solspace\Freeform\Tests\Elements;
 
-use craft\db\Command;
-use craft\db\Connection;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Facade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\mutex\Mutex;
 
 #[CoversClass(Submission::class)]
 class SubmissionIncrementalIdTest extends TestCase
 {
     use UsesCraft6Container;
 
-    private mixed $previousApp;
-    private Connection $db;
-    private bool $locked = false;
+    private const LOCK = 'freeform-submission-incremental-id';
 
     protected function setUp(): void
     {
-        $this->previousApp = \Craft::$app;
         app()->instance('db.transactions', new DatabaseTransactionsManager());
-        $connection = DB::connection();
-        $this->db = $this->getMockBuilder(Connection::class)->onlyMethods(['getLaravelConnection'])->getMock();
-        $this->db->method('getLaravelConnection')->willReturn($connection);
+        app()->instance('cache', new Repository(new ArrayStore()));
+        Facade::clearResolvedInstance('cache');
+        $this->resetHeldLock();
     }
 
     protected function tearDown(): void
@@ -37,25 +37,24 @@ class SubmissionIncrementalIdTest extends TestCase
         while (DB::transactionLevel() > 0) {
             DB::rollBack();
         }
-        $this->db->close();
-        \Craft::$app = $this->previousApp;
+        $this->resetHeldLock();
+        Facade::clearResolvedInstance('cache');
     }
 
     #[DataProvider('transactionOutcomes')]
     public function testLockIsHeldUntilTheOuterTransactionFinishes(bool $commit): void
     {
-        $this->configureMutex();
         DB::beginTransaction();
 
         $this->lock();
-        self::assertTrue($this->locked);
+        self::assertTrue($this->isLocked());
 
         if ($commit) {
             DB::commit();
         } else {
             DB::rollBack();
         }
-        self::assertFalse($this->locked);
+        self::assertFalse($this->isLocked());
     }
 
     public static function transactionOutcomes(): iterable
@@ -68,7 +67,6 @@ class SubmissionIncrementalIdTest extends TestCase
     #[DataProvider('nestedTransactionOutcomes')]
     public function testFinishingANestedSaveDoesNotReleaseTheOuterTransactionsLock(bool $commit, bool $commitOuter): void
     {
-        $this->configureMutex();
         DB::beginTransaction();
         DB::beginTransaction();
 
@@ -78,14 +76,14 @@ class SubmissionIncrementalIdTest extends TestCase
         } else {
             DB::rollBack();
         }
-        self::assertTrue($this->locked);
+        self::assertTrue($this->isLocked());
 
         if ($commitOuter) {
             DB::commit();
         } else {
             DB::rollBack();
         }
-        self::assertFalse($this->locked);
+        self::assertFalse($this->isLocked());
     }
 
     public static function nestedTransactionOutcomes(): iterable
@@ -101,34 +99,32 @@ class SubmissionIncrementalIdTest extends TestCase
 
     public function testMultipleSubmissionsInOneTransactionShareTheLock(): void
     {
-        $this->configureMutex();
         DB::beginTransaction();
 
         $this->lock();
         $this->lock();
-        self::assertTrue($this->locked);
+        self::assertTrue($this->isLocked());
 
         DB::commit();
-        self::assertFalse($this->locked);
+        self::assertFalse($this->isLocked());
     }
 
     public function testTheLockCanBeAcquiredAgainInTheNextTransaction(): void
     {
-        $this->configureMutex(2);
         DB::beginTransaction();
         $this->lock();
         DB::rollBack();
+        self::assertFalse($this->isLocked());
 
         DB::beginTransaction();
         $this->lock();
-        self::assertTrue($this->locked);
+        self::assertTrue($this->isLocked());
         DB::commit();
-        self::assertFalse($this->locked);
+        self::assertFalse($this->isLocked());
     }
 
     public function testAnotherConnectionsTransactionDoesNotReleaseTheLock(): void
     {
-        $this->configureMutex();
         config(['database.connections.other' => ['driver' => 'sqlite', 'database' => ':memory:']]);
         $other = DB::connection('other');
         DB::beginTransaction();
@@ -136,48 +132,57 @@ class SubmissionIncrementalIdTest extends TestCase
 
         $this->lock();
         $other->commit();
-        self::assertTrue($this->locked);
+        self::assertTrue($this->isLocked());
 
         DB::commit();
-        self::assertFalse($this->locked);
+        self::assertFalse($this->isLocked());
     }
 
     public function testAllocationWithoutATransactionDoesNotAcquireTheLock(): void
     {
-        $mutex = $this->createMock(Mutex::class);
-        $mutex->method('isAcquired')->willReturn(false);
-        $mutex->expects(self::never())->method('acquire');
-        $mutex->expects(self::never())->method('release');
-        $this->configureApp($this->db, $mutex);
-
-        $this->expectException(FreeformException::class);
-        $this->lock();
+        try {
+            $this->lock();
+            self::fail('Allocation outside of a transaction must be rejected.');
+        } catch (FreeformException) {
+            self::assertFalse($this->isLocked());
+        }
     }
 
     public function testLockTimeoutStopsTheSaveInsteadOfAllocatingAnUnsafeId(): void
     {
-        $mutex = $this->createMock(Mutex::class);
-        $mutex->method('isAcquired')->willReturn(false);
-        $mutex->expects(self::once())->method('acquire')->with('freeform-submission-incremental-id', 30)->willReturn(false);
-        $mutex->expects(self::never())->method('release');
-        $this->configureApp($this->db, $mutex);
+        $lock = $this->createMock(Lock::class);
+        $lock->expects(self::once())->method('block')->with(30)->willThrowException(new LockTimeoutException());
+        $lock->expects(self::never())->method('release');
+        $requested = [];
+        app()->instance('cache', new class($lock, $requested) {
+            public function __construct(private Lock $lock, private array &$requested) {}
+
+            public function lock(string $name, int $seconds): Lock
+            {
+                $this->requested = [$name, $seconds];
+
+                return $this->lock;
+            }
+        });
+        Facade::clearResolvedInstance('cache');
         DB::beginTransaction();
 
-        $this->expectException(FreeformException::class);
-        $this->lock();
+        try {
+            $this->lock();
+            self::fail('A lock timeout must stop the save.');
+        } catch (FreeformException) {
+            self::assertSame([self::LOCK, 120], $requested);
+            self::assertNull($this->heldLock());
+        }
     }
 
     #[DataProvider('maximumIds')]
-    public function testAllocationReadsTheLatestIdFromThePrimaryDatabase(false|int $maximum, int $expected): void
+    public function testAllocationReadsTheLatestIdFromTheSubmissionsTable(array $existing, int $expected): void
     {
-        $command = $this->createMock(Command::class);
-        $command->expects(self::once())->method('queryScalar')->willReturn($maximum);
-        $db = $this->createMock(Connection::class);
-        $db->expects(self::once())->method('useMaster')->willReturnCallback(static fn (callable $callback) => $callback());
-        $db->expects(self::once())->method('createCommand')->with(
-            'SELECT [[incrementalId]] FROM '.Submission::TABLE.' ORDER BY [[incrementalId]] DESC LIMIT 1 FOR UPDATE'
-        )->willReturn($command);
-        $this->configureApp($db, $this->createStub(Mutex::class));
+        DB::statement('CREATE TABLE '.Submission::TABLE_STD.' (id INTEGER PRIMARY KEY, incrementalId INTEGER)');
+        foreach ($existing as $id => $incrementalId) {
+            DB::table(Submission::TABLE_STD)->insert(['id' => $id + 1, 'incrementalId' => $incrementalId]);
+        }
         $submission = (new \ReflectionClass(Submission::class))->newInstanceWithoutConstructor();
 
         self::assertSame($expected, (new \ReflectionMethod(Submission::class, 'getNewIncrementalId'))->invoke($submission));
@@ -185,9 +190,9 @@ class SubmissionIncrementalIdTest extends TestCase
 
     public static function maximumIds(): iterable
     {
-        yield 'empty submissions table' => [false, 1];
+        yield 'empty submissions table' => [[], 1];
 
-        yield 'existing submissions' => [42, 43];
+        yield 'existing submissions' => [[41, 42, 7], 43];
     }
 
     private function lock(): void
@@ -196,37 +201,25 @@ class SubmissionIncrementalIdTest extends TestCase
         (new \ReflectionMethod(Submission::class, 'lockIncrementalId'))->invoke($submission);
     }
 
-    private function configureMutex(int $transactions = 1): void
+    private function isLocked(): bool
     {
-        $mutex = $this->createMock(Mutex::class);
-        $mutex->method('isAcquired')->willReturnCallback(fn () => $this->locked);
-        $mutex->expects(self::exactly($transactions))->method('acquire')->with('freeform-submission-incremental-id', 30)->willReturnCallback(function (): bool {
-            $this->locked = true;
+        $probe = Cache::lock(self::LOCK, 1);
+        if ($probe->get()) {
+            $probe->release();
 
-            return true;
-        });
-        $mutex->expects(self::exactly($transactions))->method('release')->with('freeform-submission-incremental-id')->willReturnCallback(function (): bool {
-            $this->locked = false;
+            return false;
+        }
 
-            return true;
-        });
-        $this->configureApp($this->db, $mutex);
+        return true;
     }
 
-    private function configureApp(Connection $db, Mutex $mutex): void
+    private function heldLock(): ?Lock
     {
-        \Craft::$app = new class($db, $mutex) {
-            public function __construct(private Connection $db, private Mutex $mutex) {}
+        return (new \ReflectionProperty(Submission::class, 'incrementalIdLock'))->getValue();
+    }
 
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-
-            public function getMutex(): Mutex
-            {
-                return $this->mutex;
-            }
-        };
+    private function resetHeldLock(): void
+    {
+        (new \ReflectionProperty(Submission::class, 'incrementalIdLock'))->setValue(null, null);
     }
 }

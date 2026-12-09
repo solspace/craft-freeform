@@ -2,14 +2,14 @@
 
 namespace Solspace\Freeform\Integrations\Single\UrlParameterTracking\Services;
 
+use CraftCms\Cms\Cms;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\Integrations\UrlParameterTracking\PrepareParametersEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\UrlParameterTracking;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\ArrayHelper;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
-use yii\base\Event;
-use yii\web\Request;
 
 class UrlParameterTrackingResolver
 {
@@ -22,8 +22,7 @@ class UrlParameterTrackingResolver
 
     public function requestContainsValues(array $parameterNames): bool
     {
-        $request = $this->getRequest();
-        $params = $request->getQueryParams();
+        $params = request()->query();
 
         $parameterNames = array_map('strtolower', $parameterNames);
         $parameterNames = array_map('trim', $parameterNames);
@@ -55,8 +54,7 @@ class UrlParameterTrackingResolver
             return;
         }
 
-        $request = \Craft::$app->request;
-        $generalConfig = \Craft::$app->getConfig()->getGeneral();
+        $generalConfig = Cms::config();
 
         setcookie(
             self::COOKIE_NAME,
@@ -65,7 +63,7 @@ class UrlParameterTrackingResolver
                 'expires' => time() + (max(1, $ttlMinutes) * 60),
                 'path' => '/',
                 'domain' => $generalConfig->defaultCookieDomain,
-                'secure' => $request->getIsSecureConnection(),
+                'secure' => request()->secure(),
                 'httponly' => true,
                 'samesite' => $generalConfig->sameSiteCookieValue ?? 'Lax',
             ]
@@ -109,12 +107,8 @@ class UrlParameterTrackingResolver
 
     private function prepareValues(array $values, array $trackedParameters): array
     {
-        $event = new PrepareParametersEvent($values, $trackedParameters);
-
-        Event::trigger(
-            UrlParameterTracking::class,
-            UrlParameterTracking::EVENT_PREPARE_PARAMETERS,
-            $event,
+        $event = app(FreeformDispatcher::class)->dispatch(
+            new PrepareParametersEvent($values, $trackedParameters)
         );
 
         return $this->normalizeValues($event->getValues());
@@ -122,11 +116,10 @@ class UrlParameterTrackingResolver
 
     private function collectRequestValues(array $parameterNames): array
     {
-        $request = $this->getRequest();
         $values = [];
 
         foreach ($parameterNames as $parameterName) {
-            $value = $request->getQueryParam($parameterName);
+            $value = request()->query($parameterName);
             if (!\is_scalar($value)) {
                 continue;
             }
@@ -190,10 +183,5 @@ class UrlParameterTrackingResolver
         }
 
         return $normalized;
-    }
-
-    private function getRequest(): Request
-    {
-        return \Craft::$app->request;
     }
 }

@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * Class Freeform_NotificationRecord.
@@ -24,7 +24,7 @@ use craft\db\ActiveRecord;
  * @property string    $name
  * @property \DateTime $digestDate
  */
-class NotificationLogRecord extends ActiveRecord
+class NotificationLogRecord extends Record
 {
     public const TYPE_DIGEST_DEV = 'digest';
     public const TYPE_DIGEST_CLIENT = 'digest-client';

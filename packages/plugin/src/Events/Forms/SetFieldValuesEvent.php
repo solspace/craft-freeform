@@ -4,16 +4,17 @@ namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class SetFieldValuesEvent extends Event implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class SetFieldValuesEvent implements FormEventInterface
 {
     public function __construct(
         private Form $form,
-        private array $values
-    ) {
-        parent::__construct();
-    }
+        private array $values,
+    ) {}
 
     public function getForm(): Form
     {

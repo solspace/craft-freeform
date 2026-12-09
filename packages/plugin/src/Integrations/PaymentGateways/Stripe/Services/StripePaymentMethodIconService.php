@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services;
 
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
+
 class StripePaymentMethodIconService
 {
     public function getIconFromPaymentMethod(?\stdClass $method): ?string
@@ -23,7 +25,7 @@ class StripePaymentMethodIconService
     {
         $path = __DIR__.'/../Assets/'.$brand.'.png';
         if (file_exists($path)) {
-            return \Craft::$app->assetManager->getPublishedUrl($path, true);
+            return ResourceUrlHelper::publishedUrl($path, true);
         }
 
         return null;

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\ArrayOfNumbersTransformer;

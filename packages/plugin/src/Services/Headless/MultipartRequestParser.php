@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\Services\Headless;
 
-use craft\web\Request;
+use Illuminate\Http\Request;
 
 /**
  * Parses headless multipart submit payloads:
- *   _freeform: { ...json... }
+ *   _freeform: {..json.. }
  *   files[{handle}][]: <File>
  *   files[{tableHandle}][{row}][{col}][]: <File>
  *
@@ -37,7 +37,7 @@ class MultipartRequestParser
     }
 
     /**
-     * Inspect raw Yii/Craft parsed file upload structure for spike diagnostics.
+     * Inspect the parsed Laravel request file upload structure for diagnostics.
      *
      * @return array<string, mixed>
      */

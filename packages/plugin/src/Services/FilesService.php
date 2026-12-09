@@ -13,44 +13,85 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Query;
-use craft\elements\Asset;
-use craft\errors\InvalidFsException;
-use craft\errors\InvalidSubpathException;
-use craft\errors\UploadFailedException;
-use craft\helpers\ArrayHelper;
-use craft\helpers\Assets;
-use craft\helpers\Assets as AssetsHelper;
-use craft\helpers\ConfigHelper;
-use craft\helpers\Db;
-use craft\helpers\FileHelper;
-use craft\models\Volume;
-use craft\models\VolumeFolder;
-use craft\web\UploadedFile;
+use CraftCms\Cms\Asset\AssetsHelper;
+use CraftCms\Cms\Asset\Data\Volume;
+use CraftCms\Cms\Asset\Data\VolumeFolder;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Asset\Exceptions\AssetTransformException;
+use CraftCms\Cms\Asset\Exceptions\UploadFailedException;
+use CraftCms\Cms\Asset\Validation\AssetRules;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Filesystem\Exceptions\FilesystemException;
+use CraftCms\Cms\Filesystem\Exceptions\InvalidFsException;
+use CraftCms\Cms\Filesystem\Exceptions\InvalidSubpathException;
+use CraftCms\Cms\Shared\Exceptions\NotSupportedException;
+use CraftCms\Cms\Support\Facades\Assets as AssetsFacade;
+use CraftCms\Cms\Support\Facades\Elements;
+use CraftCms\Cms\Support\Facades\Folders;
+use CraftCms\Cms\Support\Facades\Volumes;
+use CraftCms\Cms\Support\File;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\Support\PHP;
+use CraftCms\Cms\Support\Query;
 use GuzzleHttp\Exception\GuzzleException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
 use Solspace\Freeform\Bundles\Form\Security\FormSecret;
-use Solspace\Freeform\Events\Files\UploadEvent;
+use Solspace\Freeform\Events\Files\AfterUploadEvent;
+use Solspace\Freeform\Events\Files\BeforeUploadEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FileUploads\FileUploadResponse;
 use Solspace\Freeform\Library\FileUploads\ImageUploadProcessor;
 use Solspace\Freeform\Library\Security\RemoteFileDownloader;
+use Solspace\Freeform\Models\Eloquent\UnfinalizedFileRepository;
+use Solspace\Freeform\Records\SoftUnfinalizedFileRecord;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
-use yii\base\ErrorException;
-use yii\base\Exception;
+
+use function CraftCms\Cms\craftAuth;
+use function CraftCms\Cms\renderString;
 
 class FilesService extends BaseService implements FileUploadHandlerInterface
 {
     public const CLEANUP_CACHE_KEY = 'freeform_file_cleanup_cache_key';
     public const CACHE_TTL = 3600; // 1 hour
 
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeUploadEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_UPLOAD = 'beforeUpload';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterUploadEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_UPLOAD = 'afterUpload';
+
+    /**
+     * Resolve a transformed thumbnail URL without triggering Craft 6's deprecated Asset::getUrl($transform) path.
+     */
+    public static function getThumbnailUrl(Asset $asset, array $transform = ['width' => 150, 'height' => 150]): ?string
+    {
+        try {
+            $url = $asset->transform($transform)->url;
+        } catch (NotSupportedException) {
+            $url = $asset->getUrl();
+        } catch (AssetTransformException|FilesystemException $exception) {
+            report($exception);
+
+            return null;
+        }
+
+        return null !== $url ? Html::encodeSpaces($url) : null;
+    }
 
     /**
      * Uploads a file and flags it as "unfinalized"
@@ -93,8 +134,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             }
         }
 
-        $beforeUploadEvent = new UploadEvent($field);
-        $this->trigger(self::EVENT_BEFORE_UPLOAD, $beforeUploadEvent);
+        $beforeUploadEvent = app(FreeformDispatcher::class)->dispatch(new BeforeUploadEvent($field));
 
         if (!$beforeUploadEvent->isValid) {
             return null;
@@ -107,7 +147,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             if (isset($sampleIndexes[$i])) {
                 continue;
             }
-            $uploadedFile = UploadedFile::getInstanceByName($field->getHandle()."[{$i}]");
+            $uploadedFile = $this->uploadedFileByName($field->getHandle()."[{$i}]");
 
             if (!$uploadedFile) {
                 continue;
@@ -124,7 +164,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
         $field->setValue($uploadedAssetIds);
 
-        $this->trigger(self::EVENT_AFTER_UPLOAD, new UploadEvent($field));
+        app(FreeformDispatcher::class)->dispatch(new AfterUploadEvent($field));
 
         return new FileUploadResponse($uploadedAssetIds, $errors);
     }
@@ -143,7 +183,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $uploadedFiles = [];
         if (\is_array($name)) {
             foreach (array_keys($name) as $fileIndex) {
-                $uploadedFile = UploadedFile::getInstanceByName(
+                $uploadedFile = $this->uploadedFileByName(
                     "{$tableHandle}[{$rowIndex}][{$columnIndex}][{$fileIndex}]"
                 );
 
@@ -152,7 +192,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
                 }
             }
         } else {
-            $uploadedFile = UploadedFile::getInstanceByName(
+            $uploadedFile = $this->uploadedFileByName(
                 "{$tableHandle}[{$rowIndex}][{$columnIndex}]"
             );
             if ($uploadedFile) {
@@ -209,8 +249,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        $beforeUploadEvent = new UploadEvent($field);
-        $this->trigger(self::EVENT_BEFORE_UPLOAD, $beforeUploadEvent);
+        $beforeUploadEvent = app(FreeformDispatcher::class)->dispatch(new BeforeUploadEvent($field));
         if (!$beforeUploadEvent->isValid) {
             return null;
         }
@@ -255,7 +294,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
                     );
                 }
 
-                $filename = Assets::prepareAssetName($sourceFilename);
+                $filename = AssetsHelper::prepareAssetName($sourceFilename);
                 $extension = pathinfo($filename, \PATHINFO_EXTENSION);
                 if (!\in_array(strtolower($extension), $validExtensions, true)) {
                     throw new \InvalidArgumentException(
@@ -291,13 +330,13 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
                 $asset->kind = AssetsHelper::getFileKindByExtension($filename);
                 $asset->tempFilePath = $tempPath;
                 $asset->filename = $filename;
-                $asset->setScenario(Asset::SCENARIO_CREATE);
+                $asset->ruleset->useScenario(AssetRules::SCENARIO_CREATE);
                 $asset->newFolderId = $folder->id;
                 $asset->setVolumeId($folder->volumeId);
                 $asset->avoidFilenameConflicts = true;
-                $asset->uploaderId = \Craft::$app->getUser()->getId();
+                $asset->uploaderId = craftAuth()->id();
 
-                $response = \Craft::$app->getElements()->saveElement($asset);
+                $response = Elements::saveElement($asset);
             } catch (\Throwable $e) {
                 $errors[] = $e->getMessage();
             } finally {
@@ -318,14 +357,14 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
         $field->setValue($uploadedAssetIds);
 
-        $this->trigger(self::EVENT_AFTER_UPLOAD, new UploadEvent($field));
+        app(FreeformDispatcher::class)->dispatch(new AfterUploadEvent($field));
 
         return new FileUploadResponse($uploadedAssetIds, $errors);
     }
 
     public function extractBase64String(array $fileUpload): ?array
     {
-        $fileDataString = ArrayHelper::remove($fileUpload, 'fileData');
+        $fileDataString = Arr::pull($fileUpload, 'fileData');
 
         if (preg_match('/^data:((?<type>[a-z0-9]+\/[a-z0-9\+\.\-]+);)?base64,(?<data>.+)/i', $fileDataString, $matches)) {
             return $matches;
@@ -352,9 +391,8 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        $assetService = \Craft::$app->assets;
         if (!$uploadLocation) {
-            return $assetService->getRootFolderByVolumeId($assetSourceId);
+            return Folders::getRootFolderByVolumeId($assetSourceId);
         }
 
         return $this->getFolder($assetSourceId, $uploadLocation, $form);
@@ -413,8 +451,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        $beforeUploadEvent = new UploadEvent($field);
-        $this->trigger(self::EVENT_BEFORE_UPLOAD, $beforeUploadEvent);
+        $beforeUploadEvent = app(FreeformDispatcher::class)->dispatch(new BeforeUploadEvent($field));
 
         if (!$beforeUploadEvent->isValid) {
             return null;
@@ -423,7 +460,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $folder = $this->getFileUploadFolder($form, $field);
 
         $errors = [];
-        $uploadedFile = UploadedFile::getInstanceByName($field->getHandle());
+        $uploadedFile = $this->uploadedFileByName($field->getHandle());
         if (!$uploadedFile) {
             return null;
         }
@@ -452,7 +489,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             $field->addErrors($errors);
         }
 
-        $this->trigger(self::EVENT_AFTER_UPLOAD, new UploadEvent($field));
+        app(FreeformDispatcher::class)->dispatch(new AfterUploadEvent($field));
 
         return $asset;
     }
@@ -466,7 +503,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
 
         /** @var null|Volume $volume */
-        $volume = \Craft::$app->getVolumes()->getVolumeByUid($parts[1]);
+        $volume = Volumes::getVolumeByUid($parts[1]);
 
         return $volume ? $volume->id : null;
     }
@@ -479,11 +516,23 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
      */
     public function markAssetUnfinalized($assetId, ?FileUploadField $field = null, ?string $formToken = null): void
     {
-        $record = new UnfinalizedFileRecord();
+        $soft = UnfinalizedFileRecord::softAvailable();
+        $record = $soft ? new SoftUnfinalizedFileRecord() : new UnfinalizedFileRecord();
         $record->assetId = $assetId;
         $record->fieldHandle = $field?->getHandle();
         $record->formToken = $formToken;
-        $record->save(false);
+        if ($soft) {
+            $record->save(false);
+        } elseif (UnfinalizedFileRepository::isAvailable()) {
+            $row = (new UnfinalizedFileRepository())->createRow([
+                'assetId' => (int) $record->assetId,
+                'fieldHandle' => $record->fieldHandle,
+                'formToken' => $record->formToken,
+            ]);
+            UnfinalizedFileRecord::hydrateFromRow($record, $row);
+        } else {
+            $record->save(false);
+        }
     }
 
     /**
@@ -492,7 +541,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
      */
     public function cleanUpUnfinalizedAssets(int $ageInMinutes): int
     {
-        if (!\Craft::$app->db->tableExists(UnfinalizedFileRecord::TABLE)) {
+        if (!Schema::hasTable('freeform_unfinalized_files')) {
             return 0;
         }
 
@@ -500,44 +549,40 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return 0;
         }
 
-        $mutex = \Craft::$app->getMutex();
+        $lock = Cache::lock(self::CLEANUP_CACHE_KEY, 30);
+        if (!$lock->get()) {
+            return 0;
+        }
 
         $deletedAssets = 0;
-        if ($mutex->acquire(self::CLEANUP_CACHE_KEY, 30)) {
-            try {
-                $date = new \DateTime("-{$ageInMinutes} minutes");
-                $date->setTimezone(new \DateTimeZone('UTC'));
 
-                $assetIds = (new Query())
-                    ->select(['assetId'])
-                    ->from(UnfinalizedFileRecord::TABLE)
-                    ->where(['<', '{{%freeform_unfinalized_files}}.[[dateCreated]]', Db::prepareDateForDb($date)])
-                    ->column()
-                ;
+        try {
+            $date = new \DateTime("-{$ageInMinutes} minutes");
+            $date->setTimezone(new \DateTimeZone('UTC'));
 
-                foreach ($assetIds as $assetId) {
-                    try {
-                        $isDeleted = \Craft::$app
-                            ->getElements()
-                            ->deleteElementById($assetId, Asset::class, hardDelete: true)
-                        ;
+            $assetIds = DB::table('freeform_unfinalized_files')
+                ->where('dateCreated', '<', Query::prepareDateForDb($date))
+                ->pluck('assetId')
+                ->all()
+            ;
 
-                        \Craft::$app
-                            ->db
-                            ->createCommand()
-                            ->delete(UnfinalizedFileRecord::TABLE, ['assetId' => $assetId])
-                            ->execute()
-                        ;
+            foreach ($assetIds as $assetId) {
+                try {
+                    $isDeleted = Elements::deleteElementById($assetId, Asset::class, hardDelete: true);
 
-                        if ($isDeleted) {
-                            ++$deletedAssets;
-                        }
-                    } catch (\Exception) {
+                    DB::table('freeform_unfinalized_files')
+                        ->where('assetId', $assetId)
+                        ->delete()
+                    ;
+
+                    if ($isDeleted) {
+                        ++$deletedAssets;
                     }
+                } catch (\Exception) {
                 }
-            } finally {
-                $mutex->release(self::CLEANUP_CACHE_KEY);
             }
+        } finally {
+            $lock->release();
         }
 
         return $deletedAssets;
@@ -549,7 +594,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
      */
     public function getAssetSources(): array
     {
-        $volumes = \Craft::$app->volumes->getAllVolumes();
+        $volumes = Volumes::getAllVolumes()->all();
         $assetSources = [];
         foreach ($volumes as $source) {
             $assetSources[] = [
@@ -567,7 +612,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $urls = [];
         foreach ($ids as $id) {
             if ($id && is_numeric($id)) {
-                $asset = \Craft::$app->assets->getAssetById($id);
+                $asset = AssetsFacade::getAssetById($id);
                 if ($asset) {
                     $urls[] = $asset->getUrl();
                 }
@@ -582,7 +627,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $metadata = [];
         foreach ($ids as $id) {
             if ($id && is_numeric($id)) {
-                $asset = \Craft::$app->assets->getAssetById($id);
+                $asset = AssetsFacade::getAssetById($id);
                 if ($asset) {
                     $data = [
                         'id' => $asset->id,
@@ -612,7 +657,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
      */
     public function getAssetSourceList(): array
     {
-        $volumes = \Craft::$app->volumes->getAllVolumes();
+        $volumes = Volumes::getAllVolumes()->all();
         $assetSources = [];
         foreach ($volumes as $source) {
             $assetSources[(int) $source->id] = $source->name;
@@ -623,12 +668,12 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
     /**
      * Returns an array of all file kinds
-     * [type => [ext, ext, ..]
-     * I.e. ["image" => ["gif", "png", "jpg", "jpeg", ..]].
+     * [type => [ext, ext,.]
+     * I.e. ["image" => ["gif", "png", "jpg", "jpeg",.]].
      */
     public function getFileKinds(): array
     {
-        $fileKinds = Assets::getAllowedFileKinds();
+        $fileKinds = AssetsHelper::getAllowedFileKinds();
 
         return array_map(
             static fn ($extensions) => $extensions['extensions'],
@@ -652,7 +697,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
                 }
             }
         } else {
-            $allowedExtensions = \Craft::$app->getConfig()->getGeneral()->allowedFileExtensions;
+            $allowedExtensions = Cms::config()->assets->allowedFileExtensions;
         }
 
         // HEIC is accepted only as input for conversion to an already allowed JPEG output.
@@ -691,6 +736,19 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
     }
 
+    /**
+     * Illuminate/Symfony upload from {@see request()->file()},
+     * not craft\web\UploadedFile (Filesystem\Data\UploadedFile is disk/session-based).
+     */
+    private function uploadedFileByName(string $name): ?UploadedFile
+    {
+        $key = preg_replace_callback('/\[(.*?)\]/', static fn (array $m): string => '' === $m[1] ? '' : '.'.$m[1], $name);
+        $key = trim(str_replace('..', '.', (string) $key), '.');
+        $file = request()->file($key);
+
+        return $file instanceof UploadedFile && $file->isValid() ? $file : null;
+    }
+
     private function saveUploadedFileToFolder(
         UploadedFile $uploadedFile,
         VolumeFolder $folder,
@@ -702,12 +760,19 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         $processedPath = null;
 
         try {
-            $filename = Assets::prepareAssetName($uploadedFile->name);
+            $filename = AssetsHelper::prepareAssetName($uploadedFile->getClientOriginalName());
             $asset = new Asset();
 
             try {
-                $tempPath = $uploadedFile->saveAsTempFile();
-            } catch (ErrorException $e) {
+                $source = $uploadedFile->getRealPath() ?: $uploadedFile->getPathname();
+                $extension = pathinfo($filename, \PATHINFO_EXTENSION);
+                $tempPath = AssetsHelper::tempFilePath($extension ?: 'bin');
+                if (!$source || !@copy($source, $tempPath)) {
+                    throw new UploadFailedException(0);
+                }
+            } catch (UploadFailedException $e) {
+                throw $e;
+            } catch (\Throwable $e) {
                 throw new UploadFailedException(0, null, $e);
             }
 
@@ -715,17 +780,17 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             $asset->kind = AssetsHelper::getFileKindByExtension($filename);
             $asset->tempFilePath = $processedPath;
             $asset->filename = $filename;
-            $asset->setScenario(Asset::SCENARIO_CREATE);
+            $asset->ruleset->useScenario(AssetRules::SCENARIO_CREATE);
             $asset->setVolumeId($folder->volumeId);
             $asset->newFolderId = $folder->id;
             $asset->avoidFilenameConflicts = true;
-            $asset->uploaderId = \Craft::$app->getUser()->getId();
+            $asset->uploaderId = craftAuth()->id();
 
-            $saved = \Craft::$app->getElements()->saveElement($asset);
+            $saved = Elements::saveElement($asset);
             if ($saved) {
                 return $asset;
             }
-        } catch (Exception|\Throwable $e) {
+        } catch (\Throwable $e) {
             $errors[] = $e->getMessage();
         } finally {
             foreach (array_unique(array_filter([$tempPath, $processedPath])) as $path) {
@@ -753,7 +818,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             throw new \RuntimeException(Freeform::t('Photo optimization requires JPEG uploads to be allowed.'));
         }
         $sourceBytes = filesize($path);
-        $craftLimit = ConfigHelper::sizeInBytes(\Craft::$app->getConfig()->getGeneral()->maxUploadFileSize);
+        $craftLimit = PHP::sizeToBytes(Cms::config()->assets->maxUploadFileSize);
         if (!$sourceBytes || $sourceBytes > min($field->getMaxFileSizeBytes(), $craftLimit)) {
             throw new \RuntimeException(Freeform::t('The original file exceeds the maximum upload size.'));
         }
@@ -778,9 +843,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
     private function getFolder($volumeId, string $subpath, Form $form): ?VolumeFolder
     {
-        $assetsService = \Craft::$app->getAssets();
-
-        $rootFolder = $assetsService->getRootFolderByVolumeId($volumeId);
+        $rootFolder = Folders::getRootFolderByVolumeId((int) $volumeId);
         if (null === $volumeId || null === $rootFolder) {
             throw new InvalidFsException();
         }
@@ -791,9 +854,9 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
 
         try {
-            $renderedSubpath = \Craft::$app->view->renderString($subpath, ['form' => $form]);
+            $renderedSubpath = renderString($subpath, ['form' => $form]);
         } catch (\Throwable $e) {
-            throw new InvalidSubpathException($subpath, null, 0, $e);
+            throw new InvalidSubpathException($subpath, '', 0, $e);
         }
 
         if (
@@ -806,23 +869,23 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
         $segments = explode('/', $renderedSubpath);
         foreach ($segments as &$segment) {
-            $segment = FileHelper::sanitizeFilename($segment, [
-                'asciiOnly' => \Craft::$app->getConfig()->getGeneral()->convertFilenamesToAscii,
+            $segment = File::sanitizeFilename($segment, [
+                'asciiOnly' => Cms::config()->assets->convertFilenamesToAscii,
             ]);
         }
 
         unset($segment);
         $subpath = implode('/', $segments);
 
-        $folder = $assetsService->findFolder([
+        $folder = Folders::findFolder([
             'volumeId' => $volumeId,
             'path' => $subpath.'/',
         ]);
 
         // Ensure that the folder exists
         if (!$folder) {
-            $volume = \Craft::$app->getVolumes()->getVolumeById($volumeId);
-            $folder = $assetsService->ensureFolderByFullPathAndVolume($subpath, $volume);
+            $volume = Volumes::getVolumeById($volumeId);
+            $folder = Folders::ensureFolderByFullPathAndVolume($subpath, $volume);
         }
 
         return $folder;

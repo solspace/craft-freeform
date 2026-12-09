@@ -13,8 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
-use yii\db\ActiveQuery;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property string $mailingListId
@@ -25,7 +24,7 @@ use yii\db\ActiveQuery;
  * @property bool   $required
  * @property string $options
  */
-class EmailMarketingFieldRecord extends ActiveRecord
+class EmailMarketingFieldRecord extends Record
 {
     public const TABLE = '{{%freeform_email_marketing_fields}}';
 
@@ -35,9 +34,9 @@ class EmailMarketingFieldRecord extends ActiveRecord
     }
 
     /**
-     * @return ActiveQuery|EmailMarketingListRecord
+     * @return EmailMarketingListRecord
      */
-    public function getMailingList(): ActiveQuery
+    public function getMailingList(): mixed
     {
         return $this->hasOne(EmailMarketingListRecord::class, ['id' => 'mailingListId']);
     }

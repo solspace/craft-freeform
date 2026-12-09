@@ -17,8 +17,7 @@ use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Integrations\Other\Jira\Cards\JiraCards;
 use Solspace\Freeform\Integrations\Other\Jira\JiraIntegrationInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class JiraPropMapProcessor extends FeatureBundle
 {
@@ -28,13 +27,11 @@ class JiraPropMapProcessor extends FeatureBundle
         JiraCards::TYPE_ID_MAP => 'id',
     ];
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'processValue']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'processValue'])
+        ;
     }
 
     public function processValue(ProcessValueEvent $event): void

@@ -2,20 +2,25 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\PayPal\EventListeners;
 
+use CraftCms\Cms\Element\Events\ElementLifecycleSaved;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPaymentService;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\PaymentRepository;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
-use yii\base\Event;
-use yii\base\ModelEvent;
 
 class FinalizePayment extends FeatureBundle
 {
@@ -27,10 +32,15 @@ class FinalizePayment extends FeatureBundle
         private PayPalPaymentService $paymentService,
         private RuleValidator $ruleValidator,
         private PaymentStorageService $storageService,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(Form::class, Form::EVENT_SUBMIT, [$this, 'onSubmit']);
-        Event::on(Submission::class, Submission::EVENT_AFTER_SAVE, [$this, 'onSubmissionSaved']);
-        Event::on(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, [$this, 'releaseLocks']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SubmitEvent::class, [$this, 'onSubmit'])
+        ;
+        SoftEvent::listen(ElementLifecycleSaved::class, [$this, 'onSubmissionSaved']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitAttemptEvent::class, [$this, 'releaseLocks'])
+        ;
     }
 
     public function onSubmit(SubmitEvent $event): void
@@ -74,18 +84,18 @@ class FinalizePayment extends FeatureBundle
 
                 $key = 'freeform-paypal-'.hash('sha256', $integration->getId().'|'.$orderId);
                 $formId = spl_object_id($form);
-                if (isset($this->locks[$formId][$key]) || !\Craft::$app->getMutex()->acquire($key, 10)) {
+                $lock = Cache::lock($key, 10);
+                if (isset($this->locks[$formId][$key]) || !$lock->get()) {
                     throw new \InvalidArgumentException('PayPal payment is already being processed.');
                 }
-                $this->locks[$formId][$key] = $key;
+                $this->locks[$formId][$key] = $lock;
 
-                // Use the primary database under the order lock so a concurrent request
-                // cannot reuse the order before its payment record is committed.
-                $db = \Craft::$app->getDb();
-                $payment = $db->useMaster(static fn () => $db->noCache(static fn () => PaymentRecord::findOne([
+                // Under the order lock so a concurrent request cannot reuse the order
+                // before its payment record is committed.
+                $payment = PaymentRecord::findOne([
                     'integrationId' => $integration->getId(),
                     'resourceId' => $orderId,
-                ])));
+                ]);
                 if ($payment && ((int) $payment->submissionId !== (int) $submission->id || (int) $payment->fieldId !== $field->getId())) {
                     throw new \InvalidArgumentException('PayPal payment has already been used.');
                 }
@@ -106,9 +116,13 @@ class FinalizePayment extends FeatureBundle
         }
     }
 
-    public function onSubmissionSaved(ModelEvent $event): void
+    public function onSubmissionSaved(ElementLifecycleSaved $event): void
     {
-        $submission = $event->sender;
+        if (!$event->element instanceof Submission) {
+            return;
+        }
+
+        $submission = $event->element;
         $id = spl_object_id($submission);
         foreach ($this->verifiedPayments[$id] ?? [] as [$field, $integration, $orderId, $order, $capture, $payment]) {
             $payment ??= new PaymentRecord();
@@ -121,7 +135,13 @@ class FinalizePayment extends FeatureBundle
             $payment->currency = $capture->amount->currency_code;
             $payment->status = $capture->status;
             $payment->metadata = json_encode($this->buildMetadata($order, $capture, $payment, $orderId));
-            if (!$payment->save()) {
+            if (PaymentRepository::isAvailable()) {
+                $row = (new PaymentRepository())->persistFromRecord($payment);
+                if (null === $row) {
+                    throw new \RuntimeException('Unable to store verified PayPal payment.');
+                }
+                PaymentRecord::hydrateFromRow($payment, $row);
+            } elseif (!$payment->save()) {
                 // This event runs inside Craft's element-save transaction. A payment
                 // persistence failure must roll back the submission as well.
                 throw new \RuntimeException('Unable to store verified PayPal payment.');
@@ -143,14 +163,14 @@ class FinalizePayment extends FeatureBundle
             return;
         }
 
-        $mutex = \Craft::$app->getMutex();
-        $release = static function () use ($mutex, $keys): void {
-            foreach ($keys as $key) {
-                $mutex->release($key);
+        $release = static function () use ($keys): void {
+            foreach ($keys as $lock) {
+                if ($lock instanceof Lock) {
+                    $lock->release();
+                }
             }
         };
-        $db = \Craft::$app->getDb();
-        $connection = $db->getLaravelConnection();
+        $connection = DB::connection();
         $transaction = app('db.transactions')->getPendingTransactions()->first(
             static fn ($transaction) => $transaction->connection === $connection->getName() && 1 === $transaction->level
         );

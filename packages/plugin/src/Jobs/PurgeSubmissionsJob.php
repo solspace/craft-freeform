@@ -2,10 +2,9 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
 use Solspace\Freeform\Freeform;
 
-class PurgeSubmissionsJob extends BaseJob
+class PurgeSubmissionsJob extends FreeformJob
 {
     public $age;
     public ?array $formIds = null;
@@ -15,7 +14,7 @@ class PurgeSubmissionsJob extends BaseJob
         Freeform::getInstance()->submissions->purgeSubmissions($this->age, $this->formIds);
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Purging Old Submissions');
     }

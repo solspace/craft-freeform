@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Integrations\Single\UrlParameterTracking\Records;
 
-use craft\db\ActiveQuery;
-use craft\db\ActiveRecord;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Library\Persistence\SoftRecordQuery;
 
 /**
  * @property int    $id
@@ -12,7 +12,7 @@ use Solspace\Freeform\Elements\Submission;
  * @property string $name
  * @property string $value
  */
-class UrlTrackingParameterRecord extends ActiveRecord
+class UrlTrackingParameterRecord extends Record
 {
     public const TABLE = '{{%freeform_submissions_tracking_parameters}}';
 
@@ -21,7 +21,8 @@ class UrlTrackingParameterRecord extends ActiveRecord
         return self::TABLE;
     }
 
-    public static function getForSubmission(Submission $submission): ActiveQuery
+    /** @return SoftRecordQuery */
+    public static function getForSubmission(Submission $submission)
     {
         return self::find()
             ->where(['submissionId' => $submission->id])

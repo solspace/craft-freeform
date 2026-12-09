@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\migrations;
 
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
 use Solspace\Freeform\Library\Activity\ActivityTable;
 use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
@@ -22,7 +23,7 @@ class m261028_120000_AddActivityLog extends Craft6SchemaMigration
         }
 
         // Upgrade only. Fresh installs use the model's Standard default and Install's table definition.
-        $projectConfig = \Craft::$app->projectConfig;
+        $projectConfig = app(ProjectConfig::class);
         // Migrations run before deployed YAML is applied. Leave incoming settings intact.
         $schemaVersion = $projectConfig->get('plugins.freeform.schemaVersion', true);
         if ($projectConfig->readOnly || (null !== $schemaVersion && version_compare($schemaVersion, '5.18.0', '>='))) {

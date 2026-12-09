@@ -4,27 +4,23 @@ namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
 use Solspace\Freeform\Events\Forms\DisableFunctionalityEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class RequestRecognition extends FeatureBundle
 {
     public function __construct(
         private FormMonitorProvider $provider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_DISABLE_FUNCTIONALITY,
-            [$this, 'handleFunctionality'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(DisableFunctionalityEvent::class, [$this, 'handleFunctionality'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_SUBMIT,
-            [$this, 'handleSubmit'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SubmitEvent::class, [$this, 'handleSubmit'])
+        ;
     }
 
     public function handleFunctionality(DisableFunctionalityEvent $event): void

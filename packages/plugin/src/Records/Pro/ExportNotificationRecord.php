@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\Records\Pro;
 
-use craft\db\ActiveRecord;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\CronExpressionHelper;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Persistence\Record;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 
 /**
@@ -21,13 +21,27 @@ use Solspace\Freeform\Models\Pro\ExportProfileModel;
  * @property string $subject
  * @property string $message
  */
-class ExportNotificationRecord extends ActiveRecord
+class ExportNotificationRecord extends Record
 {
     public const TABLE = '{{%freeform_export_notifications}}';
 
     public static function tableName(): string
     {
         return self::TABLE;
+    }
+
+    /**
+     * Hydrates a record from a raw row (e.g. Eloquent repository) like `find()` would.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function fromRow(array $row): self
+    {
+        $record = static::instantiate($row);
+        static::populateRecord($record, $row);
+        $record->afterFind();
+
+        return $record;
     }
 
     public function getProfile(): ?ExportProfileModel

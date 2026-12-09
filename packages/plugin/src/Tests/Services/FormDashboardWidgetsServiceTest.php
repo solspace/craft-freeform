@@ -9,9 +9,9 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\FormDashboardWidgetsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\web\BadRequestHttpException;
-use yii\web\ForbiddenHttpException;
-use yii\web\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @coversNothing
@@ -226,7 +226,7 @@ class FormDashboardWidgetsServiceTest extends TestCase
 
     public function testRequiresFormsDashboardPermission(): void
     {
-        $this->expectException(ForbiddenHttpException::class);
+        $this->expectException(AccessDeniedHttpException::class);
         $this->service->requireAccess(2);
     }
 
@@ -244,7 +244,7 @@ class FormDashboardWidgetsServiceTest extends TestCase
         try {
             PermissionHelper::asAuthenticatedUser(fn () => $this->service->requireAccess(2), [strtolower(Freeform::PERMISSION_FORMS_ACCESS)]);
             self::fail('Expected widgets to require Pro.');
-        } catch (ForbiddenHttpException) {
+        } catch (AccessDeniedHttpException) {
             self::assertSame($saved, $this->preferences->values);
             self::assertSame($saved['freeform.dashboardWidgets.2'], $this->service->getItems(2));
         }
@@ -283,7 +283,7 @@ class FormDashboardWidgetsServiceTest extends TestCase
     {
         PermissionHelper::asAuthenticatedUser(function () {
             self::assertArrayNotHasKey('activity-health', $this->service->getAvailableTypes());
-            $this->expectException(ForbiddenHttpException::class);
+            $this->expectException(AccessDeniedHttpException::class);
             $this->service->createWidget(2, ['uid' => 'health', 'type' => 'activity-health', 'settings' => []]);
         }, [strtolower(Freeform::PERMISSION_FORMS_ACCESS)]);
     }

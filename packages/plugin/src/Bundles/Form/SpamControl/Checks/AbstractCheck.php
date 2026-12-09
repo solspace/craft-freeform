@@ -2,13 +2,15 @@
 
 namespace Solspace\Freeform\Bundles\Form\SpamControl\Checks;
 
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\SettingsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 abstract class AbstractCheck extends FeatureBundle
 {
@@ -16,22 +18,20 @@ abstract class AbstractCheck extends FeatureBundle
 
     private Settings $settings;
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
         $this->settingsService = Freeform::getInstance()->settings;
         $this->settings = $this->settingsService->getSettingsModel();
 
-        Event::on(
-            Form::class,
-            Form::EVENT_BEFORE_VALIDATE,
-            function (ValidationEvent $event) {
-                if ($this->settingsService->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, function (ValidationEvent $event) {
+                if ($this->settingsService->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
                     return;
                 }
 
                 $this->handleCheck($event);
-            }
-        );
+            })
+        ;
     }
 
     abstract public function handleCheck(ValidationEvent $event);

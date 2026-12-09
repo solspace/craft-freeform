@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Bundles\Fields;
 
-use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
 use Solspace\Freeform\Bundles\Fields\Types\RegisterFieldTypesEvent;
 use Solspace\Freeform\Fields\Implementations\CheckboxesField;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
@@ -37,17 +36,15 @@ use Solspace\Freeform\Fields\Implementations\RadiosField;
 use Solspace\Freeform\Fields\Implementations\TextareaField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FieldsBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FieldTypesProvider::class,
-            FieldTypesProvider::EVENT_REGISTER_FIELD_TYPES,
-            [$this, 'registerFieldTypes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterFieldTypesEvent::class, [$this, 'registerFieldTypes'])
+        ;
     }
 
     public static function getPriority(): int

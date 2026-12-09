@@ -6,9 +6,8 @@ use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Bundles\Export\SubmissionExportInterface;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
-use yii\base\Event;
 
-class PrepareExportValueEvent extends Event
+class PrepareExportValueEvent
 {
     public function __construct(
         private SubmissionExportInterface $exporter,
@@ -16,9 +15,7 @@ class PrepareExportValueEvent extends Event
         private Submission $submission,
         private ?FieldInterface $field,
         private mixed $value,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getExporter(): SubmissionExportInterface
     {

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types;
 
-use craft\gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
 use GraphQL\Error\Error;
 use GraphQL\Language\AST\BooleanValueNode;
 use GraphQL\Language\AST\FloatValueNode;

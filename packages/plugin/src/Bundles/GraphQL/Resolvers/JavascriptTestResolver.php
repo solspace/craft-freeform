@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Resolvers;
 
-use craft\gql\base\Resolver;
+use CraftCms\Cms\Gql\Resolvers\Resolver;
 use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Form\Form;
@@ -21,7 +21,7 @@ class JavascriptTestResolver extends Resolver
 
     public static function resolveForForm(Form $form): ?array
     {
-        $integrationProvider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $integrationProvider = app(FormIntegrationsProvider::class);
         $javascriptTest = $integrationProvider->getSingleton($form, JavascriptTest::class);
         if (!$javascriptTest) {
             return null;

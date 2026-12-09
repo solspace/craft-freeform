@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Resolvers;
 
-use craft\gql\base\Resolver;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Gql\Resolvers\Resolver;
 use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Freeform\Form\Form;
 
@@ -14,10 +15,10 @@ class CsrfTokenResolver extends Resolver
             return null;
         }
 
-        $generalConfig = \Craft::$app->getConfig()->getGeneral();
+        $generalConfig = Cms::config();
         $isCsrfEnabled = $generalConfig->enableCsrfProtection;
         $csrfTokenName = $generalConfig->csrfTokenName;
-        $csrfTokenValue = \Craft::$app->getRequest()->getCsrfToken();
+        $csrfTokenValue = csrf_token();
 
         if (!$isCsrfEnabled || !$csrfTokenName || !$csrfTokenValue) {
             return null;

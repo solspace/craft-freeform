@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\DynamicNotificationArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\DynamicNotificationType;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\DynamicNotificationGenerator;
@@ -30,9 +31,6 @@ class DynamicNotificationInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->getGql()->prepareFieldDefinitions(
-            DynamicNotificationArguments::getArguments(),
-            self::getName()
-        );
+        return Gql::prepareFieldDefinitions(DynamicNotificationArguments::getArguments(), self::getName());
     }
 }

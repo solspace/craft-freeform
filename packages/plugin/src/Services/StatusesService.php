@@ -13,20 +13,41 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Query;
-use Solspace\Freeform\Events\Statuses\DeleteEvent;
-use Solspace\Freeform\Events\Statuses\SaveEvent;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Events\Statuses\AfterDeleteEvent;
+use Solspace\Freeform\Events\Statuses\AfterSaveEvent;
+use Solspace\Freeform\Events\Statuses\BeforeDeleteEvent;
+use Solspace\Freeform\Events\Statuses\BeforeSaveEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Database\StatusHandlerInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
+use Solspace\Freeform\Models\Eloquent\StatusRepository;
 use Solspace\Freeform\Models\StatusModel;
+use Solspace\Freeform\Records\SoftStatusRecord;
 use Solspace\Freeform\Records\StatusRecord;
 
 class StatusesService extends BaseService implements StatusHandlerInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeSaveEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_SAVE = 'beforeSave';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterSaveEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_SAVE = 'afterSave';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_DELETE = 'beforeDelete';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_DELETE = 'afterDelete';
 
     /** @var StatusModel[] */
@@ -35,6 +56,9 @@ class StatusesService extends BaseService implements StatusHandlerInterface
     /** @var StatusModel[] */
     private static $statusByHandleCache = [];
     private static $allStatusesLoaded;
+
+    /** Craft 6 Eloquent read path. Lazily created. */
+    private ?EloquentReadGate $eloquent = null;
 
     public function getDefaultStatusId(): int
     {
@@ -57,7 +81,14 @@ class StatusesService extends BaseService implements StatusHandlerInterface
         if (null === self::$statusCache || !self::$allStatusesLoaded) {
             self::$statusCache = [];
 
-            $results = $this->getStatusQuery()->all();
+            [$resolved, $results] = $this->eloquent()->attempt(
+                static fn (StatusRepository $repository): array => $repository->allRows(),
+                __METHOD__,
+            );
+
+            if (!$resolved) {
+                $results = $this->statusRows();
+            }
 
             foreach ($results as $result) {
                 $status = $this->createStatus($result);
@@ -91,11 +122,19 @@ class StatusesService extends BaseService implements StatusHandlerInterface
 
     public function getAllStatusIds(): array
     {
-        return (new Query())
-            ->select(['id'])
-            ->from(StatusRecord::TABLE)
-            ->orderBy(['name' => \SORT_ASC])
-            ->column()
+        [$resolved, $ids] = $this->eloquent()->attempt(
+            static fn (StatusRepository $repository): array => $repository->allIds(),
+            __METHOD__,
+        );
+
+        if ($resolved) {
+            return $ids;
+        }
+
+        return DB::table(StatusRecord::TABLE_STD)
+            ->orderBy('name')
+            ->pluck('id')
+            ->all()
         ;
     }
 
@@ -106,10 +145,15 @@ class StatusesService extends BaseService implements StatusHandlerInterface
         }
 
         if (!isset(self::$statusCache[$id])) {
-            $result = $this->getStatusQuery()
-                ->where(['id' => $id])
-                ->one()
-            ;
+            [$resolved, $result] = $this->eloquent()->attempt(
+                static fn (StatusRepository $repository): ?array => $repository->findRowById($id),
+                __METHOD__,
+            );
+
+            if (!$resolved) {
+                $row = DB::table(StatusRecord::TABLE_STD)->where('id', $id)->first();
+                $result = $row ? (array) $row : null;
+            }
 
             $status = null;
             if ($result) {
@@ -125,10 +169,15 @@ class StatusesService extends BaseService implements StatusHandlerInterface
     public function getStatusByHandle(string $handle): ?StatusModel
     {
         if (!\array_key_exists($handle, self::$statusByHandleCache)) {
-            $result = $this->getStatusQuery()
-                ->where(['handle' => $handle])
-                ->one()
-            ;
+            [$resolved, $result] = $this->eloquent()->attempt(
+                static fn (StatusRepository $repository): ?array => $repository->findRowByHandle($handle),
+                __METHOD__,
+            );
+
+            if (!$resolved) {
+                $row = DB::table(StatusRecord::TABLE_STD)->where('handle', $handle)->first();
+                $result = $row ? (array) $row : null;
+            }
 
             $status = null;
             if ($result) {
@@ -144,11 +193,18 @@ class StatusesService extends BaseService implements StatusHandlerInterface
     public function save(StatusModel $model): bool
     {
         $isNew = !$model->id;
+        $soft = StatusRecord::softAvailable();
 
         if (!$isNew) {
-            $record = StatusRecord::findOne(['id' => $model->id]);
+            $record = $soft
+                ? SoftStatusRecord::findOne(['id' => $model->id])
+                : StatusRecord::findOne(['id' => $model->id]);
         } else {
-            $record = StatusRecord::create();
+            $record = $soft ? SoftStatusRecord::create() : StatusRecord::create();
+        }
+
+        if (!$record) {
+            return false;
         }
 
         $record->name = $model->name;
@@ -159,29 +215,41 @@ class StatusesService extends BaseService implements StatusHandlerInterface
         $record->validate();
         $model->addErrors($record->getErrors());
 
-        $beforeSaveEvent = new SaveEvent($model, $isNew);
-        $this->trigger(self::EVENT_BEFORE_SAVE, $beforeSaveEvent);
+        $beforeSaveEvent = new BeforeSaveEvent($model, $isNew);
+        app(FreeformDispatcher::class)->dispatch($beforeSaveEvent);
 
         if ($beforeSaveEvent->isValid && !$model->hasErrors()) {
-            $transaction = \Craft::$app->getDb()->beginTransaction();
-
             try {
-                $record->save(false);
+                DB::transaction(static function () use ($record, $model, $isNew, $soft): void {
+                    if ($soft) {
+                        $record->save(false);
+                    } elseif (StatusRepository::isAvailable()) {
+                        $repository = new StatusRepository();
+                        $attributes = [
+                            'name' => $record->name,
+                            'handle' => $record->handle,
+                            'color' => $record->color,
+                            'sortOrder' => $record->sortOrder,
+                        ];
+                        $row = $isNew
+                            ? $repository->createRow($attributes)
+                            : $repository->updateRow((int) $record->id, $attributes);
+                        if (null === $row) {
+                            throw new \RuntimeException('Status Eloquent write returned null.');
+                        }
+                        StatusRecord::hydrateFromRow($record, $row);
+                    } else {
+                        $record->save(false);
+                    }
 
-                self::$statusCache[$record->id] = $record;
+                    $model->id = (int) $record->id;
+                    self::$statusCache[$model->id] = $model;
+                });
 
-                if (null !== $transaction) {
-                    $transaction->commit();
-                }
-
-                $this->trigger(self::EVENT_AFTER_SAVE, new SaveEvent($model, $isNew));
+                app(FreeformDispatcher::class)->dispatch(new AfterSaveEvent($model, $isNew));
 
                 return true;
             } catch (\Exception $e) {
-                if (null !== $transaction) {
-                    $transaction->rollBack();
-                }
-
                 throw $e;
             }
         }
@@ -199,7 +267,9 @@ class StatusesService extends BaseService implements StatusHandlerInterface
             return false;
         }
 
-        $record = StatusRecord::findOne(['id' => $model->id]);
+        $record = StatusRecord::softAvailable()
+            ? SoftStatusRecord::findOne(['id' => $model->id])
+            : StatusRecord::findOne(['id' => $model->id]);
         if (!$record) {
             return false;
         }
@@ -208,33 +278,25 @@ class StatusesService extends BaseService implements StatusHandlerInterface
             return false;
         }
 
-        $beforeDeleteEvent = new DeleteEvent($model);
-        $this->trigger(self::EVENT_BEFORE_DELETE, $beforeDeleteEvent);
+        $beforeDeleteEvent = new BeforeDeleteEvent($model);
+        app(FreeformDispatcher::class)->dispatch($beforeDeleteEvent);
         if (!$beforeDeleteEvent->isValid) {
             return false;
         }
 
-        $transaction = \Craft::$app->getDb()->beginTransaction();
-
         try {
-            $affectedRows = \Craft::$app
-                ->getDb()
-                ->createCommand()
-                ->delete(StatusRecord::TABLE, ['id' => $record->id])
-                ->execute()
-            ;
+            $affectedRows = DB::transaction(static function () use ($record): int {
+                return DB::table(StatusRecord::TABLE_STD)
+                    ->where('id', $record->id)
+                    ->delete()
+                ;
+            });
 
-            if (null !== $transaction) {
-                $transaction->commit();
-            }
-
-            $this->trigger(self::EVENT_AFTER_DELETE, new DeleteEvent($model));
+            app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($model));
 
             return (bool) $affectedRows;
         } catch (\Exception $exception) {
-            if (null !== $transaction) {
-                $transaction->rollBack();
-            }
+            // rethrow after transaction rollback
 
             throw $exception;
         }
@@ -242,11 +304,35 @@ class StatusesService extends BaseService implements StatusHandlerInterface
 
     public function getNextSortOrder(): int
     {
-        return (int) (new Query())
-            ->select('MAX([[sortOrder]])')
-            ->from(StatusRecord::TABLE)
-            ->scalar()
-        ;
+        [$resolved, $max] = $this->eloquent()->attempt(
+            static fn (StatusRepository $repository): int => $repository->maxSortOrder(),
+            __METHOD__,
+        );
+
+        if ($resolved) {
+            return $max;
+        }
+
+        return (int) DB::table(StatusRecord::TABLE_STD)->max('sortOrder');
+    }
+
+    /**
+     * Test seam / manual override for the Eloquent reader. Pass null to re-evaluate availability.
+     */
+    public function setEloquentRepository(?StatusRepository $repository): void
+    {
+        $this->eloquent()->set($repository);
+    }
+
+    /**
+     * @return EloquentReadGate<StatusRepository>
+     */
+    private function eloquent(): EloquentReadGate
+    {
+        return $this->eloquent ??= new EloquentReadGate(
+            StatusRepository::isAvailable(...),
+            static fn (): StatusRepository => new StatusRepository(),
+        );
     }
 
     private function createStatus(array $data): StatusModel
@@ -254,20 +340,23 @@ class StatusesService extends BaseService implements StatusHandlerInterface
         return new StatusModel($data);
     }
 
-    private function getStatusQuery(): Query
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function statusRows(): array
     {
-        return (new Query())
-            ->select(
-                [
-                    'statuses.id',
-                    'statuses.name',
-                    'statuses.handle',
-                    'statuses.color',
-                    'statuses.sortOrder',
-                ]
-            )
-            ->from(StatusRecord::TABLE.' statuses')
-            ->orderBy(['statuses.sortOrder' => \SORT_ASC])
+        return DB::table(StatusRecord::TABLE_STD.' as statuses')
+            ->select([
+                'statuses.id',
+                'statuses.name',
+                'statuses.handle',
+                'statuses.color',
+                'statuses.sortOrder',
+            ])
+            ->orderBy('statuses.sortOrder')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
         ;
     }
 }

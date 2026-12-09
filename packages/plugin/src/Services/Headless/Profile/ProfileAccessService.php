@@ -2,15 +2,16 @@
 
 namespace Solspace\Freeform\Services\Headless\Profile;
 
-use craft\elements\User;
+use CraftCms\Cms\User\Elements\User;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
-use yii\web\BadRequestHttpException;
-use yii\web\ForbiddenHttpException;
-use yii\web\UnauthorizedHttpException;
+use Solspace\Freeform\Library\Helpers\ElementHelper;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
 /**
- * Access checks for named headless manifest profiles (Phase 1.9.6).
+ * Access checks for named headless manifest profiles.
  */
 class ProfileAccessService
 {
@@ -55,7 +56,7 @@ class ProfileAccessService
         }
 
         if ($provider && !$provider->canAccessManifest($this->resolveForm($profile), $properties, $user)) {
-            throw new ForbiddenHttpException('You are not permitted to access this manifest.');
+            throw new AccessDeniedHttpException('You are not permitted to access this manifest.');
         }
 
         return [
@@ -74,14 +75,14 @@ class ProfileAccessService
         $profile = $context['profile'];
 
         if (!$profile->allowSubmit) {
-            throw new ForbiddenHttpException('Submit is not allowed for this profile.');
+            throw new AccessDeniedHttpException('Submit is not allowed for this profile.');
         }
 
         $provider = $context['provider'];
         $user = $this->resolveUser($profile);
 
         if ($provider && !$provider->canSubmit($this->resolveForm($profile), $context['properties'], $user)) {
-            throw new ForbiddenHttpException('You are not permitted to submit through this profile.');
+            throw new AccessDeniedHttpException('You are not permitted to submit through this profile.');
         }
 
         return $context;
@@ -89,10 +90,8 @@ class ProfileAccessService
 
     public function rejectUnsafeRequestParameters(): void
     {
-        $request = \Craft::$app->getRequest();
-
         foreach (self::UNSAFE_TOP_LEVEL_KEYS as $key) {
-            if (null !== $request->getQueryParam($key) || null !== $request->getBodyParam($key)) {
+            if (null !== request()->query($key) || null !== request()->post($key)) {
                 throw new BadRequestHttpException(\sprintf(
                     'Raw identifier "%s" is not accepted. Use an explicit profile with allow-listed properties.',
                     $key
@@ -104,7 +103,7 @@ class ProfileAccessService
     /**
      * When a profile opts into signed context, require a token via
      * X-Freeform-Context or context.token. Cryptographic verification of the
-     * token payload is Phase 2; until then this fails closed on absence so the
+     * token payload is; until then this fails closed on absence so the
      * flag is not a silent no-op.
      */
     private function requireSignedTokenWhenConfigured(HeadlessProfile $profile): void
@@ -115,7 +114,7 @@ class ProfileAccessService
 
         $token = $this->resolveSignedContextToken();
         if (null === $token || '' === $token) {
-            throw new ForbiddenHttpException(
+            throw new AccessDeniedHttpException(
                 'A signed context token is required for this profile (X-Freeform-Context or context.token).'
             );
         }
@@ -123,19 +122,18 @@ class ProfileAccessService
 
     private function resolveSignedContextToken(): ?string
     {
-        $request = \Craft::$app->getRequest();
-        $header = $request->getHeaders()->get('X-Freeform-Context');
+        $header = request()->header('X-Freeform-Context');
         if (\is_string($header) && '' !== trim($header)) {
             return trim($header);
         }
 
-        $fromContext = $this->tokenFromContextValue($request->getBodyParam('context'));
+        $fromContext = $this->tokenFromContextValue(request()->post('context'));
         if (null !== $fromContext) {
             return $fromContext;
         }
 
         // Multipart submits nest JSON under `_freeform`.
-        $meta = $request->getBodyParam('_freeform');
+        $meta = request()->post('_freeform');
         if (\is_string($meta) && '' !== $meta) {
             $decoded = json_decode($meta, true);
             if (\is_array($decoded)) {
@@ -146,7 +144,7 @@ class ProfileAccessService
             }
         }
 
-        $queryToken = $request->getQueryParam('contextToken');
+        $queryToken = request()->query('contextToken');
         if (\is_string($queryToken) && '' !== trim($queryToken)) {
             return trim($queryToken);
         }
@@ -167,9 +165,7 @@ class ProfileAccessService
 
     private function resolveUser(HeadlessProfile $profile): ?User
     {
-        $identity = \Craft::$app->getUser()->getIdentity();
-
-        return $identity instanceof User ? $identity : null;
+        return ElementHelper::currentUserElement();
     }
 
     private function resolveProvider(HeadlessProfile $profile): ?ContextProviderInterface
@@ -183,7 +179,7 @@ class ProfileAccessService
             throw new BadRequestHttpException(\sprintf('Context provider "%s" is not available.', $class));
         }
 
-        $instance = \Craft::$container->get($class);
+        $instance = app($class);
         if (!$instance instanceof ContextProviderInterface) {
             throw new BadRequestHttpException(\sprintf('Context provider "%s" must implement ContextProviderInterface.', $class));
         }

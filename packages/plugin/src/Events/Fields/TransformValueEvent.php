@@ -2,29 +2,25 @@
 
 namespace Solspace\Freeform\Events\Fields;
 
-use craft\events\CancelableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Fields\AbstractField;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 /**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ * Prefer listening for transform phase subclasses.
+ *
  * @template T of AbstractField
  */
 class TransformValueEvent extends CancelableEvent
 {
-    /** @var AbstractField */
-    private $field;
-
-    /** @var mixed */
-    private $value;
-
     /**
-     * @param T     $field
-     * @param mixed $value
+     * @param T $field
      */
-    public function __construct(AbstractField $field, $value)
-    {
-        $this->field = $field;
-        $this->value = $value;
-    }
+    public function __construct(
+        private AbstractField $field,
+        private mixed $value,
+    ) {}
 
     /**
      * @return T
@@ -34,12 +30,12 @@ class TransformValueEvent extends CancelableEvent
         return $this->field;
     }
 
-    public function getValue()
+    public function getValue(): mixed
     {
         return $this->value;
     }
 
-    public function setValue($value): void
+    public function setValue(mixed $value): void
     {
         $this->value = $value;
     }

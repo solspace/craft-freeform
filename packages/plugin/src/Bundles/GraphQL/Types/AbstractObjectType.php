@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types;
 
-use craft\gql\base\ObjectType;
-use craft\gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\Types\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Symfony\Component\PropertyAccess\PropertyAccess;

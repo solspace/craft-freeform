@@ -1,5 +1,16 @@
 <?php
 
+use Solspace\Freeform\Http\Controllers\Cp\NativeCpRoutes;
+
+/*
+ * Spam CP HTML + allow/delete/block-ip have native twins under NativeCpRoutes.
+ * spam review + set-status are also native (`spam-submissions/review|set-status`).
+ * Skipped when FREEFORM_NATIVE_CP=1 so Laravel serves the URLs.
+ */
+if (NativeCpRoutes::isEnabled()) {
+    return [];
+}
+
 return [
     'freeform/spam' => 'freeform/spam-submissions/index',
     'freeform/spam/allow' => 'freeform/spam-submissions/allow',

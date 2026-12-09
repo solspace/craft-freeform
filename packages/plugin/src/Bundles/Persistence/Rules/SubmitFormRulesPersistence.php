@@ -2,23 +2,21 @@
 
 namespace Solspace\Freeform\Bundles\Persistence\Rules;
 
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\RuleRepository;
+use Solspace\Freeform\Models\Eloquent\SubmitFormRuleModel;
 use Solspace\Freeform\Records\Rules\RuleConditionRecord;
 use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
-use yii\base\Event;
 
 class SubmitFormRulesPersistence extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
-            [$this, 'handleRuleSave']
-        );
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'handleRuleSave']);
     }
 
     public static function getPriority(): int
@@ -35,7 +33,56 @@ class SubmitFormRulesPersistence extends FeatureBundle
 
         $payload = $event->getPayload()->rules->submitForm ?? null;
 
-        $record = $this->getExistingRule($form->getId());
+        if (RuleRepository::isAvailable()) {
+            $this->persistViaEloquent($event, $payload);
+
+            return;
+        }
+
+        $this->persistViaActiveRecord($event, $payload);
+    }
+
+    private function persistViaEloquent(PersistFormEvent $event, mixed $payload): void
+    {
+        $writer = new RulesEloquentWriter();
+        $formId = (int) $event->getForm()->getId();
+        $record = $this->getExistingRule($formId);
+
+        if (!$payload) {
+            if ($record) {
+                $writer->deleteSubmitFormRuleForForm($formId);
+            }
+
+            return;
+        }
+
+        if (!$record) {
+            $record = new SubmitFormRuleRecord();
+            $record->formId = $formId;
+
+            $rule = new RuleRecord();
+            $rule->uid = $payload->uid;
+        } else {
+            $rule = $record->rule;
+        }
+
+        $rule->combinator = $payload->combinator;
+        $writer->saveBaseRule($rule);
+        $writer->saveTypedRule(SubmitFormRuleModel::class, (int) $rule->id, [
+            'formId' => $formId,
+        ], $record);
+
+        $writer->syncConditions(
+            (int) $rule->id,
+            $payload->conditions ?? [],
+            static fn (string $fieldUid) => $event->getFieldRecord($fieldUid),
+        );
+    }
+
+    private function persistViaActiveRecord(PersistFormEvent $event, mixed $payload): void
+    {
+        $form = $event->getForm();
+        $record = $this->getExistingRule((int) $form->getId());
         if (!$payload) {
             if ($record) {
                 $record->delete();

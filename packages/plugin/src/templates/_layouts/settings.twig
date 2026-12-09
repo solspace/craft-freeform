@@ -4,6 +4,7 @@
 
 {% set selectedSubnavItem = 'settings' %}
 {% set fullPageForm = (fullPageForm ?? true) and not (readOnly ?? false) %}
+{% set mainFormAttributes = mainFormAttributes ?? { action: cpUrl('freeform/settings/save-settings') } %}
 {% set saveShortcutRedirect = saveShortcutRedirect ?? craft.app.request.absoluteUrl %}
 {% set retainScrollOnSaveShortcut = true %}
 {% set formActions = formActions ?? [{

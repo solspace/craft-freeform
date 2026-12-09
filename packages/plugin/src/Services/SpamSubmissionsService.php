@@ -13,9 +13,13 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Query;
-use craft\db\Table;
-use craft\records\Element;
+use CraftCms\Cms\Element\Models\Element;
+use CraftCms\Cms\Support\Facades\Elements;
+use CraftCms\Cms\Support\Facades\Search;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\SpamSubmission;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
@@ -36,7 +40,7 @@ class SpamSubmissionsService extends SubmissionsService implements SpamSubmissio
     public function allowSpamSubmission(SpamSubmission $submission): bool
     {
         $submission->isSpam = false;
-        if (!\Craft::$app->elements->saveElement($submission, false, false, false)) {
+        if (!Elements::saveElement($submission, false, false, false)) {
             $submission->isSpam = true;
 
             return false;
@@ -46,10 +50,10 @@ class SpamSubmissionsService extends SubmissionsService implements SpamSubmissio
 
         // Index immediately: a queued job for SpamSubmission can no longer find the converted element.
         if ($this->getSettingsService()->isUpdateSearchIndexes()) {
-            \Craft::$app->getSearch()->indexElementAttributes($submission);
+            Search::indexElementAttributes($submission);
         }
 
-        \Craft::$app->cache->flush();
+        Cache::flush();
 
         $integrationsQueue = Freeform::getInstance()->integrationsQueue;
 
@@ -74,30 +78,24 @@ class SpamSubmissionsService extends SubmissionsService implements SpamSubmissio
         return true;
     }
 
-    protected function getFindQuery(): Query
+    protected function getFindQuery(): SubmissionQuery
     {
         return SpamSubmission::find();
     }
 
     protected function convertToSubmission(SpamSubmission $submission): void
     {
-        $element = Element::findOne($submission->id);
+        $element = Element::find($submission->id);
         $element->type = Submission::class;
-        $element->save(false);
+        $element->save();
     }
 
-    protected function findSubmissions(): Query
+    protected function findSubmissions(): Builder
     {
-        $submissionTable = Submission::TABLE;
-        $elementTable = Table::ELEMENTS;
-
-        return (new Query())
-            ->from($submissionTable)
-            ->innerJoin($elementTable, "{$elementTable}.[[id]] = {$submissionTable}.[[id]]")
-            ->where([
-                'isSpam' => true,
-                "{$elementTable}.[[dateDeleted]]" => null,
-            ])
+        return DB::table(Submission::TABLE_STD.' as submissions')
+            ->join('elements as elements', 'elements.id', '=', 'submissions.id')
+            ->where('submissions.isSpam', true)
+            ->whereNull('elements.dateDeleted')
         ;
     }
 }

@@ -18,7 +18,7 @@ class FieldTypeMetadata
     public static function getClasses(): array
     {
         $classes = [];
-        $provider = \Craft::$container->get(FieldTypesProvider::class);
+        $provider = app(FieldTypesProvider::class);
 
         foreach ($provider->getRegisteredTypes() as $class) {
             $reflection = new \ReflectionClass($class);

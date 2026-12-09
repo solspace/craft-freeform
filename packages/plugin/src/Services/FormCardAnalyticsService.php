@@ -3,8 +3,7 @@
 namespace Solspace\Freeform\Services;
 
 use Carbon\Carbon;
-use craft\db\Query;
-use craft\db\Table;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\Implementations\NumberField;
@@ -14,8 +13,7 @@ use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Fields\Interfaces\OptionsInterface;
 use Solspace\Freeform\Form\Form;
-use Solspace\Freeform\Records\StatusRecord;
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class FormCardAnalyticsService
 {
@@ -136,26 +134,52 @@ class FormCardAnalyticsService
 
     protected function getDailyRows(array $ids, Carbon $start, Carbon $end): array
     {
-        return $this->submissionQuery($ids, $start, $end)->select(['s.formId', 'DATE(s.[[dateCreated]]) AS date', 'COUNT(*) AS count'])->groupBy(['s.formId', 'DATE(s.[[dateCreated]])'])->all();
+        return $this->submissionQuery($ids, $start, $end)
+            ->selectRaw('s.formId, DATE(s.dateCreated) AS date, COUNT(*) AS count')
+            ->groupByRaw('s.formId, DATE(s.dateCreated)')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
+        ;
     }
 
     protected function getStatusRows(array $ids, Carbon $start, Carbon $end): array
     {
-        return $this->submissionQuery($ids, $start, $end)->innerJoin(['status' => StatusRecord::TABLE], 'status.[[id]]=s.[[statusId]]')->select(['s.formId', 's.statusId', 'status.name', 'COUNT(*) AS count'])->groupBy(['s.formId', 's.statusId', 'status.name', 'status.sortOrder'])->orderBy(['status.sortOrder' => \SORT_ASC, 's.statusId' => \SORT_ASC])->all();
+        return $this->submissionQuery($ids, $start, $end)
+            ->join('freeform_statuses as status', 'status.id', '=', 's.statusId')
+            ->selectRaw('s.formId, s.statusId, status.name, COUNT(*) AS count')
+            ->groupBy(['s.formId', 's.statusId', 'status.name', 'status.sortOrder'])
+            ->orderBy('status.sortOrder')
+            ->orderBy('s.statusId')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
+            ->all()
+        ;
     }
 
     protected function getFieldValues(Form $form, string $column, int $days): iterable
     {
         $end = Carbon::now('UTC');
         $start = $end->copy()->startOfDay()->subDays($days - 1);
-        $query = $this->submissionQuery([$form->getId()], $start, $end)->innerJoin(['c' => Submission::getContentTableName($form)], 'c.[[id]]=s.[[id]]')->select(['value' => 'c.'.$column]);
-        foreach ($query->each(500) as $row) {
-            yield $row['value'];
+        $content = Submission::getContentTableNameStd($form);
+        $query = $this->submissionQuery([$form->getId()], $start, $end)
+            ->join($content.' as c', 'c.id', '=', 's.id')
+            ->select(['c.'.$column.' as value'])
+        ;
+        foreach ($query->orderBy('s.id')->cursor() as $row) {
+            yield $row->value;
         }
     }
 
-    private function submissionQuery(array $ids, Carbon $start, Carbon $end): Query
+    private function submissionQuery(array $ids, Carbon $start, Carbon $end)
     {
-        return (new Query())->from(['s' => Submission::TABLE])->innerJoin(['e' => Table::ELEMENTS], 'e.[[id]]=s.[[id]]')->where(['s.formId' => $ids, 's.isSpam' => false, 's.isHidden' => false, 'e.dateDeleted' => null])->andWhere(['between', 's.dateCreated', $start->toDateTimeString(), $end->toDateTimeString()]);
+        return DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->whereIn('s.formId', $ids)
+            ->where('s.isSpam', false)
+            ->where('s.isHidden', false)
+            ->whereNull('e.dateDeleted')
+            ->whereBetween('s.dateCreated', [$start->toDateTimeString(), $end->toDateTimeString()])
+        ;
     }
 }

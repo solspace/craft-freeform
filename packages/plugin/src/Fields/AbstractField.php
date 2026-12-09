@@ -13,8 +13,8 @@
 
 namespace Solspace\Freeform\Fields;
 
-use craft\helpers\Html;
-use craft\helpers\Template;
+use CraftCms\Cms\Support\Html;
+use CraftCms\Cms\Support\Template;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\FieldAttributesTransformer;
@@ -28,7 +28,11 @@ use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Bundles\Fields\ImplementationProvider;
 use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
-use Solspace\Freeform\Events\Fields\FieldRenderEvent;
+use Solspace\Freeform\Events\Fields\RenderContainerEvent;
+use Solspace\Freeform\Events\Fields\RenderErrorsEvent;
+use Solspace\Freeform\Events\Fields\RenderInputEvent;
+use Solspace\Freeform\Events\Fields\RenderInstructionsEvent;
+use Solspace\Freeform\Events\Fields\RenderLabelEvent;
 use Solspace\Freeform\Events\Fields\SetParametersEvent;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
 use Solspace\Freeform\Fields\Interfaces\GroupedFieldInterface;
@@ -40,6 +44,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\FieldException;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificatorInterface;
@@ -47,7 +52,6 @@ use Solspace\Freeform\Library\Translations\TranslationTable;
 use Solspace\Freeform\Services\Form\TranslationsService;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Twig\Markup;
-use yii\base\Event;
 
 /**
  * @template T
@@ -274,7 +278,7 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
     final public function renderContainerOpeningTag(?array $parameters = null): Markup
     {
         $this->setParameters($parameters);
-        Event::trigger($this, self::EVENT_RENDER_CONTAINER, new FieldRenderEvent($this));
+        app(FreeformDispatcher::class)->dispatch(new RenderContainerEvent($this));
 
         return $this->renderRaw($this->getContainerOpeningTagHtml());
     }
@@ -290,7 +294,7 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
     final public function renderLabel(?array $parameters = null): Markup
     {
         $this->setParameters($parameters);
-        Event::trigger($this, self::EVENT_RENDER_LABEL, new FieldRenderEvent($this));
+        app(FreeformDispatcher::class)->dispatch(new RenderLabelEvent($this));
 
         return $this->renderRaw($this->getLabelHtml());
     }
@@ -298,7 +302,7 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
     public function renderInstructions(?array $parameters = null): Markup
     {
         $this->setParameters($parameters);
-        Event::trigger($this, self::EVENT_RENDER_INSTRUCTIONS, new FieldRenderEvent($this));
+        app(FreeformDispatcher::class)->dispatch(new RenderInstructionsEvent($this));
 
         return $this->renderRaw($this->getInstructionsHtml());
     }
@@ -309,7 +313,7 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
     final public function renderInput(?array $parameters = null): Markup
     {
         $this->setParameters($parameters);
-        Event::trigger($this, self::EVENT_RENDER_INPUT, new FieldRenderEvent($this));
+        app(FreeformDispatcher::class)->dispatch(new RenderInputEvent($this));
 
         return $this->renderRaw($this->getInputHtml());
     }
@@ -320,7 +324,7 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
     final public function renderErrors(?array $parameters = null): Markup
     {
         $this->setParameters($parameters);
-        Event::trigger($this, self::EVENT_RENDER_ERRORS, new FieldRenderEvent($this));
+        app(FreeformDispatcher::class)->dispatch(new RenderErrorsEvent($this));
 
         return $this->renderRaw($this->getErrorHtml());
     }
@@ -605,8 +609,9 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
             return;
         }
 
-        $event = new SetParametersEvent($this, $parameters);
-        Event::trigger($this, self::EVENT_SET_PARAMETERS, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(
+            new SetParametersEvent($this, $parameters)
+        );
 
         foreach ($event->getParameters() as $key => $value) {
             $this->parameters->add($key, $value);
@@ -629,8 +634,7 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
 
         $this->validated = true;
 
-        $event = new ValidateEvent($form, $this);
-        Event::trigger($this, self::EVENT_VALIDATE, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(new ValidateEvent($form, $this));
 
         if (!$event->isValid) {
             $this->errors = [];
@@ -801,13 +805,11 @@ abstract class AbstractField implements \Stringable, FieldInterface, Identificat
             ? new FieldAttributesCollection()
             : $this->attributes->clone();
 
-        $event = new CompileFieldAttributesEvent(
+        $event = app(FreeformDispatcher::class)->dispatch(new CompileFieldAttributesEvent(
             $this,
             $attributes,
             FieldAttributesCollection::class
-        );
-
-        Event::trigger($this, self::EVENT_COMPILE_ATTRIBUTES, $event);
+        ));
 
         // @var FieldAttributesCollection $attributes
         return $event->getAttributes();

@@ -2,7 +2,10 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\base\Widget;
+use CraftCms\Cms\Dashboard\Contracts\WidgetInterface;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Facades\Users;
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\FormCardHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
@@ -13,9 +16,11 @@ use Solspace\Freeform\Widgets\Pro\LinearChartsWidget;
 use Solspace\Freeform\Widgets\Pro\RadialChartsWidget;
 use Solspace\Freeform\Widgets\Pro\RecentWidget;
 use Solspace\Freeform\Widgets\QuickFormWidget;
-use yii\web\BadRequestHttpException;
-use yii\web\ForbiddenHttpException;
-use yii\web\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+use function CraftCms\Cms\craftAuth;
 
 /** Personal copies of Freeform widgets, independent of Craft's dashboard records. */
 class FormDashboardWidgetsService
@@ -38,13 +43,13 @@ class FormDashboardWidgetsService
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
         if (!Freeform::getInstance()->isPro() || !\in_array($siteId, SitesHelper::getEditableSiteIds(), true)) {
-            throw new ForbiddenHttpException('Widgets are not available for this site.');
+            throw new AccessDeniedHttpException('Widgets are not available for this site.');
         }
     }
 
     public function getItems(int $siteId): array
     {
-        $items = \Craft::$app->getUser()->getIdentity()->getPreference($this->key($siteId));
+        $items = craftAuth()->user()->getPreference($this->key($siteId));
 
         return \is_array($items) ? array_values($items) : [];
     }
@@ -67,7 +72,7 @@ class FormDashboardWidgetsService
 
     public function getForms(int $siteId, string $type): array
     {
-        $site = \Craft::$app->getSites()->getSiteById($siteId);
+        $site = Sites::getSiteById($siteId);
         $forms = Freeform::getInstance()->forms->getAllNonArchivedForms(orderByName: true, sites: SitesHelper::isEnabled() ? $site->handle : null);
 
         return array_filter($forms, static function ($form) use ($type) {
@@ -84,7 +89,7 @@ class FormDashboardWidgetsService
         });
     }
 
-    public function createWidget(int $siteId, array $item): Widget
+    public function createWidget(int $siteId, array $item): WidgetInterface
     {
         $class = self::TYPES[$item['type']] ?? null;
         if (!$class) {
@@ -101,7 +106,7 @@ class FormDashboardWidgetsService
         $widget->id = -((int) hexdec(substr(hash('sha256', $siteId.'.'.($item['uid'] ?? 'new')), 0, 7)) + 1);
         if ($widget instanceof ActivityHealthWidget) {
             if (!ActivityHealthService::canAccess()) {
-                throw new ForbiddenHttpException('Activity access is required.');
+                throw new AccessDeniedHttpException('Activity access is required.');
             }
 
             return $widget;
@@ -109,12 +114,12 @@ class FormDashboardWidgetsService
         $allowed = array_map(static fn ($form) => $form->getId(), $this->getForms($siteId, $item['type']));
         if ($widget instanceof QuickFormWidget) {
             if ($widget->formId && !\in_array($widget->formId, $allowed, true)) {
-                throw new ForbiddenHttpException('The selected form is no longer available.');
+                throw new AccessDeniedHttpException('The selected form is no longer available.');
             }
         } else {
             $selected = $widget->formIds === '*' ? $allowed : array_map('intval', (array) $widget->formIds);
             if (array_diff($selected, $allowed)) {
-                throw new ForbiddenHttpException('The selected forms are no longer available.');
+                throw new AccessDeniedHttpException('The selected forms are no longer available.');
             }
             $widget->formIds = array_values($selected);
         }
@@ -187,7 +192,7 @@ class FormDashboardWidgetsService
         return $this->mutate($siteId, static fn ($items) => array_values(array_filter($items, static fn ($item) => $item['uid'] !== $uid)));
     }
 
-    public function findWidgetById(int $id): ?Widget
+    public function findWidgetById(int $id): ?WidgetInterface
     {
         foreach (SitesHelper::getEditableSiteIds() as $siteId) {
             foreach ($this->getItems($siteId) as $item) {
@@ -224,19 +229,18 @@ class FormDashboardWidgetsService
 
     private function mutate(int $siteId, callable $callback): array
     {
-        $mutex = \Craft::$app->getMutex();
-        $lock = $this->key($siteId).'.'.\Craft::$app->getUser()->getId();
-        if (!$mutex->acquire($lock, 5)) {
+        $lock = Cache::lock($this->key($siteId).'.'.craftAuth()->id(), 5);
+        if (!$lock->get()) {
             throw new BadRequestHttpException('The layout is being saved. Please try again.');
         }
 
         try {
             $items = $callback($this->getItems($siteId));
-            \Craft::$app->getUsers()->saveUserPreferences(\Craft::$app->getUser()->getIdentity(), [$this->key($siteId) => $items]);
+            Users::saveUserPreferences(craftAuth()->user(), [$this->key($siteId) => $items]);
 
             return $items;
         } finally {
-            $mutex->release($lock);
+            $lock->release();
         }
     }
 

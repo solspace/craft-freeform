@@ -16,10 +16,7 @@
 
 {% block content %}
 
-    {{ parent() }}
-
-    <input type="hidden" name="action" value="freeform/settings/save-settings">
-    {{ redirectInput('freeform/settings/notices-and-alerts') }}
+    {{ parent() }}{{ redirectInput('freeform/settings/notices-and-alerts') }}
     {{ csrfInput() }}
 
     {% if freeform.edition.isAtLeast('lite') %}

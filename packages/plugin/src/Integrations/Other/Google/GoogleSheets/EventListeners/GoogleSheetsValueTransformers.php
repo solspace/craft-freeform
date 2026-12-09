@@ -5,18 +5,16 @@ namespace Solspace\Freeform\Integrations\Other\Google\GoogleSheets\EventListener
 use Solspace\Freeform\Events\Integrations\CrmIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\Types\Other\GoogleSheetsIntegrationInterface;
-use yii\base\Event;
 
 class GoogleSheetsValueTransformers extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            GoogleSheetsIntegrationInterface::class,
-            GoogleSheetsIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'transformArrayValues']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'transformArrayValues'])
+        ;
     }
 
     public function transformArrayValues(ProcessValueEvent $event): void

@@ -13,9 +13,10 @@
 
 namespace Solspace\Freeform\Records\Form;
 
-use craft\db\ActiveRecord;
-use craft\models\Site;
-use craft\services\Sites;
+use CraftCms\Cms\Site\Data\Site;
+use CraftCms\Cms\Support\Facades\Sites;
+use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Models\Eloquent\FormSiteRepository;
 use Solspace\Freeform\Records\FormRecord;
 
 /**
@@ -26,7 +27,7 @@ use Solspace\Freeform\Records\FormRecord;
  * @property \DateTime $dateUpdated
  * @property string    $uid
  */
-class FormSiteRecord extends ActiveRecord
+class FormSiteRecord extends Record
 {
     public const TABLE = 'freeform_forms_sites';
 
@@ -37,29 +38,38 @@ class FormSiteRecord extends ActiveRecord
 
     public static function updateSitesForForm(int $formId, array $siteIds): void
     {
-        $deletable = self::find()
-            ->where(['formId' => $formId])
-            ->andWhere(['not', ['siteId' => $siteIds]])
-            ->all()
-        ;
+        if (FormSiteRepository::isAvailable()) {
+            $repository = new FormSiteRepository();
+            $repository->deleteWhereFormAndSiteNotIn($formId, $siteIds);
+            $existingSiteIds = $repository->siteIdsForForm($formId);
+            foreach (array_diff($siteIds, $existingSiteIds) as $newId) {
+                $repository->createForFormSite($formId, (int) $newId);
+            }
+        } else {
+            $deletable = self::find()
+                ->where(['formId' => $formId])
+                ->andWhere(['not', ['siteId' => $siteIds]])
+                ->all()
+            ;
 
-        foreach ($deletable as $record) {
-            $record->delete();
-        }
+            foreach ($deletable as $record) {
+                $record->delete();
+            }
 
-        $existingSiteIds = self::find()
-            ->select('siteId')
-            ->where(['formId' => $formId])
-            ->column()
-        ;
+            $existingSiteIds = self::find()
+                ->select('siteId')
+                ->where(['formId' => $formId])
+                ->column()
+            ;
 
-        $newIds = array_diff($siteIds, $existingSiteIds);
+            $newIds = array_diff($siteIds, $existingSiteIds);
 
-        foreach ($newIds as $newId) {
-            $record = new self();
-            $record->formId = $formId;
-            $record->siteId = $newId;
-            $record->save();
+            foreach ($newIds as $newId) {
+                $record = new self();
+                $record->formId = $formId;
+                $record->siteId = $newId;
+                $record->save();
+            }
         }
 
         $form = FormRecord::findOne(['id' => $formId]);
@@ -83,7 +93,7 @@ class FormSiteRecord extends ActiveRecord
 
     public function getSite(): ?Site
     {
-        return app(Sites::class)->getSiteById($this->siteId);
+        return Sites::getSiteById($this->siteId);
     }
 
     public function rules(): array

@@ -3,15 +3,24 @@
 namespace Solspace\Freeform\Events\Freeform;
 
 use CraftCms\Cms\Cp\Data\NavItem;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class RegisterCpSubnavItemsEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}
+ * when the Freeform CP nav item is built, so listeners can add sub-navigation items.
+ *
+ * Replaces the legacy `Freeform::EVENT_REGISTER_SUBNAV_ITEMS` Yii event.
+ */
+class RegisterCpSubnavItemsEvent
 {
     public function __construct(
         private NavItem $nav,
         private array $subNavItems,
-    ) {
-        parent::__construct();
+    ) {}
+
+    public function fields(): array
+    {
+        return ['nav', 'subNavItems'];
     }
 
     public function addSubnavItem(

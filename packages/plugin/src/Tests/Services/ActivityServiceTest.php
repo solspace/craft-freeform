@@ -2,8 +2,6 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\db\Command;
-use craft\db\Connection;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
@@ -14,8 +12,6 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\SettingsService;
-use yii\db\mysql\Schema;
-use yii\db\Transaction;
 
 #[CoversNothing]
 class ActivityServiceTest extends TestCase
@@ -292,29 +288,19 @@ class ActivityServiceTest extends TestCase
         $service->flush();
     }
 
-    public function testFailedActivityInsertRollsBackOnlyItsSavepoint(): void
+    public function testFailedActivityInsertMarksUnavailableWithoutPropagating(): void
     {
-        $schema = $this->createMock(Schema::class);
-        $schema->method('supportsSavepoint')->willReturn(true);
-        $schema->expects(self::once())->method('createSavepoint');
-        $schema->expects(self::once())->method('rollBackSavepoint');
-        $schema->expects(self::never())->method('releaseSavepoint');
-        $outer = $this->createMock(Transaction::class);
-        $outer->expects(self::never())->method('rollBack');
-        $outer->expects(self::never())->method('commit');
-        $command = $this->createMock(Command::class);
-        $command->method('batchInsert')->willReturnSelf();
-        $command->method('execute')->willThrowException(new \RuntimeException('Activity storage failure'));
-        $db = $this->createMock(Connection::class);
-        $db->method('getTransaction')->willReturn($outer);
-        $db->method('getSchema')->willReturn($schema);
-        $db->method('createCommand')->willReturn($command);
+        // Write uses Illuminate nested transactions (savepoints);
+        // flush must swallow insert failures and stop further Activity writes.
         $provider = $this->createStub(SettingsService::class);
         $provider->method('getSettingsModel')->willReturn($this->settings());
-        $service = $this->getMockBuilder(ActivityService::class)->onlyMethods(['getSettingsService', 'database'])->getMock();
+        $service = $this->getMockBuilder(ActivityService::class)->onlyMethods(['getSettingsService', 'write', 'inTransaction'])->getMock();
         $service->method('getSettingsService')->willReturn($provider);
-        $service->method('database')->willReturn($db);
+        $service->method('inTransaction')->willReturn(false);
+        $service->expects(self::once())->method('write')->willThrowException(new \RuntimeException('Activity storage failure'));
         $service->record('submission', 7, 42);
+        $service->flush();
+        $service->record('submission', 8, 43);
         $service->flush();
     }
 

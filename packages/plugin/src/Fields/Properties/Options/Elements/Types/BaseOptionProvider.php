@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Properties\Options\Elements\Types;
 
-use craft\base\Element;
+use CraftCms\Cms\Element\Element;
 use JetBrains\PhpStorm\ArrayShape;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Fields\Properties\Options\OptionTypeProviderInterface;
@@ -26,9 +26,12 @@ abstract class BaseOptionProvider implements OptionTypeProviderInterface
         return $collection;
     }
 
+    /**
+     * @param Element|object $element Element or DB option row (Categories/Tags)
+     */
     #[ArrayShape(['label' => 'string', 'value' => 'mixed'])]
     protected function prepareLabelAndValue(
-        Element $element,
+        object $element,
         OptionCollection $collection,
         ?TranslationTable $translationTable = null
     ): array {

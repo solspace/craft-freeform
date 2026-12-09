@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export\FormieV3\Notifications;
 
-use craft\helpers\App;
+use CraftCms\Cms\Support\Env;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
 use Solspace\Freeform\Bundles\Backup\Collections\NotificationCollection;
 use Solspace\Freeform\Bundles\Backup\Collections\Templates\NotificationTemplateCollection;
 use Solspace\Freeform\Bundles\Backup\DTO\Notification;
@@ -267,9 +268,9 @@ class FormieNotificationProcessor
     private function getSystemEmail(): ?string
     {
         try {
-            $email = \Craft::$app->projectConfig->get('email.fromEmail');
+            $email = ProjectConfig::get('email.fromEmail');
             if ($email) {
-                return App::parseEnv($email);
+                return Env::parse($email);
             }
         } catch (\Throwable $e) {
         }
@@ -280,9 +281,9 @@ class FormieNotificationProcessor
     private function getSystemReplyTo(): ?string
     {
         try {
-            $email = \Craft::$app->projectConfig->get('email.replyToEmail');
+            $email = ProjectConfig::get('email.replyToEmail');
             if ($email) {
-                return App::parseEnv($email);
+                return Env::parse($email);
             }
         } catch (\Throwable $e) {
         }

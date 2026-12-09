@@ -2,15 +2,13 @@
 
 namespace Solspace\Freeform\Elements\Db;
 
-use craft\base\ElementInterface;
-use craft\console\Application;
-use craft\db\Query;
-use craft\db\Table;
-use craft\elements\db\ElementQuery;
-use craft\events\PopulateElementEvent;
-use craft\helpers\Db;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Element\Queries\ElementQuery;
 use CraftCms\Cms\Element\Queries\Exceptions\QueryAbortedException;
+use CraftCms\Cms\Support\Facades\Plugins;
+use CraftCms\Cms\Support\Query as SoftQuery;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
@@ -205,22 +203,19 @@ class SubmissionQuery extends ElementQuery
         static $formHandleToIdMap;
         static $formIdToHandleMap;
 
-        $request = \Craft::$app->getRequest();
+        $isCpRequest = request()->isCpRequest();
+        $isConsoleRequest = app()->runningInConsole();
 
-        $isCpRequest = $request->getIsCpRequest();
-        $isConsoleRequest = $request->getIsConsoleRequest();
-
-        $pathInfo = !$isConsoleRequest ? ($request->getPathInfo() ?? '') : '';
+        $pathInfo = !$isConsoleRequest ? (string) request()->path() : '';
         $path = '/'.ltrim($pathInfo, '/');
         $normalizedPath = trim($pathInfo, '/');
 
-        $plugins = \Craft::$app->getPlugins();
         $orderClass = 'craft\commerce\elements\Order';
-        $commerceAvailable = $plugins->isPluginInstalled('commerce') && $plugins->isPluginEnabled('commerce') && class_exists($orderClass);
+        $commerceAvailable = Plugins::isPluginInstalled('commerce') && Plugins::isPluginEnabled('commerce') && class_exists($orderClass);
 
         $isElementIndexAction = str_contains($path, 'actions/element-indexes/');
-        $isSubmissionElementType = (!$isConsoleRequest) && (Submission::class === $request->getBodyParam('elementType'));
-        $isOrderElementType = $commerceAvailable && (!$isConsoleRequest) && ($orderClass === $request->getBodyParam('elementType'));
+        $isSubmissionElementType = (!$isConsoleRequest) && (Submission::class === request()->post('elementType'));
+        $isOrderElementType = $commerceAvailable && (!$isConsoleRequest) && ($orderClass === request()->post('elementType'));
         $isCpSubmissionIndexRequest = $isCpRequest && $isElementIndexAction && $isSubmissionElementType;
         $isCpOrderIndexRequest = $isCpRequest && $isElementIndexAction && $isOrderElementType;
         $isCpOrderDetailRequest = $commerceAvailable && $isCpRequest && (bool) preg_match('#^commerce/orders/\d+$#', $normalizedPath);
@@ -237,7 +232,7 @@ class SubmissionQuery extends ElementQuery
             && !$this->skipContentExplicit
             && \in_array(basename($normalizedPath), ['get-elements', 'get-more-elements', 'count-elements'], true)
         ) {
-            $viewState = $request->getBodyParam('viewState') ?? [];
+            $viewState = request()->post('viewState') ?? [];
             if (\is_array($viewState)) {
                 $tableColumns = $viewState['tableColumns'] ?? $viewState['columns'] ?? $viewState['attributes'] ?? [];
                 if (\is_array($tableColumns)) {
@@ -287,7 +282,7 @@ class SubmissionQuery extends ElementQuery
                 }
             }
 
-            $source = $request->getBodyParam('source') ?? $request->getQueryParam('source');
+            $source = request()->post('source') ?? request()->query('source');
             if (\is_array($source)) {
                 $source = $source[0] ?? null;
             }
@@ -346,18 +341,15 @@ class SubmissionQuery extends ElementQuery
         }
 
         if (!$this->skipContent && !$this->formId && ($this->id || $this->token)) {
+            // Apply Craft 6 Query::whereParam filter.
+            $formIdQuery = DB::table(Submission::TABLE_STD);
             if ($this->token) {
-                $param = Db::parseParam('token', $this->token);
+                SoftQuery::whereParam($formIdQuery, 'token', $this->token);
             } else {
-                $param = Db::parseParam('id', $this->id);
+                SoftQuery::whereParam($formIdQuery, 'id', $this->id);
             }
 
-            $this->formId = (int) (new Query())
-                ->select(['formId'])
-                ->from(Submission::TABLE)
-                ->where($param)
-                ->scalar()
-            ;
+            $this->formId = (int) $formIdQuery->value('formId');
         }
 
         $select = $this->usesCraft6ElementQuery() ? [] : [
@@ -394,8 +386,9 @@ class SubmissionQuery extends ElementQuery
                 $contentAlias = 'fc'.$formId;
 
                 if ($this->usesCraft6ElementQuery()) {
+                    // Laravel applies the connection's table prefix itself, so the prefix token is stripped (not resolved).
                     $this->query->leftJoin(
-                        \Craft::$app->db->getSchema()->getRawTableName($contentTable).' as '.$contentAlias,
+                        Submission::stripTablePrefixToken($contentTable).' as '.$contentAlias,
                         $contentAlias.'.id',
                         '=',
                         $table.'.id'
@@ -452,11 +445,11 @@ class SubmissionQuery extends ElementQuery
         }
 
         if (null !== $this->formId) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[formId]]', $this->formId));
+            $this->applyParsedParam($table.'.[[formId]]', $this->formId);
         }
 
         if (SitesHelper::isEnabled()) {
-            $isConsole = \Craft::$app instanceof Application;
+            $isConsole = app()->runningInConsole();
 
             // Only apply forms_sites filtering if:
             // - we are NOT in console (CP behavior), OR
@@ -511,31 +504,31 @@ class SubmissionQuery extends ElementQuery
         }
 
         if ($this->statusId) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[statusId]]', $this->statusId));
+            $this->applyParsedParam($table.'.[[statusId]]', $this->statusId);
         }
 
         if ($this->userId) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[userId]]', $this->userId));
+            $this->applyParsedParam($table.'.[[userId]]', $this->userId);
         }
 
         if ($this->incrementalId) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[incrementalId]]', $this->incrementalId));
+            $this->applyParsedParam($table.'.[[incrementalId]]', $this->incrementalId);
         }
 
         if (null !== $this->sourceUrl) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[sourceUrl]]', $this->sourceUrl));
+            $this->applyParsedParam($table.'.[[sourceUrl]]', $this->sourceUrl);
         }
 
         if (null !== $this->token) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[token]]', $this->token));
+            $this->applyParsedParam($table.'.[[token]]', $this->token);
         }
 
         if (null !== $this->isSpam) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[isSpam]]', $this->isSpam));
+            $this->applyParsedParam($table.'.[[isSpam]]', $this->isSpam);
         }
 
         if (null !== $this->isHidden) {
-            $this->applySubmissionWhere(Db::parseParam($table.'.[[isHidden]]', $this->isHidden));
+            $this->applyParsedParam($table.'.[[isHidden]]', $this->isHidden);
         }
 
         $this->applySpamReasonFilter();
@@ -556,7 +549,7 @@ class SubmissionQuery extends ElementQuery
                 ? "{$statusTable}.handle"
                 : "sub_{$statusTable}.[[handle]]";
 
-            $this->applySubmissionWhere(Db::parseParam($statusHandleColumn, $this->freeformStatus));
+            $this->applyParsedParam($statusHandleColumn, $this->freeformStatus);
         }
 
         if ($this->usesCraft6ElementQuery()) {
@@ -615,7 +608,25 @@ class SubmissionQuery extends ElementQuery
 
     private function usesCraft6ElementQuery(): bool
     {
-        return is_a($this, \CraftCms\Cms\Element\Queries\ElementQuery::class);
+        return is_a($this, ElementQuery::class);
+    }
+
+    /**
+     * Apply Craft 6 Query::whereParam on ElementQuery;
+     * Yii ElementQuery keeps FQCN craft\helpers\Db::parseParam (no whereParam).
+     */
+    private function applyParsedParam(string $column, mixed $value): void
+    {
+        if ($this->usesCraft6ElementQuery()) {
+            SoftQuery::whereParam($this->query, $this->normalizeSqlColumn($column), $value);
+
+            return;
+        }
+
+        $param = \craft\helpers\Db::parseParam($column, $value);
+        if ($param) {
+            $this->subQuery->andWhere($param);
+        }
     }
 
     private function applySubmissionWhere(mixed $condition): void
@@ -630,6 +641,14 @@ class SubmissionQuery extends ElementQuery
     }
 
     private function applyCraft6Where(mixed $condition): void
+    {
+        $this->applyConditionTo($this->query, $condition);
+    }
+
+    /**
+     * Applies a Yii-style condition array to a Laravel query builder.
+     */
+    private function applyConditionTo(Builder $builder, mixed $condition): void
     {
         $apply = function (Builder $query, mixed $condition) use (&$apply): void {
             if (!$condition) {
@@ -685,7 +704,7 @@ class SubmissionQuery extends ElementQuery
 
             throw new \InvalidArgumentException('Unsupported submission query condition.');
         };
-        $apply($this->query, $condition);
+        $apply($builder, $condition);
     }
 
     private function normalizeSqlColumn(string $column): string
@@ -695,18 +714,14 @@ class SubmissionQuery extends ElementQuery
 
     private function extractFormIdsWithContent(array $formIds): array
     {
-        $distinct = (new Query())
-            ->select('formId')
-            ->groupBy('formId')
-            ->distinct('formId')
-            ->from(Submission::TABLE.' s')
-            ->innerJoin(Table::ELEMENTS.' e', '[[e]].[[id]] = [[s]].[[id]]')
-            ->where([
-                's.[[isSpam]]' => (bool) $this->isSpam,
-                's.[[formId]]' => $formIds,
-                'e.[[dateDeleted]]' => null,
-            ])
-            ->column()
+        $distinct = DB::table(Submission::TABLE_STD.' as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->where('s.isSpam', (bool) $this->isSpam)
+            ->whereIn('s.formId', $formIds)
+            ->whereNull('e.dateDeleted')
+            ->groupBy('s.formId')
+            ->pluck('s.formId')
+            ->all()
         ;
 
         return \array_slice($distinct, 0, 50);
@@ -766,12 +781,33 @@ class SubmissionQuery extends ElementQuery
 
         foreach ($this->fieldSearch as $handle => $term) {
             $columns = $this->extractMatchingColumnNames($joinedForms, $handle);
+            if (!$columns) {
+                continue;
+            }
 
-            $condition = array_map(static fn ($column) => Db::parseParam($column, $term), $columns);
+            // Apply Query::whereParam OR across matching columns.
+            if ($this->usesCraft6ElementQuery()) {
+                $this->query->where(function (Builder $nested) use ($columns, $term): void {
+                    foreach ($columns as $i => $column) {
+                        SoftQuery::whereParam(
+                            $nested,
+                            $this->normalizeSqlColumn((string) $column),
+                            $term,
+                            boolean: 0 === $i ? 'and' : 'or',
+                        );
+                    }
+                });
+
+                continue;
+            }
+
+            $condition = array_map(
+                static fn ($column) => \craft\helpers\Db::parseParam($column, $term),
+                $columns
+            );
+            $condition = array_filter($condition);
             if (\count($condition)) {
-                $condition = array_merge(['or'], $condition);
-
-                $this->applySubmissionWhere($condition);
+                $this->applySubmissionWhere(array_merge(['or'], $condition));
             }
         }
     }

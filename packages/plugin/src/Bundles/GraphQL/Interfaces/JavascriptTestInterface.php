@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\JavascriptTestArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\JavascriptTestGenerator;
 use Solspace\Freeform\Bundles\GraphQL\Types\JavascriptTestType;
@@ -33,9 +34,6 @@ class JavascriptTestInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            JavascriptTestArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(JavascriptTestArguments::getArguments(), static::getName());
     }
 }

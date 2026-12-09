@@ -2,30 +2,45 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Implementations\CheckboxField;
 
-use Solspace\Freeform\Bundles\Rules\RuleValidator;
-use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
+use Solspace\Freeform\Events\Fields\TransformFromStorageEvent;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Rules\ProcessPostedRuleValueEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Events\Submissions\SetSubmissionFieldValueEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class CheckboxFieldBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'handleCheckedByDefault']);
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'handleCheckedByDefault']);
-        Event::on(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, [$this, 'handleTransform']);
-        Event::on(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_STORAGE, [$this, 'handleTransform']);
-        Event::on(Submission::class, Submission::EVENT_SET_FIELD_VALUE, [$this, 'processInitialCheckedState']);
-        Event::on(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$this, 'renderTableValue']);
-        Event::on(RuleValidator::class, RuleValidator::EVENT_PROCESS_POSTED_RULE_VALUE, [$this, 'processPostedRuleValue']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'handleCheckedByDefault'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeHandleRequestEvent::class, [$this, 'handleCheckedByDefault'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(TransformFromPostEvent::class, [$this, 'handleTransform'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(TransformFromStorageEvent::class, [$this, 'handleTransform'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SetSubmissionFieldValueEvent::class, [$this, 'processInitialCheckedState'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderTableValueEvent::class, [$this, 'renderTableValue'])
+        ;
+
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessPostedRuleValueEvent::class, [$this, 'processPostedRuleValue'])
+        ;
     }
 
     public function handleCheckedByDefault(FormEventInterface $event): void

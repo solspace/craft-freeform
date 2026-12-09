@@ -7,9 +7,9 @@ use Solspace\Freeform\Events\Notifications\PrepareNotificationEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
-use yii\base\Event;
 
 class NotificationListener extends FeatureBundle
 {
@@ -20,8 +20,9 @@ class NotificationListener extends FeatureBundle
         ?RecipientCollection $recipientCollection,
         ?NotificationTemplate $notificationTemplate
     ): array {
-        $prepareEvent = new PrepareNotificationEvent($form, $notification, $recipientCollection, $notificationTemplate);
-        Event::trigger($notification, NotificationInterface::PREPARE_NOTIFICATION, $prepareEvent);
+        $prepareEvent = app(FreeformDispatcher::class)->dispatch(
+            new PrepareNotificationEvent($form, $notification, $recipientCollection, $notificationTemplate),
+        );
 
         $notificationTemplate = $prepareEvent->getTemplate();
         $recipientCollection = $prepareEvent->getRecipients();

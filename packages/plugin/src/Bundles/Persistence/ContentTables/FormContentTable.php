@@ -2,21 +2,17 @@
 
 namespace Solspace\Freeform\Bundles\Persistence\ContentTables;
 
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FormContentTable extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
-            [$this, 'createContentTable']
-        );
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'createContentTable']);
     }
 
     public static function getPriority(): int

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use craft\helpers\App;
+use CraftCms\Cms\Support\Env;
 
 class BooleanHelper
 {
@@ -23,7 +23,7 @@ class BooleanHelper
 
         // Handle env-style strings: 'true', 'false', '1', '0', 'yes', 'no', etc.
         if (\is_string($value)) {
-            return App::parseBooleanEnv($value) ?? false;
+            return Env::parseBoolean($value) ?? false;
         }
 
         // Fallback for anything unexpected

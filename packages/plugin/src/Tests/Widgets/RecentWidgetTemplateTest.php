@@ -73,7 +73,12 @@ class RecentWidgetTemplateTest extends TestCase
             'formNames' => [10 => 'Contact & support'],
             'formFilterOptions' => [10 => 'Contact & support'],
             'selectedFormId' => null,
-            'craft' => ['app' => ['language' => 'en', 'timeZone' => 'UTC']],
+            'craft' => [
+                'freeform' => new class {
+                    public function registerSoftAssets(string $class): void {}
+                },
+                'app' => ['language' => 'en', 'timeZone' => 'UTC'],
+            ],
             'view' => new class {
                 public function registerAssetBundle(string $class): void {}
             },

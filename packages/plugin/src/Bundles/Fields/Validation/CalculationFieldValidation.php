@@ -3,25 +3,22 @@
 namespace Solspace\Freeform\Bundles\Fields\Validation;
 
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\CalculationField;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
-use yii\base\Event;
 
 class CalculationFieldValidation extends FeatureBundle
 {
     private const GET_VARIABLES_PATTERN = '/field:([a-zA-Z0-9_]+)/u';
     private ExpressionLanguage $expressionLanguage;
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_VALIDATE,
-            [$this, 'validate']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ValidateEvent::class, [$this, 'validate'])
+        ;
 
         // Initialize ExpressionLanguage with sqrt function
         $this->expressionLanguage = new ExpressionLanguage();

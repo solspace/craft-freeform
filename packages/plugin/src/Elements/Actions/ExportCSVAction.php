@@ -2,17 +2,18 @@
 
 namespace Solspace\Freeform\Elements\Actions;
 
-use craft\base\ElementAction;
-use craft\elements\db\ElementQueryInterface;
-use craft\helpers\Json;
+use CraftCms\Cms\Element\Actions\ElementAction;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use CraftCms\Cms\Support\Facades\HtmlStack;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
 use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
-use Solspace\Freeform\Resources\Bundles\SubmissionIndexBundle;
-use yii\web\BadRequestHttpException;
+use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
+use Solspace\Freeform\Library\Resources\SubmissionIndexLegacyAsset;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class ExportCSVAction extends ElementAction
 {
@@ -23,9 +24,9 @@ class ExportCSVAction extends ElementAction
 
     public function getTriggerHtml(): ?string
     {
-        $type = Json::encode(static::class);
-        \Craft::$app->view->registerAssetBundle(SubmissionIndexBundle::class);
-        \Craft::$app->view->registerTranslations('freeform', ['Could not export submissions. Please try again.']);
+        $type = json_encode(static::class);
+        SoftAssetRegistrar::register(SubmissionIndexLegacyAsset::class);
+        // CP loads all locale translations via window.Craft.translations (registerTranslations no-op).
 
         $js = <<<EOT
             (function()
@@ -47,7 +48,7 @@ class ExportCSVAction extends ElementAction
             })();
             EOT;
 
-        \Craft::$app->view->registerJs($js);
+        HtmlStack::js($js);
 
         return null;
     }

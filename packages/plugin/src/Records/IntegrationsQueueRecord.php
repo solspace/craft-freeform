@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * Class IntegrationsQueueRecord.
@@ -25,7 +25,7 @@ use craft\db\ActiveRecord;
  * @property string $status
  * @property string $fieldValuesJson
  */
-class IntegrationsQueueRecord extends ActiveRecord
+class IntegrationsQueueRecord extends Record
 {
     public const TABLE = '{{%freeform_integrations_queue}}';
 

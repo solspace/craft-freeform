@@ -3,24 +3,20 @@
 namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class StoreSubmissionEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class StoreSubmissionEvent extends CancelableEvent implements FormEventInterface
 {
-    /** @var Form */
-    private $form;
-
-    /** @var Submission */
-    private $submission;
-
-    public function __construct(Form $form, Submission $submission)
-    {
-        $this->form = $form;
-        $this->submission = $submission;
-
-        parent::__construct([]);
-    }
+    public function __construct(
+        private Form $form,
+        private Submission $submission,
+    ) {}
 
     public function fields(): array
     {

@@ -13,16 +13,27 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\db\Query;
-use craft\db\Table;
-use craft\helpers\Queue;
-use craft\queue\JobInterface;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Queue\Contracts\DescribableJob;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Events\Jobs\QueueJobEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\SettingsService;
-use yii\base\Event;
 
+/**
+ * Prefer {@see FreeformJob} (ShouldQueue) for Freeform jobs.
+ * {@see ShouldQueue} jobs dispatch via Laravel {@see dispatch()} (Craft 6 core).
+ * Sync path calls {@see handle()} (no Yii queue execute).
+ * Dedup ({@see isJobInQueue}) still reads the legacy Yii `queue` table — replace when
+ *   job-progress store is the only writer.
+ */
 class FreeformQueueHandler
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see QueueJobEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_QUEUE_JOB = 'before-queue-job';
 
     private ?int $queuePriority;
@@ -33,30 +44,56 @@ class FreeformQueueHandler
         $this->queuePriority = $this->settingsService->getQueuePriority();
     }
 
-    public function queueSingleJobInstance(JobInterface $job): void
+    /**
+     * Push: Laravel {@see dispatch()} for {@see ShouldQueue}.
+     *
+     * Mirrors Craft Queue::push queue-name / delay / ttr semantics.
+     */
+    public function push(
+        ShouldQueue $job,
+        ?int $priority = null,
+        ?int $delay = null,
+        ?int $ttr = null,
+    ): void {
+        $priority ??= $this->queuePriority;
+
+        if (null !== $ttr && property_exists($job, 'timeout')) {
+            $job->timeout = $ttr;
+        }
+
+        $queueName = $priority > 1024
+            ? Cms::config()->queue->lowPriorityName
+            : Cms::config()->queue->name;
+
+        $pending = dispatch($job)->onQueue($queueName);
+        if (null !== $delay && $delay > 0) {
+            $pending->delay($delay);
+        }
+    }
+
+    public function queueSingleJobInstance(ShouldQueue $job): void
     {
         if (!$this->supportsLegacyQueueTable()) {
             return;
         }
 
-        if ($this->isJobInQueue($job)) {
+        if ($job instanceof DescribableJob && $this->isJobInQueue($job)) {
             return;
         }
 
-        Queue::push($job, $this->queuePriority);
+        $this->push($job, $this->queuePriority);
     }
 
-    public function queueJob(JobInterface $job, ?int $priority = null, bool $queuedExecution = true): void
+    public function queueJob(ShouldQueue $job, ?int $priority = null, bool $queuedExecution = true): void
     {
-        $event = new QueueJobEvent($job, $priority, $queuedExecution);
-        Event::trigger($this, self::EVENT_BEFORE_QUEUE_JOB, $event);
-
-        $queue = \Craft::$app->getQueue();
+        $event = app(FreeformDispatcher::class)->dispatch(
+            new QueueJobEvent($job, $priority, $queuedExecution)
+        );
 
         if ($event->shouldQueue()) {
-            Queue::push($job, $event->getPriority() ?? $this->queuePriority);
-        } else {
-            $job->execute($queue);
+            $this->push($job, $event->getPriority() ?? $this->queuePriority);
+        } elseif (method_exists($job, 'handle')) {
+            $job->handle();
         }
     }
 
@@ -75,40 +112,28 @@ class FreeformQueueHandler
         $this->queueJob($job, $priority, $this->settingsService->isQueueEnabled());
     }
 
-    private function isJobInQueue(JobInterface $job): bool
+    private function isJobInQueue(DescribableJob $job): bool
     {
         if (!$this->supportsLegacyQueueTable()) {
             return false;
         }
 
-        $table = \Craft::$app->getDb()->schema->getTableSchema(Table::QUEUE);
-
-        if (!$table) {
-            return false;
-        }
-
         foreach (['description', 'fail', 'dateReserved'] as $column) {
-            if (!isset($table->columns[$column])) {
+            if (!Schema::hasColumn('queue', $column)) {
                 return false;
             }
         }
 
-        return (new Query())
-            ->from(Table::QUEUE)
-            ->where([
-                'description' => $job->getDescription(),
-                'fail' => false,
-            ])
-            ->andWhere(['dateReserved' => null])
+        return DB::table('queue')
+            ->where('description', $job->getDescription())
+            ->where('fail', false)
+            ->whereNull('dateReserved')
             ->exists()
         ;
     }
 
     private function supportsLegacyQueueTable(): bool
     {
-        $schema = \Craft::$app->getDb()->schema;
-        $queueTableName = $schema->getRawTableName(Table::QUEUE);
-
-        return \in_array($queueTableName, $schema->getTableNames(), true);
+        return Schema::hasTable('queue');
     }
 }

@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * Class Freeform_FormRecord.
@@ -29,7 +29,7 @@ use craft\db\ActiveRecord;
  * @property int       $updatedByUserId
  * @property \DateTime $dateArchived
  */
-class FormRecord extends ActiveRecord
+class FormRecord extends Record
 {
     public const TABLE = '{{%freeform_forms}}';
     public const TABLE_STD = 'freeform_forms';

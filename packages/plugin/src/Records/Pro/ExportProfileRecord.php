@@ -2,9 +2,8 @@
 
 namespace Solspace\Freeform\Records\Pro;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 use Solspace\Freeform\Records\FormRecord;
-use yii\db\ActiveQuery;
 
 /**
  * Class ExportProfileRecord.
@@ -21,8 +20,10 @@ use yii\db\ActiveQuery;
  * @property array  $filters
  * @property ?array $allowedExportTypes
  * @property array  $statuses
+ *
+ * ActiveQuery typehint → mixed.
  */
-class ExportProfileRecord extends ActiveRecord
+class ExportProfileRecord extends Record
 {
     public const TABLE = '{{%freeform_export_profiles}}';
 
@@ -32,9 +33,9 @@ class ExportProfileRecord extends ActiveRecord
     }
 
     /**
-     * @return ActiveQuery|FormRecord
+     * @return FormRecord
      */
-    public function getForm(): ActiveQuery
+    public function getForm(): mixed
     {
         return $this->hasOne(FormRecord::class, ['id' => 'formId']);
     }

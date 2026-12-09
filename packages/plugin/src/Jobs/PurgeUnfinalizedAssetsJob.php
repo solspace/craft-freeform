@@ -2,10 +2,9 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
 use Solspace\Freeform\Freeform;
 
-class PurgeUnfinalizedAssetsJob extends BaseJob
+class PurgeUnfinalizedAssetsJob extends FreeformJob
 {
     public int $age;
 
@@ -14,7 +13,7 @@ class PurgeUnfinalizedAssetsJob extends BaseJob
         Freeform::getInstance()->files->cleanUpUnfinalizedAssets($this->age);
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Purging Unfinalized Assets');
     }

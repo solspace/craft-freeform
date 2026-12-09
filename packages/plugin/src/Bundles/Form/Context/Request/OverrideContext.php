@@ -3,16 +3,21 @@
 namespace Solspace\Freeform\Bundles\Form\Context\Request;
 
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
-use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class OverrideContext
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'handleOverride']);
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'handlePersistentFields']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'handleOverride'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeHandleRequestEvent::class, [$this, 'handlePersistentFields'])
+        ;
     }
 
     public function handleOverride(FormEventInterface $event): void

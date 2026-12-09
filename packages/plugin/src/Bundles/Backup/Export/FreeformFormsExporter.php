@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export;
 
-use craft\db\Query;
+use CraftCms\Cms\Support\Facades\Sites;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\BatchProcessing\ElementQueryProcessor;
 use Solspace\Freeform\Bundles\Backup\Collections\FavoritesCollection;
@@ -71,11 +72,12 @@ use Solspace\Freeform\Records\FormGroupsEntriesRecord;
 use Solspace\Freeform\Records\FormGroupsRecord;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\FormTranslationRecord;
-use Solspace\Freeform\Records\IntegrationRecord;
 use Solspace\Freeform\Records\LimitedUsersRecord;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
+use Solspace\Freeform\Records\SoftFavoriteFieldRecord;
+use Solspace\Freeform\Records\SoftLimitedUsersRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\NotificationsService;
@@ -124,15 +126,14 @@ class FreeformFormsExporter extends BaseExporter
             $preview->integrations->add($dto);
         }
 
-        $table = FFSubmission::TABLE_STD;
-
-        $submissions = FFSubmission::find()
-            ->select("COUNT({$table}.[[id]]) as count")
-            ->innerJoin(FormRecord::TABLE.' f', "[[f]].[[id]] = {$table}.[[formId]]")
-            ->groupBy('f.[[uid]]')
-            ->reorder()
-            ->indexBy('f.uid')
-            ->column()
+        $submissions = DB::table(FFSubmission::TABLE_STD.' as s')
+            ->join(FormRecord::TABLE_STD.' as f', 'f.id', '=', 's.formId')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->whereNull('e.dateDeleted')
+            ->selectRaw('f.uid, COUNT(s.id) as count')
+            ->groupBy('f.uid')
+            ->pluck('count', 'uid')
+            ->all()
         ;
 
         $formSubmissions = [];
@@ -155,12 +156,13 @@ class FreeformFormsExporter extends BaseExporter
     {
         $collection = new FormCollection();
 
-        $query = $this->forms->getFormQuery();
+        $forms = array_values($this->forms->getAllForms());
         if (null !== $ids) {
-            $query->where(['uid' => $ids]);
+            $forms = array_values(array_filter(
+                $forms,
+                static fn ($form) => \in_array($form->getUid(), $ids, true),
+            ));
         }
-
-        $forms = $this->forms->getFormsFromQuery($query);
 
         /**
          * @var FreeformForm $form
@@ -214,7 +216,7 @@ class FreeformFormsExporter extends BaseExporter
             foreach ($translationRecords as $translationRecord) {
                 $exportedTranslation = new Translation();
                 $exportedTranslation->uid = $translationRecord->uid;
-                $exportedTranslation->site = \Craft::$app->sites->getSiteById($translationRecord->siteId)->handle;
+                $exportedTranslation->site = Sites::getSiteById($translationRecord->siteId)->handle;
                 $exportedTranslation->metadata = json_decode($translationRecord->translations, false);
 
                 $exported->translations->add($exportedTranslation);
@@ -250,11 +252,9 @@ class FreeformFormsExporter extends BaseExporter
                 $exported->notificationTemplates->add($exportedTemplate);
             }
 
-            $integrationUids = (new Query())
-                ->from(IntegrationRecord::TABLE)
-                ->indexBy('id')
-                ->select('uid')
-                ->column()
+            $integrationUids = DB::table('freeform_integrations')
+                ->pluck('uid', 'id')
+                ->all()
             ;
 
             /** @var FormIntegrationRecord[] $formIntegrations */
@@ -301,8 +301,8 @@ class FreeformFormsExporter extends BaseExporter
     {
         $collection = new FavoritesCollection();
 
-        /** @var FavoriteFieldRecord[] $fields */
-        $fields = FavoriteFieldRecord::find()
+        /** @var array<int, FavoriteFieldRecord|SoftFavoriteFieldRecord> $fields */
+        $fields = (FavoriteFieldRecord::softAvailable() ? SoftFavoriteFieldRecord::find() : FavoriteFieldRecord::find())
             ->where(null !== $ids ? ['uid' => $ids] : null)
             ->all()
         ;
@@ -337,7 +337,7 @@ class FreeformFormsExporter extends BaseExporter
             $group->uid = $record->uid;
             $group->label = $record->label;
             $group->order = $record->order;
-            $group->site = \Craft::$app->sites->getSiteById($record->siteId)->handle;
+            $group->site = Sites::getSiteById($record->siteId)->handle;
             $group->entries = new FormGroupEntriesCollection();
 
             /** @var FormGroupsEntriesRecord[] $entryRecords */
@@ -360,10 +360,13 @@ class FreeformFormsExporter extends BaseExporter
     {
         $collection = new LimitedUsersCollection();
 
-        /** @var LimitedUsersRecord[] $records */
-        $records = LimitedUsersRecord::find()
-            ->where(null !== $ids ? ['uid' => $ids] : null)
-            ->all()
+        $records = LimitedUsersRecord::softAvailable()
+            ? SoftLimitedUsersRecord::find()
+                ->where(null !== $ids ? ['uid' => $ids] : null)
+                ->all()
+            : LimitedUsersRecord::find()
+                ->where(null !== $ids ? ['uid' => $ids] : null)
+                ->all()
         ;
         foreach ($records as $record) {
             $limitedUser = new LimitedUsers();
@@ -598,11 +601,9 @@ class FreeformFormsExporter extends BaseExporter
     {
         static $idToUidMap;
         if (null === $idToUidMap) {
-            $idToUidMap = (new Query())
-                ->from(PdfTemplateRecord::TABLE)
-                ->select(['uid'])
-                ->indexBy('id')
-                ->column()
+            $idToUidMap = DB::table('freeform_pdf_templates')
+                ->pluck('uid', 'id')
+                ->all()
             ;
         }
 
@@ -613,11 +614,9 @@ class FreeformFormsExporter extends BaseExporter
     {
         static $idToUidMap;
         if (null === $idToUidMap) {
-            $idToUidMap = (new Query())
-                ->from(NotificationWrapperRecord::TABLE)
-                ->select(['uid'])
-                ->indexBy('id')
-                ->column()
+            $idToUidMap = DB::table('freeform_notification_template_wrappers')
+                ->pluck('uid', 'id')
+                ->all()
             ;
         }
 

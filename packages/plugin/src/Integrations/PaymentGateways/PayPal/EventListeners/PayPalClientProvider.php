@@ -3,22 +3,20 @@
 namespace Solspace\Freeform\Integrations\PaymentGateways\PayPal\EventListeners;
 
 use GuzzleHttp\RequestOptions;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 class PayPalClientProvider extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            IntegrationClientProvider::class,
-            IntegrationClientProvider::EVENT_GET_CLIENT,
-            [$this, 'handleGetAuthorizedClient']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(GetAuthorizedClientEvent::class, [$this, 'handleGetAuthorizedClient'])
+        ;
     }
 
     public function handleGetAuthorizedClient(GetAuthorizedClientEvent $event): void
@@ -93,7 +91,7 @@ class PayPalClientProvider extends FeatureBundle
 
     private function fetchAccessToken(PayPal $integration): array
     {
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
 
         $response = $client->post($integration->getApiRootUrl().'/v1/oauth2/token', [
             'auth' => [$integration->getClientId(), $integration->getClientSecret()],

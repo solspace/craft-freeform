@@ -4,8 +4,8 @@ namespace Solspace\Freeform\Fields\Implementations\Pro;
 
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidFormatException;
-use craft\gql\types\DateTime as DateTimeType;
-use craft\helpers\Html;
+use CraftCms\Cms\Gql\Types\DateTime as DateTimeType;
+use CraftCms\Cms\Support\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
@@ -686,7 +686,7 @@ class DatetimeField extends AbstractField implements PlaceholderInterface, DateP
     {
         $hasTime = \in_array($this->getDateTimeType(), [self::DATETIME_TYPE_BOTH, self::DATETIME_TYPE_TIME], true);
         $hasDate = \in_array($this->getDateTimeType(), [self::DATETIME_TYPE_BOTH, self::DATETIME_TYPE_DATE], true);
-        $locale = $this->locale ?: \Craft::$app->locale->id;
+        $locale = $this->locale ?: app()->getLocale();
 
         if ($this->isUseNativeTypes()) {
             $carbon = $this->getCarbon();

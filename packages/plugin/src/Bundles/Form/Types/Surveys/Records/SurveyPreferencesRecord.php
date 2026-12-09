@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Form\Types\Surveys\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int    $id
@@ -13,7 +13,7 @@ use craft\db\ActiveRecord;
  * @property string $dateUpdated
  * @property string $uid
  */
-class SurveyPreferencesRecord extends ActiveRecord
+class SurveyPreferencesRecord extends Record
 {
     public const TABLE = '{{%freeform_survey_preferences}}';
 

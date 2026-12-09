@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\UrlParameterTrackingArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\UrlParameterTrackingGenerator;
 use Solspace\Freeform\Bundles\GraphQL\Types\UrlParameterTrackingType;
@@ -30,9 +31,6 @@ class UrlParameterTrackingInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            UrlParameterTrackingArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(UrlParameterTrackingArguments::getArguments(), static::getName());
     }
 }

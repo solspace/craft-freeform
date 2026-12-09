@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Library\Helpers;
 
-use craft\elements\Asset;
 use craft\models\Volume;
+use CraftCms\Cms\Asset\Elements\Asset;
 use Illuminate\Filesystem\FilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;

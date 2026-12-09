@@ -13,20 +13,22 @@
 
 namespace Solspace\Freeform\Integrations\EmailMarketing\Campaign;
 
-use craft\fields\Checkboxes;
-use craft\fields\Color;
-use craft\fields\Date;
-use craft\fields\Dropdown;
-use craft\fields\Email;
-use craft\fields\Entries;
-use craft\fields\Lightswitch;
-use craft\fields\MultiSelect;
-use craft\fields\Number;
-use craft\fields\PlainText;
-use craft\fields\RadioButtons;
-use craft\fields\Tags;
-use craft\fields\Url;
-use craft\fields\Users;
+use CraftCms\Cms\Field\Checkboxes;
+use CraftCms\Cms\Field\Color;
+use CraftCms\Cms\Field\Date;
+use CraftCms\Cms\Field\Dropdown;
+use CraftCms\Cms\Field\Email;
+use CraftCms\Cms\Field\Entries;
+use CraftCms\Cms\Field\Lightswitch;
+use CraftCms\Cms\Field\MultiSelect;
+use CraftCms\Cms\Field\Number;
+use CraftCms\Cms\Field\PlainText;
+use CraftCms\Cms\Field\RadioButtons;
+use CraftCms\Cms\Field\Tags;
+use CraftCms\Cms\Field\Url;
+use CraftCms\Cms\Field\Users;
+use CraftCms\Cms\Support\Facades\Fields;
+use CraftCms\Cms\Support\Facades\Plugins;
 use GuzzleHttp\Client;
 use putyourlightson\campaign\elements\ContactElement;
 use putyourlightson\campaign\elements\MailingListElement;
@@ -47,7 +49,7 @@ abstract class BaseCampaignIntegration extends EmailMarketingIntegration impleme
 
     public static function isInstallable(): bool
     {
-        return \Craft::$app->plugins->isPluginInstalled('campaign');
+        return Plugins::isPluginInstalled('campaign');
     }
 
     public function fetchFields(ListObject $list, string $category, Client $client): array
@@ -71,7 +73,7 @@ abstract class BaseCampaignIntegration extends EmailMarketingIntegration impleme
 
         $fieldList = [];
 
-        $fieldLayout = \Craft::$app->fields->getLayoutByType(ContactElement::class);
+        $fieldLayout = Fields::getLayoutByType(ContactElement::class);
 
         foreach ($fieldLayout->getCustomFields() as $field) {
             $fieldClass = $field::class;

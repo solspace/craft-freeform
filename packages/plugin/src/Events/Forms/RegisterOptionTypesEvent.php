@@ -3,14 +3,16 @@
 namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Fields\Properties\Options\OptionTypeProviderInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class RegisterOptionTypesEvent extends Event
+/**
+ * Freeform-owned registration event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Prefer the typed subclasses so element vs predefined listeners stay distinct.
+ */
+class RegisterOptionTypesEvent
 {
-    public function __construct(private array $types)
-    {
-        parent::__construct();
-    }
+    public function __construct(private array $types) {}
 
     public function addType(OptionTypeProviderInterface $type): self
     {

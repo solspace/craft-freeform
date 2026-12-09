@@ -1,7 +1,10 @@
 {% extends "_layouts/cp" %}
 
 {% set bodyClass = (bodyClass ?? [])|explodeClass|push('freeform-cp') %}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\Craft6CpBundle') %}
+{# Soft twin: Craft6CpLegacyAsset Soft-registered on native CP Soft paths / Twig Soft helper. #}
+{% if not craft.freeform.softCpAssets %}
+    {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\Craft6CpLegacyAsset') %}
+{% endif %}
 
 {# Native full-page forms supply their primary action in the footer. #}
 {% block actionButton %}

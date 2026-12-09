@@ -1,4 +1,6 @@
 {% extends '_layouts/base' %}
 {% set bodyClass = (bodyClass ?? [])|explodeClass|push('freeform-cp') %}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\Craft6CpBundle') %}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\Widgets\\Dashboard\\FrameBundle') %}
+{% do craft.freeform.registerSoftAssets(
+    'Solspace\\Freeform\\Library\\Resources\\Craft6CpLegacyAsset',
+    'Solspace\\Freeform\\Library\\Resources\\Widgets\\FrameLegacyAsset'
+) %}

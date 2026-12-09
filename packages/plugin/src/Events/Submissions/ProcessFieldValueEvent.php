@@ -2,15 +2,19 @@
 
 namespace Solspace\Freeform\Events\Submissions;
 
-use craft\events\CancelableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
 class ProcessFieldValueEvent extends CancelableEvent
 {
-    public function __construct(private FieldInterface $field, private mixed $value)
-    {
-        parent::__construct();
-    }
+    public function __construct(
+        private FieldInterface $field,
+        private mixed $value,
+    ) {}
 
     public function getField(): FieldInterface
     {

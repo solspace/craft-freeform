@@ -2,11 +2,17 @@
 
 namespace Solspace\Freeform\Bundles\Form\Limiting;
 
-use craft\db\Query;
-use craft\db\Table;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Form\Context\Request\EditSubmissionContext;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
+use Solspace\Freeform\Events\Forms\DuplicateCheckEvent;
+use Solspace\Freeform\Events\Forms\FormLoadedEvent;
+use Solspace\Freeform\Events\Forms\PersistStateEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Fields\FieldInterface;
@@ -15,24 +21,39 @@ use Solspace\Freeform\Fields\Interfaces\NumericInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
-use yii\base\Event;
-use yii\web\Cookie;
+
+use function CraftCms\Cms\craftAuth;
 
 class ScopedDuplicateCheck extends FeatureBundle
 {
     private array $visitorIds = [];
     private array $locks = [];
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_FORM_LOADED, [$this, 'prepareVisitor']);
-        Event::on(Form::class, Form::EVENT_CHECK_DUPLICATE, [$this, 'handleDuplicateCheck']);
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'handleDuplicateCheck']);
-        Event::on(Form::class, Form::EVENT_PERSIST_STATE, [$this, 'handleDuplicateCheck']);
-        Event::on(Form::class, Form::EVENT_BEFORE_VALIDATE, [$this, 'handleDuplicateCheck']);
-        Event::on(Form::class, Form::EVENT_SUBMIT, [$this, 'beforeSubmit']);
-        Event::on(Form::class, Form::EVENT_AFTER_SUBMIT, [$this, 'afterSubmit']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FormLoadedEvent::class, [$this, 'prepareVisitor'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(DuplicateCheckEvent::class, [$this, 'handleDuplicateCheck'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'handleDuplicateCheck'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PersistStateEvent::class, [$this, 'handleDuplicateCheck'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'handleDuplicateCheck'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SubmitEvent::class, [$this, 'beforeSubmit'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'afterSubmit'])
+        ;
     }
 
     public static function getPriority(): int
@@ -77,7 +98,7 @@ class ScopedDuplicateCheck extends FeatureBundle
             return;
         }
 
-        if (FormLimiting::LIMIT_ONCE_PER_LOGGED_IN_USERS_ONLY === $form->getSettings()->getBehavior()->duplicateCheck && !\Craft::$app->getUser()->getId()) {
+        if (FormLimiting::LIMIT_ONCE_PER_LOGGED_IN_USERS_ONLY === $form->getSettings()->getBehavior()->duplicateCheck && !craftAuth()->id()) {
             if ($validating) {
                 $form->addError(Freeform::t('You must be logged in to submit this form.'));
             }
@@ -114,7 +135,7 @@ class ScopedDuplicateCheck extends FeatureBundle
             return;
         }
 
-        if (FormLimiting::LIMIT_ONCE_PER_LOGGED_IN_USERS_ONLY === $form->getSettings()->getBehavior()->duplicateCheck && !\Craft::$app->getUser()->getId()) {
+        if (FormLimiting::LIMIT_ONCE_PER_LOGGED_IN_USERS_ONLY === $form->getSettings()->getBehavior()->duplicateCheck && !craftAuth()->id()) {
             $this->reject($event, 'You must be logged in to submit this form.');
 
             return;
@@ -139,17 +160,18 @@ class ScopedDuplicateCheck extends FeatureBundle
 
         // Serialize checking and saving for this item, including requests from separate tabs.
         $key = 'freeform-duplicate-'.hash('sha256', $form->getId().'|'.$field->getUid().'|'.$value);
-        if (!\Craft::$app->getMutex()->acquire($key, 10)) {
+        $lock = Cache::lock($key, 10);
+        if (!$lock->get()) {
             $this->reject($event, 'Another submission is being processed. Please try again.');
 
             return;
         }
 
-        $this->locks[spl_object_id($form)] = $key;
+        $this->locks[spl_object_id($form)] = $lock;
 
-        // Mutexes also release on shutdown if another listener cancels or an exception occurs.
+        // Locks also release on shutdown if another listener cancels or an exception occurs.
         try {
-            $duplicate = \Craft::$app->getDb()->useMaster(fn () => $this->hasDuplicate($form, $field, $value));
+            $duplicate = $this->hasDuplicate($form, $field, $value);
             if ($duplicate) {
                 $form->setDuplicate(true);
                 $this->reject($event, "Sorry, you've already submitted this form for this item.");
@@ -172,7 +194,7 @@ class ScopedDuplicateCheck extends FeatureBundle
     {
         $id = spl_object_id($event->getForm());
         if (isset($this->locks[$id])) {
-            \Craft::$app->getMutex()->release($this->locks[$id]);
+            $this->locks[$id]->release();
             unset($this->locks[$id]);
         }
     }
@@ -180,9 +202,9 @@ class ScopedDuplicateCheck extends FeatureBundle
     protected function hasDuplicate(Form $form, FieldInterface $field, string $value): bool
     {
         $behavior = $form->getSettings()->getBehavior()->duplicateCheck;
-        $identities = ['or'];
         $emailFields = [];
-        $select = ['scopeValue' => $this->column($field)];
+        $select = [$this->column($field).' as scopeValue'];
+        $identityFilters = [];
 
         if (FormLimiting::LIMIT_ONCE_PER_EMAIL === $behavior) {
             foreach ($form->getLayout()->getFields()->getList(EmailField::class) as $emailField) {
@@ -197,51 +219,59 @@ class ScopedDuplicateCheck extends FeatureBundle
             }
 
             foreach ($form->getLayout()->getFields()->getList(EmailField::class) as $emailField) {
-                $select['email_'.$emailField->getId()] = $this->column($emailField);
+                $select[] = $this->column($emailField).' as email_'.$emailField->getId();
             }
         } else {
-            $userId = \Craft::$app->getUser()->getId();
+            $userId = craftAuth()->id();
             if ($userId) {
-                $identities[] = ['s.[[userId]]' => $userId];
+                $identityFilters[] = ['s.userId', $userId];
             }
 
             if ($this->usesCookie($form)) {
                 $identity = $this->getVisitorIdentity($form);
                 if ($identity) {
-                    $identities[] = ['s.[[duplicateCheckIdentity]]' => $identity];
+                    $identityFilters[] = ['s.duplicateCheckIdentity', $identity];
                 }
             }
 
             if (FormLimiting::LIMIT_ONCE_PER_USER_OR_IP_OR_COOKIE === $behavior && $form->getSettings()->getGeneral()->collectIpAddresses) {
-                $identities[] = ['s.[[ip]]' => \Craft::$app->getRequest()->getUserIP()];
+                $identityFilters[] = ['s.ip', request()->ip()];
             }
 
-            if (1 === \count($identities)) {
+            if (!$identityFilters) {
                 return false;
             }
         }
 
-        $query = (new Query())
+        $query = DB::table(Submission::TABLE_STD.' as s')
             ->select($select)
-            ->from(['s' => Submission::TABLE])
-            ->innerJoin(['e' => Table::ELEMENTS], 'e.[[id]] = s.[[id]]')
-            ->innerJoin(['sc' => Submission::getContentTableName($form)], 'sc.[[id]] = s.[[id]]')
-            ->where(['s.[[formId]]' => $form->getId(), 's.[[isSpam]]' => false, 'e.[[dateDeleted]]' => null])
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->join(Submission::getContentTableNameStd($form).' as sc', 'sc.id', '=', 's.id')
+            ->where('s.formId', $form->getId())
+            ->where('s.isSpam', false)
+            ->whereNull('e.dateDeleted')
         ;
 
-        if (!$emailFields) {
-            $query->andWhere($identities);
+        if ($identityFilters) {
+            $query->where(static function ($q) use ($identityFilters) {
+                foreach ($identityFilters as [$column, $filterValue]) {
+                    $q->orWhere($column, $filterValue);
+                }
+            });
         }
 
         if (!$field instanceof NumericInterface) {
-            $query->andWhere(['or',
-                [$this->column($field) => $value],
-                ['like', $this->column($field), 'encrypted:%', false],
-            ]);
+            $scopeColumn = $this->column($field);
+            $query->where(static function ($q) use ($scopeColumn, $value) {
+                $q->where($scopeColumn, $value)
+                    ->orWhere($scopeColumn, 'like', 'encrypted:%')
+                ;
+            });
         }
 
         // Compare decoded values exactly, independent of database collation and field encryption.
-        foreach ($query->each() as $row) {
+        foreach ($query->cursor() as $object) {
+            $row = (array) $object;
             $storedScope = $this->decode($form, $row['scopeValue']);
             if (null === $storedScope || DuplicateCheckScope::getValue($field, $storedScope) !== $value) {
                 continue;
@@ -268,24 +298,24 @@ class ScopedDuplicateCheck extends FeatureBundle
     protected function getVisitorIdentity(Form $form, bool $create = false): ?string
     {
         $name = 'freeform_voter_'.$form->getId();
-        $token = $this->visitorIds[$name] ?? \Craft::$app->getRequest()->getCookies()->getValue($name);
+        $token = $this->visitorIds[$name] ?? request()->cookie($name);
         if (!\is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token)) {
             if (!$create) {
                 return null;
             }
 
             $token = bin2hex(random_bytes(32));
-            $general = \Craft::$app->getConfig()->getGeneral();
-            \Craft::$app->getResponse()->getCookies()->add(new Cookie([
-                'name' => $name,
-                'value' => $token,
-                'expire' => time() + 31536000,
-                'path' => '/',
-                'domain' => $general->defaultCookieDomain,
-                'secure' => \Craft::$app->getRequest()->getIsSecureConnection(),
-                'httpOnly' => true,
-                'sameSite' => $general->sameSiteCookieValue ?? Cookie::SAME_SITE_LAX,
-            ]));
+            cookie()->queue(cookie(
+                $name,
+                $token,
+                525600, // minutes ≈ 1 year
+                '/',
+                null,
+                request()->secure(),
+                true,
+                false,
+                'lax',
+            ));
         }
 
         $this->visitorIds[$name] = $token;
@@ -295,11 +325,9 @@ class ScopedDuplicateCheck extends FeatureBundle
 
     private function shouldCheck(Form $form): bool
     {
-        $request = \Craft::$app->getRequest();
-
         return DuplicateCheckScope::isEnabled($form)
-            && !$request->getIsCpRequest()
-            && !$request->getIsConsoleRequest()
+            && !request()->isCpRequest()
+            && !app()->runningInConsole()
             && !EditSubmissionContext::getToken($form);
     }
 
@@ -313,7 +341,7 @@ class ScopedDuplicateCheck extends FeatureBundle
 
     private function column(FieldInterface $field): string
     {
-        return 'sc.[['.Submission::generateFieldColumnName($field->getId(), $field->getHandle()).']]';
+        return 'sc.'.Submission::generateFieldColumnName($field->getId(), $field->getHandle());
     }
 
     private function decode(Form $form, mixed $value): mixed

@@ -2,8 +2,10 @@
 
 namespace Solspace\Freeform\Library\Migrations;
 
-use yii\db\ColumnSchemaBuilder;
-
+/**
+ * ColumnSchemaBuilder import removed — typed as object.
+ * Install still builds Yii builders at runtime until Blueprint rewrite.
+ */
 class Table implements \Stringable
 {
     private string $name;
@@ -47,7 +49,7 @@ class Table implements \Stringable
         return $this->options;
     }
 
-    public function addField(string $name, ColumnSchemaBuilder $definition): self
+    public function addField(string $name, object $definition): self
     {
         $this->fields[] = new Field($name, $definition);
 

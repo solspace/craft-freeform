@@ -2,27 +2,26 @@
 
 namespace Solspace\Freeform\Events\Bags;
 
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Library\Bags\BagInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class BagModificationEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BagGetEvent}, {@see BagSetEvent} and {@see BagRemoveEvent}.
+ * Listeners receive events for every bag; use {@see getBag()} to filter by bag type.
+ */
+class BagModificationEvent
 {
-    /** @var BagInterface */
-    private $bag;
+    public function __construct(
+        private BagInterface $bag,
+        private string $key,
+        private mixed $value = null,
+    ) {}
 
-    /** @var string */
-    private $key;
-
-    /** @var mixed */
-    private $value;
-
-    public function __construct(BagInterface $bag, string $key, $value = null)
+    public function fields(): array
     {
-        $this->bag = $bag;
-        $this->key = $key;
-        $this->value = $value;
-
-        parent::__construct([]);
+        return ['bag', 'key', 'value'];
     }
 
     public function getBag(): BagInterface

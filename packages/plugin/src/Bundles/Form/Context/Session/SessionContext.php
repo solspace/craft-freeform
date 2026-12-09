@@ -6,18 +6,23 @@ use Carbon\Carbon;
 use Solspace\Freeform\Bundles\Form\Context\Session\Bag\SessionBag;
 use Solspace\Freeform\Bundles\Form\Context\Session\StorageTypes\PayloadStorage;
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SaveFormEvent;
-use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\ContextRetrievalEvent;
+use Solspace\Freeform\Events\Forms\FormLoadedEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
+use Solspace\Freeform\Events\Forms\PersistStateEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterOpenTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\RequestHelper;
-use yii\base\Event;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 class SessionContext
 {
@@ -28,29 +33,35 @@ class SessionContext
 
     private PayloadStorage $storage;
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
         $settingsModel = Freeform::getInstance()->settings->getSettingsModel();
 
         $this->storage = new PayloadStorage($settingsModel->getSessionContextSecret());
 
-        Event::on(Form::class, Form::EVENT_FORM_LOADED, [$this, 'registerFormHash']);
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'registerFormHash']);
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'retrieveContext']);
-        Event::on(Form::class, Form::EVENT_PERSIST_STATE, [$this, 'storeContext']);
-        Event::on(SaveForm::class, SaveForm::EVENT_SAVE_FORM, [$this, 'cleanupOnSaveForm']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FormLoadedEvent::class, [$this, 'registerFormHash'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'registerFormHash'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeHandleRequestEvent::class, [$this, 'retrieveContext'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PersistStateEvent::class, [$this, 'storeContext'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SaveFormEvent::class, [$this, 'cleanupOnSaveForm'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_AFTER_OPEN_TAG,
-            [$this, 'addHiddenInputs']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderAfterOpenTagEvent::class, [$this, 'addHiddenInputs'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_OUTPUT_AS_JSON,
-            [$this, 'addJsonValues']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(OutputAsJsonEvent::class, [$this, 'addJsonValues'])
+        ;
     }
 
     public function addHiddenInputs(RenderTagEvent $event): void
@@ -142,9 +153,7 @@ class SessionContext
         $form->setFormPosted(self::isFormPosted($form));
         $form->setPagePosted(self::isPagePosted($form, $form->getCurrentPageIndex()));
 
-        Event::trigger(
-            Form::class,
-            Form::EVENT_CONTEXT_RETRIEVAL,
+        app(FreeformDispatcher::class)->dispatch(
             new ContextRetrievalEvent($form, $bag)
         );
     }
@@ -163,7 +172,7 @@ class SessionContext
 
     public static function getFormHash(Form $form): string
     {
-        return HashHelper::hash($form->getId(), \Craft::$app->getConfig()->getGeneral()->securityKey);
+        return HashHelper::hash($form->getId(), SecurityHelper::getSecurityKey() ?? '');
     }
 
     public static function getPageHash(Form $form): string
@@ -183,27 +192,25 @@ class SessionContext
             return null;
         }
 
-        return HashHelper::decode($formHash, \Craft::$app->getConfig()->getGeneral()->securityKey);
+        return HashHelper::decode($formHash, SecurityHelper::getSecurityKey() ?? '');
     }
 
     public static function getPostedFormUniqueId(): ?string
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return null;
         }
 
-        return $request->post(self::KEY_UNIQUE_ID);
+        return request()->post(self::KEY_UNIQUE_ID);
     }
 
     public static function getPostedSiteHandle(): ?string
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return null;
         }
 
-        $siteHandle = $request->post(self::KEY_SITE_HANDLE);
+        $siteHandle = request()->post(self::KEY_SITE_HANDLE);
         if (!\is_string($siteHandle)) {
             return null;
         }
@@ -253,8 +260,7 @@ class SessionContext
 
     private static function getPostedHashParts(): array
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return [null, null, null];
         }
 

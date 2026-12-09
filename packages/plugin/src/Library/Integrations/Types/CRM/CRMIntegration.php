@@ -15,10 +15,10 @@ namespace Solspace\Freeform\Library\Integrations\Types\CRM;
 
 use Solspace\Freeform\Events\Integrations\PushEvent;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\Rules\RulesBasedInterface;
 use Solspace\Freeform\Library\Integrations\Rules\RulesTrait;
-use yii\base\Event;
 
 abstract class CRMIntegration extends APIIntegration implements CRMIntegrationInterface, RulesBasedInterface
 {
@@ -31,8 +31,7 @@ abstract class CRMIntegration extends APIIntegration implements CRMIntegrationIn
 
     protected function triggerPushEvent(string $category, array $values): array
     {
-        $event = new PushEvent($this, $category, $values);
-        Event::trigger($this, self::EVENT_ON_PUSH, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(new PushEvent($this, $category, $values));
 
         return $event->getValues();
     }

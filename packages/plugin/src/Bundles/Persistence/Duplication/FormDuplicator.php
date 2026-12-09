@@ -2,12 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\Persistence\Duplication;
 
-use craft\db\Query;
-use craft\db\Table;
-use craft\helpers\StringHelper;
-use craft\records\UserPermission;
-use craft\records\UserPermission_User;
-use craft\records\UserPermission_UserGroup;
+use CraftCms\Cms\Database\Table;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\User\Models\UserPermission;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Input\Field;
 use Solspace\Freeform\Attributes\Property\Input\Special\Properties\FieldMapping;
@@ -16,6 +15,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
@@ -38,7 +38,8 @@ use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
 use Solspace\Freeform\Services\Form\TranslationsService;
 use Solspace\Freeform\Services\FormsService;
-use yii\db\ActiveRecord;
+
+use function CraftCms\Cms\craftAuth;
 
 class FormDuplicator
 {
@@ -401,7 +402,7 @@ class FormDuplicator
 
     private function updatePermissions(int $id, FormRecord $form): void
     {
-        $userId = \Craft::$app->user->getIdentity()->id;
+        $userId = craftAuth()->id();
         $permissions = [
             Freeform::PERMISSION_SUBMISSIONS_READ,
             Freeform::PERMISSION_SUBMISSIONS_MANAGE,
@@ -412,48 +413,44 @@ class FormDuplicator
             $name = strtolower($permissionName.':'.$id);
             $newName = strtolower($permissionName.':'.$form->id);
 
-            $permissionId = (int) (new Query())
-                ->select('id')
-                ->from(Table::USERPERMISSIONS)
-                ->where(['name' => $name])
-                ->scalar()
+            $permissionId = (int) DB::table('userpermissions')
+                ->where('name', $name)
+                ->value('id')
             ;
 
-            $groupIds = (new Query())
-                ->select('groupId')
-                ->from(Table::USERPERMISSIONS_USERGROUPS)
-                ->where(['permissionId' => $permissionId])
-                ->column()
+            $groupIds = DB::table('userpermissions_usergroups')
+                ->where('permissionId', $permissionId)
+                ->pluck('groupId')
+                ->all()
             ;
 
-            $userPermissionId = (new Query())
-                ->select('id')
-                ->from(Table::USERPERMISSIONS_USERS)
-                ->where([
-                    'permissionId' => $permissionId,
-                    'userId' => $userId,
-                ])
-                ->scalar()
+            $userPermissionId = DB::table('userpermissions_users')
+                ->where('permissionId', $permissionId)
+                ->where('userId', $userId)
+                ->value('id')
             ;
 
-            $permission = UserPermission::find()->where(['name' => $newName])->one();
-            if (!$permission) {
-                $permission = new UserPermission();
-                $permission->name = $newName;
-                $permission->save();
-            }
+            // UserPermission + DB pivots.
+            $permission = UserPermission::firstOrCreate(['name' => $newName]);
+            $now = Query::prepareDateForDb(now());
 
             if ($userPermissionId) {
-                $userPermission = new UserPermission_User();
-                $userPermission->userId = $userId;
-                $userPermission->permissionId = $permission->id;
-                $userPermission->save();
+                DB::table(Table::USERPERMISSIONS_USERS)->insert([
+                    'permissionId' => $permission->id,
+                    'userId' => $userId,
+                    'dateCreated' => $now,
+                    'dateUpdated' => $now,
+                    'uid' => (string) Str::uuid(),
+                ]);
             } else {
                 foreach ($groupIds as $groupId) {
-                    $groupPermission = new UserPermission_UserGroup();
-                    $groupPermission->groupId = $groupId;
-                    $groupPermission->permissionId = $permission->id;
-                    $groupPermission->save();
+                    DB::table(Table::USERPERMISSIONS_USERGROUPS)->insert([
+                        'permissionId' => $permission->id,
+                        'groupId' => $groupId,
+                        'dateCreated' => $now,
+                        'dateUpdated' => $now,
+                        'uid' => (string) Str::uuid(),
+                    ]);
                 }
             }
         }
@@ -472,7 +469,7 @@ class FormDuplicator
 
     private function fetchRecords(string $recordClass, int $formId, string $indexBy = 'id'): array
     {
-        // @var ActiveRecord $recordClass
+        // @var object $recordClass
         return $recordClass::find()
             ->where(['formId' => $formId])
             ->indexBy($indexBy)

@@ -2,20 +2,26 @@
 
 namespace Solspace\Freeform\Events\Integrations\ElementIntegrations;
 
-use craft\base\ElementInterface;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegrationInterface;
 
-class ConnectEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Dispatched as {@see BeforeConnectEvent} and {@see AfterConnectEvent}; listen for the phase subclass.
+ * Listeners receive every element integration, so they must check {@see getIntegration()}.
+ */
+class ConnectEvent extends CancelableEvent implements FormEventInterface
 {
     public function __construct(
         private Form $form,
         private ElementIntegrationInterface $integration,
         private ElementInterface $element,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function fields(): array
     {

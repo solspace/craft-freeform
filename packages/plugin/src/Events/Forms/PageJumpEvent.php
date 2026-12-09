@@ -2,19 +2,23 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
 
-class PageJumpEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}
+ * after a page is posted, so listeners can choose which page index to jump to (-999 finishes the form).
+ *
+ * Replaces the legacy `PageContext::EVENT_PAGE_JUMP` Yii event.
+ */
+class PageJumpEvent implements FormEventInterface
 {
     private ?int $jumpToIndex = null;
 
-    public function __construct(private Form $form)
-    {
-        parent::__construct();
-    }
+    public function __construct(private Form $form) {}
 
     public function fields(): array
     {

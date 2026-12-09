@@ -6,15 +6,17 @@ use Solspace\Freeform\Events\Forms\StoreSubmissionEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class StatusChange extends FeatureBundle
 {
     public const BAG_KEY_STATUS = 'status';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_ON_STORE_SUBMISSION, [$this, 'modifyStatus']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(StoreSubmissionEvent::class, [$this, 'modifyStatus'])
+        ;
     }
 
     public static function getStatus(Form $form)

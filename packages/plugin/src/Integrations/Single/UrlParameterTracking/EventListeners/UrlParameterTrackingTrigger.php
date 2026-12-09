@@ -2,26 +2,24 @@
 
 namespace Solspace\Freeform\Integrations\Single\UrlParameterTracking\EventListeners;
 
-use Solspace\Freeform\Events\Submissions\SubmitEvent;
-use Solspace\Freeform\Integrations\Single\UrlParameterTracking\Records\UrlTrackingParameterRecord;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Events\Submissions\AfterSubmitEvent;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\Services\UrlParameterTrackingResolver;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class UrlParameterTrackingTrigger extends FeatureBundle
 {
     public function __construct(
         private UrlParameterTrackingResolver $resolver,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_AFTER_SUBMIT,
-            [$this, 'onStoreSubmission']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'onStoreSubmission'])
+        ;
     }
 
-    public function onStoreSubmission(SubmitEvent $event): void
+    public function onStoreSubmission(AfterSubmitEvent $event): void
     {
         $form = $event->getForm();
         $submission = $event->getSubmission();
@@ -31,18 +29,15 @@ class UrlParameterTrackingTrigger extends FeatureBundle
             return;
         }
 
-        \Craft::$app->db
-            ->createCommand()
-            ->batchInsert(
-                UrlTrackingParameterRecord::TABLE,
-                ['submissionId', 'name', 'value'],
-                array_map(
-                    static fn (string $name, string $value) => [$submission->getId(), $name, $value],
-                    array_keys($trackedParameters),
-                    $trackedParameters
-                )
-            )
-            ->execute()
-        ;
+        $rows = [];
+        foreach ($trackedParameters as $name => $value) {
+            $rows[] = [
+                'submissionId' => $submission->getId(),
+                'name' => $name,
+                'value' => $value,
+            ];
+        }
+
+        DB::table('freeform_submissions_tracking_parameters')->insert($rows);
     }
 }

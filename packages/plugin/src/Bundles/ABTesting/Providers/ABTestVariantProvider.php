@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\ABTesting\Providers;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Records\AbTests\AbTestRecord;
 use Solspace\Freeform\Records\AbTests\AbTestStatisticsRecord;
 use Solspace\Freeform\Records\AbTests\AbTestVariantRecord;
@@ -82,7 +83,7 @@ class ABTestVariantProvider
         }
 
         $cacheKey = 'freeform:ab-test:winner:'.$test->id;
-        $cachedWinnerId = \Craft::$app->cache->get($cacheKey);
+        $cachedWinnerId = Cache::get($cacheKey, false);
         if (false !== $cachedWinnerId) {
             foreach ($variants as $variant) {
                 if ((int) $variant->id === (int) $cachedWinnerId) {
@@ -93,11 +94,12 @@ class ABTestVariantProvider
 
         $variantIds = array_map(static fn (AbTestVariantRecord $variant) => (int) $variant->id, $variants);
 
-        $rows = (new Query())
-            ->select(['abVariantId', 'status', 'COUNT(*) as count'])
-            ->from(AbTestStatisticsRecord::TABLE)
-            ->where(['abVariantId' => $variantIds])
+        $rows = DB::table('freeform_ab_tests_statistics')
+            ->selectRaw('abVariantId, status, COUNT(*) as count')
+            ->whereIn('abVariantId', $variantIds)
             ->groupBy(['abVariantId', 'status'])
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
 
@@ -145,7 +147,7 @@ class ABTestVariantProvider
             )
         );
 
-        \Craft::$app->cache->set($cacheKey, $winnerId, self::WINNER_CACHE_TTL);
+        Cache::put($cacheKey, $winnerId, self::WINNER_CACHE_TTL);
 
         foreach ($variants as $variant) {
             if ((int) $variant->id === $winnerId) {

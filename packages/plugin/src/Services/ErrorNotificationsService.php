@@ -2,16 +2,18 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\console\Request as ConsoleRequest;
-use craft\helpers\App;
-use craft\helpers\Json;
-use craft\helpers\UrlHelper;
-use craft\web\Request as WebRequest;
+use CraftCms\Cms\Support\Env;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Url;
+use CraftCms\Cms\View\TemplateMode;
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Activity\ActivityPresentation;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Logging\FreeformLogRecord;
+
+use function CraftCms\Cms\craftAuth;
 
 class ErrorNotificationsService extends BaseService
 {
@@ -48,8 +50,6 @@ class ErrorNotificationsService extends BaseService
             return;
         }
 
-        $cache = \Craft::$app->getCache();
-
         $exception = $this->extractException($record);
         $context = $this->normalizeContext($record->context, $exception);
         $extra = $this->normalizeContext($record->extra ?? []);
@@ -57,11 +57,11 @@ class ErrorNotificationsService extends BaseService
         $fingerprint = $this->buildFingerprint($record, $exception, $context);
         $cacheKey = \sprintf('%s:%s', self::CACHE_KEY_PREFIX, $fingerprint);
 
-        if ($cache->get($cacheKey)) {
+        if (Cache::has($cacheKey)) {
             return;
         }
 
-        $cache->set($cacheKey, true, self::CACHE_TTL_SECONDS);
+        Cache::put($cacheKey, true, self::CACHE_TTL_SECONDS);
 
         try {
             $notification = NotificationTemplate::fromFile(self::TEMPLATE_PATH, false);
@@ -71,51 +71,50 @@ class ErrorNotificationsService extends BaseService
 
         $mailerService = Freeform::getInstance()->mailer;
 
-        $templateMode = \Craft::$app->view->getTemplateMode();
-        \Craft::$app->view->templateMode = \Craft::$app->view::TEMPLATE_MODE_CP;
         $this->sending = true;
 
         try {
-            $variables = [
-                'log' => [
-                    'message' => $record->message,
-                    'shortMessage' => $this->shorten($record->message),
-                    'level' => $record->getLevelName(),
-                    'channel' => $record->channel,
-                    'datetime' => $record->datetime,
-                    'context' => $context,
-                    'contextDump' => $this->contextToString($context),
-                    'extra' => $extra,
-                    'fingerprint' => $fingerprint,
-                ],
-                'exception' => $this->exceptionToArray($exception),
-                'request' => $this->getRequestContext(),
-                'site' => $this->getSiteContext(),
-                'cooldownSeconds' => self::CACHE_TTL_SECONDS,
-                'logReview' => $this->getLogReview(),
-            ];
+            TemplateMode::with(TemplateMode::Cp, function () use ($mailerService, $notification, $record, $context, $extra, $fingerprint, $exception, $recipients): void {
+                $variables = [
+                    'log' => [
+                        'message' => $record->message,
+                        'shortMessage' => $this->shorten($record->message),
+                        'level' => $record->getLevelName(),
+                        'channel' => $record->channel,
+                        'datetime' => $record->datetime,
+                        'context' => $context,
+                        'contextDump' => $this->contextToString($context),
+                        'extra' => $extra,
+                        'fingerprint' => $fingerprint,
+                    ],
+                    'exception' => $this->exceptionToArray($exception),
+                    'request' => $this->getRequestContext(),
+                    'site' => $this->getSiteContext(),
+                    'cooldownSeconds' => self::CACHE_TTL_SECONDS,
+                    'logReview' => $this->getLogReview(),
+                ];
 
-            $message = $mailerService->compileMessage($notification, $variables);
-            $recipientList = $mailerService->processRecipients($recipients);
+                $message = $mailerService->compileMessage($notification, $variables);
+                $recipientList = $mailerService->processRecipients($recipients);
 
-            if (!\count($recipientList)) {
-                return;
-            }
+                if (!\count($recipientList)) {
+                    return;
+                }
 
-            $message->setTo($recipientList);
-            \Craft::$app->getMailer()->send($message);
+                $message->setTo($recipientList);
+                $message->send();
+            });
         } catch (\Throwable $exception) {
             // Swallow mailer issues to avoid recursive logging loops.
         } finally {
             $this->sending = false;
-            \Craft::$app->view->templateMode = $templateMode;
         }
     }
 
     protected function getLogReview(): ?array
     {
         return match ($this->getSettingsService()->getSettingsModel()->getEffectiveLoggingStyle()) {
-            'activity' => ['url' => UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open', 'level' => 'error']), 'label' => Freeform::t('View Activity Log')],
+            'activity' => ['url' => Url::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open', 'level' => 'error']), 'label' => Freeform::t('View Activity Log')],
             default => null,
         };
     }
@@ -202,58 +201,41 @@ class ErrorNotificationsService extends BaseService
 
     private function getRequestContext(): ?array
     {
-        $request = \Craft::$app->getRequest();
-
-        if ($request instanceof ConsoleRequest) {
+        if (app()->runningInConsole()) {
             return [
                 'type' => 'console',
-                'command' => trim(implode(' ', $request->getParams())),
+                'command' => implode(' ', $_SERVER['argv'] ?? []),
             ];
         }
 
-        if (!$request instanceof WebRequest) {
-            return null;
-        }
-
-        $user = \Craft::$app->getUser()->getIdentity();
+        $request = request();
+        $user = craftAuth()->user();
         $contextUser = null;
         if ($user) {
             $identifier = $user->email ?? $user->username ?? 'User';
             $contextUser = \sprintf('%s (ID: %d)', $identifier, $user->id);
         }
 
-        $context = [
-            'type' => $request->getIsCpRequest() ? 'cp' : 'site',
-            'method' => $request->getMethod(),
-            'url' => null,
-            'referrer' => null,
-            'ip' => $request->getUserIP(),
+        return [
+            'type' => $request->isCpRequest() ? 'cp' : 'site',
+            'method' => $request->method(),
+            'url' => $request->fullUrl(),
+            'referrer' => $request->headers->get('referer'),
+            'ip' => $request->ip(),
             'user' => $contextUser,
-            'userAgent' => $request->getUserAgent(),
+            'userAgent' => $request->userAgent(),
         ];
-
-        try {
-            $context['url'] = $request->getAbsoluteUrl();
-        } catch (\Throwable) {
-        }
-
-        try {
-            $context['referrer'] = $request->getReferrer();
-        } catch (\Throwable) {
-        }
-
-        return $context;
     }
 
     private function getSiteContext(): array
     {
-        $site = \Craft::$app->getSites()->getCurrentSite();
+        $site = Sites::getCurrentSite();
 
         return [
             'name' => $site?->name,
             'handle' => $site?->handle,
             'baseUrl' => $site?->baseUrl,
-            'environment' => App::env('CRAFT_ENVIRONMENT') ?? App::env('ENVIRONMENT') ?? 'production',
+            'environment' => Env::get('CRAFT_ENVIRONMENT') ?? Env::get('ENVIRONMENT') ?? 'production',
         ];
     }
 
@@ -280,7 +262,7 @@ class ErrorNotificationsService extends BaseService
         }
 
         try {
-            $encoded = Json::encode($payload, \JSON_UNESCAPED_SLASHES);
+            $encoded = json_encode($payload, \JSON_UNESCAPED_SLASHES);
         } catch (\Throwable) {
             $encoded = serialize($payload);
         }
@@ -334,7 +316,7 @@ class ErrorNotificationsService extends BaseService
         }
 
         try {
-            return Json::encode($context, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES);
+            return json_encode($context, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES);
         } catch (\Throwable) {
             return print_r($context, true);
         }

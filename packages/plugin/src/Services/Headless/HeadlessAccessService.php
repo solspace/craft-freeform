@@ -2,12 +2,13 @@
 
 namespace Solspace\Freeform\Services\Headless;
 
+use CraftCms\Cms\Cms;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\ComparisonHelper;
 use Solspace\Freeform\Services\Headless\Profile\HeadlessProfileRegistry;
-use yii\web\ForbiddenHttpException;
-use yii\web\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Global and per-form headless access checks.
@@ -16,7 +17,7 @@ class HeadlessAccessService
 {
     public function isEnabled(): bool
     {
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
+        $config = config('craft.freeform', []);
 
         return (bool) ($config['headless']['enabled'] ?? false);
     }
@@ -26,7 +27,7 @@ class HeadlessAccessService
      */
     public function getGlobalAllowedOrigins(): array
     {
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
+        $config = config('craft.freeform', []);
         $origins = $config['headless']['allowedOrigins'] ?? [];
 
         return \is_array($origins) ? $origins : [];
@@ -54,7 +55,7 @@ class HeadlessAccessService
         $this->requireEnabled();
 
         if (!$this->canExposeManifest($form)) {
-            throw new ForbiddenHttpException('Manifest access is not enabled for this form.');
+            throw new AccessDeniedHttpException('Manifest access is not enabled for this form.');
         }
     }
 
@@ -63,7 +64,7 @@ class HeadlessAccessService
         $this->requireEnabled();
 
         if (!$this->canSubmit($form)) {
-            throw new ForbiddenHttpException('Submit access is not enabled for this form.');
+            throw new AccessDeniedHttpException('Submit access is not enabled for this form.');
         }
     }
 
@@ -99,7 +100,7 @@ class HeadlessAccessService
         }
 
         if ($profileName) {
-            $profile = \Craft::$container->get(HeadlessProfileRegistry::class)->get($profileName);
+            $profile = app(HeadlessProfileRegistry::class)->get($profileName);
             if ($profile) {
                 if ([] === $origins && '' !== $profile->formHandle) {
                     $form = Freeform::getInstance()->forms->getFormByHandle($profile->formHandle);
@@ -117,7 +118,7 @@ class HeadlessAccessService
         }
 
         if ([] === $origins) {
-            $general = \Craft::$app->getConfig()->getGeneral()->allowedGraphqlOrigins;
+            $general = Cms::config()->allowedGraphqlOrigins ?? null;
             $origins = '*' === $general ? ['*'] : (\is_array($general) ? $general : [$general]);
         }
 
@@ -133,7 +134,7 @@ class HeadlessAccessService
     public function resolveSharedCorsOrigins(): array
     {
         $origins = $this->getGlobalAllowedOrigins();
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
+        $config = config('craft.freeform', []);
         $forms = $config['headless']['forms'] ?? [];
 
         if (\is_array($forms)) {
@@ -149,14 +150,14 @@ class HeadlessAccessService
             }
         }
 
-        foreach (\Craft::$container->get(HeadlessProfileRegistry::class)->all() as $profile) {
+        foreach (app(HeadlessProfileRegistry::class)->all() as $profile) {
             if ([] !== $profile->allowedOrigins) {
                 $origins = array_merge($origins, $profile->allowedOrigins);
             }
         }
 
         if ([] === $origins) {
-            $general = \Craft::$app->getConfig()->getGeneral()->allowedGraphqlOrigins;
+            $general = Cms::config()->allowedGraphqlOrigins ?? null;
             $origins = '*' === $general ? ['*'] : (\is_array($general) ? $general : [$general]);
         }
 
@@ -172,7 +173,7 @@ class HeadlessAccessService
      */
     private function normalizeOriginsForRequest(array $origins): array
     {
-        $requestOrigin = \Craft::$app->getRequest()->getHeaders()->get('Origin');
+        $requestOrigin = request()->header('Origin');
         if (!$requestOrigin) {
             return $origins;
         }
@@ -208,7 +209,7 @@ class HeadlessAccessService
      */
     private function getFormHeadlessConfig(Form $form): array
     {
-        $config = \Craft::$app->config->getConfigFromFile('freeform');
+        $config = config('craft.freeform', []);
         $forms = $config['headless']['forms'] ?? [];
 
         if (!\is_array($forms)) {

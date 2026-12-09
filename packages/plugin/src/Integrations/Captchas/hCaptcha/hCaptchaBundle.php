@@ -3,19 +3,16 @@
 namespace Solspace\Freeform\Integrations\Captchas\hCaptcha;
 
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class hCaptchaBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_COLLECT_SCRIPTS,
-            [$this, 'collectScripts'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CollectScriptsEvent::class, [$this, 'collectScripts'])
+        ;
     }
 
     public function collectScripts(CollectScriptsEvent $event): void

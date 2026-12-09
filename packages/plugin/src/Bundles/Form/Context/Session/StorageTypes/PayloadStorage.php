@@ -4,14 +4,18 @@ namespace Solspace\Freeform\Bundles\Form\Context\Session\StorageTypes;
 
 use Carbon\Carbon;
 use Solspace\Freeform\Bundles\Form\Context\Session\Bag\SessionBag;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\GetCustomPropertyEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Library\Helpers\RequestHelper;
-use yii\base\Event;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 class PayloadStorage
 {
@@ -23,15 +27,18 @@ class PayloadStorage
 
     private ?string $secret;
 
-    public function __construct(?string $secret = null)
+    public function __construct(?string $secret = null, ?FreeformDispatcher $dispatcher = null)
     {
         $this->secret = $secret;
+        $dispatcher ??= app(FreeformDispatcher::class);
 
-        Event::on(Form::class, Form::EVENT_GET_CUSTOM_PROPERTY, [$this, 'attachProperty']);
-        Event::on(Form::class, Form::EVENT_RENDER_BEFORE_CLOSING_TAG, [$this, 'attachInput']);
-        Event::on(Form::class, Form::EVENT_OUTPUT_AS_JSON, [$this, 'attachJson']);
-        Event::on(Form::class, Form::EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD, [$this, 'attachToAjaxResponse']);
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'requirePayload']);
+        $dispatcher->listen(GetCustomPropertyEvent::class, [$this, 'attachProperty']);
+        $dispatcher->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachInput']);
+        $dispatcher->listen(OutputAsJsonEvent::class, [$this, 'attachJson']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PrepareAjaxResponsePayloadEvent::class, [$this, 'attachToAjaxResponse'])
+        ;
+        $dispatcher->listen(BeforeHandleRequestEvent::class, [$this, 'requirePayload']);
     }
 
     public function attachProperty(GetCustomPropertyEvent $event): void
@@ -55,7 +62,7 @@ class PayloadStorage
             return;
         }
 
-        if ($event->getRequest()->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return;
         }
 
@@ -129,12 +136,11 @@ class PayloadStorage
         $key = $this->getKey($form);
         $cacheKey = hash('sha256', $key.'|'.$payload);
         if (!\array_key_exists($cacheKey, self::$decryptedPayloadCache)) {
-            $encrypted = base64_decode($payload, true);
-            if (false === $encrypted) {
+            if (false === base64_decode($payload, true)) {
                 return null;
             }
-            $decoded = \Craft::$app->security->decryptByKey($encrypted, $key);
-            if (false === $decoded) {
+            $decoded = EncryptionHelper::decryptByKey($key, $payload);
+            if ('' === $decoded) {
                 return null;
             }
             $json = json_decode($decoded, true);
@@ -167,7 +173,7 @@ class PayloadStorage
                 'attributes' => $form->getAttributes(),
             ]);
 
-            $encryptedPayload = base64_encode(\Craft::$app->security->encryptByKey($payload, $key));
+            $encryptedPayload = EncryptionHelper::encryptByKey($key, $payload);
 
             self::$encryptedPayloadCache[$cacheKey] = $encryptedPayload;
         }
@@ -177,7 +183,7 @@ class PayloadStorage
 
     private function getKey(Form $form): string
     {
-        $key = $this->secret ?: \Craft::$app->getConfig()->getGeneral()->securityKey;
+        $key = $this->secret ?: SecurityHelper::getSecurityKey();
         $key .= $form->getUid();
 
         return $key;

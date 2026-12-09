@@ -2,8 +2,7 @@
 
 namespace Solspace\Freeform\Records\Rules;
 
-use craft\db\ActiveRecord;
-use yii\db\ActiveQuery;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int                   $id
@@ -13,7 +12,7 @@ use yii\db\ActiveQuery;
  * @property string                $uid
  * @property RuleConditionRecord[] $conditions
  */
-class RuleRecord extends ActiveRecord
+class RuleRecord extends Record
 {
     public const TABLE = '{{%freeform_rules}}';
 
@@ -27,7 +26,7 @@ class RuleRecord extends ActiveRecord
         return self::TABLE;
     }
 
-    public function getConditions(): ActiveQuery
+    public function getConditions(): mixed
     {
         return $this->hasMany(RuleConditionRecord::class, ['ruleId' => 'id']);
     }

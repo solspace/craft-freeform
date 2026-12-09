@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Records\Rules;
 
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
-use yii\db\ActiveQuery;
 
 /**
  * @property int                   $id
@@ -49,12 +48,12 @@ class IntegrationRuleRecord extends RuleRecord
         return $indexed;
     }
 
-    public function getRule(): ActiveQuery
+    public function getRule(): mixed
     {
         return $this->hasOne(RuleRecord::class, ['id' => 'id']);
     }
 
-    public function getIntegration(): ActiveQuery
+    public function getIntegration(): mixed
     {
         return $this->hasOne(FormIntegrationRecord::class, ['id' => 'integrationId']);
     }

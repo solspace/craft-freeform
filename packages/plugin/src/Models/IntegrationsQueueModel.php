@@ -13,10 +13,13 @@
 
 namespace Solspace\Freeform\Models;
 
-use craft\base\Model;
+use Solspace\Freeform\Library\Models\SoftModelBag;
 
-class IntegrationsQueueModel extends Model
+/** Plain DTO + SoftModelBag. */
+class IntegrationsQueueModel
 {
+    use SoftModelBag;
+
     /** @var int */
     public $id;
 

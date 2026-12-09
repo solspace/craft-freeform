@@ -13,7 +13,8 @@
 
 namespace Solspace\Freeform\Fields\Traits;
 
-use craft\elements\Asset;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Support\Facades\Assets;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\ArrayOfNumbersTransformer;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\ValueTransformer;
@@ -49,7 +50,7 @@ trait ImageAssetTrait
             return null;
         }
 
-        return \Craft::$app->assets->getAssetById($id);
+        return Assets::getAssetById($id);
     }
 
     public function getSrc(?Asset $asset): ?string

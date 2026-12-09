@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\Elements;
 
-use craft\base\ElementInterface;
-use craft\elements\db\ElementQuery;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Element\Queries\ElementQuery;
 use CraftCms\Cms\Field\Addresses;
 use CraftCms\Cms\Field\Contracts\FieldInterface;
 
@@ -46,7 +46,7 @@ class AddressFieldMapping
         foreach (self::ATTRIBUTES as $attribute => $label) {
             $fields[] = [
                 'id' => $field->handle.'.'.$attribute,
-                'label' => $field->name.' — '.\Craft::t('freeform', $label),
+                'label' => $field->name.' — '.\CraftCms\Cms\t($label, [], 'freeform'),
                 // Craft validates required components according to the selected country.
                 'required' => false,
             ];
@@ -70,7 +70,7 @@ class AddressFieldMapping
     {
         $value = $element->getFieldValue($field->handle);
         if ($value instanceof ElementQuery) {
-            return $value->getCachedResult() ?? (clone $value)->status(null)->limit(null)->all();
+            return $value->getResultOverride() ?? (clone $value)->status(null)->limit(null)->all();
         }
 
         return $value->all();
@@ -87,7 +87,7 @@ class AddressFieldMapping
         $value = $element->getFieldValue($field->handle);
         if ($value instanceof ElementQuery) {
             $value = clone $value;
-            $value->setCachedResult($addresses);
+            $value->setResultOverride($addresses);
         }
         $serialized = $field->serializeValue($value, $element);
         // Craft's serializer omits coordinates. Preserve them on all existing addresses.

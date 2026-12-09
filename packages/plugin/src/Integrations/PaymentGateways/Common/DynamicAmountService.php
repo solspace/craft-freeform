@@ -8,8 +8,8 @@ use Solspace\Freeform\Fields\Implementations\Pro\CalculationField;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
 use Solspace\Freeform\Fields\Interfaces\OptionsInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
-use yii\base\Event;
 
 class DynamicAmountService
 {
@@ -52,7 +52,7 @@ class DynamicAmountService
         // Payment requests do not necessarily post a form page. Run validation again
         // after values have been applied, without consuming normal submission validation.
         $validationField = clone $field;
-        Event::trigger($validationField, FieldInterface::EVENT_VALIDATE, new ValidateEvent($form, $validationField));
+        app(FreeformDispatcher::class)->dispatch(new ValidateEvent($form, $validationField));
         if (!$validationField->isValid()) {
             throw new \InvalidArgumentException('Invalid payment input.');
         }

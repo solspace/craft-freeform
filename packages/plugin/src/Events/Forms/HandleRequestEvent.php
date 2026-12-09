@@ -2,17 +2,21 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Illuminate\Http\Request;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
-use yii\web\Request;
 
-class HandleRequestEvent extends CancelableArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned cancelable event (no Yii base). Prefer phase subclasses for listening.
+ */
+class HandleRequestEvent extends CancelableEvent implements FormEventInterface
 {
-    public function __construct(private Form $form, private Request $request, private bool $lookupCall = false)
-    {
-        parent::__construct();
-    }
+    public function __construct(
+        private Form $form,
+        private Request $request,
+        private bool $lookupCall = false,
+    ) {}
 
     public function fields(): array
     {

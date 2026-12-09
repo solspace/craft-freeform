@@ -4,6 +4,8 @@ namespace Solspace\Freeform\Tests\Services;
 
 use craft\services\Elements;
 use craft\services\Search;
+use CraftCms\Cms\Support\Facades\Search as SearchFacade;
+use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -74,6 +76,15 @@ class SpamSubmissionsServiceTest extends TestCase
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->willReturnMap([['integrationsQueue', $queue], ['submissions', $postProcessing]]);
+        SearchFacade::swap($search);
+        Cache::swap(new class($cache) {
+            public function __construct(private ArrayCache $cache) {}
+
+            public function flush(): bool
+            {
+                return $this->cache->flush();
+            }
+        });
         \Craft::$app = \Yii::$app = new class($elements, $search, $cache, $plugin) {
             public array $loadedModules;
 

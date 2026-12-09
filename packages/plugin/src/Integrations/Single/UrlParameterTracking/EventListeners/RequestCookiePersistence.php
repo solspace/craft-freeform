@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\Integrations\Single\UrlParameterTracking\EventListeners;
 
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\Providers\CookieConfigurationProvider;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\Services\UrlParameterTrackingResolver;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Application;
-use yii\base\Event;
 
 class RequestCookiePersistence extends FeatureBundle
 {
@@ -14,17 +14,13 @@ class RequestCookiePersistence extends FeatureBundle
         private CookieConfigurationProvider $cookieConfigurationProvider,
         private UrlParameterTrackingResolver $resolver,
     ) {
-        Event::on(
-            Application::class,
-            Application::EVENT_BEFORE_REQUEST,
-            [$this, 'persistRequestValues'],
-        );
+        // Persist tracking cookies before the response is sent (Set-Cookie).
+        SoftEvent::listen(RequestHandled::class, [$this, 'persistRequestValues']);
     }
 
     public function persistRequestValues(): void
     {
-        $request = \Craft::$app->request;
-        if ($request->isConsoleRequest || !$request->getIsSiteRequest()) {
+        if (app()->runningInConsole() || !request()->isSiteRequest()) {
             return;
         }
 

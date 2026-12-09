@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Fields\AbstractField;
@@ -107,7 +107,7 @@ class EmailField extends AbstractField implements RecipientInterface, Placeholde
      * Returns an array value of all possible recipient Email addresses.
      *
      * Either returns an ["email", "email"] array
-     * Or an array with keys as recipient names, like ["Jon Doe" => "email", ..]
+     * Or an array with keys as recipient names, like ["Jon Doe" => "email",.]
      */
     public function getRecipients(): RecipientCollection
     {

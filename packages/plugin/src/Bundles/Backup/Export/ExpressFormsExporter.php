@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export;
 
-use craft\db\Query;
-use craft\helpers\StringHelper as CraftStringHelper;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\ExpressForms\elements\Submission as XFSubmission;
 use Solspace\ExpressForms\ExpressForms;
 use Solspace\ExpressForms\records\FormRecord;
@@ -60,6 +60,21 @@ class ExpressFormsExporter extends BaseExporter
     {
         $preview = new ImportPreview();
 
+        if (!$this->isExpressFormsAvailable()) {
+            $preview->forms = new FormCollection();
+            $preview->integrations = new IntegrationCollection();
+            $preview->templates = (new TemplateCollection())
+                ->setPdf(new PdfTemplateCollection())
+                ->setWrapper(new WrapperTemplateCollection())
+                ->setNotification(new NotificationTemplateCollection())
+                ->setFormatting(new FileTemplateCollection())
+                ->setSuccess(new FileTemplateCollection())
+            ;
+            $preview->formSubmissions = [];
+
+            return $preview;
+        }
+
         $preview->forms = $this->collectForms();
         $preview->integrations = $this->collectIntegrations();
         $preview->settings = (bool) $this->collectSettings(true);
@@ -76,13 +91,14 @@ class ExpressFormsExporter extends BaseExporter
             $uidToNameMap[$form->uid] = $form->name;
         }
 
-        $submissions = (new Query())
-            ->select(['COUNT(s.id)'])
-            ->from(XFSubmission::TABLE.' s')
-            ->innerJoin(FormRecord::TABLE.' f', 'f.id = s.formId')
-            ->groupBy('s.formId')
-            ->indexBy('f.uuid')
-            ->column()
+        $submissionsTable = preg_replace('/^\{\{%?(.+)\}\}$/', '$1', XFSubmission::TABLE);
+        $formsTable = preg_replace('/^\{\{%?(.+)\}\}$/', '$1', FormRecord::TABLE);
+        $submissions = DB::table($submissionsTable.' as s')
+            ->join($formsTable.' as f', 'f.id', '=', 's.formId')
+            ->selectRaw('f.uuid, COUNT(s.id) as cnt')
+            ->groupBy(['s.formId', 'f.uuid'])
+            ->pluck('cnt', 'uuid')
+            ->all()
         ;
 
         $formSubmissions = [];
@@ -106,12 +122,15 @@ class ExpressFormsExporter extends BaseExporter
         $colorGenerator = new RandomColorGenerator();
         $collection = new FormCollection();
 
-        $forms = (new Query())
-            ->select('*')
-            ->from('{{%expressforms_forms}}')
-            ->where(null !== $ids ? ['uuid' => $ids] : null)
-            ->all()
-        ;
+        if (!$this->isExpressFormsAvailable()) {
+            return $collection;
+        }
+
+        $formsQuery = DB::table('expressforms_forms')->select('*');
+        if (null !== $ids) {
+            $formsQuery->whereIn('uuid', $ids);
+        }
+        $forms = $formsQuery->get()->map(static fn ($row) => (array) $row)->all();
 
         $defaultStatus = Freeform::getInstance()->statuses->getDefaultStatusId();
 
@@ -276,6 +295,9 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectIntegrations(?array $ids = null): IntegrationCollection
     {
         $collection = new IntegrationCollection();
+        if (!class_exists(ExpressForms::class)) {
+            return $collection;
+        }
 
         $integrations = ExpressForms::getInstance()->integrations->getIntegrationTypes();
         foreach ($integrations as $integration) {
@@ -296,6 +318,9 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectNotifications(?array $ids = null): NotificationTemplateCollection
     {
         $collection = new NotificationTemplateCollection();
+        if (!class_exists(ExpressForms::class)) {
+            return $collection;
+        }
         $notifications = ExpressForms::getInstance()->emailNotifications->getNotifications();
 
         foreach ($notifications as $notification) {
@@ -307,7 +332,7 @@ class ExpressFormsExporter extends BaseExporter
             $exported->id = $notification->fileName;
             $exported->uid = $notification->fileName;
             $exported->name = $notification->name;
-            $exported->handle = CraftStringHelper::toCamelCase($notification->name);
+            $exported->handle = FreeformStringHelper::toCamelCase($notification->name);
             $exported->description = $notification->getDescription() ?? null;
 
             $exported->fromName = $notification->fromName ?? '{{ craft.app.projectConfig.get("email.fromName") }}';
@@ -353,6 +378,9 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectSubmissions(?array $ids = null): FormSubmissionCollection
     {
         $collection = new FormSubmissionCollection();
+        if (!$this->isExpressFormsAvailable()) {
+            return $collection;
+        }
 
         $forms = ExpressForms::getInstance()->forms->getAllForms();
 
@@ -389,5 +417,12 @@ class ExpressFormsExporter extends BaseExporter
     protected function collectSettings(bool $collect): ?Settings
     {
         return null;
+    }
+
+    private function isExpressFormsAvailable(): bool
+    {
+        return class_exists(ExpressForms::class)
+            && Schema::hasTable('expressforms_forms')
+            && Schema::hasTable('expressforms_submissions');
     }
 }

@@ -84,10 +84,10 @@
         tableSelector: '#statuses',
         noObjectsSelector: '#nostatuses',
         newObjectBtnSelector: '#newstatuscontainer',
-        deleteAction: 'freeform/statuses/delete',
+        deleteAction: Craft.getCpUrl('freeform/settings/statuses/delete'),
         confirmDeleteMessage: '{{ "Are you sure you want to delete this status?"|t('freeform') }}',
         sortable: true,
-        reorderAction: 'freeform/statuses/reorder',
+        reorderAction: Craft.getCpUrl('freeform/settings/statuses/reorder'),
         reorderSuccessMessage: '{{ "Success"|t('freeform') }}',
         reorderFailMessage:    '{{ "Failed"|t('freeform') }}',
     });

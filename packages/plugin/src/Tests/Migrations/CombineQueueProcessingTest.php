@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Migrations;
 
-use craft\services\ProjectConfig;
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -65,27 +65,22 @@ class CombineQueueProcessingTest extends TestCase
         $stored = ['useQueueForAiFields' => 'true', 'useQueueForEmailNotifications' => 'false', 'queuePriority' => 2048];
         $config = $this->getMockBuilder(ProjectConfig::class)->disableOriginalConstructor()->onlyMethods(['get', 'set'])->getMock();
         $config->readOnly = $readOnly;
-        $config->method('get')->willReturnCallback(static fn ($path, $external = false) => $external ? $schema : $stored);
+        $config->method('get')->willReturnCallback(static fn (?string $path = null, bool $external = false) => $external ? $schema : $stored);
         $writable = !$readOnly && version_compare($schema, '6.0.4', '<');
         $written = null;
-        $config->expects($writable ? self::once() : self::never())->method('set')->willReturnCallback(static function ($path, $value) use (&$written) {
+        $config->expects($writable ? self::once() : self::never())->method('set')->willReturnCallback(static function ($path, $value) use (&$written): bool {
             self::assertSame('plugins.freeform.settings', $path);
             $written = $value;
 
             return true;
         });
-        $before = \Craft::$app;
-        \Craft::$app = (object) ['projectConfig' => $config];
+        app()->instance(ProjectConfig::class, $config);
 
-        try {
-            $migration = (new \ReflectionClass(m261116_190000_CombineQueueProcessing::class))->newInstanceWithoutConstructor();
-            self::assertTrue($migration->safeUp());
-            $effective = new Settings($written ?? $stored);
-            self::assertTrue($effective->isQueueEnabled());
-            self::assertSame(2048, $effective->queuePriority);
-            self::assertArrayNotHasKey('useQueueForAiFields', $effective->toArray());
-        } finally {
-            \Craft::$app = $before;
-        }
+        $migration = new m261116_190000_CombineQueueProcessing();
+        self::assertTrue($migration->safeUp());
+        $effective = new Settings($written ?? $stored);
+        self::assertTrue($effective->isQueueEnabled());
+        self::assertSame(2048, $effective->queuePriority);
+        self::assertArrayNotHasKey('useQueueForAiFields', $effective->toArray());
     }
 }

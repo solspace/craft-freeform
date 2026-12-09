@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * Class IntegrationRecord.
@@ -28,7 +28,7 @@ use craft\db\ActiveRecord;
  * @property string $class
  * @property string $metadata
  */
-class IntegrationRecord extends ActiveRecord
+class IntegrationRecord extends Record
 {
     public const TABLE = '{{%freeform_integrations}}';
 

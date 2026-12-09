@@ -2,16 +2,18 @@
 
 namespace Solspace\Freeform\Bundles\Permissions;
 
-use craft\db\Query;
-use craft\db\Table;
-use craft\events\UserPermissionsEvent;
-use craft\services\UserPermissions;
-use craft\web\View;
-use Solspace\Freeform\controllers\api\FormsController;
+use CraftCms\Cms\Support\Facades\HtmlStack;
+use CraftCms\Cms\Support\Facades\UserPermissions as UserPermissionsFacade;
+use CraftCms\Cms\User\Events\UserPermissionsSaved;
+use CraftCms\Cms\View\Enums\Position;
+use CraftCms\Cms\View\Events\PageTemplateRendering;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as SoftEvent;
+use Solspace\Freeform\Events\Forms\AfterDeleteEvent;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Services\FormsService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 /**
  * Wires the {@see PermissionDelegation} logic to Craft.
@@ -39,32 +41,16 @@ class PermissionDelegationBundle extends FeatureBundle
 
     public function __construct(private PermissionDelegation $delegation)
     {
-        Event::on(
-            UserPermissions::class,
-            UserPermissions::EVENT_AFTER_SAVE_USER_PERMISSIONS,
-            [$this, 'handleUserPermissionsSave'],
-        );
+        SoftEvent::listen(UserPermissionsSaved::class, [$this, 'handleUserPermissionsSave']);
 
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_CREATE_FORM,
-            [$this, 'handleFormStructureChange'],
-        );
+        $dispatcher = app(FreeformDispatcher::class);
+        $dispatcher->listen(CreatePersistFormEvent::class, [$this, 'handleFormStructureChange']);
+        $dispatcher->listen(AfterDeleteEvent::class, [$this, 'handleFormStructureChange']);
 
-        Event::on(
-            FormsService::class,
-            FormsService::EVENT_AFTER_DELETE,
-            [$this, 'handleFormStructureChange'],
-        );
-
-        Event::on(
-            View::class,
-            View::EVENT_BEFORE_RENDER_PAGE_TEMPLATE,
-            [$this, 'attachDelegationScript'],
-        );
+        SoftEvent::listen(PageTemplateRendering::class, [$this, 'attachDelegationScript']);
     }
 
-    public function handleUserPermissionsSave(UserPermissionsEvent $event): void
+    public function handleUserPermissionsSave(UserPermissionsSaved $event): void
     {
         if (self::$isSyncing || !$this->delegation->hasDelegateFlag($event->permissions)) {
             return;
@@ -84,17 +70,16 @@ class PermissionDelegationBundle extends FeatureBundle
         }
     }
 
-    public function attachDelegationScript(): void
+    public function attachDelegationScript(PageTemplateRendering $event): void
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->getIsConsoleRequest() || !$request->getIsCpRequest()) {
+        if (app()->runningInConsole() || !request()->isCpRequest()) {
             return;
         }
 
         // The script self-gates: it does nothing unless a permissions form with
         // the delegate flag is present, so it is safe to attach on any CP page
         // rather than trying to match the (installation-specific) edit URLs.
-        \Craft::$app->getView()->registerJs($this->getDelegationScript(), View::POS_END, 'freeform-permission-delegation');
+        HtmlStack::js($this->getDelegationScript(), Position::BodyEnd, 'freeform-permission-delegation');
     }
 
     private function syncUser(int $userId, array $basePermissions): void
@@ -111,7 +96,7 @@ class PermissionDelegationBundle extends FeatureBundle
         self::$isSyncing = true;
 
         try {
-            \Craft::$app->getUserPermissions()->saveUserPermissions($userId, $expanded);
+            UserPermissionsFacade::saveUserPermissions($userId, $expanded);
         } finally {
             self::$isSyncing = false;
         }
@@ -119,23 +104,21 @@ class PermissionDelegationBundle extends FeatureBundle
 
     private function findDelegateUserIds(): array
     {
-        return (new Query())
-            ->select('pu.userId')
-            ->from(['p' => Table::USERPERMISSIONS])
-            ->innerJoin(['pu' => Table::USERPERMISSIONS_USERS], '[[pu.permissionId]] = [[p.id]]')
-            ->where(['p.name' => strtolower(Freeform::PERMISSION_MANAGE_PERMISSIONS)])
-            ->column()
+        return DB::table('userpermissions as p')
+            ->join('userpermissions_users as pu', 'pu.permissionId', '=', 'p.id')
+            ->where('p.name', strtolower(Freeform::PERMISSION_MANAGE_PERMISSIONS))
+            ->pluck('pu.userId')
+            ->all()
         ;
     }
 
     private function getUserLevelPermissions(int $userId): array
     {
-        return (new Query())
-            ->select('p.name')
-            ->from(['p' => Table::USERPERMISSIONS])
-            ->innerJoin(['pu' => Table::USERPERMISSIONS_USERS], '[[pu.permissionId]] = [[p.id]]')
-            ->where(['pu.userId' => $userId])
-            ->column()
+        return DB::table('userpermissions as p')
+            ->join('userpermissions_users as pu', 'pu.permissionId', '=', 'p.id')
+            ->where('pu.userId', $userId)
+            ->pluck('p.name')
+            ->all()
         ;
     }
 

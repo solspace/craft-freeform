@@ -2,128 +2,151 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Form;
 
-use craft\elements\db\UserQuery;
-use craft\elements\User;
-use craft\services\Elements;
+use CraftCms\Cms\User\Elements\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Form\FormUserProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Types\Regular;
-use yii\di\Container;
 
 #[CoversClass(FormUserProvider::class)]
 #[CoversClass(Form::class)]
 class FormUserProviderTest extends TestCase
 {
     private mixed $previousApp;
-    private mixed $previousContainer;
 
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousContainer = \Craft::$container;
     }
 
     protected function tearDown(): void
     {
         \Craft::$app = $this->previousApp;
-        \Craft::$container = $this->previousContainer;
     }
 
     public function testRepeatedFormOwnersRunOneQueryAcrossForms(): void
     {
         $user = $this->createStub(User::class);
-        $this->configureQuery($user, 1);
+        $calls = 0;
+        $this->setSite(1);
 
-        \Craft::$container = new Container();
-        \Craft::$container->setSingleton(FormUserProvider::class);
+        $provider = new FormUserProvider(static function (int $id) use ($user, &$calls): User {
+            self::assertSame(1, $id);
+            ++$calls;
+
+            return $user;
+        });
 
         for ($i = 0; $i < 40; ++$i) {
-            $form = $this->createForm(1, 1);
+            $form = $this->createForm($provider, 1, 1);
             for ($call = 0; $call < 5; ++$call) {
                 $this->assertSame($user, $form->getCreatedBy());
                 $this->assertSame($user, $form->getUpdatedBy());
             }
         }
+
+        $this->assertSame(1, $calls);
     }
 
     public function testMissingOwnersAreAlsoQueriedOnlyOnce(): void
     {
-        $this->configureQuery(null, 1);
-        \Craft::$container = new Container();
-        \Craft::$container->setSingleton(FormUserProvider::class);
+        $calls = 0;
+        $this->setSite(1);
 
-        foreach ([$this->createForm(1, 1), $this->createForm(1, 1)] as $form) {
+        $provider = new FormUserProvider(static function (int $id) use (&$calls): ?User {
+            self::assertSame(1, $id);
+            ++$calls;
+
+            return null;
+        });
+
+        foreach ([$this->createForm($provider, 1, 1), $this->createForm($provider, 1, 1)] as $form) {
             $this->assertNull($form->getCreatedBy());
             $this->assertNull($form->getUpdatedBy());
         }
+
+        $this->assertSame(1, $calls);
     }
 
     public function testUnsetOwnerIdsDoNotQuery(): void
     {
-        $this->configureQuery(null, 0);
+        $calls = 0;
+        $this->setSite(1);
 
-        $provider = new FormUserProvider();
+        $provider = new FormUserProvider(static function () use (&$calls): ?User {
+            ++$calls;
+
+            return null;
+        });
+
         $this->assertNull($provider->getUser(null));
         $this->assertNull($provider->getUser(0));
 
-        $form = $this->createForm(null, null);
+        $form = $this->createForm($provider, null, null);
         $this->assertNull($form->getCreatedBy());
         $this->assertNull($form->getUpdatedBy());
+        $this->assertSame(0, $calls);
     }
 
     public function testCacheIsScopedToSiteAndProviderInstance(): void
     {
         $user = $this->createStub(User::class);
-        $app = $this->configureQuery($user, 3);
-        $provider = new FormUserProvider();
+        $calls = 0;
+        $app = $this->setSite(1);
+
+        $provider = new FormUserProvider(static function (int $id) use ($user, &$calls): User {
+            self::assertSame(1, $id);
+            ++$calls;
+
+            return $user;
+        });
 
         $this->assertSame($user, $provider->getUser(1));
         $app->siteId = 2;
         $this->assertSame($user, $provider->getUser(1));
         $app->siteId = 1;
         $this->assertSame($user, $provider->getUser(1));
+        $this->assertSame(2, $calls);
 
-        $nextRequest = new FormUserProvider();
+        $nextRequest = new FormUserProvider(static function (int $id) use ($user, &$calls): User {
+            self::assertSame(1, $id);
+            ++$calls;
+
+            return $user;
+        });
         $this->assertSame($user, $nextRequest->getUser(1));
+        $this->assertSame(3, $calls);
     }
 
     public function testDistinctOwnersAreResolvedSeparately(): void
     {
         $createdBy = $this->createStub(User::class);
         $updatedBy = $this->createStub(User::class);
-        $query = $this->createMock(UserQuery::class);
-        $query->expects($this->exactly(2))->method('id')->willReturnCallback(function ($id) use ($query) {
-            $this->assertContains($id, [1, 2]);
+        $queriedIds = [];
+        $this->setSite(1);
 
-            return $query;
+        $provider = new FormUserProvider(static function (int $id) use ($createdBy, $updatedBy, &$queriedIds): User {
+            $queriedIds[] = $id;
+
+            return 1 === $id ? $createdBy : $updatedBy;
         });
-        $query->expects($this->exactly(2))->method('one')->willReturnOnConsecutiveCalls($createdBy, $updatedBy);
-        $elements = $this->createMock(Elements::class);
-        $elements->expects($this->exactly(2))->method('createElementQuery')->with(User::class)->willReturn($query);
-        \Craft::$app = new FormUserProviderAppStub($elements);
 
-        $provider = new FormUserProvider();
         $this->assertSame($createdBy, $provider->getUser(1));
         $this->assertSame($updatedBy, $provider->getUser(2));
         $this->assertSame($createdBy, $provider->getUser(1));
         $this->assertSame($updatedBy, $provider->getUser(2));
+        $this->assertSame([1, 2], $queriedIds);
     }
 
-    private function configureQuery(?User $user, int $count): FormUserProviderAppStub
+    private function setSite(int $siteId): FormUserProviderAppStub
     {
-        $query = $this->createMock(UserQuery::class);
-        $query->expects($this->exactly($count))->method('id')->with(1)->willReturnSelf();
-        $query->expects($this->exactly($count))->method('one')->willReturn($user);
-        $elements = $this->createMock(Elements::class);
-        $elements->expects($this->exactly($count))->method('createElementQuery')->with(User::class)->willReturn($query);
-
-        return \Craft::$app = new FormUserProviderAppStub($elements);
+        return \Craft::$app = new FormUserProviderAppStub($siteId);
     }
 
-    private function createForm(?int $createdBy, ?int $updatedBy): Form
+    private function createForm(FormUserProvider $provider, ?int $createdBy, ?int $updatedBy): Form
     {
+        app()->instance(FormUserProvider::class, $provider);
         $form = (new \ReflectionClass(Regular::class))->newInstanceWithoutConstructor();
         (new \ReflectionProperty(Form::class, 'createdByUserId'))->setValue($form, $createdBy);
         (new \ReflectionProperty(Form::class, 'updatedByUserId'))->setValue($form, $updatedBy);
@@ -134,14 +157,7 @@ class FormUserProviderTest extends TestCase
 
 class FormUserProviderAppStub
 {
-    public int $siteId = 1;
-
-    public function __construct(private Elements $elements) {}
-
-    public function getElements(): Elements
-    {
-        return $this->elements;
-    }
+    public function __construct(public int $siteId = 1) {}
 
     public function getSites(): self
     {

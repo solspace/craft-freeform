@@ -16,7 +16,6 @@ use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Helpers\GibberishHelper;
 use Solspace\Freeform\Library\Integrations\EnabledByDefault\EnabledByDefaultTrait;
 use Solspace\Freeform\Library\Integrations\Types\SpamBlocking\SpamBlockingIntegration;
-use yii\helpers\Json;
 
 #[Type(
     name: 'Block Gibberish',
@@ -98,7 +97,7 @@ class BlockGibberish extends SpamBlockingIntegration
             $form->addError(Freeform::t('Your submission has been blocked'));
         }
 
-        $form->markAsSpam(SpamReason::TYPE_GIBBERISH, 'Gibberish check failed', Json::encode($debugReports, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE));
+        $form->markAsSpam(SpamReason::TYPE_GIBBERISH, 'Gibberish check failed', json_encode($debugReports, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE));
     }
 
     private function getCombinedAllowedTerms(): array

@@ -8,10 +8,10 @@ use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Export\FileExportReader;
 use Solspace\Freeform\Bundles\Backup\Import\ImportFileStorage;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use yii\caching\ArrayCache;
 use yii\di\Container;
 use yii\helpers\FileHelper;
-use yii\web\NotFoundHttpException;
 
 #[CoversClass(ImportFileStorage::class)]
 #[CoversClass(FileExportReader::class)]

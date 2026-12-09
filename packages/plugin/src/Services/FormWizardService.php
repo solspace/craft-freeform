@@ -2,14 +2,18 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\helpers\StringHelper;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Facades\Volumes;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Form\SettingsProvider;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
-use Solspace\Freeform\controllers\api\FormsController;
-use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Form\Layout\Page;
@@ -20,11 +24,14 @@ use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\FormWizard\PresetCatalog;
 use Solspace\Freeform\Library\DataObjects\FormWizard\PreviewForm;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class FormWizardService
 {
@@ -133,7 +140,7 @@ class FormWizardService
         }
         $name = $name ?: Freeform::t('My Form');
         // Accept the original single-site draft format when an older tab is still open.
-        $siteIds = \array_key_exists('siteIds', $input) ? $input['siteIds'] : [$input['siteId'] ?? SitesHelper::getCurrentCpPageSiteId() ?? \Craft::$app->sites->getCurrentSite()->id];
+        $siteIds = \array_key_exists('siteIds', $input) ? $input['siteIds'] : [$input['siteId'] ?? SitesHelper::getCurrentCpPageSiteId() ?? Sites::getCurrentSite()->id];
         $editableSiteIds = SitesHelper::getEditableSiteIds() ?? [];
         if (!\is_array($siteIds) || !$siteIds) {
             throw new \InvalidArgumentException(Freeform::t('Select at least one site you can edit.'));
@@ -158,7 +165,7 @@ class FormWizardService
             throw new \InvalidArgumentException(Freeform::t('Choose between 1 and {count} fields.', ['count' => $options['fieldLimit']]));
         }
         $fields = array_values($fields);
-        $handle = preg_replace('/[^a-zA-Z0-9_]/', '', StringHelper::camelCase(StringHelper::toAscii($name, \Craft::$app->language ?? 'en'))) ?: 'form';
+        $handle = preg_replace('/[^a-zA-Z0-9_]/', '', StringHelper::camelCase(StringHelper::toAscii($name, app()->getLocale() ?? 'en'))) ?: 'form';
         if (\in_array('handle', $options['editableSettings'], true) && isset($input['handle']) && '' !== $input['handle']) {
             $handle = $this->text($input['handle'], 100);
             if (!preg_match(($options['allowDashesInHandles'] ?? false) ? '/^[a-zA-Z0-9_-]+$/D' : '/^[a-zA-Z0-9_]+$/D', $handle)) {
@@ -172,7 +179,7 @@ class FormWizardService
             throw new \InvalidArgumentException(Freeform::t('Choose an available form type.'));
         }
         $general = ['name' => $name, 'handle' => $handle, 'type' => $formType, 'sites' => $siteIds];
-        if (version_compare(\Craft::$app->version, '5.0.0', '>=') && \in_array('icon', $options['editableSettings'], true)) {
+        if (version_compare(Cms::version(), '5.0.0', '>=') && \in_array('icon', $options['editableSettings'], true)) {
             $general['icon'] = $preset['icon'];
         }
         $behavior = [];
@@ -337,34 +344,35 @@ class FormWizardService
     public function create(array $input): Form
     {
         $payload = $this->payload($input);
-        $event = new PersistFormEvent($payload);
-        $transaction = \Craft::$app->db->beginTransaction();
+        $dispatcher = app(FreeformDispatcher::class);
+        $event = new CreatePersistFormEvent($payload);
         $createdTemplates = [];
 
         try {
-            Event::trigger(FormsController::class, FormsController::EVENT_CREATE_FORM, $event);
-            if (!$event->hasErrors() && $event->getForm()) {
-                foreach ($payload->notifications as $notification) {
-                    if ($notification->createTemplate ?? false) {
-                        $template = $this->notificationTemplates->create($event->getForm(), Admin::class === $notification->className ? 'admin' : 'confirmation');
-                        $createdTemplates[] = $template;
-                        $notification->template = $template->filepath ?: $template->id;
-                        unset($notification->createTemplate);
+            return DB::transaction(function () use ($dispatcher, &$event, $payload, &$createdTemplates): Form {
+                $dispatcher->dispatch($event);
+                if (!$event->hasErrors() && $event->getForm()) {
+                    foreach ($payload->notifications as $notification) {
+                        if ($notification->createTemplate ?? false) {
+                            $template = $this->notificationTemplates->create($event->getForm(), Admin::class === $notification->className ? 'admin' : 'confirmation');
+                            $createdTemplates[] = $template;
+                            $notification->template = $template->filepath ?: $template->id;
+                            unset($notification->createTemplate);
+                        }
                     }
+                    // Upsert listeners (including notifications) require the newly assigned form ID.
+                    $event = (new UpsertPersistFormEvent($payload, $event->getForm()->getId()))->setForm($event->getForm());
+                    $dispatcher->dispatch($event);
                 }
-                // Upsert listeners (including notifications) require the newly assigned form ID.
-                $event = (new PersistFormEvent($payload, $event->getForm()->getId()))->setForm($event->getForm());
-                Event::trigger(FormsController::class, FormsController::EVENT_UPSERT_FORM, $event);
-            }
-            if ($event->hasErrors() || !$event->getForm()) {
-                throw new \InvalidArgumentException(Freeform::t('The form could not be saved. Review your choices and your edition limits.'));
-            }
-            Event::trigger(FormsController::class, FormsController::EVENT_AFTER_SAVE_FORM, $event);
-            $transaction->commit();
+                if ($event->hasErrors() || !$event->getForm()) {
+                    throw new \InvalidArgumentException(Freeform::t('The form could not be saved. Review your choices and your edition limits.'));
+                }
+                $event = $event->toPhase(AfterSavePersistFormEvent::class);
+                $dispatcher->dispatch($event);
 
-            return $event->getForm();
+                return $event->getForm();
+            });
         } catch (\Throwable $exception) {
-            $transaction->rollBack();
             foreach ($createdTemplates as $template) {
                 $this->notificationTemplates->remove($template);
             }
@@ -387,7 +395,7 @@ class FormWizardService
             }
         }
         $currentSiteId = SitesHelper::getCurrentCpPageSiteId();
-        $site = \Craft::$app->sites->getSiteById(\in_array($currentSiteId, $settings['general']['sites'], true) ? $currentSiteId : $settings['general']['sites'][0]);
+        $site = Sites::getSiteById(\in_array($currentSiteId, $settings['general']['sites'], true) ? $currentSiteId : $settings['general']['sites'][0]);
         // Defaults use editor DTOs; stored settings/attribute transformers expect arrays.
         $settings = json_decode(json_encode($settings), true);
         $form = new PreviewForm(['uid' => $payload->form->uid, 'siteId' => $site->id, 'siteHandle' => $site->handle], new Settings($settings, $this->properties), $this->translations);
@@ -478,9 +486,9 @@ class FormWizardService
     {
         $defaults = $this->fieldDefaults(PresetCatalog::TYPES['file']);
         $source = $defaults['assetSourceId'] ?? null;
-        $volume = $source ? \Craft::$app->volumes->getVolumeById($source) : null;
+        $volume = $source ? Volumes::getVolumeById($source) : null;
 
-        return $volume && \Craft::$app->user->checkPermission('saveAssets:'.$volume->uid) ? $volume->id : null;
+        return $volume && craftAuth()->user()?->can('saveAssets:'.$volume->uid) ? $volume->id : null;
     }
 
     private function text(mixed $value, int $max): string

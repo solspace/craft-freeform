@@ -2,17 +2,18 @@
 
 namespace Solspace\Freeform\Events\Integrations\OAuth2;
 
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
 
-class FetchTokenEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class FetchTokenEvent
 {
     public function __construct(
         private OAuth2ConnectorInterface $integration,
         private array $payload,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getIntegration(): OAuth2ConnectorInterface
     {
@@ -36,10 +37,5 @@ class FetchTokenEvent extends ArrayableEvent
         $this->payload[$key] = $value;
 
         return $this;
-    }
-
-    public function fields(): array
-    {
-        return ['integration', 'payload'];
     }
 }

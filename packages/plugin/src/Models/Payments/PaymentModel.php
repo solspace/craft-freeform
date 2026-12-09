@@ -2,9 +2,8 @@
 
 namespace Solspace\Freeform\Models\Payments;
 
-use craft\base\Model;
-
-class PaymentModel extends Model
+/** Plain DTO. */
+class PaymentModel
 {
     public ?int $id = null;
     public float $amount = 0;

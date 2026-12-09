@@ -14,7 +14,7 @@ class Survey extends Form
 {
     public function getSurveyResults(?FieldInterface $field = null): FieldTotals|FormTotals|null
     {
-        $totalsProvider = \Craft::$container->get(TotalsProvider::class);
+        $totalsProvider = app(TotalsProvider::class);
         $formTotals = $totalsProvider->get($this);
         if (null === $field) {
             return $formTotals;

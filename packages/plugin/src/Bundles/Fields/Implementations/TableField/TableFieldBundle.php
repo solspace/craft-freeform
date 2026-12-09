@@ -2,20 +2,24 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Implementations\TableField;
 
-use craft\elements\Asset;
-use craft\helpers\Html;
-use Solspace\Freeform\Elements\Submission;
+use CraftCms\Cms\Asset\Elements\Asset;
+use CraftCms\Cms\Support\Facades\Assets;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+
+use function CraftCms\Cms\template;
 
 class TableFieldBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$this, 'renderTableValue']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderTableValueEvent::class, [$this, 'renderTableValue'])
+        ;
     }
 
     public static function getPriority(): int
@@ -79,12 +83,9 @@ class TableFieldBundle extends FeatureBundle
         $output = '<div class="inline-chips">';
         foreach ($assetIds as $assetId) {
             /** @var null|Asset $asset */
-            $asset = \Craft::$app->assets->getAssetById($assetId);
+            $asset = Assets::getAssetById($assetId);
             if ($asset) {
-                $output .= \Craft::$app->view->renderTemplate(
-                    'freeform/_components/fields/file.html',
-                    ['asset' => $asset]
-                );
+                $output .= template('freeform/_components/fields/file.html', ['asset' => $asset]);
 
                 continue;
             }

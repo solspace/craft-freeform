@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Attributes\Property;
 
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
@@ -53,9 +54,7 @@ class StoredObjectPropertiesTest extends TestCase
         $transformer->expects($this->once())->method('transform')->with(['a', 'b'], $form)->willReturn('a,b');
         $transformer->expects($this->never())->method('reverseTransform');
 
-        $container = $this->createMock(Container::class);
-        $container->expects($this->once())->method('get')->with(StoredValueTransformer::class)->willReturn($transformer);
-        \Craft::$container = $container;
+        app()->instance(StoredValueTransformer::class, $transformer);
 
         $object = new StoredSettingsFixture();
         $this->createProvider()->setStoredObjectProperties($object, [
@@ -73,9 +72,7 @@ class StoredObjectPropertiesTest extends TestCase
 
     public function testMissingAndInvalidValuesKeepTheExistingHydrationSemantics(): void
     {
-        $container = $this->createMock(Container::class);
-        $container->method('get')->willReturn(new StoredValueTransformer());
-        \Craft::$container = $container;
+        app()->instance(StoredValueTransformer::class, new StoredValueTransformer());
 
         $object = new StoredSettingsFixture();
         $this->createProvider()->setStoredObjectProperties($object, [
@@ -115,6 +112,7 @@ class StoredObjectPropertiesTest extends TestCase
 
     public function testRealFormNamespacesMatchTheExistingHydrationResult(): void
     {
+        DB::statement('CREATE TABLE freeform_statuses (id INTEGER PRIMARY KEY, name TEXT, handle TEXT, color TEXT, sortOrder INTEGER)');
         $plugin = $this->createMock(Freeform::class);
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->with('settings')->willReturn($this->createMock(SettingsService::class));

@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m261014_180000_AddDuplicateCheckIdentityToSubmissions extends Migration
+class m261014_180000_AddDuplicateCheckIdentityToSubmissions extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

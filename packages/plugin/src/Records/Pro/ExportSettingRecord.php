@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Records\Pro;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * Class Freeform_ExportSettingRecord.
@@ -23,7 +23,7 @@ use craft\db\ActiveRecord;
  * @property int    $userId
  * @property array  $setting
  */
-class ExportSettingRecord extends ActiveRecord
+class ExportSettingRecord extends Record
 {
     public const TABLE = '{{%freeform_export_settings}}';
 

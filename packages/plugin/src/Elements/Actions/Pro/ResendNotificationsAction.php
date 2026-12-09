@@ -2,14 +2,14 @@
 
 namespace Solspace\Freeform\Elements\Actions\Pro;
 
-use craft\base\ElementAction;
-use craft\elements\db\ElementQueryInterface;
-use craft\web\View;
+use CraftCms\Cms\Element\Actions\ElementAction;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\View\TemplateMode;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class ResendNotificationsAction extends ElementAction
 {
@@ -20,24 +20,23 @@ class ResendNotificationsAction extends ElementAction
 
     public function performAction(ElementQueryInterface $query): bool
     {
-        $templateMode = \Craft::$app->view->getTemplateMode();
-        \Craft::$app->view->setTemplateMode(View::TEMPLATE_MODE_SITE);
+        TemplateMode::with(TemplateMode::Site, static function () use ($query): void {
+            $mailer = Freeform::getInstance()->mailer;
+            $dispatcher = app(FreeformDispatcher::class);
 
-        $mailer = Freeform::getInstance()->mailer;
+            /** @var Submission $submission */
+            foreach ($query->skipContent(false)->all() as $submission) {
+                $siteId = $submission->siteId ?: $query->siteId ?: Sites::getCurrentSite()->id;
+                $form = $submission->getForm();
+                $form->valuesFromSubmission($submission);
 
-        /** @var Submission $submission */
-        foreach ($query->skipContent(false)->all() as $submission) {
-            $siteId = $submission->siteId ?: $query->siteId ?: \Craft::$app->getSites()->getCurrentSite()->id;
-            $form = $submission->getForm();
-            $form->valuesFromSubmission($submission);
-
-            $event = new SendNotificationsEvent($form, $submission, $mailer, $siteId);
-            Event::trigger(Form::class, Form::EVENT_SEND_NOTIFICATIONS, $event);
-        }
+                $dispatcher->dispatch(
+                    new SendNotificationsEvent($form, $submission, $mailer, $siteId)
+                );
+            }
+        });
 
         $this->setMessage('Notifications sent successfully.');
-
-        \Craft::$app->view->setTemplateMode($templateMode);
 
         return true;
     }

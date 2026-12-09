@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Services;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 class SampleFileService
 {
@@ -117,12 +118,12 @@ class SampleFileService
 
     protected function sign(string $value): string
     {
-        return \Craft::$app->security->hashData($value);
+        return SecurityHelper::hashData($value);
     }
 
     protected function verify(string $value): false|string
     {
-        return \Craft::$app->security->validateData($value);
+        return SecurityHelper::validateData($value);
     }
 
     private function availableForField(FileUploadField $field): array

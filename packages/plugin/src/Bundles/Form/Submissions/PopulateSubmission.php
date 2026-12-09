@@ -4,20 +4,18 @@ namespace Solspace\Freeform\Bundles\Form\Submissions;
 
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class PopulateSubmission extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_HANDLE_REQUEST,
-            [$this, 'populateSubmissionValues']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterHandleRequestEvent::class, [$this, 'populateSubmissionValues'])
+        ;
     }
 
     public static function getPriority(): int
@@ -56,7 +54,7 @@ class PopulateSubmission extends FeatureBundle
         if (!$submission->id) {
             $collectIps = $generalSettings->collectIpAddresses;
 
-            $submission->ip = $collectIps ? \Craft::$app->request->getUserIP() : null;
+            $submission->ip = $collectIps ? request()->ip() : null;
             $submission->formId = $form->getId();
             $submission->isSpam = $form->isMarkedAsSpam();
             $submission->dateCreated = $dateCreated;

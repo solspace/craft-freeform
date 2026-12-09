@@ -3,8 +3,7 @@
 namespace Solspace\Freeform\Bundles\Form\Types\Surveys\Providers;
 
 use Carbon\Carbon;
-use craft\db\Query;
-use craft\db\Table;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Form\Form;
 
@@ -12,26 +11,17 @@ class ChartDataProvider
 {
     public function get(Form $form): array
     {
-        $submissions = Submission::TABLE;
-        $elements = Table::ELEMENTS;
-
-        $query = (new Query())
-            ->select([
-                "COUNT({$submissions}.[[id]]) as count",
-                "DATE({$submissions}.[[dateCreated]]) as dt",
-            ])
-            ->from(Submission::TABLE)
+        $result = DB::table(Submission::TABLE_STD.' as s')
+            ->selectRaw('COUNT(s.id) as count, DATE(s.dateCreated) as dt')
+            ->join('elements as e', static function ($join) {
+                $join->on('e.id', '=', 's.id')->whereNull('e.dateDeleted');
+            })
+            ->where('s.formId', $form->getId())
             ->groupBy('dt')
-            ->where(["{$submissions}.[[formId]]" => $form->getId()])
-            ->innerJoin(
-                $elements,
-                "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-            )
-            ->orderBy(['dt' => \SORT_ASC])
-            ->indexBy('dt')
+            ->orderBy('dt')
+            ->pluck('count', 'dt')
+            ->all()
         ;
-
-        $result = $query->column();
 
         $rangeStart = new Carbon('-60 days');
         $rangeEnd = new Carbon('now');

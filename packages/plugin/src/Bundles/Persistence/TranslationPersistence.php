@@ -3,21 +3,18 @@
 namespace Solspace\Freeform\Bundles\Persistence;
 
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\FormTranslationRepository;
 use Solspace\Freeform\Records\FormTranslationRecord;
-use yii\base\Event;
 
 class TranslationPersistence extends FeatureBundle
 {
     public function __construct(private PropertyProvider $propertyProvider)
     {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
-            [$this, 'handleTranslationSave']
-        );
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'handleTranslationSave']);
     }
 
     public static function getPriority(): int
@@ -33,6 +30,12 @@ class TranslationPersistence extends FeatureBundle
 
         $siteTranslations = $event->getPayload()->translations ?? null;
         if (null === $siteTranslations) {
+            return;
+        }
+
+        if (FormTranslationRepository::isAvailable()) {
+            $this->persistViaEloquent($event, $siteTranslations);
+
             return;
         }
 
@@ -66,6 +69,37 @@ class TranslationPersistence extends FeatureBundle
             $record->siteId = $siteId;
             $record->translations = json_encode($translations);
             $record->save();
+        }
+    }
+
+    private function persistViaEloquent(PersistFormEvent $event, mixed $siteTranslations): void
+    {
+        $repository = new FormTranslationRepository();
+        $formId = (int) $event->getFormId();
+        $existingRows = $repository->rowsByFormIdIndexedBySiteId($formId);
+
+        foreach ($siteTranslations as $siteId => $translations) {
+            $siteId = (int) $siteId;
+            if (null === $translations) {
+                if (isset($existingRows[$siteId])) {
+                    $repository->deleteByFormAndSite($formId, $siteId);
+                }
+
+                continue;
+            }
+
+            $fieldTranslations = $translations->fields ?? [];
+            foreach ($fieldTranslations as $uid => $fieldTranslation) {
+                if (!$event->getFieldRecord($uid)) {
+                    unset($fieldTranslations->{$uid});
+                }
+            }
+
+            $translations->fields = $fieldTranslations;
+
+            $repository->upsertByFormAndSite($formId, $siteId, [
+                'translations' => json_encode($translations),
+            ]);
         }
     }
 }

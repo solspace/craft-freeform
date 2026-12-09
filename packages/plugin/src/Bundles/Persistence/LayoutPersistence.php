@@ -2,22 +2,28 @@
 
 namespace Solspace\Freeform\Bundles\Persistence;
 
-use craft\db\ActiveRecord;
-use craft\helpers\StringHelper;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Fields\RemoveFieldRecordEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Persistence\Record as ActiveRecord;
+use Solspace\Freeform\Models\Eloquent\FormFieldRepository;
+use Solspace\Freeform\Models\Eloquent\FormLayoutRepository;
+use Solspace\Freeform\Models\Eloquent\FormPageRepository;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormLayoutRecord;
 use Solspace\Freeform\Records\Form\FormPageRecord;
 use Solspace\Freeform\Records\Form\FormRowRecord;
-use yii\base\Event;
 
 class LayoutPersistence extends FeatureBundle
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see RemoveFieldRecordEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REMOVE_FIELD = 'remove-field';
 
     private array $cache = [];
@@ -26,11 +32,7 @@ class LayoutPersistence extends FeatureBundle
     public function __construct(
         private PropertyProvider $propertyProvider,
     ) {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
-            [$this, 'handleLayoutSave']
-        );
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'handleLayoutSave']);
     }
 
     public static function getPriority(): int
@@ -65,6 +67,12 @@ class LayoutPersistence extends FeatureBundle
 
     private function saveLayouts(Form $form, array $data): void
     {
+        if (FormLayoutRepository::isAvailable()) {
+            $this->saveLayoutsViaEloquent($form, $data);
+
+            return;
+        }
+
         [$existingRecords, $staleUids] = $this->getStarterPack($form, $data, FormLayoutRecord::class);
 
         foreach ($data as $item) {
@@ -84,8 +92,38 @@ class LayoutPersistence extends FeatureBundle
         }
     }
 
+    private function saveLayoutsViaEloquent(Form $form, array $data): void
+    {
+        $repository = new FormLayoutRepository();
+        $formId = (int) $form->getId();
+        $existingRows = $repository->layoutRowsByFormIdIndexedByUid($formId);
+        $usedUIDs = [];
+
+        foreach ($data as $item) {
+            $uid = (string) ($item->uid ?? StringHelper::UUID());
+            $item->uid = $uid;
+            if (!isset($existingRows[$uid])) {
+                $repository->upsertLayoutByUid($uid, ['formId' => $formId]);
+            }
+            $usedUIDs[] = $uid;
+        }
+
+        foreach (array_diff(array_keys($existingRows), $usedUIDs) as $uid) {
+            $repository->deleteLayoutByUid((string) $uid);
+        }
+
+        // Refresh layout id cache for subsequent page/row writes in this request.
+        unset($this->cache[FormLayoutRecord::class][$formId]);
+    }
+
     private function savePages(Form $form, array $data, PersistFormEvent $event): void
     {
+        if (FormPageRepository::isAvailable()) {
+            $this->savePagesViaEloquent($form, $data, $event);
+
+            return;
+        }
+
         [$existingRecords, $staleUids] = $this->getStarterPack($form, $data, FormPageRecord::class);
 
         foreach ($data as $item) {
@@ -112,8 +150,48 @@ class LayoutPersistence extends FeatureBundle
         }
     }
 
+    private function savePagesViaEloquent(Form $form, array $data, PersistFormEvent $event): void
+    {
+        $repository = new FormPageRepository();
+        $formId = (int) $form->getId();
+        $existingRows = $repository->rowsByFormIdIndexedByUid($formId);
+        $existingUIDs = array_keys($existingRows);
+        $usedUIDs = [];
+
+        foreach ($data as $item) {
+            $uid = (string) ($item->uid ?? StringHelper::UUID());
+            $item->uid = $uid;
+
+            $layoutId = $this->getRecordId($form, FormLayoutRecord::class, $item->layoutUid);
+            $existing = $existingRows[$uid] ?? null;
+
+            $attributes = [
+                'formId' => $formId,
+                'layoutId' => $layoutId ?? ($existing['layoutId'] ?? null),
+                'label' => $item->label,
+                'order' => $item->order,
+                'metadata' => json_encode(['buttons' => $item->buttons]),
+            ];
+
+            $row = $repository->upsertByUid($uid, $attributes);
+            $event->addPageRecord(FormPageRecord::fromRow($row));
+            $usedUIDs[] = $uid;
+        }
+
+        $staleUids = array_diff($existingUIDs, $usedUIDs);
+        foreach ($staleUids as $uid) {
+            FormPageRecord::deleteAll(['uid' => $uid]);
+        }
+    }
+
     private function saveRows(Form $form, array $data): void
     {
+        if (FormLayoutRepository::isAvailable()) {
+            $this->saveRowsViaEloquent($form, $data);
+
+            return;
+        }
+
         [$existingRecords, $staleUids] = $this->getStarterPack($form, $data, FormRowRecord::class);
 
         foreach ($data as $item) {
@@ -140,8 +218,43 @@ class LayoutPersistence extends FeatureBundle
         }
     }
 
+    private function saveRowsViaEloquent(Form $form, array $data): void
+    {
+        $repository = new FormLayoutRepository();
+        $formId = (int) $form->getId();
+        $existingRows = $repository->formRowsByFormIdIndexedByUid($formId);
+        $usedUIDs = [];
+
+        foreach ($data as $item) {
+            $uid = (string) ($item->uid ?? StringHelper::UUID());
+            $item->uid = $uid;
+            $layoutId = $this->getRecordId($form, FormLayoutRecord::class, $item->layoutUid);
+            $existing = $existingRows[$uid] ?? null;
+
+            $repository->upsertFormRowByUid($uid, [
+                'formId' => $formId,
+                'layoutId' => $layoutId ?? ($existing['layoutId'] ?? null),
+                'order' => $item->order,
+            ]);
+            $this->rowContents[$uid] = [];
+            $usedUIDs[] = $uid;
+        }
+
+        foreach (array_diff(array_keys($existingRows), $usedUIDs) as $uid) {
+            $repository->deleteFormRowByUid((string) $uid);
+        }
+
+        unset($this->cache[FormRowRecord::class][$formId]);
+    }
+
     private function saveFields(Form $form, array $data, $event): void
     {
+        if (FormFieldRepository::isAvailable()) {
+            $this->saveFieldsViaEloquent($form, $data, $event);
+
+            return;
+        }
+
         [$existingRecords, $staleUids] = $this->getStarterPack($form, $data, FormFieldRecord::class);
 
         $handles = [];
@@ -189,9 +302,86 @@ class LayoutPersistence extends FeatureBundle
         foreach ($staleUids as $uid) {
             $record = $existingRecords[$uid];
 
-            $removeEvent = new RemoveFieldRecordEvent($record);
-            Event::trigger($this, self::EVENT_REMOVE_FIELD, $removeEvent);
+            $removeEvent = app(FreeformDispatcher::class)->dispatch(new RemoveFieldRecordEvent($record));
 
+            if (!$removeEvent->isValid) {
+                continue;
+            }
+
+            $record->delete();
+        }
+    }
+
+    private function saveFieldsViaEloquent(Form $form, array $data, PersistFormEvent $event): void
+    {
+        $repository = new FormFieldRepository();
+        $formId = (int) $form->getId();
+        $existingRows = $repository->rowsByFormIdIndexedByUid($formId);
+        $existingUIDs = array_keys($existingRows);
+        $usedUIDs = [];
+
+        $handles = [];
+        foreach ($data as $item) {
+            if (!isset($item->uid)) {
+                $item->uid = StringHelper::UUID();
+            }
+            if (isset($item->properties->handle)) {
+                $handles[$item->uid] = $item->properties->handle;
+            }
+        }
+
+        foreach ($data as $item) {
+            $uid = (string) $item->uid;
+            $type = $item->typeClass ?? null;
+            if (!$type) {
+                continue;
+            }
+
+            $record = isset($existingRows[$uid])
+                ? FormFieldRecord::fromRow($existingRows[$uid])
+                : new FormFieldRecord();
+
+            if (!$record->id) {
+                $record->uid = $uid;
+                $record->formId = $formId;
+            }
+
+            $record->rowId = $this->getRecordId($form, FormRowRecord::class, $item->rowUid);
+            $record->order = $item->order ?? 0;
+            $record->type = $item->typeClass;
+            $record->metadata = $this->getValidatedMetadata($item, $event);
+            $record->setLayoutHandles($handles);
+
+            if (!$record->validate()) {
+                $event->addErrorsToResponse('fields', [$uid => $record->getErrors()]);
+                $usedUIDs[] = $uid;
+
+                continue;
+            }
+
+            $row = $repository->upsertByUid($uid, [
+                'formId' => $formId,
+                'type' => $record->type,
+                'metadata' => \is_string($record->metadata) ? $record->metadata : json_encode($record->metadata),
+                'rowId' => $record->rowId,
+                'order' => (int) $record->order,
+            ]);
+            FormFieldRecord::hydrateFromRow($record, $row);
+
+            $this->rowContents[$item->rowUid][] = $uid;
+            $event->addFieldRecord($record);
+            $usedUIDs[] = $uid;
+        }
+
+        $staleUids = array_diff($existingUIDs, $usedUIDs);
+        foreach ($staleUids as $uid) {
+            $row = $existingRows[$uid] ?? null;
+            if (!$row) {
+                continue;
+            }
+
+            $record = FormFieldRecord::fromRow($row);
+            $removeEvent = app(FreeformDispatcher::class)->dispatch(new RemoveFieldRecordEvent($record));
             if (!$removeEvent->isValid) {
                 continue;
             }

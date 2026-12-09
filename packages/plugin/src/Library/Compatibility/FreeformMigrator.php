@@ -2,12 +2,10 @@
 
 namespace Solspace\Freeform\Library\Compatibility;
 
-use craft\db\Migration as CraftMigration;
 use CraftCms\Cms\Database\Migrator;
-use CraftCms\Yii2Adapter\Database\MigrationWrapper;
 
 /**
- * Wraps legacy craft\db\Migration classes for Laravel's migrator.
+ * Resolves namespaced Freeform migration classes for Craft 6's native migrator.
  */
 class FreeformMigrator extends Migrator
 {
@@ -15,11 +13,11 @@ class FreeformMigrator extends Migrator
     public function resolve($file)
     {
         $class = $this->getMigrationClass($file);
-        if (is_a($class, CraftMigration::class, true)) {
-            return new MigrationWrapper($class);
+        if (str_starts_with($class, 'Solspace\Freeform\migrations\\') && class_exists($class)) {
+            return app()->make($class);
         }
 
-        return $this->wrapCraftMigration(parent::resolve($file));
+        return parent::resolve($file);
     }
 
     #[\Override]
@@ -29,10 +27,10 @@ class FreeformMigrator extends Migrator
         if (str_starts_with($class, 'Solspace\Freeform\migrations\\')) {
             $this->files->requireOnce($path);
 
-            return new MigrationWrapper($class);
+            return app()->make($class);
         }
 
-        return $this->wrapCraftMigration(parent::resolvePath($path));
+        return parent::resolvePath($path);
     }
 
     #[\Override]
@@ -43,20 +41,5 @@ class FreeformMigrator extends Migrator
         }
 
         return parent::getMigrationClass($migrationName);
-    }
-
-    private function wrapCraftMigration(object $migration): object
-    {
-        if ($migration instanceof MigrationWrapper) {
-            return $migration;
-        }
-
-        $class = $migration::class;
-
-        if (is_a($class, CraftMigration::class, true)) {
-            return new MigrationWrapper($class);
-        }
-
-        return $migration;
     }
 }

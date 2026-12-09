@@ -13,8 +13,7 @@
 
 namespace Solspace\Freeform\Models;
 
-use craft\base\Model;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
@@ -24,9 +23,15 @@ use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundExcepti
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Models\SoftModelBag;
 
-class IntegrationModel extends Model
+/** Plain DTO + SoftModelBag. */
+class IntegrationModel
 {
+    use SoftModelBag {
+        setAttributes as private softSetAttributes;
+    }
+
     public ?int $id = null;
     public ?int $instanceId = null;
     public ?string $uid = null;
@@ -50,6 +55,21 @@ class IntegrationModel extends Model
         return $model;
     }
 
+    public function setAttributes($values, $safeOnly = true): void
+    {
+        if (\is_array($values) && \array_key_exists('metadata', $values)) {
+            $metadata = $values['metadata'];
+            if (\is_string($metadata)) {
+                $decoded = json_decode($metadata, true);
+                $values['metadata'] = \is_array($decoded) ? $decoded : [];
+            } elseif (null === $metadata) {
+                $values['metadata'] = [];
+            }
+        }
+
+        $this->softSetAttributes($values, $safeOnly);
+    }
+
     public function safeAttributes(): array
     {
         return [
@@ -68,7 +88,7 @@ class IntegrationModel extends Model
         $id = $this->id;
         $type = $this->type;
 
-        return UrlHelper::cpUrl("freeform/settings/{$type}/{$id}");
+        return Url::cpUrl("freeform/settings/{$type}/{$id}");
     }
 
     public function getTypeDefinition(): Type
@@ -76,7 +96,7 @@ class IntegrationModel extends Model
         $object = $this->getIntegrationObject();
         $type = $object->getTypeDefinition();
 
-        $propertyProvider = \Craft::$container->get(PropertyProvider::class);
+        $propertyProvider = app(PropertyProvider::class);
 
         $type->properties = $propertyProvider->getEditableProperties($object, $object);
 
@@ -91,8 +111,8 @@ class IntegrationModel extends Model
             throw new IntegrationNotFoundException(\sprintf('"%s" class does not exist', $className));
         }
 
-        $typeProvider = \Craft::$container->get(IntegrationTypeProvider::class);
-        $loggerProvider = \Craft::$container->get(IntegrationLoggerProvider::class);
+        $typeProvider = app(IntegrationTypeProvider::class);
+        $loggerProvider = app(IntegrationLoggerProvider::class);
 
         $type = $typeProvider->getTypeDefinition($className);
         $logger = $loggerProvider->getLogger($type);
@@ -110,7 +130,7 @@ class IntegrationModel extends Model
             $logger,
         );
 
-        $propertyProvider = \Craft::$container->get(PropertyProvider::class);
+        $propertyProvider = app(PropertyProvider::class);
         $properties = $propertyProvider->getEditableProperties($object);
         foreach ($properties as $property) {
             if ($property->hasFlag(IntegrationInterface::FLAG_READONLY) && $property->valueGenerator) {

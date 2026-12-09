@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Bundles\Form\Types\Surveys\Models;
 
-use craft\base\Model;
 use Solspace\Freeform\Fields\Implementations\CheckboxesField;
 use Solspace\Freeform\Fields\Implementations\DropdownField;
 use Solspace\Freeform\Fields\Implementations\EmailField;
@@ -17,9 +16,12 @@ use Solspace\Freeform\Fields\Implementations\Pro\WebsiteField;
 use Solspace\Freeform\Fields\Implementations\RadiosField;
 use Solspace\Freeform\Fields\Implementations\TextareaField;
 use Solspace\Freeform\Fields\Implementations\TextField;
+use Solspace\Freeform\Library\Models\SoftModelBag;
 
-class SurveySettings extends Model
+/** Settings container for survey forms. */
+class SurveySettings
 {
+    use SoftModelBag;
     public const CHART_HORIZONTAL = 'Horizontal';
     public const CHART_VERTICAL = 'Vertical';
     public const CHART_PIE = 'Pie';

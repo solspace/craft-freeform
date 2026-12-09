@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types;
 
-use craft\gql\GqlEntityRegistry;
-use craft\helpers\StringHelper;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\FieldInterface;
 use Solspace\Freeform\Fields\FieldInterface as FreeformFieldInterface;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 
 class FieldType extends AbstractObjectType
 {

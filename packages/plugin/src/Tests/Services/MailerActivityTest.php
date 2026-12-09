@@ -2,14 +2,17 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\mail\Message;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Events\Mailer\AfterSendEmailEvent;
+use Solspace\Freeform\Events\Mailer\BeforeSendEmailEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Mailing\CraftMessageAdapter;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\MailerService;
@@ -81,20 +84,22 @@ class MailerActivityTest extends TestCase
             $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()->onlyMethods(['processRecipients', 'compileTwigVariables', 'compileMessage'])->getMock();
             $mailer->method('processRecipients')->willReturn('recipients' === $scenario ? [] : ['private@example.test']);
             $mailer->method('compileTwigVariables')->willReturn([]);
-            $message = $this->createStub(Message::class);
+            $message = $this->createStub(CraftMessageAdapter::class);
             $message->method('setTo')->willReturnSelf();
+            $message->method('send')->willReturnCallback(static fn () => $transport->send($message));
             if ('render' === $scenario) {
                 $mailer->expects(self::once())->method('compileMessage')->willThrowException(new \RuntimeException('Template failed: password=SECRET'));
             } else {
                 $mailer->expects(\in_array($scenario, ['missing', 'recipients'], true) ? self::never() : self::once())->method('compileMessage')->willReturn($message);
             }
-            foreach (['before' => MailerService::EVENT_BEFORE_SEND, 'after' => MailerService::EVENT_AFTER_SEND] as $stage => $event) {
+            $dispatcher = app(FreeformDispatcher::class);
+            foreach (['before' => BeforeSendEmailEvent::class, 'after' => AfterSendEmailEvent::class] as $stage => $event) {
                 if ($scenario === $stage) {
-                    $mailer->on($event, static fn () => throw new \RuntimeException('Handler failed: password=SECRET'));
+                    $dispatcher->listen($event, static fn () => throw new \RuntimeException('Handler failed: password=SECRET'));
                 }
             }
             if ('cancelled' === $scenario) {
-                $mailer->on(MailerService::EVENT_BEFORE_SEND, static function ($event) { $event->isValid = false; });
+                $dispatcher->listen(BeforeSendEmailEvent::class, static function (BeforeSendEmailEvent $event) { $event->isValid = false; });
             }
             $form = $this->createStub(Form::class);
             $form->method('getId')->willReturn(12);

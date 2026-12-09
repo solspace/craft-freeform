@@ -2,18 +2,16 @@
 
 namespace Solspace\Freeform\Bundles\Form\Submissions;
 
-use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Events\Forms\QuickLoadEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class PopulateQuickLoadedSubmission extends PopulateSubmission
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_QUICK_LOAD,
-            [$this, 'populateSubmissionValues']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(QuickLoadEvent::class, [$this, 'populateSubmissionValues'])
+        ;
     }
 
     public static function getPriority(): int

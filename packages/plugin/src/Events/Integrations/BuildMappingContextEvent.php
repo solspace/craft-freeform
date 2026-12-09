@@ -4,10 +4,13 @@ namespace Solspace\Freeform\Events\Integrations;
 
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
-use yii\base\Event;
 
-class BuildMappingContextEvent extends Event implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class BuildMappingContextEvent implements FormEventInterface
 {
     public function __construct(
         private Form $form,
@@ -16,8 +19,6 @@ class BuildMappingContextEvent extends Event implements FormEventInterface
     ) {
         $this->context['form'] = $form;
         $this->context['integration'] = $integration;
-
-        parent::__construct();
     }
 
     public function getForm(): Form

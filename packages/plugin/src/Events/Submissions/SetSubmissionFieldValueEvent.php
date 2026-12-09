@@ -4,17 +4,18 @@ namespace Solspace\Freeform\Events\Submissions;
 
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class SetSubmissionFieldValueEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class SetSubmissionFieldValueEvent
 {
     public function __construct(
         private FieldInterface $field,
         private Submission $submission,
         private mixed $value,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getField(): FieldInterface
     {

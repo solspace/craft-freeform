@@ -14,22 +14,23 @@
 namespace Solspace\Freeform\Bundles\Notifications\SendListeners;
 
 use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Notifications\Components\Recipients\Recipient;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
-use yii\base\Event;
 
 class DynamicTemplateRecipients extends FeatureBundle
 {
     public const BAG_KEY = 'dynamicNotification';
 
-    public function __construct(private FreeformQueueHandler $queueHandler)
+    public function __construct(private FreeformQueueHandler $queueHandler, ?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_SEND_NOTIFICATIONS, [$this, 'sendToRecipients']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SendNotificationsEvent::class, [$this, 'sendToRecipients'])
+        ;
     }
 
     public function sendToRecipients(SendNotificationsEvent $event): void

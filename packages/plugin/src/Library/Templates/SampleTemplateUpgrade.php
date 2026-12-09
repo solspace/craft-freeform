@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Library\Templates;
 
+use CraftCms\Cms\Support\Facades\Path;
+
 /** Upgrade bundled template selections without changing custom template files. */
 class SampleTemplateUpgrade
 {
@@ -24,7 +26,7 @@ class SampleTemplateUpgrade
         }
         if ($customDirectory) {
             if (!preg_match('/^(?:\/|\\\|\w\:\\\)/', $customDirectory)) {
-                $customDirectory = \Craft::$app->path->getSiteTemplatesPath().'/'.$customDirectory;
+                $customDirectory = Path::siteTemplates().'/'.$customDirectory;
             }
             if (is_file($customDirectory.'/'.$template)) {
                 return $template;

@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Bundles\Fields;
 
-use craft\helpers\StringHelper;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\ExtraFieldInterface;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificatorInterface;
 
 class ImplementationProvider

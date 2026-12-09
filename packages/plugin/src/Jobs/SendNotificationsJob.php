@@ -13,8 +13,8 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\helpers\StringHelper;
-use craft\queue\BaseJob;
+use CraftCms\Cms\Support\Facades\Sites;
+use Illuminate\Support\Facades\Log;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
@@ -25,12 +25,16 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
-use yii\base\Event;
 
-class SendNotificationsJob extends BaseJob implements NotificationJobInterface
+class SendNotificationsJob extends FreeformJob implements NotificationJobInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see PrepareSendNotificationEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_PREPARE_NOTIFICATION_JOB = 'prepare-send-notification';
 
     public ?int $formId = null;
@@ -48,33 +52,28 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
     {
         parent::__construct($config);
 
-        Event::trigger(
-            $this,
-            self::EVENT_PREPARE_NOTIFICATION_JOB,
-            new PrepareSendNotificationEvent($this)
-        );
+        app(FreeformDispatcher::class)->dispatch(new PrepareSendNotificationEvent($this));
 
         if (!$this->siteId) {
-            $this->siteId = \Craft::$app->getSites()->getCurrentSite()->id;
+            $this->siteId = Sites::getCurrentSite()->id;
         }
     }
 
     public function execute($queue): void
     {
         $freeform = Freeform::getInstance();
-        $notificationProvider = \Craft::$container->get(NotificationsProvider::class);
+        $notificationProvider = app(NotificationsProvider::class);
 
-        $sites = \Craft::$app->getSites();
-        $originalSiteId = $sites->getCurrentSite()->id;
+        $originalSiteId = Sites::getCurrentSite()->id;
 
         try {
-            $sites->setCurrentSite($this->siteId);
+            Sites::setCurrentSite($this->siteId);
 
             // Set the application language to the site's primary language
-            \Craft::$app->language = $sites->getCurrentSite()->language;
+            app()->setLocale(Sites::getCurrentSite()->language);
 
             // We need to pass in the site so when the form loads, we set the translated field labels for that forms site context.
-            $form = $freeform->forms->getFormById($this->formId, $sites->getCurrentSite()->handle);
+            $form = $freeform->forms->getFormById($this->formId, Sites::getCurrentSite()->handle);
             if (!$form) {
                 // The form is not mapped to the submission's site (e.g. a site added after the form was created),
                 // so fall back to the site-less form, the same way Submission::getForm() does.
@@ -82,10 +81,7 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
             }
 
             if (!$form) {
-                \Craft::warning(
-                    \sprintf('Freeform notification skipped: form ID %d could not be loaded.', $this->formId),
-                    'freeform'
-                );
+                Log::warning(\sprintf('Freeform notification skipped: form ID %d could not be loaded.', $this->formId), ['category' => 'freeform']);
 
                 return;
             }
@@ -132,8 +128,9 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
                 return;
             }
 
-            $event = new ProcessPostedValuesEvent($form, $submission, $this->postedData);
-            Event::trigger(FormJobInterface::class, FormJobInterface::EVENT_PROCESS_POSTED_DATA, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new ProcessPostedValuesEvent($form, $submission, $this->postedData),
+            );
 
             $form->valuesFromSubmission($event->getSubmission());
 
@@ -148,20 +145,20 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface
             );
         } finally {
             // Stop leaking the notification site into the next job
-            $sites->setCurrentSite($originalSiteId);
+            Sites::setCurrentSite($originalSiteId);
 
-            \Craft::$app->language = $sites->getCurrentSite()->language;
+            app()->setLocale(Sites::getCurrentSite()->language);
         }
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Processing Notifications');
     }
 
     private function getLogger(?NotificationInterface $notification, Form $form): LoggerInterface
     {
-        $loggerProvider = \Craft::$container->get(NotificationLoggerProvider::class);
+        $loggerProvider = app(NotificationLoggerProvider::class);
 
         return $loggerProvider->getLogger($notification, $form);
     }

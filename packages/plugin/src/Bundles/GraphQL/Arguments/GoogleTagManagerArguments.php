@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Arguments;
 
-use craft\gql\base\Arguments;
+use CraftCms\Cms\Gql\Arguments\Arguments;
 use GraphQL\Type\Definition\Type;
 
 class GoogleTagManagerArguments extends Arguments

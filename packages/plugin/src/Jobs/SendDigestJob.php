@@ -3,16 +3,17 @@
 namespace Solspace\Freeform\Jobs;
 
 use Carbon\Carbon;
-use craft\queue\BaseJob;
+use Illuminate\Support\Facades\Log;
 use Solspace\Freeform\Freeform;
 
-class SendDigestJob extends BaseJob
+class SendDigestJob extends FreeformJob
 {
     public $unique = true;
 
     public function __construct(public Carbon $refDate)
     {
         parent::__construct();
+        $this->timeout = 300;
     }
 
     public function execute($queue): void
@@ -22,15 +23,10 @@ class SendDigestJob extends BaseJob
 
             $freeform->digest->triggerDigest($this->refDate);
         } catch (\Throwable $exception) {
-            \Craft::error('SendDigestJob execute - Failed: '.$exception->getMessage(), __METHOD__);
+            Log::error('SendDigestJob execute - Failed: '.$exception->getMessage(), ['category' => __METHOD__]);
 
             throw $exception;
         }
-    }
-
-    public function getTtr(): int
-    {
-        return 300; // time to reserve (seconds)
     }
 
     public function canRetry($attempt, $error): bool
@@ -43,7 +39,7 @@ class SendDigestJob extends BaseJob
         return 'send-digest-job-'.$this->refDate->format('Y-m-d');
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Sending Digest Email');
     }

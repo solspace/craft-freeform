@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m260817_155623_AddCronExpressionToExportNotifications extends Migration
+class m260817_155623_AddCronExpressionToExportNotifications extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

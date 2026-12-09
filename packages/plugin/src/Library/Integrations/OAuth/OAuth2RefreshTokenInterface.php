@@ -2,8 +2,13 @@
 
 namespace Solspace\Freeform\Library\Integrations\OAuth;
 
+use Solspace\Freeform\Events\Integrations\OAuth2\AfterRefreshTokenEvent;
+
 interface OAuth2RefreshTokenInterface extends OAuth2ConnectorInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterRefreshTokenEvent} via FreeformDispatcher
+     */
     public const EVENT_AFTER_REFRESH = 'after-refresh';
 
     public function getRefreshToken(): string;

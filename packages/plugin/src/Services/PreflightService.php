@@ -2,11 +2,10 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\DiagnosticItem;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\Validators\SuggestionValidator;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\Validators\WarningValidator;
-use Solspace\Freeform\Records\IntegrationRecord;
 
 class PreflightService extends BaseService
 {
@@ -50,7 +49,7 @@ class PreflightService extends BaseService
             ),
             new DiagnosticItem(
                 'Email Templates',
-                $this->getSettingsService()->getSettingsModel()->emailTemplateStorage,
+                $this->getSettingsService()->getSettingsModel()->emailTemplateStorageType,
                 [
                     new WarningValidator(
                         static function ($value) { return 'template' === $value; },
@@ -98,10 +97,8 @@ class PreflightService extends BaseService
 
     private function getIntegrationCount(string $class): int
     {
-        return (int) (new Query())
-            ->select(['id'])
-            ->from(IntegrationRecord::TABLE)
-            ->where(['class' => $class])
+        return (int) DB::table('freeform_integrations')
+            ->where('class', $class)
             ->count()
         ;
     }

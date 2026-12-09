@@ -11,10 +11,13 @@ use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\Activity\ActivityExport;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Activity\ActivityPresentation;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversNothing]
 class ActivityDiagnosticsTest extends TestCase
 {
+    use UsesCraft6Container;
+
     public function testSafeMessageAndSelectedContextSurviveWhilePayloadsAreExcluded(): void
     {
         $diagnostics = ActivityDiagnostics::fromLog('Invalid recipient jane@example.com password=private-password', [
@@ -82,28 +85,12 @@ class ActivityDiagnosticsTest extends TestCase
 
     public function testExceptionFingerprintsSurviveSanitizingAnAlreadyMaskedMessage(): void
     {
-        $previousApp = \Craft::$app;
-        \Craft::$app = new class {
-            public function getConfig(): object
-            {
-                return new class {
-                    public function getGeneral(): object
-                    {
-                        return (object) ['securityKey' => 'diagnostic-test-site'];
-                    }
-                };
-            }
-        };
-
-        try {
-            $details = ActivityDiagnostics::fromException(new \RuntimeException('Rejected demo@example.com.'));
-            self::assertSame('Rejected d***@example.com.', $details['message']);
-            self::assertCount(1, $details['fingerprints']);
-            self::assertSame(['d***@example.com'], array_values($details['fingerprints']));
-            self::assertSame($details, ActivityDiagnostics::clean($details));
-        } finally {
-            \Craft::$app = $previousApp;
-        }
+        app('config')->set('app.key', 'diagnostic-test-site');
+        $details = ActivityDiagnostics::fromException(new \RuntimeException('Rejected demo@example.com.'));
+        self::assertSame('Rejected d***@example.com.', $details['message']);
+        self::assertCount(1, $details['fingerprints']);
+        self::assertSame(['d***@example.com'], array_values($details['fingerprints']));
+        self::assertSame($details, ActivityDiagnostics::clean($details));
     }
 
     public function testFingerprintMetadataStillFitsTheDiagnosticByteLimit(): void

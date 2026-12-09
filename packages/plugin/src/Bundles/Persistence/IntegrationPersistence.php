@@ -3,26 +3,24 @@
 namespace Solspace\Freeform\Bundles\Persistence;
 
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Models\Eloquent\FormIntegrationRepository;
+use Solspace\Freeform\Models\Eloquent\IntegrationRepository;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\IntegrationRecord;
-use yii\base\Event;
 
 class IntegrationPersistence extends FeatureBundle
 {
     public function __construct(
         private PropertyProvider $propertyProvider,
     ) {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
-            [$this, 'handleIntegrationSave']
-        );
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'handleIntegrationSave']);
     }
 
     public static function getPriority(): int
@@ -47,12 +45,15 @@ class IntegrationPersistence extends FeatureBundle
                 continue;
             }
 
-            $integrationRecord = IntegrationRecord::findOne(['id' => $id]);
-            if (!$integrationRecord) {
+            $integrationRow = $this->loadIntegrationRow((int) $id);
+            if (!$integrationRow) {
                 continue;
             }
 
-            /** @var FormIntegrationRecord $record */
+            $integrationClass = (string) $integrationRow['class'];
+            $integrationMetadata = $integrationRow['metadata'] ?? null;
+
+            /** @var null|FormIntegrationRecord $record */
             $record = FormIntegrationRecord::find()
                 ->where([
                     'formId' => $event->getForm()->getId(),
@@ -76,7 +77,7 @@ class IntegrationPersistence extends FeatureBundle
 
             $metadata = array_merge($metadata, $values);
 
-            $properties = $this->propertyProvider->getEditableProperties($integrationRecord->class);
+            $properties = $this->propertyProvider->getEditableProperties($integrationClass);
             foreach ($properties as $property) {
                 if (isset($metadata[$property->handle])) {
                     if ($property->hasFlag(IntegrationInterface::FLAG_AS_READONLY_IN_INSTANCE)) {
@@ -95,7 +96,7 @@ class IntegrationPersistence extends FeatureBundle
                     continue;
                 }
             } else {
-                $originalMetadata = JsonHelper::decode($integrationRecord->metadata);
+                $originalMetadata = JsonHelper::decode($integrationMetadata);
                 $enabledByDefault = $originalMetadata->enabledByDefault ?? null;
 
                 if (\is_bool($enabledByDefault)) {
@@ -111,7 +112,7 @@ class IntegrationPersistence extends FeatureBundle
             $record->metadata = $encodedMetadata;
 
             if ($record->validate() && !$event->hasErrors()) {
-                $record->save();
+                $this->persistFormIntegrationRecord($record);
             }
 
             if ($record->hasErrors()) {
@@ -122,5 +123,51 @@ class IntegrationPersistence extends FeatureBundle
         if ($errors) {
             $event->addErrorsToResponse('integrations', $errors);
         }
+    }
+
+    /**
+     * @return null|array{class: string, metadata: mixed}
+     */
+    private function loadIntegrationRow(int $id): ?array
+    {
+        if (IntegrationRepository::isAvailable()) {
+            $row = (new IntegrationRepository())->findRowById($id);
+
+            return $row ? [
+                'class' => (string) $row['class'],
+                'metadata' => $row['metadata'],
+            ] : null;
+        }
+
+        $integrationRecord = IntegrationRecord::findOne(['id' => $id]);
+        if (!$integrationRecord) {
+            return null;
+        }
+
+        return [
+            'class' => (string) $integrationRecord->class,
+            'metadata' => $integrationRecord->metadata,
+        ];
+    }
+
+    /**
+     * Flag-gated Eloquent write with ActiveRecord fallback. Validation already ran on the AR record.
+     */
+    private function persistFormIntegrationRecord(FormIntegrationRecord $record): void
+    {
+        if (!FormIntegrationRepository::isAvailable()) {
+            $record->save(false);
+
+            return;
+        }
+
+        $row = (new FormIntegrationRepository())->upsertByUid((string) $record->uid, [
+            'formId' => (int) $record->formId,
+            'integrationId' => (int) $record->integrationId,
+            'enabled' => (bool) $record->enabled,
+            'metadata' => \is_string($record->metadata) ? $record->metadata : json_encode($record->metadata),
+        ]);
+
+        FormIntegrationRecord::hydrateFromRow($record, $row);
     }
 }

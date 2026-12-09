@@ -4,22 +4,20 @@ namespace Solspace\Freeform\Bundles\Form\Limiting;
 
 use Carbon\Carbon;
 use Solspace\Freeform\Events\FormEventInterface;
-use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FormEndDate extends FeatureBundle
 {
     public const FORM_CLOSE_DATE_KEY = 'formCloseDate';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_BEFORE_VALIDATE,
-            [$this, 'handler']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'handler'])
+        ;
     }
 
     public function handler(FormEventInterface $event): void

@@ -2,11 +2,12 @@
 
 namespace Solspace\Freeform\Tests\Library\Diagnostics;
 
-use craft\db\Connection;
-use craft\elements\Asset;
-use craft\models\Volume;
 use craft\queue\Queue;
+use CraftCms\Cms\Asset\Data\Volume;
+use CraftCms\Cms\Asset\Elements\Asset;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Elements\Submission;
@@ -34,9 +35,7 @@ use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
-use yii\base\Security;
-use yii\db\Command;
-use yii\db\sqlite\Schema;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(UploadIntegrityScan::class)]
 #[CoversClass(NotificationReadinessScan::class)]
@@ -44,77 +43,86 @@ use yii\db\sqlite\Schema;
 #[CoversClass(QueueHealthScan::class)]
 class ReadinessScanTest extends TestCase
 {
-    private \PDO $pdo;
-    private Connection $db;
-    private mixed $previousApp;
+    use UsesCraft6Container;
 
     protected function setUp(): void
     {
         if (!\in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('PDO SQLite is required.');
         }
-        $this->pdo = new \PDO('sqlite::memory:');
-        $this->pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-        $this->db = $this->getMockBuilder(Connection::class)->onlyMethods(['getSchema', 'createCommand', 'getServerVersion'])->getMock();
-        $this->db->tablePrefix = 'craft_';
-        $this->db->method('getServerVersion')->willReturn('8.0');
-        $schema = new Schema(['db' => $this->db]);
-        $this->db->method('getSchema')->willReturn($schema);
-        $this->db->method('createCommand')->willReturnCallback(function ($sql, $params = []) {
-            $statement = $this->pdo->prepare($this->db->quoteSql($sql));
-            $command = $this->createMock(Command::class);
-            $command->expects($this->never())->method('execute');
-            $command->method('queryScalar')->willReturnCallback(static function () use ($statement, $params) {
-                $statement->execute($params);
 
-                return $statement->fetchColumn();
-            });
-            $command->method('queryAll')->willReturnCallback(static function () use ($statement, $params) {
-                $statement->execute($params);
-
-                return $statement->fetchAll(\PDO::FETCH_ASSOC);
-            });
-            $command->method('queryOne')->willReturnCallback(static function () use ($statement, $params) {
-                $statement->execute($params);
-
-                return $statement->fetch(\PDO::FETCH_ASSOC);
-            });
-
-            return $command;
+        config(['database.connections.testing.prefix' => 'craft_']);
+        DB::purge('testing');
+        Schema::create('uploads', static function ($table) {
+            $table->integer('id')->primary();
+            $table->text('uploads')->nullable();
         });
-        $this->previousApp = \Craft::$app;
-        \Craft::$app = (object) ['db' => $this->db];
-        $this->pdo->exec('CREATE TABLE craft_uploads (id INTEGER PRIMARY KEY, uploads TEXT)');
-        $this->pdo->exec('CREATE TABLE craft_freeform_submissions (id INTEGER PRIMARY KEY, formId INTEGER, statusId INTEGER DEFAULT 1, isSpam INTEGER DEFAULT 0, isHidden INTEGER DEFAULT 0)');
-        $this->pdo->exec('CREATE TABLE craft_freeform_statuses (id INTEGER PRIMARY KEY)');
-        $this->pdo->exec('INSERT INTO craft_freeform_statuses VALUES (1)');
-        $this->pdo->exec('CREATE TABLE craft_elements (id INTEGER PRIMARY KEY, dateDeleted TEXT, archived INTEGER DEFAULT 0, type TEXT DEFAULT '.$this->pdo->quote(Submission::class).')');
-        $this->pdo->exec('CREATE TABLE craft_sites (id INTEGER PRIMARY KEY, handle TEXT)');
-        $this->pdo->exec("INSERT INTO craft_sites VALUES (1, 'default')");
-        $this->pdo->exec('CREATE TABLE craft_elements_sites (elementId INTEGER, siteId INTEGER)');
-        $this->pdo->exec('CREATE TABLE craft_freeform_forms_sites (formId INTEGER, siteId INTEGER)');
-        $this->pdo->exec('INSERT INTO craft_freeform_forms_sites VALUES (1, 1)');
+        Schema::create('freeform_submissions', static function ($table) {
+            $table->integer('id')->primary();
+            $table->integer('formId')->nullable();
+            $table->integer('statusId')->default(1);
+            $table->integer('isSpam')->default(0);
+            $table->integer('isHidden')->default(0);
+        });
+        Schema::create('freeform_statuses', static function ($table) {
+            $table->integer('id')->primary();
+        });
+        DB::table('freeform_statuses')->insert(['id' => 1]);
+        Schema::create('elements', static function ($table) {
+            $table->integer('id')->primary();
+            $table->text('dateDeleted')->nullable();
+            $table->integer('archived')->default(0);
+            $table->text('type')->default(Submission::class);
+        });
+        Schema::create('sites', static function ($table) {
+            $table->integer('id')->primary();
+            $table->text('handle');
+        });
+        DB::table('sites')->insert(['id' => 1, 'handle' => 'default']);
+        Schema::create('elements_sites', static function ($table) {
+            $table->integer('elementId');
+            $table->integer('siteId');
+        });
+        Schema::create('freeform_forms_sites', static function ($table) {
+            $table->integer('formId');
+            $table->integer('siteId');
+        });
+        DB::table('freeform_forms_sites')->insert(['formId' => 1, 'siteId' => 1]);
         $this->insertSubmission(1);
         $this->insertSubmission(10);
-        $this->pdo->exec("CREATE TABLE craft_freeform_forms (id INTEGER PRIMARY KEY, name TEXT, handle TEXT, dateArchived TEXT, uid TEXT DEFAULT 'form-uid')");
-        $this->pdo->exec('CREATE TABLE craft_freeform_forms_fields (id INTEGER PRIMARY KEY, formId INTEGER, type TEXT, uid TEXT, metadata TEXT, rowId INTEGER DEFAULT 1)');
-        $this->pdo->exec('CREATE TABLE craft_freeform_forms_rows (id INTEGER PRIMARY KEY)');
-        $this->pdo->exec('INSERT INTO craft_freeform_forms_rows VALUES (1)');
-        $this->pdo->exec('CREATE TABLE craft_freeform_forms_notifications (id INTEGER PRIMARY KEY, formId INTEGER, class TEXT, enabled INTEGER, metadata TEXT)');
-    }
-
-    protected function tearDown(): void
-    {
-        if (isset($this->db)) {
-            \Craft::$app = $this->previousApp;
-        }
+        Schema::create('freeform_forms', static function ($table) {
+            $table->integer('id')->primary();
+            $table->text('name')->nullable();
+            $table->text('handle')->nullable();
+            $table->text('dateArchived')->nullable();
+            $table->text('uid')->default('form-uid');
+        });
+        Schema::create('freeform_forms_fields', static function ($table) {
+            $table->integer('id')->primary();
+            $table->integer('formId')->nullable();
+            $table->text('type')->nullable();
+            $table->text('uid')->nullable();
+            $table->text('metadata')->nullable();
+            $table->integer('rowId')->default(1);
+        });
+        Schema::create('freeform_forms_rows', static function ($table) {
+            $table->integer('id')->primary();
+        });
+        DB::table('freeform_forms_rows')->insert(['id' => 1]);
+        Schema::create('freeform_forms_notifications', static function ($table) {
+            $table->integer('id')->primary();
+            $table->integer('formId')->nullable();
+            $table->text('class')->nullable();
+            $table->integer('enabled')->nullable();
+            $table->text('metadata')->nullable();
+        });
     }
 
     public function testUploadsDistinguishMissingFilesAndStorageFailuresWithoutWrites(): void
     {
         $this->insertUploads(10, [1, 2, 3, 4, 1]);
         $calls = [];
-        $scan = new UploadIntegrityScan($this->db, static function ($id) use (&$calls) {
+        $scan = new UploadIntegrityScan(static function ($id) use (&$calls) {
             $calls[] = $id;
             if (4 === $id) {
                 throw new \RuntimeException('Remote storage credentials are unavailable.');
@@ -135,7 +143,7 @@ class ReadinessScanTest extends TestCase
         $this->assertTrue($result['results'][2]['skipped']);
         $this->assertSame(10, $result['results'][0]['context']['submission']);
         $this->assertSame([2, 3, 4], array_column(array_column($result['results'], 'context'), 'asset'));
-        $this->assertSame('[1,2,3,4,1]', $this->pdo->query('SELECT uploads FROM craft_uploads')->fetchColumn());
+        $this->assertSame('[1,2,3,4,1]', $this->pdo()->query('SELECT uploads FROM craft_uploads')->fetchColumn());
     }
 
     public function testLargeUploadResumesWithinRowAndExcludesNewSubmissions(): void
@@ -143,7 +151,7 @@ class ReadinessScanTest extends TestCase
         $this->insertUploads(10, range(1, 30));
         $this->insertUploads(20, [31]);
         $calls = [];
-        $scan = new UploadIntegrityScan($this->db, static function ($id) use (&$calls) {
+        $scan = new UploadIntegrityScan(static function ($id) use (&$calls) {
             $calls[] = $id;
 
             return null;
@@ -164,7 +172,7 @@ class ReadinessScanTest extends TestCase
     {
         $this->insertUploads(1, [['Text', [1, 2]], ['More text', []]]);
         $calls = [];
-        $scan = new UploadIntegrityScan($this->db, static function ($id) use (&$calls) {
+        $scan = new UploadIntegrityScan(static function ($id) use (&$calls) {
             $calls[] = $id;
 
             return null;
@@ -176,8 +184,8 @@ class ReadinessScanTest extends TestCase
 
     public function testUnreadableValuesAreNeverReportedAsClean(): void
     {
-        $scan = new UploadIntegrityScan($this->db, static function () { throw new \LogicException('Must not check invalid IDs.'); });
-        $this->pdo->exec("INSERT INTO craft_uploads VALUES (1, 'invalid-json')");
+        $scan = new UploadIntegrityScan(static function () { throw new \LogicException('Must not check invalid IDs.'); });
+        $this->pdo()->exec("INSERT INTO craft_uploads VALUES (1, 'invalid-json')");
         $this->insertUploads(2, ['not-an-id']);
         $invalid = $scan->scanTask($this->uploadTask());
         $this->assertCount(2, $invalid['results']);
@@ -188,12 +196,12 @@ class ReadinessScanTest extends TestCase
 
     public function testUploadDiscoveryIncludesStandaloneAndTableFiles(): void
     {
-        $this->pdo->exec("INSERT INTO craft_freeform_forms (id, name, handle, dateArchived) VALUES (1, 'Contact', 'contact', NULL)");
-        $insert = $this->pdo->prepare('INSERT INTO craft_freeform_forms_fields (id, formId, type, uid, metadata) VALUES (?, 1, ?, ?, ?)');
+        $this->pdo()->exec("INSERT INTO craft_freeform_forms (id, name, handle, dateArchived) VALUES (1, 'Contact', 'contact', NULL)");
+        $insert = $this->pdo()->prepare('INSERT INTO craft_freeform_forms_fields (id, formId, type, uid, metadata) VALUES (?, 1, ?, ?, ?)');
         $insert->execute([1, FileUploadField::class, 'upload', json_encode(['handle' => 'file', 'label' => 'File'])]);
         $insert->execute([2, TableField::class, 'table', json_encode(['handle' => 'table', 'tableLayout' => [['type' => 'string'], ['type' => 'file']]])]);
         $insert->execute([3, EmailInput::class, 'email', '{}']);
-        $tasks = (new UploadIntegrityScan($this->db))->getTasks();
+        $tasks = (new UploadIntegrityScan())->getTasks();
         $this->assertCount(2, $tasks);
         $this->assertSame('{{%freeform_submissions_contact_1}}', $tasks[0]['table']);
         $this->assertSame('file_1', $tasks[0]['column']);
@@ -202,8 +210,8 @@ class ReadinessScanTest extends TestCase
 
     public function testNotificationDiscoveryExcludesDisabledAndArchived(): void
     {
-        $this->pdo->exec("INSERT INTO craft_freeform_forms (id, name, handle, dateArchived) VALUES (1, 'Contact', 'contact', NULL), (2, 'Archived', 'archive', '2026-10-01')");
-        $insert = $this->pdo->prepare('INSERT INTO craft_freeform_forms_notifications VALUES (?, ?, ?, ?, ?)');
+        $this->pdo()->exec("INSERT INTO craft_freeform_forms (id, name, handle, dateArchived) VALUES (1, 'Contact', 'contact', NULL), (2, 'Archived', 'archive', '2026-10-01')");
+        $insert = $this->pdo()->prepare('INSERT INTO craft_freeform_forms_notifications VALUES (?, ?, ?, ?, ?)');
         foreach ([[1, 1, 1], [2, 1, 0], [3, 2, 1]] as [$id, $form, $enabled]) {
             $insert->execute([$id, $form, Admin::class, $enabled, json_encode(['template' => 1, 'recipients' => [['email' => 'admin@example.com']]])]);
         }
@@ -222,7 +230,7 @@ class ReadinessScanTest extends TestCase
 
     public function testNotificationReportsMissingTemplateAndInvalidRecipients(): void
     {
-        $scan = new NotificationReadinessScan($this->db, static fn () => false);
+        $scan = new NotificationReadinessScan(static fn () => false);
         $issues = $scan->check($this->notification(Admin::class, ['recipients' => [['email' => 'invalid']]]), []);
         $this->assertCount(2, $issues);
         $this->assertSame('Recipient {recipient} has an invalid email: “{value}”.', $issues[0]['message']);
@@ -291,7 +299,7 @@ class ReadinessScanTest extends TestCase
         $notification = $this->notification(Admin::class, ['recipients' => [['email' => 'site@example.com']]]);
         $issues = $this->notificationScan(['subject' => '', 'formId' => 7])->check($notification, []);
         $this->assertSame(['id' => '1', 'formId' => 7, 'exists' => true], $issues[0]['template']);
-        $issues = (new NotificationReadinessScan($this->db, static fn () => false))->check($notification, []);
+        $issues = (new NotificationReadinessScan(static fn () => false))->check($notification, []);
         $this->assertSame(['id' => '1', 'formId' => 0, 'exists' => false], $issues[0]['template']);
     }
 
@@ -308,7 +316,7 @@ class ReadinessScanTest extends TestCase
 
     public function testDynamicNotificationChecksOverridesAndAllowsSilentMappings(): void
     {
-        $scan = new NotificationReadinessScan($this->db, static fn ($id) => 1 === $id ? ['subject' => 'Hello', 'fromName' => 'Site', 'fromEmail' => 'site@example.com'] : false);
+        $scan = new NotificationReadinessScan(static fn ($id) => 1 === $id ? ['subject' => 'Hello', 'fromName' => 'Site', 'fromEmail' => 'site@example.com'] : false);
         $notification = $this->notification(Dynamic::class, ['field' => 'choice', 'recipientMapping' => [
             ['value' => 'one', 'template' => 99, 'recipients' => [['email' => 'team@example.com']]],
             ['value' => 'none', 'recipients' => []],
@@ -322,7 +330,7 @@ class ReadinessScanTest extends TestCase
 
     public function testUserEmailOptionsDoNotRequireSavedRecipientMappings(): void
     {
-        $this->pdo->prepare('INSERT INTO craft_freeform_forms_fields (id, formId, type, uid, metadata) VALUES (1, 1, ?, ?, ?)')->execute([
+        $this->pdo()->prepare('INSERT INTO craft_freeform_forms_fields (id, formId, type, uid, metadata) VALUES (1, 1, ?, ?, ?)')->execute([
             DropdownField::class, 'users', json_encode(['optionConfiguration' => [
                 'source' => 'elements', 'typeClass' => Users::class, 'properties' => ['value' => 'email', 'label' => 'fullName'],
             ]]),
@@ -385,7 +393,7 @@ class ReadinessScanTest extends TestCase
 
     public function testUnreadableTemplatesAndCustomTypesRequireAttention(): void
     {
-        $scan = new NotificationReadinessScan($this->db, static fn () => ['unreadable' => true]);
+        $scan = new NotificationReadinessScan(static fn () => ['unreadable' => true]);
         $issue = $scan->check($this->notification(Admin::class, ['recipients' => [['email' => 'admin@example.com']]]), []);
         $this->assertTrue($issue[0]['skipped']);
         $custom = $this->notificationScan()->check($this->notification('CustomNotification', []), []);
@@ -432,7 +440,7 @@ class ReadinessScanTest extends TestCase
             }
         };
         $this->insertUploads(1, [1, 2]);
-        $result = (new UploadIntegrityScan($this->db))->scanTask($this->uploadTask());
+        $result = (new UploadIntegrityScan())->scanTask($this->uploadTask());
         $this->assertCount(2, $result['results']);
         $this->assertSame('The asset exists, but its stored file is missing.', $result['results'][0]['message']);
         $this->assertSame('The referenced asset no longer exists.', $result['results'][1]['message']);
@@ -440,13 +448,13 @@ class ReadinessScanTest extends TestCase
 
     public function testDatabaseTemplatesAreReadWithoutHydration(): void
     {
-        $this->pdo->exec('CREATE TABLE craft_freeform_notification_templates (id INTEGER PRIMARY KEY, subject TEXT, fromName TEXT, fromEmail TEXT, pdfTemplateIds TEXT)');
-        $this->pdo->prepare('INSERT INTO craft_freeform_notification_templates VALUES (1, ?, ?, ?, ?)')->execute([
+        $this->pdo()->exec('CREATE TABLE craft_freeform_notification_templates (id INTEGER PRIMARY KEY, subject TEXT, fromName TEXT, fromEmail TEXT, pdfTemplateIds TEXT)');
+        $this->pdo()->prepare('INSERT INTO craft_freeform_notification_templates VALUES (1, ?, ?, ?, ?)')->execute([
             'Hello', 'Site', 'site@example.com', '{{ neverExecute() }}',
         ]);
         $notification = $this->notification(Admin::class, ['recipients' => [['email' => 'admin@example.com']]]);
-        $this->assertSame([], (new NotificationReadinessScan($this->db))->check($notification, []));
-        $this->assertSame('{{ neverExecute() }}', $this->pdo->query('SELECT pdfTemplateIds FROM craft_freeform_notification_templates')->fetchColumn());
+        $this->assertSame([], (new NotificationReadinessScan())->check($notification, []));
+        $this->assertSame('{{ neverExecute() }}', $this->pdo()->query('SELECT pdfTemplateIds FROM craft_freeform_notification_templates')->fetchColumn());
     }
 
     public function testMalformedNotificationMetadataIsReportedAsUnchecked(): void
@@ -459,11 +467,11 @@ class ReadinessScanTest extends TestCase
 
     public function testConditionalRuleLookupMatchesRuntimeFormScope(): void
     {
-        $this->pdo->exec('CREATE TABLE craft_freeform_rules (id INTEGER PRIMARY KEY, uid TEXT)');
-        $this->pdo->exec('CREATE TABLE craft_freeform_rules_notifications (id INTEGER PRIMARY KEY, notificationId INTEGER)');
-        $this->pdo->exec("INSERT INTO craft_freeform_rules VALUES (1, 'selected-rule')");
-        $this->pdo->exec('INSERT INTO craft_freeform_rules_notifications VALUES (1, 2)');
-        $insert = $this->pdo->prepare('INSERT INTO craft_freeform_forms_notifications VALUES (?, 1, ?, 1, ?)');
+        $this->pdo()->exec('CREATE TABLE craft_freeform_rules (id INTEGER PRIMARY KEY, uid TEXT)');
+        $this->pdo()->exec('CREATE TABLE craft_freeform_rules_notifications (id INTEGER PRIMARY KEY, notificationId INTEGER)');
+        $this->pdo()->exec("INSERT INTO craft_freeform_rules VALUES (1, 'selected-rule')");
+        $this->pdo()->exec('INSERT INTO craft_freeform_rules_notifications VALUES (1, 2)');
+        $insert = $this->pdo()->prepare('INSERT INTO craft_freeform_forms_notifications VALUES (?, 1, ?, 1, ?)');
         $insert->execute([2, Conditional::class, '{}']);
         $task = $this->notification(Conditional::class, ['rule' => 'selected-rule', 'recipients' => [['email' => 'admin@example.com']]])
             + ['id' => 1, 'formId' => 1, 'formName' => 'Contact'];
@@ -490,36 +498,27 @@ class ReadinessScanTest extends TestCase
 
     public function testEncryptedUploadValuesUseTheFormKeyWithoutChangingStoredData(): void
     {
-        $security = new Security();
-        \Craft::$app = new class($security) {
-            public function __construct(private $security) {}
-
-            public function getSecurity()
-            {
-                return $this->security;
-            }
-        };
         $key = 'diagnostic-test-key-form-uid';
         $encrypted = EncryptionHelper::encrypt($key, '[1,2]');
-        $this->pdo->prepare('INSERT INTO craft_uploads VALUES (1, ?)')->execute([$encrypted]);
+        $this->pdo()->prepare('INSERT INTO craft_uploads VALUES (1, ?)')->execute([$encrypted]);
         $decrypt = function ($value, $formUid) use ($key) {
             $this->assertSame('form-uid', $formUid);
 
             return EncryptionHelper::decrypt($key, $value);
         };
-        $scan = new UploadIntegrityScan($this->db, static fn ($id) => $id === 2 ? 'The referenced asset no longer exists.' : null, $decrypt);
+        $scan = new UploadIntegrityScan(static fn ($id) => $id === 2 ? 'The referenced asset no longer exists.' : null, $decrypt);
         // Encrypted values can remain after the field's encryption setting is disabled.
         $result = $scan->scanTask($this->uploadTask());
         $this->assertSame(2, $result['scanned']);
         $this->assertFalse($result['results'][0]['informational']);
         $this->assertSame(2, $result['results'][0]['context']['asset']);
-        $this->assertSame($encrypted, $this->pdo->query('SELECT uploads FROM craft_uploads')->fetchColumn());
+        $this->assertSame($encrypted, $this->pdo()->query('SELECT uploads FROM craft_uploads')->fetchColumn());
     }
 
     public function testFailedDecryptionIsInformationalAndAdvancesTheScan(): void
     {
-        $this->pdo->exec("INSERT INTO craft_uploads VALUES (10, 'encrypted:unavailable')");
-        $scan = new UploadIntegrityScan($this->db, static function () { throw new \LogicException('Must not check ciphertext as an asset ID.'); }, static fn () => false);
+        $this->pdo()->exec("INSERT INTO craft_uploads VALUES (10, 'encrypted:unavailable')");
+        $scan = new UploadIntegrityScan(static function () { throw new \LogicException('Must not check ciphertext as an asset ID.'); }, static fn () => false);
         $result = $scan->scanTask($this->uploadTask());
         $this->assertTrue($result['complete']);
         $this->assertSame(10, $result['cursor']);
@@ -530,11 +529,11 @@ class ReadinessScanTest extends TestCase
 
     public function testTrashedSubmissionsAreNotReportedAsMissingUploads(): void
     {
-        $this->pdo->exec("INSERT INTO craft_uploads VALUES (1, 'encrypted:deleted-submission')");
-        $this->pdo->exec("UPDATE craft_elements SET dateDeleted = '2026-10-07' WHERE id = 1");
+        $this->pdo()->exec("INSERT INTO craft_uploads VALUES (1, 'encrypted:deleted-submission')");
+        $this->pdo()->exec("UPDATE craft_elements SET dateDeleted = '2026-10-07' WHERE id = 1");
         $this->insertUploads(10, [4]);
         $calls = [];
-        $scan = new UploadIntegrityScan($this->db, static function ($id) use (&$calls) {
+        $scan = new UploadIntegrityScan(static function ($id) use (&$calls) {
             $calls[] = $id;
 
             return null;
@@ -553,11 +552,11 @@ class ReadinessScanTest extends TestCase
             $this->insertUploads($id, [99]);
         }
         $this->insertUploads(5, []);
-        $this->pdo->exec('DELETE FROM craft_freeform_submissions WHERE id IN (2, 5)');
-        $this->pdo->exec('DELETE FROM craft_elements WHERE id = 3');
-        $this->pdo->exec('UPDATE craft_freeform_submissions SET formId = 9 WHERE id = 4');
-        $this->pdo->exec('DELETE FROM craft_elements_sites WHERE elementId = 6');
-        $scan = new UploadIntegrityScan($this->db, static function () { throw new \LogicException('Unavailable submissions must not trigger asset checks.'); });
+        $this->pdo()->exec('DELETE FROM craft_freeform_submissions WHERE id IN (2, 5)');
+        $this->pdo()->exec('DELETE FROM craft_elements WHERE id = 3');
+        $this->pdo()->exec('UPDATE craft_freeform_submissions SET formId = 9 WHERE id = 4');
+        $this->pdo()->exec('DELETE FROM craft_elements_sites WHERE elementId = 6');
+        $scan = new UploadIntegrityScan(static function () { throw new \LogicException('Unavailable submissions must not trigger asset checks.'); });
         $result = $scan->scanTask($this->uploadTask());
         $this->assertSame(0, $result['scanned']);
         $this->assertCount(4, $result['results']);
@@ -576,10 +575,10 @@ class ReadinessScanTest extends TestCase
     public function testUploadFindingsIncludeSpamStatusAndTheSubmissionSite(): void
     {
         $this->insertUploads(10, [99]);
-        $this->pdo->exec("INSERT INTO craft_sites VALUES (2, 'german')");
-        $this->pdo->exec('UPDATE craft_elements_sites SET siteId = 2 WHERE elementId = 10');
-        $this->pdo->exec('UPDATE craft_freeform_submissions SET isSpam = 1 WHERE id = 10');
-        $result = (new UploadIntegrityScan($this->db, static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
+        $this->pdo()->exec("INSERT INTO craft_sites VALUES (2, 'german')");
+        $this->pdo()->exec('UPDATE craft_elements_sites SET siteId = 2 WHERE elementId = 10');
+        $this->pdo()->exec('UPDATE craft_freeform_submissions SET isSpam = 1 WHERE id = 10');
+        $result = (new UploadIntegrityScan(static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
         $context = $result['results'][0]['context'];
         $this->assertTrue($context['submissionAvailable']);
         $this->assertTrue($context['isSpam']);
@@ -591,9 +590,9 @@ class ReadinessScanTest extends TestCase
     {
         $this->insertUploads(8669, [8668]);
         $this->insertUploads(8673, [8672]);
-        $this->pdo->exec('UPDATE craft_freeform_submissions SET statusId = 99 WHERE id = 8669');
-        $this->pdo->prepare('UPDATE craft_elements SET type = ? WHERE id = 8673')->execute([Asset::class]);
-        $scan = new UploadIntegrityScan($this->db, static function () { throw new \LogicException('Broken submission records must not trigger asset checks.'); });
+        $this->pdo()->exec('UPDATE craft_freeform_submissions SET statusId = 99 WHERE id = 8669');
+        $this->pdo()->prepare('UPDATE craft_elements SET type = ? WHERE id = 8673')->execute([Asset::class]);
+        $scan = new UploadIntegrityScan(static function () { throw new \LogicException('Broken submission records must not trigger asset checks.'); });
         $result = $scan->scanTask($this->uploadTask());
         $this->assertSame(0, $result['scanned']);
         $this->assertCount(2, $result['results']);
@@ -609,18 +608,18 @@ class ReadinessScanTest extends TestCase
     public function testLinksSelectAStoredSiteThatIsAlsoAssignedToTheForm(): void
     {
         $this->insertUploads(10, [99]);
-        $this->pdo->exec("INSERT INTO craft_sites VALUES (2, 'german')");
-        $this->pdo->exec('INSERT INTO craft_elements_sites VALUES (10, 2)');
-        $this->pdo->exec('UPDATE craft_freeform_forms_sites SET siteId = 2 WHERE formId = 1');
-        $scan = new UploadIntegrityScan($this->db, static fn () => 'The referenced asset no longer exists.', sitesEnabled: true);
+        $this->pdo()->exec("INSERT INTO craft_sites VALUES (2, 'german')");
+        $this->pdo()->exec('INSERT INTO craft_elements_sites VALUES (10, 2)');
+        $this->pdo()->exec('UPDATE craft_freeform_forms_sites SET siteId = 2 WHERE formId = 1');
+        $scan = new UploadIntegrityScan(static fn () => 'The referenced asset no longer exists.', sitesEnabled: true);
         $result = $scan->scanTask($this->uploadTask());
         $this->assertTrue($result['results'][0]['context']['submissionAvailable']);
         $this->assertSame('german', $result['results'][0]['context']['siteHandle']);
-        $this->pdo->exec('DELETE FROM craft_freeform_forms_sites');
+        $this->pdo()->exec('DELETE FROM craft_freeform_forms_sites');
         $result = $scan->scanTask($this->uploadTask());
         $this->assertFalse($result['results'][0]['context']['submissionAvailable']);
         $this->assertSame('The submission is unavailable in the form’s assigned sites. Check the form’s site settings.', $result['results'][0]['message']);
-        $result = (new UploadIntegrityScan($this->db, static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
+        $result = (new UploadIntegrityScan(static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
         $this->assertTrue($result['results'][0]['context']['submissionAvailable']);
         $this->assertSame('default', $result['results'][0]['context']['siteHandle']);
     }
@@ -630,10 +629,10 @@ class ReadinessScanTest extends TestCase
         foreach ([1, 2, 3] as $id) {
             $this->insertUploads($id, [99]);
         }
-        $this->pdo->exec('UPDATE craft_elements SET archived = 1 WHERE id = 1');
-        $this->pdo->exec('UPDATE craft_freeform_submissions SET isSpam = 1, isHidden = 1 WHERE id = 2');
-        $this->pdo->exec('UPDATE craft_freeform_submissions SET isHidden = 1 WHERE id = 3');
-        $result = (new UploadIntegrityScan($this->db, static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
+        $this->pdo()->exec('UPDATE craft_elements SET archived = 1 WHERE id = 1');
+        $this->pdo()->exec('UPDATE craft_freeform_submissions SET isSpam = 1, isHidden = 1 WHERE id = 2');
+        $this->pdo()->exec('UPDATE craft_freeform_submissions SET isHidden = 1 WHERE id = 3');
+        $result = (new UploadIntegrityScan(static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
         $this->assertSame(1, $result['scanned']);
         $this->assertCount(1, $result['results']);
         $this->assertSame(3, $result['results'][0]['context']['submission']);
@@ -644,10 +643,10 @@ class ReadinessScanTest extends TestCase
     {
         $this->insertUploads(1, [99]);
         $this->insertUploads(2, [99]);
-        $this->pdo->exec("UPDATE craft_elements SET archived = 'f'");
-        $this->pdo->exec("UPDATE craft_freeform_submissions SET isSpam = 'f', isHidden = 'f'");
-        $this->pdo->exec("UPDATE craft_freeform_submissions SET isSpam = 't' WHERE id = 2");
-        $result = (new UploadIntegrityScan($this->db, static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
+        $this->pdo()->exec("UPDATE craft_elements SET archived = 'f'");
+        $this->pdo()->exec("UPDATE craft_freeform_submissions SET isSpam = 'f', isHidden = 'f'");
+        $this->pdo()->exec("UPDATE craft_freeform_submissions SET isSpam = 't' WHERE id = 2");
+        $result = (new UploadIntegrityScan(static fn () => 'The referenced asset no longer exists.'))->scanTask($this->uploadTask());
         $this->assertSame(2, $result['scanned']);
         $this->assertSame([false, true], array_column(array_column($result['results'], 'context'), 'isSpam'));
         $this->assertSame([true, true], array_column(array_column($result['results'], 'context'), 'submissionAvailable'));
@@ -656,7 +655,7 @@ class ReadinessScanTest extends TestCase
     public function testPlainUploadValuesDoNotNeedDecryption(): void
     {
         $this->insertUploads(1, [1]);
-        $scan = new UploadIntegrityScan($this->db, static fn () => null, static function () { throw new \LogicException('Plain values do not need decryption.'); });
+        $scan = new UploadIntegrityScan(static fn () => null, static function () { throw new \LogicException('Plain values do not need decryption.'); });
         $result = $scan->scanTask($this->uploadTask());
         $this->assertSame(1, $result['scanned']);
         $this->assertSame([], $result['results']);
@@ -664,7 +663,7 @@ class ReadinessScanTest extends TestCase
 
     public function testIntegrationCredentialsAreCheckedWithoutExposingValuesOrCallingServices(): void
     {
-        $scan = new IntegrationReadinessScan($this->db, static fn ($value) => 'encrypted-secret' === $value ? 'resolved-secret' : false);
+        $scan = new IntegrationReadinessScan(static fn ($value) => 'encrypted-secret' === $value ? 'resolved-secret' : false);
         $context = ['integration' => 1];
         $settings = ['projectUrl' => 'https://example.test', 'apiKey' => 'encrypted-secret', 'schema' => 'public'];
         $this->assertSame([], $scan->check(Supabase::class, $settings, [], $context, false));
@@ -681,7 +680,7 @@ class ReadinessScanTest extends TestCase
 
     public function testIntegrationMappingsPreserveCustomValuesAndFlagMissingFields(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $metadata = ['table' => 'contacts', 'fieldMapping' => ['email' => ['type' => 'relation', 'value' => 'email-field'], 'name' => ['type' => 'custom', 'value' => '{{ submission.id }}']]];
         $this->assertSame([], $scan->check(Supabase::class, $metadata, ['email-field' => ['type' => EmailInput::class]], [], true));
         $result = $scan->check(Supabase::class, $metadata, [], [], true);
@@ -698,7 +697,7 @@ class ReadinessScanTest extends TestCase
 
     public function testMailchimpMarketingPermissionsAllowUnmappedFieldsAndStillDetectDeletedFields(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $metadata = [
             'mailingList' => ['id' => 'newsletter'],
             'emailField' => 'email-field',
@@ -724,7 +723,7 @@ class ReadinessScanTest extends TestCase
 
     public function testUserAttributeMappingsAllowUnmappedFullNameAndPhotoWithoutSkippingOtherChecks(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $metadata = ['attributeMapping' => [
             'username' => ['type' => 'relation', 'value' => 'username-field'],
             'firstName' => ['type' => 'relation', 'value' => 'first-name-field'],
@@ -746,7 +745,7 @@ class ReadinessScanTest extends TestCase
 
     public function testIntegrationMappingFindingsIdentifyEveryBrokenTarget(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $cases = [
             [SalesforceV58::class, ['mapLeads' => true], 'leadMapping', 'Lead Mapping'],
             [HubSpotV3::class, ['mapContacts' => true], 'contactMapping', 'Contact Mapping'],
@@ -773,7 +772,7 @@ class ReadinessScanTest extends TestCase
 
     public function testSalesforceTwigAndPresetDropdownMappingsAreValidWithoutRenderingThem(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $metadata = ['mapLeads' => true, 'leadMapping' => [
             'LastName' => ['type' => 'relation', 'value' => 'last-name-field'],
             'FirstName' => ['type' => 'relation', 'value' => 'first-name-field'],
@@ -788,7 +787,7 @@ class ReadinessScanTest extends TestCase
 
     public function testIncompleteMappingsReportEveryTargetAndStructureWithoutExposingValues(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $mapping = [
             'MissingMode' => ['value' => 'private-value'],
             'UnknownMode' => ['type' => 'unsupported', 'value' => 'private-value'],
@@ -824,7 +823,7 @@ class ReadinessScanTest extends TestCase
 
     public function testHubspotUnmappedRelationsAllowOmittedNullAndEmptyValues(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $metadata = ['mapContacts' => true, 'contactMapping' => [
             'hs_buying_role' => ['type' => 'relation'],
             'lifecyclestage' => ['type' => 'relation'],
@@ -846,7 +845,7 @@ class ReadinessScanTest extends TestCase
 
     public function testFormMonitorAllowsDisabledEmailTestingAndStillRequiresActualSettings(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $metadata = ['testUrl' => 'https://example.test/contact-us', 'email' => 'monitor@example.test', 'testEmails' => false];
         $this->assertSame([], $scan->check(FormMonitor::class, $metadata, [], [], true));
         $metadata['testEmails'] = true;
@@ -871,7 +870,7 @@ class ReadinessScanTest extends TestCase
 
     public function testOAuthAuthorizationIsCheckedLocallyWithoutTrustingTheConnectionFlag(): void
     {
-        $scan = new IntegrationReadinessScan($this->db, static fn ($value) => 'unreadable' === $value ? false : 'secret-token');
+        $scan = new IntegrationReadinessScan(static fn ($value) => 'unreadable' === $value ? false : 'secret-token');
         $class = BaseSalesforceIntegration::class;
         $metadata = ['clientId' => 'saved-id', 'clientSecret' => 'saved-secret', 'accessToken' => 'saved-token'];
         $this->assertSame([], $scan->check($class, $metadata, [], [], false));
@@ -886,7 +885,7 @@ class ReadinessScanTest extends TestCase
 
     public function testIntegrationEmailFieldsMustExistAndHaveCompatibleTypes(): void
     {
-        $scan = new IntegrationReadinessScan($this->db);
+        $scan = new IntegrationReadinessScan();
         $metadata = ['mailingList' => ['id' => 'list'], 'emailField' => 'email-field'];
         $this->assertSame([], $scan->check(EmailMarketingIntegration::class, $metadata, ['email-field' => ['type' => EmailInput::class]], [], true));
         $result = $scan->check(EmailMarketingIntegration::class, $metadata, ['email-field' => ['type' => DropdownField::class]], [], true);
@@ -896,34 +895,34 @@ class ReadinessScanTest extends TestCase
 
     public function testIntegrationTasksExcludeDisabledAndArchivedConnectionsAndKeepCredentialsOutOfCache(): void
     {
-        $this->pdo->exec('CREATE TABLE craft_freeform_integrations (id INTEGER PRIMARY KEY, enabled INTEGER, name TEXT, type TEXT, class TEXT, metadata TEXT, handle TEXT)');
-        $this->pdo->exec('CREATE TABLE craft_freeform_forms_integrations (id INTEGER PRIMARY KEY, formId INTEGER, integrationId INTEGER, enabled INTEGER, metadata TEXT)');
-        $insert = $this->pdo->prepare('INSERT INTO craft_freeform_integrations VALUES (?, ?, ?, ?, ?, ?, ?)');
+        $this->pdo()->exec('CREATE TABLE craft_freeform_integrations (id INTEGER PRIMARY KEY, enabled INTEGER, name TEXT, type TEXT, class TEXT, metadata TEXT, handle TEXT)');
+        $this->pdo()->exec('CREATE TABLE craft_freeform_forms_integrations (id INTEGER PRIMARY KEY, formId INTEGER, integrationId INTEGER, enabled INTEGER, metadata TEXT)');
+        $insert = $this->pdo()->prepare('INSERT INTO craft_freeform_integrations VALUES (?, ?, ?, ?, ?, ?, ?)');
         $insert->execute([1, 1, 'Supabase', 'other', Supabase::class, json_encode(['apiKey' => 'secret-value', 'projectUrl' => 'https://example.test']), 'supabase-test']);
         $insert->execute([2, 0, 'Disabled', 'other', Supabase::class, '{}', 'disabled']);
-        $this->pdo->exec("INSERT INTO craft_freeform_forms (id, name, dateArchived) VALUES (1, 'Active', NULL), (2, 'Archived', '2026-10-07')");
-        $this->pdo->exec("INSERT INTO craft_freeform_forms_integrations VALUES (1, 1, 1, 1, '{\"table\":\"contacts\"}'), (2, 1, 1, 0, '{}'), (3, 2, 1, 1, '{}'), (4, 1, 2, 1, '{}'), (5, 1, 999, 1, '{}')");
-        $scan = new IntegrationReadinessScan($this->db, static fn () => 'secret-value');
+        $this->pdo()->exec("INSERT INTO craft_freeform_forms (id, name, dateArchived) VALUES (1, 'Active', NULL), (2, 'Archived', '2026-10-07')");
+        $this->pdo()->exec("INSERT INTO craft_freeform_forms_integrations VALUES (1, 1, 1, 1, '{\"table\":\"contacts\"}'), (2, 1, 1, 0, '{}'), (3, 2, 1, 1, '{}'), (4, 1, 2, 1, '{}'), (5, 1, 999, 1, '{}')");
+        $scan = new IntegrationReadinessScan(static fn () => 'secret-value');
         $tasks = $scan->getTasks();
         $this->assertSame([['id' => 1, 'scope' => 'global'], ['id' => 1, 'scope' => 'form'], ['id' => 5, 'scope' => 'form']], $tasks);
         $this->assertStringNotContainsString('secret-value', json_encode($tasks));
         $this->assertSame([], $scan->scanTask($tasks[1])['results']);
-        $this->pdo->exec("UPDATE craft_freeform_forms_integrations SET metadata = '{}' WHERE id = 1");
+        $this->pdo()->exec("UPDATE craft_freeform_forms_integrations SET metadata = '{}' WHERE id = 1");
         $this->assertSame('Supabase', $scan->scanTask($tasks[1])['results'][0]['context']['integrationClass']);
         $this->assertSame('supabase-test', $scan->scanTask($tasks[1])['results'][0]['context']['integrationHandle']);
         $this->assertStringContainsString('no longer exists', $scan->scanTask($tasks[2])['results'][0]['message']);
-        $this->pdo->exec("UPDATE craft_freeform_forms_integrations SET metadata = 'invalid' WHERE id = 1");
+        $this->pdo()->exec("UPDATE craft_freeform_forms_integrations SET metadata = 'invalid' WHERE id = 1");
         $this->assertTrue($scan->scanTask($tasks[1])['results'][0]['skipped']);
-        $this->pdo->exec('UPDATE craft_freeform_integrations SET enabled = 0 WHERE id = 1');
+        $this->pdo()->exec('UPDATE craft_freeform_integrations SET enabled = 0 WHERE id = 1');
         $this->assertSame(0, $scan->scanTask($tasks[0])['scanned']);
     }
 
     public function testQueueHealthRespectsDelaysChannelsAndRunTimeWithoutReadingPayloadsOrWriting(): void
     {
-        $this->pdo->exec('CREATE TABLE craft_queue (id INTEGER PRIMARY KEY, channel TEXT, fail INTEGER, timePushed INTEGER, delay INTEGER, timeUpdated INTEGER, ttr INTEGER)');
-        $this->pdo->exec("INSERT INTO craft_queue VALUES (1, 'queue', 1, 9999, 0, NULL, 300), (2, 'queue', 0, 1000, 0, 9500, 300), (3, 'queue', 0, 1000, 0, 9950, 300), (4, 'queue', 0, 1000, 10000, NULL, 300), (5, 'queue', 0, 6000, 0, NULL, 300), (6, 'queue', 0, 9950, 0, NULL, 300), (7, 'other', 1, 1000, 0, NULL, 300)");
+        $this->pdo()->exec('CREATE TABLE craft_queue (id INTEGER PRIMARY KEY, channel TEXT, fail INTEGER, timePushed INTEGER, delay INTEGER, timeUpdated INTEGER, ttr INTEGER)');
+        $this->pdo()->exec("INSERT INTO craft_queue VALUES (1, 'queue', 1, 9999, 0, NULL, 300), (2, 'queue', 0, 1000, 0, 9500, 300), (3, 'queue', 0, 1000, 0, 9950, 300), (4, 'queue', 0, 1000, 10000, NULL, 300), (5, 'queue', 0, 6000, 0, NULL, 300), (6, 'queue', 0, 9950, 0, NULL, 300), (7, 'other', 1, 1000, 0, NULL, 300)");
         $queue = (new \ReflectionClass(Queue::class))->newInstanceWithoutConstructor();
-        $queue->db = $this->db;
+        $queue->tableName = '{{%queue}}';
         $scan = new QueueHealthScan($queue, 10000);
         $result = $scan->scanTask([]);
         $this->assertTrue($result['complete']);
@@ -931,7 +930,7 @@ class ReadinessScanTest extends TestCase
         $this->assertSame([1, 2, 5], array_column(array_column($result['results'], 'context'), 'job'));
         $this->assertStringContainsString('failed', $result['results'][0]['message']);
         $this->assertStringContainsString('may be stalled', $result['results'][1]['message']);
-        $this->assertSame(7, (int) $this->pdo->query('SELECT COUNT(*) FROM craft_queue')->fetchColumn());
+        $this->assertSame(7, (int) $this->pdo()->query('SELECT COUNT(*) FROM craft_queue')->fetchColumn());
         $queue->channel = 'other';
         $this->assertSame(1, $scan->scanTask([])['scanned']);
     }
@@ -941,23 +940,28 @@ class ReadinessScanTest extends TestCase
         $unsupported = (new QueueHealthScan(new \stdClass()))->scanTask([]);
         $this->assertSame(0, $unsupported['scanned']);
         $this->assertTrue($unsupported['results'][0]['skipped']);
-        $this->pdo->exec('CREATE TABLE craft_queue (id INTEGER PRIMARY KEY, channel TEXT, fail INTEGER, timePushed INTEGER, delay INTEGER, timeUpdated INTEGER, ttr INTEGER)');
+        $this->pdo()->exec('CREATE TABLE craft_queue (id INTEGER PRIMARY KEY, channel TEXT, fail INTEGER, timePushed INTEGER, delay INTEGER, timeUpdated INTEGER, ttr INTEGER)');
         $queue = (new \ReflectionClass(Queue::class))->newInstanceWithoutConstructor();
-        $queue->db = $this->db;
+        $queue->tableName = '{{%queue}}';
         $scan = new QueueHealthScan($queue, 10000);
         $this->assertSame([], $scan->scanTask([])['results']);
         $this->assertTrue($scan->scanTask([])['complete']);
         for ($id = 1; $id <= 30; ++$id) {
-            $this->pdo->exec("INSERT INTO craft_queue VALUES ({$id}, 'queue', 0, 9999, 0, NULL, 300)");
+            $this->pdo()->exec("INSERT INTO craft_queue VALUES ({$id}, 'queue', 0, 9999, 0, NULL, 300)");
         }
         $first = $scan->scanTask([]);
         $this->assertFalse($first['complete']);
         $this->assertSame(25, $first['scanned']);
-        $this->pdo->exec("INSERT INTO craft_queue VALUES (31, 'queue', 1, 9999, 0, NULL, 300)");
+        $this->pdo()->exec("INSERT INTO craft_queue VALUES (31, 'queue', 1, 9999, 0, NULL, 300)");
         $last = $scan->scanTask([], $first['cursor'], $first['maxId']);
         $this->assertTrue($last['complete']);
         $this->assertSame(5, $last['scanned']);
         $this->assertSame([], $last['results']);
+    }
+
+    private function pdo(): \PDO
+    {
+        return DB::connection()->getPdo();
     }
 
     private function uploadTask(): array
@@ -968,14 +972,16 @@ class ReadinessScanTest extends TestCase
     private function insertUploads(int $id, array $value): void
     {
         $this->insertSubmission($id);
-        $this->pdo->prepare('INSERT INTO craft_uploads VALUES (?, ?)')->execute([$id, json_encode($value)]);
+        DB::table('uploads')->insert(['id' => $id, 'uploads' => json_encode($value)]);
     }
 
     private function insertSubmission(int $id): void
     {
-        $this->pdo->prepare('INSERT OR IGNORE INTO craft_freeform_submissions (id, formId) VALUES (?, 1)')->execute([$id]);
-        $this->pdo->prepare('INSERT OR IGNORE INTO craft_elements (id) VALUES (?)')->execute([$id]);
-        $this->pdo->prepare('INSERT INTO craft_elements_sites (elementId, siteId) SELECT ?, 1 WHERE NOT EXISTS (SELECT 1 FROM craft_elements_sites WHERE elementId = ?)')->execute([$id, $id]);
+        DB::table('freeform_submissions')->insertOrIgnore(['id' => $id, 'formId' => 1]);
+        DB::table('elements')->insertOrIgnore(['id' => $id]);
+        if (!DB::table('elements_sites')->where('elementId', $id)->exists()) {
+            DB::table('elements_sites')->insert(['elementId' => $id, 'siteId' => 1]);
+        }
     }
 
     private function notification(string $class, array $metadata): array
@@ -985,6 +991,6 @@ class ReadinessScanTest extends TestCase
 
     private function notificationScan(array $template = [], ?\Closure $elementFieldExists = null): NotificationReadinessScan
     {
-        return new NotificationReadinessScan($this->db, static fn () => $template + ['subject' => 'Hello', 'fromName' => 'Site', 'fromEmail' => 'site@example.com'], $elementFieldExists);
+        return new NotificationReadinessScan(static fn () => $template + ['subject' => 'Hello', 'fromName' => 'Site', 'fromEmail' => 'site@example.com'], $elementFieldExists);
     }
 }

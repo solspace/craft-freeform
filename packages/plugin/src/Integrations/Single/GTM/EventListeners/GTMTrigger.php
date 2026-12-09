@@ -7,42 +7,37 @@ use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
+use Solspace\Freeform\Events\Forms\RenderAfterClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Single\GTM\GTM;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class GTMTrigger extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_ATTACH_TAG_ATTRIBUTES,
-            [$this, 'attachGtmAttribute']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AttachFormAttributesEvent::class, [$this, 'attachGtmAttribute'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_COLLECT_SCRIPTS,
-            [$this, 'collectScripts'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CollectScriptsEvent::class, [$this, 'collectScripts'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_AFTER_CLOSING_TAG,
-            [$this, 'attachScript']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderAfterClosingTagEvent::class, [$this, 'attachScript'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_OUTPUT_AS_JSON,
-            [$this, 'attachToJson']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(OutputAsJsonEvent::class, [$this, 'attachToJson'])
+        ;
 
-        Event::on(Form::class, Form::EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD, [$this, 'attachToAjaxPayload']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PrepareAjaxResponsePayloadEvent::class, [$this, 'attachToAjaxPayload'])
+        ;
     }
 
     public function attachToAjaxPayload(PrepareAjaxResponsePayloadEvent $event): void

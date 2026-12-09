@@ -15,8 +15,8 @@ use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MolliePaymentService;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Cache\Memo;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
-use yii\base\Event;
 
 class RedirectToCheckout extends FeatureBundle
 {
@@ -31,12 +31,19 @@ class RedirectToCheckout extends FeatureBundle
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
         private IntegrationClientProvider $clientProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
         $this->cache = new Memo();
 
-        Event::on(Form::class, Form::EVENT_GENERATE_RETURN_URL, [$this, 'overrideReturnUrl']);
-        Event::on(Form::class, Form::EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD, [$this, 'overrideAjaxPayload']);
-        Event::on(Form::class, Form::EVENT_ON_SUBMIT_RESPONSE, [$this, 'overrideSubmitResponse']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ReturnUrlEvent::class, [$this, 'overrideReturnUrl'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(PrepareAjaxResponsePayloadEvent::class, [$this, 'overrideAjaxPayload'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SubmitResponseEvent::class, [$this, 'overrideSubmitResponse'])
+        ;
     }
 
     public function overrideReturnUrl(ReturnUrlEvent $event): void
@@ -74,7 +81,7 @@ class RedirectToCheckout extends FeatureBundle
 
         $checkoutUrl = $this->getCheckoutUrl($form);
         if ($checkoutUrl) {
-            $event->getResponse()->redirect($checkoutUrl);
+            $event->setResponse(redirect($checkoutUrl));
         }
     }
 

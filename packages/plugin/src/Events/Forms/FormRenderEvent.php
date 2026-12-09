@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
+use CraftCms\Cms\View\Enums\Position;
 use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
@@ -13,7 +14,6 @@ use Solspace\Freeform\Library\DataObjects\FormRenderObject\FormRenderObjectInter
 use Solspace\Freeform\Library\DataObjects\FormRenderObject\HtmlObject;
 use Solspace\Freeform\Library\DataObjects\FormRenderObject\JavascriptObject;
 use Solspace\Freeform\Library\DataObjects\FormRenderObject\StringObject;
-use yii\web\View;
 
 /**
  * @deprecated This event is no longer used. Please use RenderTagEvent instead.
@@ -85,7 +85,7 @@ class FormRenderEvent extends ArrayableEvent implements FormEventInterface
         return $this;
     }
 
-    public function appendHtmlToOutput(string $value, int $position = View::POS_END): self
+    public function appendHtmlToOutput(string $value, int $position = Position::BodyEnd->value): self
     {
         $this->renderObjects[] = new HtmlObject($value, [], $position);
 
@@ -95,7 +95,7 @@ class FormRenderEvent extends ArrayableEvent implements FormEventInterface
     public function appendJsToOutput(
         string $value,
         array $replacements = [],
-        int $position = View::POS_END,
+        int $position = Position::BodyEnd->value,
         array $options = []
     ): self {
         $this->renderObjects[] = new JavascriptObject($value, $replacements, $options, $position);

@@ -3,10 +3,12 @@
 namespace Solspace\Freeform\Bundles\Transformers\Builder\Form;
 
 use Carbon\Carbon;
+use CraftCms\Cms\Support\Facades\I18N;
 use Solspace\Freeform\Bundles\Fields\FieldProvider;
 use Solspace\Freeform\Events\Forms\GenerateLinksEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\ChartsService;
 use Solspace\Freeform\Services\Form\LayoutsService;
@@ -14,10 +16,14 @@ use Solspace\Freeform\Services\Form\TranslationsService;
 use Solspace\Freeform\Services\FormIconService;
 use Solspace\Freeform\Services\FormMonitorService;
 use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class FormTransformer
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see GenerateLinksEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_ATTACH_LINKS = 'attach-links';
 
     private ?FormIconService $formIcons = null;
@@ -31,6 +37,7 @@ class FormTransformer
         private ChartsService $chartsService,
         private SubmissionsService $submissionsService,
         private FormMonitorService $formMonitorService,
+        private ?FreeformDispatcher $dispatcher = null,
     ) {}
 
     public function transformList(array $forms): array
@@ -180,8 +187,8 @@ class FormTransformer
     {
         $createdByUserUrl = null;
         $updatedByUserUrl = null;
-        $currentUser = \Craft::$app->getUser()->getIdentity();
-        $formatter = \Craft::$app->getFormatter();
+        $currentUser = craftAuth()->user();
+        $formatter = I18N::getFormatter();
         $ownership = [
             'created' => [
                 'datetime' => $formatter->asDatetime(Carbon::parse($form->getDateCreated(), $formatter->timeZone)->toDateTimeLocalString(), 'short'),
@@ -226,12 +233,16 @@ class FormTransformer
             $form = array_filter($forms, static fn (Form $form) => $form->getId() === $data->id);
             $form = reset($form) ?? new \stdClass();
 
-            $event = new GenerateLinksEvent($form, $data);
-            Event::trigger($this, self::EVENT_ATTACH_LINKS, $event);
+            $event = $this->dispatcher()->dispatch(new GenerateLinksEvent($form, $data));
 
             $data->links = $event->getLinks();
         }
 
         return $transformed;
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 }

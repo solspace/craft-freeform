@@ -8,6 +8,7 @@ use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Collections\FieldCollection;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\Types\Webhooks\WebhookIntegration;
 
 #[Edition(Edition::PRO)]
@@ -49,7 +50,7 @@ class Generic extends WebhookIntegration
             $json[$field->getHandle()] = $value;
         }
 
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
         $client->post($this->getUrl(), ['json' => $json]);
 
         $this->logger->info('Webhook triggered', ['form' => $form->getHandle(), 'submission' => $submission->id]);

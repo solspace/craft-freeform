@@ -2,10 +2,13 @@
 
 namespace Solspace\Freeform\Services\Headless;
 
-use craft\elements\User;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\User\Elements\User;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\ElementHelper;
 use Solspace\Freeform\Services\Headless\Manifest\FormSecuritySerializer;
 use Solspace\Freeform\Services\Headless\Manifest\ManifestConditionalSerializer;
 use Solspace\Freeform\Services\Headless\Manifest\ManifestExtensionResolver;
@@ -74,7 +77,7 @@ class ManifestService
      */
     private function buildBaseManifest(Form $form, array $endpointMeta): array
     {
-        $csrfRequired = \Craft::$app->getConfig()->getGeneral()->enableCsrfProtection;
+        $csrfRequired = false !== Cms::config()->enableCsrfProtection;
         $fieldsByHandle = $this->layoutSerializer->collectFieldHandles($form);
         $serializedFields = $this->fieldSerializer->serialize($form, $fieldsByHandle);
         $behavior = $form->getSettings()->getBehavior();
@@ -86,10 +89,10 @@ class ManifestService
             'minimumClientVersion' => '0.1.0',
             'generatedAt' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM),
             'site' => [
-                'id' => \Craft::$app->getSites()->getCurrentSite()->id,
-                'handle' => \Craft::$app->getSites()->getCurrentSite()->handle,
-                'language' => \Craft::$app->language,
-                'baseUrl' => \Craft::$app->getSites()->getCurrentSite()->getBaseUrl(),
+                'id' => Sites::getCurrentSite()->id,
+                'handle' => Sites::getCurrentSite()->handle,
+                'language' => app()->getLocale(),
+                'baseUrl' => Sites::getCurrentSite()->getBaseUrl(),
             ],
             'form' => [
                 'id' => $form->getId(),
@@ -141,8 +144,6 @@ class ManifestService
 
     private function currentUser(): ?User
     {
-        $identity = \Craft::$app->getUser()->getIdentity();
-
-        return $identity instanceof User ? $identity : null;
+        return ElementHelper::currentUserElement();
     }
 }

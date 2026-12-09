@@ -12,10 +12,11 @@ use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Other\Google\GoogleSheets\EventListeners\GoogleSheetsValueTransformers;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\LocationMappingHelper;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\Types\Other\GoogleSheetsIntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\ArrayEventDispatcher;
 
 #[CoversClass(FieldMapItem::class)]
 #[CoversClass(FieldMapping::class)]
@@ -101,18 +102,14 @@ class FieldMapItemLocationTest extends TestCase
     {
         [$form, $field] = $this->fixture();
         $integration = $this->createMock(GoogleSheetsIntegrationInterface::class);
-        $transformer = new GoogleSheetsValueTransformers();
+        $dispatcher = new FreeformDispatcher(new ArrayEventDispatcher());
+        new GoogleSheetsValueTransformers($dispatcher);
 
-        try {
-            $event = new ProcessValueEvent($integration, $form, new FieldObject('city', 'City', 'string', 'sheet'), $field, 'Winnipeg');
-            $transformer->transformArrayValues($event);
-            self::assertSame('Winnipeg', $event->getValue());
-            $event->setValue(['123 Main', 'Winnipeg']);
-            $transformer->transformArrayValues($event);
-            self::assertSame('123 Main, Winnipeg', $event->getValue());
-        } finally {
-            Event::off(GoogleSheetsIntegrationInterface::class, GoogleSheetsIntegrationInterface::EVENT_PROCESS_VALUE, [$transformer, 'transformArrayValues']);
-        }
+        $event = $dispatcher->dispatch(new ProcessValueEvent($integration, $form, new FieldObject('city', 'City', 'string', 'sheet'), $field, 'Winnipeg'));
+        self::assertSame('Winnipeg', $event->getValue());
+        $event->setValue(['123 Main', 'Winnipeg']);
+        $event = $dispatcher->dispatch($event);
+        self::assertSame('123 Main, Winnipeg', $event->getValue());
     }
 
     public function testDuplicatedMappingsRetainTheirComponentAndUseTheNewFieldUid(): void

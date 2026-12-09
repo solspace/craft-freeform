@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types;
 
-use craft\gql\types\elements\Element;
+use CraftCms\Cms\Gql\Types\Elements\Element;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\SubmissionInterface;
 
 class SubmissionType extends Element

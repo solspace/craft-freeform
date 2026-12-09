@@ -58,7 +58,7 @@ class HashHelper
     {
         $key = sha1($salt);
         if (!isset(self::$hashids[$key])) {
-            $salt .= \Craft::$app->getConfig()->getGeneral()->securityKey;
+            $salt .= SecurityHelper::getSecurityKey();
 
             self::$hashids[$key] = new Hashids($salt, self::MIN_LENGTH);
         }

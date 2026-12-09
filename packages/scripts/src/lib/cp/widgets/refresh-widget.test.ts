@@ -11,15 +11,19 @@ describe("dashboard widget refresh", () => {
     root.dataset.widgetId = "8";
     document.body.append(root);
     const order: string[] = [];
-    const sendActionRequest = vi.fn().mockResolvedValue({
-      data: {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
         html: '<div data-widget-id="8"><form><input name="token" value="fresh"></form></div>',
         headHtml: "head",
         bodyHtml: "body",
-      },
+      }),
     });
+    vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("Craft", {
-      sendActionRequest,
+      getCpUrl: (path: string) => `/admin/${path}`,
+      csrfTokenName: "CRAFT_CSRF_TOKEN",
+      csrfTokenValue: "token",
       appendHeadHtml: vi.fn(async () => {
         order.push("head");
       }),
@@ -31,11 +35,12 @@ describe("dashboard widget refresh", () => {
       expect(el.isConnected).toBe(false);
       order.push("initialize");
     });
-    expect(sendActionRequest).toHaveBeenCalledWith(
-      "POST",
-      "freeform/widgets/refresh",
-      { data: { widgetId: 8 } },
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/admin/freeform/widgets/refresh",
+      expect.objectContaining({ method: "POST" }),
     );
+    const body = fetchMock.mock.calls[0][1].body as FormData;
+    expect(body.get("widgetId")).toBe("8");
     expect(next.isConnected).toBe(true);
     expect(root.isConnected).toBe(false);
     expect(order).toEqual(["initialize", "head", "body"]);
@@ -45,13 +50,19 @@ describe("dashboard widget refresh", () => {
     const root = document.createElement("div");
     root.dataset.widgetId = "8";
     document.body.append(root);
-    const sendActionRequest = vi
+    const fetchMock = vi
       .fn()
       .mockRejectedValueOnce(new Error("Offline"))
       .mockResolvedValueOnce({
-        data: { html: '<div data-widget-id="9"></div>' },
+        ok: true,
+        json: async () => ({ html: '<div data-widget-id="9"></div>' }),
       });
-    vi.stubGlobal("Craft", { sendActionRequest });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("Craft", {
+      getCpUrl: (path: string) => `/admin/${path}`,
+      csrfTokenName: "CRAFT_CSRF_TOKEN",
+      csrfTokenValue: "token",
+    });
     await expect(refreshWidget(root, vi.fn())).rejects.toThrow("Offline");
     await expect(refreshWidget(root, vi.fn())).rejects.toThrow(
       "could not be refreshed",

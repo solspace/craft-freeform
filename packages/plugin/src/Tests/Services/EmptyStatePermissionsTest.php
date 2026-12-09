@@ -115,7 +115,23 @@ class EmptyStatePermissionsTest extends TestCase
         $twig->addFilter(new TwigFilter('t', static fn ($value) => $value));
         $twig->addFilter(new TwigFilter('truncater', static fn ($value) => $value));
         $twig->addFunction(new TwigFunction('url', static fn ($value) => '/admin/'.$value));
+        $twig->addFunction(new TwigFunction('cpUrl', static fn ($value) => '/admin/'.$value));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
+        $craft = [
+            'freeform' => new class {
+                public string $pro = 'pro';
+                public string $name = 'Freeform';
+
+                public function registerSoftAssets(string $class): void {}
+
+                public function softCpAssets(string $class = ''): array
+                {
+                    return [];
+                }
+            },
+            'app' => ['config' => ['general' => ['allowAdminChanges' => true]]],
+        ];
+        $twig->addGlobal('craft', $craft);
         $twig->addGlobal('view', new class {
             public function registerAssetBundle(string $class): void {}
 
@@ -123,7 +139,7 @@ class EmptyStatePermissionsTest extends TestCase
         });
 
         return $twig->render('page', array_merge([
-            'craft' => ['freeform' => ['pro' => 'pro', 'name' => 'Freeform'], 'app' => ['config' => ['general' => ['allowAdminChanges' => true]]]],
+            'craft' => $craft,
             'freeform' => ['edition' => new class {
                 public function atLeast(string $edition): bool
                 {

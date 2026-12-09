@@ -2,8 +2,10 @@
 
 namespace Solspace\Freeform\Tests\Migrations;
 
-use craft\db\Connection;
-use craft\services\ProjectConfig;
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -23,48 +25,36 @@ class PayloadContextUpgradeTest extends TestCase
     #[TestWith(['database', true])]
     public function testUpgradeRemovesOnlyTransientSessionStorageAndPreservesSavedFormsAndEncryptionKey(string $mode, bool $readOnly): void
     {
-        $db = new class(['dsn' => 'sqlite::memory:']) extends Connection {
-            public function tableExists(string $table, ?bool $refresh = null): bool
-            {
-                return null !== $this->getTableSchema($table, true);
-            }
-        };
-        $db->createCommand('CREATE TABLE {{%freeform_session_context}} (id INTEGER PRIMARY KEY)')->execute();
-        $db->createCommand('CREATE TABLE {{%freeform_saved_forms}} (id INTEGER PRIMARY KEY, payload TEXT)')->execute();
-        $db->createCommand("INSERT INTO {{%freeform_saved_forms}} VALUES (1, 'saved-progress')")->execute();
+        Schema::create('freeform_session_context', static function (Blueprint $table): void {
+            $table->integer('id', true);
+        });
+        Schema::create('freeform_saved_forms', static function (Blueprint $table): void {
+            $table->integer('id', true);
+            $table->text('payload')->nullable();
+        });
+        DB::table('freeform_saved_forms')->insert(['id' => 1, 'payload' => 'saved-progress']);
+
         $stored = ['sessionContext' => $mode, 'sessionContextCount' => 20, 'sessionContextTimeToLiveMinutes' => 45, 'sessionEntryTTL' => 30, 'sessionEntryMaxCount' => 10, 'sessionContextSecret' => 'existing-key', 'saveFormTtl' => 60];
         $original = $stored;
         $config = $this->getMockBuilder(ProjectConfig::class)->disableOriginalConstructor()->onlyMethods(['get', 'set'])->getMock();
         $config->readOnly = $readOnly;
-        $config->method('get')->willReturnCallback(static function ($path, $external = false) use (&$stored) { return $external ? '6.0.5' : $stored; });
-        $config->expects($readOnly ? self::never() : self::once())->method('set')->willReturnCallback(static function ($path, $value) use (&$stored) {
+        $config->method('get')->willReturnCallback(static function (?string $path = null, bool $external = false) use (&$stored) {
+            return $external ? '6.0.5' : $stored;
+        });
+        $config->expects($readOnly ? self::never() : self::once())->method('set')->willReturnCallback(static function ($path, $value) use (&$stored): bool {
             $stored = $value;
 
             return true;
         });
-        $before = \Craft::$app;
-        $beforeYii = \Yii::$app;
-        \Craft::$app = \Yii::$app = new class($config) {
-            public function __construct(public ProjectConfig $projectConfig) {}
-
-            public function get(string $id, bool $throwException = true): mixed
-            {
-                return null;
-            }
-
-            public function getIsInstalled(): bool
-            {
-                return false;
-            }
-        };
+        app()->instance(ProjectConfig::class, $config);
         ob_start();
 
         try {
-            $migration = new m261116_192000_UseEncryptedPayloadContext(['db' => $db]);
+            $migration = new m261116_192000_UseEncryptedPayloadContext();
             self::assertTrue($migration->up());
             self::assertTrue($migration->up());
-            self::assertFalse($db->tableExists('{{%freeform_session_context}}'));
-            self::assertSame('saved-progress', $db->createCommand('SELECT payload FROM {{%freeform_saved_forms}} WHERE id = 1')->queryScalar());
+            self::assertFalse(Schema::hasTable('freeform_session_context'));
+            self::assertSame('saved-progress', DB::table('freeform_saved_forms')->where('id', 1)->value('payload'));
             if ($readOnly) {
                 self::assertSame($original, $stored);
             }
@@ -75,10 +65,9 @@ class PayloadContextUpgradeTest extends TestCase
             self::assertSame('existing-key', $effective['sessionContextSecret']);
             self::assertSame(60, $effective['saveFormTtl']);
         } finally {
+            Schema::dropIfExists('freeform_session_context');
+            Schema::dropIfExists('freeform_saved_forms');
             ob_end_clean();
-            \Craft::$app = $before;
-            \Yii::$app = $beforeYii;
-            $db->close();
         }
     }
 }

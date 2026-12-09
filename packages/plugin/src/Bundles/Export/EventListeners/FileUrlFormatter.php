@@ -2,20 +2,19 @@
 
 namespace Solspace\Freeform\Bundles\Export\EventListeners;
 
+use CraftCms\Cms\Support\Facades\Assets;
 use Solspace\Freeform\Bundles\Export\Events\PrepareExportValueEvent;
-use Solspace\Freeform\Bundles\Export\SubmissionExportInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FileUrlFormatter extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            SubmissionExportInterface::class,
-            SubmissionExportInterface::EVENT_PREPARE_EXPORT_VALUE,
+        app(FreeformDispatcher::class)->listen(
+            PrepareExportValueEvent::class,
             [$this, 'formatFileUrl'],
         );
     }
@@ -84,7 +83,7 @@ class FileUrlFormatter extends FeatureBundle
                 continue;
             }
 
-            $asset = \Craft::$app->assets->getAssetById((int) $assetId);
+            $asset = Assets::getAssetById((int) $assetId);
             if ($asset) {
                 $urls[] = $asset->getUrl() ?: $asset->getFilename() ?: $asset->id;
             }

@@ -2,31 +2,23 @@
 
 namespace Solspace\Freeform\Tests\Services\Headless;
 
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Services\Headless\Profile\ProfilePropertyExtractor;
-use yii\web\BadRequestHttpException;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[CoversClass(ProfilePropertyExtractor::class)]
 class ProfilePropertyExtractorTest extends TestCase
 {
-    private mixed $previousApp = null;
-
-    protected function setUp(): void
-    {
-        $this->previousApp = \Craft::$app ?? null;
-    }
-
-    protected function tearDown(): void
-    {
-        \Craft::$app = $this->previousApp;
-    }
+    use UsesCraft6Container;
 
     public function testExtractsAndCastsAllowListedProperties(): void
     {
         $this->stubRequest(
-            query: ['eventId' => '42', 'slug' => 'spring-sale'],
-            body: ['active' => 'true'],
+            query: ['properties' => ['eventId' => '42', 'slug' => 'spring-sale']],
+            body: ['properties' => ['active' => 'true']],
         );
 
         $extractor = new ProfilePropertyExtractor();
@@ -45,7 +37,7 @@ class ProfilePropertyExtractorTest extends TestCase
 
     public function testRejectsUnknownProperties(): void
     {
-        $this->stubRequest(query: ['eventId' => '1', 'hack' => 'x']);
+        $this->stubRequest(query: ['properties' => ['eventId' => '1', 'hack' => 'x']]);
 
         $this->expectException(BadRequestHttpException::class);
         $this->expectExceptionMessage('Property "hack" is not allowed');
@@ -69,7 +61,7 @@ class ProfilePropertyExtractorTest extends TestCase
 
     public function testRejectsNonIntegerValues(): void
     {
-        $this->stubRequest(query: ['eventId' => 'abc']);
+        $this->stubRequest(query: ['properties' => ['eventId' => 'abc']]);
 
         $this->expectException(BadRequestHttpException::class);
         $this->expectExceptionMessage('must be an integer');
@@ -81,7 +73,7 @@ class ProfilePropertyExtractorTest extends TestCase
 
     public function testRejectsUnsupportedTypes(): void
     {
-        $this->stubRequest(query: ['meta' => '{}']);
+        $this->stubRequest(query: ['properties' => ['meta' => '{}']]);
 
         $this->expectException(BadRequestHttpException::class);
         $this->expectExceptionMessage('Unsupported property type');
@@ -95,8 +87,7 @@ class ProfilePropertyExtractorTest extends TestCase
     {
         $this->stubRequest(
             query: [],
-            body: [],
-            freeform: ['properties' => ['eventId' => '7']],
+            body: ['_freeform' => json_encode(['properties' => ['eventId' => '7']])],
         );
 
         $result = (new ProfilePropertyExtractor())->extract([
@@ -106,45 +97,14 @@ class ProfilePropertyExtractorTest extends TestCase
         self::assertSame(['eventId' => 7], $result);
     }
 
-    private function stubRequest(array $query = [], array $body = [], ?array $freeform = null): void
+    private function stubRequest(array $query = [], array $body = []): void
     {
-        $request = new class($query, $body, $freeform) {
-            public function __construct(
-                private array $query,
-                private array $body,
-                private ?array $freeform,
-            ) {}
-
-            public function getQueryParam(string $name, mixed $default = null): mixed
-            {
-                if ('properties' === $name) {
-                    return $this->query;
-                }
-
-                return $default;
-            }
-
-            public function getBodyParam(string $name, mixed $default = null): mixed
-            {
-                if ('properties' === $name) {
-                    return $this->body;
-                }
-
-                if ('_freeform' === $name) {
-                    return null === $this->freeform ? $default : json_encode($this->freeform);
-                }
-
-                return $default;
-            }
-        };
-
-        \Craft::$app = new class($request) {
-            public function __construct(private object $request) {}
-
-            public function getRequest(): object
-            {
-                return $this->request;
-            }
-        };
+        $request = Request::create('/', 'POST', $body, [], [], [
+            'QUERY_STRING' => http_build_query($query),
+        ]);
+        // Re-apply query bag — Request::create QUERY_STRING parsing can flatten nested arrays oddly.
+        $request->query->replace($query);
+        $request->request->replace($body);
+        app()->instance('request', $request);
     }
 }

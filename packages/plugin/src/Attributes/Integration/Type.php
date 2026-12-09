@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Attributes\Integration;
 
 use Solspace\Freeform\Attributes\Property\PropertyCollection;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\Ignore;
@@ -78,7 +79,7 @@ class Type implements \Stringable
     public function getIconUrl(): ?string
     {
         if ($this->iconPath && file_exists($this->iconPath)) {
-            return \Craft::$app->assetManager->getPublishedUrl($this->iconPath, true);
+            return ResourceUrlHelper::publishedUrl($this->iconPath, true);
         }
 
         return null;

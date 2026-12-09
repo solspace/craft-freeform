@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\GoogleTagManagerArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\GoogleTagManagerGenerator;
 use Solspace\Freeform\Bundles\GraphQL\Types\GoogleTagManagerType;
@@ -30,9 +31,6 @@ class GoogleTagManagerInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            GoogleTagManagerArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(GoogleTagManagerArguments::getArguments(), static::getName());
     }
 }

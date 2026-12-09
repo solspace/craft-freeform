@@ -17,6 +17,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
+use Solspace\Freeform\Library\Integrations\OwnsValueProcessingInterface;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegration;
 
 #[Edition(Edition::PRO)]
@@ -27,7 +28,7 @@ use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegration;
     readme: __DIR__.'/README.md',
     iconPath: __DIR__.'/icon.svg',
 )]
-class MicrosoftDynamics extends CRMIntegration
+class MicrosoftDynamics extends CRMIntegration implements OwnsValueProcessingInterface
 {
     public const CATEGORY_LEAD = 'lead';
     public const CATEGORY_CONTACT = 'contact';

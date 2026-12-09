@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export\FormieV3\Fields\Processors;
 
-use craft\helpers\StringHelper;
 use Solspace\Freeform\Bundles\Backup\DTO\Field;
 use Solspace\Freeform\Fields\Implementations\TextField;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 
 class NameProcessor extends AbstractFieldProcessor
 {

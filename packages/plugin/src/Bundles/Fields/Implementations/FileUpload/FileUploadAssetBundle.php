@@ -2,19 +2,20 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Implementations\FileUpload;
 
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Services\FilesService;
-use yii\base\Event;
 
 class FileUploadAssetBundle extends FeatureBundle
 {
     /**
-     * Cache for handles meant for preventing duplicate file uploads when calling ::validate() and ::uploadFile()
+     * Cache for handles meant for preventing duplicate file uploads when calling::validate() and::uploadFile()
      * Stores the assetID once as value for handle key.
      */
     public static array $filesUploaded = [];
@@ -24,13 +25,13 @@ class FileUploadAssetBundle extends FeatureBundle
      */
     public static array $filesUploadedErrors = [];
 
-    public function __construct(private FilesService $filesService)
-    {
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_HANDLE_REQUEST,
-            [$this, 'uploadFiles']
-        );
+    public function __construct(
+        private FilesService $filesService,
+        ?FreeformDispatcher $dispatcher = null,
+    ) {
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterHandleRequestEvent::class, [$this, 'uploadFiles'])
+        ;
     }
 
     public static function getPriority(): int

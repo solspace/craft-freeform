@@ -2,24 +2,22 @@
 
 namespace Solspace\Freeform\Bundles\Persistence;
 
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\FormNotificationRepository;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Records\Form\FormNotificationRecord;
-use yii\base\Event;
 
 class NotificationPersistence extends FeatureBundle
 {
     public function __construct(private PropertyProvider $propertyProvider)
     {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPSERT_FORM,
-            [$this, 'handleNotificationSave']
-        );
+        app(FreeformDispatcher::class)->listen(UpsertPersistFormEvent::class, [$this, 'handleNotificationSave']);
     }
 
     public static function getPriority(): int
@@ -43,7 +41,57 @@ class NotificationPersistence extends FeatureBundle
             return;
         }
 
-        /** @var FormNotificationRecord[] $record */
+        if (FormNotificationRepository::isAvailable()) {
+            $this->persistViaEloquent($event, $notifications);
+
+            return;
+        }
+
+        $this->persistViaActiveRecord($event, $notifications);
+    }
+
+    /**
+     * @param list<object> $notifications
+     */
+    private function persistViaEloquent(PersistFormEvent $event, array $notifications): void
+    {
+        $repository = new FormNotificationRepository();
+        $formId = (int) $event->getFormId();
+        $existingRows = $repository->rowsByFormIdIndexedByUid($formId);
+        $existingUIDs = array_keys($existingRows);
+        $usedUIDs = [];
+
+        foreach ($notifications as $notification) {
+            $uid = (string) $notification->uid;
+            $metadata = $this->getValidatedMetadata($notification, $event);
+            $encoded = \is_string($metadata) ? $metadata : json_encode($metadata);
+
+            $row = $repository->upsertByUid($uid, [
+                'class' => $notification->className,
+                'formId' => $formId,
+                'enabled' => $notification->enabled ?? true,
+                'metadata' => $encoded,
+            ]);
+
+            $event->addNotificationRecord(FormNotificationRecord::fromRow($row));
+            $usedUIDs[] = $uid;
+        }
+
+        $deletableUIDs = array_diff($existingUIDs, $usedUIDs);
+        if ($deletableUIDs) {
+            DB::table('freeform_forms_notifications')
+                ->whereIn('uid', $deletableUIDs)
+                ->delete()
+            ;
+        }
+    }
+
+    /**
+     * @param list<object> $notifications
+     */
+    private function persistViaActiveRecord(PersistFormEvent $event, array $notifications): void
+    {
+        /** @var FormNotificationRecord[] $existingRecords */
         $existingRecords = FormNotificationRecord::find()
             ->where(['formId' => $event->getFormId()])
             ->indexBy('uid')
@@ -76,11 +124,9 @@ class NotificationPersistence extends FeatureBundle
 
         $deletableUIDs = array_diff($existingUIDs, $usedUIDs);
         if ($deletableUIDs) {
-            \Craft::$app
-                ->db
-                ->createCommand()
-                ->delete(FormNotificationRecord::TABLE, ['uid' => $deletableUIDs])
-                ->execute()
+            DB::table('freeform_forms_notifications')
+                ->whereIn('uid', $deletableUIDs)
+                ->delete()
             ;
         }
 

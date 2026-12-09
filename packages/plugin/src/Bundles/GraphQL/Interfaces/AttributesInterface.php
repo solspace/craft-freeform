@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\AttributesArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\AttributesType;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\AttributesGenerator;
@@ -30,9 +31,6 @@ class AttributesInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            AttributesArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(AttributesArguments::getArguments(), static::getName());
     }
 }

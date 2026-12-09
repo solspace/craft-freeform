@@ -3,6 +3,7 @@
 {% import 'freeform/_components/measurement' as measurement %}
 {% import 'freeform/_components/settings-cards' as cards %}
 {% set title = 'Logging'|t('freeform') %}
+{% set mainFormAttributes = { action: cpUrl('freeform/settings/activity') } %}
 {% set additionalButtons %}
     <craft-button class="ff-activity-open-log" variant="outline" href="{{ cpUrl('freeform/activity') }}">
         <svg slot="prefix" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4ZM8 8h8M8 12h8M8 16h5"/></svg>
@@ -18,7 +19,6 @@
 {% block content %}
 {% set jsonOptions = constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') %}
 {{ parent() }}
-{{ actionInput('freeform/activity/save-settings') }}
 <div class="ff-activity-settings" data-activity-settings {{ readOnly ? 'data-readonly' }}>
     {{ hiddenInput('settings[activityMode]', settings.activityMode, {data:{'activity-previous-mode':true}}) }}
     {% set selectedMode = loggingStyle == 'none' ? 'off' : settings.activityMode %}

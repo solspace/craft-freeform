@@ -11,12 +11,15 @@ use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Library\DataObjects\FieldPropertySection;
 use Solspace\Freeform\Library\DataObjects\FieldType;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\InvalidFieldTypeException;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
-use yii\base\Event;
 
 class FieldTypesProvider
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see RegisterFieldTypesEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_REGISTER_FIELD_TYPES = 'register-field-types';
 
     /** @var FieldType[] */
@@ -30,12 +33,12 @@ class FieldTypesProvider
         private ImplementationProvider $implementationProvider,
         private SectionProvider $sectionProvider,
         private LimitedUserChecker $checker,
+        private ?FreeformDispatcher $dispatcher = null,
     ) {}
 
     public function getRegisteredTypes(): array
     {
-        $event = new RegisterFieldTypesEvent();
-        Event::trigger(self::class, self::EVENT_REGISTER_FIELD_TYPES, $event);
+        $event = $this->dispatcher()->dispatch(new RegisterFieldTypesEvent());
 
         return $event->getTypes();
     }
@@ -135,5 +138,10 @@ class FieldTypesProvider
         $fieldType->visible = $this->checker->can('layout.fieldTypes', $fieldType->typeClass);
 
         return $fieldType;
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 }

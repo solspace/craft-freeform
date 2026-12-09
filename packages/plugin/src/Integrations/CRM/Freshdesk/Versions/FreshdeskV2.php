@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Integrations\CRM\Freshdesk\Versions;
 
 use Carbon\Carbon;
+use CraftCms\Cms\Support\Facades\Assets;
 use GuzzleHttp\Client;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Edition;
@@ -139,7 +140,7 @@ class FreshdeskV2 extends BaseFreshdeskIntegration
             $assetData = [];
             foreach ($values['attachments'] as $assetId) {
                 if (is_numeric($assetId)) {
-                    $asset = \Craft::$app->getAssets()->getAssetById($assetId);
+                    $asset = Assets::getAssetById($assetId);
                     if ($asset) {
                         $assetData[] = [
                             'name' => 'attachments[]',

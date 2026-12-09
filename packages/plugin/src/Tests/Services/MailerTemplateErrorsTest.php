@@ -13,6 +13,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
@@ -69,6 +70,11 @@ class MailerTemplateErrorsTest extends TestCase
                 return $this->twig;
             }
 
+            public function renderString(string $template, array $variables = []): string
+            {
+                return $this->twig->createTemplate($template)->render($variables);
+            }
+
             public function getSites(): self
             {
                 return $this;
@@ -97,11 +103,11 @@ class MailerTemplateErrorsTest extends TestCase
     {
         $notification = $this->notification();
         $notification->body = '{{ notification.fields.all }}{{ loops.fields.all }}';
-        $mailer = new MailerService([], $this->createStub(RuleValidator::class), $this->createStub(IsolatedTwig::class));
+        $mailer = new MailerService($this->createStub(RuleValidator::class), $this->createStub(IsolatedTwig::class));
         $handler = static function (RenderEmailEvent $event): void {
             $event->setTwigVariable('loops', ['fields' => ['all' => new Markup('<ul><li>Contact</li></ul>', 'UTF-8')]]);
         };
-        $mailer->on(MailerService::EVENT_BEFORE_RENDER, $handler);
+        app(FreeformDispatcher::class)->listen(RenderEmailEvent::class, $handler);
 
         $values = $mailer->compileTwigVariables($this->createStub(Form::class), $notification);
         $message = $mailer->compileMessage($notification, $values);

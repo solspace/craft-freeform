@@ -2,18 +2,18 @@
 
 namespace Solspace\Freeform\Bundles\Form\Context\Request;
 
-use Solspace\Freeform\Events\Fields\TransformValueEvent;
+use Solspace\Freeform\Events\Fields\TransformFromPostEvent;
 use Solspace\Freeform\Events\Forms\GraphQLRequestEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
-use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class GraphQLContext
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_GRAPHQL_REQUEST, [$this, 'handleRequest']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(GraphQLRequestEvent::class, [$this, 'handleRequest'])
+        ;
     }
 
     public function handleRequest(GraphQLRequestEvent $event): void
@@ -26,7 +26,7 @@ class GraphQLContext
             return;
         }
 
-        if ($request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return;
         }
 
@@ -42,8 +42,9 @@ class GraphQLContext
             if (isset($arguments[$field->getContentGqlHandle()])) {
                 $postedValue = $arguments[$field->getContentGqlHandle()];
 
-                $event = new TransformValueEvent($field, $postedValue);
-                Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, $event);
+                $event = app(FreeformDispatcher::class)->dispatch(
+                    new TransformFromPostEvent($field, $postedValue)
+                );
 
                 if (!$event->isValid) {
                     return;

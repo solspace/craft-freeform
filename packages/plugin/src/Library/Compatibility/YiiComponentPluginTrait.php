@@ -2,29 +2,33 @@
 
 namespace Solspace\Freeform\Library\Compatibility;
 
-use craft\events\RegisterTemplateRootsEvent;
-use craft\web\View;
-use CraftCms\Cms\Plugin\Plugin;
-use yii\base\Event;
-use yii\base\Module;
-use yii\base\UnknownPropertyException;
+use CraftCms\Cms\Component\Exceptions\UnknownPropertyException;
+use CraftCms\Cms\Plugin\Concerns\HasViews;
+use CraftCms\Cms\View\TemplateRoots;
+use Solspace\Freeform\Services\DiagnosticsService;
+use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\SettingsService;
+use Solspace\Freeform\Services\SubmissionsService;
 
 /**
- * Provides Yii Module-style setComponents() / magic service access for Craft 6 plugins,
- * and registers a Yii application module so legacy CP routes and controllers resolve.
+ * Craft 6 plugin service access.
+ *
+ * Resolves Freeform services from the Laravel container via {@see FreeformServiceMap}.
+ * Yii Module registration is a no-op — CP/API/controllers are Laravel routes.
  */
 trait YiiComponentPluginTrait
 {
-    private ?Module $freeformYiiModule = null;
-
-    private bool $freeformYiiModuleRegisteredWithCraft = false;
+    /** @var array<string, array|class-string|object> */
+    private array $freeformComponents = [];
 
     public function __get($name)
     {
-        $module = $this->getFreeformYiiModule();
+        if ('id' === $name) {
+            return $this->handle ?? 'freeform';
+        }
 
-        if ($module->has($name)) {
-            return $module->get($name);
+        if (isset($this->freeformComponents[$name]) || null !== FreeformServiceMap::classFor($name)) {
+            return $this->resolveFreeformComponent($name);
         }
 
         if (property_exists($this, $name)) {
@@ -36,78 +40,99 @@ trait YiiComponentPluginTrait
 
     public function __isset($name): bool
     {
-        return $this->getFreeformYiiModule()->has($name) || property_exists($this, $name);
+        return 'id' === $name
+            || isset($this->freeformComponents[$name])
+            || null !== FreeformServiceMap::classFor($name)
+            || property_exists($this, $name);
     }
 
     public function setComponents(array $components): void
     {
-        $this->getFreeformYiiModule()->setComponents($components);
+        foreach ($components as $id => $definition) {
+            $this->freeformComponents[$id] = $definition;
+
+            $class = \is_string($definition) ? $definition : FreeformServiceMap::classFor((string) $id);
+            if (!\is_string($class) || !class_exists($class)) {
+                continue;
+            }
+
+            if (!app()->bound($class)) {
+                app()->singleton($class);
+            }
+        }
     }
 
     /**
-     * Registers Freeform as a Yii application module so UrlManager routes such as
-     * `freeform/app` resolve to plugin controllers (Craft 6 plugins are not Modules).
+     * @template T of object
+     *
+     * @param ?class-string<T> $expectedClass
+     *
+     * @return ($expectedClass is null ? object: T)
      */
-    protected function registerFreeformYiiApplicationModule(): void
+    public function resolveService(string $id, ?string $expectedClass = null): object
     {
-        if ($this->freeformYiiModuleRegisteredWithCraft) {
-            return;
+        if (null !== $expectedClass && app()->bound($expectedClass)) {
+            $instance = app($expectedClass);
+            $this->freeformComponents[$id] ??= $instance;
+
+            return $instance;
         }
 
-        if (!class_exists(\Craft::class, false)) {
-            return;
-        }
-
-        if (!\Craft::$app) {
-            app('Craft');
-        }
-
-        $module = $this->getFreeformYiiModule();
-        $module->controllerNamespace = $this->controllerNamespace ?? 'Solspace\Freeform\controllers';
-        $module->controllerMap = $this->controllerMap;
-
-        \Craft::$app->setModule($this->handle, $module);
-        $this->freeformYiiModuleRegisteredWithCraft = true;
+        return $this->resolveFreeformComponent($id);
     }
 
-    protected function registerFreeformCpTemplateRoots(): void
+    public function forms(): FormsService
     {
-        if (!$this instanceof Plugin) {
-            return;
-        }
-
-        static $registered = false;
-
-        if ($registered) {
-            return;
-        }
-
-        $registered = true;
-        $plugin = $this;
-
-        Event::on(
-            View::class,
-            View::EVENT_REGISTER_CP_TEMPLATE_ROOTS,
-            static function (RegisterTemplateRootsEvent $event) use ($plugin) {
-                $templatesPath = $plugin->getBasePath().\DIRECTORY_SEPARATOR.'templates';
-
-                if (is_dir($templatesPath)) {
-                    $event->roots[$plugin->handle] = $templatesPath;
-                }
-            }
-        );
+        return $this->resolveService('forms', FormsService::class);
     }
 
-    private function getFreeformYiiModule(): Module
+    public function settings(): SettingsService
     {
-        if ($this->freeformYiiModule === null) {
-            $this->freeformYiiModule = new Module($this->handle);
+        return $this->resolveService('settings', SettingsService::class);
+    }
 
-            if ($this instanceof Plugin) {
-                $this->freeformYiiModule->setBasePath($this->getBasePath());
-            }
+    public function diagnostics(): DiagnosticsService
+    {
+        return $this->resolveService('diagnostics', DiagnosticsService::class);
+    }
+
+    public function submissions(): SubmissionsService
+    {
+        return $this->resolveService('submissions', SubmissionsService::class);
+    }
+
+    /**
+     * No-op: Yii controllers deleted; HasRoutes / Laravel router owns CP + site URLs.
+     * {@see $controllerMap} retained for FeatureBundle call sites that still assign keys.
+     */
+    protected function registerFreeformYiiApplicationModule(): void {}
+
+    /**
+     * No-op: {@see HasViews} already registers the
+     * plugin-handle CP template root, and Yii `View::getCpTemplateRoots()` reads
+     * {@see TemplateRoots}.
+     */
+    protected function registerFreeformCpTemplateRoots(): void {}
+
+    private function resolveFreeformComponent(string $name): object
+    {
+        $definition = $this->freeformComponents[$name] ?? FreeformServiceMap::classFor($name);
+        if (\is_object($definition)) {
+            return $definition;
         }
 
-        return $this->freeformYiiModule;
+        $class = \is_string($definition) ? $definition : FreeformServiceMap::classFor($name);
+        if (!\is_string($class) || !class_exists($class)) {
+            throw new UnknownPropertyException('Getting unknown property: '.static::class."::\${$name}");
+        }
+
+        if (!app()->bound($class)) {
+            app()->singleton($class);
+        }
+
+        $instance = app($class);
+        $this->freeformComponents[$name] = $instance;
+
+        return $instance;
     }
 }

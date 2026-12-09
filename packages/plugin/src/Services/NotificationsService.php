@@ -13,10 +13,13 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\ActiveQuery;
+use Solspace\Freeform\Events\Notifications\AfterSaveNotificationEvent;
+use Solspace\Freeform\Events\Notifications\BeforeSaveNotificationEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
+use Solspace\Freeform\Library\Persistence\SoftRecordQuery;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\Notifications\NotificationDatabaseService;
@@ -24,7 +27,14 @@ use Solspace\Freeform\Services\Notifications\NotificationFilesService;
 
 class NotificationsService extends BaseService
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeSaveNotificationEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_SAVE = 'beforeSave';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterSaveNotificationEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_SAVE = 'afterSave';
     public const EVENT_BEFORE_DELETE = 'beforeDelete';
     public const EVENT_AFTER_DELETE = 'afterDelete';
@@ -94,13 +104,11 @@ class NotificationsService extends BaseService
 
     public function getAllFormNotifications(): array
     {
-        return NotificationTemplateRecord::find()
-            ->where(['not', ['formId' => null]])
-            ->all()
-        ;
+        return $this->getDatabaseService()->getAllFormSpecific();
     }
 
-    public function getQuery(): ActiveQuery
+    /** @return SoftRecordQuery */
+    public function getQuery()
     {
         return NotificationTemplateRecord::find();
     }
@@ -186,11 +194,11 @@ class NotificationsService extends BaseService
 
     private function getDatabaseService(): NotificationDatabaseService
     {
-        return \Craft::$container->get(NotificationDatabaseService::class);
+        return app(NotificationDatabaseService::class);
     }
 
     private function getFilesService(): NotificationFilesService
     {
-        return \Craft::$container->get(NotificationFilesService::class);
+        return app(NotificationFilesService::class);
     }
 }

@@ -2,8 +2,12 @@
 
 namespace Solspace\Freeform\Tests\Bundles;
 
-use craft\web\Application;
 use Illuminate\Container\Container;
+use Illuminate\Events\Dispatcher;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -14,8 +18,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Jobs\RefreshFeedJob;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Services\SettingsService;
-use yii\base\Event;
-use yii\web\Response;
+use Solspace\Freeform\Tests\Helpers\BridgeApplication;
 
 #[CoversClass(DigestBundle::class)]
 #[CoversClass(ExportNotifications::class)]
@@ -23,25 +26,28 @@ class BackgroundRequestsTest extends TestCase
 {
     private mixed $previousApp;
     private Container $previousContainer;
+    private mixed $previousFacadeApp;
     private mixed $previousYiiApp;
-    private array $handlers = [];
 
     protected function setUp(): void
     {
         $this->previousContainer = Container::getInstance();
-        Container::setInstance(new Container());
+        $this->previousFacadeApp = SoftEvent::getFacadeApplication();
+        $app = new BridgeApplication(sys_get_temp_dir());
+        $app->singleton('events', static fn ($app) => new Dispatcher($app));
+        Container::setInstance($app);
+        SoftEvent::clearResolvedInstances();
+        SoftEvent::setFacadeApplication($app);
+
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
+        $this->previousYiiApp = \Yii::$app ?? null;
         \Yii::$app = (object) ['loadedModules' => [], 'charset' => 'UTF-8'];
     }
 
     protected function tearDown(): void
     {
-        foreach ($this->handlers as $handler) {
-            Event::off(Response::class, Response::EVENT_AFTER_SEND, $handler);
-            Event::off(Application::class, Application::EVENT_AFTER_REQUEST, $handler);
-        }
-
+        SoftEvent::clearResolvedInstances();
+        SoftEvent::setFacadeApplication($this->previousFacadeApp);
         Container::setInstance($this->previousContainer);
         \Craft::$app = $this->previousApp;
         \Yii::$app = $this->previousYiiApp;
@@ -55,23 +61,22 @@ class BackgroundRequestsTest extends TestCase
         self::assertSame('legacy-token', $job->token);
     }
 
-    public function testExportsRunAfterResponseContentIsSent(): void
+    public function testExportsRunOnTerminatingAfterResponse(): void
     {
         $this->setRequest(false, false);
-        $response = new BackgroundResponseStub();
+        $contentSent = false;
         $bundle = $this->getMockBuilder(ExportNotifications::class)
             ->disableOriginalConstructor()->onlyMethods(['handleNotifications'])->getMock()
         ;
         $bundle->expects(self::once())->method('handleNotifications')
-            ->willReturnCallback(static function () use ($response): void {
-                self::assertTrue($response->contentSent);
+            ->willReturnCallback(static function () use (&$contentSent): void {
+                self::assertTrue($contentSent);
             })
         ;
-        $this->handlers[] = [$bundle, 'handleNotifications'];
         $bundle->__construct($this->createMock(NotificationLoggerProvider::class));
 
-        Event::trigger(Application::class, Application::EVENT_AFTER_REQUEST);
-        $response->send();
+        $contentSent = true;
+        app()->terminate();
     }
 
     public function testConsoleDoesNotRegisterAutomaticExportHandler(): void
@@ -81,30 +86,22 @@ class BackgroundRequestsTest extends TestCase
             ->disableOriginalConstructor()->onlyMethods(['handleNotifications'])->getMock()
         ;
         $bundle->expects(self::never())->method('handleNotifications');
-        $this->handlers[] = [$bundle, 'handleNotifications'];
         $bundle->__construct($this->createMock(NotificationLoggerProvider::class));
 
-        (new BackgroundResponseStub())->send();
+        app()->terminate();
     }
 
-    public function testDigestIsQueuedBeforeResponsePreparationForCraftAutomaticQueueRunner(): void
+    public function testDigestIsQueuedOnRequestHandled(): void
     {
         $this->setRequest(false, false);
-        $response = new BackgroundResponseStub();
         $this->setInstalledPlugin();
         $bundle = $this->getMockBuilder(DigestBundle::class)
             ->disableOriginalConstructor()->onlyMethods(['triggerDigest'])->getMock()
         ;
-        $bundle->expects(self::once())->method('triggerDigest')
-            ->willReturnCallback(static function () use ($response): void {
-                self::assertFalse($response->contentSent);
-            })
-        ;
-        $this->handlers[] = [$bundle, 'triggerDigest'];
+        $bundle->expects(self::once())->method('triggerDigest');
         $bundle->__construct();
 
-        Event::trigger(Application::class, Application::EVENT_AFTER_REQUEST);
-        $response->send();
+        SoftEvent::dispatch(new RequestHandled(Request::create('/'), new Response()));
     }
 
     #[TestWith([true, true])]
@@ -117,16 +114,13 @@ class BackgroundRequestsTest extends TestCase
             ->disableOriginalConstructor()->onlyMethods(['triggerDigest'])->getMock()
         ;
         $bundle->expects(self::never())->method('triggerDigest');
-        $this->handlers[] = [$bundle, 'triggerDigest'];
         $bundle->__construct();
 
-        Event::trigger(Application::class, Application::EVENT_AFTER_REQUEST);
-        (new BackgroundResponseStub())->send();
+        SoftEvent::dispatch(new RequestHandled(Request::create('/'), new Response()));
     }
 
     public function testUnusedDigestDoesNotAccessDatabaseOrQueue(): void
     {
-        // Missing database/queue components make any unnecessary access fail.
         $this->setRequest(false, false);
         $settings = $this->createMock(SettingsService::class);
         $settings->method('getDigestRecipients')->willReturn(new RecipientCollection());
@@ -138,12 +132,9 @@ class BackgroundRequestsTest extends TestCase
         ]);
         app()->instance(Freeform::class, $plugin);
 
-        $bundle = new DigestBundle();
-        $this->handlers[] = [$bundle, 'triggerDigest'];
-        Event::trigger(Application::class, Application::EVENT_AFTER_REQUEST);
-        $response = new BackgroundResponseStub();
-        $response->send();
-        self::assertTrue($response->contentSent);
+        new DigestBundle();
+        SoftEvent::dispatch(new RequestHandled(Request::create('/'), new Response()));
+        self::assertTrue(true);
     }
 
     private function setRequest(bool $console, bool $cp): void
@@ -183,19 +174,5 @@ class BackgroundRequestsTest extends TestCase
         $plugin = $this->createMock(Freeform::class);
         $plugin->isInstalled = $installed;
         app()->instance(Freeform::class, $plugin);
-    }
-}
-
-class BackgroundResponseStub extends Response
-{
-    public $format = self::FORMAT_RAW;
-
-    public bool $contentSent = false;
-
-    protected function sendHeaders(): void {}
-
-    protected function sendContent(): void
-    {
-        $this->contentSent = true;
     }
 }

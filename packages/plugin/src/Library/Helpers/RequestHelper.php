@@ -6,11 +6,10 @@ class RequestHelper
 {
     public static function post(string $name, $defaultValue = null)
     {
-        $request = \Craft::$app->request;
-        if ($request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return $defaultValue;
         }
 
-        return $request->post($name, $defaultValue);
+        return request()->post($name, $defaultValue);
     }
 }

@@ -13,13 +13,13 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Models\Eloquent\IntegrationsQueueRepository;
 use Solspace\Freeform\Models\IntegrationsQueueModel;
 use Solspace\Freeform\Records\IntegrationsQueueRecord;
-use yii\db\Exception;
 
 class IntegrationsQueueService extends BaseService
 {
@@ -104,25 +104,34 @@ class IntegrationsQueueService extends BaseService
         $model->addErrors($record->getErrors());
 
         if (!$model->hasErrors()) {
-            $transaction = \Craft::$app->getDb()->getTransaction() ?? \Craft::$app->getDb()->beginTransaction();
-
             try {
-                $record->save(false);
+                DB::transaction(static function () use ($record, $isNew, $model): void {
+                    if (IntegrationsQueueRepository::isAvailable()) {
+                        $repository = new IntegrationsQueueRepository();
+                        $attributes = [
+                            'integrationType' => $record->integrationType,
+                            'status' => $record->status,
+                            'submissionId' => (int) $record->submissionId,
+                            'fieldHash' => $record->fieldHash,
+                        ];
+                        $row = $record->id
+                            ? $repository->updateRow((int) $record->id, $attributes)
+                            : $repository->createRow($attributes);
+                        if (null === $row) {
+                            throw new \RuntimeException('Integrations queue Eloquent write returned null.');
+                        }
+                        IntegrationsQueueRecord::hydrateFromRow($record, $row);
+                    } else {
+                        $record->save(false);
+                    }
 
-                if ($isNew) {
-                    $model->id = $record->id;
-                }
-
-                if (null !== $transaction) {
-                    $transaction->commit();
-                }
+                    if ($isNew) {
+                        $model->id = $record->id;
+                    }
+                });
 
                 return true;
             } catch (\Exception $e) {
-                if (null !== $transaction) {
-                    $transaction->rollBack();
-                }
-
                 throw $e;
             }
         }
@@ -139,8 +148,17 @@ class IntegrationsQueueService extends BaseService
      */
     public function getTasksBySubmissionId($submissionId)
     {
-        $result = $this->getIntegrationQueueQuery()
-            ->where(['submissionId' => $submissionId])
+        $result = DB::table('freeform_integrations_queue as integrations_queue')
+            ->select([
+                'integrations_queue.id',
+                'integrations_queue.submissionId',
+                'integrations_queue.fieldHash',
+                'integrations_queue.integrationType',
+                'integrations_queue.status',
+            ])
+            ->where('submissionId', $submissionId)
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
 
@@ -157,36 +175,15 @@ class IntegrationsQueueService extends BaseService
     public function deleteTasksBySubmissionId($submissionId)
     {
         try {
-            \Craft::$app
-                ->getDb()
-                ->createCommand()
-                ->delete(IntegrationsQueueRecord::TABLE, ['submissionId' => $submissionId])
-                ->execute()
+            DB::table('freeform_integrations_queue')
+                ->where('submissionId', $submissionId)
+                ->delete()
             ;
-        } catch (Exception $e) {
+        } catch (\Throwable) {
             return false;
         }
 
         return true;
-    }
-
-    /**
-     * @return Query
-     */
-    protected function getIntegrationQueueQuery()
-    {
-        return (new Query())
-            ->select(
-                [
-                    'integrations_queue.id',
-                    'integrations_queue.submissionId',
-                    'integrations_queue.fieldHash',
-                    'integrations_queue.integrationType',
-                    'integrations_queue.status',
-                ]
-            )
-            ->from(IntegrationsQueueRecord::TABLE.' integrations_queue')
-        ;
     }
 
     /**

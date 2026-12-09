@@ -2,26 +2,24 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Implementations\FileUpload;
 
-use Solspace\Freeform\Elements\Submission;
+use CraftCms\Cms\Support\Facades\Elements;
+use Solspace\Freeform\Events\Submissions\AfterDeleteEvent;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FileRemovalOnSubmissionDelete extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Submission::class,
-            Submission::EVENT_AFTER_DELETE,
-            [$this, 'removeSubmissionFiles']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterDeleteEvent::class, [$this, 'removeSubmissionFiles'])
+        ;
     }
 
-    public function removeSubmissionFiles(Event $event): void
+    public function removeSubmissionFiles(AfterDeleteEvent $event): void
     {
-        /** @var Submission $submission */
-        $submission = $event->sender;
+        $submission = $event->getSubmission();
         $fields = $submission->getFieldCollection()->getList(FileUploadInterface::class);
 
         foreach ($fields as $field) {
@@ -30,7 +28,7 @@ class FileRemovalOnSubmissionDelete extends FeatureBundle
             if (\is_array($value)) {
                 foreach ($value as $id) {
                     if (\is_int($id)) {
-                        \Craft::$app->elements->deleteElementById($id);
+                        Elements::deleteElementById($id);
                     }
                 }
             }

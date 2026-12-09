@@ -3,21 +3,30 @@
 namespace Solspace\Freeform\Bundles\Form\SaveForm;
 
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\LoadFormEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
 use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\EncryptionHelper;
+use Solspace\Freeform\Models\Eloquent\SavedFormRepository;
 use Solspace\Freeform\Records\SavedFormRecord;
-use yii\base\Event;
 
 class LoadSavedForm extends FeatureBundle
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see LoadFormEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_FORM_LOADED = 'form-loaded';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'loadSavedForm']);
-        Event::on(Form::class, Form::EVENT_AFTER_SUBMIT, [$this, 'handleFinalizeForm']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'loadSavedForm'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'handleFinalizeForm'])
+        ;
     }
 
     public static function getPriority(): int
@@ -38,7 +47,7 @@ class LoadSavedForm extends FeatureBundle
             return;
         }
 
-        $record = SavedFormRecord::findOne(['formId' => $form->getId(), 'token' => $token]);
+        $record = $this->findSavedForm((int) $form->getId(), $token);
         if (!$record) {
             return;
         }
@@ -46,7 +55,7 @@ class LoadSavedForm extends FeatureBundle
         $encryptionKey = SaveForm::getEncryptionKey($key);
 
         $payload = $record->payload;
-        $decrypted = \Craft::$app->security->decryptByKey(base64_decode($payload), $encryptionKey);
+        $decrypted = EncryptionHelper::decryptByKey($encryptionKey, $payload);
 
         $json = json_decode($decrypted, true);
         $properties = $json['properties'] ?? [];
@@ -59,7 +68,7 @@ class LoadSavedForm extends FeatureBundle
         $form->getAttributes()->merge($attributes);
         $form->getProperties()->merge($properties);
 
-        Event::trigger(self::class, self::EVENT_FORM_LOADED, new LoadFormEvent($form));
+        app(FreeformDispatcher::class)->dispatch(new LoadFormEvent($form));
     }
 
     public function handleFinalizeForm(SubmitEvent $event): void
@@ -71,12 +80,25 @@ class LoadSavedForm extends FeatureBundle
             return;
         }
 
-        $record = SavedFormRecord::findOne(['formId' => $form->getId(), 'token' => $token]);
+        $record = $this->findSavedForm((int) $form->getId(), $token);
         if (!$record) {
             return;
         }
 
         $record->delete();
         $form->getProperties()->remove(SaveFormsHelper::BAG_KEY_SAVED_SESSION);
+    }
+
+    private function findSavedForm(int $formId, string $token): ?SavedFormRecord
+    {
+        [$resolved, $row] = SavedFormRepository::gate()->attempt(
+            static fn (SavedFormRepository $repository): ?array => $repository->findRowByFormIdAndToken($formId, $token),
+            __METHOD__,
+        );
+        if ($resolved) {
+            return $row ? SavedFormRecord::fromRow($row) : null;
+        }
+
+        return SavedFormRecord::findOne(['formId' => $formId, 'token' => $token]);
     }
 }

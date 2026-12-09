@@ -24,11 +24,11 @@ trait SearchableSelectTrait
     {
         return [
             'enabled' => $this->enableSearch,
-            'placeholder' => \Craft::t('freeform', 'Search options...'),
-            'noResults' => \Craft::t('freeform', 'No results found.'),
-            'removeLabel' => \Craft::t('freeform', 'Remove {label}'),
-            'toggleLabel' => \Craft::t('freeform', 'Show options'),
-            'resultsLabel' => \Craft::t('freeform', '{count} results available.'),
+            'placeholder' => \CraftCms\Cms\t('Search options...', [], 'freeform'),
+            'noResults' => \CraftCms\Cms\t('No results found.', [], 'freeform'),
+            'removeLabel' => \CraftCms\Cms\t('Remove {label}', [], 'freeform'),
+            'toggleLabel' => \CraftCms\Cms\t('Show options', [], 'freeform'),
+            'resultsLabel' => \CraftCms\Cms\t('{count} results available.', [], 'freeform'),
         ];
     }
 }

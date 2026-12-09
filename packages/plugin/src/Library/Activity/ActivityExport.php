@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Activity;
 
-use craft\db\Query;
+use Illuminate\Database\Query\Builder;
 
 class ActivityExport
 {
@@ -11,15 +11,16 @@ class ActivityExport
     private const COLUMNS = ['eventId', 'recordedAtUtc', 'eventType', 'level', 'category', 'formId', 'submissionId', 'resolvedAtUtc', 'metadata'];
 
     /** Short, independent keyset reads. No offset scan or long-lived transaction. */
-    public static function rows(Query $query): \Generator
+    public static function rows(Builder $query): \Generator
     {
         $query = clone $query;
         $throughId = (int) (clone $query)->max('id');
-        $query->andWhere(['<=', 'id', $throughId]);
+        $query->where('id', '<=', $throughId);
         $remaining = self::LIMIT;
         while ($remaining > 0) {
             $batch = (clone $query)->select(['id', 'event', 'formId', 'submissionId', 'metadata', 'dateCreated', 'resolvedAt'])
-                ->orderBy(['id' => \SORT_DESC])->limit(min(self::BATCH_SIZE, $remaining))->all()
+                ->orderByDesc('id')->limit(min(self::BATCH_SIZE, $remaining))->get()
+                ->map(static fn ($row) => (array) $row)->all()
             ;
             if (!$batch) {
                 break;
@@ -28,7 +29,7 @@ class ActivityExport
                 yield $row;
                 --$remaining;
             }
-            $query->andWhere(['<', 'id', (int) $batch[array_key_last($batch)]['id']]);
+            $query->where('id', '<', (int) $batch[array_key_last($batch)]['id']);
         }
     }
 

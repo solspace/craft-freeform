@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Configuration;
 
-use craft\helpers\App;
+use CraftCms\Cms\Support\Env;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 
 class ErrorAlertRecipients
@@ -26,7 +26,7 @@ class ErrorAlertRecipients
     {
         $resolved = [];
         foreach (StringHelper::extractSeparatedValues($list ?? '') as $recipient) {
-            $resolved[] = App::parseEnv($recipient) ?? '';
+            $resolved[] = Env::parse($recipient) ?? '';
         }
 
         return StringHelper::extractSeparatedValues(self::merge(...$resolved));

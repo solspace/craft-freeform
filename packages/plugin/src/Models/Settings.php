@@ -13,9 +13,10 @@
 
 namespace Solspace\Freeform\Models;
 
-use craft\helpers\App;
-use craft\helpers\FileHelper;
 use CraftCms\Cms\Plugin\PluginSettings;
+use CraftCms\Cms\Support\Env;
+use CraftCms\Cms\Support\Facades\Path;
+use CraftCms\Cms\Support\File;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
@@ -31,12 +32,14 @@ use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
+use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
 use Solspace\Freeform\Library\Templates\SampleTemplateUpgrade;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
+use Symfony\Component\Serializer\Attribute\Ignore;
 
-class Settings extends PluginSettings
+class Settings extends PluginSettings implements CustomNormalizerInterface
 {
     public const FORM_CREATION_OPTIONS = ['wizard', 'ai', 'blank'];
 
@@ -185,28 +188,37 @@ class Settings extends PluginSettings
         $this->normalizeBooleanStrings();
     }
 
+    #[Ignore]
+    public function normalize(): array
+    {
+        $data = $this->toArray();
+        $data['defaults'] = $this->defaults->normalize();
+
+        return $data;
+    }
+
     public function prepareFolderStructure(): void
     {
-        $templatesPath = \Craft::$app->path->getSiteTemplatesPath();
+        $templatesPath = Path::siteTemplates();
 
         if ($this->formTemplateDirectory) {
-            $formattingPath = FileHelper::absolutePath($this->formTemplateDirectory, $templatesPath);
+            $formattingPath = File::absolutePath($this->formTemplateDirectory, $templatesPath);
             if (!is_dir($formattingPath)) {
-                FileHelper::createDirectory($formattingPath, 0777);
+                File::makeDirectory($formattingPath, 0777);
             }
         }
 
         if ($this->emailTemplateDirectory) {
-            $emailTemplatesPath = FileHelper::absolutePath($this->emailTemplateDirectory, $templatesPath);
+            $emailTemplatesPath = File::absolutePath($this->emailTemplateDirectory, $templatesPath);
             if (!is_dir($emailTemplatesPath)) {
-                FileHelper::createDirectory($emailTemplatesPath, 0777);
+                File::makeDirectory($emailTemplatesPath, 0777);
             }
         }
 
         if ($this->successTemplateDirectory) {
-            $successTemplatesPath = FileHelper::absolutePath($this->successTemplateDirectory, $templatesPath);
+            $successTemplatesPath = File::absolutePath($this->successTemplateDirectory, $templatesPath);
             if (!is_dir($successTemplatesPath)) {
-                FileHelper::createDirectory($successTemplatesPath, 0777);
+                File::makeDirectory($successTemplatesPath, 0777);
             }
         }
     }
@@ -484,7 +496,7 @@ class Settings extends PluginSettings
             );
         }
 
-        FileHelper::copyDirectory($source, $destination);
+        File::copyDirectory($source, $destination);
     }
 
     /**
@@ -560,7 +572,7 @@ class Settings extends PluginSettings
 
     public function getSessionContextSecret(): string
     {
-        return App::parseEnv($this->sessionContextSecret);
+        return Env::parse($this->sessionContextSecret);
     }
 
     /**
@@ -623,7 +635,7 @@ class Settings extends PluginSettings
     {
         $isAbsolute = $this->isFolderAbsolute($path);
 
-        return $isAbsolute ? $path : (\Craft::$app->path->getSiteTemplatesPath().'/'.$path);
+        return $isAbsolute ? $path : (Path::siteTemplates().'/'.$path);
     }
 
     /**

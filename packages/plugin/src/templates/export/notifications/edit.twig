@@ -3,6 +3,7 @@
 
 {% set saveShortcutRedirect = 'freeform/export/notifications/{id}' %}
 {% set fullPageForm = true %}
+{% set mainFormAttributes = { action: cpUrl('freeform/export/notifications/save') } %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -21,7 +22,6 @@
 
     {% if craft.freeform.pro %}
 
-        <input type="hidden" name="action" value="freeform/export/notifications/save">
         {{ redirectInput('freeform/export/notifications') }}
         {% if notification.getAttribute('id') %}<input type="hidden" name="notificationId" value="{{ notification.getAttribute('id') }}">{% endif %}
         {{ csrfInput() }}

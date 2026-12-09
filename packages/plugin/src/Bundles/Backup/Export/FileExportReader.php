@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export;
 
+use Illuminate\Support\Facades\File as WorkingFileHelper;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\BatchProcessing\FileLineProcessor;
 use Solspace\Freeform\Bundles\Backup\Collections\FavoritesCollection;
@@ -48,10 +49,8 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Form\Settings\Settings as FormSettings;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
-use Solspace\Freeform\Library\Helpers\FileHelper;
 use Solspace\Freeform\Models\Settings;
-use yii\helpers\FileHelper as WorkingFileHelper;
-use yii\web\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class FileExportReader extends BaseExporter
 {
@@ -65,7 +64,7 @@ class FileExportReader extends BaseExporter
     public function release(): void
     {
         if (null !== $this->path) {
-            WorkingFileHelper::removeDirectory($this->path);
+            WorkingFileHelper::deleteDirectory($this->path);
             $this->path = null;
         }
     }
@@ -75,7 +74,7 @@ class FileExportReader extends BaseExporter
         $this->release();
         $token = $this->getOption('fileToken');
         if ($token) {
-            \Craft::$container->get(ImportFileStorage::class)->delete($token);
+            app(ImportFileStorage::class)->delete($token);
         }
     }
 
@@ -113,7 +112,7 @@ class FileExportReader extends BaseExporter
                     'uid' => $uid,
                     'name' => $uidToNameMap[$uid] ?? Freeform::t("Unknown, won't be imported."),
                 ],
-                'count' => FileHelper::countLines($file),
+                'count' => File::countLines($file),
             ];
         }
 
@@ -557,7 +556,7 @@ class FileExportReader extends BaseExporter
         }
 
         if (null === $this->path) {
-            $this->path = \Craft::$container->get(ImportFileStorage::class)->restore($token);
+            $this->path = app(ImportFileStorage::class)->restore($token);
         }
 
         if (!is_dir($this->path)) {

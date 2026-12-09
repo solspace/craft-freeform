@@ -21,7 +21,7 @@ interface RecipientInterface
      * Returns an array value of all possible recipient Email addresses.
      *
      * Either returns an ["email", "email"] array
-     * Or an array with keys as recipient names, like ["Jon Doe" => "email", ..]
+     * Or an array with keys as recipient names, like ["Jon Doe" => "email",.]
      */
     public function getRecipients(): RecipientCollection;
 }

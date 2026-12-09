@@ -11,7 +11,7 @@ class Craft6MigrationPathTest extends TestCase
 {
     public function testCraft6MigratorUsesRelocatedMigrations(): void
     {
-        $plugin = new \ReflectionClass(Freeform::class)->newInstanceWithoutConstructor();
+        $plugin = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
         $path = $plugin->getMigrationsPath();
 
         self::assertDirectoryExists($path);

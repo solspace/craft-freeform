@@ -2,20 +2,22 @@
 
 namespace Solspace\Freeform\Library\Database;
 
-use craft\db\Connection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\migrations\Install;
 
+/**
+ * Inspects Freeform database tables, columns, and indexes via Illuminate Schema/DB.
+ */
 class DatabaseIntegrity
 {
-    public function __construct(private Connection $db) {}
-
     public function getDefinitions(): array
     {
-        $definitions = (new Install(['db' => $this->db]))->getTableDefinitions();
-        $pattern = '/^'.preg_quote($this->db->tablePrefix, '/').'freeform_submissions_.*_\d+$/D';
-        foreach ($this->db->getSchema()->getTableNames() as $name) {
+        $definitions = (new Install())->getTableDefinitions();
+        $pattern = '/^'.preg_quote(SoftSchema::tablePrefix(), '/').'freeform_submissions_.*_\d+$/D';
+        foreach (Schema::getTableListing(null, false) as $name) {
             if (preg_match($pattern, $name)) {
-                $definitions[] = ['table' => $name, 'columns' => ['id'], 'indexes' => [['columns' => ['id'], 'unique' => true, 'primary' => true]]];
+                $definitions[] = ['table' => '{{%'.SoftSchema::softName($name).'}}', 'columns' => ['id'], 'indexes' => [['columns' => ['id'], 'unique' => true, 'primary' => true]]];
             }
         }
 
@@ -32,15 +34,15 @@ class DatabaseIntegrity
             $issues = array_merge($issues, $this->inspectTable($definition));
         }
 
-        if ($this->db->getSchema()->getTableSchema('{{%freeform_forms}}')) {
+        if (Schema::hasTable('freeform_forms')) {
             $formTables = [];
-            $pattern = '/^'.preg_quote($this->db->tablePrefix, '/').'freeform_submissions_.*_(\d+)$/D';
-            foreach ($this->db->getSchema()->getTableNames() as $name) {
+            $pattern = '/^'.preg_quote(SoftSchema::tablePrefix(), '/').'freeform_submissions_.*_(\d+)$/D';
+            foreach (Schema::getTableListing(null, false) as $name) {
                 if (preg_match($pattern, $name, $matches)) {
                     $formTables[(int) $matches[1]] = true;
                 }
             }
-            foreach ($this->db->createCommand('SELECT [[id]] FROM {{%freeform_forms}}')->queryColumn() as $formId) {
+            foreach (DB::table('freeform_forms')->pluck('id') as $formId) {
                 if (!isset($formTables[(int) $formId])) {
                     $issues[] = ['relationship' => 'Form #'.$formId, 'relationshipTemplate' => 'Form #{id}', 'relationshipParams' => ['id' => $formId], 'message' => 'The per-form submission table is missing. Ask your developer to investigate before resaving the form; recreating a table does not recover lost data.'];
                 }
@@ -52,24 +54,24 @@ class DatabaseIntegrity
 
     public function inspectTable(array $definition): array
     {
-        $schema = $this->db->getSchema();
-        $name = $schema->getRawTableName($definition['table']);
-        $table = $schema->getTableSchema($name);
-        if (!$table) {
+        $name = SoftSchema::rawName($definition['table']);
+        $soft = SoftSchema::softName($definition['table']);
+        if (!Schema::hasTable($soft)) {
             return [['relationship' => $name, 'message' => 'A required table is missing. Complete pending Freeform migrations or ask your developer to investigate.']];
         }
 
         $issues = [];
-        $missing = array_diff($definition['columns'], array_keys($table->columns));
+        $columns = SoftSchema::columnNames($soft);
+        $missing = array_diff($definition['columns'], $columns);
         if ($missing) {
             $issues[] = ['relationship' => $name, 'message' => 'Required columns are missing: '.implode(', ', $missing).'.', 'messageTemplate' => 'Required columns are missing: {columns}.', 'messageParams' => ['columns' => implode(', ', $missing)]];
         }
 
         foreach ($definition['indexes'] as $index) {
-            if (array_diff($index['columns'], array_keys($table->columns))) {
+            if (array_diff($index['columns'], $columns)) {
                 continue;
             }
-            if (!$this->hasIndex($name, $index)) {
+            if (!$this->hasIndex($definition['table'], $index)) {
                 $type = $index['primary'] ? 'primary key' : ($index['unique'] ? 'unique constraint' : 'index');
                 $messageTemplate = $index['primary']
                     ? 'An expected primary key is missing. Ask your developer to review the schema.'
@@ -83,22 +85,22 @@ class DatabaseIntegrity
 
     public function hasIndex(string $table, array $expected): bool
     {
-        foreach ($this->db->getSchema()->getTableIndexes($table) as $actual) {
-            if ($expected['primary'] && !$actual->isPrimary) {
+        foreach (SoftSchema::indexes($table) as $actual) {
+            if ($expected['primary'] && !$actual['primary']) {
                 continue;
             }
             if ($expected['unique']) {
-                if ($actual->isUnique && \count($actual->columnNames) === \count($expected['columns']) && !array_diff($actual->columnNames, $expected['columns'])) {
+                if ($actual['unique'] && \count($actual['columns']) === \count($expected['columns']) && !array_diff($actual['columns'], $expected['columns'])) {
                     return true;
                 }
-            } elseif (\array_slice($actual->columnNames, 0, \count($expected['columns'])) === $expected['columns']) {
+            } elseif (\array_slice($actual['columns'], 0, \count($expected['columns'])) === $expected['columns']) {
                 // A wider index with the same leading columns covers this lookup.
                 return true;
             } elseif (
                 !$expected['primary']
-                && $this->db->getSchema()->getRawTableName($table) === $this->db->getSchema()->getRawTableName('{{%freeform_notification_log}}')
+                && SoftSchema::rawName($table) === SoftSchema::rawName('{{%freeform_notification_log}}')
                 && ['type', 'identifier', 'name', 'digestDate'] === $expected['columns']
-                && ['type', 'identifier', 'name', 'dateCreated'] === $actual->columnNames
+                && ['type', 'identifier', 'name', 'dateCreated'] === $actual['columns']
             ) {
                 // Older fresh installs used dateCreated while upgrade migrations
                 // used digestDate. Preserve that shipped index variant as well.

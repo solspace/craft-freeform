@@ -14,11 +14,11 @@
 namespace Solspace\Freeform\Services\Pro;
 
 use Carbon\Carbon;
-use craft\base\Component;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 
-class WidgetsService extends Component
+/** Plain service. */
+class WidgetsService
 {
     public const CHART_LINE = 'line';
     public const CHART_BAR = 'bar';

@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\Bundles\GarbageCollection;
 
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\PurgeUnfinalizedAssetsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Services\SettingsService;
-use yii\base\Application;
-use yii\base\Event;
 
 class UnfinalizedAssetCollector extends FeatureBundle
 {
@@ -19,13 +19,12 @@ class UnfinalizedAssetCollector extends FeatureBundle
         private SettingsService $settings,
         private FreeformQueueHandler $queueHandler,
     ) {
-        if (\Craft::$app->request->isConsoleRequest) {
+        if (app()->runningInConsole()) {
             return;
         }
 
-        Event::on(
-            Application::class,
-            Application::EVENT_AFTER_REQUEST,
+        SoftEvent::listen(
+            RequestHandled::class,
             [$this, 'removeUnfinalizedAssets']
         );
     }

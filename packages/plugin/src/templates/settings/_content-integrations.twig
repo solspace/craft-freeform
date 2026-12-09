@@ -26,9 +26,7 @@
 {% endmacro %}
 
 {% block content %}
-    {{ parent() }}
-    <input type="hidden" name="action" value="freeform/settings/save-settings">
-    {{ redirectInput('freeform/settings/content-integrations') }}
+    {{ parent() }}{{ redirectInput('freeform/settings/content-integrations') }}
     {{ csrfInput() }}
 
     <section class="ff-content-section" aria-label="{{ 'Content tools'|t('freeform') }}">

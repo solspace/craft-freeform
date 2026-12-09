@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Services;
 
 use craft\web\View;
+use CraftCms\Cms\View\Enums\Position;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Services\ClientAssetsService;
@@ -81,7 +82,7 @@ class ClientAssetsServiceTest extends TestCase
                 return json_decode(substr($script, 7, -2), true, flags: \JSON_THROW_ON_ERROR)
                     === 'https://example.test/assets/js/client/'.$entry['file'];
             }),
-            View::POS_READY,
+            Position::Ready->value,
             'ff-client-entry'
         );
 

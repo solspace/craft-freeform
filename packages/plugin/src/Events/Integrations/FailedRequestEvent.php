@@ -2,10 +2,14 @@
 
 namespace Solspace\Freeform\Events\Integrations;
 
-use craft\events\CancelableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
 class FailedRequestEvent extends CancelableEvent
 {
     private bool $retry = false;
@@ -14,9 +18,7 @@ class FailedRequestEvent extends CancelableEvent
         private ?Form $form,
         private IntegrationInterface $integration,
         private \Exception $exception,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getForm(): ?Form
     {

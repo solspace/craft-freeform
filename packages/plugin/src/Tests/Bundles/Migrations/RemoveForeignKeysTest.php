@@ -2,114 +2,74 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Migrations;
 
-use craft\base\PluginInterface;
-use craft\events\PluginEvent;
-use craft\services\Plugins;
+use CraftCms\Cms\Plugin\Contracts\PluginInterface;
+use CraftCms\Cms\Plugin\Events\PluginUninstalling;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Migrations\RemoveForeignKeys;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Event;
 
 #[CoversClass(RemoveForeignKeys::class)]
 class RemoveForeignKeysTest extends TestCase
 {
     use UsesCraft6Container;
 
-    private mixed $originalApp;
-    private mixed $originalYiiApp;
     private ?RemoveForeignKeys $bundle = null;
 
     protected function setUp(): void
     {
-        $this->originalApp = \Craft::$app;
-        $this->originalYiiApp = \Yii::$app;
+        if (!\in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
+            self::markTestSkipped('PDO SQLite is required.');
+        }
+
+        config(['database.connections.testing.prefix' => 'site_']);
+        DB::purge('testing');
     }
 
     protected function tearDown(): void
     {
         if ($this->bundle) {
-            Event::off(Plugins::class, Plugins::EVENT_BEFORE_UNINSTALL_PLUGIN, [$this->bundle, 'handleRemoveForeignKeys']);
+            Event::forget(PluginUninstalling::class);
         }
-        \Craft::$app = $this->originalApp;
-        \Yii::$app = $this->originalYiiApp;
     }
 
     public function testUninstallingAnotherPluginDoesNotAccessTheDatabase(): void
     {
         $freeform = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
         app()->instance(Freeform::class, $freeform);
-        $app = new class {
-            public array $loadedModules = [];
-
-            public function getDb(): never
-            {
-                throw new \RuntimeException('The database must not be accessed for another plugin.');
-            }
-        };
-        $app->loadedModules[Freeform::class] = $freeform;
-        \Craft::$app = \Yii::$app = $app;
-        $event = new PluginEvent(['plugin' => $this->createMock(PluginInterface::class)]);
+        $queries = 0;
+        DB::listen(static function () use (&$queries): void {
+            ++$queries;
+        });
 
         $this->bundle = new RemoveForeignKeys();
-        Event::trigger(Plugins::class, Plugins::EVENT_BEFORE_UNINSTALL_PLUGIN, $event);
-        $this->addToAssertionCount(1);
+        Event::dispatch(new PluginUninstalling($this->createStub(PluginInterface::class)));
+        self::assertSame(0, $queries);
     }
 
     public function testFreeformUninstallOnlyDropsKeysOnItsOwnPrefixedTables(): void
     {
         $freeform = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
         app()->instance(Freeform::class, $freeform);
-        $db = new class {
-            public string $tablePrefix = 'site.';
-            public object $schema;
-            public array $dropped = [];
 
-            public function createCommand(): object
-            {
-                return new class($this) {
-                    public function __construct(private object $db) {}
-
-                    public function dropForeignKey(string $name, string $table): self
-                    {
-                        $this->db->dropped[] = [$name, $table];
-
-                        return $this;
-                    }
-
-                    public function execute(): void {}
-                };
-            }
-        };
-        $db->schema = new class {
-            public function getTableSchemas(): array
-            {
-                return array_map(static fn ($name) => (object) [
-                    'name' => $name,
-                    'foreignKeys' => ['example_fk' => ['id' => 'id']],
-                ], ['site.freeform_submissions', 'site.freeform_submissions_contact_1', 'backup_site.freeform_submissions', 'siteXfreeform_submissions', 'site.entries']);
-            }
-        };
-        $app = new class($db) {
-            public array $loadedModules = [];
-
-            public function __construct(private object $db) {}
-
-            public function getDb(): object
-            {
-                return $this->db;
-            }
-        };
-        $app->loadedModules[Freeform::class] = $freeform;
-        \Craft::$app = \Yii::$app = $app;
+        DB::statement('CREATE TABLE site_freeform_parent (id INTEGER PRIMARY KEY)');
+        DB::statement('CREATE TABLE site_freeform_submissions (id INTEGER PRIMARY KEY, parentId INTEGER, FOREIGN KEY (parentId) REFERENCES site_freeform_parent(id))');
+        DB::statement('CREATE TABLE site_freeform_submissions_contact_1 (id INTEGER PRIMARY KEY, submissionId INTEGER, FOREIGN KEY (submissionId) REFERENCES site_freeform_submissions(id))');
+        DB::statement('CREATE TABLE backup_site_freeform_submissions (id INTEGER PRIMARY KEY, parentId INTEGER, FOREIGN KEY (parentId) REFERENCES site_freeform_parent(id))');
+        DB::statement('CREATE TABLE siteXfreeform_submissions (id INTEGER PRIMARY KEY, parentId INTEGER, FOREIGN KEY (parentId) REFERENCES site_freeform_parent(id))');
+        DB::statement('CREATE TABLE site_entries (id INTEGER PRIMARY KEY, parentId INTEGER, FOREIGN KEY (parentId) REFERENCES site_freeform_parent(id))');
 
         $this->bundle = new RemoveForeignKeys();
-        Event::trigger(Plugins::class, Plugins::EVENT_BEFORE_UNINSTALL_PLUGIN, new PluginEvent(['plugin' => $freeform]));
+        Event::dispatch(new PluginUninstalling($freeform));
 
-        $this->assertSame([
-            ['example_fk', 'site.freeform_submissions'],
-            ['example_fk', 'site.freeform_submissions_contact_1'],
-        ], $db->dropped);
+        self::assertSame([], Schema::getForeignKeys('freeform_submissions'));
+        self::assertSame([], Schema::getForeignKeys('freeform_submissions_contact_1'));
+        self::assertNotEmpty(Schema::getForeignKeys('entries'));
+        self::assertNotEmpty(DB::select('PRAGMA foreign_key_list(backup_site_freeform_submissions)'));
+        self::assertNotEmpty(DB::select('PRAGMA foreign_key_list(siteXfreeform_submissions)'));
     }
 }

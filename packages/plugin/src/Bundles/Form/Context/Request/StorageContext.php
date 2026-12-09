@@ -2,26 +2,42 @@
 
 namespace Solspace\Freeform\Bundles\Form\Context\Request;
 
-use Solspace\Freeform\Bundles\Form\SaveForm\LoadSavedForm;
-use Solspace\Freeform\Events\Fields\TransformValueEvent;
+use Solspace\Freeform\Bundles\Form\SaveForm\Events\LoadFormEvent;
+use Solspace\Freeform\Events\Fields\TransformFromStorageEvent;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\BeforeResetEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
+use Solspace\Freeform\Events\Forms\QuickLoadEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\ResetEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class StorageContext
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'loadStoredValues']);
-        Event::on(Form::class, Form::EVENT_BEFORE_HANDLE_REQUEST, [$this, 'loadStoredValues']);
-        Event::on(Form::class, Form::EVENT_QUICK_LOAD, [$this, 'loadStoredValues']);
-        Event::on(LoadSavedForm::class, Form::EVENT_FORM_LOADED, [$this, 'loadStoredValues']);
-        Event::on(Form::class, Form::EVENT_AFTER_HANDLE_REQUEST, [$this, 'storeCurrentValues'], null, false);
-        Event::on(Form::class, Form::EVENT_BEFORE_RESET, [$this, 'handleReset']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'loadStoredValues'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeHandleRequestEvent::class, [$this, 'loadStoredValues'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(QuickLoadEvent::class, [$this, 'loadStoredValues'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(LoadFormEvent::class, [$this, 'loadStoredValues'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterHandleRequestEvent::class, [$this, 'storeCurrentValues'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeResetEvent::class, [$this, 'handleReset'])
+        ;
     }
 
     public function loadStoredValues(FormEventInterface $event): void
@@ -45,8 +61,9 @@ class StorageContext
 
             $value = $storedValues[$field->getHandle()];
 
-            $event = new TransformValueEvent($field, $value);
-            Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_STORAGE, $event);
+            $event = app(FreeformDispatcher::class)->dispatch(
+                new TransformFromStorageEvent($field, $value)
+            );
 
             $field->setValue($event->getValue());
         }

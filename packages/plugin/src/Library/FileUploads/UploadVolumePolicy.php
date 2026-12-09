@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Library\FileUploads;
 
+use CraftCms\Cms\Support\Facades\Volumes;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Freeform;
@@ -20,7 +21,7 @@ class UploadVolumePolicy
     public function getViewableVolumes(): array
     {
         return array_values(array_filter(
-            \Craft::$app->getVolumes()->getViewableVolumes(),
+            Volumes::getViewableVolumes()->all(),
             fn ($volume) => $this->allowsVolume($volume),
         ));
     }
@@ -33,7 +34,7 @@ class UploadVolumePolicy
         if (false === filter_var($source, \FILTER_VALIDATE_INT) || $source < 1) {
             return false;
         }
-        $volume = \Craft::$app->getVolumes()->getVolumeById((int) $source);
+        $volume = Volumes::getVolumeById((int) $source);
 
         return $volume && $this->allowsVolume($volume);
     }

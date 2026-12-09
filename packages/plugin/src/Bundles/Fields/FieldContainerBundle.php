@@ -3,20 +3,17 @@
 namespace Solspace\Freeform\Bundles\Fields;
 
 use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class FieldContainerBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_COMPILE_ATTRIBUTES,
-            [$this, 'updateContainerAttributes'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CompileFieldAttributesEvent::class, [$this, 'updateContainerAttributes'])
+        ;
     }
 
     public function updateContainerAttributes(CompileFieldAttributesEvent $event): void
@@ -26,12 +23,12 @@ class FieldContainerBundle extends FeatureBundle
         }
 
         $field = $event->getField();
-        $request = \Craft::$app->request;
-        if ($request && $request->isCpRequest) {
-            $isFreeform = 'freeform' === $request->getSegment(1);
-            $isApi = 'api' === $request->getSegment(2);
-            $isForms = 'forms' === $request->getSegment(3);
-            $isWidget = 'widgets' === $request->getSegment(4);
+        $request = request();
+        if ($request->isCpRequest()) {
+            $isFreeform = 'freeform' === $request->segment(1);
+            $isApi = 'api' === $request->segment(2);
+            $isForms = 'forms' === $request->segment(3);
+            $isWidget = 'widgets' === $request->segment(4);
 
             // Builder metadata omits frontend hooks. Rendered previews and
             // dashboard forms need them for validation and conditional behavior.

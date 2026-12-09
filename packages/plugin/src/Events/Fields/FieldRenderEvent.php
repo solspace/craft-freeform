@@ -3,14 +3,15 @@
 namespace Solspace\Freeform\Events\Fields;
 
 use Solspace\Freeform\Fields\FieldInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class FieldRenderEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ * Prefer listening for render phase subclasses.
+ */
+class FieldRenderEvent
 {
-    public function __construct(private FieldInterface $field)
-    {
-        parent::__construct();
-    }
+    public function __construct(private FieldInterface $field) {}
 
     public function getField(): FieldInterface
     {

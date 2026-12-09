@@ -27,6 +27,8 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Twig\Markup;
 
+use function CraftCms\Cms\renderString;
+
 #[Type(
     name: 'HTML',
     typeShorthand: 'html',
@@ -79,7 +81,7 @@ class HtmlField extends AbstractField implements InputOnlyInterface, NoStorageIn
         $content = $this->getContent();
 
         if ($this->isTwig()) {
-            if (\Craft::$app->request->getIsCpRequest()) {
+            if (request()->isCpRequest()) {
                 return $content;
             }
 
@@ -95,7 +97,7 @@ class HtmlField extends AbstractField implements InputOnlyInterface, NoStorageIn
                     return (new IsolatedTwig())->render($content, $variables);
                 }
 
-                return \Craft::$app->view->renderString($content, $variables);
+                return renderString($content, $variables);
             }
         }
 

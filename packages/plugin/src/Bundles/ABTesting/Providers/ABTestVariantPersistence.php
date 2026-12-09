@@ -2,9 +2,13 @@
 
 namespace Solspace\Freeform\Bundles\ABTesting\Providers;
 
+use CraftCms\Cms\Cms;
+use Solspace\Freeform\Models\Eloquent\AbTestRepository;
 use Solspace\Freeform\Records\AbTests\AbTestAssignmentRecord;
 use Solspace\Freeform\Records\AbTests\AbTestRecord;
 use Solspace\Freeform\Records\AbTests\AbTestVariantRecord;
+
+use function CraftCms\Cms\craftAuth;
 
 class ABTestVariantPersistence
 {
@@ -20,7 +24,7 @@ class ABTestVariantPersistence
 
     public function getPersistedVariant(AbTestRecord $test): ?AbTestVariantRecord
     {
-        $user = \Craft::$app->user->getIdentity();
+        $user = craftAuth()->user();
         if ($user) {
             $assignment = AbTestAssignmentRecord::findOne([
                 'userId' => $user->id,
@@ -58,7 +62,7 @@ class ABTestVariantPersistence
         $name = $this->getCookieName($test);
         $value = $variant->uid;
 
-        $generalConfig = \Craft::$app->getConfig()->getGeneral();
+        $generalConfig = Cms::config();
 
         setcookie(
             $name,
@@ -76,7 +80,7 @@ class ABTestVariantPersistence
 
     private function persistUserAssignment(AbTestRecord $test, AbTestVariantRecord $variant): void
     {
-        $user = \Craft::$app->getUser()->getIdentity();
+        $user = craftAuth()->user();
         if (!$user) {
             return;
         }
@@ -94,7 +98,16 @@ class ABTestVariantPersistence
         $record->userId = $user->id;
         $record->abTestId = $test->id;
         $record->abVariantId = $variant->id;
-        $record->save();
+        if (AbTestRepository::isAvailable()) {
+            $row = (new AbTestRepository())->createAssignmentRow([
+                'userId' => (int) $record->userId,
+                'abTestId' => (int) $record->abTestId,
+                'abVariantId' => (int) $record->abVariantId,
+            ]);
+            AbTestAssignmentRecord::hydrateFromRow($record, $row);
+        } else {
+            $record->save();
+        }
     }
 
     private function getCookieName(AbTestRecord $test): string

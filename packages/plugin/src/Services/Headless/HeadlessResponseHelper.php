@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Services\Headless;
 
-use craft\web\Response;
 use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
@@ -15,23 +14,67 @@ class HeadlessResponseHelper
         private HeadlessStateService $stateService,
     ) {}
 
-    public function applyNoStore(Response $response): void
+    /**
+     * @param object{headers: object} $response Yii or Symfony/Illuminate response
+     */
+    public function applyNoStore(object $response): void
     {
-        $response->headers->set('Cache-Control', 'no-store');
+        foreach ($this->noStoreHeaders() as $name => $value) {
+            $response->headers->set($name, $value);
+        }
     }
 
-    public function applyPublicManifestCache(Response $response, Form $form): void
+    /**
+     * @param object{headers: object} $response Yii or Symfony/Illuminate response
+     */
+    public function applyPublicManifestCache(object $response, Form $form): void
     {
-        $etag = $this->buildManifestEtag($form);
-        $response->headers->set('Cache-Control', 'public, max-age=300');
-        $response->headers->set('ETag', $etag);
-        $response->headers->set('Vary', 'Origin');
+        foreach ($this->publicManifestCacheHeaders($form) as $name => $value) {
+            $response->headers->set($name, $value);
+        }
     }
 
-    public function applyProfileManifestCache(Response $response, HeadlessProfile $profile): void
+    /**
+     * @param object{headers: object} $response Yii or Symfony/Illuminate response
+     */
+    public function applyProfileManifestCache(object $response, HeadlessProfile $profile): void
     {
-        $response->headers->set('Cache-Control', $profile->cache);
-        $response->headers->set('Vary', 'Origin');
+        foreach ($this->profileManifestCacheHeaders($profile) as $name => $value) {
+            $response->headers->set($name, $value);
+        }
+    }
+
+    /**
+     * Header sets are framework-agnostic so both the Yii and the native Laravel controllers share them.
+     *
+     * @return array<string, string>
+     */
+    public function noStoreHeaders(): array
+    {
+        return ['Cache-Control' => 'no-store'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function publicManifestCacheHeaders(Form $form): array
+    {
+        return [
+            'Cache-Control' => 'public, max-age=300',
+            'ETag' => $this->buildManifestEtag($form),
+            'Vary' => 'Origin',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function profileManifestCacheHeaders(HeadlessProfile $profile): array
+    {
+        return [
+            'Cache-Control' => $profile->cache,
+            'Vary' => 'Origin',
+        ];
     }
 
     public function buildManifestEtag(Form $form): string

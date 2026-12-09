@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\OAuth\Providers;
 
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 
@@ -12,7 +13,7 @@ class OAuth2StateProvider extends FeatureBundle
     public function encryptState(int $integrationId, string $token): string
     {
         $cacheKey = $this->createKey($integrationId, $token);
-        \Craft::$app->cache->set($cacheKey, true, 60 * 5); // Cache for 5 minutes
+        Cache::put($cacheKey, true, 60 * 5); // Cache for 5 minutes
 
         $encryptionKey = EncryptionHelper::getKey();
         $data = json_encode([
@@ -40,8 +41,8 @@ class OAuth2StateProvider extends FeatureBundle
         $token = $data->token ?? null;
 
         $cacheKey = $this->createKey($id, $token);
-        if (\Craft::$app->cache->exists($cacheKey)) {
-            \Craft::$app->cache->delete($cacheKey);
+        if (Cache::has($cacheKey)) {
+            Cache::forget($cacheKey);
 
             return $id;
         }

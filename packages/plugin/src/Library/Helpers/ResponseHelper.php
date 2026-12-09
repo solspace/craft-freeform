@@ -2,8 +2,6 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use yii\web\Response;
-
 class ResponseHelper
 {
     private const POLICY_HEADER_KEY = 'Content-Security-Policy';
@@ -27,16 +25,7 @@ class ResponseHelper
 
         $compiledPolicy = implode('; ', $compiledPolicy);
 
-        $headers = $this->getResponse()->getHeaders();
-        if ($headers->get(self::POLICY_HEADER_KEY)) {
-            $headers->remove(self::POLICY_HEADER_KEY);
-        }
-
-        $headers->set('Content-Security-Policy', $compiledPolicy);
-    }
-
-    public function getResponse(): Response
-    {
-        return \Craft::$app->getResponse();
+        // Replace any prior CSP for this request (PHP header() replace=true).
+        header(self::POLICY_HEADER_KEY.': '.$compiledPolicy, true);
     }
 }

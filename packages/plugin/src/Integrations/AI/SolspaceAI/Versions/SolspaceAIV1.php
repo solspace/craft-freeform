@@ -9,6 +9,7 @@ use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
 use Solspace\Freeform\Library\AI\FormGenerationResponse;
 use Solspace\Freeform\Library\AI\ReferenceFile;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
 
@@ -109,7 +110,7 @@ class SolspaceAIV1 extends BaseSolspaceAIIntegration implements SingletonIntegra
     public function listModels(bool $refresh = false): array
     {
         try {
-            $client = \Craft::createGuzzleClient([
+            $client = GuzzleHelper::client([
                 'headers' => [
                     'Authorization' => 'Bearer '.$this->getApiKey(),
                 ],

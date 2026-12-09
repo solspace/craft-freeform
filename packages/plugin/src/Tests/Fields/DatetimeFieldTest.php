@@ -196,7 +196,7 @@ class DatetimeFieldTest extends TestCase
     }
 
     #[DataProvider('nativeValues')]
-    public function testEmptyAndInvalidNativeValuesDoNotProduceDates(string $type): void
+    public function testEmptyAndInvalidNativeValuesDoNotProduceDates(string $type, string $_value = '', string $_expectedInputType = ''): void
     {
         $field = $this->createField($type);
         foreach (['', 'invalid'] as $value) {

@@ -6,16 +6,20 @@ use craft\web\UploadedFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Events\Files\BeforeUploadEvent;
 use Solspace\Freeform\Events\Files\UploadEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page\Buttons\PageButtons;
 use Solspace\Freeform\Services\FilesService;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(FilesService::class)]
 class FilesServiceTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     private array $originalFiles;
     private array $originalPost;
 
@@ -77,7 +81,7 @@ class FilesServiceTest extends TestCase
 
         // Stop accepted uploads at the first side effect; rejected uploads must never reach it.
         $reachedUpload = false;
-        $service->on(FilesService::EVENT_BEFORE_UPLOAD, static function (UploadEvent $event) use (&$reachedUpload) {
+        $this->dispatcher->listen(BeforeUploadEvent::class, static function (UploadEvent $event) use (&$reachedUpload) {
             $reachedUpload = true;
             $event->isValid = false;
         });

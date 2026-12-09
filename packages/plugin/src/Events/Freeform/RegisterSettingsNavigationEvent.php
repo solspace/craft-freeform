@@ -2,26 +2,32 @@
 
 namespace Solspace\Freeform\Events\Freeform;
 
-use Solspace\Freeform\Events\ArrayableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class RegisterSettingsNavigationEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}
+ * when the Freeform settings navigation is built, so listeners can add headers and items.
+ *
+ * Replaces the legacy `SettingsService::EVENT_REGISTER_SETTINGS_NAVIGATION` Yii event.
+ */
+class RegisterSettingsNavigationEvent
 {
     /** @var array */
     private $navigation;
 
-    /**
-     * NavigationEvent constructor.
-     */
     public function __construct(array $navigation)
     {
         $this->navigation = $navigation;
-
-        parent::__construct([]);
     }
 
     public function fields(): array
     {
         return ['navigation'];
+    }
+
+    public function toArray(): array
+    {
+        return ['navigation' => $this->navigation];
     }
 
     public function getNavigation(): array

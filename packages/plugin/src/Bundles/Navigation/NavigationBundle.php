@@ -2,45 +2,43 @@
 
 namespace Solspace\Freeform\Bundles\Navigation;
 
-use craft\web\View;
+use CraftCms\Cms\Support\Facades\Plugins;
+use CraftCms\Cms\View\Events\PageTemplateRendering;
+use Illuminate\Support\Facades\Event;
 use Solspace\Freeform\Events\Freeform\RegisterCpSubnavItemsEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Resources\ActivityBadgeLegacyAsset;
+use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Settings;
-use Solspace\Freeform\Resources\Bundles\ActivityBadgeBundle;
-use yii\base\Event;
 
 class NavigationBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(View::class, View::EVENT_BEFORE_RENDER_PAGE_TEMPLATE, [$this, 'attachActivityBadgeScript']);
+        Event::listen(PageTemplateRendering::class, [$this, 'attachActivityBadgeScript']);
 
-        Event::on(
-            Freeform::class,
-            Freeform::EVENT_REGISTER_SUBNAV_ITEMS,
-            [$this, 'registerNavigationItems']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterCpSubnavItemsEvent::class, [$this, 'registerNavigationItems'])
+        ;
 
-        Event::on(
-            Freeform::class,
-            Freeform::EVENT_REGISTER_SUBNAV_ITEMS,
-            [$this, 'attachBadgeCount']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterCpSubnavItemsEvent::class, [$this, 'attachBadgeCount'])
+        ;
     }
 
-    public function attachActivityBadgeScript(): void
+    public function attachActivityBadgeScript(PageTemplateRendering $event): void
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->getIsConsoleRequest() || !$request->getIsCpRequest()
+        if (app()->runningInConsole() || !request()->isCpRequest()
             || !$this->plugin()->settings->getSettingsModel()->isActivityLoggingEnabled()
             || !(PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS)
                 || PermissionHelper::checkPermission(Freeform::PERMISSION_ACTIVITY_ACCESS))) {
             return;
         }
 
-        \Craft::$app->getView()->registerAssetBundle(ActivityBadgeBundle::class);
+        SoftAssetRegistrar::register(ActivityBadgeLegacyAsset::class);
     }
 
     public function registerNavigationItems(RegisterCpSubnavItemsEvent $event): void
@@ -85,7 +83,7 @@ class NavigationBundle extends FeatureBundle
 
         if ($canAccessNotifications || $canAccessPdfTemplates) {
             $settings = $freeform->settings->getSettingsModel();
-            $path = \Craft::$app->getRequest()->getPathInfo();
+            $path = (string) request()->path();
             $subnav = [];
             if ($canAccessNotifications) {
                 if (Settings::EMAIL_TEMPLATE_METHOD_FORM !== $settings->emailTemplateMethod) {
@@ -135,8 +133,7 @@ class NavigationBundle extends FeatureBundle
         );
 
         if ($showImportExport) {
-            $request = \Craft::$app->getRequest();
-            $path = $request->getPathInfo();
+            $path = (string) request()->path();
 
             // Determine default subnav landing
             if ($canAccessExportProfiles) {
@@ -182,12 +179,11 @@ class NavigationBundle extends FeatureBundle
                     'sel' => str_starts_with($path, 'freeform/import/forms'),
                 ];
 
-                $plugins = \Craft::$app->getPlugins();
                 foreach ([
                     'express-forms' => ['Express Forms', 'freeform/import/express-forms'],
                     'formie' => ['Formie (v3)', 'freeform/import/formie/v3'],
                 ] as $handle => [$label, $url]) {
-                    if ($plugins->isPluginInstalled($handle) && $plugins->isPluginEnabled($handle)) {
+                    if (Plugins::isPluginInstalled($handle) && Plugins::isPluginEnabled($handle)) {
                         $subnav['import-'.$handle] = [
                             'id' => 'import-'.$handle,
                             'label' => Freeform::t($label),
@@ -211,7 +207,7 @@ class NavigationBundle extends FeatureBundle
         }
 
         if ($canAccessSettings) {
-            $path = \Craft::$app->getRequest()->getPathInfo();
+            $path = (string) request()->path();
             $subnav = [];
             $group = null;
             foreach ($freeform->settings->getSettingsNavigation() as $id => $item) {

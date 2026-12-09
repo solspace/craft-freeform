@@ -13,7 +13,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Services\FormCardAnalyticsService;
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[CoversClass(FormCardAnalyticsService::class)]
 class FormCardAnalyticsServiceTest extends TestCase

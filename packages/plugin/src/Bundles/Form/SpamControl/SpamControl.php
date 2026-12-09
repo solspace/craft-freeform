@@ -2,39 +2,47 @@
 
 namespace Solspace\Freeform\Bundles\Form\SpamControl;
 
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
+use Solspace\Freeform\Events\Forms\AfterValidateEvent;
+use Solspace\Freeform\Events\Forms\BeforeResetEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Events\Forms\ResetEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
+use Solspace\Freeform\Events\Submissions\AfterSubmitEvent;
 use Solspace\Freeform\Events\Submissions\SubmitEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\SpamReasonRepository;
 use Solspace\Freeform\Records\SpamReasonRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\SettingsService;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
 
 class SpamControl extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(Form::class, Form::EVENT_AFTER_HANDLE_REQUEST, [$this, 'redirectPage']);
-        Event::on(Form::class, Form::EVENT_AFTER_VALIDATE, [$this, 'handleValidation']);
-        Event::on(Form::class, Form::EVENT_BEFORE_RESET, [$this, 'handleFormReset']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterHandleRequestEvent::class, [$this, 'redirectPage'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterValidateEvent::class, [$this, 'handleValidation'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeResetEvent::class, [$this, 'handleFormReset'])
+        ;
 
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_AFTER_SUBMIT,
-            [$this, 'persistSpamReasons']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'persistSpamReasons'])
+        ;
     }
 
     public function redirectPage(HandleRequestEvent $event): void
     {
         $spamReasons = $this->getSpamReasons($event->getForm());
         if ($spamReasons && $this->getSettingsService()->isSpamBehaviorReloadForm()) {
-            \Craft::$app->response->redirect($event->getRequest()->getUrl());
+            redirect($event->getRequest()->fullUrl())->send();
         }
     }
 
@@ -62,13 +70,24 @@ class SpamControl extends FeatureBundle
         }
 
         $spamReasons = $form->getSpamReasons();
+        $eloquent = SpamReasonRepository::isAvailable() ? new SpamReasonRepository() : null;
         foreach ($spamReasons as $reason) {
             $record = new SpamReasonRecord();
             $record->submissionId = $submission->getId();
             $record->reasonType = $reason['type'];
             $record->reasonMessage = $reason['message'];
             $record->reasonValue = $reason['value'];
-            $record->save();
+            if ($eloquent) {
+                $row = $eloquent->createRow([
+                    'submissionId' => (int) $record->submissionId,
+                    'reasonType' => $record->reasonType,
+                    'reasonMessage' => $record->reasonMessage,
+                    'reasonValue' => $record->reasonValue,
+                ]);
+                SpamReasonRecord::hydrateFromRow($record, $row);
+            } else {
+                $record->save();
+            }
         }
     }
 

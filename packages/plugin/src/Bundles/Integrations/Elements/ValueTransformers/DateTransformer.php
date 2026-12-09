@@ -2,11 +2,10 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\Elements\ValueTransformers;
 
-use craft\fields\Date;
+use CraftCms\Cms\Field\Date;
 use Solspace\Freeform\Events\Integrations\ElementIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class DateTransformer extends FeatureBundle
 {
@@ -17,13 +16,11 @@ class DateTransformer extends FeatureBundle
         'dateUpdated',
     ];
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            ElementIntegrationInterface::class,
-            ElementIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'transformValue']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'transformValue'])
+        ;
     }
 
     public function transformValue(ProcessValueEvent $event): void

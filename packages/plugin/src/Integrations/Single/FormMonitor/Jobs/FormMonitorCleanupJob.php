@@ -2,28 +2,26 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\Jobs;
 
-use craft\helpers\Db;
-use craft\queue\BaseJob;
+use CraftCms\Cms\Support\Facades\Elements;
+use CraftCms\Cms\Support\Query;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Jobs\FreeformJob;
 
-class FormMonitorCleanupJob extends BaseJob
+class FormMonitorCleanupJob extends FreeformJob
 {
     public function execute($queue): void
     {
         $date = new \DateTime('-1 days');
         $date->setTimezone(new \DateTimeZone('UTC'));
 
+        $dateColumn = Submission::TABLE_STD.'.dateCreated';
+        $requestColumn = Submission::TABLE_STD.'.requestId';
+
         $query = Submission::find()
             ->isHidden(true)
-            ->andWhere(
-                Db::parseDateParam(
-                    Db::rawTableShortName(Submission::TABLE.'.[[dateCreated]]'),
-                    $date,
-                    '<',
-                )
-            )
-            ->andWhere(['IS NOT', Db::rawTableShortName(Submission::TABLE.'.[[requestId]]'), null])
+            ->where($dateColumn, '<', Query::prepareDateForDb($date))
+            ->whereNotNull($requestColumn)
         ;
 
         if (!$query->exists()) {
@@ -32,12 +30,12 @@ class FormMonitorCleanupJob extends BaseJob
 
         foreach ($query->batch() as $submissions) {
             foreach ($submissions as $submission) {
-                \Craft::$app->elements->deleteElement($submission, true);
+                Elements::deleteElement($submission, true);
             }
         }
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Clean-up Form Monitor data');
     }

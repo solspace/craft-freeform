@@ -4,18 +4,18 @@ namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\Links\Link;
 use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class GenerateLinksEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class GenerateLinksEvent
 {
     private array $links = [];
 
-    public function __construct(private Form $form, private \stdClass $formData)
-    {
-        parent::__construct();
-    }
+    public function __construct(private Form|\stdClass $form, private \stdClass $formData) {}
 
-    public function getForm(): Form
+    public function getForm(): Form|\stdClass
     {
         return $this->form;
     }

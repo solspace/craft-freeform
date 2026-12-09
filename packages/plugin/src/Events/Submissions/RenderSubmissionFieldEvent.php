@@ -4,19 +4,20 @@ namespace Solspace\Freeform\Events\Submissions;
 
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Twig\Markup;
-use yii\base\Event;
 
-class RenderSubmissionFieldEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class RenderSubmissionFieldEvent
 {
     private ?Markup $output = null;
 
     public function __construct(
         private FieldInterface $field,
         private Submission $submission,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getField(): FieldInterface
     {

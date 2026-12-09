@@ -3,11 +3,15 @@
 namespace Solspace\Freeform\Events\Mailer;
 
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class RenderEmailEvent extends ArrayableEvent
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}
+ * before an email notification is rendered, so listeners can add or alter Twig variables.
+ */
+class RenderEmailEvent
 {
     private array $fieldValues = [];
 
@@ -18,8 +22,6 @@ class RenderEmailEvent extends ArrayableEvent
         private ?Submission $submission = null
     ) {
         $this->fieldValues = $this->twigVariables;
-
-        parent::__construct();
     }
 
     public function fields(): array
@@ -67,7 +69,7 @@ class RenderEmailEvent extends ArrayableEvent
     }
 
     /**
-     * @deprecated in v5.11.0. Use ::getTwigVariables() instead.
+     * @deprecated in v5.11.0. Use::getTwigVariables() instead.
      */
     public function getFieldValues(): array
     {
@@ -75,7 +77,7 @@ class RenderEmailEvent extends ArrayableEvent
     }
 
     /**
-     * @deprecated in v5.11.0. Use ::getTwigVariable() instead.
+     * @deprecated in v5.11.0. Use::getTwigVariable() instead.
      */
     public function getFieldValue(string $key): mixed
     {
@@ -83,7 +85,7 @@ class RenderEmailEvent extends ArrayableEvent
     }
 
     /**
-     * @deprecated in v5.11.0. Use ::setTwigVariables() instead.
+     * @deprecated in v5.11.0. Use::setTwigVariables() instead.
      */
     public function setFieldValues(array $fieldValues): self
     {
@@ -93,7 +95,7 @@ class RenderEmailEvent extends ArrayableEvent
     }
 
     /**
-     * @deprecated in v5.11.0. Use ::setTwigVariable() instead.
+     * @deprecated in v5.11.0. Use::setTwigVariable() instead.
      */
     public function setFieldValue(string $key, mixed $value): self
     {

@@ -4,9 +4,34 @@ use CraftCms\Yii2Adapter\ClassAliases;
 
 echo "Freeform: Unit Test Suite\n";
 
-require_once getenv('FREEFORM_TEST_AUTOLOAD') ?: __DIR__.'/../../../../vendor/autoload.php';
+$defaultAutoload = __DIR__.'/../../../../vendor/autoload.php';
+$envAutoload = getenv('FREEFORM_TEST_AUTOLOAD');
+$autoloadPath = $defaultAutoload;
 
-(new ClassAliases())->register();
+if (\is_string($envAutoload) && '' !== trim($envAutoload)) {
+    $trimmedAutoload = trim($envAutoload);
+    if (is_file($trimmedAutoload)) {
+        $autoloadPath = $trimmedAutoload;
+    } elseif (\in_array(strtolower($trimmedAutoload), ['1', 'true', 'yes', 'on'], true)) {
+        foreach ([
+            '/var/www/html/vendor/autoload.php',
+            \dirname(__DIR__, 5).'/vendor/autoload.php',
+            \dirname(__DIR__, 6).'/vendor/autoload.php',
+            \dirname(__DIR__, 6).'/dev/craft-6/vendor/autoload.php',
+        ] as $candidateAutoload) {
+            if (is_file($candidateAutoload)) {
+                $autoloadPath = $candidateAutoload;
+                break;
+            }
+        }
+    }
+}
+
+require_once $autoloadPath;
+
+if (class_exists(ClassAliases::class)) {
+    (new ClassAliases())->register();
+}
 
 if (!class_exists(Craft::class)) {
     class Craft
@@ -33,5 +58,25 @@ if (!class_exists(Craft::class)) {
 }
 
 if (!class_exists(Yii::class)) {
-    require_once __DIR__.'/../../../../vendor/yiisoft/yii2/Yii.php';
+    $vendorYii = \dirname($autoloadPath).'/yiisoft/yii2/Yii.php';
+    require_once is_file($vendorYii) ? $vendorYii : __DIR__.'/../../../../vendor/yiisoft/yii2/Yii.php';
 }
+
+// Default Craft 6 (Laravel) container for every test so facades, `request()`,
+// `app()->getLocale()` etc. resolve without the full Craft app. Tests that need
+// more (database, stubbed services) use `UsesCraft6Container`, which rebuilds it.
+// When PHPUnit runs via the Craft site vendor, Freeform's autoload-dev is absent —
+// load Tests\Helpers explicitly.
+foreach ([
+    'LegacyServiceProxy.php',
+    'LegacyCacheProxy.php',
+    'LegacyAuthManager.php',
+    'LegacyProjectConfigProxy.php',
+    'LegacyIdentity.php',
+    'BridgeRequest.php',
+    'BridgeApplication.php',
+    'LegacyCraftAppBridge.php',
+] as $helper) {
+    require_once __DIR__.'/Helpers/'.$helper;
+}
+Solspace\Freeform\Tests\Helpers\LegacyCraftAppBridge::install();

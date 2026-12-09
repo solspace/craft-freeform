@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\AI\FormGenerationException;
 use Solspace\Freeform\Library\AI\FormGenerationStore;
 use Solspace\Freeform\Library\AI\PendingFormGeneration;
-use yii\base\Security;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use yii\log\Logger;
 
 #[CoversClass(FormGenerationStore::class)]
@@ -15,14 +15,12 @@ class FormGenerationStoreTest extends TestCase
 {
     private string $directory;
     private FormGenerationStore $store;
-    private Security $security;
     private string $requestId;
 
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir().'/ff-ai-'.bin2hex(random_bytes(8));
-        $this->security = new Security();
-        $this->store = new FormGenerationStore($this->directory, 'test-secret-key', $this->security);
+        $this->store = new FormGenerationStore($this->directory, 'test-secret-key');
         $this->requestId = str_repeat('a', 32);
     }
 
@@ -223,8 +221,8 @@ class FormGenerationStoreTest extends TestCase
     private function changeState(string $id, array $changes): void
     {
         $path = $this->directory.'/'.$id.'.status';
-        $state = json_decode($this->security->decryptByKey(file_get_contents($path), 'test-secret-key'), true);
+        $state = json_decode(SecurityHelper::decryptByKey(file_get_contents($path), 'test-secret-key'), true);
         $state = array_replace($state, $changes);
-        file_put_contents($path, $this->security->encryptByKey(json_encode($state), 'test-secret-key'));
+        file_put_contents($path, SecurityHelper::encryptByKey(json_encode($state), 'test-secret-key'));
     }
 }

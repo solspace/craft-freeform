@@ -5,10 +5,12 @@ namespace Solspace\Freeform\Tests\Library\Serialization;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Collections\Collection;
+use Solspace\Freeform\Library\Persistence\SoftRecord;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificationNormalizer;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificatorInterface;
+use Solspace\Freeform\Models\Settings;
 
 #[CoversClass(FreeformSerializer::class)]
 class FreeformSerializerTest extends TestCase
@@ -85,6 +87,38 @@ class FreeformSerializerTest extends TestCase
             $output
         );
     }
+
+    public function testSoftRecordSerializesAttributesWithoutDatabaseConnection(): void
+    {
+        $serializer = new FreeformSerializer();
+        $record = new TestSoftRecord();
+        $record->id = 42;
+        $record->name = 'Wrapper One';
+        $record->handle = 'wrapperOne';
+
+        $decoded = json_decode($serializer->serialize($record, 'json'), true);
+
+        $this->assertSame([
+            'id' => 42,
+            'name' => 'Wrapper One',
+            'handle' => 'wrapperOne',
+        ], $decoded);
+    }
+
+    public function testSettingsSerializesWithoutCircularMessageBag(): void
+    {
+        $serializer = new FreeformSerializer();
+        $settings = new Settings();
+        $settings->addError('pluginName', 'Example validation message');
+
+        $decoded = json_decode($serializer->serialize($settings, 'json'), true, 512, \JSON_THROW_ON_ERROR);
+
+        $this->assertIsArray($decoded);
+        $this->assertArrayHasKey('pluginName', $decoded);
+        $this->assertArrayHasKey('defaults', $decoded);
+        $this->assertIsArray($decoded['defaults']);
+        $this->assertArrayNotHasKey('errors', $decoded);
+    }
 }
 
 class TestCustomArray implements CustomNormalizerInterface
@@ -124,3 +158,5 @@ class TestToIdentifier implements IdentificatorInterface
 }
 
 class TestCollection extends Collection {}
+
+class TestSoftRecord extends SoftRecord {}

@@ -2,9 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Form\SpamControl\Checks;
 
-use craft\db\Query;
-use craft\db\Table;
-use Solspace\Freeform\Elements\Submission;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Models\Settings;
@@ -30,22 +28,13 @@ class ThrottleSubmissions extends AbstractCheck
         $date = new \DateTime("-1 {$interval}", new \DateTimeZone('UTC'));
         $date = $date->format('Y-m-d H:i:s');
 
-        $submissions = Submission::TABLE;
-
-        $query = (new Query())
-            ->select("COUNT({$submissions}.[[id]])")
-            ->from($submissions)
-            ->where(["{$submissions}.[[formId]]" => $form->getId()])
-            ->andWhere("{$submissions}.[[dateCreated]] > :date", ['date' => $date])
+        $submissionCount = (int) DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->where('s.formId', $form->getId())
+            ->where('s.dateCreated', '>', $date)
+            ->whereNull('e.dateDeleted')
+            ->count('s.id')
         ;
-
-        $elements = Table::ELEMENTS;
-        $query->innerJoin(
-            $elements,
-            "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-        );
-
-        $submissionCount = (int) $query->scalar();
 
         if ($throttleCount <= $submissionCount) {
             $form->addError(Freeform::t('There was an error processing your submission. Please try again later.'));

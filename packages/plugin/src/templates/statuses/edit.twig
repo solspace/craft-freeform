@@ -6,7 +6,10 @@
 {% set saveShortcutRedirect = 'freeform/settings/statuses/{id}' %}
 
 {% set fullPageForm = true %}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\ColorPickerBundle') %}
+{% set mainFormAttributes = { action: cpUrl('freeform/settings/statuses/save') } %}
+{% if not craft.freeform.softCpAssets %}
+    {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\ColorPickerLegacyAsset') %}
+{% endif %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -29,7 +32,6 @@
 
 {% block content %}
 
-    <input type="hidden" name="action" value="freeform/statuses/save">
     {{ redirectInput('freeform/settings/statuses') }}
     {% if status.id %}<input type="hidden" name="statusId" value="{{ status.id }}">{% endif %}
     {{ csrfInput() }}

@@ -2,23 +2,27 @@
 
 namespace Solspace\Freeform\Events\Integrations;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Models\IntegrationModel;
 
-class SaveEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeSaveEvent} and {@see AfterSaveEvent}.
+ */
+class SaveEvent extends CancelableEvent
 {
     public function __construct(
         private IntegrationModel $model,
         private IntegrationInterface $integration,
-        private bool $new
-    ) {
-        parent::__construct();
-    }
+        private bool $new,
+    ) {}
 
     public function fields(): array
     {
-        return array_merge(parent::fields(), ['model', 'integration', 'new']);
+        return ['isValid', 'model', 'integration', 'new'];
     }
 
     public function getModel(): IntegrationModel

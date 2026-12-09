@@ -2,26 +2,23 @@
 
 namespace Solspace\Freeform\Integrations\Elements\User\EventListeners;
 
-use craft\elements\User as CraftUser;
-use craft\helpers\Db;
-use Solspace\Freeform\Events\Integrations\ElementIntegrations\ValidateEvent;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\User\Elements\User as CraftUser;
+use Solspace\Freeform\Events\Integrations\ElementIntegrations\AfterValidateEvent;
 use Solspace\Freeform\Integrations\Elements\User\User;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class ExistingUserCheck extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            ElementIntegrationInterface::class,
-            ElementIntegrationInterface::EVENT_AFTER_VALIDATE,
-            [$this, 'checkForExistingUser']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterValidateEvent::class, [$this, 'checkForExistingUser'])
+        ;
     }
 
-    public function checkForExistingUser(ValidateEvent $event): void
+    public function checkForExistingUser(AfterValidateEvent $event): void
     {
         $integration = $event->getIntegration();
         if (!$integration instanceof User) {
@@ -38,24 +35,24 @@ class ExistingUserCheck extends FeatureBundle
         $isUsernameMapped = $mapping->isSourceMapped('username');
 
         if ($isUsernameMapped) {
-            $usernameSearch = CraftUser::find()->username(Db::escapeParam($element->username));
+            $usernameSearch = CraftUser::find()->username(Query::escapeParam($element->username));
             if ($element->id) {
                 $usernameSearch->id('!= '.$element->id);
             }
 
             if ($usernameSearch->exists()) {
-                $element->addError('username', \Craft::t('app', 'Username already exists.'));
+                $element->addError('username', \CraftCms\Cms\t('Username already exists.', [], 'app'));
             }
         }
 
         if ($isEmailMapped) {
-            $emailSearch = CraftUser::find()->email(Db::escapeParam($element->email));
+            $emailSearch = CraftUser::find()->email(Query::escapeParam($element->email));
             if ($element->id) {
                 $emailSearch->id('!= '.$element->id);
             }
 
             if ($emailSearch->exists()) {
-                $element->addError('email', \Craft::t('app', 'Email is in use already.'));
+                $element->addError('email', \CraftCms\Cms\t('Email is in use already.', [], 'app'));
             }
         }
     }

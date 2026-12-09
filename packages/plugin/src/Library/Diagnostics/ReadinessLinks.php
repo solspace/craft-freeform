@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Diagnostics;
 
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 
@@ -14,7 +14,7 @@ class ReadinessLinks
     public function __construct(?\Closure $can = null, ?\Closure $url = null, private bool $allowFileTemplateEdit = true)
     {
         $this->can = $can ?? \Closure::fromCallable([PermissionHelper::class, 'checkPermission']);
-        $this->url = $url ?? \Closure::fromCallable([UrlHelper::class, 'cpUrl']);
+        $this->url = $url ?? \Closure::fromCallable([Url::class, 'cpUrl']);
     }
 
     public function getLinks(array $issue, string $kind): array

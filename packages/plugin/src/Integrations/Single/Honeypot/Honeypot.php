@@ -7,6 +7,8 @@ use Solspace\Freeform\Attributes\Property\Input\Text;
 use Solspace\Freeform\Attributes\Property\Input\TextArea;
 use Solspace\Freeform\Attributes\Property\Middleware;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
+use Solspace\Freeform\Events\Honeypot\RenderHoneypotEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\BaseIntegration;
 use Solspace\Freeform\Library\Integrations\EnabledByDefault\EnabledByDefaultTrait;
 use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
@@ -20,6 +22,10 @@ use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
 class Honeypot extends BaseIntegration implements SingletonIntegrationInterface
 {
     use EnabledByDefaultTrait;
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderHoneypotEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_HONEYPOT = 'render-honeypot';
 
     private const DEFAULT_INPUT_NAME = 'freeform_form_handle';

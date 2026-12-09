@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Bundles\Attributes\Property;
 
 use Carbon\Carbon;
-use craft\helpers\StringHelper;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
 use Solspace\Freeform\Attributes\Property\DefaultValueGeneratorInterface;
 use Solspace\Freeform\Attributes\Property\Delimiter;
@@ -42,7 +41,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
-use yii\di\Container;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 
 /**
  * @template T of object
@@ -161,7 +160,7 @@ class PropertyProvider
             /** @var Section $section */
             $fallbackLabel = StringHelper::dasherize($property->getName());
             $fallbackLabel = StringHelper::replace($fallbackLabel, '-', ' ');
-            $fallbackLabel = StringHelper::toTitleCase($fallbackLabel, \Craft::$app->language ?? 'en');
+            $fallbackLabel = StringHelper::toTitleCase($fallbackLabel, app()->getLocale() ?? 'en');
 
             $attribute->section = $section?->handle;
             $attribute->type = $this->processType($property, $attribute);
@@ -493,8 +492,8 @@ class PropertyProvider
         $attribute->visible = $this->checker->can($limitation->expression, $limitation->includes);
     }
 
-    private function getContainer(): Container
+    private function getContainer(): mixed
     {
-        return \Craft::$container;
+        return app();
     }
 }

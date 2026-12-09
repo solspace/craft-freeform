@@ -17,6 +17,7 @@ use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
+use Solspace\Freeform\Library\Integrations\OwnsValueProcessingInterface;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegration;
 
 #[Edition(Edition::PRO)]
@@ -27,7 +28,7 @@ use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegration;
     readme: __DIR__.'/README.md',
     iconPath: __DIR__.'/icon.svg',
 )]
-class Supabase extends CRMIntegration
+class Supabase extends CRMIntegration implements OwnsValueProcessingInterface
 {
     public const TYPE_JSON = 'supabase-json';
 

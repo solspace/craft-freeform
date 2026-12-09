@@ -1,6 +1,8 @@
 import { APIError } from "@ff-client/types/api";
+import { resolveNativeUrl } from "@ff-client/utils/native-api";
 import { generateUrl } from "@ff-client/utils/urls";
 import axios from "axios";
+import freeformConfig from "../freeform/freeform.config";
 
 declare global {
   interface Window {
@@ -39,6 +41,22 @@ if (axios.defaults.headers.get) {
 if (axios.defaults.headers.post) {
   axios.defaults.headers.post.Accept = "application/json";
 }
+
+// Native API (default on; `FREEFORM_NATIVE_API=0` to roll back): rewrite to native routes when listed.
+axios.interceptors.request.use((config) => {
+  const nativeUrl = resolveNativeUrl(
+    freeformConfig.api,
+    config.method,
+    config.url,
+    axios.defaults.baseURL ?? "",
+  );
+
+  if (nativeUrl) {
+    config.url = nativeUrl;
+  }
+
+  return config;
+});
 
 // Inject the Craft CSRF token in all POST requests
 axios.interceptors.request.use((config) => {

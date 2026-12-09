@@ -2,16 +2,16 @@
 
 namespace Solspace\Freeform\Library\Database;
 
-use craft\db\Connection;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
 /**
  * Cleans only relationships declared by Freeform, including physical content tables.
+ *
+ * Illuminate DB.
  */
 class OrphanCleanup
 {
-    public function __construct(private Connection $db) {}
-
     /**
      * Counts include descendants of orphaned parents, once per table. Nullable
      * SET NULL relationships are cleared instead of deleting their owning rows.
@@ -21,7 +21,7 @@ class OrphanCleanup
     public function run(bool $apply = false): array
     {
         if ($apply) {
-            return $this->db->transaction(fn () => $this->clean(true));
+            return DB::transaction(fn () => $this->clean(true));
         }
 
         return $this->clean(false);
@@ -29,21 +29,20 @@ class OrphanCleanup
 
     protected function createRepair(): ForeignKeyRepair
     {
-        return new ForeignKeyRepair($this->db);
+        return new ForeignKeyRepair();
     }
 
     private function clean(bool $apply): array
     {
         $repair = $this->createRepair();
-        $schema = $this->db->getSchema();
         $relationships = [];
         foreach ($repair->getDefinitions() as $definition) {
             $result = $repair->inspect($definition, checkOrphans: false);
             if (!\in_array($result['status'], ['ok', 'missing'], true)) {
                 throw new \RuntimeException($definition[1].': '.$result['message']);
             }
-            $definition[1] = $schema->getRawTableName($definition[1]);
-            $definition[3] = $schema->getRawTableName($definition[3]);
+            $definition[1] = SoftSchema::rawName($definition[1]);
+            $definition[3] = SoftSchema::rawName($definition[3]);
             $relationships[$definition[1]][] = $definition;
         }
 
@@ -56,21 +55,30 @@ class OrphanCleanup
 
         $results = [];
         foreach (array_reverse($plans, true) as $table => $plan) {
-            $quoted = $this->db->quoteTableName($table);
+            $soft = SoftSchema::softName($table);
+            $quoted = SoftSchema::quoteTable($soft);
             $deleted = $cleared = 0;
             if ($plan['delete']) {
-                $deleted = $apply
-                    ? $this->db->createCommand()->delete($table, $plan['delete'])->execute()
-                    : (int) $this->db->createCommand('SELECT COUNT(*) FROM '.$quoted.' WHERE '.$plan['delete'])->queryScalar();
+                if ($apply) {
+                    $deleted = DB::affectingStatement('DELETE FROM '.$quoted.' WHERE '.$plan['delete']);
+                } else {
+                    $deleted = (int) (DB::selectOne('SELECT COUNT(*) AS aggregate FROM '.$quoted.' WHERE '.$plan['delete'])->aggregate ?? 0);
+                }
             }
             foreach ($plan['clear'] as [$columns, $condition]) {
                 // Rows already scheduled for deletion must not be counted twice.
                 if ($plan['delete']) {
                     $condition = '('.$condition.') AND NOT ('.$plan['delete'].')';
                 }
-                $cleared += $apply
-                    ? $this->db->createCommand()->update($table, array_fill_keys($columns, null), $condition)->execute()
-                    : (int) $this->db->createCommand('SELECT COUNT(*) FROM '.$quoted.' WHERE '.$condition)->queryScalar();
+                if ($apply) {
+                    $sets = [];
+                    foreach ($columns as $column) {
+                        $sets[] = SoftSchema::quoteColumn($column).' = NULL';
+                    }
+                    $cleared += DB::affectingStatement('UPDATE '.$quoted.' SET '.implode(', ', $sets).' WHERE '.$condition);
+                } else {
+                    $cleared += (int) (DB::selectOne('SELECT COUNT(*) AS aggregate FROM '.$quoted.' WHERE '.$condition)->aggregate ?? 0);
+                }
             }
             $results[] = ['table' => $table, 'deleted' => $deleted, 'cleared' => $cleared];
         }
@@ -93,8 +101,8 @@ class OrphanCleanup
             $this->plan($reference, $relationships, $plans, $path);
             $present = $joins = [];
             foreach ((array) $columns as $index => $column) {
-                $child = $this->db->quoteTableName($table).'.'.$this->db->quoteColumnName($column);
-                $parent = $this->db->quoteTableName($reference).'.'.$this->db->quoteColumnName(((array) $referenceColumns)[$index]);
+                $child = SoftSchema::quoteTable(SoftSchema::softName($table)).'.'.SoftSchema::quoteColumn($column);
+                $parent = SoftSchema::quoteTable(SoftSchema::softName($reference)).'.'.SoftSchema::quoteColumn(((array) $referenceColumns)[$index]);
                 // MATCH SIMPLE: any NULL in a composite reference exempts it.
                 $present[] = $child.' IS NOT NULL';
                 $joins[] = $parent.' = '.$child;
@@ -103,7 +111,7 @@ class OrphanCleanup
                 $joins[] = 'NOT ('.$plans[$reference]['delete'].')';
             }
             $condition = '('.implode(' AND ', $present).' AND NOT EXISTS (SELECT 1 FROM '
-                .$this->db->quoteTableName($reference).' WHERE '.implode(' AND ', $joins).'))';
+                .SoftSchema::quoteTable(SoftSchema::softName($reference)).' WHERE '.implode(' AND ', $joins).'))';
             if (ForeignKey::SET_NULL === $onDelete) {
                 $clear[] = [(array) $columns, $condition];
             } elseif (ForeignKey::CASCADE === $onDelete) {

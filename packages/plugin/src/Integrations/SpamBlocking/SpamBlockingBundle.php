@@ -4,47 +4,45 @@ namespace Solspace\Freeform\Integrations\SpamBlocking;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\FormEventInterface;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
+use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\ProcessSpamValidationJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\ClassMapHelper;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Integrations\Types\SpamBlocking\AsyncSpamBlockingIntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Types\SpamBlocking\SpamBlockingIntegrationInterface;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
 
 class SpamBlockingBundle extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
         private FreeformQueueHandler $queueHandler,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            IntegrationsService::class,
-            IntegrationsService::EVENT_REGISTER_INTEGRATION_TYPES,
-            [$this, 'registerTypes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterIntegrationTypesEvent::class, [$this, 'registerTypes'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_BEFORE_VALIDATE,
-            [$this, 'validate'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeValidateEvent::class, [$this, 'validate'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_AFTER_SUBMIT,
-            [$this, 'validateAsync'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'validateAsync'])
+        ;
     }
 
     public function registerTypes(RegisterIntegrationTypesEvent $event): void
     {
-        $path = \Craft::getAlias('@freeform/Integrations/SpamBlocking');
+        $path = ResourceUrlHelper::alias('@freeform/Integrations/SpamBlocking');
 
         $classMap = ClassMapHelper::getMap($path);
         $classes = array_keys($classMap);
@@ -60,7 +58,7 @@ class SpamBlockingBundle extends FeatureBundle
         $settings = $this->plugin()->settings;
         $isDisplayErrors = $settings->isSpamBehaviorDisplayErrors();
 
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return;
         }
 
@@ -88,12 +86,12 @@ class SpamBlockingBundle extends FeatureBundle
             return;
         }
 
-        $formMonitorProvider = \Craft::$container->get(FormMonitorProvider::class);
+        $formMonitorProvider = app(FormMonitorProvider::class);
         if ($formMonitorProvider->isRequestFromFormMonitor($form)) {
             return;
         }
 
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return;
         }
 

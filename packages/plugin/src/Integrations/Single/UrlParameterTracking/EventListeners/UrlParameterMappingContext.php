@@ -9,26 +9,17 @@ use Solspace\Freeform\Events\Mailer\RenderEmailEvent;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\Records\UrlTrackingParameterRecord;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\UrlParameterTracking;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
-use Solspace\Freeform\Services\MailerService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class UrlParameterMappingContext extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            IntegrationInterface::class,
-            IntegrationInterface::EVENT_BUILD_MAPPING_CONTEXT,
-            [$this, 'addContext'],
-        );
-
-        Event::on(
-            MailerService::class,
-            MailerService::EVENT_BEFORE_RENDER,
-            [$this, 'addEmailContext'],
-        );
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(BuildMappingContextEvent::class, [$this, 'addContext']);
+        $dispatcher->listen(RenderEmailEvent::class, [$this, 'addEmailContext']);
     }
 
     public function addContext(BuildMappingContextEvent $event): void

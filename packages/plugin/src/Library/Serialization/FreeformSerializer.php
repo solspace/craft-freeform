@@ -6,6 +6,7 @@ use Solspace\Freeform\Library\Serialization\Encoders\JsonlEncoder;
 use Solspace\Freeform\Library\Serialization\Normalizers\CarbonNormalizer;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizer;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificationNormalizer;
+use Solspace\Freeform\Library\Serialization\Normalizers\SoftRecordNormalizer;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
@@ -30,6 +31,7 @@ class FreeformSerializer extends Serializer
             new IdentificationNormalizer(),
             new CustomNormalizer(),
             new CarbonNormalizer(),
+            new SoftRecordNormalizer(),
             new ObjectNormalizer(
                 $classMetadataFactory,
                 $metadataAwareNameConverter,

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\RulesArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\RulesGenerator;
 use Solspace\Freeform\Bundles\GraphQL\Types\RulesType;
@@ -30,9 +31,6 @@ class RulesInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            RulesArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(RulesArguments::getArguments(), static::getName());
     }
 }

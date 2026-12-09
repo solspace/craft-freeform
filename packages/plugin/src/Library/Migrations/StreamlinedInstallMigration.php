@@ -2,10 +2,27 @@
 
 namespace Solspace\Freeform\Library\Migrations;
 
-use craft\db\Migration;
+use CraftCms\Cms\Database\Migration;
+use Illuminate\Support\Facades\Log;
 
 abstract class StreamlinedInstallMigration extends Migration
 {
+    use HasSchemaHelpers;
+
+    public function up(): bool
+    {
+        if (false === $this->safeUp()) {
+            throw new \RuntimeException('Freeform install migration did not complete.');
+        }
+
+        return true;
+    }
+
+    public function down(): bool
+    {
+        return $this->safeDown();
+    }
+
     final public function safeUp(): bool
     {
         if (!$this->beforeInstall()) {
@@ -45,8 +62,8 @@ abstract class StreamlinedInstallMigration extends Migration
                         $foreignKey->getOnDelete(),
                         $foreignKey->getOnUpdate()
                     );
-                } catch (\Exception $e) {
-                    \Craft::warning("Failed to add FK {$foreignKey->getName()}: ".$e->getMessage(), __METHOD__);
+                } catch (\Throwable $e) {
+                    Log::warning("Failed to add FK {$foreignKey->getName()}: ".$e->getMessage(), ['category' => __METHOD__]);
                 }
             }
         }
@@ -62,10 +79,12 @@ abstract class StreamlinedInstallMigration extends Migration
             && null !== $this->db->getTransaction()
         ) {
             try {
-                $this->db->pdo->rollBack();
-                \Craft::warning('Rolled back aborted PostgreSQL transaction before uninstall.', __METHOD__);
+                if (method_exists($this->db, 'rollBackIfActive')) {
+                    $this->db->rollBackIfActive();
+                }
+                Log::warning('Rolled back aborted PostgreSQL transaction before uninstall.', ['category' => __METHOD__]);
             } catch (\Throwable $e) {
-                \Craft::warning('Could not roll back aborted PostgreSQL transaction: '.$e->getMessage(), __METHOD__);
+                Log::warning('Could not roll back aborted PostgreSQL transaction: '.$e->getMessage(), ['category' => __METHOD__]);
             }
         }
 
@@ -83,15 +102,7 @@ abstract class StreamlinedInstallMigration extends Migration
         foreach ($tables as $table) {
             $tableName = $table->getDatabaseName();
 
-            $schema = null;
-
-            try {
-                $schema = $this->db->getTableSchema($tableName, true);
-            } catch (\Throwable $e) {
-                \Craft::warning("Failed to get table schema for {$tableName}: ".$e->getMessage(), __METHOD__);
-            }
-
-            if (!$schema) {
+            if (!$this->db->tableExists($tableName)) {
                 continue;
             }
 
@@ -99,7 +110,7 @@ abstract class StreamlinedInstallMigration extends Migration
                 try {
                     $this->dropForeignKey($foreignKey->getName(), $tableName);
                 } catch (\Throwable $e) {
-                    \Craft::warning("Failed to drop FK {$foreignKey->getName()} on {$tableName}: ".$e->getMessage(), __METHOD__);
+                    Log::warning("Failed to drop FK {$foreignKey->getName()} on {$tableName}: ".$e->getMessage(), ['category' => __METHOD__]);
                 }
             }
         }
@@ -109,24 +120,14 @@ abstract class StreamlinedInstallMigration extends Migration
         foreach ($tables as $table) {
             $tableName = $table->getDatabaseName();
 
-            $schema = null;
-
-            try {
-                $schema = $this->db->getTableSchema($tableName, true);
-            } catch (\Throwable $e) {
-                \Craft::warning("Failed to get table schema for {$tableName} during drop: ".$e->getMessage(), __METHOD__);
-
-                continue;
-            }
-
-            if (!$schema) {
+            if (!$this->db->tableExists($tableName)) {
                 continue;
             }
 
             try {
                 $this->dropTable($tableName);
             } catch (\Throwable $e) {
-                \Craft::warning("Failed to drop table {$tableName}: ".$e->getMessage(), __METHOD__);
+                Log::warning("Failed to drop table {$tableName}: ".$e->getMessage(), ['category' => __METHOD__]);
             }
         }
 

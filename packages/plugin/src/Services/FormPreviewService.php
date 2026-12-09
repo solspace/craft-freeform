@@ -2,13 +2,16 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\web\View;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\Template;
 use CraftCms\Cms\View\HtmlStack;
+use CraftCms\Cms\View\TemplateMode;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PreviewAssetHelper;
 use Solspace\Freeform\Library\Helpers\PreviewState;
+use Solspace\Freeform\Library\Resources\Formatting\FormattingTemplateAssets;
 
 class FormPreviewService
 {
@@ -44,7 +47,7 @@ class FormPreviewService
         $form->getSettings()->getBehavior()->ajax = false;
 
         if ($advance) {
-            $validator = \Craft::$container->get(RuleValidator::class);
+            $validator = app(RuleValidator::class);
             $next = PreviewState::nextPage($form, $validator);
             if (null === $next) {
                 return ['complete' => true, 'page' => $page];
@@ -61,11 +64,11 @@ class FormPreviewService
             // Its full path also prevents custom templates with matching names from
             // shadowing the requested sample. The form's saved settings stay intact.
             $markup = $form->render(['disable' => true, 'formattingTemplate' => $sample?->getFilePath() ?? $formattingTemplate]);
-            // Yii removes registered bundles during endBody(). Capture their local
-            // assets after rendering the form and before rendering the outer page.
-            $bundledAssets = $this->getBundledAssets();
+            // Sample formatting LegacyAssets (+ any leftover Yii bundles) are
+            // captured after rendering the form and before the outer page template.
+            $bundledAssets = $this->getBundledAssets($formattingTemplate);
 
-            $html = \Craft::$app->getView()->renderPageTemplate('freeform-embed/preview', [
+            $html = Template::renderPageTemplate('freeform-embed/preview', [
                 'form' => $form,
                 'formMarkup' => $markup,
                 'formattingTemplate' => $formattingTemplate,
@@ -75,25 +78,27 @@ class FormPreviewService
                 'isDark' => PreviewState::isDark($formattingTemplate, $template),
                 'previewConfigJson' => json_encode([
                     'channel' => $channel,
-                    'parentOrigin' => \Craft::$app->getRequest()->getHostInfo(),
+                    'parentOrigin' => request()->getSchemeAndHttpHost(),
                     'handles' => $handles,
                     'hasNextPage' => null !== $pages->getByIndex($page + 1),
                 ], \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_HEX_APOS | \JSON_HEX_QUOT),
                 'previewScript' => file_get_contents(__DIR__.'/../Resources/js/external/preview.js'),
-            ], View::TEMPLATE_MODE_SITE);
+            ], TemplateMode::Site);
 
             return [$html, $bundledAssets];
         });
 
         // Custom templates remain trusted server-side Twig. Never expose the CP
         // session's CSRF token to their browser scripts, even if they render it.
-        $csrf = \Craft::$app->getRequest()->getCsrfToken(false);
+        $csrf = csrf_token();
         if ($csrf) {
             $html = str_replace([$csrf, trim(json_encode($csrf), '"')], '', $html);
         }
 
+        $csrfTokenName = (string) (Cms::config()->csrfTokenName ?: config('session.csrf_token_name', '_token'));
+
         return [
-            'html' => $this->isolate($html, \Craft::$app->getConfig()->getGeneral()->csrfTokenName, $bundledAssets),
+            'html' => $this->isolate($html, $csrfTokenName, $bundledAssets),
             'pages' => array_map(static fn ($item) => $item->getLabel(), iterator_to_array($pages)),
             'available' => $available,
             'page' => $page,
@@ -165,7 +170,7 @@ class FormPreviewService
                 continue;
             }
             if (str_starts_with($url, '/') && !str_starts_with($url, '//')) {
-                $url = \Craft::$app->getRequest()->getHostInfo().$url;
+                $url = request()->getSchemeAndHttpHost().$url;
             }
             if (!PreviewAssetHelper::isAllowed($url)) {
                 $node->parentNode->removeChild($node);
@@ -212,34 +217,16 @@ class FormPreviewService
 
     private function withIsolatedAssets(callable $render): mixed
     {
-        $view = \Craft::$app->getView();
-        // Craft also queues icons and imports outside the legacy View properties.
-        // Give page rendering its own stack so draining it cannot consume CP state.
+        // HtmlStack isolation — CP assets stay on the CP stack; preview drains its own.
         $cpStack = app(HtmlStack::class);
         $previewStack = clone $cpStack;
         $previewStack->clear();
         app()->instance(HtmlStack::class, $previewStack);
-        // CP bundles are already registered before this API action runs. Only
-        // assets registered by the formatting template belong in the frame.
-        $previous = [];
-        foreach (['assetBundles', 'js', 'jsFiles', 'css', 'cssFiles', 'metaTags', 'linkTags'] as $property) {
-            $previous[$property] = $view->{$property};
-            $view->{$property} = [];
-        }
-        $view->startJsBuffer();
-        $view->startScriptBuffer();
-        $view->startHtmlBuffer();
 
         try {
             return $render();
         } finally {
-            $view->clearScriptBuffer();
-            $view->clearJsBuffer();
-            $view->clearHtmlBuffer();
             app()->instance(HtmlStack::class, $cpStack);
-            foreach ($previous as $property => $value) {
-                $view->{$property} = $value;
-            }
         }
     }
 
@@ -257,28 +244,9 @@ class FormPreviewService
         return $templates;
     }
 
-    private function getBundledAssets(): array
+    private function getBundledAssets(string $formattingTemplate): array
     {
-        $assets = [];
-        $root = realpath(__DIR__.'/../templates/_templates/formatting').\DIRECTORY_SEPARATOR;
-        foreach (\Craft::$app->getView()->assetBundles as $bundle) {
-            if (!$bundle || !$bundle->sourcePath) {
-                continue;
-            }
-            $source = realpath(\Craft::getAlias($bundle->sourcePath));
-            if (!$source || !str_starts_with($source.\DIRECTORY_SEPARATOR, $root)) {
-                continue;
-            }
-            foreach (array_merge($bundle->js, $bundle->css) as $asset) {
-                $asset = \is_array($asset) ? $asset[0] : $asset;
-                $path = realpath($source.'/'.$asset);
-                if (!$path || !str_starts_with($path, $root) || !\in_array(pathinfo($path, \PATHINFO_EXTENSION), ['js', 'css'], true)) {
-                    continue;
-                }
-                $assets[rtrim($bundle->baseUrl, '/').'/'.$asset] = file_get_contents($path);
-            }
-        }
-
-        return $assets;
+        // Solspace sample formatting LegacyAssets (Yii assetManager capture cut).
+        return FormattingTemplateAssets::bundledContents($formattingTemplate);
     }
 }

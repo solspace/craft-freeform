@@ -17,6 +17,7 @@ use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\DataObjects\ListObject;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\EmailMarketingIntegrationInterface;
+use Solspace\Freeform\Models\Eloquent\IntegrationFieldRepository;
 use Solspace\Freeform\Records\EmailMarketingFieldRecord;
 use Solspace\Freeform\Records\EmailMarketingListRecord;
 
@@ -81,13 +82,25 @@ class EmailMarketingService extends IntegrationsService
                 $usedIds[] = $list->getResourceId();
             }
 
+            $eloquent = IntegrationFieldRepository::isAvailable() ? new IntegrationFieldRepository() : null;
+
             foreach ($newLists as $list) {
                 $record = new EmailMarketingListRecord();
                 $record->integrationId = $integration->getId();
                 $record->resourceId = $list->getResourceId();
                 $record->name = $list->getName();
                 $record->memberCount = $list->getMemberCount();
-                $record->save();
+                if ($eloquent) {
+                    $row = $eloquent->createEmailMarketingListRow([
+                        'integrationId' => (int) $record->integrationId,
+                        'resourceId' => $record->resourceId,
+                        'name' => $record->name,
+                        'memberCount' => $record->memberCount,
+                    ]);
+                    EmailMarketingListRecord::hydrateFromRow($record, $row);
+                } else {
+                    $record->save();
+                }
 
                 $newRecords[$list->getResourceId()] = $record;
             }
@@ -149,6 +162,8 @@ class EmailMarketingService extends IntegrationsService
                 $usedFields[$field->getHandle()] = $field;
             }
 
+            $eloquent = IntegrationFieldRepository::isAvailable() ? new IntegrationFieldRepository() : null;
+
             foreach ($newFields as $field) {
                 $record = new EmailMarketingFieldRecord();
                 $record->mailingListId = $list->getId();
@@ -158,7 +173,20 @@ class EmailMarketingService extends IntegrationsService
                 $record->required = $field->isRequired();
                 $record->category = $category;
                 $record->options = json_encode($field->getOptions()->getIterator()->getArrayCopy());
-                $record->save();
+                if ($eloquent) {
+                    $row = $eloquent->createEmailMarketingFieldRow([
+                        'mailingListId' => (int) $record->mailingListId,
+                        'handle' => $record->handle,
+                        'label' => $record->label,
+                        'type' => $record->type,
+                        'required' => (bool) $record->required,
+                        'category' => $record->category,
+                        'options' => $record->options,
+                    ]);
+                    EmailMarketingFieldRecord::hydrateFromRow($record, $row);
+                } else {
+                    $record->save();
+                }
 
                 $existingRecords[$field->getHandle()] = $record;
             }
@@ -174,7 +202,20 @@ class EmailMarketingService extends IntegrationsService
                     $record->required = $field->isRequired();
                     $record->category = $category;
                     $record->options = json_encode($field->getOptions()->getIterator()->getArrayCopy());
-                    $record->save();
+                    if ($eloquent) {
+                        $row = $eloquent->updateEmailMarketingFieldRow((int) $record->id, [
+                            'label' => $record->label,
+                            'type' => $record->type,
+                            'required' => (bool) $record->required,
+                            'category' => $record->category,
+                            'options' => $record->options,
+                        ]);
+                        if ($row) {
+                            EmailMarketingFieldRecord::hydrateFromRow($record, $row);
+                        }
+                    } else {
+                        $record->save();
+                    }
                 }
             }
         }

@@ -2,18 +2,17 @@
 
 namespace Solspace\Freeform\Events\Assets;
 
-use craft\web\View;
 use Solspace\Freeform\Events\CancelableArrayableEvent;
 
 class RegisterEvent extends CancelableArrayableEvent
 {
-    /** @var View */
-    private $view;
+    /** Yii view used for registerAssetBundle / registerJs until asset registration replaces it. */
+    private object $view;
 
     /**
      * RegisterEvent constructor.
      */
-    public function __construct(View $view)
+    public function __construct(object $view)
     {
         $this->view = $view;
 
@@ -25,7 +24,7 @@ class RegisterEvent extends CancelableArrayableEvent
         return array_merge(parent::fields(), ['view']);
     }
 
-    public function getView(): View
+    public function getView(): object
     {
         return $this->view;
     }

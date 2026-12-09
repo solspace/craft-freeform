@@ -5,7 +5,7 @@ namespace Solspace\Freeform\Tests\Library;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Helpers\DefaultViewHelper;
-use yii\web\ForbiddenHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * @coversNothing
@@ -38,7 +38,7 @@ class DefaultViewHelperTest extends TestCase
 
     public function testMissingPermissionsNeverRedirectToAnInaccessiblePage(): void
     {
-        $this->expectException(ForbiddenHttpException::class);
+        $this->expectException(AccessDeniedHttpException::class);
         DefaultViewHelper::resolve('spam', ['spam' => false, 'forms' => false]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Integrations\PaymentGateways;
 
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -13,7 +14,9 @@ use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCallbackService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use Solspace\Freeform\Models\Eloquent\PaymentModel;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Records\SavedFormRecord;
 use Solspace\Freeform\Services\SubmissionsService;
@@ -21,7 +24,6 @@ use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Stripe\PaymentIntent;
 use Stripe\Service\PaymentIntentService;
 use Stripe\StripeClient;
-use yii\base\Event;
 use yii\base\Security;
 use yii\db\Connection;
 use yii\mutex\Mutex;
@@ -55,18 +57,16 @@ class StripeCallbackServiceTest extends TestCase
             'schemaCache' => null,
             'enableSchemaCache' => false,
         ]);
-        $this->db->createCommand()->createTable(SavedFormRecord::TABLE, [
-            'id' => 'pk', 'formId' => 'integer', 'token' => 'string', 'payload' => 'text',
-        ])->execute();
-        $this->db->createCommand()->createTable(PaymentRecord::TABLE, [
-            'id' => 'pk', 'integrationId' => 'integer', 'fieldId' => 'integer', 'submissionId' => 'integer',
-            'resourceId' => 'string', 'type' => 'string', 'currency' => 'string', 'amount' => 'integer',
-            'status' => 'string', 'link' => 'string', 'metadata' => 'text',
-        ])->execute();
-        $this->db->createCommand()->createIndex('payment_resource', PaymentRecord::TABLE, ['integrationId', 'resourceId'], true)->execute();
-        $this->db->createCommand()->insert(SavedFormRecord::TABLE, [
-            'id' => 1, 'formId' => 7, 'token' => 'pi_test', 'payload' => base64_encode('encrypted'),
-        ])->execute();
+        DB::statement('CREATE TABLE freeform_saved_forms (id INTEGER PRIMARY KEY, formId INTEGER, token TEXT, payload TEXT)');
+        DB::statement('CREATE TABLE freeform_payments (
+            id INTEGER PRIMARY KEY, integrationId INTEGER, fieldId INTEGER, submissionId INTEGER,
+            resourceId TEXT, type TEXT, currency TEXT, amount INTEGER,
+            status TEXT, link TEXT, metadata TEXT, dateCreated TEXT, dateUpdated TEXT, uid TEXT,
+            UNIQUE(integrationId, resourceId)
+        )');
+        DB::table('freeform_saved_forms')->insert([
+            'id' => 1, 'formId' => 7, 'token' => 'pi_test', 'payload' => EncryptionHelper::encryptByKey('secret', '{"fields":{"name":"Test"}}'),
+        ]);
 
         $this->mutex = $this->createMock(Mutex::class);
         $this->mutex->method('acquire')->willReturnCallback(function (): bool {
@@ -113,7 +113,7 @@ class StripeCallbackServiceTest extends TestCase
 
     protected function tearDown(): void
     {
-        Event::off(PaymentRecord::class, PaymentRecord::EVENT_BEFORE_INSERT);
+        PaymentModel::flushEventListeners();
         $this->db->close();
         \Craft::$app = $this->previousApp;
         \Yii::$app = $this->previousYiiApp;
@@ -175,10 +175,10 @@ class StripeCallbackServiceTest extends TestCase
 
     public function testAnExistingPaymentCanUpdateItsStatusWithoutResubmitting(): void
     {
-        $this->db->createCommand()->insert(PaymentRecord::TABLE, [
+        DB::table('freeform_payments')->insert([
             'integrationId' => 2, 'fieldId' => 3, 'resourceId' => 'pi_test',
             'submissionId' => 42, 'status' => 'processing',
-        ])->execute();
+        ]);
         $this->submissions->expects(self::never())->method('handleSubmission');
         $this->twig->expects(self::never())->method('render');
 
@@ -218,20 +218,15 @@ class StripeCallbackServiceTest extends TestCase
     {
         $this->logger->expects(self::once())->method('error')->with('Failed to save Stripe payment record');
         $this->intents->method('retrieve')->willReturn($this->intent);
-        Event::on(PaymentRecord::class, PaymentRecord::EVENT_BEFORE_INSERT, static function ($event) use ($throws): void {
-            if ($throws) {
-                throw new \RuntimeException('Payment storage failed.');
-            }
-
-            $event->isValid = false;
-        });
+        $message = $throws ? 'Payment storage failed.' : 'Failed to save Stripe payment record.';
+        DB::getPdo()->exec("CREATE TRIGGER fail_stripe_payment BEFORE INSERT ON freeform_payments BEGIN SELECT RAISE(ABORT, '{$message}'); END");
         $this->twig->expects(self::never())->method('render');
 
         try {
             $this->handle($this->form(), SavedFormRecord::findOne(1));
             self::fail('A failed payment save must not report success.');
-        } catch (FreeformException|\RuntimeException $exception) {
-            self::assertSame($throws ? 'Payment storage failed.' : 'Failed to save Stripe payment record.', $exception->getMessage());
+        } catch (FreeformException $exception) {
+            self::assertSame('Failed to save Stripe payment record.', $exception->getMessage());
             self::assertFalse($this->locked);
         }
     }

@@ -13,9 +13,9 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
-use craft\records\Asset;
-use yii\db\ActiveQuery;
+use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Models\Eloquent\EloquentFlags;
+use Solspace\Freeform\Models\Eloquent\UnfinalizedFileRepository;
 
 /**
  * Class Freeform_FieldRecord.
@@ -24,21 +24,28 @@ use yii\db\ActiveQuery;
  * @property int    $assetId
  * @property string $formToken
  * @property string $fieldHandle
+ *
+ * Related assets are resolved through Craft Assets / Elements APIs.
  */
-class UnfinalizedFileRecord extends ActiveRecord
+class UnfinalizedFileRecord extends Record
 {
     public const TABLE = '{{%freeform_unfinalized_files}}';
+
+    /**
+     * Eloquent leaf model.
+     * Prefer {@see SoftUnfinalizedFileRecord} when true; keep this AR path when false.
+     */
+    public static function softAvailable(): bool
+    {
+        if (!EloquentFlags::isAvailable(UnfinalizedFileRepository::ENV_FLAG)) {
+            return false;
+        }
+
+        return class_exists(SoftUnfinalizedFileRecord::class);
+    }
 
     public static function tableName(): string
     {
         return self::TABLE;
-    }
-
-    /**
-     * @return ActiveQuery|Asset
-     */
-    public function getAsset(): ActiveQuery
-    {
-        return $this->hasOne(Asset::class, ['id' => 'assetId']);
     }
 }

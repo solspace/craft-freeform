@@ -2,8 +2,11 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\elements\db\ElementQueryInterface;
 use craft\services\Elements;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Elements\Actions\AllowSpamAction;
@@ -13,8 +16,9 @@ use Solspace\Freeform\Elements\Actions\SetSubmissionStatusAction;
 use Solspace\Freeform\Elements\Db\SubmissionQuery as ElementQuery;
 use Solspace\Freeform\Elements\SpamSubmission;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\Submissions\DeleteEvent;
+use Solspace\Freeform\Events\Submissions\BeforeDeleteEvent;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\SpamSubmissionsService;
 use Solspace\Freeform\Services\SubmissionsService;
@@ -96,11 +100,14 @@ class SubmissionBulkUndoTest extends TestCase
         $denied = $this->submission(4);
         $denied->formId = 99;
         $vetoed = $this->submission(5);
-        $service->on(SubmissionsService::EVENT_BEFORE_DELETE, static function (DeleteEvent $event) use ($vetoed) {
-            if ($event->getSubmission() === $vetoed) {
-                $event->isValid = false;
+        app(FreeformDispatcher::class)->listen(
+            BeforeDeleteEvent::class,
+            static function (BeforeDeleteEvent $event) use ($vetoed) {
+                if ($event->getSubmission() === $vetoed) {
+                    $event->isValid = false;
+                }
             }
-        });
+        );
         $elements->expects(self::exactly(3))->method('deleteElement')->willReturnOnConsecutiveCalls(true, false, true);
         $transaction->expects(self::once())->method('commit');
         $undo->expects(self::once())->method('snapshot')->with($first, 'delete')->willReturn(['id' => 1]);
@@ -191,6 +198,13 @@ class SubmissionBulkUndoTest extends TestCase
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->willReturnMap([['submissionUndo', $undo], ['spamSubmissions', $spam], ['forms', $forms], ['submissions', $service]]);
+        DB::connection()->setEventDispatcher(app('events'));
+        app('events')->listen(TransactionCommitted::class, static function () use ($transaction): void {
+            $transaction->commit();
+        });
+        app('events')->listen(TransactionRolledBack::class, static function () use ($transaction): void {
+            $transaction->rollBack();
+        });
         \Craft::$app = \Yii::$app = new class($plugin, $elements, $transaction) {
             public array $loadedModules;
 

@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Types\Inputs;
 
-use craft\gql\GqlEntityRegistry;
+use CraftCms\Cms\Gql\GqlEntityRegistry;
+use CraftCms\Cms\Support\Facades\Gql;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\Type;
@@ -21,10 +22,7 @@ class FileUploadInputType extends InputObjectType
             return Type::listOf($inputType);
         }
 
-        $fields = \Craft::$app->getGql()->prepareFieldDefinitions(
-            FileUploadInputArguments::getArguments(),
-            self::getName()
-        );
+        $fields = Gql::prepareFieldDefinitions(FileUploadInputArguments::getArguments(), self::getName());
 
         $inputType = GqlEntityRegistry::createEntity(self::getName(), new self([
             'name' => self::getName(),

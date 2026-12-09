@@ -2,61 +2,34 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\OAuth;
 
-use craft\events\RegisterUrlRulesEvent;
-use craft\web\UrlManager;
-use craft\web\UrlRule;
-use Solspace\Freeform\Bundles\Integrations\OAuth\Controllers\OAuth2AuthController;
 use Solspace\Freeform\Bundles\Integrations\OAuth\Providers\OAuth2StateProvider;
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Events\Integrations\AuthorizeIntegrationEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
+use Solspace\Freeform\Events\Integrations\OAuth2\AfterAuthorizeTokenEvent;
 use Solspace\Freeform\Events\Integrations\OAuth2\InitiateAuthenticationFlowEvent;
-use Solspace\Freeform\Events\Integrations\OAuth2\TokenPayloadEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
 use Solspace\Freeform\Library\Integrations\OAuth\CallbackOrigin;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
-use yii\base\Event;
 
 class OAuth2Bundle extends FeatureBundle
 {
+    private FreeformDispatcher $dispatcher;
+
     public function __construct(
         private OAuth2StateProvider $stateProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        $this->registerController('oauth2-auth', OAuth2AuthController::class);
+        // Craft 6 controller for: `Http\Controllers\Cp\IntegrationsAuthorizeController` +
+        // `Http\Controllers\OAuth\OAuth2AuthCallbackController` (Yii OAuth2AuthController deleted).
 
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_TRIGGER_AUTHORIZE,
-            [$this, 'onAuthorize'],
-        );
-
-        Event::on(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_AFTER_AUTHORIZE,
-            [$this, 'onAfterAuthorize']
-        );
-
-        Event::on(
-            IntegrationClientProvider::class,
-            IntegrationClientProvider::EVENT_GET_CLIENT,
-            [$this, 'configureClient']
-        );
-
-        Event::on(
-            UrlManager::class,
-            UrlManager::EVENT_REGISTER_CP_URL_RULES,
-            [$this, 'registerCpRoutes'],
-        );
-
-        Event::on(
-            UrlManager::class,
-            UrlManager::EVENT_REGISTER_SITE_URL_RULES,
-            [$this, 'registerRoutes'],
-        );
+        $this->dispatcher = $dispatcher ?? app(FreeformDispatcher::class);
+        $this->dispatcher->listen(AuthorizeIntegrationEvent::class, [$this, 'onAuthorize']);
+        $this->dispatcher->listen(AfterAuthorizeTokenEvent::class, [$this, 'onAfterAuthorize']);
+        $this->dispatcher->listen(GetAuthorizedClientEvent::class, [$this, 'configureClient']);
     }
 
     public function onAuthorize(AuthorizeIntegrationEvent $event): void
@@ -75,14 +48,9 @@ class OAuth2Bundle extends FeatureBundle
             'state' => $this->stateProvider->encryptState($integration->getId(), $token),
         ];
 
-        $event = new InitiateAuthenticationFlowEvent($integration, $payload);
-        Event::trigger(
-            OAuth2ConnectorInterface::class,
-            OAuth2ConnectorInterface::EVENT_INITIATE_AUTHENTICATION_FLOW,
-            $event
-        );
+        $event = $this->dispatcher->dispatch(new InitiateAuthenticationFlowEvent($integration, $payload));
 
-        $origin = \Craft::$app->request->getHostInfo();
+        $origin = request()->getSchemeAndHttpHost();
         $callback = (string) ($event->getPayload()['redirect_uri'] ?? '');
         if (!CallbackOrigin::matches($callback, $origin)) {
             // Do not log query strings, authorization codes, or credentials.
@@ -101,7 +69,7 @@ class OAuth2Bundle extends FeatureBundle
         exit;
     }
 
-    public function onAfterAuthorize(TokenPayloadEvent $event): void
+    public function onAfterAuthorize(AfterAuthorizeTokenEvent $event): void
     {
         $integration = $event->getIntegration();
         $payload = $event->getResponsePayload();
@@ -133,28 +101,5 @@ class OAuth2Bundle extends FeatureBundle
                 ],
             ]
         );
-    }
-
-    public function registerCpRoutes(RegisterUrlRulesEvent $event): void
-    {
-        /*
-         * Legacy URL for OAuth2 redirect callback
-         *
-         * @deprecated will be removed in Freeform 6.0
-         */
-        $event->rules[] = new UrlRule([
-            'pattern' => 'freeform/oauth/authorize',
-            'route' => 'freeform/oauth2-auth/callback',
-            'verb' => ['GET'],
-        ]);
-    }
-
-    public function registerRoutes(RegisterUrlRulesEvent $event): void
-    {
-        $event->rules[] = new UrlRule([
-            'pattern' => 'freeform/oauth/callback',
-            'route' => 'freeform/oauth2-auth/callback',
-            'verb' => ['GET'],
-        ]);
     }
 }

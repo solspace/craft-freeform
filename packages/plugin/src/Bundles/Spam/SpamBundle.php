@@ -6,25 +6,20 @@ use Solspace\Freeform\Elements\SpamSubmission;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class SpamBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            Form::class,
-            Form::EVENT_SUBMIT,
-            [$this, 'onFormSubmit']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SubmitEvent::class, [$this, 'onFormSubmit'])
+        ;
 
-        Event::on(
-            Submission::class,
-            Submission::EVENT_PROCESS_SUBMISSION,
-            [$this, 'processSpamSubmission']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessSubmissionEvent::class, [$this, 'processSpamSubmission'])
+        ;
     }
 
     public static function getPriority(): int

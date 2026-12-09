@@ -2,14 +2,14 @@
 
 namespace Solspace\Freeform\Events\Notifications;
 
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class PrepareTemplateValuesEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class PrepareTemplateValuesEvent
 {
-    public function __construct(private array $values)
-    {
-        parent::__construct();
-    }
+    public function __construct(private array $values) {}
 
     public function getValues(): array
     {

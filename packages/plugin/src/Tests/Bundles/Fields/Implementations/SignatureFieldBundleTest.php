@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Fields\Implementations;
 
-use craft\base\Element;
+use CraftCms\Cms\Element\Element;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
@@ -54,7 +54,7 @@ class SignatureFieldBundleTest extends TestCase
         self::assertTrue(is_subclass_of(SignatureFieldBundle::class, BundleInterface::class));
     }
 
-    public function testIsDiscoverableByTheBundleLoaderAndRendersInBothCraftIndexPaths(): void
+    public function testIsDiscoverableByTheBundleLoaderAndRendersInTheCraftIndex(): void
     {
         if (!class_exists(Element::class)) {
             self::markTestSkipped('Requires the Craft element API.');
@@ -67,7 +67,7 @@ class SignatureFieldBundleTest extends TestCase
         $submission->method('__get')->willReturn($field);
 
         try {
-            foreach (['tableAttributeHtml', 'attributeHtml'] as $method) {
+            foreach (['attributeHtml'] as $method) {
                 $html = (new \ReflectionMethod(Submission::class, $method))->invoke($submission, 'field:123');
                 self::assertStringContainsString('<img', $html);
                 self::assertStringContainsString('data-freeform-signature-preview', $html);
@@ -89,7 +89,7 @@ class SignatureFieldBundleTest extends TestCase
         $submission->method('__get')->willReturn($field);
 
         try {
-            foreach (['tableAttributeHtml', 'attributeHtml'] as $method) {
+            foreach (['attributeHtml'] as $method) {
                 self::assertSame('', (new \ReflectionMethod(Submission::class, $method))->invoke($submission, 'field:123'));
             }
         } finally {

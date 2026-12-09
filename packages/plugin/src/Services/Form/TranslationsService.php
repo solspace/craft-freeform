@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Services\Form;
 
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Translations\TranslationTable;
@@ -134,20 +135,19 @@ class TranslationsService extends BaseService
         static $siteId;
 
         if (null === $siteId) {
-            $request = \Craft::$app->getRequest();
-            if ($request->getIsConsoleRequest()) {
-                return \Craft::$app->getSites()->getPrimarySite()->id;
+            if (app()->runningInConsole()) {
+                return Sites::getPrimarySite()->id;
             }
 
-            $currentSite = \Craft::$app->getSites()->getCurrentSite();
+            $currentSite = Sites::getCurrentSite();
 
-            $siteId = $request->get('siteId');
-            $siteHandle = $request->get('siteHandle', $request->get('site'));
+            $siteId = request()->input('siteId');
+            $siteHandle = request()->input('siteHandle', request()->input('site'));
 
             if ($siteId) {
                 $siteId = (int) $siteId;
-            } elseif ($siteHandle && \Craft::$app->getSession()->getIsActive()) {
-                $site = \Craft::$app->getSites()->getSiteByHandle($siteHandle);
+            } elseif ($siteHandle && session()->isStarted()) {
+                $site = Sites::getSiteByHandle($siteHandle);
                 if ($site) {
                     $siteId = $site->id;
                 }

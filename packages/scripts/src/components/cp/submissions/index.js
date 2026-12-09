@@ -11,13 +11,23 @@ const bindDeleteAction = () => {
     event.preventDefault();
     if (!confirm(Craft.t("freeform", "Are you sure you want to delete this?")))
       return;
-    Craft.sendActionRequest("POST", "freeform/submissions/delete", {
-      data: { id: $('[data-freeform] input[name="submissionId"]').val() },
+    const body = new FormData();
+    body.set("id", $('[data-freeform] input[name="submissionId"]').val());
+    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+    fetch(Craft.getCpUrl("freeform/submissions/delete"), {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
     })
-      .then((response) => {
-        if (response.data.success)
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.success)
           window.location.href = Craft.getCpUrl("freeform/submissions");
-        else Craft.cp.displayError(response.data.message);
+        else Craft.cp.displayError(data.message);
       })
       .catch(() =>
         Craft.cp.displayError(
@@ -160,25 +170,29 @@ whenCpReady(() => {
 
     $button.attr("disabled", true).addClass("disabled");
 
-    Craft.sendActionRequest(
-      "POST",
-      "freeform/spam-submissions/block-ip-address",
-      {
-        data: {
-          id,
-          ip,
-        },
+    const body = new FormData();
+    body.set("id", id);
+    body.set("ip", ip);
+    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+    fetch(Craft.getCpUrl("freeform/spam/block-ip-address"), {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
       },
-    )
-      .then((response) => {
-        if (response.data.success) {
-          Craft.cp.displaySuccess(response.data.message);
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.success) {
+          Craft.cp.displaySuccess(data.message);
 
           $button.closest(".btngroup").fadeOut(200, function () {
             $(this).remove();
           });
         } else {
-          Craft.cp.displayError(response.data.message);
+          Craft.cp.displayError(data.message);
 
           $button.removeAttr("disabled").removeClass("disabled");
         }

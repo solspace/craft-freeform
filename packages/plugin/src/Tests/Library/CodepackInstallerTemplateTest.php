@@ -45,6 +45,7 @@ class CodepackInstallerTemplateTest extends TestCase
             return $translated;
         }));
         $twig->addFunction(new TwigFunction('url', static fn ($path) => '/admin/'.$path));
+        $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => '/admin/'.$path));
         $twig->addFunction(new TwigFunction('alias', static fn () => '/srv/project'));
         $twig->addFunction(new TwigFunction('redirectInput', static fn () => ''));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
@@ -61,6 +62,8 @@ class CodepackInstallerTemplateTest extends TestCase
             {
                 return '';
             }
+
+            public function registerSoftAssets(string $class): void {}
         }]);
         $html = $twig->render('freeform/codepack/index', [
             'view' => $view,

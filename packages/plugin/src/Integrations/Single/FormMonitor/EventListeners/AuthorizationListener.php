@@ -2,32 +2,26 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\Plugins;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Events\Integrations\AuthorizeIntegrationEvent;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Records\IntegrationRecord;
-use yii\base\Event;
 
 class AuthorizationListener extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            IntegrationClientProvider::class,
-            IntegrationClientProvider::EVENT_GET_CLIENT,
-            [$this, 'onGetClient']
-        );
-
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_TRIGGER_AUTHORIZE,
-            [$this, 'onAuthorize']
-        );
+        $bus = $dispatcher ?? app(FreeformDispatcher::class);
+        $bus->listen(GetAuthorizedClientEvent::class, [$this, 'onGetClient']);
+        $bus->listen(AuthorizeIntegrationEvent::class, [$this, 'onAuthorize']);
     }
 
     public function onGetClient(GetAuthorizedClientEvent $event): void
@@ -48,7 +42,7 @@ class AuthorizationListener extends FeatureBundle
             'headers' => [
                 'Authorization' => 'Token '.$integration->getApiKey(),
                 'X-License-Key' => $licenseKey,
-                'X-Craft-Version' => \Craft::$app->version,
+                'X-Craft-Version' => Cms::version(),
                 'X-Freeform-Version' => Freeform::getInstance()->getVersion(),
             ],
         ]);
@@ -69,11 +63,11 @@ class AuthorizationListener extends FeatureBundle
         $storedLicenseKey = $integration->getStoredLicenseKey();
 
         $payload = [
-            'url' => \Craft::$app->getSites()->getPrimarySite()->baseUrl,
+            'url' => Sites::getPrimarySite()->baseUrl,
             'email' => $integration->getEmail(),
             'key' => $licenseKey,
             'siteName' => $integration->getSiteName(),
-            'timeZone' => \Craft::$app->getTimeZone() ?? 'UTC',
+            'timeZone' => Cms::timezone() ?? 'UTC',
         ];
 
         // Always include oldKey if changed
@@ -81,7 +75,7 @@ class AuthorizationListener extends FeatureBundle
             $payload['oldKey'] = $storedLicenseKey;
         }
 
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
         $response = $client->post(
             $integration->getApiRootUrl().'/handshake',
             ['json' => $payload]
@@ -117,8 +111,8 @@ class AuthorizationListener extends FeatureBundle
 
     private function getLicenseKey(): string
     {
-        $plugin = \Craft::$app->plugins->getPlugin('freeform');
-        $key = \Craft::$app->plugins->getPluginLicenseKey($plugin->handle);
+        $plugin = Plugins::getPlugin('freeform');
+        $key = Plugins::getPluginLicenseKey($plugin->handle);
 
         return (string) $key;
     }

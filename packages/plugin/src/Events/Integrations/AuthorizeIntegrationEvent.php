@@ -2,10 +2,14 @@
 
 namespace Solspace\Freeform\Events\Integrations;
 
-use craft\events\CancelableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Models\IntegrationModel;
 
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
 class AuthorizeIntegrationEvent extends CancelableEvent
 {
     private bool $triggerSave = false;
@@ -14,9 +18,7 @@ class AuthorizeIntegrationEvent extends CancelableEvent
     public function __construct(
         private IntegrationModel $model,
         private IntegrationInterface $integration,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getModel(): IntegrationModel
     {

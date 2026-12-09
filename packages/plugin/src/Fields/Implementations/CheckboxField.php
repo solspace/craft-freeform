@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\Input;
@@ -108,7 +108,7 @@ class CheckboxField extends AbstractField implements InputOnlyInterface, NoLabel
         // remove wrapping <p> tags
         $label = preg_replace('/^<p>(.*)<\/p>$/', '$1', $label);
 
-        return \Craft::t('freeform', $label);
+        return \CraftCms\Cms\t($label, [], 'freeform');
     }
 
     public function getInputHtml(): string

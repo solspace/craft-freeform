@@ -2,19 +2,21 @@
 
 namespace Solspace\Freeform\FieldTypes;
 
-use craft\base\ElementInterface;
-use craft\base\Field;
-use craft\helpers\Cp;
-use craft\helpers\Gql as GqlHelper;
-use craft\services\Gql as GqlService;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Field\Field;
+use CraftCms\Cms\Gql\Gql as GqlService;
+use CraftCms\Cms\Gql\GqlHelper;
+use CraftCms\Cms\Support\Query;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\FormArguments;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\FormInterface;
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\FormResolver;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
-use yii\db\Schema;
+
+use function CraftCms\Cms\template;
 
 class FormFieldType extends Field
 {
@@ -38,13 +40,14 @@ class FormFieldType extends Field
     // Craft 4
     public function getContentColumnType(): string
     {
-        return Schema::TYPE_INTEGER;
+        // Map column type via Craft 6 Query::TYPE_INTEGER.
+        return Query::TYPE_INTEGER;
     }
 
     // Craft 5
     public static function dbType(): array|string|null
     {
-        return Schema::TYPE_INTEGER;
+        return Query::TYPE_INTEGER;
     }
 
     public function getInputHtml(mixed $value, ?ElementInterface $element = null): string
@@ -76,15 +79,12 @@ class FormFieldType extends Field
             }
         }
 
-        return \Craft::$app->view->renderTemplate(
-            'freeform/_components/fieldTypes/form',
-            [
-                'name' => $this->handle,
-                'forms' => $forms,
-                'formOptions' => $formOptions,
-                'selectedForm' => $value instanceof Form ? $value->getId() : null,
-            ]
-        );
+        return template('freeform/_components/fieldTypes/form', [
+            'name' => $this->handle,
+            'forms' => $forms,
+            'formOptions' => $formOptions,
+            'selectedForm' => $value instanceof Form ? $value->getId() : null,
+        ]);
     }
 
     public function serializeValue(mixed $value, ?ElementInterface $element = null): mixed

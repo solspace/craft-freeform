@@ -22,12 +22,23 @@ $(() => {
         button.disabled = true;
         row.setAttribute("aria-busy", "true");
         try {
-          const response = await Craft.sendActionRequest(
-            "POST",
-            `freeform/notifications/${type}/${action}`,
-            { data: { id: row.dataset.id } },
+          const body = new FormData();
+          body.set("id", row.dataset.id);
+          body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+          const response = await fetch(
+            Craft.getCpUrl(`freeform/notifications/${type}/${action}`),
+            {
+              method: "POST",
+              body,
+              credentials: "same-origin",
+              headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+              },
+            },
           );
-          if (!response.data.success) throw new Error("Unsuccessful response");
+          const payload = await response.json();
+          if (!payload.success) throw new Error("Unsuccessful response");
           if (action === "duplicate") {
             window.location.reload();
           } else {

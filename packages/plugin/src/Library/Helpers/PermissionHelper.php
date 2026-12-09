@@ -2,8 +2,12 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
+use CraftCms\Cms\Edition;
+use CraftCms\Cms\Support\Facades\UserPermissions;
 use Solspace\Freeform\Freeform;
-use yii\web\ForbiddenHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
+use function CraftCms\Cms\craftAuth;
 
 class PermissionHelper
 {
@@ -37,7 +41,7 @@ class PermissionHelper
             return true;
         }
 
-        $user = \Craft::$app->getUser();
+        $user = craftAuth()->user();
         $permissionName = strtolower($permissionName);
 
         if (self::$authenticatedUserContext && null !== self::$authenticatedPermissions) {
@@ -50,28 +54,28 @@ class PermissionHelper
             return false;
         }
 
-        if (self::permissionsEnabled()) {
-            if ($checkForNested) {
-                if (!$user->getId()) {
-                    return false;
-                }
-
-                $permissionList = \Craft::$app->userPermissions->getPermissionsByUserId($user->getId());
-                foreach ($permissionList as $permission) {
-                    if (str_starts_with($permission, $permissionName)) {
-                        return true;
-                    }
-                }
-            }
-
-            return $user->checkPermission($permissionName);
+        if (!$user || !self::permissionsEnabled()) {
+            return false;
         }
 
-        return false;
+        if ($checkForNested) {
+            if (!$user->id) {
+                return false;
+            }
+
+            $permissionList = UserPermissions::getPermissionsByUserId($user->id)->all();
+            foreach ($permissionList as $permission) {
+                if (str_starts_with($permission, $permissionName)) {
+                    return true;
+                }
+            }
+        }
+
+        return $user->can($permissionName);
     }
 
     /**
-     * @throws ForbiddenHttpException
+     * @throws AccessDeniedHttpException
      */
     public static function requirePermission(string $permissionName): void
     {
@@ -79,11 +83,11 @@ class PermissionHelper
             return;
         }
 
-        $user = \Craft::$app->getUser();
+        $user = craftAuth()->user();
         $permissionName = strtolower($permissionName);
 
-        if (!$user->checkPermission($permissionName)) {
-            throw new ForbiddenHttpException('User is not permitted to perform this action');
+        if (!$user || !$user->can($permissionName)) {
+            throw new AccessDeniedHttpException('User is not permitted to perform this action');
         }
     }
 
@@ -98,16 +102,16 @@ class PermissionHelper
             return $allFormIds;
         }
 
-        $user = \Craft::$app->getUser();
+        $user = craftAuth()->user();
         $permissionName = strtolower($permissionName);
         $idList = [];
 
-        if (self::permissionsEnabled()) {
-            if (!$user->getId()) {
+        if ($user && self::permissionsEnabled()) {
+            if (!$user->id) {
                 return [];
             }
 
-            $permissionList = \Craft::$app->userPermissions->getPermissionsByUserId($user->getId());
+            $permissionList = UserPermissions::getPermissionsByUserId($user->id)->all();
             foreach ($permissionList as $permission) {
                 if (str_starts_with($permission, $permissionName)) {
                     if (!str_contains($permission, ':')) {
@@ -143,16 +147,16 @@ class PermissionHelper
             return true;
         }
 
-        return \Craft::$app->getUser()->getIsAdmin();
+        return craftAuth()->user()?->isAdmin() ?? false;
     }
 
     private static function isConsole(): bool
     {
-        return \Craft::$app->request->getIsConsoleRequest();
+        return app()->runningInConsole();
     }
 
     private static function permissionsEnabled(): bool
     {
-        return \Craft::Solo !== \Craft::$app->getEdition();
+        return Edition::Solo !== Edition::get();
     }
 }

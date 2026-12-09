@@ -2,17 +2,15 @@
 
 namespace Solspace\Freeform\Bundles\GarbageCollection;
 
-use craft\config\GeneralConfig;
-use craft\console\Application as ConsoleApplication;
-use craft\db\Table;
-use craft\helpers\DateTimeHelper;
-use craft\helpers\Db;
-use craft\services\Gc;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Config\GeneralConfig;
+use CraftCms\Cms\GarbageCollection\Events\RunningGarbageCollection;
+use CraftCms\Cms\GarbageCollection\GarbageCollection;
+use CraftCms\Cms\Support\Query;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
-use yii\db\Exception;
-use yii\helpers\BaseConsole;
 
 class SubmissionsGarbageCollector extends FeatureBundle
 {
@@ -20,51 +18,36 @@ class SubmissionsGarbageCollector extends FeatureBundle
 
     public function __construct()
     {
-        $this->_generalConfig = \Craft::$app->getConfig()->getGeneral();
+        $this->_generalConfig = Cms::config();
 
-        Event::on(Gc::class, Gc::EVENT_RUN, [$this, 'collectGarbage']);
+        Event::listen(RunningGarbageCollection::class, [$this, 'collectGarbage']);
     }
 
-    /**
-     * @throws Exception
-     */
     public function collectGarbage(): void
     {
         $submissionTable = Submission::TABLE;
-        $table = Table::ELEMENTS;
-
-        $condition = $this->_hardDeleteCondition();
-
         $this->_stdout("    > deleting trashed rows in the `{$submissionTable}` table ... ");
 
-        Db::delete($table, $condition);
+        $query = DB::table('elements')
+            ->where('type', Submission::class)
+            ->whereNotNull('dateDeleted')
+        ;
 
-        $this->_stdout("done\n", BaseConsole::FG_GREEN);
-    }
-
-    private function _hardDeleteCondition(?string $tableAlias = null): array
-    {
-        $tableAlias = $tableAlias ? "{$tableAlias}." : '';
-        $condition = [
-            'and',
-            ['=', 'type', Submission::class],
-            ['not', ["{$tableAlias}dateDeleted" => null]],
-        ];
-
-        if (!\Craft::$app->gc->deleteAllTrashed) {
-            $expire = DateTimeHelper::currentUTCDateTime();
-            $interval = DateTimeHelper::secondsToInterval($this->_generalConfig->softDeleteDuration);
-            $pastTime = $expire->sub($interval);
-            $condition[] = ['<', "{$tableAlias}dateDeleted", Db::prepareDateForDb($pastTime)];
+        if (!app(GarbageCollection::class)->deleteAllTrashed) {
+            // Laravel now()/subSeconds.
+            $pastTime = now('UTC')->subSeconds((int) $this->_generalConfig->softDeleteDuration);
+            $query->where('dateDeleted', '<', Query::prepareDateForDb($pastTime));
         }
 
-        return $condition;
+        $query->delete();
+
+        $this->_stdout("done\n");
     }
 
     private function _stdout(string $string, ...$format): void
     {
-        if (\Craft::$app instanceof ConsoleApplication) {
-            BaseConsole::stdout($string, ...$format);
+        if (app()->runningInConsole()) {
+            fwrite(\STDOUT, $string);
         }
     }
 }

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Tests\Fixtures\CodepackSubmission;
 use Twig\Environment;
+use Twig\Extension\CoreExtension;
 use Twig\Loader\ArrayLoader;
 
 #[CoversNothing]
@@ -113,7 +114,9 @@ class CodepackDetailAndExamplesTest extends TestCase
             $templates['demo/'.$path] = file_get_contents(__DIR__.'/../../codepack/templates/'.$path);
         }
         $loader = new ArrayLoader($templates);
+        $twig = new Environment($loader, ['autoescape' => 'html', 'strict_variables' => true]);
+        $twig->getExtension(CoreExtension::class)->setTimezone('UTC');
 
-        return new Environment($loader, ['autoescape' => 'html', 'strict_variables' => true]);
+        return $twig;
     }
 }

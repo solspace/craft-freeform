@@ -8,34 +8,36 @@ use Solspace\Freeform\Events\Integrations\FailedRequestEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\DatetimeField;
 use Solspace\Freeform\Library\Bundles\BundleLoader;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Integrations\OwnsValueProcessingInterface;
 
 class IntegrationsBundle extends FeatureBundle
 {
     public function __construct(
         private IntegrationLoggerProvider $loggerProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_PROCESS_VALUE,
-            [$this, 'processValue']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'processValue'])
+        ;
 
-        Event::on(
-            IntegrationInterface::class,
-            IntegrationInterface::EVENT_ON_FAILED_REQUEST,
-            [$this, 'logException']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(FailedRequestEvent::class, [$this, 'logException'])
+        ;
 
-        $path = \Craft::getAlias('@freeform/Integrations');
+        $path = ResourceUrlHelper::alias('@freeform/Integrations');
         BundleLoader::loadBundles($path);
     }
 
     public function processValue(ProcessValueEvent $event): void
     {
+        // Class-specific processors previously ran first and flagged the event as handled.
+        if ($event->handled || $event->getIntegration() instanceof OwnsValueProcessingInterface) {
+            return;
+        }
+
         $integrationField = $event->getIntegrationField();
         $freeformField = $event->getFreeformField();
         $value = $event->getValue();

@@ -3,17 +3,20 @@
 namespace Solspace\Freeform\Tests\Bundles\Transformers\Builder\Form;
 
 use Carbon\Carbon;
-use craft\elements\User;
+use CraftCms\Cms\Support\Facades\I18N;
+use CraftCms\Cms\User\Elements\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use yii\i18n\Formatter;
 
 #[CoversClass(FormTransformer::class)]
 class FormTransformerTest extends TestCase
 {
+    use UsesCraft6Container;
     private mixed $previousApp;
 
     protected function setUp(): void
@@ -82,6 +85,14 @@ class FormTransformerTest extends TestCase
         $formatter = $this->createMock(Formatter::class);
         $formatter->timeZone = 'UTC';
         $formatter->method('asDatetime')->willReturn('formatted date');
+        I18N::swap(new class($formatter) {
+            public function __construct(private Formatter $formatter) {}
+
+            public function getFormatter(): Formatter
+            {
+                return $this->formatter;
+            }
+        });
         \Craft::$app = new class($user, $formatter) {
             public function __construct(private User $user, private Formatter $formatter) {}
 

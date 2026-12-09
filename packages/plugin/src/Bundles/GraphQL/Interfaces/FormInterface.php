@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\FieldArguments;
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\CaptchaResolver;
@@ -346,9 +347,6 @@ class FormInterface extends AbstractInterface
             ],
         ];
 
-        return \Craft::$app->getGql()->prepareFieldDefinitions(
-            $fieldDefinitions,
-            self::getName()
-        );
+        return Gql::prepareFieldDefinitions($fieldDefinitions, self::getName());
     }
 }

@@ -6,14 +6,17 @@ use Solspace\Freeform\Events\Rules\ProcessPostedRuleValueEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Collections\PageCollection;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Rules\Rule;
 use Solspace\Freeform\Library\Rules\RuleInterface;
 use Solspace\Freeform\Library\Rules\Types\ButtonRule;
 use Solspace\Freeform\Library\Rules\Types\FieldRule;
-use yii\base\Event;
 
 class RuleValidator
 {
+    /**
+     * @deprecated 6.0.0 Use {@see ProcessPostedRuleValueEvent} with {@see FreeformDispatcher} instead of Yii Event::on
+     */
     public const EVENT_PROCESS_POSTED_RULE_VALUE = 'process-posted-rule-value';
 
     /** @var array<int, array<string, bool>> */
@@ -31,6 +34,7 @@ class RuleValidator
     public function __construct(
         private RuleProvider $ruleProvider,
         private ConditionValidator $conditionValidator,
+        private ?FreeformDispatcher $dispatcher = null,
     ) {}
 
     public function isFieldHidden(Form $form, FieldInterface $field): bool
@@ -193,10 +197,14 @@ class RuleValidator
             return $this->postedValueCache[$formKey][$fieldKey];
         }
 
-        $event = new ProcessPostedRuleValueEvent($field);
-        Event::trigger($this, self::EVENT_PROCESS_POSTED_RULE_VALUE, $event);
+        $event = $this->dispatcher()->dispatch(new ProcessPostedRuleValueEvent($field));
 
         return $this->postedValueCache[$formKey][$fieldKey] = $event->getValue();
+    }
+
+    private function dispatcher(): FreeformDispatcher
+    {
+        return $this->dispatcher ??= app(FreeformDispatcher::class);
     }
 
     private function getAvailableFieldHandles(PageCollection $availablePages): array

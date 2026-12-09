@@ -2,6 +2,10 @@
 
 namespace Solspace\Freeform\Tests\Migrations;
 
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -11,7 +15,6 @@ use Solspace\Freeform\Library\DataObjects\ExportSettings;
 use Solspace\Freeform\migrations\m261116_201500_MoveExportFormattingToExports;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\db\Connection;
 
 #[CoversNothing]
 class ExportFormattingUpgradeTest extends TestCase
@@ -66,124 +69,112 @@ class ExportFormattingUpgradeTest extends TestCase
     #[TestWith([true, 'craft_'])]
     public function testRealMigrationAddsColumnsHonorsPhpOverridesAndSupportsReadOnlyConfig(bool $readOnly, string $prefix): void
     {
-        config(['database.connections.testing.prefix' => $prefix]);
-        $db = new class(['dsn' => 'sqlite::memory:', 'tablePrefix' => $prefix]) extends \craft\db\Connection {
-            public function tableExists(string $table, ?bool $refresh = null): bool
-            {
-                return parent::tableExists($table, true);
-            }
+        config([
+            'database.connections.testing.prefix' => $prefix,
+            'freeform' => ['exportLabels' => false, 'exportHandlesAsNames' => true],
+        ]);
+        DB::purge('testing');
 
-            public function columnExists(string $table, string $column, ?bool $refresh = null): bool
-            {
-                return parent::columnExists($table, $column, true);
-            }
-        };
-        $projectConfig = new class($readOnly) {
+        $projectConfig = new class($readOnly) extends ProjectConfig {
             public array $settings = ['pluginName' => 'Keep me', 'removeNewlines' => 'true', 'exportLabels' => 'true'];
 
             public function __construct(public bool $readOnly) {}
 
-            public function get($path)
+            public function get(?string $path = null, bool $parse = false): mixed
             {
                 return $this->settings;
             }
 
-            public function set($path, $settings, $message): void
+            public function set(string $path, mixed $value, ?string $message = null, bool $updateTimestamp = true, bool $force = false): bool
             {
-                $this->settings = $settings;
+                $this->settings = $value;
+
+                return true;
             }
         };
-        $previousCraft = \Craft::$app;
-        $previousYii = \Yii::$app;
-        \Craft::$app = \Yii::$app = new class($db, $projectConfig) {
-            public object $config;
+        app()->instance(ProjectConfig::class, $projectConfig);
 
-            public function __construct(private \craft\db\Connection $db, public object $projectConfig)
-            {
-                $this->config = new class {
-                    public function getConfigFromFile($name)
-                    {
-                        return ['exportLabels' => false, 'exportHandlesAsNames' => true];
-                    }
-                };
-            }
-
-            public function getDb()
-            {
-                return $this->db;
-            }
-
-            public function get($id, $throwException = true)
-            {
-                return null;
-            }
-        };
-        foreach (['users' => ['id' => 'integer PRIMARY KEY'], 'freeform_export_profiles' => ['id' => 'integer PRIMARY KEY'], 'freeform_export_settings' => ['id' => 'integer PRIMARY KEY', 'userId' => 'integer', 'setting' => 'text']] as $table => $columns) {
-            $db->createCommand()->createTable('{{%'.$table.'}}', $columns)->execute();
-        }
-        $db->createCommand()->insert('{{%users}}', ['id' => 7])->execute();
-        $db->createCommand()->insert('{{%freeform_export_profiles}}', ['id' => 8])->execute();
+        Schema::create('users', static function (Blueprint $table): void {
+            $table->integer('id', true);
+        });
+        Schema::create('freeform_export_profiles', static function (Blueprint $table): void {
+            $table->integer('id', true);
+        });
+        Schema::create('freeform_export_settings', static function (Blueprint $table): void {
+            $table->integer('id', true);
+            $table->integer('userId');
+            $table->text('setting')->nullable();
+        });
+        DB::table('users')->insert(['id' => 7]);
+        DB::table('freeform_export_profiles')->insert(['id' => 8]);
         ob_start();
 
         try {
-            $migration = new m261116_201500_MoveExportFormattingToExports(['db' => $db]);
+            $migration = new m261116_201500_MoveExportFormattingToExports();
             self::assertTrue($migration->up());
-            $formatting = json_decode($db->createCommand('SELECT formatting FROM {{%freeform_export_profiles}} WHERE id = 8')->queryScalar(), true);
+            $formatting = json_decode((string) DB::table('freeform_export_profiles')->where('id', 8)->value('formatting'), true);
             self::assertSame(['headings' => 'handles', 'options' => 'values', 'multiline' => 'singleLine', 'tracking' => 'exclude'], $formatting);
-            self::assertSame($formatting, json_decode($db->createCommand('SELECT formatting FROM {{%freeform_export_settings}} WHERE userId = 7')->queryScalar(), true));
+            self::assertSame($formatting, json_decode((string) DB::table('freeform_export_settings')->where('userId', 7)->value('formatting'), true));
             self::assertSame('Keep me', $projectConfig->settings['pluginName']);
             self::assertSame($readOnly, \array_key_exists('removeNewlines', $projectConfig->settings));
             self::assertTrue($migration->up());
-            self::assertSame($formatting, json_decode($db->createCommand('SELECT formatting FROM {{%freeform_export_profiles}} WHERE id = 8')->queryScalar(), true));
+            self::assertSame($formatting, json_decode((string) DB::table('freeform_export_profiles')->where('id', 8)->value('formatting'), true));
         } finally {
+            Schema::dropIfExists('freeform_export_settings');
+            Schema::dropIfExists('freeform_export_profiles');
+            Schema::dropIfExists('users');
             ob_end_clean();
-            \Craft::$app = $previousCraft;
-            \Yii::$app = $previousYii;
-            $db->close();
         }
     }
 
     public function testMigrationSeedsAllProfilesAndUsersWithoutLosingFieldSelectionsOrOverwritingPreferences(): void
     {
-        $db = new Connection(['dsn' => 'sqlite::memory:']);
-        $db->createCommand('CREATE TABLE users (id INTEGER PRIMARY KEY)')->execute();
-        $db->createCommand('CREATE TABLE freeform_export_profiles (id INTEGER PRIMARY KEY, formatting TEXT)')->execute();
-        $db->createCommand('CREATE TABLE freeform_export_settings (id INTEGER PRIMARY KEY AUTOINCREMENT, userId INTEGER NOT NULL, setting TEXT, formatting TEXT, dateCreated TEXT, dateUpdated TEXT, uid TEXT)')->execute();
+        Schema::dropIfExists('freeform_export_settings');
+        Schema::dropIfExists('freeform_export_profiles');
+        Schema::dropIfExists('users');
+        Schema::create('users', static function ($table): void {
+            $table->integer('id')->primary();
+        });
+        Schema::create('freeform_export_profiles', static function ($table): void {
+            $table->integer('id')->primary();
+            $table->text('formatting')->nullable();
+        });
+        Schema::create('freeform_export_settings', static function ($table): void {
+            $table->increments('id');
+            $table->integer('userId');
+            $table->text('setting')->nullable();
+            $table->text('formatting')->nullable();
+            $table->dateTime('dateCreated')->nullable();
+            $table->dateTime('dateUpdated')->nullable();
+            $table->string('uid')->nullable();
+        });
         for ($id = 1; $id <= 405; ++$id) {
-            $db->createCommand()->insert('users', ['id' => $id])->execute();
+            DB::table('users')->insert(['id' => $id]);
         }
         $chosen = array_replace(ExportFormatting::DEFAULTS, ['headings' => 'handles']);
-        $db->createCommand()->insert('freeform_export_profiles', ['id' => 1, 'formatting' => null])->execute();
-        $db->createCommand()->insert('freeform_export_profiles', ['id' => 2, 'formatting' => json_encode($chosen)])->execute();
+        DB::table('freeform_export_profiles')->insert(['id' => 1, 'formatting' => null]);
+        DB::table('freeform_export_profiles')->insert(['id' => 2, 'formatting' => json_encode($chosen)]);
         $fields = json_encode([12 => ['email' => ['label' => 'Email', 'checked' => false]]]);
-        $db->createCommand()->insert('freeform_export_settings', ['userId' => 1, 'setting' => $fields])->execute();
-        $db->createCommand()->insert('freeform_export_settings', ['userId' => 2, 'setting' => '{}', 'formatting' => json_encode($chosen)])->execute();
-        $previous = \Craft::$app;
-        \Craft::$app = new class($db) {
-            public function __construct(public Connection $db) {}
-
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-        };
+        DB::table('freeform_export_settings')->insert(['userId' => 1, 'setting' => $fields]);
+        DB::table('freeform_export_settings')->insert(['userId' => 2, 'setting' => '{}', 'formatting' => json_encode($chosen)]);
 
         try {
             $legacy = ['exportLabels' => 'false', 'removeNewlines' => 'true', 'exportTrackedUrlParameters' => 'true'];
-            ExportFormattingUpgrade::seed($db, $legacy);
+            ExportFormattingUpgrade::seed(null, $legacy);
             $expected = ExportFormatting::fromLegacySettings($legacy);
-            self::assertSame(405, (int) $db->createCommand('SELECT COUNT(*) FROM freeform_export_settings')->queryScalar());
-            self::assertSame($expected, json_decode($db->createCommand('SELECT formatting FROM freeform_export_settings WHERE userId = 405')->queryScalar(), true));
-            self::assertSame($fields, $db->createCommand('SELECT setting FROM freeform_export_settings WHERE userId = 1')->queryScalar());
-            self::assertSame($chosen, json_decode($db->createCommand('SELECT formatting FROM freeform_export_settings WHERE userId = 2')->queryScalar(), true));
-            self::assertSame($expected, json_decode($db->createCommand('SELECT formatting FROM freeform_export_profiles WHERE id = 1')->queryScalar(), true));
-            self::assertSame($chosen, json_decode($db->createCommand('SELECT formatting FROM freeform_export_profiles WHERE id = 2')->queryScalar(), true));
-            ExportFormattingUpgrade::seed($db, []);
-            self::assertSame(405, (int) $db->createCommand('SELECT COUNT(*) FROM freeform_export_settings')->queryScalar());
-            self::assertSame($expected, json_decode($db->createCommand('SELECT formatting FROM freeform_export_profiles WHERE id = 1')->queryScalar(), true));
+            self::assertSame(405, DB::table('freeform_export_settings')->count());
+            self::assertSame($expected, json_decode(DB::table('freeform_export_settings')->where('userId', 405)->value('formatting'), true));
+            self::assertSame($fields, DB::table('freeform_export_settings')->where('userId', 1)->value('setting'));
+            self::assertSame($chosen, json_decode(DB::table('freeform_export_settings')->where('userId', 2)->value('formatting'), true));
+            self::assertSame($expected, json_decode(DB::table('freeform_export_profiles')->where('id', 1)->value('formatting'), true));
+            self::assertSame($chosen, json_decode(DB::table('freeform_export_profiles')->where('id', 2)->value('formatting'), true));
+            ExportFormattingUpgrade::seed(null, []);
+            self::assertSame(405, DB::table('freeform_export_settings')->count());
+            self::assertSame($expected, json_decode(DB::table('freeform_export_profiles')->where('id', 1)->value('formatting'), true));
         } finally {
-            \Craft::$app = $previous;
-            $db->close();
+            Schema::dropIfExists('freeform_export_settings');
+            Schema::dropIfExists('freeform_export_profiles');
+            Schema::dropIfExists('users');
         }
     }
 }

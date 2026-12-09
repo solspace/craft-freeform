@@ -14,20 +14,26 @@
 namespace Solspace\Freeform\Services;
 
 use Carbon\Carbon;
-use craft\db\Query;
-use craft\db\Table;
-use craft\elements\db\ElementQueryInterface;
-use craft\helpers\Db;
-use craft\helpers\Session;
-use craft\records\Element;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use CraftCms\Cms\Support\Facades\Elements;
+use CraftCms\Cms\Support\Query as SoftQuery;
+use CraftCms\Cms\View\TemplateMode;
+use CraftCms\Cms\View\TemplateResolver;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent as FormAfterSubmitEvent;
 use Solspace\Freeform\Events\Forms\StoreSubmissionEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent as FormSubmitEvent;
-use Solspace\Freeform\Events\Submissions\DeleteEvent;
+use Solspace\Freeform\Events\Submissions\AfterDeleteEvent;
+use Solspace\Freeform\Events\Submissions\AfterSubmitEvent as SubmissionAfterSubmitEvent;
+use Solspace\Freeform\Events\Submissions\BeforeDeleteEvent;
+use Solspace\Freeform\Events\Submissions\BeforeSubmitEvent as SubmissionBeforeSubmitEvent;
 use Solspace\Freeform\Events\Submissions\RenderSubmissionFieldEvent;
-use Solspace\Freeform\Events\Submissions\SubmitEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
@@ -39,22 +45,43 @@ use Solspace\Freeform\Jobs\ProcessSubmissionJob;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\Database\SubmissionHandlerInterface;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\FileUploadPreviewHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Library\Integrations\Types\SpamBlocking\AsyncSpamBlockingIntegrationInterface;
 use Solspace\Freeform\Records\Form\FormSiteRecord;
 use Solspace\Freeform\Records\FormRecord;
-use Solspace\Freeform\Records\SavedFormRecord;
 use Twig\Markup;
-use yii\base\Event;
+
+use function CraftCms\Cms\craftAuth;
+use function CraftCms\Cms\template;
 
 class SubmissionsService extends BaseService implements SubmissionHandlerInterface
 {
+    /**
+     * @deprecated 6.0.0 Listen for {@see SubmissionBeforeSubmitEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_SUBMIT = 'beforeSubmit';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see SubmissionAfterSubmitEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_SUBMIT = 'afterSubmit';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see BeforeDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_BEFORE_DELETE = 'beforeDelete';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see AfterDeleteEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_AFTER_DELETE = 'afterDelete';
     public const EVENT_POST_PROCESS = 'postProcess';
+
+    /**
+     * @deprecated 6.0.0 Listen for {@see RenderSubmissionFieldEvent} via {@see FreeformDispatcher}
+     */
     public const EVENT_RENDER_FIELD = 'render-field';
 
     private const DEFAULT_FIELD_TEMPLATE = 'freeform/submissions/fields/_default';
@@ -116,11 +143,10 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         $isSitesEnabled = $this->getSettingsService()->isSitesEnabled();
         if ($isSitesEnabled) {
             $siteId = SitesHelper::getCurrentCpPageSiteId();
-            $availableFormIds = (new Query())
-                ->select('formId')
-                ->from(FormSiteRecord::TABLE)
-                ->where(['siteId' => $siteId])
-                ->column()
+            $availableFormIds = DB::table(FormSiteRecord::TABLE)
+                ->where('siteId', $siteId)
+                ->pluck('formId')
+                ->all()
             ;
 
             if ($formIds) {
@@ -130,32 +156,26 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             }
         }
 
-        $submissions = Submission::TABLE;
-        $query = (new Query())
-            ->select(["COUNT({$submissions}.[[id]])"])
-            ->from($submissions)
-            ->filterWhere(
-                [
-                    "{$submissions}.[[formId]]" => $formIds,
-                    "{$submissions}.[[statusId]]" => $statusIds,
-                    "{$submissions}.[[isSpam]]" => $isSpam,
-                ]
-            )
+        $query = DB::table(Submission::TABLE_STD.' as submissions')
+            ->join('elements as elements', 'elements.id', '=', 'submissions.id')
+            ->whereNull('elements.dateDeleted')
+            ->where('submissions.isSpam', $isSpam)
         ;
 
-        $elements = Table::ELEMENTS;
-        $query->innerJoin(
-            $elements,
-            "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-        );
+        if (null !== $formIds) {
+            $query->whereIn('submissions.formId', $formIds);
+        }
+        if (null !== $statusIds) {
+            $query->whereIn('submissions.statusId', $statusIds);
+        }
         if ($rangeStart) {
-            $query->andWhere(['>=', "{$elements}.[[dateCreated]]", Db::prepareDateForDb($rangeStart)]);
+            $query->where('elements.dateCreated', '>=', SoftQuery::prepareDateForDb($rangeStart));
         }
         if ($rangeEnd) {
-            $query->andWhere(['<', "{$elements}.[[dateCreated]]", Db::prepareDateForDb($rangeEnd)]);
+            $query->where('elements.dateCreated', '<', SoftQuery::prepareDateForDb($rangeEnd));
         }
 
-        return (int) $query->scalar();
+        return (int) $query->count('submissions.id');
     }
 
     /**
@@ -175,11 +195,9 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
 
         $isSpamFolderEnabled = $this->getSettingsService()->isSpamFolderEnabled();
         if ($isSpam && !$isSpamFolderEnabled) {
-            $counts = (new Query())
-                ->select('spamBlockCount')
-                ->from(FormRecord::TABLE)
-                ->indexBy('id')
-                ->column()
+            $counts = DB::table(FormRecord::TABLE_STD)
+                ->pluck('spamBlockCount', 'id')
+                ->all()
             ;
 
             if ($isCacheable) {
@@ -189,31 +207,24 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             return $counts;
         }
 
-        $submissions = Submission::TABLE;
-        $query = (new Query())
-            ->select(["COUNT({$submissions}.[[id]]) as [[submissionCount]]"])
-            ->from($submissions)
-            ->filterWhere(['isSpam' => $isSpam])
-            ->andWhere(['isHidden' => false])
-            ->groupBy("{$submissions}.[[formId]]")
-            ->indexBy('formId')
+        $query = DB::table(Submission::TABLE_STD.' as submissions')
+            ->selectRaw('submissions.formId, COUNT(submissions.id) as submissionCount')
+            ->join('elements as elements', 'elements.id', '=', 'submissions.id')
+            ->where('submissions.isSpam', $isSpam)
+            ->where('submissions.isHidden', false)
+            ->whereNull('elements.dateDeleted')
+            ->groupBy('submissions.formId')
         ;
 
         if ($rangeStart) {
-            $query->andWhere(['>=', "{$submissions}.[[dateCreated]]", Db::prepareDateForDb($rangeStart)]);
+            $query->where('submissions.dateCreated', '>=', SoftQuery::prepareDateForDb($rangeStart));
         }
 
         if ($rangeEnd) {
-            $query->andWhere(['<=', "{$submissions}.[[dateCreated]]", Db::prepareDateForDb($rangeEnd)]);
+            $query->where('submissions.dateCreated', '<=', SoftQuery::prepareDateForDb($rangeEnd));
         }
 
-        $elements = Element::tableName();
-        $query->innerJoin(
-            $elements,
-            "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-        );
-
-        $counts = $query->column();
+        $counts = $query->pluck('submissionCount', 'formId')->all();
 
         if ($isCacheable) {
             self::$submissionCountByFormCache[$cacheKey] = $counts;
@@ -228,12 +239,11 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             return self::$savedSubmissionCountByFormCache;
         }
 
-        return self::$savedSubmissionCountByFormCache = (new Query())
-            ->select('COUNT(*)')
-            ->from(SavedFormRecord::TABLE)
+        return self::$savedSubmissionCountByFormCache = DB::table('freeform_saved_forms')
+            ->selectRaw('formId, COUNT(*) as savedCount')
             ->groupBy('formId')
-            ->indexBy('formId')
-            ->column()
+            ->pluck('savedCount', 'formId')
+            ->all()
         ;
     }
 
@@ -244,14 +254,15 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         $event = new FormSubmitEvent($form);
 
         try {
-            Event::trigger(Form::class, Form::EVENT_SUBMIT, $event);
+            app(FreeformDispatcher::class)->dispatch($event);
 
             if (!$event->isValid || !empty($form->getActions())) {
                 return;
             }
 
-            $storeSubmissionEvent = new StoreSubmissionEvent($form, $submission);
-            Event::trigger(Form::class, Form::EVENT_ON_STORE_SUBMISSION, $storeSubmissionEvent);
+            $storeSubmissionEvent = app(FreeformDispatcher::class)->dispatch(
+                new StoreSubmissionEvent($form, $submission)
+            );
 
             $isStoreData = $form->getSettings()->getGeneral()->storeData;
 
@@ -279,9 +290,9 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
                 $this->postProcessSubmission($form, $submission);
             }
 
-            Event::trigger(Form::class, Form::EVENT_AFTER_SUBMIT, $event);
+            app(FreeformDispatcher::class)->dispatch(new FormAfterSubmitEvent($form));
         } finally {
-            Event::trigger(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, $event);
+            app(FreeformDispatcher::class)->dispatch(new AfterSubmitAttemptEvent($form));
         }
     }
 
@@ -290,18 +301,18 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
      */
     public function shouldDeferPostProcessForAsyncSpam(Form $form): bool
     {
-        $integrationsProvider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $integrationsProvider = app(FormIntegrationsProvider::class);
         if (!$integrationsProvider->shouldDeferPostProcessForAsyncSpam($form)) {
             return false;
         }
 
-        $formMonitorProvider = \Craft::$container->get(FormMonitorProvider::class);
+        $formMonitorProvider = app(FormMonitorProvider::class);
         if ($formMonitorProvider->isRequestFromFormMonitor($form)) {
             return false;
         }
 
         $settings = $this->getSettingsService();
-        if ($settings->isBypassSpamCheckOnLoggedInUsers() && \Craft::$app->getUser()->id) {
+        if ($settings->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
             return false;
         }
 
@@ -317,19 +328,20 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             return false;
         }
 
-        $rows = (new Query())
-            ->select(['job'])
-            ->from(Table::QUEUE)
-            ->where([
-                'fail' => false,
-                'dateReserved' => null,
-            ])
+        if (!Schema::hasTable('queue') || !Schema::hasColumn('queue', 'job')) {
+            return false;
+        }
+
+        $rows = DB::table('queue')
+            ->where('fail', false)
+            ->whereNull('dateReserved')
+            ->pluck('job')
             ->all()
         ;
 
-        foreach ($rows as $row) {
+        foreach ($rows as $payload) {
             try {
-                $job = unserialize($row['job'], ['allowed_classes' => true]);
+                $job = unserialize($payload, ['allowed_classes' => true]);
             } catch (\Throwable) {
                 continue;
             }
@@ -347,7 +359,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
      */
     public function runAsyncSpamValidation(Form $form, bool $displayErrors = false): void
     {
-        $integrationsProvider = \Craft::$container->get(FormIntegrationsProvider::class);
+        $integrationsProvider = app(FormIntegrationsProvider::class);
         $integrations = $integrationsProvider->getForForm(
             $form,
             AsyncSpamBlockingIntegrationInterface::class,
@@ -364,8 +376,9 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
      */
     public function storeSubmission(Form $form, Submission $submission): bool
     {
-        $beforeSubmitEvent = new SubmitEvent($form, $submission);
-        $this->trigger(self::EVENT_BEFORE_SUBMIT, $beforeSubmitEvent);
+        $beforeSubmitEvent = app(FreeformDispatcher::class)->dispatch(
+            new SubmissionBeforeSubmitEvent($form, $submission)
+        );
 
         if (!$beforeSubmitEvent->isValid) {
             return false;
@@ -374,7 +387,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         $updateSearchIndex = $this->getSettingsService()->isUpdateSearchIndexes();
 
         try {
-            $saved = \Craft::$app->getElements()->saveElement($submission, true, true, $updateSearchIndex);
+            $saved = Elements::saveElement($submission, true, true, $updateSearchIndex);
         } catch (\Throwable $exception) {
             $this->recordStorageFailure($form, $submission, ActivityContext::exceptionReason($exception, ActivityContext::SUBMISSION_SAVE_EXCEPTION), $exception);
 
@@ -382,7 +395,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         }
         if ($saved) {
             $this->clearSubmissionCountCache();
-            $this->trigger(self::EVENT_AFTER_SUBMIT, new SubmitEvent($form, $submission));
+            app(FreeformDispatcher::class)->dispatch(new SubmissionAfterSubmitEvent($form, $submission));
 
             return true;
         }
@@ -398,9 +411,9 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             return;
         }
 
-        $monitor = \Craft::$container->get(FormMonitorProvider::class);
+        $monitor = app(FormMonitorProvider::class);
         if ($this->getSettingsService()->isQueueEnabled() && !$monitor->isRequestFromFormMonitor($form)) {
-            \Craft::$container->get(FreeformQueueHandler::class)->queueJob(new ProcessSubmissionJob([
+            app(FreeformQueueHandler::class)->queueJob(new ProcessSubmissionJob([
                 'formId' => $form->getId(),
                 'submissionId' => $submission->id,
                 'siteId' => $submission->siteId ?? $form->getSiteId(),
@@ -419,7 +432,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             return;
         }
 
-        \Craft::$container->get(SubmissionProcessingService::class)->process($form, $submission);
+        app(SubmissionProcessingService::class)->process($form, $submission);
     }
 
     public function delete(ElementQueryInterface $query, bool $bypassPermissionCheck = false, bool $hardDelete = false): bool
@@ -438,18 +451,16 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
      */
     public function getAsArray(array $submissionIds): array
     {
-        $formIds = (new Query())
-            ->select(['formId'])
+        $formIds = DB::table(Submission::TABLE_STD)
+            ->whereIn('id', $submissionIds)
             ->distinct()
-            ->from(Submission::TABLE)
-            ->where(['in', 'id', $submissionIds])
-            ->column()
+            ->pluck('formId')
+            ->all()
         ;
 
-        $query = (new Query())
+        $query = DB::table(Submission::TABLE_STD.' as s')
             ->select('s.*')
-            ->from(Submission::TABLE.' s')
-            ->where(['in', 's.id', $submissionIds])
+            ->whereIn('s.id', $submissionIds)
         ;
 
         $forms = Freeform::getInstance()->forms->getResolvedForms(['id' => $formIds]);
@@ -460,27 +471,25 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
                 $fieldsArray[] = $field;
             }
             $fields = array_map(
-                static fn (FieldInterface $field) => $alias.'.[['.Submission::getFieldColumnName($field).']] as '.$field->getHandle(),
+                static fn (FieldInterface $field) => $alias.'.'.Submission::getFieldColumnName($field).' as '.$field->getHandle(),
                 $fieldsArray
             );
 
             $query->addSelect($fields);
-            $query->leftJoin(
-                Submission::getContentTableName($form).' '.$alias,
-                "{$alias}.[[id]] = s.[[id]]"
-            );
+            $query->leftJoin(Submission::getContentTableNameStd($form).' as '.$alias, $alias.'.id', '=', 's.id');
         }
 
-        return $query->all();
+        return array_map(static fn ($row) => (array) $row, $query->get()->all());
     }
 
     public function wasFormFlashSubmitted(Form $form): bool
     {
-        if (!Session::exists()) {
+        // Laravel session.
+        if (!session()->isStarted()) {
             return false;
         }
 
-        $submittedForm = \Craft::$app->session->getFlash(Form::SUBMISSION_FLASH_KEY);
+        $submittedForm = session()->get(Form::SUBMISSION_FLASH_KEY);
 
         return $form->getId() === (int) $submittedForm;
     }
@@ -505,26 +514,26 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         FieldInterface $field,
         Submission $submission,
     ): Markup {
-        $event = new RenderSubmissionFieldEvent($field, $submission);
-        $this->trigger(self::EVENT_RENDER_FIELD, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(
+            new RenderSubmissionFieldEvent($field, $submission)
+        );
 
         if ($event->getOutput()) {
             return $event->getOutput();
         }
 
         $templatePath = 'freeform/submissions/fields/'.$field->getType();
-        $hasTemplate = file_exists(\Craft::$app->view->resolveTemplate($templatePath));
+        $hasTemplate = app(TemplateResolver::class)
+            ->exists($templatePath, TemplateMode::Cp)
+        ;
 
-        $output = \Craft::$app->view->renderTemplate(
-            $hasTemplate ? $templatePath : self::DEFAULT_FIELD_TEMPLATE,
-            [
-                'field' => $field,
-                'submission' => $submission,
-                'uploadPreviews' => $field instanceof FileUploadInterface
-                    ? FileUploadPreviewHelper::getPreviews($submission->{$field->getHandle()}->getValue())
-                    : [],
-            ]
-        );
+        $output = template($hasTemplate ? $templatePath : self::DEFAULT_FIELD_TEMPLATE, [
+            'field' => $field,
+            'submission' => $submission,
+            'uploadPreviews' => $field instanceof FileUploadInterface
+                ? FileUploadPreviewHelper::getPreviews($submission->{$field->getHandle()}->getValue())
+                : [],
+        ]);
 
         return new Markup($output, 'UTF-8');
     }
@@ -555,13 +564,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         $query = $this
             ->getFindQuery()
             ->trashed(null)
-            ->andWhere(
-                Db::parseDateParam(
-                    Db::rawTableShortName(Submission::TABLE.'.[[dateCreated]]'),
-                    $date,
-                    '<',
-                )
-            )
+            ->where(Submission::TABLE_STD.'.dateCreated', '<', SoftQuery::prepareDateForDb($date))
         ;
 
         if (null !== $formIds) {
@@ -569,7 +572,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             $formIds = array_unique($formIds);
             $formIds = array_filter($formIds);
 
-            $query->andWhere(['in', 'formId', $formIds]);
+            $query->whereIn(Submission::TABLE_STD.'.formId', $formIds);
         }
 
         foreach ($query->batch() as $results) {
@@ -579,17 +582,14 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             foreach ($results as $submission) {
                 $assetIds = array_merge($assetIds, $this->extractAssetsIds($submission));
 
-                \Craft::$app->elements->deleteElement($submission, true);
+                Elements::deleteElement($submission, true);
                 ++$deletedSubmissions;
             }
 
             $assetIds = array_unique($assetIds);
             foreach ($assetIds as $assetId) {
                 if (\is_int($assetId)) {
-                    \Craft::$app->elements->deleteElementById(
-                        $assetId,
-                        hardDelete: true,
-                    );
+                    Elements::deleteElementById($assetId, hardDelete: true);
                     ++$deletedAssets;
                 }
             }
@@ -598,26 +598,17 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
         return [$deletedSubmissions, $deletedAssets];
     }
 
-    /**
-     * @return SubmissionQuery
-     */
-    protected function getFindQuery(): Query
+    protected function getFindQuery(): SubmissionQuery
     {
         return Submission::find();
     }
 
-    protected function findSubmissions(): Query
+    protected function findSubmissions(): Builder
     {
-        $submissionTable = Submission::TABLE;
-        $elementTable = Table::ELEMENTS;
-
-        return (new Query())
-            ->from($submissionTable)
-            ->innerJoin($elementTable, "{$elementTable}.[[id]] = {$submissionTable}.[[id]]")
-            ->where([
-                'isSpam' => false,
-                "{$elementTable}.[[dateDeleted]]" => null,
-            ])
+        return DB::table(Submission::TABLE_STD.' as submissions')
+            ->join('elements as elements', 'elements.id', '=', 'submissions.id')
+            ->where('submissions.isSpam', false)
+            ->whereNull('elements.dateDeleted')
         ;
     }
 
@@ -628,43 +619,49 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             return false;
         }
 
-        $transaction = \Craft::$app->getDb()->beginTransaction();
         $deleted = 0;
         $undoItems = [];
         $undo = $recordUndo ? Freeform::getInstance()->submissionUndo : null;
 
         try {
-            foreach ($query->batch() as $submissions) {
-                foreach ($submissions as $submission) {
-                    if (!$bypassPermissionCheck && !\in_array($submission->formId, $allowedFormIds, false)) {
-                        continue;
-                    }
-
-                    $submission->enableDeletingByToken();
-
-                    $deleteEvent = new DeleteEvent($submission);
-                    $this->trigger(self::EVENT_BEFORE_DELETE, $deleteEvent);
-
-                    if ($deleteEvent->isValid) {
-                        $canUndo = $undo && !$submission->trashed;
-                        $isSuccessful = \Craft::$app->elements->deleteElement($submission, $hardDelete);
-
-                        if ($isSuccessful) {
-                            ++$deleted;
-                            if ($canUndo) {
-                                $undoItems[] = $undo->snapshot($submission, 'delete');
-                            }
+            DB::transaction(static function () use (
+                $query,
+                $bypassPermissionCheck,
+                $allowedFormIds,
+                $hardDelete,
+                $undo,
+                &$deleted,
+                &$undoItems,
+            ): void {
+                foreach ($query->batch() as $submissions) {
+                    foreach ($submissions as $submission) {
+                        if (!$bypassPermissionCheck && !\in_array($submission->formId, $allowedFormIds, false)) {
+                            continue;
                         }
 
-                        $this->trigger(self::EVENT_AFTER_DELETE, new DeleteEvent($submission));
+                        $submission->enableDeletingByToken();
+
+                        $deleteEvent = app(FreeformDispatcher::class)->dispatch(
+                            new BeforeDeleteEvent($submission)
+                        );
+
+                        if ($deleteEvent->isValid) {
+                            $canUndo = $undo && !$submission->trashed;
+                            $isSuccessful = Elements::deleteElement($submission, $hardDelete);
+
+                            if ($isSuccessful) {
+                                ++$deleted;
+                                if ($canUndo) {
+                                    $undoItems[] = $undo->snapshot($submission, 'delete');
+                                }
+                            }
+
+                            app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($submission));
+                        }
                     }
                 }
-            }
-
-            $transaction?->commit();
+            });
         } catch (\Exception $e) {
-            $transaction?->rollBack();
-
             throw $e;
         }
 
@@ -698,7 +695,7 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
     // Add a session flash variable that the form has been submitted.
     private function markFormAsSubmitted(Form $form): void
     {
-        \Craft::$app->session->setFlash(Form::SUBMISSION_FLASH_KEY, $form->getId());
+        session()->flash(Form::SUBMISSION_FLASH_KEY, $form->getId());
     }
 
     private function extractAssetsIds(Submission $submission): array

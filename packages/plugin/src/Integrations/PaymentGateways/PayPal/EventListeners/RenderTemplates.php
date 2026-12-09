@@ -2,30 +2,26 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\PayPal\EventListeners;
 
-use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Submissions\RenderSubmissionFieldEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\renderString;
 
 class RenderTemplates extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_RENDER_FIELD,
-            [$this, 'renderSubmissionFieldTemplate']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderSubmissionFieldEvent::class, [$this, 'renderSubmissionFieldTemplate'])
+        ;
 
-        Event::on(
-            Submission::class,
-            Submission::EVENT_RENDER_TABLE_VALUE,
-            [$this, 'renderTableValue']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderTableValueEvent::class, [$this, 'renderTableValue'])
+        ;
     }
 
     public function renderSubmissionFieldTemplate(RenderSubmissionFieldEvent $event): void
@@ -92,22 +88,19 @@ class RenderTemplates extends FeatureBundle
         }
 
         $event->setOutput(
-            \Craft::$app->view->renderString(
-                $template,
-                [
-                    'field' => $field,
-                    'submission' => $event->getSubmission(),
-                    'payment' => $payment,
-                    'amount' => $displayAmount,
-                    'currency' => $paypalMeta['currency'] ?? $payment->currency,
-                    'paypalSvg' => $paypalSvg,
-                    'paypalMeta' => $paypalMeta,
-                    'feeAmount' => $feeAmount,
-                    'netAmount' => $netAmount,
-                    'dashboardLink' => $dashboardLink,
-                    'displayStatus' => $displayStatus,
-                ]
-            )
+            renderString($template, [
+                'field' => $field,
+                'submission' => $event->getSubmission(),
+                'payment' => $payment,
+                'amount' => $displayAmount,
+                'currency' => $paypalMeta['currency'] ?? $payment->currency,
+                'paypalSvg' => $paypalSvg,
+                'paypalMeta' => $paypalMeta,
+                'feeAmount' => $feeAmount,
+                'netAmount' => $netAmount,
+                'dashboardLink' => $dashboardLink,
+                'displayStatus' => $displayStatus,
+            ])
         );
     }
 

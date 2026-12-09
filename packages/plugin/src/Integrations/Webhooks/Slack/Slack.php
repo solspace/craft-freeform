@@ -9,8 +9,11 @@ use Solspace\Freeform\Attributes\Property\Validators\Required;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 use Solspace\Freeform\Library\Integrations\Types\Webhooks\WebhookIntegration;
 use Solspace\Freeform\Library\Logging\FreeformLogger;
+
+use function CraftCms\Cms\renderString;
 
 #[Edition(Edition::PRO)]
 #[Type(
@@ -36,7 +39,7 @@ class Slack extends WebhookIntegration
         $submission = $form->getSubmission();
 
         $message = $this->message;
-        $message = \Craft::$app->view->renderString($message, [
+        $message = renderString($message, [
             'form' => $form,
             'submission' => $submission,
         ]);
@@ -51,7 +54,7 @@ class Slack extends WebhookIntegration
             return;
         }
 
-        $client = \Craft::createGuzzleClient();
+        $client = GuzzleHelper::client();
         $client->post($this->getUrl(), ['json' => ['text' => $message]]);
 
         $this->logger->info('Slack webhook triggered', ['form' => $form->getHandle(), 'submission' => $submission->id]);

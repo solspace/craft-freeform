@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\Jobs;
 
-use craft\queue\BaseJob;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Services\SubmissionProcessingService;
 
-class ProcessSubmissionJob extends BaseJob implements FormJobInterface
+class ProcessSubmissionJob extends FreeformJob implements FormJobInterface
 {
     public ?int $formId = null;
     public ?int $submissionId = null;
@@ -20,19 +20,18 @@ class ProcessSubmissionJob extends BaseJob implements FormJobInterface
     public function execute($queue): void
     {
         $freeform = Freeform::getInstance();
-        $sites = \Craft::$app->getSites();
-        $originalSiteId = $sites->getCurrentSite()->id;
-        $originalLanguage = \Craft::$app->language;
+        $originalSiteId = Sites::getCurrentSite()->id;
+        $originalLanguage = app()->getLocale();
         $form = null;
         $originalDisabled = null;
         $contextApplied = false;
 
         try {
             if ($this->siteId) {
-                $sites->setCurrentSite($this->siteId);
+                Sites::setCurrentSite($this->siteId);
             }
-            \Craft::$app->language = $sites->getCurrentSite()->language;
-            $form = $freeform->forms->getFormById($this->formId, $sites->getCurrentSite()->handle)
+            app()->setLocale(Sites::getCurrentSite()->language);
+            $form = $freeform->forms->getFormById($this->formId, Sites::getCurrentSite()->handle)
                 ?? $freeform->forms->getFormById($this->formId);
             if (!$form) {
                 return;
@@ -49,13 +48,13 @@ class ProcessSubmissionJob extends BaseJob implements FormJobInterface
             $form->getProperties()->set(Form::DATA_DISABLE, $this->disabled);
             $form->setSubmission($submission);
             $form->valuesFromSubmission($submission);
-            \Craft::$container->get(SubmissionProcessingService::class)->process($form, $submission);
+            app(SubmissionProcessingService::class)->process($form, $submission);
         } finally {
             if ($form && $contextApplied) {
                 $form->getProperties()->set(Form::DATA_DISABLE, $originalDisabled);
             }
-            $sites->setCurrentSite($originalSiteId);
-            \Craft::$app->language = $originalLanguage;
+            Sites::setCurrentSite($originalSiteId);
+            app()->setLocale($originalLanguage);
         }
     }
 
@@ -76,7 +75,7 @@ class ProcessSubmissionJob extends BaseJob implements FormJobInterface
         return $submission;
     }
 
-    protected function defaultDescription(): ?string
+    protected function defaultDescription(): string
     {
         return Freeform::t('Freeform: Processing Submission');
     }

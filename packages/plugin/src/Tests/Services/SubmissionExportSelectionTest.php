@@ -3,26 +3,31 @@
 namespace Solspace\Freeform\Tests\Services;
 
 use craft\behaviors\CustomFieldBehavior;
-use craft\web\Request;
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Solspace\Freeform\controllers\SubmissionsController;
 use Solspace\Freeform\Elements\Actions\ExportCSVAction;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\SubmissionsPageController;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
+use Solspace\Freeform\Services\SpamSubmissionsService;
+use Solspace\Freeform\Services\StatusesService;
+use Solspace\Freeform\Services\SubmissionsService;
+use Solspace\Freeform\Services\SubmissionUndoService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use yii\base\Behavior;
 use yii\di\Container;
-use yii\web\BadRequestHttpException;
-use yii\web\Response;
 
 #[CoversClass(ExportProfilesService::class)]
 #[CoversClass(ExportCSVAction::class)]
-#[CoversClass(SubmissionsController::class)]
+#[CoversClass(SubmissionsPageController::class)]
 class SubmissionExportSelectionTest extends TestCase
 {
     use UsesCraft6Container;
@@ -119,66 +124,52 @@ class SubmissionExportSelectionTest extends TestCase
 
     public function testControllerValidatesAllPostedIdsBeforeExporting(): void
     {
-        $previousApp = \Craft::$app;
-        $request = $this->createMock(Request::class);
-        $request->method('post')->with('submissionIds')->willReturn('101,102');
-        \Craft::$app = (object) ['request' => $request];
+        $service = $this->createMock(ExportProfilesService::class);
+        $service->expects(self::never())->method('export');
+        $service->expects(self::once())->method('getSubmissionForExport')->willReturnCallback(static function (SubmissionQuery $query) {
+            self::assertSame(['101', '102'], $query->id);
+            self::assertNull($query->formId);
 
-        try {
-            $service = $this->createMock(ExportProfilesService::class);
-            $service->expects(self::never())->method('export');
-            $service->expects(self::once())->method('getSubmissionForExport')->willReturnCallback(static function (SubmissionQuery $query) {
-                self::assertSame(['101', '102'], $query->id);
-                self::assertNull($query->formId);
+            throw new BadRequestHttpException('Mixed-form export rejected');
+        });
 
-                throw new BadRequestHttpException('Mixed-form export rejected');
-            });
-            $controller = $this->getMockBuilder(SubmissionsController::class)
-                ->disableOriginalConstructor()
-                ->onlyMethods(['requirePostRequest', 'getExportProfileService'])
-                ->getMock()
-            ;
-            $controller->expects(self::once())->method('requirePostRequest');
-            $controller->method('getExportProfileService')->willReturn($service);
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('Mixed-form export rejected');
 
-            $this->expectException(BadRequestHttpException::class);
-            $this->expectExceptionMessage('Mixed-form export rejected');
-
-            $controller->actionExport();
-        } finally {
-            \Craft::$app = $previousApp;
-        }
+        $this->pageController($service)->export(
+            Request::create('/freeform/submissions/export', 'POST', ['submissionIds' => '101,102'])
+        );
     }
 
     #[TestWith([true])]
     #[TestWith([false])]
     public function testValidationEndpointReturnsInlineErrorsWithoutStartingAnExport(bool $mixedForms): void
     {
-        $previousApp = \Craft::$app;
-        $request = $this->createMock(Request::class);
-        $request->method('post')->with('submissionIds')->willReturn('101,102');
-        \Craft::$app = (object) ['request' => $request];
+        $message = $mixedForms ? 'Select submissions from a single form.' : 'No submissions found';
+        $service = $this->createMock(ExportProfilesService::class);
+        $service->expects(self::never())->method('export');
+        $service->expects(self::once())->method('getSubmissionForExport')->willThrowException(
+            $mixedForms ? new BadRequestHttpException($message) : new FreeformException($message)
+        );
 
-        try {
-            $message = $mixedForms ? 'Select submissions from a single form.' : 'No submissions found';
-            $service = $this->createMock(ExportProfilesService::class);
-            $service->expects(self::never())->method('export');
-            $service->expects(self::once())->method('getSubmissionForExport')->willThrowException(
-                $mixedForms ? new BadRequestHttpException($message) : new FreeformException($message)
-            );
-            $controller = $this->getMockBuilder(SubmissionsController::class)
-                ->disableOriginalConstructor()
-                ->onlyMethods(['requirePostRequest', 'getExportProfileService', 'asJson'])
-                ->getMock()
-            ;
-            $controller->expects(self::once())->method('requirePostRequest');
-            $controller->method('getExportProfileService')->willReturn($service);
-            $controller->method('asJson')->willReturnCallback(static fn ($data) => new Response(['charset' => 'UTF-8', 'data' => $data]));
+        $response = $this->pageController($service)->validateExport(
+            Request::create('/freeform/submissions/validate-export', 'POST', ['submissionIds' => '101,102'])
+        );
 
-            self::assertSame(['success' => false, 'message' => $message], $controller->actionValidateExport()->data);
-        } finally {
-            \Craft::$app = $previousApp;
-        }
+        self::assertSame(['success' => false, 'message' => $message], $response->getData(true));
+    }
+
+    private function pageController(ExportProfilesService $exportProfiles): SubmissionsPageController
+    {
+        return new SubmissionsPageController(
+            $this->createMock(SubmissionsService::class),
+            $this->createMock(SpamSubmissionsService::class),
+            $this->createMock(FormsService::class),
+            $this->createMock(StatusesService::class),
+            $this->createMock(SubmissionUndoService::class),
+            $exportProfiles,
+            $this->createMock(IntegrationsService::class),
+        );
     }
 
     private function queryWithFormIds(array $formIds): SubmissionQuery

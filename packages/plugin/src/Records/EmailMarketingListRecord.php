@@ -13,8 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
-use craft\db\ActiveRecord;
-use yii\db\ActiveQuery;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int               $id
@@ -24,7 +23,7 @@ use yii\db\ActiveQuery;
  * @property int               $memberCount
  * @property IntegrationRecord $integration
  */
-class EmailMarketingListRecord extends ActiveRecord
+class EmailMarketingListRecord extends Record
 {
     public const TABLE = '{{%freeform_email_marketing_lists}}';
 
@@ -39,9 +38,9 @@ class EmailMarketingListRecord extends ActiveRecord
     }
 
     /**
-     * @return ActiveQuery|IntegrationRecord
+     * @return IntegrationRecord
      */
-    public function getIntegration(): ActiveQuery
+    public function getIntegration(): mixed
     {
         return $this->hasOne(IntegrationRecord::class, ['id' => 'integrationId']);
     }

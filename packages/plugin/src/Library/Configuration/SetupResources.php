@@ -10,6 +10,7 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\LimitedUsersRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
+use Solspace\Freeform\Records\SoftLimitedUsersRecord;
 
 /** Creates reviewed starter resources without assigning permissions or changing existing forms. */
 class SetupResources
@@ -68,9 +69,15 @@ class SetupResources
     public function create(array $input, Settings $settings, array $stored, array $overrides): array
     {
         if (isset($input['profile'])) {
-            $defaults = \Craft::$container->get(LimitedUsersDefaults::class)->get();
-            $record = new LimitedUsersRecord();
-            $record->name = self::availableResourceName($input['profile']['name'], LimitedUsersRecord::find()->select(['name'])->column());
+            $defaults = app(LimitedUsersDefaults::class)->get();
+            if (LimitedUsersRecord::softAvailable()) {
+                $names = SoftLimitedUsersRecord::find()->select(['name'])->column();
+                $record = new SoftLimitedUsersRecord();
+            } else {
+                $names = LimitedUsersRecord::find()->select(['name'])->column();
+                $record = new LimitedUsersRecord();
+            }
+            $record->name = self::availableResourceName($input['profile']['name'], $names);
             $record->description = Freeform::t('Created by the setup guide. Assign this profile through Craft user permissions when ready.');
             $record->settings = json_encode(self::profileSettings(json_decode(json_encode($defaults), true), $input['profile']['level'], $input['profile']['uploads'] ?? false));
             if (!$record->save()) {

@@ -39,7 +39,9 @@
 
 {% endblock %}
 
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\ExportIndexBundle') %}
+{% if not craft.freeform.softCpAssets %}
+    {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\ExportIndexLegacyAsset') %}
+{% endif %}
 
 {% set content %}
 
@@ -96,11 +98,10 @@
                                 <craft-button type="button" data-type="{{ type }}" variant="fill" size="medium">{% include 'freeform/export/_file-type-icon' with {type: type, slot: 'prefix'} only %}{{ exporter }}</craft-button>
                             {% endfor %}
                         </div>
-                        <form method="post" style="position: absolute; left:-9999px; top: -9999px;">
+                        <form method="post" action="{{ cpUrl('freeform/export/profiles/export') }}" style="position: absolute; left:-9999px; top: -9999px;">
                             {{ csrfInput() }}
                             <input type="hidden" name="type" value="csv" />
                             <input type="hidden" name="profileId" value="{{ profile.id }}" />
-                            <input type="hidden" name="action" value="freeform/export/profiles/export" />
                         </form>
                     </td>
                     <td class="ff-export-actions-cell">

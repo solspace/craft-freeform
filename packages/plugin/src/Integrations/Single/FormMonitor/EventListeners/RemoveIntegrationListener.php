@@ -3,15 +3,15 @@
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
-use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpdatePersistFormEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Services\LoggerService;
-use yii\base\Event;
-use yii\web\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class RemoveIntegrationListener extends FeatureBundle
 {
@@ -19,11 +19,7 @@ class RemoveIntegrationListener extends FeatureBundle
         private IntegrationClientProvider $clientProvider,
         private LoggerService $loggerService,
     ) {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_UPDATE_FORM,
-            [$this, 'handleIntegrationChange'],
-        );
+        app(FreeformDispatcher::class)->listen(UpdatePersistFormEvent::class, [$this, 'handleIntegrationChange']);
     }
 
     public static function getPriority(): int

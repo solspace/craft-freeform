@@ -2,21 +2,23 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use craft\web\Request;
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Illuminate\Http\Request;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class HeadlessRequestEvent extends CancelableArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned cancelable event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class HeadlessRequestEvent extends CancelableEvent implements FormEventInterface
 {
     public function __construct(
         private Form $form,
         private Request $request,
         private array $values,
         private string $intent = 'submit',
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function fields(): array
     {

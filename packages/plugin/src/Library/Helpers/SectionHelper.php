@@ -2,28 +2,25 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use craft\models\EntryType;
-use craft\models\Section;
+use CraftCms\Cms\Entry\Data\EntryType;
+use CraftCms\Cms\Section\Data\Section;
+use CraftCms\Cms\Support\Facades\EntryTypes;
+use CraftCms\Cms\Support\Facades\Sections;
 
 class SectionHelper
 {
     public static function getEntryTypeById(int $id): ?EntryType
     {
-        return self::getService()->getEntryTypeById($id);
+        return EntryTypes::getEntryTypeById($id);
     }
 
     public static function getAllSections(): array
     {
-        return self::getService()->getAllSections();
+        return Sections::getAllSections()->all();
     }
 
     public static function getSectionById(int $id): ?Section
     {
-        return self::getService()->getSectionById($id);
-    }
-
-    private static function getService(): mixed
-    {
-        return \Craft::$app->getEntries();
+        return Sections::getSectionById($id);
     }
 }

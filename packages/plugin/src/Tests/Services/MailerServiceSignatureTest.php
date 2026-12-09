@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\mail\Message;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
+use Solspace\Freeform\Library\Mailing\CraftMessageAdapter;
 use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Tests\Fixtures\SignatureImages;
 
@@ -16,7 +16,7 @@ class MailerServiceSignatureTest extends TestCase
     #[DataProviderExternal(SignatureImages::class, 'validImages')]
     public function testAttachesDecodedImageContents(string $value, string $mimeType): void
     {
-        $message = $this->createMock(Message::class);
+        $message = $this->createMock(CraftMessageAdapter::class);
         $message->expects($this->never())->method('attach');
         $message->expects($this->once())->method('attachContent')->with(
             base64_decode(explode(',', trim($value), 2)[1], true),
@@ -32,7 +32,7 @@ class MailerServiceSignatureTest extends TestCase
     #[DataProviderExternal(SignatureImages::class, 'invalidImages')]
     public function testDoesNotAttachUntrustedValues(mixed $value): void
     {
-        $message = $this->createMock(Message::class);
+        $message = $this->createMock(CraftMessageAdapter::class);
         $message->expects($this->never())->method('attach');
         $message->expects($this->never())->method('attachContent');
 
@@ -47,7 +47,7 @@ class MailerServiceSignatureTest extends TestCase
 
         try {
             foreach ([$path, 'file://'.$path] as $value) {
-                $message = $this->createMock(Message::class);
+                $message = $this->createMock(CraftMessageAdapter::class);
                 $message->expects($this->never())->method('attach');
                 $message->expects($this->never())->method('attachContent');
 
@@ -58,7 +58,7 @@ class MailerServiceSignatureTest extends TestCase
         }
     }
 
-    private function attach(Message $message, mixed $value): void
+    private function attach(CraftMessageAdapter $message, mixed $value): void
     {
         $field = $this->createMock(SignatureField::class);
         $field->method('getValue')->willReturn($value);

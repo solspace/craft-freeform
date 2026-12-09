@@ -2,21 +2,18 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
 
-class ValidationEvent extends CancelableArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned cancelable event (no Yii base). Prefer phase subclasses for listening.
+ */
+class ValidationEvent extends CancelableEvent implements FormEventInterface
 {
-    private Form $form;
     private bool $validationOverride = false;
 
-    public function __construct(Form $form)
-    {
-        $this->form = $form;
-
-        parent::__construct();
-    }
+    public function __construct(private Form $form) {}
 
     public function setValidationOverride(bool $value): self
     {

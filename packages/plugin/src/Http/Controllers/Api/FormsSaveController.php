@@ -1,0 +1,139 @@
+<?php
+
+namespace Solspace\Freeform\Http\Controllers\Api;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Solspace\Freeform\controllers\api\FormsController;
+use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
+use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpdatePersistFormEvent;
+use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Exceptions\Api\ApiException;
+use Solspace\Freeform\Library\Exceptions\FormSaveRejectedException;
+use Solspace\Freeform\Library\Helpers\FormSavePayloadGuard;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\FormsService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+
+/**
+ * Native Craft 6 CP endpoint — persist a form from the builder.
+ *
+ * `POST freeform/api/native/forms` (create) and `POST freeform/api/native/forms/{id}` (update)
+ * mirror Yii {@see FormsController::post()}
+ * (`POST freeform/api/forms[/{id}]`):
+ *
+ *  per-form `PERMISSION_FORMS_MANAGE` (global or nested `manage:{id}`; `manage:0` for a new form)
+ *  preview CSS/JS URL and `allowHtmlEmbeds` admin gates via {@see FormSavePayloadGuard}
+ *  the unchanged persist pipeline: Update → Upsert → AfterSave phases (stopping at the first
+ *    phase that reports errors) dispatched through {@see FreeformDispatcher} and carried over with
+ *    {@see PersistFormEvent::toPhase()}; the Persistence bundles are not touched
+ *  status `$event->getStatus() ?? 204`, body `$event->getResponseData()` (empty for 204)
+ *
+ * Dependencies: permission checks read `Craft app->getUser()` via {@see PermissionHelper},
+ * and the Persistence/Permissions listeners use ActiveRecord and `Craft app` (Phases 4 / 6).
+ */
+final class FormsSaveController
+{
+    use RespondsWithSerializedJson;
+
+    public function __construct(
+        private readonly FormsService $forms,
+        private readonly FreeformDispatcher $dispatcher,
+    ) {}
+
+    public function __invoke(Request $request, ?int $id = null): Response
+    {
+        self::requireManagePermission($id);
+
+        $data = json_decode($request->getContent(), false);
+        if (!$data instanceof \stdClass) {
+            throw new BadRequestHttpException('Invalid form payload');
+        }
+
+        try {
+            $errors = FormSavePayloadGuard::guard(
+                $data,
+                PermissionHelper::isAdmin(),
+                fn (): ?object => $id ? $this->forms->getFormById($id)?->getSettings()->getGeneral() : null,
+            );
+        } catch (FormSaveRejectedException $exception) {
+            throw 403 === $exception->getCode()
+                ? new AccessDeniedHttpException($exception->getMessage())
+                : new BadRequestHttpException($exception->getMessage());
+        }
+
+        if (null !== $errors) {
+            return $this->serializedJson($errors, 400, ['preserve_empty_objects' => true]);
+        }
+
+        try {
+            $event = $this->persist($data, $id);
+        } catch (ApiException $exception) {
+            return $this->jsonPayload(['errors' => $exception->getErrors()->asArray()], $exception->getCode());
+        }
+
+        $status = self::resolveStatus($event->getStatus());
+        if (204 === $status) {
+            return $this->emptyJson(204);
+        }
+
+        return $this->serializedJson($event->getResponseData(), $status);
+    }
+
+    /**
+     * Same permission semantics as Yii `requireFormPermission($id)` (default `PERMISSION_FORMS_MANAGE`).
+     */
+    public static function isAccessGranted(bool $hasGlobalPermission, bool $hasFormPermission): bool
+    {
+        return $hasGlobalPermission || $hasFormPermission;
+    }
+
+    /**
+     * The persist events report no status when everything saved: that is a 204.
+     */
+    public static function resolveStatus(?int $eventStatus): int
+    {
+        return $eventStatus ?? 204;
+    }
+
+    /**
+     * Runs Update → Upsert → AfterSave, stopping at the first phase that carries errors.
+     */
+    private function persist(\stdClass $data, ?int $id): PersistFormEvent
+    {
+        $event = null === $id
+            ? new CreatePersistFormEvent($data)
+            : new UpdatePersistFormEvent($data, $id);
+        $this->dispatcher->dispatch($event);
+        if (!$event->hasErrors()) {
+            $event = $event->toPhase(UpsertPersistFormEvent::class);
+            $this->dispatcher->dispatch($event);
+        }
+        if (!$event->hasErrors()) {
+            $event = $event->toPhase(AfterSavePersistFormEvent::class);
+            $this->dispatcher->dispatch($event);
+        }
+
+        return $event;
+    }
+
+    private static function requireManagePermission(?int $id): void
+    {
+        $permission = Freeform::PERMISSION_FORMS_MANAGE;
+
+        $granted = self::isAccessGranted(
+            PermissionHelper::checkPermission($permission),
+            PermissionHelper::checkPermission(PermissionHelper::prepareNestedPermission($permission, $id ?? 0)),
+        );
+
+        if (!$granted) {
+            throw new AccessDeniedHttpException('User is not permitted to perform this action');
+        }
+    }
+}

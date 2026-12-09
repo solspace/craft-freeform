@@ -5,13 +5,11 @@ namespace Solspace\Freeform\Bundles\Fields;
 use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
 use Solspace\Freeform\Events\Fields\SetParametersEvent;
 use Solspace\Freeform\Events\Forms\SetPropertiesEvent;
-use Solspace\Freeform\Fields\FieldInterface;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\ReflectionHelper;
 use Solspace\Freeform\Library\Processors\FieldRenderOptionProcessor;
-use yii\base\Event;
 
 class FieldRenderOptionsBundle extends FeatureBundle
 {
@@ -19,25 +17,19 @@ class FieldRenderOptionsBundle extends FeatureBundle
     private const KEY_FORM_PROPERTY_STACK = 'formPropertyStack';
     private const KEY_FIELDS_PROPERTY_STACK = 'fieldsPropertyStack';
 
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_COMPILE_ATTRIBUTES,
-            [$this, 'compileAttributes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CompileFieldAttributesEvent::class, [$this, 'compileAttributes'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_SET_PROPERTIES,
-            [$this, 'processOptions']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SetPropertiesEvent::class, [$this, 'processOptions'])
+        ;
 
-        Event::on(
-            FieldInterface::class,
-            FieldInterface::EVENT_SET_PARAMETERS,
-            [$this, 'onSetParameters']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SetParametersEvent::class, [$this, 'onSetParameters'])
+        ;
     }
 
     public function compileAttributes(CompileFieldAttributesEvent $event): void

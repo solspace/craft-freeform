@@ -34,7 +34,7 @@ class CryptoHelper
         $range = $max - $min;
 
         if ($range < 1) {
-            return $min; // not so random...
+            return $min; // not so random..
         }
 
         $log = ceil(log($range, 2));

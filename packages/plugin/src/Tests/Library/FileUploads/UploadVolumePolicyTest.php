@@ -21,13 +21,14 @@ use Solspace\Freeform\Library\FileUploads\UploadVolumePolicy;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\SettingsService;
-use yii\di\Container;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 /**
  * @coversNothing
  */
 class UploadVolumePolicyTest extends TestCase
 {
+    use UsesCraft6Container;
     private mixed $previousApp;
     private mixed $previousContainer;
     private Settings $settings;
@@ -152,9 +153,7 @@ class UploadVolumePolicyTest extends TestCase
     public function testNewFieldsUseAllowedDefaultsAndLoadedFieldsKeepSavedDestinations(): void
     {
         $this->settings->allowedUploadVolumes = ['forms'];
-        $container = new Container();
-        $container->set(UploadVolumePolicy::class, $this->policy);
-        \Craft::$container = $container;
+        app()->instance(UploadVolumePolicy::class, $this->policy);
         $defaults = $this->createMock(DefaultsProvider::class);
         $defaults->method('getValue')->willReturn(1);
         $checker = $this->createMock(LimitedUserChecker::class);

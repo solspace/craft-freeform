@@ -13,20 +13,17 @@
 
 namespace Solspace\Freeform\Integrations\CRM\ActiveCampaign;
 
-use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Events\Integrations\GetAuthorizedClientEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class ActiveCampaignBundle extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            IntegrationClientProvider::class,
-            IntegrationClientProvider::EVENT_GET_CLIENT,
-            [$this, 'configureClient']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(GetAuthorizedClientEvent::class, [$this, 'configureClient'])
+        ;
     }
 
     public static function getPriority(): int

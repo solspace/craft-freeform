@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Fields\Properties\Options\Elements\Types\Entries;
 
-use craft\base\Element;
-use craft\elements\Entry;
-use craft\models\Section;
+use CraftCms\Cms\Entry\Elements\Entry;
+use CraftCms\Cms\Section\Enums\SectionType;
+use CraftCms\Cms\Support\Facades\Sites;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Validators\Required;
@@ -102,7 +102,7 @@ class Entries extends BaseOptionProvider
         }
 
         // Auto-set to single site if only one exists
-        $sites = \Craft::$app->sites->getAllSites(false); // Passing false tells Craft to skip session checks
+        $sites = Sites::getAllSites(false)->all(); // Passing false tells Craft to skip session checks
         if (1 === \count($sites)) {
             return (string) $sites[0]->id;
         }
@@ -146,7 +146,7 @@ class Entries extends BaseOptionProvider
     }
 
     protected function prepareLabelAndValue(
-        Element $element,
+        object $element,
         OptionCollection $collection,
         ?TranslationTable $translationTable = null
     ): array {
@@ -155,7 +155,7 @@ class Entries extends BaseOptionProvider
         [$label, $value] = parent::prepareLabelAndValue($element, $collection, $translationTable);
 
         if (self::ORDER_BY_STRUCTURE === $this->getOrderBy()) {
-            if (Section::TYPE_STRUCTURE === $section->type) {
+            if (SectionType::Structure === $section->type) {
                 if (isset($element->level) && $element->level > 1) {
                     $label = str_repeat('&nbsp;&nbsp;&nbsp;', $element->level - 1).$label;
                 }

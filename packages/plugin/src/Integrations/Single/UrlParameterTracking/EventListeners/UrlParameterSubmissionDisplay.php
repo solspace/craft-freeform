@@ -2,24 +2,25 @@
 
 namespace Solspace\Freeform\Integrations\Single\UrlParameterTracking\EventListeners;
 
-use craft\web\View;
+use CraftCms\Cms\Support\Facades\TemplateHooks;
+use CraftCms\Cms\View\TemplateMode;
+use CraftCms\Cms\View\TemplateRoots;
 use Solspace\Freeform\Integrations\Single\UrlParameterTracking\Records\UrlTrackingParameterRecord;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+
+use function CraftCms\Cms\template;
 
 class UrlParameterSubmissionDisplay extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            View::class,
-            View::EVENT_REGISTER_CP_TEMPLATE_ROOTS,
-            static function ($event) {
-                $event->roots['freeform-url-parameters'] = __DIR__.'/../Templates';
-            }
+        app(TemplateRoots::class)->register(
+            TemplateMode::Cp,
+            'freeform-url-parameters',
+            __DIR__.'/../Templates',
         );
 
-        \Craft::$app->view->hook(
+        TemplateHooks::register(
             'freeform.submissions.edit.sidepanel',
             [$this, 'renderSidepanel']
         );
@@ -38,7 +39,7 @@ class UrlParameterSubmissionDisplay extends FeatureBundle
             return null;
         }
 
-        return \Craft::$app->view->renderTemplate(
+        return template(
             'freeform-url-parameters/url-parameters-side-panel',
             ['trackingParameters' => $trackingParameters],
         );

@@ -25,28 +25,33 @@ class HeadlessBundle extends FeatureBundle
     public function __construct()
     {
         $this->registerServices();
-        \Craft::$container->get(HeadlessRequestContext::class);
+        app(HeadlessRequestContext::class);
     }
 
     private function registerServices(): void
     {
-        $container = \Craft::$container;
-
-        $container->setSingleton(HeadlessProfileRegistry::class);
-        $container->setSingleton(ProfilePropertyExtractor::class);
-        $container->setSingleton(ProfileAccessService::class);
-        $container->setSingleton(HeadlessAccessService::class);
-        $container->setSingleton(HeadlessResponseHelper::class);
-        $container->setSingleton(MultipartRequestParser::class);
-        $container->setSingleton(ManifestLayoutSerializer::class);
-        $container->setSingleton(ManifestExtensionResolver::class);
-        $container->setSingleton(FormSecuritySerializer::class);
-        $container->setSingleton(ManifestFieldSerializer::class);
-        $container->setSingleton(ManifestConditionalSerializer::class);
-        $container->setSingleton(ManifestService::class);
-        $container->setSingleton(HeadlessDraftService::class);
-        $container->setSingleton(HeadlessStateService::class);
-        $container->setSingleton(HeadlessSubmitService::class);
-        $container->setSingleton(HeadlessRequestContext::class);
+        // Laravel singleton instead of Yii setSingleton.
+        foreach ([
+            HeadlessProfileRegistry::class,
+            ProfilePropertyExtractor::class,
+            ProfileAccessService::class,
+            HeadlessAccessService::class,
+            HeadlessResponseHelper::class,
+            MultipartRequestParser::class,
+            ManifestLayoutSerializer::class,
+            ManifestExtensionResolver::class,
+            FormSecuritySerializer::class,
+            ManifestFieldSerializer::class,
+            ManifestConditionalSerializer::class,
+            ManifestService::class,
+            HeadlessDraftService::class,
+            HeadlessStateService::class,
+            HeadlessSubmitService::class,
+            HeadlessRequestContext::class,
+        ] as $class) {
+            if (!app()->bound($class)) {
+                app()->singleton($class);
+            }
+        }
     }
 }

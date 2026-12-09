@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Bundles\Fields\Implementations\SummaryField\SummaryFormatter;
@@ -74,17 +74,17 @@ class SummaryField extends AbstractField implements ExtraFieldInterface, NoStora
         return [
             'fields' => array_map(static fn (FieldInterface $field) => $field->getHandle(), $this->getSourceFields()),
             'hideEmpty' => $this->hideEmpty,
-            'emptyValue' => \Craft::t('freeform', 'Not answered'),
-            'checkedLabel' => \Craft::t('freeform', 'Yes'),
-            'uncheckedLabel' => \Craft::t('freeform', 'No'),
-            'filesLabel' => \Craft::t('freeform', 'Files'),
+            'emptyValue' => \CraftCms\Cms\t('Not answered', [], 'freeform'),
+            'checkedLabel' => \CraftCms\Cms\t('Yes', [], 'freeform'),
+            'uncheckedLabel' => \CraftCms\Cms\t('No', [], 'freeform'),
+            'filesLabel' => \CraftCms\Cms\t('Files', [], 'freeform'),
         ];
     }
 
     public function getInputHtml(): string
     {
         $config = $this->getSummaryConfig();
-        $validator = \Craft::$container->get(RuleValidator::class);
+        $validator = app(RuleValidator::class);
         $formatter = new SummaryFormatter();
         $sources = [];
         $items = '';

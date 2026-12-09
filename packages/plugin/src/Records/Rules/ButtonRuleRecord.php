@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Records\Rules;
 
 use Solspace\Freeform\Records\Form\FormPageRecord;
-use yii\db\ActiveQuery;
 
 /**
  * @property int            $id
@@ -54,12 +53,12 @@ class ButtonRuleRecord extends RuleRecord
         return $indexed;
     }
 
-    public function getRule(): ActiveQuery
+    public function getRule(): mixed
     {
         return $this->hasOne(RuleRecord::class, ['id' => 'id']);
     }
 
-    public function getPage(): ActiveQuery
+    public function getPage(): mixed
     {
         return $this->hasOne(FormPageRecord::class, ['id' => 'pageId']);
     }

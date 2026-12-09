@@ -2,14 +2,18 @@
 
 namespace Solspace\Freeform\Library\Activity;
 
-use craft\db\Migration;
 use Solspace\Freeform\Library\Migrations\Table;
 
 class ActivityTable
 {
     public const TABLE = '{{%freeform_activity}}';
 
-    public static function definition(Migration $migration): Table
+    /**
+     * Duck-typed migration column builders.
+     *
+     * @param object{primaryKey(): mixed, string(int): mixed, int(): mixed, text(): mixed, dateTime(): mixed} $migration
+     */
+    public static function definition(object $migration): Table
     {
         return (new Table('freeform_activity'))
             ->addField('id', $migration->primaryKey())

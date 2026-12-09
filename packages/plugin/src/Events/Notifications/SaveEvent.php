@@ -2,28 +2,25 @@
 
 namespace Solspace\Freeform\Events\Notifications;
 
-use Solspace\Freeform\Events\CancelableArrayableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 
-class SaveEvent extends CancelableArrayableEvent
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeSaveNotificationEvent} and {@see AfterSaveNotificationEvent}.
+ */
+class SaveEvent extends CancelableEvent
 {
-    /** @var NotificationTemplateRecord */
-    private $record;
-
-    /** @var bool */
-    private $new;
-
-    public function __construct(NotificationTemplateRecord $model, bool $new = false)
-    {
-        $this->new = $new;
-        $this->record = $model;
-
-        parent::__construct([]);
-    }
+    public function __construct(
+        private NotificationTemplateRecord $record,
+        private bool $new = false,
+    ) {}
 
     public function fields(): array
     {
-        return array_merge(parent::fields(), ['record', 'new']);
+        return ['isValid', 'record', 'new'];
     }
 
     public function getRecord(): NotificationTemplateRecord

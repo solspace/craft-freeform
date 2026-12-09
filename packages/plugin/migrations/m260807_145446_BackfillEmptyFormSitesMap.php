@@ -2,12 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Records\Form\FormSiteRecord;
 use Solspace\Freeform\Records\FormRecord;
 
-class m260807_145446_BackfillEmptyFormSitesMap extends Migration
+class m260807_145446_BackfillEmptyFormSitesMap extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -16,27 +17,24 @@ class m260807_145446_BackfillEmptyFormSitesMap extends Migration
             return true;
         }
 
-        $formIds = (new Query())
-            ->select('id')
-            ->from(FormRecord::TABLE)
-            ->column()
+        $formIds = DB::table(SoftSchema::softName(FormRecord::TABLE))
+            ->pluck('id')
+            ->all()
         ;
 
-        $siteIds = (new Query())
-            ->select('id')
-            ->from('{{%sites}}')
-            ->column()
+        $siteIds = DB::table('sites')
+            ->pluck('id')
+            ->all()
         ;
 
         if (!$formIds || !$siteIds) {
             return true;
         }
 
-        $mappedFormIds = (new Query())
-            ->select('formId')
+        $mappedFormIds = DB::table(SoftSchema::softName($mapTable))
             ->distinct()
-            ->from($mapTable)
-            ->column()
+            ->pluck('formId')
+            ->all()
         ;
 
         $mappedFormIds = array_flip(array_map('intval', $mappedFormIds));

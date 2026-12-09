@@ -15,7 +15,7 @@ class LocationMappingHelper
 
         static $repository;
         $repository ??= new CountryRepository();
-        foreach (array_unique([\Craft::$app->language ?? 'en', 'en']) as $locale) {
+        foreach (array_unique([app()->getLocale() ?? 'en', 'en']) as $locale) {
             foreach ($repository->getList($locale) as $code => $name) {
                 if (self::matches($value, [$code, $name])) {
                     return $code;

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Fields\Validation\Helpers;
 
+use CraftCms\Cms\Cms;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Services\FilesService;
 
@@ -84,7 +85,7 @@ class FileUploadValidationHelper
                 }
             }
         } else {
-            $allowedExtensions = \Craft::$app->getConfig()->getGeneral()->allowedFileExtensions;
+            $allowedExtensions = Cms::config()->allowedFileExtensions;
         }
 
         $allowedExtensions = array_map('strtolower', $allowedExtensions);

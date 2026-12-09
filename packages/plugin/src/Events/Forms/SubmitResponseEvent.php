@@ -2,19 +2,20 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
-use yii\web\Response;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Symfony\Component\HttpFoundation\Response;
 
-class SubmitResponseEvent extends ArrayableEvent implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii Event base). Dispatched via {@see FreeformDispatcher}.
+ */
+class SubmitResponseEvent implements FormEventInterface
 {
     public function __construct(
         private Form $form,
-        private Response $response
-    ) {
-        parent::__construct();
-    }
+        private Response $response,
+    ) {}
 
     public function fields(): array
     {

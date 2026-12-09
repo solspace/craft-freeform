@@ -13,7 +13,7 @@
 
 namespace Solspace\Freeform\Fields\Traits;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Library\Attributes\Attributes;
 

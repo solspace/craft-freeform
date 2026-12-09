@@ -122,7 +122,7 @@ class AiSpamAnalysis extends SpamBlockingIntegration implements AsyncSpamBlockin
 
     public function validate(Form $form, bool $displayErrors): void
     {
-        $fmProvider = \Craft::$container->get(FormMonitorProvider::class);
+        $fmProvider = app(FormMonitorProvider::class);
         if ($fmProvider->isRequestFromFormMonitor($form)) {
             return;
         }
@@ -163,7 +163,7 @@ class AiSpamAnalysis extends SpamBlockingIntegration implements AsyncSpamBlockin
             'max_tokens' => $this->integration->getMaxTokens(),
         ];
 
-        $clientProvider = \Craft::$container->get(IntegrationClientProvider::class);
+        $clientProvider = app(IntegrationClientProvider::class);
         $client = $clientProvider->getAuthorizedClient($this->integration);
 
         try {

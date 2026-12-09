@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
-use craft\helpers\StringHelper;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m260311_120000_AddHandleAndEndDateToABTestsTable extends Migration
+class m260311_120000_AddHandleAndEndDateToABTestsTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -22,17 +22,16 @@ class m260311_120000_AddHandleAndEndDateToABTestsTable extends Migration
         if (!$this->db->columnExists($table, 'handle')) {
             $this->addColumn($table, 'handle', $this->string(255)->after('name'));
 
-            $data = (new Query())
+            $data = DB::table('freeform_ab_tests')
                 ->select(['name', 'id'])
-                ->from('{{%freeform_ab_tests}}')
-                ->all()
+                ->get()
             ;
 
             foreach ($data as $row) {
                 $this->update(
                     '{{%freeform_ab_tests}}',
-                    ['handle' => StringHelper::toHandle($row['name'])],
-                    ['id' => $row['id']]
+                    ['handle' => StringHelper::toHandle((string) $row->name)],
+                    ['id' => $row->id]
                 );
             }
 

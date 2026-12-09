@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Export\FormieV3;
 
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Collections\FormCollection;
 use Solspace\Freeform\Bundles\Backup\Collections\PageCollection;
@@ -34,6 +35,10 @@ class FormProcessor
     {
         $colorGenerator = new RandomColorGenerator();
         $collection = new FormCollection();
+
+        if (!class_exists(FormieForm::class) || !Schema::hasTable('formie_forms')) {
+            return $collection;
+        }
 
         try {
             $forms = FormieForm::find()

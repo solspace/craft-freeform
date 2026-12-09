@@ -2,21 +2,20 @@
 
 namespace Solspace\Freeform\Integrations\Elements\User\EventListeners;
 
+use CraftCms\Cms\Support\Facades\Assets;
 use Solspace\Freeform\Events\Integrations\ElementIntegrations\ProcessValueEvent;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Integrations\Elements\User\User;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class PhotoTransform extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            User::class,
-            User::EVENT_PROCESS_VALUE,
-            [$this, 'processPhoto']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessValueEvent::class, [$this, 'processPhoto'])
+        ;
     }
 
     public function processPhoto(ProcessValueEvent $event): void
@@ -53,7 +52,7 @@ class PhotoTransform extends FeatureBundle
         }
 
         if ($assetId && is_numeric($assetId)) {
-            $asset = \Craft::$app->getAssets()->getAssetById((int) $assetId);
+            $asset = Assets::getAssetById((int) $assetId);
             if ($asset) {
                 $event->setValue($asset);
             }

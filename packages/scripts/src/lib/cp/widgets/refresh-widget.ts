@@ -1,11 +1,9 @@
 type RenderedWidget = { html: string; headHtml: string; bodyHtml: string };
 type CraftApi = {
   t(category: string, message: string): string;
-  sendActionRequest(
-    method: string,
-    action: string,
-    options: { data: { widgetId: number; formId?: string } },
-  ): Promise<{ data: RenderedWidget }>;
+  getCpUrl(path: string): string;
+  csrfTokenName: string;
+  csrfTokenValue: string;
   appendHeadHtml(html: string): Promise<void>;
   appendBodyHtml(html: string): Promise<void>;
 };
@@ -24,16 +22,25 @@ export async function refreshWidget(
   const widgetId = Number(root.dataset.widgetId);
   if (!widgetId) throw new Error("A saved widget is required.");
   const craft = window.Craft;
-  const { data } = await craft.sendActionRequest(
-    "POST",
-    "freeform/widgets/refresh",
-    {
-      data: {
-        widgetId,
-        ...(options.formId !== undefined ? { formId: options.formId } : {}),
-      },
+  const body = new FormData();
+  body.set("widgetId", String(widgetId));
+  body.set(craft.csrfTokenName, craft.csrfTokenValue);
+  if (options.formId !== undefined) {
+    body.set("formId", options.formId);
+  }
+  const response = await fetch(craft.getCpUrl("freeform/widgets/refresh"), {
+    method: "POST",
+    body,
+    credentials: "same-origin",
+    headers: {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
     },
-  );
+  });
+  if (!response.ok) {
+    throw new Error("The widget could not be refreshed.");
+  }
+  const data = (await response.json()) as RenderedWidget;
   const template = document.createElement("template");
   template.innerHTML = data.html;
   const next = template.content.firstElementChild;

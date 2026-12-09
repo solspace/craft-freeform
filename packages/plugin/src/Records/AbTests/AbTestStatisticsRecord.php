@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Records\AbTests;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int    $id
@@ -14,7 +14,7 @@ use craft\db\ActiveRecord;
  * @property string $lastError
  * @property string $lastField
  */
-class AbTestStatisticsRecord extends ActiveRecord
+class AbTestStatisticsRecord extends Record
 {
     public const TABLE = '{{%freeform_ab_tests_statistics}}';
 

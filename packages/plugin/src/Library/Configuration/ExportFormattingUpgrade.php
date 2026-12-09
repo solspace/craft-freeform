@@ -2,43 +2,68 @@
 
 namespace Solspace\Freeform\Library\Configuration;
 
-use craft\db\Query;
-use craft\helpers\StringHelper;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Records\Pro\ExportProfileRecord;
 use Solspace\Freeform\Records\Pro\ExportSettingRecord;
-use yii\db\Connection;
 
+/**
+ * Illuminate Schema/DB.
+ */
 class ExportFormattingUpgrade
 {
-    public static function seed(Connection $db, array $legacySettings): void
+    /**
+     * @param null|object $db unused leftover for call-site BC
+     */
+    public static function seed(?object $db, array $legacySettings): void
     {
+        unset($db);
+
         $formatting = json_encode(ExportFormatting::fromLegacySettings($legacySettings), \JSON_THROW_ON_ERROR);
-        if (null !== $db->getTableSchema(ExportProfileRecord::TABLE)) {
-            $db->createCommand()->update(ExportProfileRecord::TABLE, ['formatting' => $formatting], ['formatting' => null])->execute();
+        $profiles = self::softTable(ExportProfileRecord::TABLE);
+        $settings = self::softTable(ExportSettingRecord::TABLE);
+
+        if (Schema::hasTable($profiles)) {
+            DB::table($profiles)->whereNull('formatting')->update(['formatting' => $formatting]);
         }
-        if (null === $db->getTableSchema(ExportSettingRecord::TABLE)) {
+        if (!Schema::hasTable($settings)) {
             return;
         }
 
-        $schema = $db->getTableSchema(ExportSettingRecord::TABLE);
-        $db->createCommand()->update(ExportSettingRecord::TABLE, ['formatting' => $formatting], ['formatting' => null])->execute();
+        $columns = Schema::getColumnListing($settings);
+        DB::table($settings)->whereNull('formatting')->update(['formatting' => $formatting]);
 
         // Include existing users who have never opened Quick Export. Their first
         // v6 export must retain the old site-wide choices as well.
-        $users = (new Query())->select('id')->from('{{%users}}')->where(['not in', 'id', (new Query())->select('userId')->from(ExportSettingRecord::TABLE)]);
-        while ($batch = (clone $users)->limit(200)->all($db)) {
-            foreach ($batch as $user) {
-                $values = ['userId' => $user['id'], 'setting' => '{}', 'formatting' => $formatting];
+        while (true) {
+            $batch = DB::table('users')
+                ->whereNotIn('id', DB::table($settings)->select('userId'))
+                ->orderBy('id')
+                ->limit(200)
+                ->pluck('id')
+                ->all()
+            ;
+            if (!$batch) {
+                break;
+            }
+            foreach ($batch as $userId) {
+                $values = ['userId' => $userId, 'setting' => '{}', 'formatting' => $formatting];
                 foreach (['dateCreated', 'dateUpdated'] as $column) {
-                    if (isset($schema->columns[$column])) {
+                    if (\in_array($column, $columns, true)) {
                         $values[$column] = gmdate('Y-m-d H:i:s');
                     }
                 }
-                if (isset($schema->columns['uid'])) {
+                if (\in_array('uid', $columns, true)) {
                     $values['uid'] = StringHelper::UUID();
                 }
-                $db->createCommand()->insert(ExportSettingRecord::TABLE, $values)->execute();
+                DB::table($settings)->insert($values);
             }
         }
+    }
+
+    private static function softTable(string $yiiTable): string
+    {
+        return str_replace(['{{%', '}}'], '', $yiiTable);
     }
 }

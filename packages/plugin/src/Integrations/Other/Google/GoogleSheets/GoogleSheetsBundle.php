@@ -14,25 +14,23 @@
 namespace Solspace\Freeform\Integrations\Other\Google\GoogleSheets;
 
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
-use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\ProcessIntegrationsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\Types\Other\GoogleSheetsIntegrationInterface;
-use yii\base\Event;
 
 class GoogleSheetsBundle extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
-        private FreeformQueueHandler $queueHandler
+        private FreeformQueueHandler $queueHandler,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Submission::class,
-            Submission::EVENT_PROCESS_SUBMISSION,
-            [$this, 'pushToSheets']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessSubmissionEvent::class, [$this, 'pushToSheets'])
+        ;
     }
 
     public function pushToSheets(ProcessSubmissionEvent $event): void

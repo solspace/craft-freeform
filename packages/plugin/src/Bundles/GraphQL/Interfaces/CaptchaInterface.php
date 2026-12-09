@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Interfaces;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\CaptchaArguments;
 use Solspace\Freeform\Bundles\GraphQL\Types\CaptchaType;
 use Solspace\Freeform\Bundles\GraphQL\Types\Generators\CaptchaGenerator;
@@ -30,9 +31,6 @@ class CaptchaInterface extends AbstractInterface
 
     public static function getFieldDefinitions(): array
     {
-        return \Craft::$app->gql->prepareFieldDefinitions(
-            CaptchaArguments::getArguments(),
-            static::getName(),
-        );
+        return Gql::prepareFieldDefinitions(CaptchaArguments::getArguments(), static::getName());
     }
 }

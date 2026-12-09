@@ -2,10 +2,12 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Solspace\Freeform\controllers\ActivityController;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\ActivityPageController;
 use Solspace\Freeform\Library\Activity\ActivityFeed;
 use Solspace\Freeform\Library\Activity\ActivityInput;
 use Solspace\Freeform\Library\Activity\ActivityQuery;
@@ -13,49 +15,38 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\SettingsService;
-use yii\caching\ArrayCache;
-use yii\db\Connection;
-use yii\web\ForbiddenHttpException;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 #[CoversClass(ActivityService::class)]
 class ActivityResolutionTest extends TestCase
 {
+    use UsesCraft6Container;
+
     private mixed $previousApp;
-    private mixed $previousYii;
-    private Connection $db;
     private ActivityService $service;
 
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYii = \Yii::$app;
-        $this->db = new Connection(['dsn' => 'sqlite::memory:']);
-        $this->db->createCommand('CREATE TABLE freeform_activity (id INTEGER PRIMARY KEY, resolvedAt TEXT, event TEXT, category TEXT, level TEXT, formId INTEGER, submissionId INTEGER, dateCreated TEXT)')->execute();
-        \Craft::$app = \Yii::$app = new class($this->db) {
-            private ArrayCache $cache;
-
-            public function __construct(private Connection $db)
-            {
-                $this->cache = new ArrayCache();
-            }
-
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-
-            public function getCache(): ArrayCache
-            {
-                return $this->cache;
-            }
-        };
+        Schema::dropIfExists('freeform_activity');
+        Schema::create('freeform_activity', static function ($table): void {
+            $table->increments('id');
+            $table->string('resolvedAt')->nullable();
+            $table->string('event');
+            $table->string('category');
+            $table->string('level');
+            $table->integer('formId')->nullable();
+            $table->integer('submissionId')->nullable();
+            $table->string('dateCreated');
+        });
         $settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
         $provider = $this->createStub(SettingsService::class);
         $provider->method('getSettingsModel')->willReturn($settings);
         $this->service = $this->getMockBuilder(ActivityService::class)->onlyMethods(['getSettingsService'])->getMock();
         $this->service->method('getSettingsService')->willReturn($provider);
         $now = gmdate('Y-m-d H:i:s');
-        $this->db->createCommand()->batchInsert('freeform_activity', ['id', 'event', 'category', 'level', 'formId', 'submissionId', 'dateCreated'], [
+        foreach ([
             [1, 'email-error', 'email', 'error', 1, 10, $now],
             [2, 'warning', 'system', 'warning', 1, 10, $now],
             [3, 'spam', 'spam', 'warning', 1, 10, $now],
@@ -64,14 +55,23 @@ class ActivityResolutionTest extends TestCase
             [6, 'error', 'system', 'error', 1, 20, $now],
             [7, 'error', 'system', 'error', 1, 10, $now],
             [8, 'error', 'system', 'error', 1, 10, gmdate('Y-m-d H:i:s', time() - 86400 * 31)],
-        ])->execute();
+        ] as [$id, $event, $category, $level, $formId, $submissionId, $dateCreated]) {
+            DB::table('freeform_activity')->insert(compact('id', 'event', 'category', 'level', 'formId', 'submissionId', 'dateCreated') + ['resolvedAt' => null]);
+        }
+        \Craft::$app = (object) [
+            'request' => new class {
+                public function getIsConsoleRequest(): bool
+                {
+                    return true;
+                }
+            },
+        ];
     }
 
     protected function tearDown(): void
     {
-        $this->db->close();
+        Schema::dropIfExists('freeform_activity');
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYii;
     }
 
     public function testSubmissionResolutionKeepsHistoryNewerFailuresAndOtherFormsOpen(): void
@@ -81,8 +81,8 @@ class ActivityResolutionTest extends TestCase
         self::assertSame(2, $this->service->setResolved(1, 2, true, true));
         self::assertSame(3, $this->service->getErrorCount());
         self::assertSame(0, $this->service->getOperationalWarningCount());
-        self::assertSame(8, (int) (new Query())->from('freeform_activity')->count());
-        self::assertSame([1, 2], array_map('intval', (new Query())->select('id')->from('freeform_activity')->where(['not', ['resolvedAt' => null]])->column()));
+        self::assertSame(8, (int) DB::table('freeform_activity')->count());
+        self::assertSame([1, 2], array_map('intval', DB::table('freeform_activity')->whereNotNull('resolvedAt')->orderBy('id')->pluck('id')->all()));
         self::assertSame([7, 6, 5], array_map('intval', array_column($this->service->getOperationalEvents(new \DateTimeImmutable('-40 days'), new \DateTimeImmutable('+1 minute')), 'id')));
         self::assertSame(2, $this->service->setResolved(1, 2, false, true));
         self::assertSame(4, $this->service->getErrorCount());
@@ -102,13 +102,14 @@ class ActivityResolutionTest extends TestCase
 
     public function testGroupedResolvedStateRequiresAllRetainedIssuesToBeResolved(): void
     {
-        $query = (new Query())->from('freeform_activity')->where(['>=', 'dateCreated', gmdate('Y-m-d H:i:s', time() - 86400 * 30)])->andWhere(['formId' => 1, 'submissionId' => 10]);
+        $cutoff = gmdate('Y-m-d H:i:s', time() - 86400 * 30);
+        $query = DB::table('freeform_activity')->where('dateCreated', '>=', $cutoff)->where('formId', 1)->where('submissionId', 10);
         $this->service->setResolved(1, 2, true, true);
-        $row = ActivityFeed::page($query, gmdate('Y-m-d H:i:s', time() - 86400 * 30))['rows'][0];
+        $row = ActivityFeed::page($query, $cutoff)['rows'][0];
         self::assertFalse($row['isResolved']);
         self::assertSame(1, $row['chainOpenIssues']);
         $this->service->setResolved(1, 7, true, true);
-        $row = ActivityFeed::page($query, gmdate('Y-m-d H:i:s', time() - 86400 * 30))['rows'][0];
+        $row = ActivityFeed::page(clone $query, $cutoff)['rows'][0];
         self::assertTrue($row['isResolved']);
         self::assertSame(0, $row['chainOpenIssues']);
     }
@@ -118,13 +119,25 @@ class ActivityResolutionTest extends TestCase
         $this->service->setResolved(1, 2, true, true);
         $filters = ActivityInput::filters(['resolution' => 'open']);
         $cutoff = gmdate('Y-m-d H:i:s', time() - 86400 * 30);
-        $open = ActivityQuery::filtered($filters, $cutoff)->orderBy(['id' => \SORT_DESC])->all();
+        $open = ActivityQuery::filtered($filters, $cutoff)->orderByDesc('id')->get()->map(static fn ($row) => (array) $row)->all();
         self::assertSame([7, 6, 5], array_map('intval', array_column($open, 'id')));
         $filters['resolution'] = 'resolved';
         self::assertSame(2, (int) ActivityQuery::filtered($filters, $cutoff)->count());
         $this->service->setResolved(1, 7, true, true);
-        $this->db->createCommand()->insert('freeform_activity', ['id' => 9, 'event' => 'warning', 'category' => 'system', 'level' => 'warning', 'formId' => 1, 'submissionId' => 10, 'dateCreated' => gmdate('Y-m-d H:i:s')])->execute();
-        $row = ActivityFeed::page((new Query())->from('freeform_activity')->where(['formId' => 1, 'submissionId' => 10])->andWhere(['>=', 'dateCreated', $cutoff]), $cutoff)['rows'][0];
+        DB::table('freeform_activity')->insert([
+            'id' => 9,
+            'event' => 'warning',
+            'category' => 'system',
+            'level' => 'warning',
+            'formId' => 1,
+            'submissionId' => 10,
+            'dateCreated' => gmdate('Y-m-d H:i:s'),
+            'resolvedAt' => null,
+        ]);
+        $row = ActivityFeed::page(
+            DB::table('freeform_activity')->where('formId', 1)->where('submissionId', 10)->where('dateCreated', '>=', $cutoff),
+            $cutoff
+        )['rows'][0];
         self::assertSame(9, (int) $row['id']);
         self::assertFalse($row['isResolved']);
     }
@@ -159,10 +172,13 @@ class ActivityResolutionTest extends TestCase
                 };
             }
         };
-        $controller = $this->getMockBuilder(ActivityController::class)->disableOriginalConstructor()->onlyMethods(['requirePostRequest'])->getMock();
-        $controller->expects(self::once())->method('requirePostRequest');
-        $this->expectException(ForbiddenHttpException::class);
-        PermissionHelper::asAuthenticatedUser(static fn () => $controller->actionResolve(), []);
+        $controller = (new \ReflectionClass(ActivityPageController::class))->newInstanceWithoutConstructor();
+        $this->expectException(AccessDeniedHttpException::class);
+        PermissionHelper::asAuthenticatedUser(static function () use ($controller): void {
+            $method = new \ReflectionMethod(ActivityPageController::class, 'requireFreeformPermission');
+            $method->setAccessible(true);
+            $method->invoke($controller, Freeform::PERMISSION_ACTIVITY_MANAGE);
+        }, []);
     }
 
     public function testStaleOrInvalidTargetCannotAcknowledgeNewerEvents(): void

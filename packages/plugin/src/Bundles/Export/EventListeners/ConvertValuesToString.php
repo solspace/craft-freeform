@@ -5,20 +5,18 @@ namespace Solspace\Freeform\Bundles\Export\EventListeners;
 use Solspace\Freeform\Bundles\Export\Events\PrepareExportValueEvent;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
 use Solspace\Freeform\Bundles\Export\Interfaces\StringValueExportInterface;
-use Solspace\Freeform\Bundles\Export\SubmissionExportInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\StringHelper;
-use yii\base\Event;
 
 class ConvertValuesToString extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            SubmissionExportInterface::class,
-            SubmissionExportInterface::EVENT_PREPARE_EXPORT_VALUE,
+        app(FreeformDispatcher::class)->listen(
+            PrepareExportValueEvent::class,
             [$this, 'convertValueToString'],
         );
     }

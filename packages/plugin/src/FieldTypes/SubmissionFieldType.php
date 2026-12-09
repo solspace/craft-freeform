@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\FieldTypes;
 
-use craft\fields\BaseRelationField;
+use CraftCms\Cms\Field\BaseRelationField;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
 

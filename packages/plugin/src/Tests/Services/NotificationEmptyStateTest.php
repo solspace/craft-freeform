@@ -8,9 +8,9 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Navigation\NavigationBundle;
-use Solspace\Freeform\controllers\notifications\FilesController;
 use Solspace\Freeform\Events\Freeform\RegisterCpSubnavItemsEvent;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\NotificationsPageController;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\SettingsService;
@@ -19,7 +19,6 @@ use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
-use yii\web\Response;
 
 #[CoversNothing]
 class NotificationEmptyStateTest extends TestCase
@@ -32,16 +31,10 @@ class NotificationEmptyStateTest extends TestCase
     #[TestWith(['all', 'files', 'files'])]
     public function testNotificationsEntryRouteUsesAnEnabledDestination(string $method, string $storage, string $destination): void
     {
-        $settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
-        $settings->emailTemplateMethod = $method;
-        $settings->emailTemplateStorageType = $storage;
-        $service = $this->createStub(SettingsService::class);
-        $service->method('getSettingsModel')->willReturn($settings);
-        $controller = $this->getMockBuilder(FilesController::class)->disableOriginalConstructor()->onlyMethods(['getSettingsService', 'redirect'])->getMock();
-        $controller->method('getSettingsService')->willReturn($service);
-        $response = $this->createStub(Response::class);
-        $controller->expects(self::once())->method('redirect')->with('freeform/notifications/'.$destination)->willReturn($response);
-        self::assertSame($response, $controller->actionRedirectToNav());
+        self::assertSame(
+            'freeform/notifications/'.$destination,
+            NotificationsPageController::navigationTarget($method, $storage),
+        );
     }
 
     #[TestWith(['form', 'files_database', false, false])]
@@ -239,7 +232,12 @@ class NotificationEmptyStateTest extends TestCase
         return $twig->render('empty', [
             'kind' => $kind,
             'settings' => array_replace(['emailTemplateMethod' => 'global', 'emailTemplateStorageType' => 'files_database', 'absoluteEmailTemplateDirectory' => '/templates/emails', 'allowFileTemplateEdit' => true], $settings),
-            'craft' => ['app' => ['config' => ['general' => ['allowAdminChanges' => $allowAdminChanges]]]],
+            'craft' => [
+                'freeform' => new class {
+                    public function registerSoftAssets(string $class): void {}
+                },
+                'app' => ['config' => ['general' => ['allowAdminChanges' => $allowAdminChanges]]],
+            ],
             'currentUser' => new class($permissions) {
                 public function __construct(private array $permissions) {}
 

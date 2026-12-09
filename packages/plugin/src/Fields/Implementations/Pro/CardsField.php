@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\ArrayOfNumbersTransformer;
@@ -25,7 +25,7 @@ use Solspace\Freeform\Fields\Traits\EncryptionTrait;
 use Solspace\Freeform\Fields\Traits\ImageAssetTrait;
 use Solspace\Freeform\Fields\Traits\MultipleValueTrait;
 use Solspace\Freeform\Library\Attributes\CardAttributesCollection;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 #[Type(
     name: 'Cards',
@@ -168,13 +168,11 @@ class CardsField extends AbstractField implements GroupedFieldInterface, MultiVa
 
     public function getCardAttributes(): CardAttributesCollection
     {
-        $event = new CompileFieldAttributesEvent(
+        $event = app(FreeformDispatcher::class)->dispatch(new CompileFieldAttributesEvent(
             $this,
             $this->cardAttributes->clone(),
             CardAttributesCollection::class
-        );
-
-        Event::trigger($this, self::EVENT_COMPILE_ATTRIBUTES, $event);
+        ));
 
         return $event->getAttributes();
     }

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Services\Headless\Profile;
 
-use craft\elements\User;
+use CraftCms\Cms\User\Elements\User;
 use Solspace\Freeform\Form\Form;
 
 interface ContextProviderInterface

@@ -3,10 +3,7 @@
 namespace Solspace\Freeform\Services;
 
 use Carbon\Carbon;
-use craft\db\Query;
-use craft\db\Table;
-use craft\helpers\Db;
-use Solspace\Freeform\Elements\Submission;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Charts\LinearChartData;
@@ -23,36 +20,21 @@ class ChartsService extends BaseService
             return $datasets;
         }
 
-        $submissions = Submission::TABLE;
-        $elements = Table::ELEMENTS;
-
         $rangeStart = new Carbon('30 days ago', 'UTC');
         $rangeEnd = new Carbon('now', 'UTC');
 
         // Get every form in a single query rather than one query per form.
-        $rows = (new Query())
-            ->select([
-                "{$submissions}.[[formId]] as formId",
-                "COUNT({$submissions}.[[id]]) as count",
-                "DATE({$submissions}.[[dateCreated]]) as dt",
-            ])
-            ->from(Submission::TABLE)
-            ->where([
-                'between',
-                "{$submissions}.[[dateCreated]]",
-                $rangeStart->toDateTimeString(),
-                $rangeEnd->toDateTimeString(),
-            ])
-            ->andWhere([
-                "{$submissions}.[[formId]]" => $formIds,
-                "{$submissions}.[[isHidden]]" => false,
-                "{$submissions}.[[isSpam]]" => false,
-            ])
-            ->innerJoin(
-                $elements,
-                "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-            )
-            ->groupBy(["{$submissions}.[[formId]]", 'dt'])
+        $rows = DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->selectRaw('s.formId as formId, COUNT(s.id) as count, DATE(s.dateCreated) as dt')
+            ->whereBetween('s.dateCreated', [$rangeStart->toDateTimeString(), $rangeEnd->toDateTimeString()])
+            ->whereIn('s.formId', $formIds)
+            ->where('s.isHidden', false)
+            ->where('s.isSpam', false)
+            ->whereNull('e.dateDeleted')
+            ->groupByRaw('s.formId, DATE(s.dateCreated)')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
 
@@ -89,10 +71,6 @@ class ChartsService extends BaseService
         bool $aggregate = false,
         bool $includeSpam = false
     ): LinearChartData {
-        $submissions = Submission::TABLE;
-
-        $elements = Table::ELEMENTS;
-
         $diff = $rangeStart->diffInDays($rangeEnd);
 
         $labels = $dates = [];
@@ -110,40 +88,28 @@ class ChartsService extends BaseService
                 continue;
             }
 
-            $query = (new Query())
-                ->select(["DATE({$submissions}.[[dateCreated]]) as dt", "COUNT({$submissions}.[[id]]) as count"])
-                ->from(Submission::TABLE)
-                ->groupBy(['dt'])
+            $query = DB::table('freeform_submissions as s')
+                ->join('elements as e', 'e.id', '=', 's.id')
+                ->selectRaw('DATE(s.dateCreated) as dt, COUNT(s.id) as count')
+                ->whereBetween('s.dateCreated', [$rangeStart->toDateTimeString(), $rangeEnd->toDateTimeString()])
+                ->where('s.isHidden', false)
+                ->whereNull('e.dateDeleted')
+                ->groupByRaw('DATE(s.dateCreated)')
             ;
-
-            $query->where(
-                [
-                    'between',
-                    "{$submissions}.[[dateCreated]]",
-                    $rangeStart->toDateTimeString(),
-                    $rangeEnd->toDateTimeString(),
-                ]
-            );
 
             $form = null;
             if ($aggregate) {
-                $query->andWhere(['in', "{$submissions}.[[formId]]", $formIds]);
-                $query->andWhere(["{$submissions}.[[isHidden]]" => false]);
+                $query->whereIn('s.formId', $formIds);
             } else {
                 $form = $forms[$formId];
-                $query->andWhere(["{$submissions}.[[formId]]" => $formId, "{$submissions}.[[isHidden]]" => false]);
+                $query->where('s.formId', $formId);
             }
 
             if (!$includeSpam) {
-                $query->andWhere(["{$submissions}.[[isSpam]]" => false]);
+                $query->where('s.isSpam', false);
             }
 
-            $query->innerJoin(
-                $elements,
-                "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-            );
-
-            $result = $query->all();
+            $result = $query->get()->map(static fn ($row) => (array) $row)->all();
 
             $data = [];
             foreach ($dates as $date) {
@@ -181,27 +147,21 @@ class ChartsService extends BaseService
     ): RadialChartData {
         $formIds = array_keys($forms);
 
-        $submissions = Submission::TABLE;
-        $query = (new Query())
-            ->select(["{$submissions}.[[formId]]", "COUNT({$submissions}.[[id]]) as count"])
-            ->from($submissions)
-            ->where(['between', "{$submissions}.[[dateCreated]]", $rangeStart, $rangeEnd])
-            ->andWhere(['IN', "{$submissions}.[[formId]]", $formIds])
-            ->andWhere(["{$submissions}.[[isHidden]]" => false])
-            ->groupBy(["{$submissions}.[[formId]]"])
+        $query = DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->selectRaw('s.formId, COUNT(s.id) as count')
+            ->whereBetween('s.dateCreated', [$rangeStart, $rangeEnd])
+            ->whereIn('s.formId', $formIds)
+            ->where('s.isHidden', false)
+            ->whereNull('e.dateDeleted')
+            ->groupBy('s.formId')
         ;
 
         if (!$includeSpam) {
-            $query->andWhere(["{$submissions}.[[isSpam]]" => false]);
+            $query->where('s.isSpam', false);
         }
 
-        $elements = Table::ELEMENTS;
-        $query->innerJoin(
-            $elements,
-            "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-        );
-
-        $result = $query->all();
+        $result = $query->get()->map(static fn ($row) => (array) $row)->all();
 
         $labels = $data = $backgroundColors = $hoverBackgroundColors = $formsWithResults = [];
         foreach ($result as $item) {
@@ -260,10 +220,6 @@ class ChartsService extends BaseService
         Carbon $rangeEnd,
         array $formIds
     ): array {
-        $submissions = Submission::TABLE;
-
-        $elements = Table::ELEMENTS;
-
         $forms = Freeform::getInstance()->forms->getAllForms();
 
         $formData = $formInfo = [];
@@ -274,25 +230,19 @@ class ChartsService extends BaseService
 
             $form = $forms[$formId];
 
-            $query = (new Query())
-                ->select(["DATE({$submissions}.[[dateCreated]]) as dt", "COUNT({$submissions}.[[id]]) as count"])
-                ->from(Submission::TABLE)
-                ->groupBy(['dt'])
+            $result = DB::table('freeform_submissions as s')
+                ->join('elements as e', 'e.id', '=', 's.id')
+                ->selectRaw('DATE(s.dateCreated) as dt, COUNT(s.id) as count')
+                ->where('s.dateCreated', '>=', $rangeStart->toDateTimeString())
+                ->where('s.dateCreated', '<=', $rangeEnd->toDateTimeString())
+                ->where('s.formId', $formId)
+                ->where('s.isSpam', false)
+                ->whereNull('e.dateDeleted')
+                ->groupByRaw('DATE(s.dateCreated)')
+                ->get()
+                ->map(static fn ($row) => (array) $row)
+                ->all()
             ;
-
-            $query
-                ->where(Db::parseDateParam("{$submissions}.[[dateCreated]]", $rangeStart, '>='))
-                ->andWhere(Db::parseDateParam("{$submissions}.[[dateCreated]]", $rangeEnd, '<='))
-                ->andWhere(["{$submissions}.[[formId]]" => $formId])
-                ->andWhere(["{$submissions}.[[isSpam]]" => false])
-            ;
-
-            $query->innerJoin(
-                $elements,
-                "{$elements}.[[id]] = {$submissions}.[[id]] AND {$elements}.[[dateDeleted]] IS NULL"
-            );
-
-            $result = $query->all();
 
             $data = [];
             foreach ($result as $item) {

@@ -3,26 +3,21 @@
 namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class GetCustomPropertyEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class GetCustomPropertyEvent
 {
-    private $form;
+    private bool $isSet = false;
 
-    private $key;
+    private mixed $value = null;
 
-    private $isSet;
-
-    private $value;
-
-    public function __construct(Form $form, string $key)
-    {
-        $this->form = $form;
-        $this->key = $key;
-        $this->isSet = false;
-
-        parent::__construct([]);
-    }
+    public function __construct(
+        private Form $form,
+        private string $key,
+    ) {}
 
     public function getForm(): Form
     {
@@ -39,15 +34,14 @@ class GetCustomPropertyEvent extends Event
         return $this->isSet;
     }
 
-    public function getValue()
+    public function getValue(): mixed
     {
         return $this->value;
     }
 
-    public function setValue($value): void
+    public function setValue(mixed $value): void
     {
         $this->isSet = true;
-
         $this->value = $value;
     }
 }

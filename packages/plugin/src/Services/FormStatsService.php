@@ -3,9 +3,7 @@
 namespace Solspace\Freeform\Services;
 
 use Carbon\Carbon;
-use craft\db\Query;
-use craft\db\Table;
-use Solspace\Freeform\Elements\Submission;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Records\FormRecord;
 
 class FormStatsService
@@ -57,16 +55,15 @@ class FormStatsService
 
     protected function getStoredCounts(int $formId): array
     {
-        return (new Query())
-            ->select([
-                's.[[isSpam]] as spam',
-                'COUNT(*) as count',
-                'MAX(s.[[dateCreated]]) as lastSubmissionAt',
-            ])
-            ->from(['s' => Submission::TABLE])
-            ->innerJoin(['e' => Table::ELEMENTS], 'e.[[id]] = s.[[id]]')
-            ->where(['s.formId' => $formId, 's.isHidden' => false, 'e.dateDeleted' => null])
+        return DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->selectRaw('s.isSpam as spam, COUNT(*) as count, MAX(s.dateCreated) as lastSubmissionAt')
+            ->where('s.formId', $formId)
+            ->where('s.isHidden', false)
+            ->whereNull('e.dateDeleted')
             ->groupBy('s.isSpam')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
     }
@@ -78,19 +75,16 @@ class FormStatsService
 
     protected function getDailyCounts(int $formId, Carbon $start, Carbon $end): array
     {
-        $submissions = Submission::TABLE;
-
-        return (new Query())
-            ->select([
-                'DATE(s.[[dateCreated]]) as date',
-                's.[[isSpam]] as spam',
-                'COUNT(*) as count',
-            ])
-            ->from(['s' => $submissions])
-            ->innerJoin(['e' => Table::ELEMENTS], 'e.[[id]] = s.[[id]]')
-            ->where(['s.formId' => $formId, 's.isHidden' => false, 'e.dateDeleted' => null])
-            ->andWhere(['between', 's.dateCreated', $start->toDateTimeString(), $end->toDateTimeString()])
-            ->groupBy(['DATE(s.[[dateCreated]])', 's.isSpam'])
+        return DB::table('freeform_submissions as s')
+            ->join('elements as e', 'e.id', '=', 's.id')
+            ->selectRaw('DATE(s.dateCreated) as date, s.isSpam as spam, COUNT(*) as count')
+            ->where('s.formId', $formId)
+            ->where('s.isHidden', false)
+            ->whereNull('e.dateDeleted')
+            ->whereBetween('s.dateCreated', [$start->toDateTimeString(), $end->toDateTimeString()])
+            ->groupByRaw('DATE(s.dateCreated), s.isSpam')
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
     }

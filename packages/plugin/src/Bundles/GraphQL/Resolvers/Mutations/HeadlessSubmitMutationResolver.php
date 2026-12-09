@@ -2,16 +2,16 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Resolvers\Mutations;
 
-use craft\gql\base\Resolver;
+use CraftCms\Cms\Gql\Resolvers\Resolver;
 use GraphQL\Error\Error;
 use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\Headless\HeadlessSubmitService;
-use yii\web\BadRequestHttpException;
-use yii\web\ForbiddenHttpException;
-use yii\web\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class HeadlessSubmitMutationResolver extends Resolver
 {
@@ -32,8 +32,8 @@ class HeadlessSubmitMutationResolver extends Resolver
         }
 
         try {
-            \Craft::$container->get(HeadlessAccessService::class)->requireSubmitAccess($form);
-        } catch (ForbiddenHttpException|NotFoundHttpException $e) {
+            app(HeadlessAccessService::class)->requireSubmitAccess($form);
+        } catch (AccessDeniedHttpException|NotFoundHttpException $e) {
             throw new Error($e->getMessage());
         }
 
@@ -68,7 +68,7 @@ class HeadlessSubmitMutationResolver extends Resolver
             'context' => $contextPayload,
         ];
 
-        $request = \Craft::$app->getRequest();
+        $request = request();
         $csrfToken = $arguments['csrfToken'] ?? null;
         if (\is_string($csrfToken) && '' !== $csrfToken) {
             $request->getHeaders()->set('X-CSRF-Token', $csrfToken);
@@ -79,7 +79,7 @@ class HeadlessSubmitMutationResolver extends Resolver
         $validateCsrf = \is_string($csrfToken) && '' !== $csrfToken;
 
         try {
-            return \Craft::$container->get(HeadlessSubmitService::class)
+            return app(HeadlessSubmitService::class)
                 ->submitWithPayload($form, $request, $payload, $validateCsrf)
             ;
         } catch (BadRequestHttpException $e) {

@@ -5,26 +5,30 @@ namespace Solspace\Freeform\Integrations\PaymentGateways\Mollie\EventListeners;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\Forms\SubmitEvent;
+use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MolliePaymentService;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MolliePriceService;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Models\Eloquent\PaymentRepository;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
-use yii\base\Event;
 
 class FinalizePayment extends FeatureBundle
 {
     public function __construct(
         private FormIntegrationsProvider $integrationsProvider,
         private IntegrationClientProvider $clientProvider,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(Form::class, Form::EVENT_AFTER_SUBMIT, [$this, 'onAfterSubmit']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterSubmitEvent::class, [$this, 'onAfterSubmit'])
+        ;
     }
 
-    public function onAfterSubmit(SubmitEvent $event): void
+    public function onAfterSubmit(AfterSubmitEvent $event): void
     {
         $form = $event->getForm();
         $submission = $form->getSubmission();
@@ -74,7 +78,14 @@ class FinalizePayment extends FeatureBundle
             }
 
             try {
-                $payment->save();
+                if (PaymentRepository::isAvailable()) {
+                    $row = (new PaymentRepository())->persistFromRecord($payment);
+                    if ($row) {
+                        PaymentRecord::hydrateFromRow($payment, $row);
+                    }
+                } else {
+                    $payment->save();
+                }
             } catch (\Throwable) {
                 // swallow; a duplicate or otherwise invalid resourceId shouldn't fail the whole submission
             }
@@ -89,12 +100,11 @@ class FinalizePayment extends FeatureBundle
 
     private function storeReturnContext(Form $form, string $paymentId): void
     {
-        $request = \Craft::$app->getRequest();
-        if ($request->getIsConsoleRequest()) {
+        if (app()->runningInConsole()) {
             return;
         }
 
-        $sourceUrl = (string) $request->post(Form::SOURCE_URL_KEY);
+        $sourceUrl = (string) request()->post(Form::SOURCE_URL_KEY);
         if ('' === $sourceUrl) {
             $payload = $form->getProperties()->get('headlessPayload');
             if (\is_array($payload)) {
@@ -106,13 +116,12 @@ class FinalizePayment extends FeatureBundle
             $sourceUrl = '';
         }
 
-        \Craft::$app->getSession()->set(
-            Mollie::SESSION_RETURN_KEY.$form->getId(),
-            [
+        session([
+            Mollie::SESSION_RETURN_KEY.$form->getId() => [
                 'paymentId' => $paymentId,
                 'sourceUrl' => $sourceUrl,
-            ]
-        );
+            ],
+        ]);
     }
 
     private function findOrCreatePaymentRecord(Submission $submission, MollieField $field, string $paymentId, Mollie $integration, Form $form): PaymentRecord

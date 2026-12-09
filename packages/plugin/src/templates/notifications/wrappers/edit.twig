@@ -14,6 +14,7 @@
 ] %}
 
 {% set fullPageForm = true %}
+{% set mainFormAttributes = { action: cpUrl('freeform/notifications/wrappers/save') } %}
 
 {% set retainScrollOnSaveShortcut = true %}
 {% set formActions = [
@@ -25,7 +26,6 @@
 
     <div class="flex-fields">
 
-        <input type="hidden" name="action" value="freeform/notifications/wrappers/save">
         {{ redirectInput('freeform/notifications/wrappers') }}
         {% if wrapper.getAttribute('id') %}<input type="hidden" name="id" value="{{ wrapper.getAttribute('id') }}">{% endif %}
         {{ csrfInput() }}

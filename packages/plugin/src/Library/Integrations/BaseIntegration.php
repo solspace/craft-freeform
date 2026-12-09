@@ -13,13 +13,13 @@
 
 namespace Solspace\Freeform\Library\Integrations;
 
-use craft\helpers\App;
+use CraftCms\Cms\Support\Env;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Events\Integrations\IntegrationResponseEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
-use yii\base\Event;
 
 abstract class BaseIntegration implements IntegrationInterface
 {
@@ -90,7 +90,7 @@ abstract class BaseIntegration implements IntegrationInterface
 
     /**
      * Returns the MailingList service provider short name
-     * i.e. - MailChimp, Constant Contact, etc...
+     * i.e. - MailChimp, Constant Contact, etc..
      */
     public function getServiceProvider(): string
     {
@@ -117,13 +117,12 @@ abstract class BaseIntegration implements IntegrationInterface
 
     protected function triggerAfterResponseEvent(string $category, ResponseInterface $response): void
     {
-        $event = new IntegrationResponseEvent($this, $category, $response);
-        Event::trigger($this, self::EVENT_AFTER_RESPONSE, $event);
+        app(FreeformDispatcher::class)->dispatch(new IntegrationResponseEvent($this, $category, $response));
     }
 
     protected function getProcessedValue(mixed $value): bool|string|null
     {
-        return App::parseEnv($value);
+        return Env::parse($value);
     }
 
     protected function getProcessedBoolean(mixed $value): bool

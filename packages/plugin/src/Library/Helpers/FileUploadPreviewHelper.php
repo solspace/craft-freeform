@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
+use CraftCms\Cms\Support\Facades\Assets;
+
 class FileUploadPreviewHelper
 {
     public static function getPreviews(mixed $value): array
@@ -21,7 +23,7 @@ class FileUploadPreviewHelper
             $parameters = ['id' => $id];
 
             try {
-                $asset = \Craft::$app->assets->getAssetById($id);
+                $asset = Assets::getAssetById($id);
                 if (!$asset) {
                     $warning = 'Uploaded asset #{id} no longer exists.';
                 } elseif (!$asset->getVolume()->sourceDisk()->exists($asset->getPath())) {

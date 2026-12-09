@@ -13,12 +13,14 @@ use Solspace\Freeform\Fields\Properties\Table\TableLayout;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
-use yii\di\Container;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(SummaryFormatter::class)]
 #[CoversClass(SummaryField::class)]
 class SummaryFormatterTest extends TestCase
 {
+    use UsesCraft6Container;
+
     private const CONFIG = ['hideEmpty' => true, 'checkedLabel' => 'Yes', 'uncheckedLabel' => 'No', 'filesLabel' => 'Files'];
 
     public function testZeroAndCheckboxValues(): void
@@ -67,10 +69,7 @@ class SummaryFormatterTest extends TestCase
         $hidden->method('getValue')->willReturn('NEVER_EMBED_THIS');
         $validator = $this->createMock(RuleValidator::class);
         $validator->method('isFieldHidden')->willReturnCallback(static fn ($form, $field) => 'privateAnswer' === $field->getHandle());
-        $container = new Container();
-        $container->set(RuleValidator::class, $validator);
-        $originalContainer = \Craft::$container;
-        \Craft::$container = $container;
+        app()->instance(RuleValidator::class, $validator);
 
         try {
             $summary = $this->getMockBuilder(SummaryField::class)
@@ -94,7 +93,6 @@ class SummaryFormatterTest extends TestCase
             self::assertSame('<img src=x onerror=alert(1)> {{ 7 * 7 }}', $sources[0]['text']);
             self::assertSame('', $sources[1]['text']);
         } finally {
-            \Craft::$container = $originalContainer;
         }
     }
 

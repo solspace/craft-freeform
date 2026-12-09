@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\EventListeners;
 
-use Solspace\Freeform\Elements\Submission;
+use CraftCms\Cms\Support\Facades\TemplateHooks;
 use Solspace\Freeform\Events\Submissions\RenderSubmissionFieldEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
@@ -10,29 +10,23 @@ use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripePayment
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripePriceService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
-use Solspace\Freeform\Services\SubmissionsService;
-use yii\base\Event;
+
+use function CraftCms\Cms\renderString;
 
 class RenderTemplates extends FeatureBundle
 {
     public function __construct(
         private StripePriceService $priceService,
         private StripePaymentMethodIconService $iconService,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            SubmissionsService::class,
-            SubmissionsService::EVENT_RENDER_FIELD,
-            [$this, 'renderSubmissionFieldTemplate']
-        );
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(RenderSubmissionFieldEvent::class, [$this, 'renderSubmissionFieldTemplate']);
+        $dispatcher->listen(RenderTableValueEvent::class, [$this, 'renderTableValue']);
 
-        Event::on(
-            Submission::class,
-            Submission::EVENT_RENDER_TABLE_VALUE,
-            [$this, 'renderTableValue']
-        );
-
-        \Craft::$app->view->hook(
+        TemplateHooks::register(
             'freeform.submissions.edit.sidepanel',
             [$this, 'renderSubmissionSidePanel']
         );
@@ -57,7 +51,7 @@ class RenderTemplates extends FeatureBundle
 
         if (!$payment) {
             $event->setOutput(
-                \Craft::$app->view->renderString(
+                renderString(
                     $noPaymentTemplate,
                     [
                         'field' => $field,
@@ -73,7 +67,7 @@ class RenderTemplates extends FeatureBundle
         $paymentMethod = $payment?->getPaymentMethod();
 
         $event->setOutput(
-            \Craft::$app->view->renderString(
+            renderString(
                 $template,
                 [
                     'field' => $field,
@@ -111,7 +105,7 @@ class RenderTemplates extends FeatureBundle
 
         $templateContents = file_get_contents(__DIR__.'/../Templates/submission-side-panel.twig');
 
-        return \Craft::$app->view->renderString(
+        return renderString(
             $templateContents,
             $context,
         );
@@ -141,7 +135,7 @@ class RenderTemplates extends FeatureBundle
         $paymentMethod = $payment?->getPaymentMethod();
 
         $event->setOutput(
-            \Craft::$app->view->renderString(
+            renderString(
                 $template,
                 [
                     'field' => $field,

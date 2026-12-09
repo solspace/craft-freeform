@@ -74,6 +74,6 @@ class CraftFormLink extends BaseLinkType
 
     protected function provider(): FormLinkProvider
     {
-        return \Craft::$container->get(FormLinkProvider::class);
+        return app(FormLinkProvider::class);
     }
 }

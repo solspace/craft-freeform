@@ -16,32 +16,27 @@ namespace Solspace\Freeform\Bundles\Notifications\SendListeners;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleValidator;
 use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
-use Solspace\Freeform\Events\Mailer\SendEmailEvent;
-use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Events\Mailer\BeforeSendEmailEvent;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
-use Solspace\Freeform\Services\MailerService;
-use yii\base\Event;
 
 class ConditionalNotifications extends NotificationListener
 {
     public function __construct(
         private NotificationsProvider $notificationsProvider,
         private NotificationRuleValidator $ruleValidator,
-        private FreeformQueueHandler $queueHandler
+        private FreeformQueueHandler $queueHandler,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            Form::class,
-            Form::EVENT_SEND_NOTIFICATIONS,
-            [$this, 'sendToRecipients']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(SendNotificationsEvent::class, [$this, 'sendToRecipients'])
+        ;
 
-        Event::on(
-            MailerService::class,
-            MailerService::EVENT_BEFORE_SEND,
-            [$this, 'checkRulesBeforeSend'],
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(BeforeSendEmailEvent::class, [$this, 'checkRulesBeforeSend'])
+        ;
     }
 
     public static function isProOnly(): bool
@@ -103,7 +98,7 @@ class ConditionalNotifications extends NotificationListener
         }
     }
 
-    public function checkRulesBeforeSend(SendEmailEvent $event): void
+    public function checkRulesBeforeSend(BeforeSendEmailEvent $event): void
     {
         $form = $event->getForm();
         $notification = $event->getNotificationRecord();

@@ -53,7 +53,7 @@ class ActivityTemplateTest extends TestCase
         if ($canManage) {
             foreach (['event', 'submission'] as $scope) {
                 $form = $forms.'[input[@name="scope" and @value="'.$scope.'"]]';
-                self::assertSame(1, $xpath->query($form.'[@method="post" and @action="/actions/freeform/activity/resolve"]')->length);
+                self::assertSame(1, $xpath->query($form.'[@method="post" and @action="/admin/freeform/activity/resolve"]')->length);
                 foreach (['eventId' => 12, 'throughId' => 20, 'resolved' => $resolved ? 0 : 1] as $name => $value) {
                     self::assertSame(1, $xpath->query($form.'/input[@name="'.$name.'" and @value="'.$value.'"]')->length);
                 }

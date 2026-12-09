@@ -6,27 +6,22 @@ use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Events\Integrations\ProcessPostedValuesEvent;
 use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
 use Solspace\Freeform\Integrations\AI\Fields\AiField;
-use Solspace\Freeform\Jobs\FormJobInterface;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\ClassMapHelper;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use yii\base\Event;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 
 class AiBundle extends FeatureBundle
 {
     public function __construct(
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(
-            IntegrationsService::class,
-            IntegrationsService::EVENT_REGISTER_INTEGRATION_TYPES,
-            [$this, 'registerTypes']
-        );
-
-        Event::on(
-            FormJobInterface::class,
-            FormJobInterface::EVENT_PROCESS_POSTED_DATA,
-            [$this, 'addAiValuesToJobPostedData']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterIntegrationTypesEvent::class, [$this, 'registerTypes'])
+        ;
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(ProcessPostedValuesEvent::class, [$this, 'addAiValuesToJobPostedData'])
+        ;
     }
 
     public static function getPriority(): int
@@ -41,7 +36,7 @@ class AiBundle extends FeatureBundle
 
     public function registerTypes(RegisterIntegrationTypesEvent $event): void
     {
-        $path = \Craft::getAlias('@freeform/Integrations/AI');
+        $path = ResourceUrlHelper::alias('@freeform/Integrations/AI');
         $classMap = ClassMapHelper::getMap($path);
 
         $event->addType(new Type(

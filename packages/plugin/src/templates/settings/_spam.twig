@@ -16,9 +16,7 @@
 
     {{ parent() }}
 
-    <form action="" method="post" accept-charset="UTF-8">
-        <input type="hidden" name="action" value="freeform/settings/save-settings">
-        {{ redirectInput('freeform/settings/spam') }}
+    <form action="" method="post" accept-charset="UTF-8">{{ redirectInput('freeform/settings/spam') }}
         {{ csrfInput() }}
 
         {% set spamBehaviors = {

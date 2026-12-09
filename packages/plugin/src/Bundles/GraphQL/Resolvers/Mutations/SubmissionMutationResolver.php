@@ -2,18 +2,18 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Resolvers\Mutations;
 
-use craft\errors\GqlException;
-use craft\gql\base\ElementMutationResolver;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Gql\Exceptions\GqlException;
+use CraftCms\Cms\Gql\Resolvers\ElementMutationResolver;
 use GraphQL\Error\Error;
 use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Events\Forms\GraphQLRequestEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
-use yii\base\Event;
 
 class SubmissionMutationResolver extends ElementMutationResolver
 {
@@ -52,10 +52,11 @@ class SubmissionMutationResolver extends ElementMutationResolver
         $formsService = $freeform->forms;
         $submissionsService = $freeform->submissions;
 
-        $request = \Craft::$app->getRequest();
+        $request = request();
 
-        $graphqlEvent = new GraphQLRequestEvent($form, $request, $arguments);
-        Event::trigger(Form::class, Form::EVENT_GRAPHQL_REQUEST, $graphqlEvent);
+        app(FreeformDispatcher::class)->dispatch(
+            new GraphQLRequestEvent($form, $request, $arguments)
+        );
 
         $requestHandled = $form->handleRequest($request);
 
@@ -145,7 +146,7 @@ class SubmissionMutationResolver extends ElementMutationResolver
             $payload['javascriptTest'] = $arguments['javascriptTest'];
         }
 
-        $generalConfig = \Craft::$app->getConfig()->getGeneral();
+        $generalConfig = Cms::config();
         $isCsrfEnabled = $generalConfig->enableCsrfProtection;
         $csrfTokenName = $generalConfig->csrfTokenName;
         if ($isCsrfEnabled && $csrfTokenName && !empty($arguments[$csrfTokenName])) {
@@ -166,8 +167,9 @@ class SubmissionMutationResolver extends ElementMutationResolver
             }
         }
 
-        $event = new PrepareAjaxResponsePayloadEvent($form, $payload);
-        Event::trigger(Form::class, Form::EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(
+            new PrepareAjaxResponsePayloadEvent($form, $payload)
+        );
 
         $eventPayload = $event->getPayload();
 

@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Integrations\EmailMarketing\Campaign\Versions;
 
+use CraftCms\Cms\Support\Facades\Elements;
 use GuzzleHttp\Client;
 use putyourlightson\campaign\Campaign;
 use putyourlightson\campaign\elements\ContactElement;
@@ -104,7 +105,7 @@ class CampaignV2 extends BaseCampaignIntegration
 
         $email = strtolower($email);
 
-        $source = \Craft::$app->getRequest()->getReferrer();
+        $source = request()->headers->get('referer');
 
         $mapping = $this->processMapping($form, $this->customMapping, self::CATEGORY_CUSTOM);
 
@@ -145,7 +146,7 @@ class CampaignV2 extends BaseCampaignIntegration
                     $this->logger->info('New Contact created and verification email sent', ['email' => $email, 'activityReason' => ActivityContext::INTEGRATION_CREATED]);
                     $this->logger->debug('With Mapping', $mapping);
                 }
-            } elseif (\Craft::$app->getElements()->saveElement($contact)) {
+            } elseif (Elements::saveElement($contact)) {
                 Campaign::$plugin->forms->subscribeContact(
                     $contact,
                     $mailingListElement,

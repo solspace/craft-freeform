@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Library\Integrations\Links;
 
-use craft\fields\data\LinkData;
-use craft\fields\linktypes\BaseLinkType;
+use CraftCms\Cms\Field\Data\LinkData;
 use CraftCms\Cms\Field\LinkTypes;
+use CraftCms\Cms\Field\LinkTypes\BaseLinkType;
 use CraftCms\Cms\Ui\Controls\Choice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +16,6 @@ use Solspace\Freeform\Library\Integrations\Links\HyperFormLink;
 use Solspace\Freeform\Library\Integrations\Links\LinkitFormLink;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use verbb\hyper\base\Link;
-use yii\di\Container;
 
 #[CoversClass(CraftFormLink::class)]
 #[CoversClass(HyperFormLink::class)]
@@ -37,13 +36,10 @@ class FormLinkAdaptersTest extends TestCase
                 return '6.0.0-beta.1';
             }
         };
-        $this->previousContainer = \Craft::$container;
-        \Craft::$container = new Container();
     }
 
     protected function tearDown(): void
     {
-        \Craft::$container = $this->previousContainer;
         \Craft::$app = $this->previousApp;
     }
 
@@ -56,7 +52,7 @@ class FormLinkAdaptersTest extends TestCase
         $form = $this->createMock(Form::class);
         $provider = $this->getMockBuilder(FormLinkProvider::class)->onlyMethods(['getForm'])->getMock();
         $provider->method('getForm')->with('freeform:12')->willReturn($form);
-        \Craft::$container->setSingleton(FormLinkProvider::class, $provider);
+        app()->instance(FormLinkProvider::class, $provider);
         $data = new LinkData('freeform:12', new CraftFormLink());
         $data->setLabel('Contact us');
         $data->urlSuffix = '#form';
@@ -76,7 +72,7 @@ class FormLinkAdaptersTest extends TestCase
 
         $provider = $this->createMock(FormLinkProvider::class);
         $provider->method('getForm')->willReturn(null);
-        \Craft::$container->setSingleton(FormLinkProvider::class, $provider);
+        app()->instance(FormLinkProvider::class, $provider);
         $link = new CraftFormLink();
         $error = null;
 
@@ -92,7 +88,7 @@ class FormLinkAdaptersTest extends TestCase
 
         $provider = $this->createMock(FormLinkProvider::class);
         $provider->method('getSettingsOptions')->willReturn([['label' => 'Contact', 'value' => 12]]);
-        \Craft::$container->setSingleton(FormLinkProvider::class, $provider);
+        app()->instance(FormLinkProvider::class, $provider);
         $link = new CraftFormLink();
         $link->forms = [12];
         $fields = $link->settingsNodes('typeSettings.freeform-form');

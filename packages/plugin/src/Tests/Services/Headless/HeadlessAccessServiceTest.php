@@ -7,10 +7,13 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Services\Headless\HeadlessAccessService;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(HeadlessAccessService::class)]
 class HeadlessAccessServiceTest extends TestCase
 {
+    use UsesCraft6Container;
+
     #[TestWith([['exposeManifest' => true, 'allowSubmit' => true], true, true])]
     #[TestWith([['exposeManifest' => true, 'allowSubmit' => false], true, false])]
     #[TestWith([['exposeManifest' => false, 'allowSubmit' => true], false, true])]
@@ -26,30 +29,16 @@ class HeadlessAccessServiceTest extends TestCase
     #[TestWith([['publicAccess' => true], false, false, false])]
     public function testFormAccess(array $config, bool $canView, bool $canSubmit, bool $enabled = true): void
     {
-        $previousApp = \Craft::$app;
-        \Craft::$app = (object) [
-            'config' => new class($enabled, $config) {
-                public function __construct(private bool $enabled, private array $config) {}
+        config()->set('craft.freeform.headless', [
+            'enabled' => $enabled,
+            'forms' => ['contact' => $config],
+        ]);
 
-                public function getConfigFromFile(string $handle): array
-                {
-                    return ['headless' => [
-                        'enabled' => $this->enabled,
-                        'forms' => ['contact' => $this->config],
-                    ]];
-                }
-            },
-        ];
+        $form = $this->createStub(Form::class);
+        $form->method('getHandle')->willReturn('contact');
+        $access = new HeadlessAccessService();
 
-        try {
-            $form = $this->createStub(Form::class);
-            $form->method('getHandle')->willReturn('contact');
-            $access = new HeadlessAccessService();
-
-            self::assertSame($canView, $access->canExposeManifest($form));
-            self::assertSame($canSubmit, $access->canSubmit($form));
-        } finally {
-            \Craft::$app = $previousApp;
-        }
+        self::assertSame($canView, $access->canExposeManifest($form));
+        self::assertSame($canSubmit, $access->canSubmit($form));
     }
 }

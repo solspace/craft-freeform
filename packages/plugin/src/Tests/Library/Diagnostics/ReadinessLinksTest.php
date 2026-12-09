@@ -5,9 +5,8 @@ namespace Solspace\Freeform\Tests\Library\Diagnostics;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\NativeCpRoutes;
 use Solspace\Freeform\Library\Diagnostics\ReadinessLinks;
-use yii\web\UrlManager;
-use yii\web\UrlRule;
 
 #[CoversClass(ReadinessLinks::class)]
 class ReadinessLinksTest extends TestCase
@@ -104,18 +103,12 @@ class ReadinessLinksTest extends TestCase
     {
         $issue = ['context' => ['integration' => 35, 'integrationType' => 'crm', 'integrationClass' => 'PardotV4']];
         $links = $this->links()->getLinks($issue, 'integrations');
-        $routes = require __DIR__.'/../../../Bundles/Routing/routes/cp/integrations/common.php';
-        foreach ($routes as $pattern => $route) {
-            if (str_contains($pattern, '<class:') && str_contains($pattern, '<id:')) {
-                $rule = new UrlRule(['pattern' => $pattern, 'route' => $route]);
-                $canonical = $rule->createUrl(new UrlManager(), $route, ['type' => 'crm', 'class' => 'PardotV4', 'id' => 35]);
-                $this->assertNotFalse($canonical);
-                $this->assertSame($canonical, $links[0]['url']);
+        $this->assertNotEmpty($links);
+        $this->assertSame('freeform/integrations/crm/PardotV4/35', $links[0]['url']);
 
-                return;
-            }
-        }
-        $this->fail('The registered integration editor route must exist.');
+        // Native Craft 6 CP mount matches `freeform/integrations/{path}`.
+        $suffix = substr($links[0]['url'], \strlen('freeform/integrations/'));
+        $this->assertSame(1, preg_match('#'.NativeCpRoutes::INTEGRATIONS_PATH_PATTERN.'#', $suffix));
     }
 
     public function testUnavailableOrInvalidIntegrationClassesDoNotProduceDeadEditLinks(): void

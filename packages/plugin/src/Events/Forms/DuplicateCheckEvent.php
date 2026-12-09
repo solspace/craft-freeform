@@ -4,14 +4,14 @@ namespace Solspace\Freeform\Events\Forms;
 
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class DuplicateCheckEvent extends Event implements FormEventInterface
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class DuplicateCheckEvent implements FormEventInterface
 {
-    public function __construct(private Form $form)
-    {
-        parent::__construct();
-    }
+    public function __construct(private Form $form) {}
 
     public function getForm(): Form
     {

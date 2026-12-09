@@ -2,19 +2,22 @@
 
 namespace Solspace\Freeform\Events\Export\Profiles;
 
-use craft\events\CancelableEvent;
+use Solspace\Freeform\Events\CancelableEvent;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 
+/**
+ * Freeform-owned cancelable event (no Yii / Craft base). Dispatched via {@see FreeformDispatcher}.
+ *
+ * Listen for the phase subclasses {@see BeforeDeleteEvent} and {@see AfterDeleteEvent}.
+ */
 class DeleteEvent extends CancelableEvent
 {
-    /** @var ExportProfileModel */
-    private $model;
+    public function __construct(private ExportProfileModel $model) {}
 
-    public function __construct(ExportProfileModel $model)
+    public function fields(): array
     {
-        $this->model = $model;
-
-        parent::__construct();
+        return ['isValid', 'model'];
     }
 
     public function getModel(): ExportProfileModel

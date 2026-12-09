@@ -5,8 +5,8 @@ namespace Solspace\Freeform\Services;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\Ai\AiService;
-use yii\base\Event;
 
 class SubmissionProcessingService
 {
@@ -24,6 +24,6 @@ class SubmissionProcessingService
             $this->aiService->processAiFields($form, $submission);
         }
 
-        Event::trigger(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, new ProcessSubmissionEvent($form, $submission));
+        app(FreeformDispatcher::class)->dispatch(new ProcessSubmissionEvent($form, $submission));
     }
 }

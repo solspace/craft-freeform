@@ -21,16 +21,17 @@ use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientMapping;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientMappingCollection;
-use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField as EmailNotification;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(AdditionalNotificationRecipientsProvider::class)]
 class AdditionalNotificationRecipientsProviderTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     public function testDiscoversSubmittedAndConfiguredAddressesAndCombinesDuplicateSources(): void
     {
         $field = $this->emailField('submitter@example.test');
@@ -262,16 +263,12 @@ class AdditionalNotificationRecipientsProviderTest extends TestCase
             $event->setTemplate($replacement);
             $event->setRecipients(RecipientCollection::fromArray(['team@example.test', 'unselected@example.test']));
         };
-        Event::on(Admin::class, NotificationInterface::PREPARE_NOTIFICATION, $handler);
+        $this->dispatcher->listen(PrepareNotificationEvent::class, $handler);
 
-        try {
-            $provider = $this->provider([$this->admin(['team@example.test'], template: $original)]);
-            $notifications = $provider->getSelectedConfiguredNotifications($this->form([]), ['team@example.test']);
-            self::assertSame($replacement, $notifications[0]['template']);
-            self::assertSame(['team@example.test'], $notifications[0]['recipients']->emailsToArray());
-        } finally {
-            Event::off(Admin::class, NotificationInterface::PREPARE_NOTIFICATION, $handler);
-        }
+        $provider = $this->provider([$this->admin(['team@example.test'], template: $original)]);
+        $notifications = $provider->getSelectedConfiguredNotifications($this->form([]), ['team@example.test']);
+        self::assertSame($replacement, $notifications[0]['template']);
+        self::assertSame(['team@example.test'], $notifications[0]['recipients']->emailsToArray());
     }
 
     private function template(int $id, string $name): NotificationTemplate

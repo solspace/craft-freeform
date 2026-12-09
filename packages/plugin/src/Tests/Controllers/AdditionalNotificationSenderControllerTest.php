@@ -2,7 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Controllers;
 
-use craft\web\Request;
+use CraftCms\Cms\Support\Facades\Template;
+use CraftCms\Cms\View\TemplateMode;
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -12,11 +14,11 @@ use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
 use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleValidator;
-use Solspace\Freeform\controllers\notifications\SenderController;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\Implementations\EmailField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
+use Solspace\Freeform\Http\Controllers\Cp\NotificationsSenderController;
 use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
@@ -26,24 +28,14 @@ use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\NotificationsService;
 use Solspace\Freeform\Services\SubmissionsService;
-use yii\web\BadRequestHttpException;
-use yii\web\ForbiddenHttpException;
-use yii\web\Response;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
-#[CoversClass(SenderController::class)]
+#[CoversClass(NotificationsSenderController::class)]
 class AdditionalNotificationSenderControllerTest extends TestCase
 {
-    private mixed $previousContainer;
-
-    protected function setUp(): void
-    {
-        $this->previousContainer = \Craft::$container;
-    }
-
-    protected function tearDown(): void
-    {
-        \Craft::$container = $this->previousContainer;
-    }
+    use UsesCraft6Container;
 
     #[TestWith([['alice@example.test', 'bob@example.test'], '', [1 => ['alice@example.test'], 2 => ['bob@example.test']]])]
     #[TestWith([['alice@example.test'], '', [1 => ['alice@example.test']]])]
@@ -62,7 +54,7 @@ class AdditionalNotificationSenderControllerTest extends TestCase
             },
         );
 
-        self::assertTrue($controller->actionSend()->data);
+        self::assertTrue($controller->send($this->request(['selectedEmails' => $selected, 'emails' => $manual]))->getData(true));
         self::assertSame($expected, $sent);
     }
 
@@ -73,8 +65,9 @@ class AdditionalNotificationSenderControllerTest extends TestCase
         [$controller, $mailer] = $this->fixture(['selectedEmails' => $selected]);
         $mailer->expects(self::never())->method('sendEmail');
 
-        self::assertSame('No emails specified', $controller->actionSend()->data);
-        self::assertSame(400, $controller->response->statusCode);
+        $response = $controller->send($this->request(['selectedEmails' => $selected]));
+        self::assertSame('No emails specified', $response->getData(true));
+        self::assertSame(400, $response->getStatusCode());
     }
 
     #[TestWith([['emails' => 'invalid']])]
@@ -89,7 +82,7 @@ class AdditionalNotificationSenderControllerTest extends TestCase
         $mailer->expects(self::never())->method('sendEmail');
 
         $this->expectException(BadRequestHttpException::class);
-        $controller->actionSend();
+        $controller->send($this->request($params));
     }
 
     public function testUnauthorizedSubmissionsAreRejectedBeforeAnySending(): void
@@ -97,8 +90,8 @@ class AdditionalNotificationSenderControllerTest extends TestCase
         [$controller, $mailer] = $this->fixture(['emails' => 'team@example.test'], false);
         $mailer->expects(self::never())->method('sendEmail');
 
-        $this->expectException(ForbiddenHttpException::class);
-        $controller->actionSend();
+        $this->expectException(AccessDeniedHttpException::class);
+        $controller->send($this->request(['emails' => 'team@example.test']));
     }
 
     #[TestWith([false])]
@@ -106,22 +99,35 @@ class AdditionalNotificationSenderControllerTest extends TestCase
     public function testDialogueDeduplicatesChoicesAndShowsTheirSubmissionCounts(bool $configured): void
     {
         [$controller] = $this->fixture(configured: $configured);
-        $controller->expects(self::once())->method('renderTemplate')->with(
-            'freeform/_components/modals/send_additional_notification',
-            self::callback(static function (array $variables) use ($configured): bool {
-                self::assertSame(2, $variables['submissionCount']);
-                self::assertSame(['alice@example.test', 'bob@example.test'], array_keys($variables['recipients']));
-                self::assertSame(1, $variables['recipients']['alice@example.test']['count']);
-                self::assertSame($configured ? [
-                    ['label' => 'Email', 'type' => 'field'],
-                    ['label' => 'Submitter', 'type' => 'notification'],
-                ] : [['label' => 'Email', 'type' => 'field']], $variables['recipients']['alice@example.test']['sources']);
-                self::assertSame($configured ? ['Submitter confirmation'] : [], $variables['recipients']['alice@example.test']['templates']);
+        $captured = null;
+        Template::swap(new class($captured) {
+            public function __construct(private mixed &$captured) {}
 
-                return true;
-            }),
-        )->willReturn($controller->response);
-        $controller->actionDialogue();
+            public function renderPageTemplate(string $template, array $variables = [], ?TemplateMode $mode = null): string
+            {
+                $this->captured = [$template, $variables];
+
+                return 'ok';
+            }
+        });
+
+        try {
+            $controller->dialogue($this->request());
+        } finally {
+            Template::clearResolvedInstances();
+        }
+
+        self::assertNotNull($captured);
+        [$template, $variables] = $captured;
+        self::assertSame('freeform/_components/modals/send_additional_notification', $template);
+        self::assertSame(2, $variables['submissionCount']);
+        self::assertSame(['alice@example.test', 'bob@example.test'], array_keys($variables['recipients']));
+        self::assertSame(1, $variables['recipients']['alice@example.test']['count']);
+        self::assertSame($configured ? [
+            ['label' => 'Email', 'type' => 'field'],
+            ['label' => 'Submitter', 'type' => 'notification'],
+        ] : [['label' => 'Email', 'type' => 'field']], $variables['recipients']['alice@example.test']['sources']);
+        self::assertSame($configured ? ['Submitter confirmation'] : [], $variables['recipients']['alice@example.test']['templates']);
     }
 
     public function testConfiguredOnlySendingDoesNotRequireAnOverrideTemplate(): void
@@ -136,7 +142,7 @@ class AdditionalNotificationSenderControllerTest extends TestCase
 
             return 1;
         });
-        self::assertTrue($controller->actionSend()->data);
+        self::assertTrue($controller->send($this->request(['templateMode' => 'configured', 'template' => '', 'selectedEmails' => ['alice@example.test', 'bob@example.test']]))->getData(true));
         self::assertSame([[1, 21, ['alice@example.test']], [2, 21, ['bob@example.test']]], $sent);
     }
 
@@ -149,7 +155,7 @@ class AdditionalNotificationSenderControllerTest extends TestCase
 
             return 1;
         });
-        self::assertTrue($controller->actionSend()->data);
+        self::assertTrue($controller->send($this->request(['templateMode' => 'configured', 'selectedEmails' => ['alice@example.test', 'bob@example.test'], 'emails' => 'extra@example.test']))->getData(true));
         self::assertSame([[1, 21, ['alice@example.test']], [1, 12, ['extra@example.test']], [2, 21, ['bob@example.test']], [2, 12, ['extra@example.test']]], $sent);
     }
 
@@ -157,16 +163,18 @@ class AdditionalNotificationSenderControllerTest extends TestCase
     {
         [$controller, $mailer] = $this->fixture(['templateMode' => 'configured', 'template' => '', 'selectedEmails' => ['alice@example.test']]);
         $mailer->expects(self::never())->method('sendEmail');
-        self::assertSame('No emails specified', $controller->actionSend()->data);
-        self::assertSame(400, $controller->response->statusCode);
+        $response = $controller->send($this->request(['templateMode' => 'configured', 'template' => '', 'selectedEmails' => ['alice@example.test']]));
+        self::assertSame('No emails specified', $response->getData(true));
+        self::assertSame(400, $response->getStatusCode());
     }
 
     public function testAdditionalAddressesStillRequireATemplateInConfiguredMode(): void
     {
         [$controller, $mailer] = $this->fixture(['templateMode' => 'configured', 'template' => '', 'selectedEmails' => ['alice@example.test'], 'emails' => 'extra@example.test'], configured: true);
         $mailer->expects(self::never())->method('sendEmail');
-        self::assertSame('Please select a template', $controller->actionSend()->data);
-        self::assertSame(400, $controller->response->statusCode);
+        $response = $controller->send($this->request(['templateMode' => 'configured', 'template' => '', 'selectedEmails' => ['alice@example.test'], 'emails' => 'extra@example.test']));
+        self::assertSame('Please select a template', $response->getData(true));
+        self::assertSame(400, $response->getStatusCode());
     }
 
     public function testAdditionalAddressDoesNotReceiveADuplicateOfTheSameConfiguredTemplate(): void
@@ -178,30 +186,31 @@ class AdditionalNotificationSenderControllerTest extends TestCase
 
             return 1;
         });
-        self::assertTrue($controller->actionSend()->data);
+        self::assertTrue($controller->send($this->request(['templateMode' => 'configured', 'selectedEmails' => ['alice@example.test', 'bob@example.test'], 'emails' => 'alice@example.test']))->getData(true));
         self::assertSame([[1, ['alice@example.test']], [2, ['bob@example.test']], [2, ['alice@example.test']]], $sent);
     }
 
     public function testUnavailableAdditionalTemplateStopsConfiguredSendsBeforeAnyEmailIsSent(): void
     {
-        [$controller, $mailer, , $service] = $this->fixture(['templateMode' => 'configured', 'selectedEmails' => ['alice@example.test'], 'emails' => 'extra@example.test'], configured: true, templateAvailable: false);
+        [$controller, $mailer] = $this->fixture(['templateMode' => 'configured', 'selectedEmails' => ['alice@example.test'], 'emails' => 'extra@example.test'], configured: true, templateAvailable: false);
         $mailer->expects(self::never())->method('sendEmail');
         $this->expectException(BadRequestHttpException::class);
         $this->expectExceptionMessage('The selected template is no longer available');
-        $controller->actionSend();
+        $controller->send($this->request(['templateMode' => 'configured', 'selectedEmails' => ['alice@example.test'], 'emails' => 'extra@example.test']));
+    }
+
+    private function request(array $params = []): Request
+    {
+        $params = array_replace(['template' => '12', 'emails' => '', 'selectedEmails' => [], 'submissionIds' => [1, 2, 1]], $params);
+
+        return Request::create('/admin/freeform/notifications/send-notification', 'POST', $params, [], [], [
+            'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
     }
 
     private function fixture(array $params = [], bool $editable = true, bool $configured = false, int $configuredTemplateId = 21, bool $templateAvailable = true): array
     {
-        $params = array_replace(['template' => '12', 'emails' => '', 'selectedEmails' => [], 'submissionIds' => [1, 2, 1]], $params);
-        $request = $this->createStub(Request::class);
-        $request->method('getIsPost')->willReturn(true);
-        $request->method('getIsCpRequest')->willReturn(true);
-        $request->method('post')->willReturnCallback(static fn ($name, $default = null) => $params[$name] ?? $default);
-        $request->method('getParam')->willReturnCallback(static fn ($name, $default = null) => $params[$name] ?? $default);
-
-        // Reuse one mutable form, as FormsService does, to catch content leaking
-        // from the last hydrated submission into an earlier submission's email.
         $value = '';
         $field = $this->createStub(EmailField::class);
         $field->method('getHandle')->willReturn('email');
@@ -242,14 +251,6 @@ class AdditionalNotificationSenderControllerTest extends TestCase
         $provider = new AdditionalNotificationRecipientsProvider($notifications, $this->createStub(NotificationRuleValidator::class), new IsolatedTwig(), $this->createStub(RuleValidator::class));
         $loggerProvider = $this->createStub(NotificationLoggerProvider::class);
         $loggerProvider->method('getLogger')->willReturn(new NullLogger());
-        \Craft::$container = new class($provider, $loggerProvider) {
-            public function __construct(private object $provider, private object $loggerProvider) {}
-
-            public function get(string $class): object
-            {
-                return AdditionalNotificationRecipientsProvider::class === $class ? $this->provider : $this->loggerProvider;
-            }
-        };
 
         $record = $this->createStub(NotificationTemplateRecord::class);
         $record->method('__isset')->willReturn(true);
@@ -263,14 +264,8 @@ class AdditionalNotificationSenderControllerTest extends TestCase
         $notificationsService->method('requireNotification')->willReturn($templateAvailable ? $record : null);
         $notificationsService->method('getAllNotifications')->willReturn([]);
         $mailer = $this->createMock(MailerService::class);
-        $controller = $this->getMockBuilder(SenderController::class)->disableOriginalConstructor()
-            ->onlyMethods(['getSubmissionsService', 'getNotificationsService', 'getMailerService', 'renderTemplate'])->getMock()
-        ;
-        $controller->request = $request;
-        $controller->response = (new \ReflectionClass(Response::class))->newInstanceWithoutConstructor();
-        $controller->method('getSubmissionsService')->willReturn($submissionsService);
-        $controller->method('getNotificationsService')->willReturn($notificationsService);
-        $controller->method('getMailerService')->willReturn($mailer);
+
+        $controller = new NotificationsSenderController($notificationsService, $submissionsService, $mailer, $provider, $loggerProvider);
 
         return [$controller, $mailer, $field, $notificationsService];
     }

@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Attributes\Property\Validators;
 
-use craft\validators\HandleValidator;
+use CraftCms\Cms\Validation\Rules\HandleRule;
 use Solspace\Freeform\Attributes\Property\PropertyValidatorInterface;
-use yii\BaseYii;
+use Solspace\Freeform\Freeform;
 
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::IS_REPEATABLE)]
 class ReservedWord implements PropertyValidatorInterface
@@ -101,15 +101,13 @@ class ReservedWord implements PropertyValidatorInterface
         $errors = [];
 
         if ($value) {
-            $handleValidator = new HandleValidator();
-
-            $reservedWords = array_merge($this->reservedWords, $handleValidator::$baseReservedWords);
+            $reservedWords = array_merge($this->reservedWords, HandleRule::$baseReservedWords);
             $reservedWords = array_filter($reservedWords, [$this, 'filterAdditionalReservedWords']);
             $reservedWords = array_map('strtolower', $reservedWords);
             $lcValue = strtolower($value);
 
             if (\in_array($lcValue, $reservedWords, true)) {
-                $errors[] = BaseYii::t('freeform', $this->message);
+                $errors[] = Freeform::t($this->message);
             }
         }
 

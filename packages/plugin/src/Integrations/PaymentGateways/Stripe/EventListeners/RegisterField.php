@@ -2,20 +2,20 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\EventListeners;
 
-use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
 use Solspace\Freeform\Bundles\Fields\Types\RegisterFieldTypesEvent;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
+use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
+use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
 class RegisterField extends FeatureBundle
 {
@@ -23,33 +23,30 @@ class RegisterField extends FeatureBundle
         private FormIntegrationsProvider $integrationsProvider,
         private PaymentStorageService $storageService,
         private RuleValidator $ruleValidator,
+        ?FreeformDispatcher $dispatcher = null,
     ) {
-        Event::on(Form::class, Form::EVENT_AFTER_HANDLE_REQUEST, [$this, 'validatePaymentStorage']);
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(AfterHandleRequestEvent::class, [$this, 'validatePaymentStorage'])
+        ;
 
-        Event::on(
-            FieldTypesProvider::class,
-            FieldTypesProvider::EVENT_REGISTER_FIELD_TYPES,
-            [$this, 'registerFieldTypes']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterFieldTypesEvent::class, [$this, 'registerFieldTypes'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_RENDER_BEFORE_CLOSING_TAG,
-            [$this, 'attachStripeScripts']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachStripeScripts'])
+        ;
 
-        Event::on(
-            Form::class,
-            Form::EVENT_COLLECT_SCRIPTS,
-            [$this, 'collectScripts']
-        );
+        ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(CollectScriptsEvent::class, [$this, 'collectScripts'])
+        ;
     }
 
     public function validatePaymentStorage(HandleRequestEvent $event): void
     {
         // Stripe confirms the payment after quick-save succeeds. Recheck here in
         // case storage or the visitor's consent changed since the element loaded.
-        if ($event->isLookupCall() || 'freeform/submit/quick-save' !== $event->getRequest()->getBodyParam('action')) {
+        if ($event->isLookupCall() || 'freeform/submit/quick-save' !== $event->getRequest()->input('action')) {
             return;
         }
 

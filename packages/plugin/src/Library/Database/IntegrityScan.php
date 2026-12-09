@@ -2,43 +2,67 @@
 
 namespace Solspace\Freeform\Library\Database;
 
-use craft\db\Connection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Explicit scans of related records and unprotected unique values.
+ *
+ * Illuminate Schema/DB.
  */
 class IntegrityScan
 {
-    public function __construct(private Connection $db) {}
-
     public function getTasks(): array
     {
-        $schema = $this->db->getSchema();
         $relationships = [];
-        foreach ((new ForeignKeyRepair($this->db))->getDefinitions() as $definition) {
-            $relationships[$schema->getRawTableName($definition[1])][] = $definition;
+        foreach ((new ForeignKeyRepair())->getDefinitions() as $definition) {
+            $relationships[SoftSchema::rawName($definition[1])][] = $definition;
         }
 
         $tasks = [];
         foreach ($relationships as $table => $definitions) {
-            if ($table === $schema->getRawTableName('{{%freeform_submissions}}')) {
+            if ($table === SoftSchema::rawName('{{%freeform_submissions}}')) {
                 // The dedicated submission scan reports these separately.
                 continue;
             }
-            $source = $schema->getTableSchema($table);
+            $soft = SoftSchema::softName($table);
             $error = null;
-            if (!$source || ['id'] !== $source->primaryKey) {
+            $primary = null;
+            if (!Schema::hasTable($soft)) {
                 $error = 'A required table or its id primary key is missing; this table could not be scanned.';
+            } else {
+                foreach (SoftSchema::indexes($soft) as $index) {
+                    if ($index['primary']) {
+                        $primary = $index['columns'];
+
+                        break;
+                    }
+                }
+                if (['id'] !== $primary) {
+                    $error = 'A required table or its id primary key is missing; this table could not be scanned.';
+                }
             }
             foreach ($definitions as $definition) {
-                $target = $schema->getTableSchema($definition[3]);
-                if (!$source || !$target || array_diff((array) $definition[2], array_keys($source->columns)) || array_diff((array) $definition[4], array_keys($target->columns))) {
+                $targetSoft = SoftSchema::softName($definition[3]);
+                $sourceOk = Schema::hasTable($soft);
+                $targetOk = Schema::hasTable($targetSoft);
+                if (
+                    !$sourceOk
+                    || !$targetOk
+                    || ($sourceOk && array_diff((array) $definition[2], SoftSchema::columnNames($soft)))
+                    || ($targetOk && array_diff((array) $definition[4], SoftSchema::columnNames($targetSoft)))
+                ) {
                     $error = 'A required table or column is missing; this table could not be scanned.';
                 }
-                if ($schema->getRawTableName($definition[3]) === $schema->getRawTableName('{{%freeform_submissions}}')) {
-                    $elements = $schema->getTableSchema('{{%elements}}');
-                    $forms = $schema->getTableSchema('{{%freeform_forms}}');
-                    if (!$target || !isset($target->columns['formId']) || !$elements || !isset($elements->columns['id']) || !$forms || !isset($forms->columns['id'])) {
+                if (SoftSchema::rawName($definition[3]) === SoftSchema::rawName('{{%freeform_submissions}}')) {
+                    if (
+                        !$targetOk
+                        || !\in_array('formId', SoftSchema::columnNames($targetSoft), true)
+                        || !Schema::hasTable('elements')
+                        || !\in_array('id', SoftSchema::columnNames('elements'), true)
+                        || !Schema::hasTable('freeform_forms')
+                        || !\in_array('id', SoftSchema::columnNames('freeform_forms'), true)
+                    ) {
                         $error = 'A required submission parent table or column is missing; this table could not be scanned.';
                     }
                 }
@@ -46,14 +70,15 @@ class IntegrityScan
             $tasks[] = ['type' => 'orphans', 'table' => $table, 'definitions' => $definitions, 'error' => $error];
         }
 
-        $integrity = new DatabaseIntegrity($this->db);
+        $integrity = new DatabaseIntegrity();
         foreach ($integrity->getDefinitions() as $definition) {
-            $table = $schema->getTableSchema($definition['table']);
-            if (!$table) {
+            $soft = SoftSchema::softName($definition['table']);
+            if (!Schema::hasTable($soft)) {
                 continue;
             }
+            $columns = SoftSchema::columnNames($soft);
             foreach ($definition['indexes'] as $index) {
-                if (!$index['unique'] || array_diff($index['columns'], array_keys($table->columns)) || $integrity->hasIndex($definition['table'], $index)) {
+                if (!$index['unique'] || array_diff($index['columns'], $columns) || $integrity->hasIndex($definition['table'], $index)) {
                     continue;
                 }
                 $tasks[] = ['type' => 'duplicates', 'table' => $definition['table'], 'columns' => $index['columns'], 'error' => null];
@@ -76,21 +101,24 @@ class IntegrityScan
             return ['cursor' => $cursor, 'maxId' => $maxId, 'scanned' => 0, 'affected' => 0, 'complete' => true, 'error' => $task['error']];
         }
 
-        $table = $this->db->quoteTableName($task['table']);
+        $table = SoftSchema::quoteTable($task['table']);
         if ('duplicates' === $task['type']) {
-            $columns = array_map(fn ($column) => $this->db->quoteColumnName($column), $task['columns']);
+            $columns = array_map(static fn ($column) => SoftSchema::quoteColumn($column), $task['columns']);
             $conditions = array_map(static fn ($column) => $column.' IS NOT NULL', $columns);
-            $sql = 'SELECT COALESCE(SUM(ff_count), 0) FROM (SELECT COUNT(*) AS ff_count FROM '.$table
+            $sql = 'SELECT COALESCE(SUM(ff_count), 0) AS aggregate FROM (SELECT COUNT(*) AS ff_count FROM '.$table
                 .' WHERE '.implode(' AND ', $conditions).' GROUP BY '.implode(', ', $columns).' HAVING COUNT(*) > 1) ff_duplicates';
 
-            return ['cursor' => 0, 'maxId' => null, 'scanned' => 0, 'affected' => (int) $this->db->createCommand($sql)->queryScalar(), 'complete' => true, 'error' => null];
+            return ['cursor' => 0, 'maxId' => null, 'scanned' => 0, 'affected' => (int) (DB::selectOne($sql)->aggregate ?? 0), 'complete' => true, 'error' => null];
         }
 
-        $maxId ??= (int) $this->db->createCommand('SELECT MAX([[id]]) FROM '.$table)->queryScalar();
-        $ids = $this->db->createCommand(
-            'SELECT [[id]] FROM '.$table.' WHERE [[id]] > :cursor AND [[id]] <= :maxId ORDER BY [[id]] LIMIT 1000',
-            [':cursor' => $cursor, ':maxId' => $maxId]
-        )->queryColumn();
+        $maxId ??= (int) (DB::selectOne('SELECT MAX('.SoftSchema::quoteColumn('id').') AS aggregate FROM '.$table)->aggregate ?? 0);
+        $ids = array_map(
+            static fn ($row) => (int) $row->id,
+            DB::select(
+                'SELECT '.SoftSchema::quoteColumn('id').' AS id FROM '.$table.' WHERE '.SoftSchema::quoteColumn('id').' > ? AND '.SoftSchema::quoteColumn('id').' <= ? ORDER BY '.SoftSchema::quoteColumn('id').' LIMIT 1000',
+                [$cursor, $maxId]
+            )
+        );
         $nextCursor = $ids ? (int) end($ids) : $cursor;
         $count = 0;
         if ($ids) {
@@ -99,22 +127,22 @@ class IntegrityScan
                 [, , $columns, $reference, $referenceColumns] = $definition;
                 $present = $joins = [];
                 foreach ((array) $columns as $index => $column) {
-                    $child = 'ff_child.'.$this->db->quoteColumnName($column);
-                    $parent = 'ff_parent.'.$this->db->quoteColumnName(((array) $referenceColumns)[$index]);
+                    $child = 'ff_child.'.SoftSchema::quoteColumn($column);
+                    $parent = 'ff_parent.'.SoftSchema::quoteColumn(((array) $referenceColumns)[$index]);
                     $present[] = $child.' IS NOT NULL';
                     $joins[] = $child.' = '.$parent;
                 }
-                $from = $this->db->quoteTableName($reference).' ff_parent';
-                if ($this->db->getSchema()->getRawTableName($reference) === $this->db->getSchema()->getRawTableName('{{%freeform_submissions}}')) {
+                $from = SoftSchema::quoteTable($reference).' ff_parent';
+                if (SoftSchema::rawName($reference) === SoftSchema::rawName('{{%freeform_submissions}}')) {
                     // Retained child data also matters when its immediate submission
                     // still exists but the Craft element or form has been purged.
-                    $from .= ' INNER JOIN {{%elements}} ff_element ON [[ff_element.id]] = [[ff_parent.id]]'
-                        .' INNER JOIN {{%freeform_forms}} ff_form ON [[ff_form.id]] = [[ff_parent.formId]]';
+                    $from .= ' INNER JOIN '.SoftSchema::quoteTable('elements').' ff_element ON '.SoftSchema::quoteAliasColumn('ff_element', 'id').' = '.SoftSchema::quoteAliasColumn('ff_parent', 'id')
+                        .' INNER JOIN '.SoftSchema::quoteTable('freeform_forms').' ff_form ON '.SoftSchema::quoteAliasColumn('ff_form', 'id').' = '.SoftSchema::quoteAliasColumn('ff_parent', 'formId');
                 }
                 $conditions[] = '('.implode(' AND ', $present).' AND NOT EXISTS (SELECT 1 FROM '.$from.' WHERE '.implode(' AND ', $joins).'))';
             }
-            $sql = 'SELECT COUNT(*) FROM '.$table.' ff_child WHERE [[ff_child.id]] > :cursor AND [[ff_child.id]] <= :nextCursor AND ('.implode(' OR ', $conditions).')';
-            $count = (int) $this->db->createCommand($sql, [':cursor' => $cursor, ':nextCursor' => $nextCursor])->queryScalar();
+            $sql = 'SELECT COUNT(*) AS aggregate FROM '.$table.' ff_child WHERE '.SoftSchema::quoteAliasColumn('ff_child', 'id').' > ? AND '.SoftSchema::quoteAliasColumn('ff_child', 'id').' <= ? AND ('.implode(' OR ', $conditions).')';
+            $count = (int) (DB::selectOne($sql, [$cursor, $nextCursor])->aggregate ?? 0);
         }
 
         return ['cursor' => $nextCursor, 'maxId' => $maxId, 'scanned' => \count($ids), 'affected' => $count, 'complete' => \count($ids) < 1000 || $nextCursor >= $maxId, 'error' => null];

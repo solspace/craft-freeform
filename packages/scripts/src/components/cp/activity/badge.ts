@@ -70,11 +70,6 @@ const craft = (
   window as typeof window & {
     Craft?: {
       getCpUrl(path: string): string;
-      sendActionRequest(
-        method: string,
-        action: string,
-        options: { timeout: number },
-      ): Promise<{ data: BadgeCount }>;
     };
   }
 ).Craft;
@@ -89,12 +84,17 @@ if (craft) {
   ).find((item) => new URL(item.href).pathname === activityUrl.pathname);
   if (link) {
     initializeActivityBadge(link, async () => {
-      const response = await craft.sendActionRequest(
-        "GET",
-        "freeform/activity/badge",
-        { timeout: 10_000 },
-      );
-      return response.data;
+      const response = await fetch(craft.getCpUrl("freeform/activity/badge"), {
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      });
+      if (!response.ok) {
+        throw new Error("Activity badge unavailable");
+      }
+      return (await response.json()) as BadgeCount;
     });
   }
 }

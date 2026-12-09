@@ -6,17 +6,20 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Fields\FieldRenderOptionsBundle;
+use Solspace\Freeform\Events\Fields\CompileFieldAttributesEvent;
+use Solspace\Freeform\Events\Fields\SetParametersEvent;
 use Solspace\Freeform\Events\Forms\SetPropertiesEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
 use Solspace\Freeform\Form\Bags\PropertyBag;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(LocationField::class)]
 class LocationAttributesRenderingTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testRenderOptionsCustomizeMarkupWithoutChangingValuesOrRuntimeHooks(bool $formLevel): void
@@ -47,20 +50,15 @@ class LocationAttributesRenderingTest extends TestCase
             ],
         ];
         $bundle = (new \ReflectionClass(FieldRenderOptionsBundle::class))->newInstanceWithoutConstructor();
-        Event::on(FieldInterface::class, FieldInterface::EVENT_SET_PARAMETERS, [$bundle, 'onSetParameters']);
-        Event::on(FieldInterface::class, FieldInterface::EVENT_COMPILE_ATTRIBUTES, [$bundle, 'compileAttributes']);
+        $this->dispatcher->listen(SetParametersEvent::class, [$bundle, 'onSetParameters']);
+        $this->dispatcher->listen(CompileFieldAttributesEvent::class, [$bundle, 'compileAttributes']);
 
-        try {
-            if ($formLevel) {
-                $bundle->processOptions(new SetPropertiesEvent($form, ['fields' => ['@location' => $options]]));
-            } else {
-                $field->setParameters($options);
-            }
-            $html = (new \ReflectionMethod(LocationField::class, 'getInputHtml'))->invoke($field);
-        } finally {
-            Event::off(FieldInterface::class, FieldInterface::EVENT_SET_PARAMETERS, [$bundle, 'onSetParameters']);
-            Event::off(FieldInterface::class, FieldInterface::EVENT_COMPILE_ATTRIBUTES, [$bundle, 'compileAttributes']);
+        if ($formLevel) {
+            $bundle->processOptions(new SetPropertiesEvent($form, ['fields' => ['@location' => $options]]));
+        } else {
+            $field->setParameters($options);
         }
+        $html = (new \ReflectionMethod(LocationField::class, 'getInputHtml'))->invoke($field);
         $document = new \DOMDocument();
         @$document->loadHTML($html);
         $xpath = new \DOMXPath($document);

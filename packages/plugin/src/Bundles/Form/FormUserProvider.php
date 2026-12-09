@@ -2,12 +2,20 @@
 
 namespace Solspace\Freeform\Bundles\Form;
 
-use craft\elements\User;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\User\Elements\User;
 
 class FormUserProvider
 {
     /** @var array<int, array<int, null|User>> */
     private array $usersBySite = [];
+
+    /**
+     * @param null|\Closure(int): (?User) $userResolver
+     */
+    public function __construct(
+        private readonly ?\Closure $userResolver = null,
+    ) {}
 
     public function getUser(?int $userId): ?User
     {
@@ -15,13 +23,11 @@ class FormUserProvider
             return null;
         }
 
-        $siteId = \Craft::$app->getSites()->getCurrentSite()->id;
+        $siteId = Sites::getCurrentSite()->id;
         if (!\array_key_exists($userId, $this->usersBySite[$siteId] ?? [])) {
-            $this->usersBySite[$siteId][$userId] = \Craft::$app->getElements()
-                ->createElementQuery(User::class)
-                ->id($userId)
-                ->one()
-            ;
+            $this->usersBySite[$siteId][$userId] = $this->userResolver
+                ? ($this->userResolver)($userId)
+                : User::find()->id($userId)->one();
         }
 
         return $this->usersBySite[$siteId][$userId];

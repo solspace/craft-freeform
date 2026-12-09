@@ -3,7 +3,8 @@
 namespace Solspace\Freeform\Library\Logging;
 
 use GuzzleHttp\Exception\RequestException;
-use yii\db\Exception;
+use Illuminate\Database\QueryException;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 /** Best-effort masking, never a guarantee that arbitrary text is anonymous. */
 class DiagnosticSanitizer
@@ -17,7 +18,7 @@ class DiagnosticSanitizer
     {
         if (null === $this->fingerprintKey) {
             try {
-                $this->fingerprintKey = \Craft::$app->getConfig()->getGeneral()->securityKey;
+                $this->fingerprintKey = SecurityHelper::getSecurityKey();
             } catch (\Throwable) {
                 // No unkeyed hashes: omit fingerprints when the site key is unavailable.
             }
@@ -103,7 +104,7 @@ class DiagnosticSanitizer
                 $message .= ' returned HTTP '.$exception->getResponse()->getStatusCode();
             }
         }
-        if ($exception instanceof \PDOException || $exception instanceof Exception) {
+        if ($exception instanceof \PDOException || $exception instanceof QueryException) {
             return '[database details omitted]';
         }
 

@@ -2,8 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\Backup\Import;
 
+use CraftCms\Cms\Support\Facades\Path;
+use CraftCms\Cms\Support\File;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File as IlluminateFile;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
-use yii\helpers\FileHelper;
 
 /**
  * Keeps uploads available between requests. Multi-instance hosts must use a shared Craft cache.
@@ -21,7 +24,6 @@ class ImportFileStorage
             throw new \RuntimeException('Could not read the uploaded import file.');
         }
 
-        $cache = \Craft::$app->cache;
         $key = self::CACHE_PREFIX.$token;
         $chunks = 0;
 
@@ -36,14 +38,14 @@ class ImportFileStorage
                     break;
                 }
 
-                if (!$cache->set($key.'-'.$chunks, $chunk, self::CACHE_DURATION)) {
+                if (!Cache::put($key.'-'.$chunks, $chunk, self::CACHE_DURATION)) {
                     throw new \RuntimeException('Could not store the import file in the Craft cache.');
                 }
 
                 ++$chunks;
             }
 
-            if (!$cache->set($key, [
+            if (!Cache::put($key, [
                 'chunks' => $chunks,
                 'password' => $password,
                 'hash' => hash_file('sha256', $file),
@@ -52,7 +54,7 @@ class ImportFileStorage
             }
         } catch (\Throwable $e) {
             for ($index = 0; $index < $chunks; ++$index) {
-                $cache->delete($key.'-'.$index);
+                Cache::forget($key.'-'.$index);
             }
 
             throw $e;
@@ -63,16 +65,15 @@ class ImportFileStorage
 
     public function restore(string $token): string
     {
-        $cache = \Craft::$app->cache;
         $key = self::CACHE_PREFIX.$token;
-        $metadata = $cache->get($key);
+        $metadata = Cache::get($key, false);
         if (!\is_array($metadata)) {
             throw new \RuntimeException('Import file is missing or expired. Please upload it again.');
         }
 
         // Each request gets its own working directory, even on the same PHP instance.
-        $path = \Craft::$app->path->getTempPath().'/freeform-import-'.CryptoHelper::getUniqueToken(24);
-        FileHelper::createDirectory($path, 0700);
+        $path = Path::temp().'/freeform-import-'.CryptoHelper::getUniqueToken(24);
+        File::makeDirectory($path, 0700);
         $archive = $path.'.zip';
 
         try {
@@ -83,7 +84,7 @@ class ImportFileStorage
 
             try {
                 for ($index = 0; $index < $metadata['chunks']; ++$index) {
-                    $chunk = $cache->get($key.'-'.$index);
+                    $chunk = Cache::get($key.'-'.$index, false);
                     if (!\is_string($chunk)) {
                         throw new \RuntimeException('Import file is incomplete or expired. Please upload it again.');
                     }
@@ -119,7 +120,7 @@ class ImportFileStorage
 
             return $path;
         } catch (\Throwable $e) {
-            FileHelper::removeDirectory($path);
+            IlluminateFile::deleteDirectory($path);
 
             throw $e;
         } finally {
@@ -131,16 +132,15 @@ class ImportFileStorage
 
     public function delete(string $token): void
     {
-        $cache = \Craft::$app->cache;
         $key = self::CACHE_PREFIX.$token;
-        $metadata = $cache->get($key);
+        $metadata = Cache::get($key, false);
 
         if (\is_array($metadata)) {
             for ($index = 0; $index < $metadata['chunks']; ++$index) {
-                $cache->delete($key.'-'.$index);
+                Cache::forget($key.'-'.$index);
             }
         }
 
-        $cache->delete($key);
+        Cache::forget($key);
     }
 }

@@ -2,17 +2,18 @@
 
 namespace Solspace\Freeform\Events\Integrations\OAuth2;
 
-use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
 
-class TokenPayloadEvent extends ArrayableEvent
+/**
+ * Base for token-response events (no Yii base). Dispatch a phase subclass:
+ * {@see AfterAuthorizeTokenEvent} or {@see AfterRefreshTokenEvent}.
+ */
+abstract class TokenPayloadEvent
 {
     public function __construct(
         private OAuth2ConnectorInterface $integration,
         private \stdClass $responsePayload,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getIntegration(): OAuth2ConnectorInterface
     {
@@ -22,10 +23,5 @@ class TokenPayloadEvent extends ArrayableEvent
     public function getResponsePayload(): \stdClass
     {
         return $this->responsePayload;
-    }
-
-    public function fields(): array
-    {
-        return ['integration', 'responsePayload'];
     }
 }

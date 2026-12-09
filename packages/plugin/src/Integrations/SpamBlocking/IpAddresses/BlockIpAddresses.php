@@ -96,7 +96,7 @@ class BlockIpAddresses extends SpamBlockingIntegration
 
     public function validate(Form $form, bool $displayErrors): void
     {
-        $remoteIp = \Craft::$app->request->getUserIP();
+        $remoteIp = request()->ip();
         $dnsBlockLists = $this->getCombinedDnsBlockLists();
         $ips = $this->getCombinedIps();
 

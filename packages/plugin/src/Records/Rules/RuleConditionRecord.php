@@ -2,11 +2,8 @@
 
 namespace Solspace\Freeform\Records\Rules;
 
+use Solspace\Freeform\Library\Persistence\Record;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
-use yii\behaviors\TimestampBehavior;
-use yii\db\ActiveQuery;
-use yii\db\ActiveRecord;
-use yii\db\Expression;
 
 /**
  * @property int             $id
@@ -18,8 +15,10 @@ use yii\db\Expression;
  * @property \DateTime       $dateUpdated
  * @property string          $uid
  * @property FormFieldRecord $field
+ *
+ * ActiveQuery typehint → mixed. Timestamps via beforeSave
  */
-class RuleConditionRecord extends ActiveRecord
+class RuleConditionRecord extends Record
 {
     public const TABLE = '{{%freeform_rules_conditions}}';
 
@@ -28,19 +27,18 @@ class RuleConditionRecord extends ActiveRecord
         return self::TABLE;
     }
 
-    public function behaviors(): array
+    public function beforeSave($insert): bool
     {
-        return [
-            'timestamp' => [
-                'class' => TimestampBehavior::class,
-                'createdAtAttribute' => 'dateCreated',
-                'updatedAtAttribute' => 'dateUpdated',
-                'value' => new Expression('NOW()'),
-            ],
-        ];
+        $now = (new \DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        if ($insert) {
+            $this->dateCreated = $now;
+        }
+        $this->dateUpdated = $now;
+
+        return parent::beforeSave($insert);
     }
 
-    public function getField(): ActiveQuery
+    public function getField(): mixed
     {
         return $this->hasOne(FormFieldRecord::class, ['id' => 'fieldId']);
     }

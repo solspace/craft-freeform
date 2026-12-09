@@ -1,3 +1,4 @@
+import { getNativeCpUrl } from "@ff-client/utils/native-request";
 import "@ff-chart-styles";
 import { useModal } from "@components/modals/modal.context";
 import type { ModalContainerProps } from "@components/modals/modal.types";
@@ -120,7 +121,7 @@ export const WidgetEditor = ({
         data-freeform-widget-frame
         ref={frame}
         title={translate("Widget settings")}
-        src={Craft.getCpUrl(`freeform/api/forms/widgets/editor?${params}`)}
+        src={getNativeCpUrl(`freeform/api/forms/widgets/editor?${params}`)}
       />
     </SlideoutContainer>
   );
@@ -245,7 +246,7 @@ export const WidgetCard = ({
         onHealthReady={
           widget.type === "activity-health" ? reportHealthReady : undefined
         }
-        src={Craft.getCpUrl(
+        src={getNativeCpUrl(
           `freeform/api/forms/widgets/${widget.uid}/body?siteId=${siteId}`,
         )}
       />

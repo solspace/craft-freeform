@@ -2,24 +2,23 @@
 
 namespace Solspace\Freeform\Integrations\AI\SolspaceAI\EventListeners;
 
+use CraftCms\Cms\Support\Facades\Plugins;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
 use Solspace\Freeform\Events\Integrations\AuthorizeIntegrationEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\APIIntegrationInterface;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Helpers\GuzzleHelper;
 
 class AuthorizationListener extends FeatureBundle
 {
-    public function __construct()
+    public function __construct(?FreeformDispatcher $dispatcher = null)
     {
-        Event::on(
-            APIIntegrationInterface::class,
-            APIIntegrationInterface::EVENT_TRIGGER_AUTHORIZE,
-            [$this, 'onAuthorize']
-        );
+        $bus = $dispatcher ?? app(FreeformDispatcher::class);
+
+        $bus->listen(AuthorizeIntegrationEvent::class, [$this, 'onAuthorize']);
     }
 
     public function onAuthorize(AuthorizeIntegrationEvent $event): void
@@ -64,7 +63,7 @@ class AuthorizationListener extends FeatureBundle
         ];
 
         try {
-            $client = \Craft::createGuzzleClient(['timeout' => 15]);
+            $client = GuzzleHelper::client(['timeout' => 15]);
             $response = $client->post($url, [
                 'json' => $payload,
                 'http_errors' => false,
@@ -106,11 +105,11 @@ class AuthorizationListener extends FeatureBundle
 
     private function getLicenseKey(): string
     {
-        $plugin = \Craft::$app->plugins->getPlugin('freeform');
+        $plugin = Plugins::getPlugin('freeform');
         if (!$plugin) {
             return '';
         }
-        $key = \Craft::$app->plugins->getPluginLicenseKey($plugin->handle);
+        $key = Plugins::getPluginLicenseKey($plugin->handle);
 
         return (string) $key;
     }

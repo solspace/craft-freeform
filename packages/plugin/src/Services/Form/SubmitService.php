@@ -6,8 +6,8 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\CreateSubmissionEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Services\BaseService;
-use yii\base\Event;
 
 class SubmitService extends BaseService
 {
@@ -35,23 +35,23 @@ class SubmitService extends BaseService
 
         $submission = Submission::create($form);
 
-        $event = new CreateSubmissionEvent($form, $submission);
-        Event::trigger(Form::class, Form::EVENT_CREATE_SUBMISSION, $event);
+        $event = app(FreeformDispatcher::class)->dispatch(new CreateSubmissionEvent($form, $submission));
 
-        $form->setSubmission($submission);
+        $form->setSubmission($event->getSubmission());
         $form->disableFunctionality([
             'honeypot',
             'javascriptTest',
             'captchas',
         ]);
 
+        $submission = $event->getSubmission();
         $submission->setFormFieldValues($data, false);
         $form->setFieldValues($data);
 
         $dateCreated = new \DateTime();
         $collectIps = $generalSettings->collectIpAddresses;
 
-        $submission->ip = $collectIps ? \Craft::$app->request->getUserIP() : null;
+        $submission->ip = $collectIps ? request()->ip() : null;
         $submission->formId = $form->getId();
         $submission->dateCreated = $dateCreated;
         $submission->statusId = $generalSettings->defaultStatus;

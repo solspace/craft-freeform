@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Events\Forms;
 
-use craft\web\View;
+use CraftCms\Cms\Support\Facades\HtmlStack;
+use CraftCms\Cms\View\Enums\Position;
 use Solspace\Freeform\Events\ArrayableEvent;
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Form\Form;
@@ -10,6 +11,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Helpers\FileHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\SettingsService;
@@ -151,13 +153,17 @@ class RenderTagEvent extends ArrayableEvent implements FormEventInterface
         if ($isAbsolute) {
             $fullPath = $filePath;
         } else {
-            $fullPath = \Craft::getAlias('@freeform/Resources/'.$filePath);
+            $fullPath = ResourceUrlHelper::alias('@freeform/Resources/'.$filePath);
         }
 
         if ($isAbsolute) {
-            $chunk = \Craft::$app->assetManager->getPublishedUrl($fullPath, true);
+            $chunk = ResourceUrlHelper::publishedUrl($fullPath, true);
         } else {
-            $chunk = \Craft::$app->assetManager->getPublishedUrl('@freeform-resources', true, $filePath);
+            $chunk = ResourceUrlHelper::publishedUrl('@freeform-resources', true, $filePath);
+        }
+
+        if (null === $chunk || '' === $chunk) {
+            return $this;
         }
 
         match ($type) {
@@ -174,17 +180,8 @@ class RenderTagEvent extends ArrayableEvent implements FormEventInterface
 
         self::$addedScriptCache[] = $fullPath;
 
-        $view = \Craft::$app->getView();
         $insertLocation = $this->getSettingsService()->getSettingsModel()->scriptInsertLocation;
-
         $attributesObject = Attributes::fromArray($attributes);
-
-        $position = View::POS_END;
-
-        $inserter = match ($type) {
-            self::ELEMENT_SCRIPT => [$view, 'registerJsFile'],
-            self::ELEMENT_STYLE => [$view, 'registerCssFile'],
-        };
 
         if (Settings::SCRIPT_INSERT_LOCATION_FORM === $insertLocation) {
             $tag = self::ELEMENT_SCRIPT === $type
@@ -194,7 +191,13 @@ class RenderTagEvent extends ArrayableEvent implements FormEventInterface
             return $this->addChunk(\sprintf($tag, $chunk));
         }
 
-        $inserter($chunk, array_merge(['position' => $position], $attributes));
+        $options = $attributes;
+        if (self::ELEMENT_SCRIPT === $type) {
+            $options['position'] = Position::BodyEnd->value;
+            HtmlStack::jsFile($chunk, $options);
+        } else {
+            HtmlStack::cssFile($chunk, $options);
+        }
 
         return $this;
     }

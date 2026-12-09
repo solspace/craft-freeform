@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL;
 
-use craft\errors\GqlException;
-use craft\helpers\Gql;
+use CraftCms\Cms\Gql\Exceptions\GqlException;
+use CraftCms\Cms\Gql\GqlHelper;
 
-class GqlPermissions extends Gql
+class GqlPermissions extends GqlHelper
 {
     public const CATEGORY_FORMS = 'freeformForms';
 

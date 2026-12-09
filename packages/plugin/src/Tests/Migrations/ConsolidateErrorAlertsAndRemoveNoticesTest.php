@@ -2,8 +2,10 @@
 
 namespace Solspace\Freeform\Tests\Migrations;
 
-use craft\db\Connection;
-use craft\services\ProjectConfig;
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -24,56 +26,43 @@ class ConsolidateErrorAlertsAndRemoveNoticesTest extends TestCase
     public function testUpgradePreservesRecipientsAndUnrelatedSettingsWhileDroppingOnlyFeedTables(bool $readOnly, ?string $incomingSchema, string $prefix): void
     {
         config(['database.connections.testing.prefix' => $prefix]);
-        $db = new class(['dsn' => 'sqlite::memory:', 'tablePrefix' => $prefix]) extends Connection {
-            public function tableExists(string $table, ?bool $refresh = null): bool
-            {
-                return null !== $this->getTableSchema($table, true);
-            }
-        };
-        $db->createCommand('PRAGMA foreign_keys = ON')->execute();
-        $db->createCommand('CREATE TABLE {{%freeform_feeds}} (id INTEGER PRIMARY KEY)')->execute();
-        $db->createCommand('CREATE TABLE {{%freeform_feed_messages}} (id INTEGER PRIMARY KEY, feedId INTEGER REFERENCES {{%freeform_feeds}}(id))')->execute();
-        $db->createCommand('INSERT INTO {{%freeform_feeds}} (id) VALUES (1)')->execute();
-        $db->createCommand('INSERT INTO {{%freeform_feed_messages}} (id, feedId) VALUES (1, 1)')->execute();
-        $db->createCommand('CREATE TABLE {{%freeform_forms}} (id INTEGER PRIMARY KEY)')->execute();
+        DB::purge('testing');
+        Schema::create('freeform_feeds', static function (Blueprint $table): void {
+            $table->integer('id', true);
+        });
+        Schema::create('freeform_feed_messages', static function (Blueprint $table): void {
+            $table->integer('id', true);
+            $table->integer('feedId')->references('id')->on('freeform_feeds');
+        });
+        DB::table('freeform_feeds')->insert(['id' => 1]);
+        DB::table('freeform_feed_messages')->insert(['id' => 1, 'feedId' => 1]);
+        Schema::create('freeform_forms', static function (Blueprint $table): void {
+            $table->integer('id', true);
+        });
         $stored = ['errorNotificationRecipients' => 'ops@example.test, shared@example.test', 'alertNotificationRecipients' => 'SHARED@example.test, mail@example.test', 'displayFeed' => 'true', 'badgeType' => 'all', 'sessionContextSecret' => 'preserve-key', 'pluginName' => 'Custom name'];
         $original = $stored;
         $config = $this->getMockBuilder(ProjectConfig::class)->disableOriginalConstructor()->onlyMethods(['get', 'set'])->getMock();
         $config->readOnly = $readOnly;
-        $config->method('get')->willReturnCallback(static function ($path, $external = false) use (&$stored, $incomingSchema) {
+        $config->method('get')->willReturnCallback(static function (?string $path = null, bool $external = false) use (&$stored, $incomingSchema) {
             return $external ? $incomingSchema : $stored;
         });
         $writable = !$readOnly && (null === $incomingSchema || version_compare($incomingSchema, '6.0.1', '<'));
-        $config->expects($writable ? self::once() : self::never())->method('set')->willReturnCallback(static function ($path, $settings) use (&$stored) {
+        $config->expects($writable ? self::once() : self::never())->method('set')->willReturnCallback(static function ($path, $settings) use (&$stored): bool {
             self::assertSame('plugins.freeform.settings', $path);
             $stored = $settings;
 
             return true;
         });
-        $before = \Craft::$app;
-        $beforeYii = \Yii::$app;
-        \Craft::$app = \Yii::$app = new class($config) {
-            public function __construct(public ProjectConfig $projectConfig) {}
-
-            public function get(string $id, bool $throwException = true): mixed
-            {
-                return null;
-            }
-
-            public function getIsInstalled(): bool
-            {
-                return false;
-            }
-        };
+        app()->instance(ProjectConfig::class, $config);
         ob_start();
 
         try {
-            $migration = new m261116_173000_ConsolidateErrorAlertsAndRemoveNotices(['db' => $db]);
+            $migration = new m261116_173000_ConsolidateErrorAlertsAndRemoveNotices();
             self::assertTrue($migration->up());
             self::assertTrue($migration->up());
-            self::assertFalse($db->tableExists('{{%freeform_feed_messages}}'));
-            self::assertFalse($db->tableExists('{{%freeform_feeds}}'));
-            self::assertTrue($db->tableExists('{{%freeform_forms}}'));
+            self::assertFalse(Schema::hasTable('freeform_feed_messages'));
+            self::assertFalse(Schema::hasTable('freeform_feeds'));
+            self::assertTrue(Schema::hasTable('freeform_forms'));
             if (!$writable) {
                 self::assertSame($original, $stored);
             }
@@ -85,10 +74,10 @@ class ConsolidateErrorAlertsAndRemoveNoticesTest extends TestCase
             self::assertSame('preserve-key', $effective['sessionContextSecret']);
             self::assertSame('Custom name', $effective['pluginName']);
         } finally {
+            Schema::dropIfExists('freeform_feed_messages');
+            Schema::dropIfExists('freeform_feeds');
+            Schema::dropIfExists('freeform_forms');
             ob_end_clean();
-            $db->close();
-            \Craft::$app = $before;
-            \Yii::$app = $beforeYii;
         }
     }
 }

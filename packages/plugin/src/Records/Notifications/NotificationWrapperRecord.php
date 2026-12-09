@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Records\Notifications;
 
-use craft\db\ActiveRecord;
+use Solspace\Freeform\Library\Persistence\Record;
 
 /**
  * @property int       $id
@@ -14,13 +14,28 @@ use craft\db\ActiveRecord;
  * @property \DateTime $dateUpdated
  * @property string    $uid
  */
-class NotificationWrapperRecord extends ActiveRecord
+class NotificationWrapperRecord extends Record
 {
     public const TABLE = '{{%freeform_notification_template_wrappers}}';
 
     public static function tableName(): string
     {
         return self::TABLE;
+    }
+
+    /**
+     * Hydrates a record from a raw row (e.g. from the Eloquent repository) exactly like `find()` would: same
+     * instantiate / populate / `afterFind()` steps, so it is an existing (not new) record that `save()` updates.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function fromRow(array $row): self
+    {
+        $record = static::instantiate($row);
+        static::populateRecord($record, $row);
+        $record->afterFind();
+
+        return $record;
     }
 
     public function rules(): array

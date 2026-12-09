@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Elements\Actions;
 
-use craft\base\ElementAction;
-use craft\elements\actions\DeleteActionInterface;
-use craft\elements\db\ElementQueryInterface;
+use CraftCms\Cms\Element\Actions\ElementAction;
+use CraftCms\Cms\Element\Contracts\DeleteActionInterface;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
 use Solspace\Freeform\Freeform;
 
 class DeleteSubmissionAction extends ElementAction implements DeleteActionInterface

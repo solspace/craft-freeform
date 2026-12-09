@@ -1,7 +1,9 @@
 {% extends "_layouts/elementindex" %}
 
 {% set bodyClass = (bodyClass ?? [])|explodeClass|push('freeform-cp')|push('freeform-element-index') %}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\Craft6CpBundle') %}
+{% if not craft.freeform.softCpAssets %}
+    {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\Craft6CpLegacyAsset') %}
+{% endif %}
 
 {% block toolbar %}
     {{ parent() }}

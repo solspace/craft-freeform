@@ -3,8 +3,13 @@
 namespace Solspace\Freeform\Services;
 
 use Carbon\Carbon;
-use craft\db\Query;
-use craft\db\Table;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Edition;
+use CraftCms\Cms\Support\Facades\Fields as CraftFields;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Facades\UserGroups;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Fields\FieldProvider;
 use Solspace\Freeform\Fields\Interfaces\GeneratedOptionsInterface;
@@ -27,42 +32,41 @@ use Solspace\Freeform\Library\DataObjects\Summary\Statistics\System;
 use Solspace\Freeform\Library\DataObjects\Summary\Statistics\Totals;
 use Solspace\Freeform\Library\DataObjects\Summary\Statistics\Widgets;
 use Solspace\Freeform\Library\Helpers\ArrayHelper;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
-use Solspace\Freeform\Records\Form\FormNotificationRecord;
 use Solspace\Freeform\Records\Rules\FieldRuleRecord;
 use Solspace\Freeform\Records\Rules\PageRuleRecord;
 use Solspace\Freeform\Widgets\Pro\LinearChartsWidget;
 use Solspace\Freeform\Widgets\Pro\RadialChartsWidget;
 use Solspace\Freeform\Widgets\Pro\RecentWidget;
 use Solspace\Freeform\Widgets\QuickFormWidget;
-use yii\base\Component;
 
-class SummaryService extends Component
+/** Plain service. */
+class SummaryService
 {
     public function getSummary(): InstallSummary
     {
         $freeform = Freeform::getInstance();
-        $craft = \Craft::$app;
         $settingsService = Freeform::getInstance()->settings;
         $settingsModel = $settingsService->getSettingsModel();
-        $fieldProvider = \Craft::$container->get(FieldProvider::class);
+        $fieldProvider = app(FieldProvider::class);
 
-        $craftFields = \Craft::$app->fields->getAllFields();
+        $craftFields = CraftFields::getAllFields()->all();
 
         $summary = new InstallSummary();
 
         $system = new System();
-        $system->databaseDriver = \Craft::$app->getDb()->getDriverName();
+        $system->databaseDriver = DB::connection()->getDriverName();
         $system->phpVersion = \PHP_VERSION;
-        $system->craftVersion = $craft->version;
-        $system->craftEdition = strtolower($craft->getEditionName());
+        $system->craftVersion = Cms::version();
+        $system->craftEdition = strtolower(Edition::get()->name);
         $system->formFieldType = ArrayHelper::some($craftFields, static fn ($item) => FormFieldType::class === $item::class);
         $system->submissionsFieldType = ArrayHelper::some($craftFields, static fn ($item) => SubmissionFieldType::class === $item::class);
-        $system->userGroups = $craft->userGroups->getAllGroups() > 1;
-        $system->multiSite = $craft->sites->getAllSiteIds() > 1;
+        $system->userGroups = \count(UserGroups::getAllGroups()) > 1;
+        $system->multiSite = Sites::getAllSites()->count() > 1;
         $system->languages = $this->hasLanguages();
         $system->plugins = $this->getPlugins();
 
@@ -237,11 +241,11 @@ class SummaryService extends Component
         static $widgets;
 
         if (null === $widgets) {
-            $widgets = (new Query())
+            $widgets = DB::table('widgets')
                 ->select('type')
-                ->from(Table::WIDGETS)
                 ->groupBy('type')
-                ->column()
+                ->pluck('type')
+                ->all()
             ;
         }
 
@@ -250,7 +254,7 @@ class SummaryService extends Component
 
     private function isDemoTemplatesInstalled(): bool
     {
-        $path = \Craft::getAlias('@templates').'/freeform-demo';
+        $path = ResourceUrlHelper::alias('@templates').'/freeform-demo';
 
         return file_exists($path) && is_dir($path);
     }
@@ -406,19 +410,18 @@ class SummaryService extends Component
 
     private function getPlugins(): array
     {
-        $result = (new Query())
+        $result = DB::table('plugins')
             ->select(['handle', 'installDate', 'version'])
-            ->from('{{%plugins}}')
-            ->all()
+            ->get()
         ;
 
         $pluginInfo = [];
         foreach ($result as $item) {
-            $pluginInfo[$item['handle']] = $item;
+            $pluginInfo[$item->handle] = (array) $item;
         }
 
         $plugins = [];
-        foreach (\Craft::$app->projectConfig->get('plugins') as $handle => $info) {
+        foreach (ProjectConfig::get('plugins') as $handle => $info) {
             if (!isset($info['enabled']) || !$info['enabled']) {
                 continue;
             }
@@ -440,7 +443,7 @@ class SummaryService extends Component
     private function hasLanguages(): bool
     {
         $language = null;
-        $sites = \Craft::$app->sites->getAllSites();
+        $sites = Sites::getAllSites()->all();
         foreach ($sites as $site) {
             if (null === $language) {
                 $language = $site->language;
@@ -461,11 +464,11 @@ class SummaryService extends Component
         static $notifications;
 
         if (null === $notifications) {
-            $notifications = (new Query())
+            $notifications = DB::table('freeform_forms_notifications')
                 ->select('class')
-                ->from(FormNotificationRecord::TABLE)
                 ->groupBy('class')
-                ->column()
+                ->pluck('class')
+                ->all()
             ;
         }
 

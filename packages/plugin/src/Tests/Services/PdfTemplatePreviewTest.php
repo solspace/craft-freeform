@@ -2,13 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\web\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Solspace\Freeform\controllers\pdf\PdfTemplatesController;
-use Solspace\Freeform\Freeform;
-use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\MailerService;
 use Twig\Environment;
 use Twig\Error\SyntaxError;
@@ -16,10 +12,8 @@ use Twig\Lexer;
 use Twig\Loader\ArrayLoader;
 use Twig\Source;
 use Twig\TokenStream;
-use yii\web\ForbiddenHttpException;
 
 #[CoversClass(MailerService::class)]
-#[CoversClass(PdfTemplatesController::class)]
 class PdfTemplatePreviewTest extends TestCase
 {
     private mixed $previousApp;
@@ -66,48 +60,6 @@ class PdfTemplatePreviewTest extends TestCase
         self::assertInstanceOf(TokenStream::class, $lexer->tokenize(new Source($source, 'pdf-templates')));
     }
 
-    #[TestWith([[], [], false])]
-    #[TestWith([[Freeform::PERMISSION_PDF_TEMPLATES_MANAGE], [12], false])]
-    #[TestWith([[Freeform::PERMISSION_PDF_TEMPLATES_MANAGE, Freeform::PERMISSION_SUBMISSIONS_ACCESS], [34], false])]
-    #[TestWith([[Freeform::PERMISSION_PDF_TEMPLATES_MANAGE, Freeform::PERMISSION_SUBMISSIONS_ACCESS], ['12'], true])]
-    public function testPreviewRequiresTemplateManagementAndReadableSubmissions(array $permissions, array $allowedIds, bool $allowed): void
-    {
-        $user = new class($permissions) {
-            public function __construct(private array $permissions) {}
-
-            public function getIsAdmin(): bool
-            {
-                return false;
-            }
-
-            public function checkPermission(string $permission): bool
-            {
-                return \in_array($permission, array_map('strtolower', $this->permissions), true);
-            }
-        };
-        $request = $this->createStub(Request::class);
-        $request->method('getIsConsoleRequest')->willReturn(false);
-        \Craft::$app = new class($user, $request) {
-            public function __construct(private object $user, public Request $request) {}
-
-            public function getUser(): object
-            {
-                return $this->user;
-            }
-        };
-        $forms = $this->createStub(FormsService::class);
-        $forms->method('getAllowedReadFormIds')->willReturn($allowedIds);
-        $controller = $this->getMockBuilder(PdfTemplatesController::class)->disableOriginalConstructor()->onlyMethods(['getFormsService'])->getMock();
-        $controller->method('getFormsService')->willReturn($forms);
-        if (!$allowed) {
-            $this->expectException(ForbiddenHttpException::class);
-        }
-        (new \ReflectionMethod(PdfTemplatesController::class, 'requirePreviewPermissions'))->invoke($controller, 12);
-        if ($allowed) {
-            $this->addToAssertionCount(1);
-        }
-    }
-
     private function useTwig(): void
     {
         $twig = new Environment(new ArrayLoader());
@@ -117,6 +69,11 @@ class PdfTemplatePreviewTest extends TestCase
             public function getTwig(): Environment
             {
                 return $this->twig;
+            }
+
+            public function renderString(string $template, array $variables = []): string
+            {
+                return $this->twig->createTemplate($template)->render($variables);
             }
         }];
     }

@@ -2,14 +2,14 @@
 
 namespace Solspace\Freeform\Services;
 
+use Illuminate\Support\Facades\Cache;
+
 class LockService
 {
     public function isLocked(string $key, int $seconds): bool
     {
-        $cacheService = \Craft::$app->getCache();
-
-        if (!$cacheService->exists($key)) {
-            $cacheService->set($key, $key, $seconds);
+        if (!Cache::has($key)) {
+            Cache::put($key, $key, $seconds);
 
             return false;
         }
@@ -19,12 +19,9 @@ class LockService
 
     public function isLockedWithGuard(string $cacheKey, string $lockKey, int $interval): bool
     {
-        $cache = \Craft::$app->getCache();
-        $mutex = \Craft::$app->getMutex();
-
         $now = time();
 
-        $lastRun = (int) $cache->get($cacheKey);
+        $lastRun = (int) Cache::get($cacheKey, 0);
 
         // Bail out if it's already locked / too soon
         if ($lastRun && ($now - $lastRun) < $interval) {
@@ -32,19 +29,20 @@ class LockService
         }
 
         // Try to acquire mutex to double-check under safe conditions
-        if ($mutex->acquire($lockKey, 0)) {
+        $lock = Cache::lock($lockKey, 1);
+        if ($lock->get()) {
             try {
-                $lastRun = (int) $cache->get($cacheKey);
+                $lastRun = (int) Cache::get($cacheKey, 0);
                 if ($lastRun && ($now - $lastRun) < $interval) {
                     return true;
                 }
 
                 // Set the cache now so other processes back off
-                $cache->set($cacheKey, $now, $interval);
+                Cache::put($cacheKey, $now, $interval);
 
                 return false;
             } finally {
-                $mutex->release($lockKey);
+                $lock->release();
             }
         }
 

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Library\Helpers;
 
-use craft\enums\Color;
+use CraftCms\Cms\Shared\Enums\Color;
 
 class ColorHelper
 {

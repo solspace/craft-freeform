@@ -2,34 +2,35 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\base\PluginInterface;
-use craft\db\Query;
-use craft\helpers\App;
-use craft\helpers\UrlHelper;
-use craft\mail\transportadapters\Gmail;
-use craft\mail\transportadapters\Sendmail;
-use craft\mail\transportadapters\Smtp;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Email\Data\EmailSettings;
+use CraftCms\Cms\Support\Facades\Plugins;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Support\Facades\Updates;
+use CraftCms\Cms\Support\Url;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Library\Database\DatabaseIntegrity;
 use Solspace\Freeform\Library\Database\ForeignKeyRepair;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\DiagnosticItem;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\Validators\NoticeValidator;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\Validators\SuggestionValidator;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\Validators\WarningValidator;
 use Solspace\Freeform\Library\DataObjects\Summary\InstallSummary;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
-use Solspace\Freeform\Records\Form\FormIntegrationRecord;
-use Solspace\Freeform\Records\IntegrationRecord;
 
 class DiagnosticsService extends BaseService
 {
     public function __construct(
-        $config,
         private IntegrationTypeProvider $integrationTypeProvider,
+        $config = [],
     ) {
         parent::__construct($config);
     }
@@ -59,7 +60,7 @@ class DiagnosticsService extends BaseService
         $hasUpdate = version_compare($this->getLatestFreeformVersion(), Freeform::getInstance()->version, '>');
 
         $driver = $system->databaseDriver;
-        $version = \Craft::$app->db->getServerVersion();
+        $version = (string) (DB::selectOne('select version() as v')?->v ?? '');
 
         $isCompatible = match ($driver) {
             'mysql' => version_compare($version, '5.5', '>='),
@@ -86,7 +87,7 @@ class DiagnosticsService extends BaseService
                             'An update is available for Freeform. Please update to <b><a href="{url}">v{latestVersion}</a></b> now for access to the latest features, bug fixes, and improvements.',
                             [
                                 'latestVersion' => $latestVersion,
-                                'url' => UrlHelper::cpUrl('utilities/updates'),
+                                'url' => Url::cpUrl('utilities/updates'),
                             ]
                         ),
                     ),
@@ -292,37 +293,36 @@ class DiagnosticsService extends BaseService
         $system = $this->getSummary()->statistics->system;
         [$emailTransport, $emailIssues] = $this->getEmailSettings();
 
-        $plugins = \Craft::$app->getPlugins();
-        $blitzEnabled = $plugins->isPluginEnabled('blitz');
-        $blitzVersion = $plugins->getStoredPluginInfo('blitz')['version'] ?? 'Unknown';
+        $blitzEnabled = Plugins::isPluginEnabled('blitz');
+        $blitzVersion = Plugins::getStoredPluginInfo('blitz')['version'] ?? 'Unknown';
 
         return [
             new DiagnosticItem(
                 '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('Environment').': <code>{{ value }}</code></span>',
-                \Craft::$app->getConfig()->env,
+                app()->environment(),
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-{{ value ? "enabled" : "disabled" }}"></span><span class="item-inline">'.Freeform::t('Dev Mode').'</span>',
-                \Craft::$app->getConfig()->getGeneral()->devMode,
+                Cms::config()->devMode,
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-{{ value ? "enabled" : "disabled" }}"></span><span class="item-inline">'.Freeform::t('Allow Admin Changes').'</span>',
-                \Craft::$app->getConfig()->getGeneral()->allowAdminChanges,
+                Cms::config()->allowAdminChanges,
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-{{ value.enabled ? "enabled" : "disabled" }}"></span><span class="item-inline">'.Freeform::t('Multi-Sites').'{% if value.count > 1 %}: <b>{{ value.count }}</b>{% endif %}</span>',
                 [
-                    'enabled' => \Craft::$app->getIsMultiSite(),
-                    'count' => \count(\Craft::$app->getSites()->getAllSites()),
+                    'enabled' => Sites::isMultiSite(),
+                    'count' => \count(Sites::getAllSites()->all()),
                 ],
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-{{ value ? "enabled" : "disabled" }}"></span><span class="item-inline">'.Freeform::t('Async CSRF Inputs').'</span>',
-                \Craft::$app->getConfig()->getGeneral()->asyncCsrfInputs,
+                Cms::config()->asyncCsrfInputs,
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-{{ value ? "enabled" : "disabled" }}"></span><span class="item-inline">'.Freeform::t('Run Queue Automatically').'</span>',
-                \Craft::$app->getConfig()->getGeneral()->runQueueAutomatically,
+                Cms::config()->queue->runAutomatically,
                 [
                     new NoticeValidator(
                         static fn ($value) => $value,
@@ -332,8 +332,8 @@ class DiagnosticsService extends BaseService
                 ]
             ),
             new DiagnosticItem(
-                '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('Max File Upload Size').': <b>'.self::convertBytesToMB(\Craft::$app->getConfig()->getGeneral()->maxUploadFileSize).'M</b></span>',
-                \Craft::$app->getConfig()->getGeneral()->maxUploadFileSize,
+                '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('Max File Upload Size').': <b>'.self::convertBytesToMB(Cms::config()->assets->maxUploadFileSize).'M</b></span>',
+                Cms::config()->assets->maxUploadFileSize,
             ),
             new DiagnosticItem(
                 '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('Craft Email configuration').': <b>{{ value.transport }}</b></span>',
@@ -562,8 +562,8 @@ class DiagnosticsService extends BaseService
                     Freeform::t(
                         match ($this->getSummary()->statistics->spam->spamProtectionBehavior) {
                             Settings::PROTECTION_DISPLAY_ERRORS => Freeform::t('Display Errors'),
-                            Settings::PROTECTION_SIMULATE_SUCCESS => Freeform::t('Simulate Success'),
                             Settings::PROTECTION_RELOAD_FORM => Freeform::t('Reload Form'),
+                            default => Freeform::t('Simulate Success'),
                         }
                     ),
                     [
@@ -671,7 +671,7 @@ class DiagnosticsService extends BaseService
                             static function ($value) {
                                 if ($value) {
                                     if ('/' !== substr($value, 0, 1)) {
-                                        $value = \Craft::getAlias('@templates').\DIRECTORY_SEPARATOR.$value;
+                                        $value = ResourceUrlHelper::alias('@templates').\DIRECTORY_SEPARATOR.$value;
                                     }
 
                                     return file_exists($value) && is_dir($value);
@@ -706,7 +706,7 @@ class DiagnosticsService extends BaseService
                             static function ($value) {
                                 if ($value) {
                                     if (!str_starts_with($value, '/')) {
-                                        $value = \Craft::getAlias('@templates').\DIRECTORY_SEPARATOR.$value;
+                                        $value = ResourceUrlHelper::alias('@templates').\DIRECTORY_SEPARATOR.$value;
                                     }
 
                                     return file_exists($value) && is_dir($value);
@@ -737,7 +737,7 @@ class DiagnosticsService extends BaseService
                             static function ($value) {
                                 if ($value) {
                                     if (!str_starts_with($value, '/')) {
-                                        $value = \Craft::getAlias('@templates').\DIRECTORY_SEPARATOR.$value;
+                                        $value = ResourceUrlHelper::alias('@templates').\DIRECTORY_SEPARATOR.$value;
                                     }
 
                                     return file_exists($value) && is_dir($value);
@@ -764,7 +764,7 @@ class DiagnosticsService extends BaseService
                 $this->createActivityLoggingItem($settingsModel),
                 $this->createLogStatusItem(
                     Freeform::t('Activity Log'),
-                    UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open']),
+                    Url::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open']),
                     $logErrors,
                     $logWarnings,
                 ),
@@ -776,13 +776,10 @@ class DiagnosticsService extends BaseService
     {
         $diagnosticItems = [];
 
-        foreach (\Craft::$app->getModules() as $module) {
-            if ($module instanceof PluginInterface) {
-                continue;
-            }
-
-            if (!empty($module->id)) {
-                $diagnosticItems[] = new DiagnosticItem($module->id.': '.$module::class, []);
+        // Plugins instead of YiiApp::modules().
+        foreach (Plugins::getAllPlugins() as $plugin) {
+            if (!empty($plugin->handle)) {
+                $diagnosticItems[] = new DiagnosticItem($plugin->handle.': '.$plugin::class, []);
             }
         }
 
@@ -830,8 +827,7 @@ class DiagnosticsService extends BaseService
         $value = ['available' => true, 'issues' => []];
 
         try {
-            $db = \Craft::$app->getDb();
-            $repair = new ForeignKeyRepair($db);
+            $repair = new ForeignKeyRepair();
             foreach ($repair->getDefinitions() as $definition) {
                 $result = $repair->inspect($definition, checkOrphans: false);
                 if ('ok' === $result['status']) {
@@ -839,14 +835,14 @@ class DiagnosticsService extends BaseService
                 }
 
                 $value['issues'][] = [
-                    'relationship' => $db->getSchema()->getRawTableName($definition[1]).' ('.implode(', ', (array) $definition[2]).')',
+                    'relationship' => SoftSchema::rawName($definition[1]).' ('.implode(', ', (array) $definition[2]).')',
                     'message' => $result['messageTemplate'] ?? $result['message'],
                     'params' => $result['messageParams'] ?? [],
                 ];
             }
         } catch (\Throwable $exception) {
             $value['available'] = false;
-            \Craft::warning('Unable to inspect Freeform foreign keys: '.$exception->getMessage(), 'freeform');
+            Log::warning('Unable to inspect Freeform foreign keys: '.$exception->getMessage(), ['category' => 'freeform']);
         }
 
         $value['status'] = !$value['available']
@@ -880,10 +876,10 @@ class DiagnosticsService extends BaseService
         $value = ['available' => true, 'issues' => []];
 
         try {
-            $value['issues'] = (new DatabaseIntegrity(\Craft::$app->getDb()))->inspect();
+            $value['issues'] = (new DatabaseIntegrity())->inspect();
         } catch (\Throwable $exception) {
             $value['available'] = false;
-            \Craft::warning('Unable to inspect Freeform database structure: '.$exception->getMessage(), 'freeform');
+            Log::warning('Unable to inspect Freeform database structure: '.$exception->getMessage(), ['category' => 'freeform']);
         }
         $value['status'] = !$value['available'] ? Freeform::t('Unable to check') : ($value['issues'] ? Freeform::t('Requires attention') : Freeform::t('All expected tables, columns, and indexes present'));
 
@@ -904,11 +900,7 @@ class DiagnosticsService extends BaseService
     private function getLatestFreeformVersion(): ?string
     {
         try {
-            if (!method_exists(\Craft::$app, 'getUpdates')) {
-                return null;
-            }
-
-            $updates = \Craft::$app->getUpdates()->getUpdates();
+            $updates = Updates::getUpdates();
             $freeform = $updates->plugins['freeform'] ?? null;
 
             if (!$freeform) {
@@ -936,12 +928,14 @@ class DiagnosticsService extends BaseService
 
     private function getEmailSettings(): array
     {
-        $from = App::mailSettings()->fromEmail;
+        $resolved = EmailSettings::fromProjectConfig()->resolveForSite();
+        $from = $resolved->fromEmail;
+        $mailer = (string) ($resolved->mailer ?? '');
 
         $issues = null;
 
-        switch (App::mailSettings()->transportType) {
-            case Smtp::class:
+        switch (true) {
+            case str_contains(strtolower($mailer), 'smtp'):
                 $transport = 'SMTP';
 
                 $notifications = Freeform::getInstance()->notifications->getAllNotifications();
@@ -953,18 +947,18 @@ class DiagnosticsService extends BaseService
 
                 break;
 
-            case Gmail::class:
+            case str_contains(strtolower($mailer), 'gmail'):
                 $transport = 'Gmail';
 
                 break;
 
-            case Sendmail::class:
+            case str_contains(strtolower($mailer), 'sendmail'):
                 $transport = 'Sendmail';
 
                 break;
 
             default:
-                $transport = 'None';
+                $transport = $mailer !== '' ? $mailer : 'None';
         }
 
         return [$transport, $issues];
@@ -1008,7 +1002,7 @@ class DiagnosticsService extends BaseService
 
     private function getCsrfRefresh(): ?string
     {
-        if (!\Craft::$app->getConfig()->getGeneral()->asyncCsrfInputs) {
+        if (!Cms::config()->asyncCsrfInputs) {
             return null;
         }
 
@@ -1032,11 +1026,12 @@ class DiagnosticsService extends BaseService
 
     private function getIntegrationCount(): array
     {
-        $integrations = (new Query())
+        $integrations = DB::table('freeform_forms_integrations as fi')
+            ->join('freeform_integrations as integrations', 'integrations.id', '=', 'fi.integrationId')
             ->select(['fi.id', 'fi.integrationId', 'fi.formId', 'integrations.class', 'integrations.metadata'])
-            ->from(FormIntegrationRecord::TABLE.' fi')
-            ->innerJoin(IntegrationRecord::TABLE.' integrations', 'integrations.id = fi.[[integrationId]]')
-            ->where(['fi.enabled' => true])
+            ->where('fi.enabled', true)
+            ->get()
+            ->map(static fn ($row) => (array) $row)
             ->all()
         ;
 

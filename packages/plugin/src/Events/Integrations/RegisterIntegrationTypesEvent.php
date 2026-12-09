@@ -4,24 +4,19 @@ namespace Solspace\Freeform\Events\Integrations;
 
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
-use Solspace\Freeform\Events\ArrayableEvent;
 
-class RegisterIntegrationTypesEvent extends ArrayableEvent
+/**
+ * Plain (non-Yii) event. Dispatch through FreeformDispatcher.
+ */
+class RegisterIntegrationTypesEvent
 {
     /** @var Type[] */
     private array $types = [];
     private IntegrationTypeProvider $typeProvider;
 
-    public function __construct()
+    public function __construct(?IntegrationTypeProvider $typeProvider = null)
     {
-        $this->typeProvider = \Craft::$container->get(IntegrationTypeProvider::class);
-
-        parent::__construct();
-    }
-
-    public function fields(): array
-    {
-        return ['types'];
+        $this->typeProvider = $typeProvider ?? app(IntegrationTypeProvider::class);
     }
 
     /**

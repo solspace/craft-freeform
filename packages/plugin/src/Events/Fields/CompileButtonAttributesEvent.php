@@ -4,16 +4,17 @@ namespace Solspace\Freeform\Events\Fields;
 
 use Solspace\Freeform\Form\Layout\Page\Buttons\ButtonAttributesCollection;
 use Solspace\Freeform\Form\Layout\Page\Buttons\PageButtons;
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class CompileButtonAttributesEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
+ */
+class CompileButtonAttributesEvent
 {
     public function __construct(
         private PageButtons $buttons,
         private ButtonAttributesCollection $attributes,
-    ) {
-        parent::__construct();
-    }
+    ) {}
 
     public function getButtons(): PageButtons
     {

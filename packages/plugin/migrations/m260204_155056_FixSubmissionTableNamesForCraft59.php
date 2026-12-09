@@ -2,14 +2,15 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use CraftCms\Cms\Cms;
 use Solspace\Freeform\Form\Managers\ContentFixManager;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m260204_155056_FixSubmissionTableNamesForCraft59 extends Migration
+class m260204_155056_FixSubmissionTableNamesForCraft59 extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $craftVersion = \Craft::$app->getVersion();
+        $craftVersion = Cms::version();
 
         $runForCraft4 = version_compare($craftVersion, '4.17.0', '>=') && version_compare($craftVersion, '5.0.0', '<');
         $runForCraft5 = version_compare($craftVersion, '5.9.0', '>=');

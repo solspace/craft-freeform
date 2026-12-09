@@ -2,24 +2,28 @@
 
 namespace Solspace\Freeform\Bundles\Permissions;
 
-use craft\records\UserPermission;
-use craft\records\UserPermission_User;
-use Solspace\Freeform\controllers\api\FormsController;
+use CraftCms\Cms\Database\Table;
+use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\User\Models\UserPermission;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
-use yii\base\Event;
 
+use function CraftCms\Cms\craftAuth;
+
+/**
+ * UserPermission model + DB pivot inserts.
+ */
 class FormPermissionsManager extends FeatureBundle
 {
     public function __construct()
     {
-        Event::on(
-            FormsController::class,
-            FormsController::EVENT_CREATE_FORM,
-            [$this, 'managePermissionsForNewForm'],
-        );
+        app(FreeformDispatcher::class)->listen(CreatePersistFormEvent::class, [$this, 'managePermissionsForNewForm']);
     }
 
     public function managePermissionsForNewForm(PersistFormEvent $event): void
@@ -29,7 +33,7 @@ class FormPermissionsManager extends FeatureBundle
             return;
         }
 
-        $user = \Craft::$app->user->getIdentity();
+        $user = craftAuth()->user();
 
         $permissions = [];
         if (PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_INDIVIDUAL)) {
@@ -47,14 +51,16 @@ class FormPermissionsManager extends FeatureBundle
         foreach ($permissions as $permissionName) {
             $name = strtolower($permissionName.':'.$form->getId());
 
-            $permission = new UserPermission();
-            $permission->name = $name;
-            $permission->save();
+            $permission = UserPermission::firstOrCreate(['name' => $name]);
 
-            $userPermission = new UserPermission_User();
-            $userPermission->userId = $user->id;
-            $userPermission->permissionId = $permission->id;
-            $userPermission->save();
+            $now = Query::prepareDateForDb(now());
+            DB::table(Table::USERPERMISSIONS_USERS)->insert([
+                'permissionId' => $permission->id,
+                'userId' => $user->id,
+                'dateCreated' => $now,
+                'dateUpdated' => $now,
+                'uid' => (string) Str::uuid(),
+            ]);
         }
     }
 }

@@ -2,12 +2,16 @@
 
 namespace Solspace\Freeform\Elements\Actions;
 
-use craft\elements\actions\SetStatus;
-use craft\elements\db\ElementQueryInterface;
+use CraftCms\Cms\Element\Actions\ElementAction;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use CraftCms\Cms\Support\Facades\Elements;
+use Illuminate\Validation\Rule;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
 
-class SetSubmissionStatusAction extends SetStatus
+use function CraftCms\Cms\template;
+
+class SetSubmissionStatusAction extends ElementAction
 {
     public ?int $statusId = null;
 
@@ -16,35 +20,24 @@ class SetSubmissionStatusAction extends SetStatus
         return Freeform::t('Set Status');
     }
 
-    public function defineRules(): array
+    public function getRules(): array
     {
         $statusIds = Freeform::getInstance()->statuses->getAllStatusIds();
 
-        $rules = [];
-        $rules[] = [['statusId'], 'required'];
-        $rules[] = [
-            ['statusId'],
-            'in',
-            'range' => $statusIds,
+        return [
+            'statusId' => ['required', Rule::in($statusIds)],
         ];
-
-        return $rules;
     }
 
     public function getTriggerHtml(): string
     {
-        return \Craft::$app->getView()->renderTemplate(
-            'freeform/_components/fieldTypes/setStatusTrigger',
-            [
-                'statuses' => Freeform::getInstance()->statuses->getAllStatuses(),
-            ]
-        );
+        return template('freeform/_components/fieldTypes/setStatusTrigger', [
+            'statuses' => Freeform::getInstance()->statuses->getAllStatuses(),
+        ]);
     }
 
     public function performAction(ElementQueryInterface $query): bool
     {
-        $elementsService = \Craft::$app->getElements();
-
         /** @var Submission[] $submissions */
         $submissions = $query->all();
         $failCount = 0;
@@ -72,7 +65,7 @@ class SetSubmissionStatusAction extends SetStatus
                 $previousStatusId = $submission->statusId;
                 $submission->statusId = $this->statusId;
 
-                if (false === $elementsService->saveElement($submission)) {
+                if (false === Elements::saveElement($submission)) {
                     // Validation error
                     ++$failCount;
                 } else {

@@ -2,13 +2,11 @@
 
 namespace Solspace\Freeform\Library\Exceptions\Api;
 
-use yii\db\ActiveRecord;
-
 class ErrorCollection implements ApiErrorCollectionInterface
 {
     private array $errors = [];
 
-    public function fromRecord(string $category, ActiveRecord $record): self
+    public function fromRecord(string $category, object $record): self
     {
         if (!$record->hasErrors()) {
             return $this;

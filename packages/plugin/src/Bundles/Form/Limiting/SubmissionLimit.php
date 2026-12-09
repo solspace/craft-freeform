@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Form\Limiting;
 
 use Carbon\Carbon;
+use CraftCms\Cms\Cms;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 
@@ -66,13 +67,13 @@ class SubmissionLimit
             return [null, null];
         }
 
-        $timezone ??= new \DateTimeZone(\Craft::$app->getTimeZone());
+        $timezone ??= new \DateTimeZone(Cms::timezone());
         $now ??= Carbon::now($timezone);
         $start = \DateTimeImmutable::createFromInterface($now)->setTimezone($timezone)->setTime(0, 0);
 
         switch ($period) {
             case 'week':
-                $weekStart ??= \Craft::$app->getConfig()->getGeneral()->defaultWeekStartDay;
+                $weekStart ??= Cms::config()->defaultWeekStartDay;
                 $days = ((int) $start->format('w') - $weekStart + 7) % 7;
                 $start = $start->modify("-{$days} days");
                 $end = $start->modify('+1 week');

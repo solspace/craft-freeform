@@ -2,15 +2,14 @@
 
 namespace Solspace\Freeform\Services;
 
-use craft\db\Query;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Url;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Activity\ActivityPresentation;
-use Solspace\Freeform\Library\Activity\ActivityTable;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
-use yii\db\Expression;
-use yii\web\ForbiddenHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /** Personal dashboard reporting; counts describe recorded events, not delivery or success rates. */
 class ActivityHealthService extends BaseService
@@ -27,7 +26,7 @@ class ActivityHealthService extends BaseService
         $settings = $this->getSettingsService()->getSettingsModel();
         $style = $settings->getEffectiveLoggingStyle();
         if (!self::canAccess()) {
-            throw new ForbiddenHttpException('Log access is required.');
+            throw new AccessDeniedHttpException('Log access is required.');
         }
         $days = max(1, min(365, $days));
         if ('activity' === $style) {
@@ -35,7 +34,7 @@ class ActivityHealthService extends BaseService
         }
         $links = [];
         if ('activity' === $style) {
-            $links[] = ['label' => Freeform::t('Open Activity Log'), 'url' => UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'days' => $days])];
+            $links[] = ['label' => Freeform::t('Open Activity Log'), 'url' => Url::cpUrl('freeform/activity', ['view' => 'events', 'days' => $days])];
         }
 
         return ['days' => $days, 'period' => 1 === $days ? Freeform::t('Past 24 hours') : Freeform::t('Past {days} days', ['days' => $days]), 'scope' => Freeform::t('All forms'), 'links' => $links];
@@ -44,7 +43,7 @@ class ActivityHealthService extends BaseService
     public function snapshot(int $days, array $events, bool $showRecent = true): array
     {
         if (!self::canAccess()) {
-            throw new ForbiddenHttpException('Activity access is required.');
+            throw new AccessDeniedHttpException('Activity access is required.');
         }
         $settings = $this->getSettingsService()->getSettingsModel();
         $style = $settings->getEffectiveLoggingStyle();
@@ -55,19 +54,28 @@ class ActivityHealthService extends BaseService
         $since = $until->modify('-'.$effectiveDays.' days');
         $result = ['available' => true, 'style' => $style, 'mode' => $settings->activityMode, 'days' => $effectiveDays, 'requestedDays' => $days, 'retentionDays' => $retention, 'errors' => 0, 'warnings' => 0, 'breakdown' => [], 'recorded' => 0, 'trend' => [], 'recent' => [], 'errorUrl' => null, 'warningUrl' => null, 'settingsUrl' => null, 'links' => []];
         if ('none' === $style && PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS) && $this->getSettingsService()->isAllowAdminEdit()) {
-            $result['settingsUrl'] = UrlHelper::cpUrl('freeform/settings/activity');
+            $result['settingsUrl'] = Url::cpUrl('freeform/settings/activity');
         }
 
         try {
             if ('activity' === $style) {
-                $base = (new Query())->from(ActivityTable::TABLE)->where(['>=', 'dateCreated', $since->format('Y-m-d H:i:s')])->andWhere(['<=', 'dateCreated', $until->format('Y-m-d H:i:s')]);
-                $issues = (clone $base)->andWhere(['resolvedAt' => null])->andWhere(['or', ['level' => 'error'], ['level' => 'warning', 'category' => 'system']]);
-                $counts = (clone $issues)->select(['level', 'count' => new Expression('COUNT(*)')])->groupBy('level')->pairs();
+                $base = DB::table('freeform_activity')
+                    ->where('dateCreated', '>=', $since->format('Y-m-d H:i:s'))
+                    ->where('dateCreated', '<=', $until->format('Y-m-d H:i:s'))
+                ;
+                $issues = (clone $base)->whereNull('resolvedAt')->where(static function (Builder $open): void {
+                    $open->where('level', 'error')
+                        ->orWhere(static function (Builder $warning): void {
+                            $warning->where('level', 'warning')->where('category', 'system');
+                        })
+                    ;
+                });
+                $counts = (clone $issues)->selectRaw('level, COUNT(*) as count')->groupBy('level')->pluck('count', 'level');
                 $result['errors'] = (int) ($counts['error'] ?? 0);
                 $result['warnings'] = (int) ($counts['warning'] ?? 0);
-                $totals = (clone $base)->select(['event', 'count' => new Expression('COUNT(*)')])->groupBy('event')->pairs();
-                $result['recorded'] = (int) array_sum($totals);
-                $daily = (clone $base)->select(['day' => new Expression('DATE([[dateCreated]])'), 'count' => new Expression('COUNT(*)')])->groupBy(new Expression('DATE([[dateCreated]])'))->pairs();
+                $totals = (clone $base)->selectRaw('event, COUNT(*) as count')->groupBy('event')->pluck('count', 'event');
+                $result['recorded'] = (int) $totals->sum();
+                $daily = (clone $base)->selectRaw('DATE(dateCreated) as day, COUNT(*) as count')->groupBy(DB::raw('DATE(dateCreated)'))->pluck('count', 'day');
                 $firstDay = $since->setTime(0, 0);
                 $dayCount = (int) $firstDay->diff($until->setTime(0, 0))->days + 1;
                 $bucketCount = min(28, $dayCount);
@@ -83,13 +91,13 @@ class ActivityHealthService extends BaseService
                 foreach (array_intersect(array_keys(ActivityPolicy::EVENTS), $events) as $event) {
                     $result['breakdown'][] = ['event' => $event, 'label' => ActivityPolicy::EVENTS[$event][0], 'count' => (int) ($totals[$event] ?? 0), 'recording' => $recording[$event]];
                 }
-                $result['errorUrl'] = UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open', 'level' => 'error', 'days' => $effectiveDays]);
-                $result['warningUrl'] = UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open', 'level' => 'warning', 'category' => 'system', 'days' => $effectiveDays]);
-                $result['links'][] = ['label' => 'Open Activity Log', 'url' => UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'days' => $effectiveDays])];
+                $result['errorUrl'] = Url::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open', 'level' => 'error', 'days' => $effectiveDays]);
+                $result['warningUrl'] = Url::cpUrl('freeform/activity', ['view' => 'events', 'resolution' => 'open', 'level' => 'warning', 'category' => 'system', 'days' => $effectiveDays]);
+                $result['links'][] = ['label' => 'Open Activity Log', 'url' => Url::cpUrl('freeform/activity', ['view' => 'events', 'days' => $effectiveDays])];
                 if ($showRecent) {
-                    foreach ((clone $issues)->orderBy(['dateCreated' => \SORT_DESC, 'id' => \SORT_DESC])->limit(self::RECENT_LIMIT)->all() as $row) {
-                        $row = ActivityPresentation::present($row);
-                        $result['recent'][] = ['title' => $row['title'], 'level' => $row['level'], 'date' => $row['dateCreated'], 'url' => UrlHelper::cpUrl('freeform/activity', ['view' => 'events', 'eventId' => $row['id']])];
+                    foreach ((clone $issues)->orderByDesc('dateCreated')->orderByDesc('id')->limit(self::RECENT_LIMIT)->get() as $row) {
+                        $row = ActivityPresentation::present((array) $row);
+                        $result['recent'][] = ['title' => $row['title'], 'level' => $row['level'], 'date' => $row['dateCreated'], 'url' => Url::cpUrl('freeform/activity', ['view' => 'events', 'eventId' => $row['id']])];
                     }
                 }
             }

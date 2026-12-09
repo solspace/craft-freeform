@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\GraphQL\Mutations;
 
-use craft\gql\base\Mutation;
+use CraftCms\Cms\Gql\Mutations\Mutation;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\HeadlessSubmitArguments;
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\Mutations\HeadlessSubmitMutationResolver;
 use Solspace\Freeform\Bundles\GraphQL\Types\FreeformJsonType;

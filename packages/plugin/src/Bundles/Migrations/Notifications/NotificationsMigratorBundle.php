@@ -8,6 +8,8 @@ class NotificationsMigratorBundle extends FeatureBundle
 {
     public function __construct()
     {
-        \Craft::$container->set(NotificationsMigrator::class);
+        if (!app()->bound(NotificationsMigrator::class)) {
+            app()->singleton(NotificationsMigrator::class);
+        }
     }
 }

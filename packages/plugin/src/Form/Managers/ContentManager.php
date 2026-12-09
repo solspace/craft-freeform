@@ -2,14 +2,15 @@
 
 namespace Solspace\Freeform\Form\Managers;
 
-use craft\db\Connection;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Managers\ContentManager\TableInfo;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
-use yii\db\Schema;
 
 class ContentManager
 {
@@ -52,35 +53,17 @@ class ContentManager
             return;
         }
 
-        $db = $this->getDb();
-        $schema = $db->getSchema();
-
         $tableName = Submission::getContentTableName($this->form);
+        $plain = self::plainTableName($tableName);
 
-        $db->createCommand()
-            ->createTable(
-                $tableName,
-                [
-                    'id' => $schema
-                        ->createColumnSchemaBuilder(Schema::TYPE_INTEGER)
-                        ->notNull()
-                        ->append('PRIMARY KEY'),
-                ]
-            )
-            ->execute()
-        ;
-
-        $db->createCommand()
-            ->addForeignKey(
-                $db->getForeignKeyName(),
-                $tableName,
-                'id',
-                '{{%freeform_submissions}}',
-                'id',
-                'CASCADE'
-            )
-            ->execute()
-        ;
+        Schema::create($plain, static function (Blueprint $table): void {
+            $table->integer('id')->primary();
+            $table->foreign('id')
+                ->references('id')
+                ->on('freeform_submissions')
+                ->cascadeOnDelete()
+            ;
+        });
 
         $this->table = new TableInfo($tableName, ['id']);
     }
@@ -98,10 +81,7 @@ class ContentManager
             return;
         }
 
-        $this->getDb()->createCommand()
-            ->renameTable($oldTableName, $newTableName)
-            ->execute()
-        ;
+        Schema::rename(self::plainTableName($oldTableName), self::plainTableName($newTableName));
 
         $this->table->updateTableName($newTableName);
     }
@@ -109,6 +89,7 @@ class ContentManager
     private function renameFieldColumns(): void
     {
         $table = $this->table;
+        $plain = self::plainTableName($table->getTableName());
 
         foreach ($this->fields as $field) {
             if (null === $field->id) {
@@ -130,14 +111,9 @@ class ContentManager
                 continue;
             }
 
-            \Craft::$app->db->createCommand()
-                ->renameColumn(
-                    $table->getTableName(),
-                    $oldColumn,
-                    $newColumn
-                )
-                ->execute()
-            ;
+            Schema::table($plain, static function (Blueprint $blueprint) use ($oldColumn, $newColumn): void {
+                $blueprint->renameColumn($oldColumn, $newColumn);
+            });
 
             $this->table->renameFieldColumn($fieldId, $newColumn);
         }
@@ -146,6 +122,7 @@ class ContentManager
     private function deleteUnusedFieldColumns(): void
     {
         $table = $this->table;
+        $plain = self::plainTableName($table->getTableName());
 
         $usedFieldIds = [];
         foreach ($this->fields as $field) {
@@ -163,10 +140,9 @@ class ContentManager
 
             $columnName = $table->getFieldColumnName($columnFieldId);
 
-            \Craft::$app->db->createCommand()
-                ->dropColumn($table->getTableName(), $columnName)
-                ->execute()
-            ;
+            Schema::table($plain, static function (Blueprint $blueprint) use ($columnName): void {
+                $blueprint->dropColumn($columnName);
+            });
 
             $this->table->removeColumn($columnFieldId);
         }
@@ -175,6 +151,7 @@ class ContentManager
     private function createNewFieldColumns(): void
     {
         $table = $this->table;
+        $plain = self::plainTableName($table->getTableName());
         $existingFieldIds = $table->getFieldColumnFieldIds();
 
         foreach ($this->fields as $field) {
@@ -200,10 +177,9 @@ class ContentManager
 
             $columnName = Submission::generateFieldColumnName($fieldId, $handle);
 
-            \Craft::$app->db->createCommand()
-                ->addColumn($table->getTableName(), $columnName, 'text')
-                ->execute()
-            ;
+            Schema::table($plain, static function (Blueprint $blueprint) use ($columnName): void {
+                $blueprint->text($columnName)->nullable();
+            });
 
             $this->table->addColumn($columnName);
         }
@@ -214,16 +190,16 @@ class ContentManager
         $this->table = null;
 
         $formId = $this->form->getId();
+        $prefix = (string) DB::getTablePrefix();
 
-        $schema = \Craft::$app->db->getSchema();
-        $tableNames = $schema->getTableNames();
-        $prefix = \Craft::$app->db->tablePrefix;
-
-        foreach ($tableNames as $name) {
-            if (preg_match("/{$prefix}(freeform_submissions_.*_{$formId})$/", $name, $matches)) {
+        foreach (Schema::getTableListing(null, false) as $name) {
+            $name = (string) $name;
+            if (preg_match('/^'.preg_quote($prefix, '/').'(freeform_submissions_.*_'.$formId.')$/', $name, $matches)
+                || preg_match('/^(freeform_submissions_.*_'.$formId.')$/', $name, $matches)) {
+                $plain = $matches[1];
                 $this->table = new TableInfo(
-                    '{{%'.$matches[1].'}}',
-                    $schema->getTableSchema($name)->columnNames
+                    '{{%'.$plain.'}}',
+                    Schema::getColumnListing($plain),
                 );
 
                 return;
@@ -236,8 +212,20 @@ class ContentManager
         return null !== $record->id && \in_array((int) $record->id, $this->noStorageFields, true);
     }
 
-    private function getDb(): Connection
+    /**
+     * Yii `{{%table}}` / prefixed name → unprefixed Laravel Schema table name.
+     */
+    private static function plainTableName(string $table): string
     {
-        return \Craft::$app->db;
+        if (str_starts_with($table, '{{%') && str_ends_with($table, '}}')) {
+            return substr($table, 3, -2);
+        }
+
+        $prefix = (string) DB::getTablePrefix();
+        if ('' !== $prefix && str_starts_with($table, $prefix)) {
+            return substr($table, \strlen($prefix));
+        }
+
+        return $table;
     }
 }

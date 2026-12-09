@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Library\Integrations\OAuth;
 
-use craft\helpers\App;
-use craft\helpers\UrlHelper;
+use CraftCms\Cms\Support\Env;
+use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Validators;
@@ -59,18 +59,18 @@ trait OAuth2Trait
 
     public function getClientId(): string
     {
-        return App::parseEnv($this->clientId);
+        return Env::parse($this->clientId);
     }
 
     public function getClientSecret(): string
     {
-        return App::parseEnv($this->clientSecret);
+        return Env::parse($this->clientSecret);
     }
 
     public function getRedirectUri(): string
     {
         if ($this->isLegacy()) {
-            return UrlHelper::cpUrl('freeform/oauth/authorize');
+            return Url::cpUrl('freeform/oauth/authorize');
         }
 
         return $this->redirectUri;

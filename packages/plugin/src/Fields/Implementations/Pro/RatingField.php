@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Fields\Implementations\Pro;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
@@ -235,7 +235,7 @@ class RatingField extends BaseOptionsField implements GroupedFieldInterface, Ext
                 ->clone()
                 ->set('id', $starId)
                 ->replace('value', $i)
-                ->setIfEmpty('aria-label', \Craft::t('freeform', '{count} of {total} stars', ['count' => $i, 'total' => $maxValue]))
+                ->setIfEmpty('aria-label', \CraftCms\Cms\t('{count} of {total} stars', ['count' => $i, 'total' => $maxValue], 'freeform'))
                 ->set($this->getRequiredAttribute())
                 ->replace('checked', $isChecked)
             ;

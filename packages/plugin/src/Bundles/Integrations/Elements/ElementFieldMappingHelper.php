@@ -2,10 +2,11 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\Elements;
 
-use craft\base\ElementInterface;
-use craft\fields\BaseRelationField;
-use craft\models\FieldLayout;
+use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Element\ElementRelations;
 use CraftCms\Cms\Field\Addresses;
+use CraftCms\Cms\Field\BaseRelationField;
+use CraftCms\Cms\FieldLayout\FieldLayout;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegrationInterface;
@@ -89,7 +90,9 @@ class ElementFieldMappingHelper
                 $value = [$value];
             }
 
-            \Craft::$app->relations->saveRelations($craftField, $element, $value);
+            // ElementRelations instead of Yii Relations::saveRelations.
+            $element->setFieldValue($craftField->handle, $value);
+            app(ElementRelations::class)->updateRelations($element, false);
         }
     }
 

@@ -1,0 +1,25 @@
+<?php
+
+namespace Solspace\Freeform\Library\Resources;
+
+use Solspace\Freeform\Resources\Bundles\PdfTemplateEditorBundle;
+
+/**
+ * Craft 6 asset definition replacing {@see PdfTemplateEditorBundle}.
+ */
+final class PdfTemplateEditorLegacyAsset extends AbstractFreeformLegacyAsset
+{
+    protected function scripts(): array
+    {
+        return [
+            'js/external/ace@1.4.12/ace.min.js',
+            'js/external/ace@1.4.12/mode-html.min.js',
+            'js/external/ace@1.4.12/theme-github.min.js',
+        ];
+    }
+
+    protected function stylesheets(): array
+    {
+        return ['css/cp/notifications/editor.css'];
+    }
+}

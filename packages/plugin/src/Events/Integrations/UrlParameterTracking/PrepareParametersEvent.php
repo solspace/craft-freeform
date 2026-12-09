@@ -2,15 +2,24 @@
 
 namespace Solspace\Freeform\Events\Integrations\UrlParameterTracking;
 
-use yii\base\Event;
+use Solspace\Freeform\Library\Events\FreeformDispatcher;
 
-class PrepareParametersEvent extends Event
+/**
+ * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}
+ * so listeners can alter the tracked URL parameter values.
+ *
+ * Replaces the legacy `UrlParameterTracking::EVENT_PREPARE_PARAMETERS` Yii event.
+ */
+class PrepareParametersEvent
 {
     public function __construct(
         private array $values,
         private array $trackedParameters,
-    ) {
-        parent::__construct();
+    ) {}
+
+    public function fields(): array
+    {
+        return ['values', 'trackedParameters'];
     }
 
     public function getValues(): array

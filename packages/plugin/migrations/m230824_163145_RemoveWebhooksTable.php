@@ -2,33 +2,34 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m230824_163145_RemoveWebhooksTable migration.
  */
-class m230824_163145_RemoveWebhooksTable extends Migration
+class m230824_163145_RemoveWebhooksTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $foreignKeys = $this->db->schema->getTableForeignKeys('{{%freeform_webhooks}}');
+        $foreignKeys = SoftSchema::foreignKeys('{{%freeform_webhooks}}');
         foreach ($foreignKeys as $key) {
             $this->dropForeignKey(
-                $key->name,
+                $key['name'],
                 '{{%freeform_webhooks}}'
             );
         }
 
-        $foreignKeys = $this->db->schema->getTableForeignKeys('{{%freeform_webhooks_form_relations}}');
+        $foreignKeys = SoftSchema::foreignKeys('{{%freeform_webhooks_form_relations}}');
         foreach ($foreignKeys as $key) {
             $this->dropForeignKey(
-                $key->name,
+                $key['name'],
                 '{{%freeform_webhooks_form_relations}}'
             );
         }
 
-        $this->dropTableIfExists('{{%freeform_webhooks}}');
-        $this->dropTableIfExists('{{%freeform_webhooks_form_relations}}');
+        $this->dropTable('{{%freeform_webhooks}}');
+        $this->dropTable('{{%freeform_webhooks_form_relations}}');
 
         return true;
     }

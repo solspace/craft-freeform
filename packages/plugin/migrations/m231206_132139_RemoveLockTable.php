@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m231206_132139_RemoveLockTable extends Migration
+class m231206_132139_RemoveLockTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $this->dropTableIfExists('{{%freeform_lock}}');
+        $this->dropTable('{{%freeform_lock}}');
 
         return true;
     }

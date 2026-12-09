@@ -2,11 +2,11 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
-class m240429_120039_CreateFormSitesMapTable extends Migration
+class m240429_120039_CreateFormSitesMapTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -49,16 +49,12 @@ class m240429_120039_CreateFormSitesMapTable extends Migration
             ForeignKey::CASCADE
         );
 
-        $formIds = (new Query())
-            ->select('id')
-            ->from('{{%freeform_forms}}')
-            ->column()
+        $formIds = DB::table('freeform_forms')
+            ->pluck('id')->all()
         ;
 
-        $siteIds = (new Query())
-            ->select('id')
-            ->from('{{%sites}}')
-            ->column()
+        $siteIds = DB::table('sites')
+            ->pluck('id')->all()
         ;
 
         foreach ($formIds as $formId) {
@@ -76,7 +72,7 @@ class m240429_120039_CreateFormSitesMapTable extends Migration
     public function safeDown(): bool
     {
         $this->dropAllForeignKeysToTable('{{%freeform_forms_sites}}');
-        $this->dropTableIfExists('{{%freeform_forms_sites}}');
+        $this->dropTable('{{%freeform_forms_sites}}');
 
         return true;
     }

@@ -2,18 +2,18 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\helpers\MigrationHelper;
+use Illuminate\Support\Facades\Log;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m240819_104209_AddTranslationTable migration.
  */
-class m240819_104209_AddTranslationTable extends Migration
+class m240819_104209_AddTranslationTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
         if ($this->db->tableExists('{{%freeform_forms_translations}}')) {
-            \Craft::warning("Table 'freeform_forms_translations' already exists. Skipping migration.", __METHOD__);
+            Log::warning("Table 'freeform_forms_translations' already exists. Skipping migration.", ['category' => __METHOD__]);
 
             return true;
         }
@@ -61,7 +61,7 @@ class m240819_104209_AddTranslationTable extends Migration
 
     public function safeDown(): bool
     {
-        MigrationHelper::dropTableIfExists('{{%freeform_forms_translations}}', $this);
+        $this->dropTable('{{%freeform_forms_translations}}');
 
         return true;
     }

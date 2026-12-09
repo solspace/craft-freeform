@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
-class m240415_150746_CreateSubmitFormRuleTable extends Migration
+class m240415_150746_CreateSubmitFormRuleTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -48,7 +48,7 @@ class m240415_150746_CreateSubmitFormRuleTable extends Migration
     public function safeDown(): bool
     {
         $this->dropAllForeignKeysToTable('{{%freeform_rules_submit_form}}');
-        $this->dropTableIfExists('{{%freeform_rules_submit_form}}');
+        $this->dropTable('{{%freeform_rules_submit_form}}');
 
         return true;
     }

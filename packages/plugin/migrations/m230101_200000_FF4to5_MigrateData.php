@@ -2,14 +2,14 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
-use craft\helpers\StringHelper;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Library\Helpers\HashHelper;
-use Solspace\Freeform\Library\Helpers\StringHelper as FreeformStringHelper;
+use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Rules\Condition;
 use Solspace\Freeform\Library\Rules\Rule;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
@@ -24,9 +24,8 @@ use Solspace\Freeform\Records\Rules\PageRuleRecord;
 use Solspace\Freeform\Records\Rules\RuleConditionRecord;
 use Solspace\Freeform\Records\Rules\RuleRecord;
 use Solspace\Freeform\Records\Rules\SubmitFormRuleRecord;
-use yii\db\Expression;
 
-class m230101_200000_FF4to5_MigrateData extends Migration
+class m230101_200000_FF4to5_MigrateData extends Craft6SchemaMigration
 {
     private const IGNORED_FIELD_TYPES = [
         'cc_details',
@@ -60,18 +59,12 @@ class m230101_200000_FF4to5_MigrateData extends Migration
 
     private function migrateLayoutData(): void
     {
-        $layouts = (new Query())
-            ->select('layoutJson')
-            ->from(FormRecord::TABLE)
-            ->indexBy('id')
-            ->column()
+        $layouts = DB::table(SoftSchema::softName(FormRecord::TABLE))
+            ->pluck('layoutJson', 'id')->all()
         ;
 
-        $this->globalFieldData = (new Query())
-            ->select('*')
-            ->from('{{%freeform_fields}}')
-            ->indexBy('id')
-            ->all()
+        $this->globalFieldData = DB::table('freeform_fields')
+            ->get()->keyBy('id')->map(static fn (object $row): array => (array) $row)->all()
         ;
 
         $this->renameOldFieldColumns();
@@ -656,7 +649,7 @@ class m230101_200000_FF4to5_MigrateData extends Migration
             return;
         }
 
-        $recipients = FreeformStringHelper::extractSeparatedValues($data->recipients ?? '', ',');
+        $recipients = StringHelper::extractSeparatedValues($data->recipients ?? '', ',');
         if (empty($recipients)) {
             return;
         }
@@ -755,7 +748,7 @@ class m230101_200000_FF4to5_MigrateData extends Migration
 
     private function processRules(int $formId, \stdClass $props): void
     {
-        $currentTime = new Expression('NOW()');
+        $currentTime = gmdate('Y-m-d H:i:s');
 
         $rules = $props->rules ?? null;
         if (!$rules || empty($rules->list)) {
@@ -879,7 +872,7 @@ class m230101_200000_FF4to5_MigrateData extends Migration
 
     private function processCriteria(int $ruleId, array $criteriaList): void
     {
-        $currentTime = new Expression('NOW()');
+        $currentTime = gmdate('Y-m-d H:i:s');
 
         foreach ($criteriaList as $criteria) {
             $conditionField = $this->fieldMap[$criteria->hash] ?? null;
@@ -911,16 +904,15 @@ class m230101_200000_FF4to5_MigrateData extends Migration
 
     private function renameOldFieldColumns(): void
     {
-        $schema = $this->db->getSchema();
-        $tables = $schema->getTableSchemas();
-        $prefix = $this->db->tablePrefix;
+        $tables = SoftSchema::tableNames();
+        $prefix = preg_quote(SoftSchema::tablePrefix(), '/');
 
         foreach ($tables as $table) {
-            if (!preg_match("/{$prefix}(freeform_submissions_.*_(\\d+))$/", $table->name)) {
+            if (!preg_match("/^{$prefix}(freeform_submissions_.*_(\\d+))$/", $table)) {
                 continue;
             }
 
-            $columns = $table->getColumnNames();
+            $columns = SoftSchema::columnNames($table);
             foreach ($columns as $column) {
                 if (!preg_match('/_(\d+)$/', $column, $matches)) {
                     continue;
@@ -928,11 +920,9 @@ class m230101_200000_FF4to5_MigrateData extends Migration
 
                 $fieldId = $matches[1];
 
-                $this->renameColumn($table->name, $column, 'old_'.$fieldId);
+                $this->renameColumn($table, $column, 'old_'.$fieldId);
             }
         }
-
-        $schema->getTableSchemas('', true);
     }
 
     private function renameDatabaseColumn(int $formId, FormFieldRecord $record, \stdClass $props): void
@@ -942,13 +932,12 @@ class m230101_200000_FF4to5_MigrateData extends Migration
             return;
         }
 
-        $schema = $this->db->getSchema();
-        $tables = $schema->getTableSchemas();
-        $prefix = \Craft::$app->db->tablePrefix;
+        $tables = SoftSchema::tableNames();
+        $prefix = preg_quote(SoftSchema::tablePrefix(), '/');
 
         $table = null;
         foreach ($tables as $databaseTable) {
-            if (preg_match("/{$prefix}(freeform_submissions_.*_{$formId})$/", $databaseTable->name)) {
+            if (preg_match("/^{$prefix}(freeform_submissions_.*_{$formId})$/", $databaseTable)) {
                 $table = $databaseTable;
 
                 break;
@@ -959,7 +948,7 @@ class m230101_200000_FF4to5_MigrateData extends Migration
             return;
         }
 
-        $columns = $table->getColumnNames();
+        $columns = SoftSchema::columnNames($table);
         $oldColumnName = null;
         if (isset($props->id)) {
             foreach ($columns as $column) {
@@ -980,10 +969,10 @@ class m230101_200000_FF4to5_MigrateData extends Migration
         $newColumnName = $handle.'_'.$record->id;
 
         if ($oldColumnName) {
-            $this->alterColumn($table->name, $oldColumnName, 'text');
-            $this->renameColumn($table->name, $oldColumnName, $newColumnName);
+            $this->alterColumn($table, $oldColumnName, $this->text());
+            $this->renameColumn($table, $oldColumnName, $newColumnName);
         } else {
-            $this->addColumn($table->name, $newColumnName, $this->text());
+            $this->addColumn($table, $newColumnName, $this->text());
         }
     }
 

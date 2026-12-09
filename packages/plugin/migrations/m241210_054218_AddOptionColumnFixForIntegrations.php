@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m241210_054218_AddOptionColumnFixForIntegrations extends Migration
+class m241210_054218_AddOptionColumnFixForIntegrations extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m231128_142144_AddLinkToPaymentsTable migration.
  */
-class m231128_142144_AddLinkToPaymentsTable extends Migration
+class m231128_142144_AddLinkToPaymentsTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

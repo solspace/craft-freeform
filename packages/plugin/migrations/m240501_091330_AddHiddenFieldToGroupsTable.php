@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m240501_091330_AddHiddenFieldToGroupsTable migration.
  */
-class m240501_091330_AddHiddenFieldToGroupsTable extends Migration
+class m240501_091330_AddHiddenFieldToGroupsTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

@@ -2,19 +2,16 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m241126_113656_UpdateTableLayoutProperties extends Migration
+class m241126_113656_UpdateTableLayoutProperties extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $rows = (new Query())
-            ->select(['metadata'])
-            ->from('{{%freeform_forms_fields}}')
+        $rows = DB::table('freeform_forms_fields')
             ->where(['type' => 'Solspace\Freeform\Fields\Implementations\Pro\TableField'])
-            ->indexBy('id')
-            ->column()
+            ->pluck('metadata', 'id')->all()
         ;
 
         foreach ($rows as $id => $metadata) {

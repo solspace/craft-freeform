@@ -2,23 +2,20 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use yii\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m240315_100655_UserIntegrationMultiGroupChoice migration.
  */
-class m240315_100655_UserIntegrationMultiGroupChoice extends Migration
+class m240315_100655_UserIntegrationMultiGroupChoice extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $results = (new Query())
-            ->select('fi.[[metadata]]')
-            ->from('{{%freeform_forms_integrations}} fi')
-            ->innerJoin('{{%freeform_integrations}} i', '[[fi.integrationId]] = [[i.id]]')
-            ->where(['i.[[class]]' => 'Solspace\Freeform\Integrations\Elements\User\User'])
-            ->indexBy('fi.id')
-            ->column()
+        $results = DB::table('freeform_forms_integrations as fi')
+            ->join('freeform_integrations as i', 'fi.integrationId', '=', 'i.id')
+            ->where('i.class', 'Solspace\Freeform\Integrations\Elements\User\User')
+            ->pluck('fi.metadata', 'fi.id')->all()
         ;
 
         foreach ($results as $id => $row) {
@@ -41,13 +38,10 @@ class m240315_100655_UserIntegrationMultiGroupChoice extends Migration
 
     public function safeDown(): bool
     {
-        $results = (new Query())
-            ->select('fi.[[metadata]]')
-            ->from('{{%freeform_forms_integrations}} fi')
-            ->innerJoin('{{%freeform_integrations}} i', '[[fi.integrationId]] = [[i.id]]')
-            ->where(['i.[[class]]' => 'Solspace\Freeform\Integrations\Elements\User\User'])
-            ->indexBy('fi.id')
-            ->column()
+        $results = DB::table('freeform_forms_integrations as fi')
+            ->join('freeform_integrations as i', 'fi.integrationId', '=', 'i.id')
+            ->where('i.class', 'Solspace\Freeform\Integrations\Elements\User\User')
+            ->pluck('fi.metadata', 'fi.id')->all()
         ;
 
         foreach ($results as $id => $row) {

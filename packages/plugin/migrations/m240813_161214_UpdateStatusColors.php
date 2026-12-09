@@ -2,21 +2,18 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m240813_161214_UpdateStatusColors migration.
  */
-class m240813_161214_UpdateStatusColors extends Migration
+class m240813_161214_UpdateStatusColors extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $results = (new Query())
-            ->select(['color'])
-            ->from('{{%freeform_statuses}}')
-            ->indexBy('id')
-            ->column()
+        $results = DB::table('freeform_statuses')
+            ->pluck('color', 'id')->all()
         ;
 
         foreach ($results as $id => $color) {

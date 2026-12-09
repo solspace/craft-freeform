@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m240814_120443_RefactorGridAndFlexboxFormattingTemplatePaths extends Migration
+class m240814_120443_RefactorGridAndFlexboxFormattingTemplatePaths extends Craft6SchemaMigration
 {
     private const REPLACE_PATTERN = [
         'grid.twig' => 'grid/index.twig',
@@ -14,11 +14,8 @@ class m240814_120443_RefactorGridAndFlexboxFormattingTemplatePaths extends Migra
 
     public function safeUp(): bool
     {
-        $results = (new Query())
-            ->select(['metadata'])
-            ->from('{{%freeform_forms}}')
-            ->indexBy('id')
-            ->column()
+        $results = DB::table('freeform_forms')
+            ->pluck('metadata', 'id')->all()
         ;
 
         foreach ($results as $formId => $metadata) {
@@ -49,11 +46,8 @@ class m240814_120443_RefactorGridAndFlexboxFormattingTemplatePaths extends Migra
 
     public function safeDown(): bool
     {
-        $results = (new Query())
-            ->select(['metadata'])
-            ->from('{{%freeform_forms}}')
-            ->indexBy('id')
-            ->column()
+        $results = DB::table('freeform_forms')
+            ->pluck('metadata', 'id')->all()
         ;
 
         foreach ($results as $formId => $metadata) {

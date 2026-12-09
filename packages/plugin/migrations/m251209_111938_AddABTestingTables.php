@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m251209_111938_AddABTestingTables extends Migration
+class m251209_111938_AddABTestingTables extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -173,22 +173,22 @@ class m251209_111938_AddABTestingTables extends Migration
             $this->dropForeignKeyIfExists('{{%freeform_ab_tests_assignments}}', ['userId']);
             $this->dropForeignKeyIfExists('{{%freeform_ab_tests_assignments}}', ['abTestId']);
             $this->dropForeignKeyIfExists('{{%freeform_ab_tests_assignments}}', ['abVariantId']);
-            $this->dropTableIfExists('{{%freeform_ab_tests_assignments}}');
+            $this->dropTable('{{%freeform_ab_tests_assignments}}');
         }
 
         if ($this->db->tableExists('{{%freeform_ab_tests_statistics}}')) {
             $this->dropForeignKeyIfExists('{{%freeform_ab_tests_statistics}}', ['abTestId']);
             $this->dropForeignKeyIfExists('{{%freeform_ab_tests_statistics}}', ['formId']);
-            $this->dropTableIfExists('{{%freeform_ab_tests_statistics}}');
+            $this->dropTable('{{%freeform_ab_tests_statistics}}');
         }
 
         if ($this->db->tableExists('{{%freeform_ab_tests_variants}}')) {
             $this->dropForeignKeyIfExists('{{%freeform_ab_tests_variants}}', ['abTestId']);
             $this->dropForeignKeyIfExists('{{%freeform_ab_tests_variants}}', ['formId']);
-            $this->dropTableIfExists('{{%freeform_ab_tests_variants}}');
+            $this->dropTable('{{%freeform_ab_tests_variants}}');
         }
 
-        $this->dropTableIfExists('{{%freeform_ab_tests}}');
+        $this->dropTable('{{%freeform_ab_tests}}');
 
         return true;
     }

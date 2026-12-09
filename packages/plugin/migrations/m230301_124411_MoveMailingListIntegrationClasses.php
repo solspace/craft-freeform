@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m230301_124411_MoveMailingListIntegrationClasses migration.
  */
-class m230301_124411_MoveMailingListIntegrationClasses extends Migration
+class m230301_124411_MoveMailingListIntegrationClasses extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

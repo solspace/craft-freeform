@@ -2,11 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
-use yii\db\Expression;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250724_111642_AddDigestDateToNotificationLogTable extends Migration
+class m250724_111642_AddDigestDateToNotificationLogTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -17,21 +19,14 @@ class m250724_111642_AddDigestDateToNotificationLogTable extends Migration
         // Check if table exists before touching anything
         $schema = $this->db->getTableSchema($table);
         if (!$schema) {
-            \Craft::warning("Skipping digestDate migration: {$table} does not exist", __METHOD__);
+            Log::warning("Skipping digestDate migration: {$table} does not exist", ['category' => __METHOD__]);
 
             return true;
         }
 
-        // Determine correct casting expression based on DB driver
-        $driver = \Craft::$app->getDb()->getDriverName();
-
-        // Use Yii auto-quoting for column name
-        $castDateExpr = 'pgsql' === $driver
-            ? 'CAST([[dateCreated]] AS DATE)'
-            : 'CAST([[dateCreated]] AS DATE)';
-
-        // Alias should ALWAYS be plain `digestDate`
-        $alias = 'digestDate';
+        $dateCreated = SoftSchema::quoteColumn('dateCreated');
+        $castDateExpr = 'sqlite' === $this->db->getDriverName() ? "DATE({$dateCreated})" : "CAST({$dateCreated} AS DATE)";
+        $alias = SoftSchema::quoteColumn('digestDate');
 
         // Add digestDate column if missing
         if (!$schema->getColumn($column)) {
@@ -50,24 +45,20 @@ class m250724_111642_AddDigestDateToNotificationLogTable extends Migration
         );
 
         // Dedupe: keep latest ID per (type, digestDate)
-        $rows = (new Query())
+        $rows = DB::table(SoftSchema::softName($table))
             ->select([
                 'id',
                 'type',
                 new Expression("{$castDateExpr} AS {$alias}"),
             ])
-            ->from($table)
-            ->orderBy(['id' => \SORT_DESC])
-            ->all()
+            ->orderByDesc('id')
+            ->get()->map(static fn (object $row): array => (array) $row)->all()
         ;
 
         $seen = [];
         foreach ($rows as $row) {
             if (!isset($row['digestDate'])) {
-                \Craft::warning(
-                    'Skipping row with missing digestDate: '.json_encode($row),
-                    __METHOD__
-                );
+                Log::warning('Skipping row with missing digestDate', ['id' => $row['id']]);
 
                 continue;
             }
@@ -76,10 +67,7 @@ class m250724_111642_AddDigestDateToNotificationLogTable extends Migration
 
             // Remove duplicates
             if (isset($seen[$key])) {
-                \Craft::$app->db->createCommand()
-                    ->delete($table, ['id' => $row['id']])
-                    ->execute()
-                ;
+                $this->delete($table, ['id' => $row['id']]);
             } else {
                 $seen[$key] = true;
             }
@@ -89,8 +77,8 @@ class m250724_111642_AddDigestDateToNotificationLogTable extends Migration
         $this->alterColumn($table, $column, $this->date()->notNull());
 
         // Add unique index if missing
-        $existingIndexes = \Craft::$app->db->schema->getTableIndexes($table);
-        $indexNames = array_map(static fn ($i) => $i->name ?? null, $existingIndexes);
+        $existingIndexes = SoftSchema::indexes($table);
+        $indexNames = array_column($existingIndexes, 'name');
 
         if (!\in_array($indexName, $indexNames, true)) {
             $this->createIndex(
@@ -116,8 +104,8 @@ class m250724_111642_AddDigestDateToNotificationLogTable extends Migration
         }
 
         // Drop unique index
-        $existingIndexes = \Craft::$app->db->schema->getTableIndexes($table);
-        $indexNames = array_map(static fn ($i) => $i->name ?? null, $existingIndexes);
+        $existingIndexes = SoftSchema::indexes($table);
+        $indexNames = array_column($existingIndexes, 'name');
 
         if (\in_array($indexName, $indexNames, true)) {
             $this->dropIndex($indexName, $table);

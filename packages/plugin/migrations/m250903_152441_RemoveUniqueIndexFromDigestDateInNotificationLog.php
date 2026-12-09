@@ -2,9 +2,10 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250903_152441_RemoveUniqueIndexFromDigestDateInNotificationLog extends Migration
+class m250903_152441_RemoveUniqueIndexFromDigestDateInNotificationLog extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -14,10 +15,10 @@ class m250903_152441_RemoveUniqueIndexFromDigestDateInNotificationLog extends Mi
             return true;
         }
 
-        $indexes = $this->db->schema->getTableIndexes($table);
+        $indexes = SoftSchema::indexes($table);
         foreach ($indexes as $index) {
-            $columns = $index->columnNames;
-            if (2 !== \count($columns) || true !== $index->isUnique) {
+            $columns = $index['columns'];
+            if (2 !== \count($columns) || true !== $index['unique']) {
                 continue;
             }
 
@@ -25,7 +26,7 @@ class m250903_152441_RemoveUniqueIndexFromDigestDateInNotificationLog extends Mi
             $hasDigestDate = \in_array('digestDate', $columns, true);
 
             if ($hasType && $hasDigestDate) {
-                $this->dropIndex($index->name, $table);
+                $this->dropIndex($index['name'], $table);
             }
         }
 
@@ -47,10 +48,10 @@ class m250903_152441_RemoveUniqueIndexFromDigestDateInNotificationLog extends Mi
             return true;
         }
 
-        $indexes = $this->db->schema->getTableIndexes($table);
+        $indexes = SoftSchema::indexes($table);
         foreach ($indexes as $index) {
-            $columns = $index->columnNames;
-            if (3 !== \count($columns) || true !== $index->isUnique) {
+            $columns = $index['columns'];
+            if (3 !== \count($columns) || true !== $index['unique']) {
                 continue;
             }
 
@@ -59,7 +60,7 @@ class m250903_152441_RemoveUniqueIndexFromDigestDateInNotificationLog extends Mi
             $hasIdentifier = \in_array('identifier', $columns, true);
 
             if ($hasType && $hasDigestDate && $hasIdentifier) {
-                $this->dropIndex($index->name, $table);
+                $this->dropIndex($index['name'], $table);
             }
         }
 

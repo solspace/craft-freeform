@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m240521_110910_CreateLimitedUsersTable migration.
  */
-class m240521_110910_CreateLimitedUsersTable extends Migration
+class m240521_110910_CreateLimitedUsersTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -26,7 +26,7 @@ class m240521_110910_CreateLimitedUsersTable extends Migration
 
     public function safeDown(): bool
     {
-        $this->dropTableIfExists('{{%freeform_limited_users}}');
+        $this->dropTable('{{%freeform_limited_users}}');
 
         return true;
     }

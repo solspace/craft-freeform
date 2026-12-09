@@ -2,9 +2,10 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250121_085946_AddForeignKeyToAssetsInUnfinalizedAssets extends Migration
+class m250121_085946_AddForeignKeyToAssetsInUnfinalizedAssets extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -23,10 +24,10 @@ class m250121_085946_AddForeignKeyToAssetsInUnfinalizedAssets extends Migration
 
     public function safeDown(): bool
     {
-        $foreignKeys = $this->getDb()->getSchema()->getTableForeignKeys('{{%freeform_unfinalized_files}}');
+        $foreignKeys = SoftSchema::foreignKeys('{{%freeform_unfinalized_files}}');
         foreach ($foreignKeys as $foreignKey) {
-            if ($foreignKey->columnNames === ['assetId']) {
-                $this->dropForeignKey($foreignKey->name, '{{%freeform_unfinalized_files}}');
+            if ($foreignKey['columns'] === ['assetId']) {
+                $this->dropForeignKey($foreignKey['name'], '{{%freeform_unfinalized_files}}');
             }
         }
 

@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
 /**
  * m231219_105754_AddUsersToFormsTable migration.
  */
-class m231219_105754_AddUsersToFormsTable extends Migration
+class m231219_105754_AddUsersToFormsTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

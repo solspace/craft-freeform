@@ -2,14 +2,15 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Illuminate\Support\Facades\Log;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250820_053933_AddTrackingParametersTable extends Migration
+class m250820_053933_AddTrackingParametersTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
         if ($this->db->tableExists('{{%freeform_submissions_tracking_parameters}}')) {
-            \Craft::warning("Table 'freeform_submissions_tracking_parameters' already exists. Skipping migration.", __METHOD__);
+            Log::warning("Table 'freeform_submissions_tracking_parameters' already exists. Skipping migration.", ['category' => __METHOD__]);
 
             return true;
         }
@@ -47,7 +48,7 @@ class m250820_053933_AddTrackingParametersTable extends Migration
 
     public function safeDown(): bool
     {
-        $this->dropTableIfExists('{{%freeform_submissions_tracking_parameters}}');
+        $this->dropTable('{{%freeform_submissions_tracking_parameters}}');
 
         return true;
     }

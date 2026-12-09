@@ -2,15 +2,16 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Illuminate\Support\Facades\Log;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
-class m250902_103829_AddIntegrationRulesTable extends Migration
+class m250902_103829_AddIntegrationRulesTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
         if ($this->db->tableExists('{{%freeform_rules_integrations}}')) {
-            \Craft::warning("Table 'freeform_rules_integrations' already exists. Skipping migration.", __METHOD__);
+            Log::warning("Table 'freeform_rules_integrations' already exists. Skipping migration.", ['category' => __METHOD__]);
 
             return true;
         }

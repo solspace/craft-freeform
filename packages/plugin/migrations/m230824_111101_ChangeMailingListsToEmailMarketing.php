@@ -2,14 +2,14 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
 /**
  * m230824_111101_ChangeMailingListsToEmailMarketing migration.
  */
-class m230824_111101_ChangeMailingListsToEmailMarketing extends Migration
+class m230824_111101_ChangeMailingListsToEmailMarketing extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -28,13 +28,11 @@ class m230824_111101_ChangeMailingListsToEmailMarketing extends Migration
             ForeignKey::CASCADE
         );
 
-        $mailingListIntegrations = (new Query())
+        $mailingListIntegrations = DB::table('freeform_integrations')
             ->select(['id', 'class', 'type'])
-            ->from('{{%freeform_integrations}}')
             ->where(['type' => 'mailing-lists'])
             ->orWhere(['type' => 'mailing-list'])
-            ->indexBy('id')
-            ->all()
+            ->get()->keyBy('id')->map(static fn (object $row): array => (array) $row)->all()
         ;
 
         foreach ($mailingListIntegrations as $id => $integration) {
@@ -72,12 +70,10 @@ class m230824_111101_ChangeMailingListsToEmailMarketing extends Migration
             ForeignKey::CASCADE
         );
 
-        $mailingListIntegrations = (new Query())
+        $mailingListIntegrations = DB::table('freeform_integrations')
             ->select(['id', 'class', 'type'])
-            ->from('{{%freeform_integrations}}')
             ->where(['type' => 'email-marketing'])
-            ->indexBy('id')
-            ->all()
+            ->get()->keyBy('id')->map(static fn (object $row): array => (array) $row)->all()
         ;
 
         foreach ($mailingListIntegrations as $id => $integration) {

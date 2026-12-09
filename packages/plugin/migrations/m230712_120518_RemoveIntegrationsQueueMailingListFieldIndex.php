@@ -2,18 +2,19 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m230712_120518_RemoveIntegrationsQueueMailingListFieldIndex migration.
  */
-class m230712_120518_RemoveIntegrationsQueueMailingListFieldIndex extends Migration
+class m230712_120518_RemoveIntegrationsQueueMailingListFieldIndex extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $foreignKeys = $this->db->schema->getTableForeignKeys('{{%freeform_integrations_queue}}');
+        $foreignKeys = SoftSchema::foreignKeys('{{%freeform_integrations_queue}}');
         foreach ($foreignKeys as $key) {
-            if ('freeform_integrations_queue_id_fk' === $key->name) {
+            if ('freeform_integrations_queue_id_fk' === $key['name']) {
                 $this->dropForeignKey(
                     'freeform_integrations_queue_id_fk',
                     '{{%freeform_integrations_queue}}'

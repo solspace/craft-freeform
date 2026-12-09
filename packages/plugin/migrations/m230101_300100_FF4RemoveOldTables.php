@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m230101_300100_FF4RemoveOldTables extends Migration
+class m230101_300100_FF4RemoveOldTables extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -23,7 +23,7 @@ class m230101_300100_FF4RemoveOldTables extends Migration
 
     private function removeOldFieldsTable(): void
     {
-        $this->dropTableIfExists('{{%freeform_fields}}');
+        $this->dropTable('{{%freeform_fields}}');
     }
 
     private function removeUnusedFormColumns(): void

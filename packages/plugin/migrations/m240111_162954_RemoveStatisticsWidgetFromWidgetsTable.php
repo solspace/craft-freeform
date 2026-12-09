@@ -2,17 +2,16 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\records\Widget;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m240111_162954_RemoveStatisticsWidgetFromWidgetsTable migration.
  */
-class m240111_162954_RemoveStatisticsWidgetFromWidgetsTable extends Migration
+class m240111_162954_RemoveStatisticsWidgetFromWidgetsTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        Widget::deleteAll(['type' => 'Solspace\Freeform\Widgets\StatisticsWidget']);
+        $this->delete('widgets', ['type' => 'Solspace\Freeform\Widgets\StatisticsWidget']);
 
         return true;
     }

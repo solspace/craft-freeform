@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m230725_124256_AddCategoryToCrmFields migration.
  */
-class m230725_124256_AddCategoryToCrmFields extends Migration
+class m230725_124256_AddCategoryToCrmFields extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

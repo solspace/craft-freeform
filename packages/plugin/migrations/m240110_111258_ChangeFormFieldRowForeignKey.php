@@ -2,24 +2,23 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
-class m240110_111258_ChangeFormFieldRowForeignKey extends Migration
+class m240110_111258_ChangeFormFieldRowForeignKey extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $table = $this->db->getTableSchema('{{%freeform_forms_fields}}', true);
-        foreach ($table->foreignKeys as $key => $foreignKey) {
-            if (!str_contains($foreignKey[0], 'freeform_forms_rows')) {
+        foreach (SoftSchema::foreignKeys('{{%freeform_forms_fields}}') as $foreignKey) {
+            if ($foreignKey['foreign_table'] !== SoftSchema::rawName('freeform_forms_rows')
+                || $foreignKey['columns'] !== ['rowId']
+                || $foreignKey['foreign_columns'] !== ['id']
+            ) {
                 continue;
             }
 
-            if (!isset($foreignKey['rowId']) || 'id' !== $foreignKey['rowId']) {
-                continue;
-            }
-
-            $this->dropForeignKey($key, '{{%freeform_forms_fields}}');
+            $this->dropForeignKey($foreignKey['name'], '{{%freeform_forms_fields}}');
 
             $this->alterColumn(
                 '{{%freeform_forms_fields}}',

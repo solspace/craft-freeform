@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
-class m230101_100060_FF4to5_MigrateConditionalRules extends Migration
+class m230101_100060_FF4to5_MigrateConditionalRules extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m241206_123733_AddIsHiddenToSubmissions extends Migration
+class m241206_123733_AddIsHiddenToSubmissions extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

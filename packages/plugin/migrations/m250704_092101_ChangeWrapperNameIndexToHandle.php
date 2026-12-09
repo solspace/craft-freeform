@@ -2,15 +2,15 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250704_092101_ChangeWrapperNameIndexToHandle extends Migration
+class m250704_092101_ChangeWrapperNameIndexToHandle extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
         $table = '{{%freeform_notification_template_wrappers}}';
 
-        if (!\Craft::$app->getDb()->tableExists($table)) {
+        if (!$this->db->tableExists($table)) {
             return true;
         }
 
@@ -43,7 +43,7 @@ class m250704_092101_ChangeWrapperNameIndexToHandle extends Migration
     {
         $table = '{{%freeform_notification_template_wrappers}}';
 
-        if (!\Craft::$app->getDb()->tableExists($table)) {
+        if (!$this->db->tableExists($table)) {
             return true;
         }
 

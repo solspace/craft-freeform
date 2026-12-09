@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m230809_081815_AddCategoryToMailingListFields migration.
  */
-class m230809_081815_AddCategoryToMailingListFields extends Migration
+class m230809_081815_AddCategoryToMailingListFields extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

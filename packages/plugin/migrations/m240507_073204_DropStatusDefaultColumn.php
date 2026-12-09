@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m240507_073204_DropStatusDefaultColumn extends Migration
+class m240507_073204_DropStatusDefaultColumn extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

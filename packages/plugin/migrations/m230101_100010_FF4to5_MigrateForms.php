@@ -2,18 +2,19 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
-use craft\helpers\StringHelper;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\FormLimiting;
 use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Form\Settings\Implementations\GeneralSettings;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
+use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Models\Settings;
 
-class m230101_100010_FF4to5_MigrateForms extends Migration
+class m230101_100010_FF4to5_MigrateForms extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -33,23 +34,21 @@ class m230101_100010_FF4to5_MigrateForms extends Migration
 
     private function processForms(): bool
     {
-        $propertyProvider = \Craft::$container->get(PropertyProvider::class);
+        $propertyProvider = app(PropertyProvider::class);
 
         // Add form columns
         $this->createIndex(null, '{{%freeform_forms}}', ['order']);
 
         // Migrate form data
-        $formData = (new Query())
-            ->select('*')
-            ->from('{{%freeform_forms}}')
-            ->all()
+        $formData = DB::table('freeform_forms')
+            ->get()->map(static fn (object $row): array => (array) $row)->all()
         ;
 
         /** @var Settings $settings */
         $settings = Freeform::getInstance()->getSettings();
         $defaults = $settings->defaults;
 
-        $prefix = \Craft::$app->db->tablePrefix;
+        $prefix = SoftSchema::tablePrefix();
         $prefixLength = \strlen($prefix);
         $maxHandleSize = 36 - $prefixLength;
 
@@ -87,10 +86,9 @@ class m230101_100010_FF4to5_MigrateForms extends Migration
                     $checkHandle = StringHelper::truncate($baseHandle, $maxHandleSize - \strlen((string) $suffix), '').$suffix;
                 }
 
-                $handleExists = (new Query())
-                    ->from('{{%freeform_forms}}')
+                $handleExists = DB::table('freeform_forms')
                     ->where(['handle' => $checkHandle])
-                    ->andWhere(['not', ['id' => $id]]) // Don't conflict with current form
+                    ->where('id', '<>', $id) // Don't conflict with current form
                     ->exists()
                 ;
 
@@ -108,9 +106,9 @@ class m230101_100010_FF4to5_MigrateForms extends Migration
                 [
                     'name' => $form->name,
                     'handle' => $formHandle,
-                    'type' => $formData->formType ?? $data['type'] ?? 'Solspace\Freeform\Form\Types\Regular',
+                    'type' => $form->formType ?? $data['type'] ?? 'Solspace\Freeform\Form\Types\Regular',
                     'submissionTitle' => $form->submissionTitleFormat,
-                    'formattingTemplate' => $this->transformTemplate($form->formTemplate),
+                    'formattingTemplate' => $this->transformTemplate($form->formTemplate ?? null),
                     'description' => $form->description,
                     'color' => $form->color,
                     'attributes' => [
@@ -129,8 +127,7 @@ class m230101_100010_FF4to5_MigrateForms extends Migration
                 $behavior,
                 [
                     'ajax' => $form->ajaxEnabled ?? true,
-                    'showProcessingSpinner' => $validation->showSpinner ?? $defaults->settings->processing->showIndicator->getValue(),
-                    'showProcessingText' => $validation->showLoadingText ?? $defaults->settings->processing->showText->getValue(),
+                    'processingDisplay' => $defaults->settings->processing->processingDisplay->getValue(),
                     'processingText' => $validation->loadingText ?? $defaults->settings->processing->processingText->getValue(),
                     'successBehavior' => $this->extractSuccessBehavior($data, $defaults),
                     'successTemplate' => $this->extractSuccessTemplate($data, $defaults),
@@ -162,19 +159,16 @@ class m230101_100010_FF4to5_MigrateForms extends Migration
 
     private function applyFormHandleChangesToMatchingSubmissionsTable(): void
     {
-        $forms = (new Query())
-            ->select(['id', 'handle'])
-            ->from('{{%freeform_forms}}')
-            ->pairs()
+        $forms = DB::table('freeform_forms')
+            ->pluck('handle', 'id')->all()
         ;
 
-        $prefix = \Craft::$app->db->tablePrefix;
+        $prefix = SoftSchema::tablePrefix();
         $prefixLength = \strlen($prefix);
         $maxHandleSize = 36 - $prefixLength;
 
-        $tables = $this->db->schema->getTableSchemas();
-        foreach ($tables as $table) {
-            if (!preg_match("/{$prefix}(freeform_submissions_.*_(\\d+))$/", $table->name, $matches)) {
+        foreach (SoftSchema::tableNames() as $table) {
+            if (!preg_match('/^'.preg_quote($prefix, '/').'(freeform_submissions_.*_(\d+))$/', $table, $matches)) {
                 continue;
             }
 
@@ -250,7 +244,7 @@ class m230101_100010_FF4to5_MigrateForms extends Migration
         return $defaults->settings->successAndErrors->successBehavior->getValue();
     }
 
-    private function extractSuccessTemplate(array $form, Defaults $defaults): string
+    private function extractSuccessTemplate(array $form, Defaults $defaults): ?string
     {
         if (isset($form['metadata'])) {
             $metadata = json_decode($form['metadata'] ?: '[]', true);
@@ -262,7 +256,7 @@ class m230101_100010_FF4to5_MigrateForms extends Migration
         return $defaults->settings->successAndErrors->successTemplate->getValue();
     }
 
-    private function transformTemplate(string $template): string
+    private function transformTemplate(?string $template): ?string
     {
         return match ($template) {
             'basic-dark.twig' => 'basic-dark/index.twig',

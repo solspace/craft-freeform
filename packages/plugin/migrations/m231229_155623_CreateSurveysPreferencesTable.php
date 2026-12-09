@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
-class m231229_155623_CreateSurveysPreferencesTable extends Migration
+class m231229_155623_CreateSurveysPreferencesTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -40,21 +40,18 @@ class m231229_155623_CreateSurveysPreferencesTable extends Migration
             ForeignKey::CASCADE,
         );
 
-        $this->db->createCommand()
-            ->update(
-                '{{%freeform_forms}}',
-                ['type' => 'Solspace\Freeform\Bundles\Form\Types\Surveys\Survey'],
-                ['type' => 'Solspace\SurveysPolls\FormTypes\Survey'],
-            )
-            ->execute()
-        ;
+        $this->update(
+            '{{%freeform_forms}}',
+            ['type' => 'Solspace\Freeform\Bundles\Form\Types\Surveys\Survey'],
+            ['type' => 'Solspace\SurveysPolls\FormTypes\Survey'],
+        );
 
         return true;
     }
 
     public function safeDown(): bool
     {
-        $this->dropTableIfExists('{{%freeform_survey_preferences}}');
+        $this->dropTable('{{%freeform_survey_preferences}}');
 
         return true;
     }

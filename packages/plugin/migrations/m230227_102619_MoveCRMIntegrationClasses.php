@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m230227_102619_MoveCRMIntegrationClasses migration.
  */
-class m230227_102619_MoveCRMIntegrationClasses extends Migration
+class m230227_102619_MoveCRMIntegrationClasses extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

@@ -2,21 +2,18 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m240109_142124_UpdatePageButtonMetadata migration.
  */
-class m240109_142124_UpdatePageButtonMetadata extends Migration
+class m240109_142124_UpdatePageButtonMetadata extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $results = (new Query())
-            ->select(['metadata'])
-            ->from('{{%freeform_forms_pages}}')
-            ->indexBy('id')
-            ->column()
+        $results = DB::table('freeform_forms_pages')
+            ->pluck('metadata', 'id')->all()
         ;
 
         foreach ($results as $id => $metadata) {

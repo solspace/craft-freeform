@@ -2,10 +2,11 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250729_114837_AddIntegrationPermissionsToExistingUsers extends Migration
+class m250729_114837_AddIntegrationPermissionsToExistingUsers extends Craft6SchemaMigration
 {
     private const PERMISSIONS_TABLE = '{{%userpermissions}}';
     private const GROUPS_TABLE = '{{%userpermissions_usergroups}}';
@@ -20,19 +21,16 @@ class m250729_114837_AddIntegrationPermissionsToExistingUsers extends Migration
         ];
 
         // Fetch permission IDs
-        $permissions = (new Query())
-            ->select(['id'])
-            ->from(self::PERMISSIONS_TABLE)
-            ->where(['name' => array_merge($integrationPermissions, [$settingsPermission])])
-            ->indexBy('name')
-            ->column()
+        $permissions = DB::table(SoftSchema::softName(self::PERMISSIONS_TABLE))
+            ->whereIn('name', [...$integrationPermissions, $settingsPermission])
+            ->pluck('id', 'name')->all()
         ;
 
         $integrationIds = [];
         foreach ($integrationPermissions as $permission) {
             if (!isset($permissions[$permission])) {
                 $this->insert(self::PERMISSIONS_TABLE, ['name' => $permission]);
-                $permissions[$permission] = $this->db->getLastInsertID();
+                $permissions[$permission] = DB::table(SoftSchema::softName(self::PERMISSIONS_TABLE))->where('name', $permission)->value('id');
             }
 
             $integrationIds[] = $permissions[$permission];
@@ -46,17 +44,14 @@ class m250729_114837_AddIntegrationPermissionsToExistingUsers extends Migration
         }
 
         // Add to user groups
-        $groupIds = (new Query())
-            ->select('groupId')
-            ->from(self::GROUPS_TABLE)
+        $groupIds = DB::table(SoftSchema::softName(self::GROUPS_TABLE))
             ->where(['permissionId' => $settingsId])
-            ->column()
+            ->pluck('groupId')->all()
         ;
 
         foreach ($groupIds as $groupId) {
             foreach ($integrationIds as $integrationId) {
-                $exists = (new Query())
-                    ->from(self::GROUPS_TABLE)
+                $exists = DB::table(SoftSchema::softName(self::GROUPS_TABLE))
                     ->where(['groupId' => $groupId, 'permissionId' => $integrationId])
                     ->exists()
                 ;
@@ -71,17 +66,14 @@ class m250729_114837_AddIntegrationPermissionsToExistingUsers extends Migration
         }
 
         // Add to users
-        $userIds = (new Query())
-            ->select('userId')
-            ->from(self::USERS_TABLE)
+        $userIds = DB::table(SoftSchema::softName(self::USERS_TABLE))
             ->where(['permissionId' => $settingsId])
-            ->column()
+            ->pluck('userId')->all()
         ;
 
         foreach ($userIds as $userId) {
             foreach ($integrationIds as $integrationId) {
-                $exists = (new Query())
-                    ->from(self::USERS_TABLE)
+                $exists = DB::table(SoftSchema::softName(self::USERS_TABLE))
                     ->where(['userId' => $userId, 'permissionId' => $integrationId])
                     ->exists()
                 ;

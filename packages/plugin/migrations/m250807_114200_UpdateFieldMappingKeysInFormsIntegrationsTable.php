@@ -2,23 +2,21 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
-use craft\helpers\Json;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250807_114200_UpdateFieldMappingKeysInFormsIntegrationsTable extends Migration
+class m250807_114200_UpdateFieldMappingKeysInFormsIntegrationsTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
         // Get all rows from the integrations table
-        $rows = (new Query())
+        $rows = DB::table('freeform_forms_integrations')
             ->select(['id', 'metadata'])
-            ->from('{{%freeform_forms_integrations}}')
-            ->all()
+            ->get()->map(static fn (object $row): array => (array) $row)->all()
         ;
 
         foreach ($rows as $row) {
-            $metadata = Json::decode($row['metadata']);
+            $metadata = json_decode($row['metadata'], true, flags: \JSON_THROW_ON_ERROR);
             if (!$metadata || empty($metadata['fieldMapping'])) {
                 continue;
             }
@@ -28,11 +26,9 @@ class m250807_114200_UpdateFieldMappingKeysInFormsIntegrationsTable extends Migr
                 // Only convert numeric keys (old structure)
                 if (is_numeric($fieldId)) {
                     // Get the field handle from craft_fields
-                    $handle = (new Query())
-                        ->select(['handle'])
-                        ->from('{{%fields}}')
+                    $handle = DB::table('fields')
                         ->where(['id' => (int) $fieldId])
-                        ->scalar()
+                        ->value('handle')
                     ;
 
                     if ($handle) {
@@ -52,7 +48,7 @@ class m250807_114200_UpdateFieldMappingKeysInFormsIntegrationsTable extends Migr
             // Save updated metadata back to the database
             $this->update(
                 '{{%freeform_forms_integrations}}',
-                ['metadata' => Json::encode($metadata)],
+                ['metadata' => json_encode($metadata, \JSON_THROW_ON_ERROR)],
                 ['id' => $row['id']]
             );
         }

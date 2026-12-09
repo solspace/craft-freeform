@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250903_063546_AddIdentifierToNotificationLogs extends Migration
+class m250903_063546_AddIdentifierToNotificationLogs extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m241023_080038_AddPdfTemplateTable extends Migration
+class m241023_080038_AddPdfTemplateTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

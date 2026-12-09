@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250513_104454_AddEmailWrapperTable extends Migration
+class m250513_104454_AddEmailWrapperTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        if (\Craft::$app->getDb()->tableExists('{{%freeform_notification_template_wrappers}}')) {
+        if ($this->db->tableExists('{{%freeform_notification_template_wrappers}}')) {
             return true;
         }
 
@@ -38,7 +38,7 @@ class m250513_104454_AddEmailWrapperTable extends Migration
 
     public function safeDown(): bool
     {
-        $this->dropTableIfExists('{{%freeform_notification_template_wrappers}}');
+        $this->dropTable('{{%freeform_notification_template_wrappers}}');
 
         return true;
     }

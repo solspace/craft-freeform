@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m231116_104621_AlterPaymentTables extends Migration
+class m231116_104621_AlterPaymentTables extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -13,10 +13,10 @@ class m231116_104621_AlterPaymentTables extends Migration
         $this->dropAllForeignKeysToTable('{{%freeform_payments_subscriptions}}');
         $this->dropAllForeignKeysToTable('{{%freeform_payment_gateway_fields}}');
 
-        $this->dropTableIfExists('{{%freeform_payments_payments}}');
-        $this->dropTableIfExists('{{%freeform_payments_subscription_plans}}');
-        $this->dropTableIfExists('{{%freeform_payments_subscriptions}}');
-        $this->dropTableIfExists('{{%freeform_payment_gateway_fields}}');
+        $this->dropTable('{{%freeform_payments_payments}}');
+        $this->dropTable('{{%freeform_payments_subscription_plans}}');
+        $this->dropTable('{{%freeform_payments_subscriptions}}');
+        $this->dropTable('{{%freeform_payment_gateway_fields}}');
 
         $this->createTable(
             '{{%freeform_payments}}',
@@ -89,7 +89,7 @@ class m231116_104621_AlterPaymentTables extends Migration
     public function safeDown(): bool
     {
         // Drop the new freeform_payments table
-        $this->dropTableIfExists('{{%freeform_payments}}');
+        $this->dropTable('{{%freeform_payments}}');
 
         // Recreate the freeform_payments_subscription_plans table
         $this->createTable(

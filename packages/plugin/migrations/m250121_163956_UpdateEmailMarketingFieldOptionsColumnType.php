@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250121_163956_UpdateEmailMarketingFieldOptionsColumnType extends Migration
+class m250121_163956_UpdateEmailMarketingFieldOptionsColumnType extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

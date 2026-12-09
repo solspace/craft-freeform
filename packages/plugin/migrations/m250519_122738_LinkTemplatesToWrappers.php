@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m250519_122738_LinkTemplatesToWrappers migration.
  */
-class m250519_122738_LinkTemplatesToWrappers extends Migration
+class m250519_122738_LinkTemplatesToWrappers extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

@@ -2,17 +2,19 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\ProjectConfig;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250616_182402_SetDefaultTemplateMethod extends Migration
+class m250616_182402_SetDefaultTemplateMethod extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        if (!\Craft::$app->config->general->allowAdminChanges) {
+        if (!Cms::config()->allowAdminChanges) {
             return true;
         }
 
-        \Craft::$app->projectConfig->set(
+        ProjectConfig::set(
             'plugins.freeform.settings.emailTemplateMethod',
             'global'
         );

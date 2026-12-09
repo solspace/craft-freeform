@@ -2,13 +2,13 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
 /**
  * m240425_062916_CreateButtonRuleTable migration.
  */
-class m240425_062916_CreateButtonRuleTable extends Migration
+class m240425_062916_CreateButtonRuleTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
@@ -53,7 +53,7 @@ class m240425_062916_CreateButtonRuleTable extends Migration
     public function safeDown(): bool
     {
         $this->dropAllForeignKeysToTable('{{%freeform_rules_buttons}}');
-        $this->dropTableIfExists('{{%freeform_rules_buttons}}');
+        $this->dropTable('{{%freeform_rules_buttons}}');
 
         return true;
     }

@@ -2,12 +2,12 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m230920_103014_AddSingletonToIntegrationTable migration.
  */
-class m230920_103014_RemoveLastUpdateFromIntegrations extends Migration
+class m230920_103014_RemoveLastUpdateFromIntegrations extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250703_081352_AddHoneypotValueToSpamReasonTable extends Migration
+class m250703_081352_AddHoneypotValueToSpamReasonTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {

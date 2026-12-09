@@ -2,19 +2,19 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\helpers\MigrationHelper;
+use Illuminate\Support\Facades\Log;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 use Solspace\Freeform\Library\Migrations\ForeignKey;
 
 /**
  * m240903_145034_CreateFormGroupsEntriesTable migration.
  */
-class m240903_145034_CreateFormGroupsEntriesTable extends Migration
+class m240903_145034_CreateFormGroupsEntriesTable extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
         if ($this->db->tableExists('{{%freeform_forms_groups_entries}}')) {
-            \Craft::warning("Table 'freeform_forms_groups_entries' already exists. Skipping migration.", __METHOD__);
+            Log::warning("Table 'freeform_forms_groups_entries' already exists. Skipping migration.", ['category' => __METHOD__]);
 
             return true;
         }
@@ -55,7 +55,7 @@ class m240903_145034_CreateFormGroupsEntriesTable extends Migration
 
     public function safeDown(): bool
     {
-        MigrationHelper::dropTableIfExists('{{%freeform_forms_groups_entries}}', $this);
+        $this->dropTable('{{%freeform_forms_groups_entries}}');
 
         return true;
     }

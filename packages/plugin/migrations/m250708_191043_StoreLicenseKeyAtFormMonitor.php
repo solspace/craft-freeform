@@ -2,41 +2,42 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
-use craft\db\Query;
+use CraftCms\Cms\Support\Facades\Plugins;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
 /**
  * m250708_191043_StoreLicenseKeyAtFormMonitor migration.
  */
-class m250708_191043_StoreLicenseKeyAtFormMonitor extends Migration
+class m250708_191043_StoreLicenseKeyAtFormMonitor extends Craft6SchemaMigration
 {
     public function safeUp(): bool
     {
-        $plugin = \Craft::$app->plugins->getPlugin('freeform');
+        $plugin = Plugins::getPlugin('freeform');
         if (!$plugin) {
             return true;
         }
 
-        $licenseKey = \Craft::$app->plugins->getPluginLicenseKey($plugin->id);
+        $licenseKey = Plugins::getPluginLicenseKey('freeform');
 
         $table = '{{%freeform_integrations}}';
         $class = 'Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor';
 
-        $row = (new Query())
+        $row = DB::table(SoftSchema::softName($table))
             ->select(['id', 'metadata'])
-            ->from($table)
             ->where(['class' => $class, 'enabled' => true])
-            ->one()
+            ->first()
         ;
 
         if ($row) {
-            $metadata = json_decode($row['metadata'], true);
+            $metadata = json_decode($row->metadata, true);
             if (empty($metadata['storedLicenseKey'])) {
                 $metadata['storedLicenseKey'] = $licenseKey;
                 $this->update(
                     $table,
                     ['metadata' => json_encode($metadata)],
-                    ['id' => $row['id']]
+                    ['id' => $row->id]
                 );
             }
         }

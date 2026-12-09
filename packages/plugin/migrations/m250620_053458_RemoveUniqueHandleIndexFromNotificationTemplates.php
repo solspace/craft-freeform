@@ -2,28 +2,19 @@
 
 namespace Solspace\Freeform\migrations;
 
-use craft\db\Migration;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\Migrations\Craft6SchemaMigration;
 
-class m250620_053458_RemoveUniqueHandleIndexFromNotificationTemplates extends Migration
+class m250620_053458_RemoveUniqueHandleIndexFromNotificationTemplates extends Craft6SchemaMigration
 {
     private string $tableName = '{{%freeform_notification_templates}}';
 
     public function safeUp(): bool
     {
-        $indexes = $this->db->getSchema()->getTableIndexes($this->tableName);
+        $indexes = SoftSchema::indexes($this->tableName);
         foreach ($indexes as $index) {
-            if ($index->isUnique && 1 === \count($index->columnNames) && 'handle' === $index->columnNames[0]) {
-                if ('pgsql' === $this->db->driverName) {
-                    $this->execute(
-                        \sprintf(
-                            'ALTER TABLE %s DROP CONSTRAINT IF EXISTS %s',
-                            $this->tableName,
-                            $index->name
-                        )
-                    );
-                } else {
-                    $this->dropIndex($index->name, $this->tableName);
-                }
+            if ($index['unique'] && 1 === \count($index['columns']) && 'handle' === $index['columns'][0]) {
+                $this->dropIndex($index['name'], $this->tableName);
 
                 break;
             }

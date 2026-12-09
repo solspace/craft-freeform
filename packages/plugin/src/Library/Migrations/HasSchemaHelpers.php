@@ -128,6 +128,18 @@ trait HasSchemaHelpers
         Schema::dropIfExists(SoftSchema::softName($table));
     }
 
+    public function renameTable(string $from, string $to): void
+    {
+        Schema::rename(SoftSchema::softName($from), SoftSchema::softName($to));
+    }
+
+    public function renameColumn(string $table, string $from, string $to): void
+    {
+        Schema::table(SoftSchema::softName($table), static function (Blueprint $blueprint) use ($from, $to): void {
+            $blueprint->renameColumn($from, $to);
+        });
+    }
+
     public function addColumn(string $table, string $column, ColumnDefinition|string $type): void
     {
         Schema::table(SoftSchema::softName($table), static function (Blueprint $blueprint) use ($column, $type): void {
@@ -187,14 +199,23 @@ trait HasSchemaHelpers
             }
         }
 
-        $prefix = SoftSchema::tablePrefix();
-        $dropName = ('' !== $prefix && str_starts_with($target, $prefix))
-            ? substr($target, \strlen($prefix))
-            : $target;
+        if ('pgsql' === DB::getDriverName() && DB::query()->fromRaw('pg_catalog.pg_constraint')
+            ->whereRaw('conrelid = to_regclass(?)', [SoftSchema::quoteTable($table)])
+            ->where('conname', $target)
+            ->where('contype', 'u')
+            ->exists()
+        ) {
+            DB::statement(\sprintf(
+                'ALTER TABLE %s DROP CONSTRAINT %s',
+                SoftSchema::quoteTable($table),
+                SoftSchema::quoteColumn($target),
+            ));
 
-        Schema::table($soft, static function (Blueprint $blueprint) use ($dropName, $target): void {
-            // Laravel Grammar::wrap() doesn't add prefix to dropIndex strings, so pass the actual DB index name.
-            $blueprint->dropIndex($target ?: $dropName);
+            return;
+        }
+
+        Schema::table($soft, static function (Blueprint $blueprint) use ($target): void {
+            $blueprint->dropIndex($target);
         });
     }
 
@@ -213,14 +234,11 @@ trait HasSchemaHelpers
         $this->createIndex($name, $table, $columns, $unique);
     }
 
-    public function dropIndexIfExists(string $table, array $columns): void
+    public function dropIndexIfExists(string $table, array|string $columns, ?bool $unique = null): void
     {
-        $soft = SoftSchema::softName($table);
         foreach (SoftSchema::indexes($table) as $actual) {
-            if ($actual['columns'] === $columns && !$actual['primary']) {
-                Schema::table($soft, static function (Blueprint $blueprint) use ($actual): void {
-                    $blueprint->dropIndex($actual['name']);
-                });
+            if ($actual['columns'] === (array) $columns && !$actual['primary'] && (null === $unique || $actual['unique'] === $unique)) {
+                $this->dropIndex($actual['name'], $table);
 
                 return;
             }
@@ -279,6 +297,32 @@ trait HasSchemaHelpers
         Schema::table($soft, static function (Blueprint $blueprint) use ($target): void {
             $blueprint->dropForeign($target);
         });
+    }
+
+    public function dropForeignKeyIfExists(string $table, array|string $columns): void
+    {
+        foreach (SoftSchema::foreignKeys($table) as $foreignKey) {
+            if ($foreignKey['columns'] === (array) $columns && $foreignKey['name']) {
+                $this->dropForeignKey($foreignKey['name'], $table);
+            }
+        }
+    }
+
+    public function dropAllForeignKeysToTable(string $table): void
+    {
+        $target = SoftSchema::rawName($table);
+        $prefix = SoftSchema::tablePrefix();
+        foreach (SoftSchema::tableNames() as $source) {
+            if (!str_starts_with($source, $prefix)) {
+                continue;
+            }
+
+            foreach (SoftSchema::foreignKeys($source) as $foreignKey) {
+                if ($foreignKey['foreign_table'] === $target && $foreignKey['name']) {
+                    $this->dropForeignKey($foreignKey['name'], $source);
+                }
+            }
+        }
     }
 
     public function insert(string $table, array $columns, bool $includeAuditColumns = true): void

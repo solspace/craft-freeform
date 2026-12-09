@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * Thin ports: the controller only resolves widget state; the markup still comes from the
  * unchanged `freeform/_widgets/form-card/*` CP Twig templates, rendered with `Template::renderPageTemplate()`.
  *
- *  `GET freeform/api/native/forms/widgets/{uid}/body?siteId=…` → {@see self::body()} — the widget's rendered body
+ *  `GET freeform/api/native/forms/widgets/{uid}/body?siteId=…` → {@see self::widgetBody()} — the widget's rendered body
  *  `GET|POST freeform/api/native/forms/widgets/editor` → {@see self::editor()} — settings form (`uid` | `type`,
  *    `siteId`); POST saves `{settings, groupUid}` and renders the `saved` template, or re-renders with the
  *    validation error
@@ -55,7 +55,7 @@ final class FormDashboardWidgetsViewsController
         private readonly FormDashboardWidgetsService $widgets,
     ) {}
 
-    public function body(Request $request, string $uid): Response
+    public function widgetBody(Request $request, string $uid): Response
     {
         $siteId = $this->authorizedSiteId($request, []);
 

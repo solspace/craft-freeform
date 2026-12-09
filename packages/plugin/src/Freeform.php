@@ -658,21 +658,11 @@ class Freeform extends Plugin
 
         $this->freeformApplicationBooted = true;
 
-        // Keep Yii aliases for leftover Yii asset/path consumers; Freeform code uses ResourceUrlHelper.
-        if (class_exists(\Yii::class, false) || class_exists(\Yii::class)) {
-            \Yii::setAlias('@freeform', __DIR__);
-            \Yii::setAlias('@freeform-resources', '@freeform/Resources');
-            \Yii::setAlias('@freeform-scripts', '@freeform-resources/js/scripts');
-            \Yii::setAlias('@freeform-styles', '@freeform-resources/css');
-            \Yii::setAlias('@freeform-formatting-templates', '@freeform/templates/_templates/formatting');
-        }
-        if (class_exists(Aliases::class)) {
-            Aliases::set('@freeform', __DIR__);
-            Aliases::set('@freeform-resources', __DIR__.'/Resources');
-            Aliases::set('@freeform-scripts', __DIR__.'/Resources/js/scripts');
-            Aliases::set('@freeform-styles', __DIR__.'/Resources/css');
-            Aliases::set('@freeform-formatting-templates', __DIR__.'/templates/_templates/formatting');
-        }
+        Aliases::set('@freeform', __DIR__);
+        Aliases::set('@freeform-resources', __DIR__.'/Resources');
+        Aliases::set('@freeform-scripts', __DIR__.'/Resources/js/scripts');
+        Aliases::set('@freeform-styles', __DIR__.'/Resources/css');
+        Aliases::set('@freeform-formatting-templates', __DIR__.'/templates/_templates/formatting');
 
         // TODO: refactor these into separate bundles
         $this->initControllerMap();
@@ -1023,7 +1013,6 @@ class Freeform extends Plugin
 
     private function initContainerItems(): void
     {
-        // Laravel container instead of YiiApp::setContainer.
         app()->singleton(Serializer::class, static fn () => new FreeformSerializer());
 
         foreach ([

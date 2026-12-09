@@ -776,7 +776,6 @@ class DiagnosticsService extends BaseService
     {
         $diagnosticItems = [];
 
-        // Plugins instead of YiiApp::modules().
         foreach (Plugins::getAllPlugins() as $plugin) {
             if (!empty($plugin->handle)) {
                 $diagnosticItems[] = new DiagnosticItem($plugin->handle.': '.$plugin::class, []);

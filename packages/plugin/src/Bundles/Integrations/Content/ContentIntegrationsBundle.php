@@ -2,21 +2,22 @@
 
 namespace Solspace\Freeform\Bundles\Integrations\Content;
 
-use CraftCms\Cms\Cms;
+use CraftCms\Ckeditor\Data\CkeditorPackage;
+use CraftCms\Ckeditor\Events\HtmlSanitizerConfigResolving;
+use CraftCms\Ckeditor\Plugin as CkeditorPlugin;
+use CraftCms\Ckeditor\Support\CkeditorAssets;
+use CraftCms\Cms\Support\Facades\Plugins;
 use CraftCms\Cms\View\TemplateMode;
 use CraftCms\Cms\View\TemplateRoots;
+use Illuminate\Support\Facades\Event;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
-use Solspace\Freeform\Library\Integrations\Editors\CkeditorAsset;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
+use Solspace\Freeform\Library\Integrations\Editors\PickerLegacyAsset;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
+use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 
-/**
- * TemplateRoots kept. gate CKEditor via string FQCN —
- * Plugin twin does not exist; craft\ckeditor\Plugin remains the register API.
- */
 class ContentIntegrationsBundle extends FeatureBundle
 {
-    private const string CKEDITOR_PLUGIN = 'craft\ckeditor\Plugin';
-
     public function __construct()
     {
         app(TemplateRoots::class)->register(
@@ -25,17 +26,31 @@ class ContentIntegrationsBundle extends FeatureBundle
             __DIR__.'/Templates',
         );
 
-        if (version_compare(Cms::version(), '5.0', '>=')) {
-            $this->registerEditors();
+        if (!(new ExternalIntegrations())->canRegister('ckeditor')
+            || !class_exists(CkeditorAssets::class)
+            || !(Plugins::getPlugin('ckeditor') instanceof CkeditorPlugin)
+        ) {
+            return;
         }
-    }
 
-    private function registerEditors(): void
-    {
-        $plugin = self::CKEDITOR_PLUGIN;
-        if (class_exists($plugin)
-            && (new ExternalIntegrations())->canRegister('ckeditor')) {
-            $plugin::registerCkeditorPackage(CkeditorAsset::class, 'ckeditor.js');
+        $url = ResourceUrlHelper::publishedUrl('@freeform/Library/Integrations/Editors/assets/ckeditor.js');
+        if (null === $url) {
+            return;
+        }
+
+        app(CkeditorAssets::class)->registerPackage(new CkeditorPackage(
+            namespace: '@solspace/ckeditor5-freeform',
+            url: $url,
+            pluginNames: ['FreeformForm'],
+            toolbarItems: ['freeformForm'],
+        ));
+
+        Event::listen(static function (HtmlSanitizerConfigResolving $event): void {
+            $event->config = $event->config->allowAttribute('data-freeform-form', ['div']);
+        });
+
+        if (!app()->runningInConsole() && request()->isCpRequest()) {
+            SoftAssetRegistrar::register(PickerLegacyAsset::class);
         }
     }
 }

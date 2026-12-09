@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Library\AI;
 
+use Illuminate\Support\Facades\Log;
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 /** Private, encrypted, short-lived inputs. Queue payloads contain only an opaque identifier. */
@@ -118,14 +119,14 @@ final class FormGenerationStore
                 if (!$exception instanceof FormGenerationException) {
                     // Messages and trace arguments can contain credentials, SQL,
                     // document contents or provider payloads. Log code locations only.
-                    \Yii::error([
-                        'message' => 'Unexpected AI form generation failure.',
+                    Log::error('Unexpected AI form generation failure.', [
+                        'source' => self::class.'::execute',
                         'generationId' => $id,
                         'exception' => $exception::class,
                         'file' => $exception->getFile(),
                         'line' => $exception->getLine(),
                         'trace' => array_map(static fn (array $frame) => array_intersect_key($frame, array_flip(['file', 'line', 'class', 'type', 'function'])), $exception->getTrace()),
-                    ], self::class.'::execute');
+                    ]);
                 }
             } finally {
                 if ('running' !== $state['status']) {

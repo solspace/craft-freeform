@@ -2,13 +2,15 @@
 
 namespace Solspace\Freeform\Tests\Library\AI;
 
+use Illuminate\Container\Container;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Library\AI\FormGenerationException;
 use Solspace\Freeform\Library\AI\FormGenerationStore;
 use Solspace\Freeform\Library\AI\PendingFormGeneration;
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
-use yii\log\Logger;
 
 #[CoversClass(FormGenerationStore::class)]
 class FormGenerationStoreTest extends TestCase
@@ -16,12 +18,17 @@ class FormGenerationStoreTest extends TestCase
     private string $directory;
     private FormGenerationStore $store;
     private string $requestId;
+    private ?Container $previousFacadeApplication;
 
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir().'/ff-ai-'.bin2hex(random_bytes(8));
         $this->store = new FormGenerationStore($this->directory, 'test-secret-key');
         $this->requestId = str_repeat('a', 32);
+
+        $this->previousFacadeApplication = Log::getFacadeApplication();
+        Log::setFacadeApplication(new Container());
+        Log::swap($this->createStub(LoggerInterface::class));
     }
 
     protected function tearDown(): void
@@ -30,6 +37,8 @@ class FormGenerationStoreTest extends TestCase
             unlink($file);
         }
         rmdir($this->directory);
+        Log::clearResolvedInstance('log');
+        Log::setFacadeApplication($this->previousFacadeApplication);
     }
 
     public function testQueueInputsAreEncryptedOwnerBoundAndStartIsIdempotent(): void
@@ -88,34 +97,33 @@ class FormGenerationStoreTest extends TestCase
 
     public function testUnexpectedFailuresLogCodeLocationsWithoutPrivateExceptionData(): void
     {
-        $previousLogger = \Yii::getLogger();
-        $logger = new Logger(['flushInterval' => 0]);
-        \Yii::setLogger($logger);
+        $id = $this->start();
+        $exception = new \RuntimeException('PRIVATE provider credentials and document content');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error')->with(
+            'Unexpected AI form generation failure.',
+            self::callback(static function (array $diagnostic) use ($id, $exception): bool {
+                self::assertSame(FormGenerationStore::class.'::execute', $diagnostic['source']);
+                self::assertSame($id, $diagnostic['generationId']);
+                self::assertSame(\RuntimeException::class, $diagnostic['exception']);
+                self::assertSame($exception->getFile(), $diagnostic['file']);
+                self::assertSame($exception->getLine(), $diagnostic['line']);
+                self::assertNotEmpty($diagnostic['trace']);
+                foreach ($diagnostic['trace'] as $frame) {
+                    self::assertArrayNotHasKey('args', $frame);
+                    self::assertArrayNotHasKey('object', $frame);
+                }
+                self::assertStringNotContainsString('PRIVATE', json_encode($diagnostic));
 
-        try {
-            $id = $this->start();
-            $exception = new \RuntimeException('PRIVATE provider credentials and document content');
-            $this->store->execute($id, static function () use ($exception) { throw $exception; });
+                return true;
+            }),
+        );
+        Log::swap($logger);
 
-            self::assertCount(1, $logger->messages);
-            [$diagnostic, $level, $category] = $logger->messages[0];
-            self::assertSame(Logger::LEVEL_ERROR, $level);
-            self::assertSame(FormGenerationStore::class.'::execute', $category);
-            self::assertSame($id, $diagnostic['generationId']);
-            self::assertSame(\RuntimeException::class, $diagnostic['exception']);
-            self::assertSame($exception->getFile(), $diagnostic['file']);
-            self::assertSame($exception->getLine(), $diagnostic['line']);
-            self::assertNotEmpty($diagnostic['trace']);
-            foreach ($diagnostic['trace'] as $frame) {
-                self::assertArrayNotHasKey('args', $frame);
-                self::assertArrayNotHasKey('object', $frame);
-            }
-            self::assertStringNotContainsString('PRIVATE', json_encode($diagnostic));
-            self::assertSame(['status' => 'failed', 'message' => ''], $this->store->status(7, $this->requestId));
-            self::assertFileDoesNotExist($this->directory.'/'.$id.'.request');
-        } finally {
-            \Yii::setLogger($previousLogger);
-        }
+        $this->store->execute($id, static function () use ($exception) { throw $exception; });
+
+        self::assertSame(['status' => 'failed', 'message' => ''], $this->store->status(7, $this->requestId));
+        self::assertFileDoesNotExist($this->directory.'/'.$id.'.request');
     }
 
     public function testExpiredQueuedRequestIsNeverExecutedAndItsInputsAreDeleted(): void

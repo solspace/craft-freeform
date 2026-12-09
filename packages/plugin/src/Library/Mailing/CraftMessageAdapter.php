@@ -177,7 +177,7 @@ class CraftMessageAdapter
     }
 
     /**
-     * Send via CraftMailable + Mail::send (replaces YiiApp::mailer()->send).
+     * Send via CraftMailable + Mail::send.
      */
     public function send(): bool
     {

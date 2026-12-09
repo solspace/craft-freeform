@@ -12,7 +12,6 @@ use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 
 /**
  * Native Craft 6 CP endpoints — category / tag group field options.
- * YiiApp::categories|tags → DB::table + Fields::getLayoutById
  * (Categories/Tags facade removed in Craft 6; adapter tables may still exist).
  */
 final class GroupElementsController

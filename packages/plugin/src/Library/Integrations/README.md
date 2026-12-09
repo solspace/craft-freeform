@@ -147,7 +147,7 @@ See the [container QA notes](container-qa.md) for the tested versions and checks
 
 ## Native editor controls
 
-### CKEditor 5.9+
+### CKEditor 6
 
 Add **Freeform Form** (`freeformForm`) to the CKEditor field's toolbar in its
 settings. Authors click it to pick a form. The editor inserts a selectable block;
@@ -168,6 +168,8 @@ CKEditor stores an empty `<div data-freeform-form="5"></div>` placeholder. The
 helper replaces only these canonical placeholders; it never evaluates content
 as Twig. Normal `{{ entry.body }}` output leaves the placeholders empty. Keep the
 Freeform toolbar control enabled when editing fields containing these blocks.
+If a custom sanitizer is registered as an instance, configure it to allow
+the `data-freeform-form` attribute on `div` elements.
 
 ### Vizy 4
 

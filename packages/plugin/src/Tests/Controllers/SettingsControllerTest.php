@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Controllers;
 
 use CraftCms\Cms\User\Elements\User;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -13,11 +14,30 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 
 #[CoversClass(SettingsPageController::class)]
 class SettingsControllerTest extends TestCase
 {
     use UsesCraft6Container;
+
+    #[TestWith(['/admin/freeform/settings/general', 'general'])]
+    #[TestWith(['/admin/freeform/settings/submission-replies', 'submission-replies'])]
+    #[TestWith(['/admin/freeform/native/settings/general', 'general'])]
+    #[TestWith(['/admin/freeform/settings/save-settings', null])]
+    public function testSettingsFormsPostToTheNativeSaveHandler(string $path, ?string $section): void
+    {
+        $route = $this->settingsRouter()->getRoutes()->match(Request::create($path, 'POST'));
+
+        self::assertSame(SettingsPageController::class.'@saveSettings', $route->getActionName());
+        self::assertSame($section, $route->parameter('section'));
+    }
+
+    public function testSettingsRedirectAliasDoesNotAcceptSaves(): void
+    {
+        $this->expectException(MethodNotAllowedHttpException::class);
+        $this->settingsRouter()->getRoutes()->match(Request::create('/admin/freeform/settings/external-integrations', 'POST'));
+    }
 
     #[TestWith(['requireMcpDestructiveConfirmation', ''])]
     #[TestWith(['allowMcpSubmissionValues', '1'])]
@@ -44,5 +64,14 @@ class SettingsControllerTest extends TestCase
             static fn () => $controller->saveSettings($request),
             [strtolower(Freeform::PERMISSION_SETTINGS_ACCESS)],
         );
+    }
+
+    private function settingsRouter(): Router
+    {
+        $router = new Router(app('events'), app());
+        app()->instance('router', $router);
+        $router->prefix('admin')->group(\dirname(__DIR__, 3).'/routes/cp.php');
+
+        return $router;
     }
 }

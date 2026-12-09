@@ -24,6 +24,7 @@ use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Integrations\Single\Honeypot\Honeypot;
 use Solspace\Freeform\Library\Configuration\ErrorAlertRecipients;
 use Solspace\Freeform\Library\Configuration\SettingsSearchIndex;
+use Solspace\Freeform\Library\Cp\ControlPanelIconSet;
 use Solspace\Freeform\Library\DataObjects\FormTemplate;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
@@ -544,6 +545,10 @@ class SettingsService extends BaseService
 
     public function saveSettings(array $data): bool
     {
+        if (\is_string($data['controlPanelIcon'] ?? null)) {
+            $data['controlPanelIcon'] = ControlPanelIconSet::normalizeSelection($data['controlPanelIcon']);
+        }
+
         // Normalize pinging-related settings before saving
         $data = $this->normalizePingingSettings($data);
 

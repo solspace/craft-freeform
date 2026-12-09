@@ -81,6 +81,7 @@
         {% set eventColors = {error:'red', warning:'orange', notice:'sky', success:'green', info:'blue'} %}
         {% set eventLevels = {error:'Error', warning:'Warning', notice:'Notice', success:'Success', info:'Information'} %}
         {% set exampleNow = date() %}
+        {% set formatter = app('CraftCms\\Cms\\Translation\\I18N').getFormatter() %}
         {% set exampleMinutes = {
             error:12, warning:780, submission:2, validation:180, spam:45,
             'email-error':1440, 'email-sent':0, 'email-skipped':2,
@@ -91,7 +92,7 @@
         {% for key,definition in catalog %}
             {% set guidance = eventGuidance[key] ?? null %}
             {% set exampleTime = exampleMinutes[key] is defined
-                ? craft.app.formatter.asRelativeTime(exampleNow|date_modify('-' ~ exampleMinutes[key] ~ ' minutes'), exampleNow)
+                ? formatter.asRelativeTime(exampleNow|date_modify('-' ~ exampleMinutes[key] ~ ' minutes'), exampleNow)
                 : null %}
             {% set control %}{{ forms.lightswitch({id:'activity-event-' ~ key, name:'settings[activityEvents][' ~ key ~ ']', on:options[key], disabled:readOnly, labelledBy:'activity-event-' ~ key ~ '-label', describedBy:'activity-event-' ~ key ~ '-description', containerAttributes:{data:{'event-option':key}}}) }}{% endset %}
             {% set icon %}{% include 'freeform/_components/activity-event-icon' with {key:key} only %}{% endset %}
@@ -133,7 +134,11 @@
     </div>
     </div>
     <hr>
-    <h2><span data-storage-title="active" {{ selectedMode == 'off' ? 'hidden' }}>{{ 'Storage limits'|t('freeform') }}</span><span data-storage-title="off" {{ selectedMode != 'off' ? 'hidden' }}>{{ 'Existing History'|t('freeform') }}</span></h2><div class="ff-activity-limits">
+    {% set storageHeading %}
+        <span data-storage-title="active" {{ selectedMode == 'off' ? 'hidden' }}>{{ 'Storage limits'|t('freeform') }}</span>
+        <span data-storage-title="off" {{ selectedMode != 'off' ? 'hidden' }}>{{ 'Existing History'|t('freeform') }}</span>
+    {% endset %}
+    <h2>{{ heading.label(storageHeading, 'hard-drive') }}</h2><div class="ff-activity-limits">
         {{ measurement.field({label:'Keep events for'|t('freeform'), id:'activity-retention-days', unit:'days'|t('freeform'), name:'settings[activityRetentionDays]', type:'number', min:1, max:365, value:settings.activityRetentionDays, errors:settings.errors().get('activityRetentionDays'), disabled:readOnly, instructions:'Choose 1–365 days. Expired events are hidden immediately and removed by background cleanup.'|t('freeform')}) }}
         {{ measurement.field({label:'Event storage limit'|t('freeform'), id:'activity-max-events', unit:'events'|t('freeform'), name:'settings[activityMaxRows]', type:'number', min:1000, max:1000000, value:settings.activityMaxRows, errors:settings.errors().get('activityMaxRows'), disabled:readOnly, instructions:'Choose 1,000–1,000,000 events. Background cleanup removes the oldest events above this limit. The count can exceed the limit until cleanup runs.'|t('freeform')}) }}
     </div>

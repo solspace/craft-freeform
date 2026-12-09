@@ -79,7 +79,6 @@
 
 {# Render page tabs if multi-page #}
 {% if form.pages|length > 1 %}
-    {% include "freeform/_templates/formatting/_page-heading.twig" %}
     <ul class="freeform-pages">
         {% for page in form.pages %}
             <li {% if form.currentPage.index == page.index %}class="active" aria-current="step"{% endif %}>

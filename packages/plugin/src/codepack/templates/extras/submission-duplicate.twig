@@ -20,7 +20,7 @@
 
     
         <div class="freeform-page-heading">
-            <h2{{ craft.app.request.segment(baseUrlSegments + 4) == "edit" ? ' class="edit-mode-badge"' }}>{{ form.name }}</h2>
+            <h2{{ app('request').segment(baseUrlSegments + 4) == "edit" ? ' class="edit-mode-badge"' }}>{{ form.name }}</h2>
         </div>
 
         {# Describe the duplicate check if one is enabled. #}

@@ -2,12 +2,14 @@
 
 namespace Solspace\Freeform\Tests\Library;
 
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Tests\Fixtures\CodepackSubmission;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
 use Twig\Loader\ArrayLoader;
+use Twig\TwigFunction;
 
 #[CoversNothing]
 class CodepackDetailAndExamplesTest extends TestCase
@@ -149,6 +151,8 @@ class CodepackDetailAndExamplesTest extends TestCase
         }
         $loader = new ArrayLoader($templates);
         $twig = new Environment($loader, ['autoescape' => 'html', 'strict_variables' => true]);
+        $request = Request::create('/nested/demo/extras');
+        $twig->addFunction(new TwigFunction('app', static fn (string $service) => $request));
         $twig->getExtension(CoreExtension::class)->setTimezone('UTC');
 
         return $twig;

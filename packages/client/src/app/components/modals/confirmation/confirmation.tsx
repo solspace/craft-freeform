@@ -19,7 +19,10 @@ type CraftDialogElement = HTMLElement & {
   dialogElement: HTMLDialogElement | null;
 };
 
-type Props = ConfirmationOptions & { onClose: () => void };
+type Props = ConfirmationOptions & {
+  appearance?: "settings";
+  onClose: () => void;
+};
 
 export const ConfirmationDialog: React.FC<Props> = ({
   title,
@@ -27,6 +30,7 @@ export const ConfirmationDialog: React.FC<Props> = ({
   onConfirm,
   confirmLabel = translate("Delete"),
   destructive = true,
+  appearance,
   onClose,
 }) => {
   const ref = useRef<CraftDialogElement>(null);
@@ -79,18 +83,23 @@ export const ConfirmationDialog: React.FC<Props> = ({
   };
 
   const ConfirmButton = destructive ? DeleteButton : ContinueButton;
+  const useSettingsAppearance = appearance === "settings";
 
   return createPortal(
     <>
-      <DialogStyles />
+      {!useSettingsAppearance && <DialogStyles />}
       {createElement(
         "craft-dialog",
         {
           ref,
-          className: "ff-delete-confirmation",
+          className: useSettingsAppearance
+            ? "ff-settings-delete-dialog"
+            : "ff-delete-confirmation",
           label: title,
-          "no-close": true,
+          ...(useSettingsAppearance ? {} : { "no-close": true }),
           onKeyDownCapture: (event: React.KeyboardEvent) => {
+            if (useSettingsAppearance) return;
+
             // Let the native dialog handle these keys without reaching the
             // builder or the Craft slideout underneath it.
             if (event.key === "Escape" || event.key === "Tab") {
@@ -109,14 +118,42 @@ export const ConfirmationDialog: React.FC<Props> = ({
           },
         },
         <Message>{message}</Message>,
-        <Actions>
-          <CancelButton ref={cancelRef} onClick={close}>
-            {translate("Cancel")}
-          </CancelButton>
-          <ConfirmButton ref={deleteRef} onClick={confirm}>
-            {confirmLabel}
-          </ConfirmButton>
-        </Actions>,
+        useSettingsAppearance ? (
+          [
+            createElement(
+              "craft-button",
+              {
+                key: "cancel",
+                ref: cancelRef,
+                type: "button",
+                slot: "footer",
+                onClick: close,
+              },
+              translate("Cancel"),
+            ),
+            createElement(
+              "craft-button",
+              {
+                key: "confirm",
+                ref: deleteRef,
+                type: "button",
+                slot: "footer",
+                variant: destructive ? "danger" : "primary",
+                onClick: confirm,
+              },
+              confirmLabel,
+            ),
+          ]
+        ) : (
+          <Actions>
+            <CancelButton ref={cancelRef} onClick={close}>
+              {translate("Cancel")}
+            </CancelButton>
+            <ConfirmButton ref={deleteRef} onClick={confirm}>
+              {confirmLabel}
+            </ConfirmButton>
+          </Actions>
+        ),
       )}
     </>,
     document.body,

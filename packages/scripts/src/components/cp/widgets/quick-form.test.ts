@@ -1,3 +1,8 @@
+import {
+  craftRequestFixture,
+  expectCpPost,
+  jsonResponse,
+} from "@lib/cp/request-fixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SearchableSelect } from "../../../../../frontend/core/src/select/searchable-select";
 import { initQuickForm } from "./quick-form";
@@ -166,15 +171,16 @@ describe("Craft Quick Form controls", () => {
     const request = vi
       .fn()
       .mockRejectedValueOnce(new Error("Offline"))
-      .mockResolvedValueOnce({
-        data: {
+      .mockResolvedValueOnce(
+        jsonResponse({
           html: '<div data-widget-id="9"><div data-quick-form-success hidden></div><div data-quick-form-content><form><input class="freeform-input" name="name" value=""><input type="hidden" name="token" value="new-token"></form></div></div>',
           headHtml: "",
           bodyHtml: "",
-        },
-      });
+        }),
+      );
+    vi.stubGlobal("fetch", request);
     vi.stubGlobal("Craft", {
-      sendActionRequest: request,
+      ...craftRequestFixture,
       appendHeadHtml: vi.fn().mockResolvedValue(undefined),
       appendBodyHtml: vi.fn().mockResolvedValue(undefined),
     });
@@ -195,6 +201,7 @@ describe("Craft Quick Form controls", () => {
     expect(another.disabled).toBe(false);
     another.click();
     await vi.waitFor(() => expect(root.isConnected).toBe(false));
+    expectCpPost(request, 2, "freeform/widgets/refresh", { widgetId: "9" });
     const next = document.querySelector<HTMLElement>("[data-widget-id='9']")!;
     expect(next.querySelector<HTMLInputElement>('[name="token"]')!.value).toBe(
       "new-token",

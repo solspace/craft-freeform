@@ -6,7 +6,7 @@ import { notifications } from "@ff-client/utils/notifications";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { SettingsLayout } from "../settings/settings.layout";
 
@@ -27,7 +27,16 @@ import { getHiddenPropertyGroups } from "./limited-users.visibility";
 
 export const LimitedUsersDetail: React.FC = () => {
   const { id } = useParams();
-  const { data, isFetching } = useLimitedUsersSingleQuery(id);
+  const [searchParams] = useSearchParams();
+  const requestedCopy = searchParams.get("duplicate");
+  const copySource =
+    id === "new" && /^[1-9]\d*$/.test(requestedCopy ?? "")
+      ? requestedCopy
+      : null;
+  const { data, isFetching, isError } = useLimitedUsersSingleQuery(
+    copySource ?? id,
+  );
+  const copyUnavailable = !!copySource && (isError || !data);
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
@@ -39,13 +48,17 @@ export const LimitedUsersDetail: React.FC = () => {
 
   useEffect(() => {
     if (data) {
-      setName(data.name);
+      setName(
+        copySource
+          ? translate("Copy of {name}", { name: data.name })
+          : data.name,
+      );
       setDescription(data.description);
       setState(data.items);
       setPresetUndo(null);
       setPresetMessage("");
     }
-  }, [data]);
+  }, [copySource, data]);
 
   const applyPreset = (presetId: PermissionPresetId): void => {
     setPresetUndo(state);
@@ -90,14 +103,20 @@ export const LimitedUsersDetail: React.FC = () => {
   const triggerSave =
     (goBack: boolean = true) =>
     (): void => {
+      if (copyUnavailable) return;
+
       mutation.mutate(
         { name, description, items: state },
         {
-          onSuccess: () => {
+          onSuccess: (response) => {
             setPresetUndo(null);
             setPresetMessage("");
             if (goBack) {
               navigate(`/settings/limited-users`);
+            } else if (copySource && response?.data.id) {
+              navigate(`/settings/limited-users/${response.data.id}`, {
+                replace: true,
+              });
             }
 
             notifications.success(translate("Permission profile saved."));
@@ -134,7 +153,7 @@ export const LimitedUsersDetail: React.FC = () => {
       />
       <Breadcrumb
         id="limited-users-id"
-        label={data?.name}
+        label={copySource ? name : data?.name}
         url={`settings/limited-users/${id}`}
       />
 
@@ -145,7 +164,7 @@ export const LimitedUsersDetail: React.FC = () => {
           <button
             type="button"
             className="btn submit"
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || copyUnavailable}
             onClick={triggerSave()}
           >
             <LoadingText
@@ -158,72 +177,78 @@ export const LimitedUsersDetail: React.FC = () => {
           </button>
         }
       >
-        <GroupWrapper>
-          <PermissionPresets
-            items={state}
-            disabled={!data || isFetching || mutation.isPending}
-            canUndo={presetUndo !== null}
-            onApply={applyPreset}
-            onUndo={undoPreset}
-          />
-          <div className="visually-hidden" role="status" aria-live="polite">
-            {presetMessage}
-          </div>
-          <ProfileFields>
-            <div className="profile-field">
-              <div className="heading">
-                <label htmlFor="limited-user-name">{translate("Name")}</label>
-                <div className="instructions" id="limited-user-name-help">
-                  {translate("Name this permission profile.")}
+        {copyUnavailable ? (
+          <p role="alert">
+            {translate("Could not load the permission profile to duplicate.")}
+          </p>
+        ) : (
+          <GroupWrapper>
+            <PermissionPresets
+              items={state}
+              disabled={!data || isFetching || mutation.isPending}
+              canUndo={presetUndo !== null}
+              onApply={applyPreset}
+              onUndo={undoPreset}
+            />
+            <div className="visually-hidden" role="status" aria-live="polite">
+              {presetMessage}
+            </div>
+            <ProfileFields>
+              <div className="profile-field">
+                <div className="heading">
+                  <label htmlFor="limited-user-name">{translate("Name")}</label>
+                  <div className="instructions" id="limited-user-name-help">
+                    {translate("Name this permission profile.")}
+                  </div>
+                </div>
+                <div className="input">
+                  <input
+                    id="limited-user-name"
+                    className="cp-form-control"
+                    type="text"
+                    aria-describedby="limited-user-name-help"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
                 </div>
               </div>
-              <div className="input">
-                <input
-                  id="limited-user-name"
-                  className="cp-form-control"
-                  type="text"
-                  aria-describedby="limited-user-name-help"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </div>
-            </div>
-            <div className="profile-field">
-              <div className="heading">
-                <label htmlFor="limited-user-description">
-                  {translate("Description")}
-                </label>
-                <div
-                  className="instructions"
-                  id="limited-user-description-help"
-                >
-                  {translate("Describe who should use this profile.")}
+              <div className="profile-field">
+                <div className="heading">
+                  <label htmlFor="limited-user-description">
+                    {translate("Description")}
+                  </label>
+                  <div
+                    className="instructions"
+                    id="limited-user-description-help"
+                  >
+                    {translate("Describe who should use this profile.")}
+                  </div>
+                </div>
+                <div className="input">
+                  <textarea
+                    id="limited-user-description"
+                    className="cp-form-control"
+                    aria-describedby="limited-user-description-help"
+                    rows={3}
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                  />
                 </div>
               </div>
-              <div className="input">
-                <textarea
-                  id="limited-user-description"
-                  className="cp-form-control"
-                  aria-describedby="limited-user-description-help"
-                  rows={3}
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                />
-              </div>
-            </div>
-          </ProfileFields>
+            </ProfileFields>
 
-          <List>
-            {visibleSections.map((item) => (
-              <ItemBlock
-                key={item.id}
-                item={item}
-                updateValue={updateValue}
-                hiddenPropertyGroups={hiddenPropertyGroups}
-              />
-            ))}
-          </List>
-        </GroupWrapper>
+            <List>
+              {visibleSections.map((item) => (
+                <ItemBlock
+                  key={item.id}
+                  item={item}
+                  updateValue={updateValue}
+                  hiddenPropertyGroups={hiddenPropertyGroups}
+                />
+              ))}
+            </List>
+          </GroupWrapper>
+        )}
       </SettingsLayout>
     </div>
   );

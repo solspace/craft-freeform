@@ -13,17 +13,25 @@ const query = vi.hoisted(() => ({
   pending: false,
   mutate: vi.fn(),
   navigate: vi.fn(),
+  routeId: "7",
+  search: "",
+  fetchProfile: vi.fn(),
+  saveProfile: vi.fn(),
 }));
 vi.mock("./limited-users.queries", () => ({
-  useLimitedUsersSingleQuery: () => ({ data: query.data, isFetching: false }),
-  useLimitedUsersMutation: () => ({
-    mutate: query.mutate,
-    isPending: query.pending,
-  }),
+  useLimitedUsersSingleQuery: (id: string) => {
+    query.fetchProfile(id);
+    return { data: query.data, isFetching: false };
+  },
+  useLimitedUsersMutation: (id: string) => {
+    query.saveProfile(id);
+    return { mutate: query.mutate, isPending: query.pending };
+  },
 }));
 vi.mock("react-router-dom", () => ({
-  useParams: () => ({ id: "7" }),
+  useParams: () => ({ id: query.routeId }),
   useNavigate: () => query.navigate,
+  useSearchParams: () => [new URLSearchParams(query.search)],
 }));
 vi.mock("@config/freeform/freeform.config", () => ({
   default: { metadata: { craft: { is5: true, is: { atLeast: () => true } } } },
@@ -114,6 +122,10 @@ beforeEach(() => {
     ];
   }
   query.pending = false;
+  query.routeId = "7";
+  query.search = "";
+  query.fetchProfile.mockReset();
+  query.saveProfile.mockReset();
   query.mutate.mockReset();
   query.navigate.mockReset();
   host = document.createElement("div");
@@ -140,6 +152,22 @@ const click = async (label: string) => {
 };
 
 describe("limited-user preset editor", () => {
+  it("copies an existing profile's permissions into an unsaved new profile", async () => {
+    query.routeId = "new";
+    query.search = "duplicate=7";
+
+    await render();
+    expect(query.fetchProfile).toHaveBeenLastCalledWith("7");
+    expect(query.saveProfile).toHaveBeenLastCalledWith("new");
+    expect(
+      host.querySelector<HTMLInputElement>("#limited-user-name")?.value,
+    ).toBe("Copy of Editorial team");
+    expect(query.mutate).not.toHaveBeenCalled();
+
+    await click("Save");
+    expect(query.mutate.mock.calls[0][0].items).toEqual(query.data?.items);
+  });
+
   it("applies a preset to the draft without saving or changing the profile identity, then sends those permissions on Save", async () => {
     await render();
     await click("Content Editor");

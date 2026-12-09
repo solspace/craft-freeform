@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
+import {
+  craftRequestFixture,
+  expectCpPost,
+  jsonResponse,
+} from "./request-fixture";
 
 const script = readFileSync("src/components/cp/notifications/index.js", "utf8");
 function fixture(type = "files", count = 1) {
@@ -14,11 +19,11 @@ function fixture(type = "files", count = 1) {
     tbody.append(row);
   }
   const callbacks: Array<(option: HTMLElement) => Promise<void>> = [];
-  const request = vi.fn().mockResolvedValue({ data: { success: true } });
+  const request = vi.fn().mockResolvedValue(jsonResponse({ success: true }));
   const error = vi.fn();
   const confirm = vi.fn().mockReturnValue(true);
   const reload = vi.fn();
-  new Function("Garnish", "$", "Craft", "confirm", "window", script)(
+  new Function("Garnish", "$", "Craft", "confirm", "window", "fetch", script)(
     {
       MenuBtn: class {
         constructor(
@@ -31,12 +36,13 @@ function fixture(type = "files", count = 1) {
     },
     (value: unknown) => (typeof value === "function" ? value() : value),
     {
-      sendActionRequest: request,
+      ...craftRequestFixture,
       t: (_category: string, message: string) => message,
       cp: { displayError: error },
     },
     confirm,
     { location: { reload } },
+    request,
   );
   function choose(action: string, index = 0) {
     const option = document.createElement("a");
@@ -51,11 +57,9 @@ it.each(["files", "database", "wrappers"])(
   async (type) => {
     const f = fixture(type);
     await f.choose("duplicate");
-    expect(f.request).toHaveBeenCalledWith(
-      "POST",
-      `freeform/notifications/${type}/duplicate`,
-      { data: { id: type === "files" ? "folder/template-0.twig" : "1" } },
-    );
+    expectCpPost(f.request, 1, `freeform/notifications/${type}/duplicate`, {
+      id: type === "files" ? "folder/template-0.twig" : "1",
+    });
     expect(f.reload).toHaveBeenCalledOnce();
   },
 );
@@ -107,6 +111,6 @@ it("ignores another action while a request is pending", async () => {
   const first = f.choose("duplicate");
   await f.choose("delete");
   expect(f.request).toHaveBeenCalledOnce();
-  complete({ data: { success: true } });
+  complete(jsonResponse({ success: true }));
   await first;
 });

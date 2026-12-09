@@ -74,11 +74,35 @@ final class StatusesPageController
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         $this->requireSettingsAccess();
 
-        return $this->editForm(StatusModel::create(), Freeform::t('Create new status'));
+        $query = $request->query();
+        if (!\array_key_exists('duplicate', $query)) {
+            return $this->editForm(StatusModel::create(), Freeform::t('Create new status'));
+        }
+
+        $id = self::statusId($query['duplicate']);
+        $source = $id ? $this->statuses->getStatusById($id) : null;
+        if (!$source) {
+            throw new NotFoundHttpException(Freeform::t('Status with ID {id} not found', ['id' => $id]));
+        }
+
+        $suffix = 'Copy';
+        $copyNumber = 2;
+        do {
+            $handle = mb_substr($source->handle, 0, 255 - \strlen($suffix)).$suffix;
+            $suffix = 'Copy'.$copyNumber++;
+        } while ($this->statuses->getStatusByHandle($handle));
+
+        $copy = new StatusModel([
+            'name' => mb_substr(Freeform::t('Copy of {name}', ['name' => $source->name]), 0, 255),
+            'handle' => $handle,
+            'color' => $source->color,
+        ]);
+
+        return $this->editForm($copy, Freeform::t('Create new status'));
     }
 
     public function edit(int $id): Response
@@ -145,18 +169,28 @@ final class StatusesPageController
         $this->requireAjax($request);
         $this->requireSettingsAccess();
 
-        $statusId = self::statusId($this->body($request)['id'] ?? null);
+        $post = $this->body($request);
+        $statusId = self::statusId($post['id'] ?? null);
+        $replacementStatusId = self::statusId($post['replacementStatusId'] ?? null);
+        if (null === $statusId || (\array_key_exists('replacementStatusId', $post) && null === $replacementStatusId)) {
+            return $this->jsonPayload(['success' => false], 400);
+        }
 
-        if (!self::canDelete(\count($this->statuses->getAllStatusIds()))) {
+        $statusIds = array_map('intval', $this->statuses->getAllStatusIds());
+        if (!\in_array($statusId, $statusIds, true)) {
+            return $this->jsonPayload(['success' => true]);
+        }
+
+        if (!self::canDelete(\count($statusIds))) {
             return $this->jsonPayload([
                 'success' => false,
                 'message' => Freeform::t('You cannot delete the last status.'),
             ], 400);
         }
 
-        $this->statuses->deleteById($statusId);
+        $deleted = $this->statuses->deleteById($statusId, $replacementStatusId);
 
-        return $this->jsonPayload(['success' => true]);
+        return $this->jsonPayload(['success' => $deleted], $deleted ? 200 : 409);
     }
 
     /**

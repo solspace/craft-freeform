@@ -1,6 +1,6 @@
 {% import '_includes/forms' as forms %}
 
-<div class="ff-settings-icon-picker">
+<div id="{{ id }}-picker" class="ff-settings-icon-picker" style="--ff-default-icon: url('data:image/svg+xml,{{ defaultIconSvg|url_encode }}')">
     {{ forms.iconPickerField({
         id: id,
         name: 'settings[' ~ setting ~ ']',
@@ -8,67 +8,37 @@
         instructions: instructions,
         value: value ?: null,
         static: readOnly,
+        sets: sets,
         errors: errors,
     }) }}
 </div>
 
-{% css %}
-    .ff-settings-icon-picker .icon-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .ff-settings-icon-picker .icon-picker .icon-picker--icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; padding: 6px; flex: 0 0 34px; }
-    .ff-settings-icon-picker .icon-picker .icon-picker--icon svg { display: block; width: 20px; height: 20px; }
-    .ff-settings-icon-picker .icon-picker .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; }
-{% endcss %}
-
-{% set suggestedIcons = [] %}
-{% for name in ['clipboard-list', 'clipboard-check', 'file-pen', 'pen-to-square', 'list-check', 'file-lines', 'rectangle-list', 'table-list', 'input-text', 'square-check'] %}
-    {% set svg = craft.freeform.formIcon(name) %}
-    {% if svg %}
-        {% set suggestedIcons = suggestedIcons|merge([{name: name, svg: svg ~ ''}]) %}
-    {% endif %}
-{% endfor %}
-
-{% js %}
-    (() => {
-        const $host = $('#' + {{ id|namespaceInputId|json_encode|raw }});
-        const picker = $host.data('iconpicker');
-        const suggestions = {{ suggestedIcons|json_encode|raw }};
-        if (picker && typeof picker.loadIcons === 'function' && suggestions.length) {
-            const loadIcons = picker.loadIcons.bind(picker);
-            const formKeywords = ['form', 'forms', 'field', 'fields', 'survey', 'questionnaire', {{ 'Form'|t('freeform')|lower|json_encode|raw }}];
-            const heading = (label) => $('<li>', {class: 'icon-picker-modal--heading', role: 'presentation'}).append($('<h3>').text(label));
-            picker.loadIcons = async () => {
-                const search = String(picker.$searchInput.val() || '').trim().toLowerCase();
-                const listHtml = await loadIcons();
-                const terms = search.split(/\s+/).filter(Boolean);
-                const featured = suggestions.filter(icon => terms.every(term => `${icon.name.replaceAll('-', ' ')} ${formKeywords.join(' ')}`.includes(term)));
-                if (!featured.length) return listHtml;
-                const $rest = $('<ul>').html(listHtml);
-                const names = new Set(featured.map(icon => icon.name));
-                $rest.find('button').filter((_, button) => names.has(button.dataset.value || button.title)).closest('li').remove();
-                const $list = $('<ul>').append(heading({{ 'Suggested'|t('freeform')|json_encode|raw }}));
-                for (const icon of featured) {
-                    $list.append($('<li>').append($('<button>', {
-                        type: 'button', class: 'icon-picker--icon', title: icon.name,
-                        'aria-label': icon.name, 'data-value': icon.name,
-                    }).html(icon.svg)));
+{% if not readOnly %}
+    {% js %}
+        (() => {
+            const picker = document.getElementById({{ (id ~ '-picker')|json_encode|raw }}).querySelector('craft-icon-picker');
+            const removeLabel = {{ 'Remove'|t('app')|json_encode|raw }};
+            const resetLabel = {{ 'Use Freeform logo'|t('freeform')|json_encode|raw }};
+            const labelReset = () => {
+                for (const button of picker.querySelectorAll('craft-button')) {
+                    if (button.textContent.trim() === removeLabel) button.textContent = resetLabel;
                 }
-                if ($rest.find('button').length) {
-                    $list.append(heading(search ? {{ 'Other results'|t('freeform')|json_encode|raw }} : {{ 'All icons'|t('freeform')|json_encode|raw }}), $rest.children());
-                }
-                return $list.html();
             };
-        }
-        const savedIcon = {{ value|json_encode|raw }};
-        const logo = {{ defaultFreeformIconSvg|json_encode|raw }};
-        const sync = () => {
-            const isDefault = {{ readOnly|json_encode|raw }} ? !savedIcon : !$host.find('input').val();
-            if (isDefault) {
-                const label = {{ 'Freeform logo'|t('freeform')|json_encode|raw }};
-                $host.find('.icon-picker--icon').html(logo).attr({title: label, role: 'img', 'aria-label': label});
-            }
-            $host.find('.icon-picker--remove-btn .label').text({{ 'Use Freeform logo'|t('freeform')|json_encode|raw }});
-        };
-        if (picker) picker.on('change', sync);
-        sync();
-    })();
-{% endjs %}
+
+            // Craft mounts the Remove action whenever an icon is selected.
+            new MutationObserver(labelReset).observe(picker, {childList: true, subtree: true, characterData: true});
+            labelReset();
+        })();
+    {% endjs %}
+{% endif %}
+
+{% css %}
+    .ff-settings-icon-picker craft-icon-picker .icon-preview .contents:empty::after {
+        content: '';
+        display: block;
+        inline-size: 20px;
+        block-size: 20px;
+        background: currentColor;
+        mask: var(--ff-default-icon) center / contain no-repeat;
+    }
+{% endcss %}

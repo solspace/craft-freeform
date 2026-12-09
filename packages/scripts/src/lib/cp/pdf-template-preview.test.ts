@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  craftRequestFixture,
+  expectCpPost,
+  jsonResponse,
+} from "./request-fixture";
 
 const template = readFileSync(
   "../plugin/src/templates/pdf-templates/_preview.twig",
@@ -17,10 +22,12 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-const list = (value = "101", hasMore = false) => ({
-  data: { submissions: [{ value, label: `Submission ${value}` }], hasMore },
-});
-const pdf = { data: { fileName: "unsaved-101.pdf", pdf: "JVBERi0xLjc=" } };
+const list = (value = "101", hasMore = false) =>
+  jsonResponse({
+    submissions: [{ value, label: `Submission ${value}` }],
+    hasMore,
+  });
+const pdf = jsonResponse({ fileName: "unsaved-101.pdf", pdf: "JVBERi0xLjc=" });
 const settle = async () => {
   await Promise.resolve();
   await Promise.resolve();
@@ -57,10 +64,10 @@ function fixture() {
   vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
   const craft = {
     t: (_category: string, message: string) => message,
-    sendActionRequest: request,
+    ...craftRequestFixture,
   };
   const ace = { edit: () => ({ getValue: () => draft }) };
-  new Function("Craft", "ace", script)(craft, ace);
+  new Function("Craft", "ace", "fetch", script)(craft, ace, request);
   const choose = (id: string, value: string) => {
     const input = element<HTMLSelectElement>(id);
     input.value = value;
@@ -102,18 +109,12 @@ describe("PDF template preview", () => {
     f.request.mockResolvedValueOnce(pdf);
     f.generate();
     await settle();
-    expect(f.request).toHaveBeenLastCalledWith(
-      "POST",
-      "freeform/pdf/pdf-templates/preview",
-      {
-        data: {
-          formId: "12",
-          submissionId: "101",
-          fileName: "unsaved-{{ submission.id }}.pdf",
-          body: "<h1>Changed again without saving</h1>",
-        },
-      },
-    );
+    expectCpPost(f.request, 2, "freeform/notifications/pdf-templates/preview", {
+      formId: "12",
+      submissionId: "101",
+      fileName: "unsaved-{{ submission.id }}.pdf",
+      body: "<h1>Changed again without saving</h1>",
+    });
     expect(save).not.toHaveBeenCalled();
     expect(f.element<HTMLIFrameElement>("frame").getAttribute("src")).toBe(
       "blob:pdf-preview",
@@ -144,9 +145,9 @@ describe("PDF template preview", () => {
   it("shows a Twig error as text and allows a corrected draft to be previewed", async () => {
     const f = fixture();
     await f.ready();
-    f.request.mockRejectedValueOnce({
-      response: { data: { message: "Unexpected <tag> on line 2" } },
-    });
+    f.request.mockResolvedValueOnce(
+      jsonResponse({ message: "Unexpected <tag> on line 2" }, false),
+    );
     f.generate();
     await settle();
     expect(f.element("error").textContent).toBe("Unexpected <tag> on line 2");
@@ -207,7 +208,16 @@ describe("PDF template preview", () => {
     await settle();
     expect(f.element<HTMLSelectElement>("submission").value).toBe("101");
     expect(f.element("submission").textContent).toContain("Submission 102");
-    expect(f.request.mock.calls[1][2].data.offset).toBe(1);
+    expectCpPost(
+      f.request,
+      2,
+      "freeform/notifications/pdf-templates/preview-submissions",
+      {
+        formId: "12",
+        search: "",
+        offset: "1",
+      },
+    );
   });
 
   it("invalidates the current selection as soon as search changes", async () => {
@@ -220,11 +230,14 @@ describe("PDF template preview", () => {
     expect(f.element<HTMLButtonElement>("generate").disabled).toBe(true);
     f.request.mockResolvedValueOnce(list("202"));
     await vi.advanceTimersByTimeAsync(300);
-    expect(f.request).toHaveBeenLastCalledWith(
-      "POST",
-      "freeform/pdf/pdf-templates/preview-submissions",
+    expectCpPost(
+      f.request,
+      2,
+      "freeform/notifications/pdf-templates/preview-submissions",
       {
-        data: { formId: "12", search: "202", offset: 0 },
+        formId: "12",
+        search: "202",
+        offset: "0",
       },
     );
     expect(f.element("submission").textContent).not.toContain("Submission 101");

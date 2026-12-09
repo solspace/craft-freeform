@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import {
+  craftRequestFixture,
+  expectCpPost,
+  jsonResponse,
+} from "./request-fixture";
 
 const template = readFileSync(
   "../plugin/src/templates/pdf-templates/index.twig",
@@ -18,7 +23,7 @@ function fixture(count = 1, filename = "") {
   tooltip.textContent = filename;
   document.querySelector("td")!.append(code, tooltip);
   const options: Array<(option: HTMLElement) => Promise<void>> = [];
-  const request = vi.fn().mockResolvedValue({ data: { success: true } });
+  const request = vi.fn().mockResolvedValue(jsonResponse({ success: true }));
   const confirm = vi.fn().mockReturnValue(true);
   const notice = vi.fn();
   const error = vi.fn();
@@ -35,15 +40,16 @@ function fixture(count = 1, filename = "") {
   };
   const craft = {
     t: (_category: string, message: string) => message,
-    sendActionRequest: request,
+    ...craftRequestFixture,
     cp: { displayNotice: notice, displayError: error },
   };
-  new Function("Garnish", "$", "Craft", "confirm", "window", script)(
+  new Function("Garnish", "$", "Craft", "confirm", "window", "fetch", script)(
     garn,
     (element: unknown) => element,
     craft,
     confirm,
     { location: { reload } },
+    request,
   );
   const choose = (action: string, index = 0) => {
     const option = document.createElement("a");
@@ -118,11 +124,9 @@ describe("PDF template list actions", () => {
   it("reveals the guided empty state after deleting the last template", async () => {
     const f = fixture();
     await f.choose("delete");
-    expect(f.request).toHaveBeenCalledWith(
-      "POST",
-      "freeform/pdf/pdf-templates/delete",
-      { data: { id: "1" } },
-    );
+    expectCpPost(f.request, 1, "freeform/notifications/pdf-templates/delete", {
+      id: "1",
+    });
     expect(document.querySelectorAll("tbody tr")).toHaveLength(0);
     expect(document.getElementById("pdf-template-list")!.hidden).toBe(true);
     expect(document.getElementById("notemplates")!.hidden).toBe(false);
@@ -167,9 +171,9 @@ describe("PDF template list actions", () => {
 
   it("keeps the row and permits retry after a failed delete request", async () => {
     const f = fixture();
-    f.request.mockRejectedValueOnce({
-      response: { data: { message: "Permission denied" } },
-    });
+    f.request.mockResolvedValueOnce(
+      jsonResponse({ success: false, message: "Permission denied" }, false),
+    );
     await f.choose("delete");
     expect(f.error).toHaveBeenCalledWith("Permission denied");
     expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
@@ -182,9 +186,9 @@ describe("PDF template list actions", () => {
 
   it("does not remove a row when the server reports a failed operation", async () => {
     const f = fixture();
-    f.request.mockResolvedValueOnce({
-      data: { success: false, message: "Unable to delete" },
-    });
+    f.request.mockResolvedValueOnce(
+      jsonResponse({ success: false, message: "Unable to delete" }),
+    );
     await f.choose("delete");
     expect(f.error).toHaveBeenCalledWith("Unable to delete");
     expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
@@ -193,10 +197,13 @@ describe("PDF template list actions", () => {
   it("duplicates through the PDF endpoint and refreshes the list on success", async () => {
     const f = fixture();
     await f.choose("duplicate");
-    expect(f.request).toHaveBeenCalledWith(
-      "POST",
-      "freeform/pdf/pdf-templates/duplicate",
-      { data: { id: "1" } },
+    expectCpPost(
+      f.request,
+      1,
+      "freeform/notifications/pdf-templates/duplicate",
+      {
+        id: "1",
+      },
     );
     expect(f.reload).toHaveBeenCalledOnce();
     expect(f.confirm).not.toHaveBeenCalled();
@@ -213,7 +220,7 @@ describe("PDF template list actions", () => {
     const pending = f.choose("duplicate");
     await f.choose("duplicate");
     expect(f.request).toHaveBeenCalledOnce();
-    resolve({ data: { success: true } });
+    resolve(jsonResponse({ success: true }));
     await pending;
   });
 });

@@ -32,7 +32,7 @@
             overrideValues: {
                 productId: entry.id,
                 productTitle: entry.title,
-                productUrl: url(craft.app.request.pathInfo),
+                productUrl: url(app('request').craftPath()),
             }
         }) }}
 

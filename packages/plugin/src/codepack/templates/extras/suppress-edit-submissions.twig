@@ -47,7 +47,7 @@
         {# Adjust 'suppress' parameters as you please #}
         {{ form.render({
             form: form.handle,
-            submissionToken: craft.app.request.segment(baseUrlSegments + 4),
+            submissionToken: app('request').segment(baseUrlSegments + 4),
             suppress: {
                 api: true,
                 connections: true,

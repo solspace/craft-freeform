@@ -4,6 +4,7 @@
 {% import "freeform/_components/env-fields" as envFields %}
 {% import "freeform/_components/settings-cards" as cards %}
 {% import "freeform/_components/measurement" as measurement %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -145,7 +146,7 @@
 
     <hr>
 
-    <h2>{{ "Form Creation"|t('freeform') }}</h2>
+    <h2>{{ heading.label('Form Creation'|t('freeform'), 'square-plus') }}</h2>
 
     <div data-form-creation-methods>
     {{ forms.checkboxSelectField({
@@ -201,6 +202,7 @@
         </div>
     {% endif %}
 
+    {% set categoryIcons = {settings: 'gear', notifications: 'envelope', props: 'table-list'} %}
     {% set defaultDescriptions = {
         notifications: 'Choose default templates for each notification type.',
         settings: 'Set default form behavior, processing, data storage, success messages, and limits.',
@@ -215,7 +217,7 @@
             <h2 aria-labelledby="defaults-{{ catName }}-title">
                 <svg class="ff-defaults-summary-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7"/></svg>
                 <span class="ff-defaults-summary-copy">
-                    <span id="defaults-{{ catName }}-title">{{ category.label|t('freeform') }}</span>
+                    <span id="defaults-{{ catName }}-title">{{ heading.label(category.label|t('freeform'), categoryIcons[catName] ?? 'sliders') }}</span>
                     <span class="ff-defaults-summary-description" id="defaults-{{ catName }}-description">{{ (defaultDescriptions[catName] ?? '')|t('freeform') }}</span>
                 </span>
             </h2>

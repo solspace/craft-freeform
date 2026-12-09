@@ -100,7 +100,7 @@
             title.append(titleText);
             card.append(title);
 
-            const description = setting ? setting.description : page.description.trim();
+            const description = setting?.description || page.description.trim();
             if (description) {
                 const summary = document.createElement('p');
                 summary.className = 'ff-overview-result-description';
@@ -157,6 +157,11 @@
 {% endjs %}
 
 {% css %}
+#content-main .cp-container > :has(> #toolbar .ff-overview-search-input) {
+    padding-block-start: var(--c-spacing-lg);
+    border-block-end: 0;
+}
+
 #toolbar:has(> .ff-overview-search-input) {
     min-inline-size: 0;
 }
@@ -187,6 +192,10 @@
     display: none !important;
 }
 
+.ff-overview-search-content {
+    padding-block-end: var(--c-spacing-lg);
+}
+
 .ff-overview-search-empty {
     margin: 0;
 }
@@ -195,7 +204,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: .375rem;
+    row-gap: var(--c-spacing-sm);
     min-block-size: 0;
     padding: .625rem .75rem;
 }
@@ -210,8 +219,13 @@
 
 .ff-overview-result-card mark {
     border-radius: .125rem;
-    color: inherit;
-    background: color-mix(in srgb, var(--link-color, #0b69a3) 14%, transparent);
+    color: var(--c-color-warning-on-normal);
+    background: var(--c-color-warning-fill-normal);
+    font-weight: 600;
+}
+
+.ff-overview-result-title:has(> svg) + p {
+    margin-inline-start: 1.25rem;
 }
 
 .ff-overview-result-card .ff-overview-result-description {
@@ -236,7 +250,15 @@
     padding-block-start: .625rem;
     border-block-start: 1px solid var(--hairline-color, #dbe3eb);
     font-size: .75rem;
-    color: var(--medium-text-color, #596775);
+    color: var(--c-text-quiet);
+}
+
+a.ff-overview-result-card .ff-overview-result-context {
+    color: var(--c-text-link);
+}
+
+a.ff-overview-result-card:is(:hover, :focus-visible) .ff-overview-result-context {
+    color: inherit;
 }
 
 :is(.ff-overview-result-title, .ff-overview-result-context) svg {

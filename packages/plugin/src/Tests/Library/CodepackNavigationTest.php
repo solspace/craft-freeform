@@ -2,10 +2,12 @@
 
 namespace Solspace\Freeform\Tests\Library;
 
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
+use Twig\TwigFunction;
 
 #[CoversNothing]
 class CodepackNavigationTest extends TestCase
@@ -109,17 +111,7 @@ class CodepackNavigationTest extends TestCase
 
     private function renderLayout(array $route, ?string $assigned = null, bool $custom = false): array
     {
-        $request = new class(array_merge(['qa', 'demo'], $route)) {
-            public string $hostInfo = 'https://example.test';
-            public string $baseUrl = '';
-
-            public function __construct(private array $segments) {}
-
-            public function segment(int $number): ?string
-            {
-                return $this->segments[$number - 1] ?? null;
-            }
-        };
+        $request = Request::create('https://example.test/qa/demo/'.implode('/', $route));
         $sample = $assigned ? (object) [
             'filePath' => '/plugin/formatting/'.$assigned,
             'fileName' => $assigned,
@@ -152,10 +144,10 @@ class CodepackNavigationTest extends TestCase
             'demo/forms/_template-context' => file_get_contents(__DIR__.'/../../codepack/templates/forms/_template-context.twig'),
             'page' => '{% extends "demo/_layout" %}{% block content %}{{ demoArea }}|{{ pageTemplate }}|{{ formHandle }}{% if formHandle and pageTemplate == "default" %}{% include "demo/forms/_template-context" %}{% endif %}{% endblock %}',
         ]), ['autoescape' => 'html', 'strict_variables' => true]);
-        $twig->addGlobal('craft', (object) ['app' => (object) ['request' => $request]]);
+        $twig->addFunction(new TwigFunction('app', static fn (string $service) => $request));
         $html = $twig->render('page', [
             'siteUrl' => 'https://example.test/', 'pageTitle' => 'Test',
-            'freeform' => $freeform, 'craft' => (object) ['app' => (object) ['request' => $request]],
+            'freeform' => $freeform,
         ]);
 
         return [$html, $freeform];
@@ -168,15 +160,13 @@ class CodepackNavigationTest extends TestCase
             'navigation' => file_get_contents($templates.'/_navigation.twig'),
             'demo/extras/_items.twig' => file_get_contents($templates.'/extras/_items.twig'),
         ]), ['autoescape' => 'html', 'strict_variables' => true]);
-        $request = new class($area, $template) {
-            public function __construct(private string $area, private string $template) {}
-
-            public function segment(int $number): ?string
-            {
-                return [1 => 'freeform-demo', 2 => $this->area, 3 => 'forms' === $this->area ? $this->template : ('extras' === $this->area ? 'date-pickers' : 'contact'), 4 => 'contact', 5 => 'edit', 6 => 'test-token'][$number] ?? null;
-            }
+        $segment = match ($area) {
+            'forms' => $template,
+            'extras' => 'date-pickers',
+            default => 'contact',
         };
-        $twig->addGlobal('craft', (object) ['app' => (object) ['request' => $request]]);
+        $request = Request::create("/freeform-demo/{$area}/{$segment}/contact/edit/test-token");
+        $twig->addFunction(new TwigFunction('app', static fn (string $service) => $request));
         $freeform = new class {
             public function submissions(array $criteria): object
             {
@@ -194,7 +184,6 @@ class CodepackNavigationTest extends TestCase
             'pageTemplate' => $template,
             'baseUrlSegments' => 1,
             'spamMode' => $spam,
-            'craft' => (object) ['app' => (object) ['request' => $request]],
             'freeform' => $freeform,
         ]);
     }

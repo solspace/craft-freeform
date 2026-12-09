@@ -47,26 +47,33 @@
     > .freeform-form-footer { grid-area: footer; }
   }
 
+  .freeform-profile-new.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-spacing-sm);
+  }
+
   .freeform-profile-table {
     overflow-x: auto;
     .freeform-profile-description { white-space: normal; overflow-wrap: anywhere; }
-    .freeform-profile-actions { width: var(--c-size-control-md); text-align: end; }
-    .freeform-profile-delete {
+
+    .freeform-profile-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--c-spacing-sm);
+    }
+
+    .freeform-profile-copy {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: var(--c-size-control-md);
-      height: var(--c-size-control-md);
-      padding: 0;
-      border: 0;
+      inline-size: var(--c-size-control-sm);
+      block-size: var(--c-size-control-sm);
       border-radius: var(--c-radius-sm);
-      background: transparent;
-      color: var(--c-color-danger-on-normal);
-      cursor: pointer;
-      svg { width: var(--c-size-icon-md); height: var(--c-size-icon-md); }
-      &:hover { background: var(--c-color-danger-fill-quiet); }
-      &:focus-visible { outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline); outline-offset: var(--c-focus-outline-offset); }
-      &:disabled { opacity: 0.5; cursor: not-allowed; }
+      color: var(--c-text-quiet);
+
+      &:hover { background-color: var(--c-color-neutral-fill-quiet); }
     }
   }
 }

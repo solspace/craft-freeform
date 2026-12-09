@@ -3,6 +3,7 @@
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
 {% import "freeform/_components/settings-cards" as cards %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -29,6 +30,18 @@
             errors: settings.getErrors("pluginName"),
             disabled: readOnly,
         }) }}
+
+        {% include 'freeform/_components/settings-icon-picker' with {
+            id: 'control-panel-icon',
+            setting: 'controlPanelIcon',
+            label: 'Control Panel Icon'|t('freeform'),
+            instructions: 'Choose the icon for Freeform in the sidebar, dashboard widgets, and field types.'|t('freeform') ~ ' ' ~ 'Clear your selection to use the Freeform logo.'|t('freeform'),
+            value: settings.controlPanelIcon,
+            readOnly,
+            sets: controlPanelIconSets,
+            defaultIconSvg: defaultFreeformIconSvg,
+            errors: settings.errors().get('controlPanelIcon'),
+        } only %}
 
 	{% endif %}
 
@@ -76,7 +89,7 @@
     {% endif %}
 
     {% if craft.freeformServices.settings.showMcpSettings() %}
-        <h2>{{ 'MCP'|t('freeform') }}</h2>
+        <h2>{{ heading.label('MCP'|t('freeform'), 'robot') }}</h2>
         {% set mcpConfig = app('config').get('craft.freeform', {}) %}
         {{ forms.lightswitchField({
             label: 'Require confirmation for destructive MCP actions'|t('freeform'),
@@ -116,7 +129,7 @@
                     name: 'settings[badgeType]',
                     value: value,
                     selected: settings.badgeType == value,
-                    recommended: value == 'errors',
+                    recommended: value == 'errors-with-integrations',
                     disabled: readOnly,
                     label: option.label|t('freeform'),
                     description: option.description|t('freeform'),
@@ -162,7 +175,7 @@
 
 	<hr>
 
-	<h2>{{ "Submission Data"|t('freeform') }}</h2>
+	<h2>{{ heading.label('Submission Data'|t('freeform'), 'database') }}</h2>
 
 	{{ booleanMenu.field({
         includeEnvVars: true,

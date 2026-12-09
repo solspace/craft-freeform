@@ -196,7 +196,7 @@
           <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.28 7.22a.75.75 0 0 0-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 1 0 1.06 1.06L10 11.06l1.72 1.72a.75.75 0 1 0 1.06-1.06L11.06 10l1.72-1.72a.75.75 0 0 0-1.06-1.06L10 8.94 8.28 7.22Z" clip-rule="evenodd" />
         </svg>
         </div>
-        <div class="ml-2">
+        <div class="ml-2" data-freeform-error-summary-target>
           <h3 class="text-md font-medium text-red-100">{{ form.errorMessage | t('freeform') }}</h3>
             <div class="mt-2 text-sm text-red-200"{% if not form.errors|length %} hidden{% endif %}>
               <ul role="list" class="list-disc space-y-1 pl-5" data-freeform-banner-errors>
@@ -205,6 +205,7 @@
                 {% endfor %}
               </ul>
             </div>
+          {% include "freeform/_templates/formatting/_error-summary.twig" %}
         </div>
       </div>
     </div>
@@ -219,7 +220,6 @@
 
 {# Render page tabs if multi-page #}
 {% if form.pages|length > 1 %}
-    {% include "freeform/_templates/formatting/_page-heading.twig" %}
 
 <nav class="mb-10" aria-label="Progress">
   <ol role="list" class="divide-y divide-white/15 rounded-md border bg-black/10 border-white/15 sm:flex sm:divide-y-0">
@@ -238,7 +238,6 @@
           </span>
           <span class="ml-4 text-sm font-medium {% if form.currentPage.index > page.index %}text-white{% elseif form.currentPage.index == page.index %}text-indigo-500 font-semibold{% else %}text-gray-400{% endif %}">{{ page.label }}</span>
         </span>
-          {% include "freeform/_templates/formatting/_error-summary.twig" %}
         </div>
       {% if (page.index + 1) != form.pages.count %}
       <div class="absolute top-0 right-0 hidden h-full w-5 sm:block" aria-hidden="true">

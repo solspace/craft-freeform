@@ -4,7 +4,7 @@
 
 {% block content %}
     {# The shared Forms overview now provides links to submissions and spam. #}
-    {% if not craft.app.request.segment(baseUrlSegments + 2) %}
+    {% if not app('request').segment(baseUrlSegments + 2) %}
         {% redirect demoBaseUrl ~ '/forms' %}
     {% endif %}
 

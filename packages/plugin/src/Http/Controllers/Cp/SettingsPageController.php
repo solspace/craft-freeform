@@ -125,6 +125,10 @@ final class SettingsPageController
     public function saveSettings(Request $request): JsonResponse|RedirectResponse|Response
     {
         $this->requireSettingsAccess();
+        $section = $request->route('section');
+        if ('submission-replies' === $section && !Freeform::getInstance()->isPro()) {
+            throw new NotFoundHttpException('Page does not exist');
+        }
 
         if (!$this->settings->isAllowAdminEdit()) {
             return $this->jsonPayload(['success' => false], 403);
@@ -167,6 +171,7 @@ final class SettingsPageController
         $headlessChanged = isset($postData['headlessEnabled']) && $oldSettings->headlessEnabled !== $postData['headlessEnabled'];
         $oldManagedPingerEnabled = isset($postData['managedPingerEnabled']) ? (bool) $oldSettings->managedPingerEnabled : null;
         $oldIntervalSeconds = isset($postData['queuePingMinIntervalMinutes']) ? (int) $oldSettings->queuePingMinIntervalSeconds : null;
+        $returnPath = $section ? 'freeform/settings/'.$section : 'freeform/settings';
 
         if ($this->settings->saveSettings($postData)) {
             Flash::success(Freeform::t('Freeform settings saved.'));
@@ -191,13 +196,13 @@ final class SettingsPageController
                 }
             }
 
-            return $this->redirectAfterSave($post['redirect'] ?? null, 'freeform/settings');
+            return $this->redirectAfterSave($post['redirect'] ?? null, $returnPath);
         }
 
         $errors = Freeform::getInstance()->getSettings()->getErrors();
         Flash::error(implode("\n", FreeformStringHelper::flattenArrayValues($errors)));
 
-        return $this->redirectAfterSave($post['redirect'] ?? null, 'freeform/settings');
+        return $this->redirectAfterSave($post['redirect'] ?? null, $returnPath);
     }
 
     public function addEmailTemplate(Request $request): JsonResponse

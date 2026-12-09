@@ -47,7 +47,6 @@
   gap: 10px;
   min-height: 28px;
   font-size: 14px;
-  font-weight: 600;
   line-height: 20px;
   .status { flex-shrink: 0; margin: 0; }
 }
@@ -149,11 +148,11 @@
 @media (max-width: 1350px) {
   .ff-export-table {
     thead { display: none; }
-    tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) 40px; border-bottom: 1px solid var(--hairline-color, #dfe5ec); }
+    tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) max-content; border-block-end: 1px solid var(--c-table-border-color); }
     tbody > tr:last-child { border-bottom: 0; }
-    tbody > tr > th, tbody > tr > td { width: auto; max-width: none; min-width: 0; border: 0; box-shadow: none; padding: 8px 16px; }
+    tbody > tr > th, tbody > tr > td { width: auto; max-width: none; min-width: 0; border: 0; box-shadow: none; padding: var(--c-spacing-md) var(--cp-container-padding); }
     tbody > tr + tr > th, tbody > tr + tr > td { box-shadow: none; }
-    .ff-export-name-cell { grid-column: 1; grid-row: 1; padding-top: 16px; }
+    .ff-export-name-cell { grid-column: 1; grid-row: 1; padding-block-start: var(--c-spacing-lg); padding-inline-end: var(--c-spacing-md); }
     td[data-title] {
       grid-column: 1 / -1;
       display: grid;
@@ -164,7 +163,7 @@
       > * { justify-self: start; }
     }
     .ff-export-recipients > div { grid-column: 2; }
-    .ff-export-actions-cell { grid-column: 2; grid-row: 1; padding: 16px 8px 8px 0; }
+    .ff-export-actions-cell { grid-column: 2; grid-row: 1; padding-block-start: var(--c-spacing-lg); padding-inline-start: 0; }
     .ff-export-download-cell, .ff-export-recipients { padding-bottom: 16px; }
     .file-download-list { flex-wrap: wrap; }
   }

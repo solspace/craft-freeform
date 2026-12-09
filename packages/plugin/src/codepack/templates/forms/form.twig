@@ -4,7 +4,7 @@
 
 {% block content %}
 
-    {% set submissionToken = craft.app.request.segment(baseUrlSegments + 4) == "edit" ? craft.app.request.segment(baseUrlSegments + 5) : null %}
+    {% set submissionToken = app('request').segment(baseUrlSegments + 4) == "edit" ? app('request').segment(baseUrlSegments + 5) : null %}
 
     {% if form %}
         {% if pageTemplate == 'default' %}

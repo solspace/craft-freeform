@@ -14,6 +14,7 @@
 namespace Solspace\Freeform\Services;
 
 use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Statuses\AfterDeleteEvent;
 use Solspace\Freeform\Events\Statuses\AfterSaveEvent;
 use Solspace\Freeform\Events\Statuses\BeforeDeleteEvent;
@@ -257,24 +258,13 @@ class StatusesService extends BaseService implements StatusHandlerInterface
         return false;
     }
 
-    public function deleteById(int $id): bool
+    public function deleteById(int $id, ?int $replacementStatusId = null): bool
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_SETTINGS_ACCESS);
 
         $model = $this->getStatusById($id);
 
-        if (!$model) {
-            return false;
-        }
-
-        $record = StatusRecord::softAvailable()
-            ? SoftStatusRecord::findOne(['id' => $model->id])
-            : StatusRecord::findOne(['id' => $model->id]);
-        if (!$record) {
-            return false;
-        }
-
-        if ($this->getDefaultStatusId() == $id) {
+        if (!$model || $this->getDefaultStatusId() === $id) {
             return false;
         }
 
@@ -284,22 +274,38 @@ class StatusesService extends BaseService implements StatusHandlerInterface
             return false;
         }
 
-        try {
-            $affectedRows = DB::transaction(static function () use ($record): int {
-                return DB::table(StatusRecord::TABLE_STD)
-                    ->where('id', $record->id)
-                    ->delete()
-                ;
-            });
+        $deleted = DB::transaction(function () use ($id, $replacementStatusId): bool {
+            $defaultStatusId = $this->getDefaultStatusId();
+            if ($defaultStatusId === $id) {
+                return false;
+            }
 
-            app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($model));
+            $destinationId = $replacementStatusId ?? $defaultStatusId;
+            $lockedIds = DB::table(StatusRecord::TABLE_STD)
+                ->whereIn('id', [$id, $destinationId])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id')
+            ;
+            if ($lockedIds->count() !== 2) {
+                return false;
+            }
 
-            return (bool) $affectedRows;
-        } catch (\Exception $exception) {
-            // rethrow after transaction rollback
+            DB::table(Submission::TABLE_STD)->where('statusId', $id)->update(['statusId' => $destinationId]);
+            if (1 !== DB::table(StatusRecord::TABLE_STD)->where('id', $id)->delete()) {
+                throw new \RuntimeException('The status could not be deleted after reassigning its submissions.');
+            }
 
-            throw $exception;
+            return true;
+        });
+        if (!$deleted) {
+            return false;
         }
+
+        unset(self::$statusCache[$id], self::$statusByHandleCache[$model->handle]);
+        app(FreeformDispatcher::class)->dispatch(new AfterDeleteEvent($model));
+
+        return true;
     }
 
     public function getNextSortOrder(): int

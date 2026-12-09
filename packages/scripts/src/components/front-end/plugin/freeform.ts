@@ -1189,9 +1189,11 @@ export default class Freeform {
   _renderFormErrors = (errors: string[]) => {
     const event = this._dispatchEvent(events.form.renderFormErrors, { errors });
     if (event.defaultPrevented) {
-      this._unmarkedErrorBanner = !this.form.querySelector(
+      const banner = this.form.querySelector<HTMLElement>(
         '[data-freeform-ajax-banner="error"]',
       );
+      this._unmarkedErrorBanner = !banner;
+      if (banner) appendErrorSummary(this.form, banner);
       return false;
     }
 

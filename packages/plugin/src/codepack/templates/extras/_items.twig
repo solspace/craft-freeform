@@ -133,6 +133,6 @@
     {% include "demo/extras/_browser.twig" %}
 {% elseif mode == 'navigation' %}
     {% for example in examples %}
-        <a href="{{ demoBaseUrl }}/extras/{{ example.handle }}"{% if craft.app.request.segment(baseUrlSegments + 2) == example.handle %} class="active" aria-current="page"{% endif %}>{{ example.title }}</a>
+        <a href="{{ demoBaseUrl }}/extras/{{ example.handle }}"{% if app('request').segment(baseUrlSegments + 2) == example.handle %} class="active" aria-current="page"{% endif %}>{{ example.title }}</a>
     {% endfor %}
 {% endif %}

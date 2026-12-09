@@ -809,6 +809,18 @@ class SubmissionQuery extends ElementQuery
     private function prepareOrderBy(array $joinedForms): void
     {
         if ($this->usesCraft6ElementQuery()) {
+            $columns = [
+                'form' => FormRecord::TABLE_STD.'.name',
+                'status' => StatusRecord::TABLE_STD.'.name',
+            ];
+
+            foreach ($this->query->orders ?? [] as $index => $order) {
+                $column = $order['column'] ?? null;
+                if (\is_string($column) && isset($columns[$column])) {
+                    $this->query->orders[$index]['column'] = $columns[$column];
+                }
+            }
+
             return;
         }
 

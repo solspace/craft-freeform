@@ -54,15 +54,33 @@ export const useLimitedUsersMutation = (
   });
 };
 
-export const useLimitedUsersDeleteMutation = (): UseMutationResult => {
+export const useLimitedUsersDeleteMutation = (): UseMutationResult<
+  number[],
+  unknown,
+  number[]
+> => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string | number) => {
-      return axios.delete(`/api/limited-users/${id}/delete`);
+    mutationFn: async (ids) => {
+      const failures: number[] = [];
+      for (const id of ids) {
+        try {
+          await axios.delete(`/api/limited-users/${id}/delete`);
+        } catch {
+          failures.push(id);
+        }
+      }
+      return failures;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QKLimitedUsers.all });
+    onSuccess: (failures, ids) => {
+      const deleted = new Set(ids.filter((id) => !failures.includes(id)));
+      queryClient.setQueryData<ListResponse>(QKLimitedUsers.all, (profiles) =>
+        profiles?.filter((profile) => !deleted.has(profile.id)),
+      );
+      if (deleted.size) {
+        queryClient.invalidateQueries({ queryKey: QKLimitedUsers.all });
+      }
     },
   });
 };

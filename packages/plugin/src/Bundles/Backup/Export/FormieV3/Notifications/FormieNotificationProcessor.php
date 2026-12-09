@@ -185,10 +185,10 @@ class FormieNotificationProcessor
 
             if (preg_match('/^\{\s*systemEmail\s*\}$/i', $email)) {
                 $resolved = $this->getSystemEmail();
-                $email = $resolved ?: "{{ craft.app.projectConfig.get('email.fromEmail') }}";
+                $email = $resolved ?: '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromEmail") }}';
             } elseif (preg_match('/^\{\s*systemReplyTo\s*\}$/i', $email)) {
                 $resolved = $this->getSystemReplyTo();
-                $email = $resolved ?: "{{ craft.app.projectConfig.get('email.replyToEmail') }}";
+                $email = $resolved ?: '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.replyToEmail") }}';
             } elseif (preg_match('/^\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}$/', $email, $m2)) {
                 $handle = $m2[1];
                 $email = '{{ '.$handle.'.value }}';
@@ -211,11 +211,11 @@ class FormieNotificationProcessor
         }
 
         if (preg_match('/^\{\s*systemEmail\s*\}$/i', $trimmed)) {
-            return $this->getSystemEmail() ?: "{{ craft.app.projectConfig.get('email.fromEmail') }}";
+            return $this->getSystemEmail() ?: '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromEmail") }}';
         }
 
         if (preg_match('/^\{\s*systemReplyTo\s*\}$/i', $trimmed)) {
-            return $this->getSystemReplyTo() ?: "{{ craft.app.projectConfig.get('email.replyToEmail') }}";
+            return $this->getSystemReplyTo() ?: '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.replyToEmail") }}';
         }
 
         if (preg_match('/^\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}$/', $trimmed, $m)) {

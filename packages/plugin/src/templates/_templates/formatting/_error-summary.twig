@@ -1,9 +1,9 @@
 {% set summary = form.errorSummary %}
 {% if summary|length %}
-    <p>{{ 'Please correct the following fields:'|t('freeform') }}</p>
-    <ul data-freeform-error-summary>
+    <p data-freeform-error-summary-heading>{{ 'Please correct the following fields:'|t('freeform') }}</p>
+    <ul role="list" data-freeform-error-summary>
         {% for item in summary %}
-            <li><a href="#{{ item.id|e('html_attr') }}" data-freeform-error-field="{{ item.handle|e('html_attr') }}">{{ item.label|e }}: {{ item.errors|join('; ')|e }}</a></li>
+            <li>{{ item.label|e }}: {{ item.errors|join('; ')|e }}</li>
         {% endfor %}
     </ul>
 {% endif %}

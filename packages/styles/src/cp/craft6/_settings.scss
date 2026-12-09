@@ -121,7 +121,43 @@
   }
 
   craft-select-color { inline-size: 14rem; max-inline-size: min(100%, 14rem); }
-  .ff-status-name { display: inline-flex; align-items: center; gap: var(--c-spacing-md); }
+
+  .ff-status-handle-column { min-width: clamp(5rem, 12vw, 10rem); }
+
+  #statuses .ff-status-actions {
+    > div {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--c-spacing-sm);
+    }
+
+    craft-button[href] {
+      color: var(--c-text-quiet);
+
+      &:last-child {
+        margin-inline-end: calc(var(--c-size-control-sm) + var(--c-spacing-sm));
+      }
+    }
+  }
+
+  [data-theme='dark'] & #ff-default-status-delete > craft-button[disabled] {
+    opacity: 0.3;
+  }
+
+  .ff-status-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-spacing-md);
+  }
+
+  #statuses.is-filtered .move { visibility: hidden; }
+
+  .ff-default-status-checkbox {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
 
   .ff-toolbar-editor { width: 100%; min-width: 0; }
   .ff-toolbar-setting craft-combobox { inline-size: 100%; max-inline-size: none; }
@@ -220,6 +256,31 @@
       outline-offset: var(--c-focus-outline-offset);
     }
   }
+}
+
+.ff-settings-delete-dialog {
+  &::part(header) { padding-inline: var(--c-spacing-lg); }
+
+  &::part(title) {
+    font-size: var(--c-text-lg);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.25;
+  }
+
+  &::part(body) { background-color: var(--c-color-neutral-fill-quiet); }
+}
+
+.ff-status-delete-content {
+  display: grid;
+  gap: var(--c-spacing-lg);
+
+  p { margin: 0; }
+}
+
+.ff-status-destination {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-spacing-sm);
 }
 
 // The native picker uses a public pane part; keep its long icon list scrollable.

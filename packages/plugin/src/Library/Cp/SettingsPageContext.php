@@ -142,6 +142,8 @@ final class SettingsPageContext
         return [
             'headlessConfigOverride' => $headlessConfigOverride,
             'warnOnHeadlessEnable' => $warnOnHeadlessEnable,
+            'controlPanelIconSets' => ControlPanelIconSet::PICKER_SETS,
+            'defaultFreeformIconSvg' => 'general' === $section && $freeform->isPro() ? ControlPanelIconSet::logoSvg() : '',
             'forms' => $freeform->forms->getAllFormNames(),
             'settings' => $settingsService->getSettingsModel(),
             'solspaceTemplates' => $settingsService->getSolspaceFormTemplates(),

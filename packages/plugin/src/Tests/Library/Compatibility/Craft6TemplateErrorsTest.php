@@ -95,6 +95,24 @@ class Craft6TemplateErrorsTest extends TestCase
         self::assertSame(['firstName' => ['Enter your first name.']], $this->readErrors($html));
     }
 
+    public function testReplyRetentionFieldRemainsVisibleWhenItsValueIsInvalid(): void
+    {
+        $twig = $this->twig();
+        $twig->addFunction(new TwigFunction('hiddenInput', static fn (): string => ''));
+        $source = file_get_contents(\dirname(__DIR__, 3).'/templates/settings/_submission-replies.twig');
+        $template = $twig->createTemplate(explode('{% js %}', $source)[0]);
+        $settings = new Settings();
+        $context = ['settings' => $settings, 'readOnly' => false, 'craft' => ['freeform' => ['name' => 'Freeform']]];
+
+        self::assertStringContainsString('id="reply-retention-period" class="hidden"', $template->render($context));
+
+        $settings->addError('emailReplyRetentionDays', 'Choose a retention period.');
+        $html = $template->render($context);
+
+        self::assertStringContainsString('id="reply-retention-period" class=""', $html);
+        self::assertSame(['Choose a retention period.'], $this->readErrors($html)['settings[emailReplyRetentionDays]']);
+    }
+
     public function testFormCreationSettingsReceiveOnlyTheirOwnNativeErrors(): void
     {
         $settings = new Settings();
@@ -355,6 +373,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig->addFilter(new TwigFilter('implementsClass', static fn (mixed $item, string $class): bool => $item instanceof $class));
         $twig->addFilter(new TwigFilter('kebab', static fn (string $text): string => Str::kebab($text)));
         $twig->addFunction(new TwigFunction('svg', static fn (string $path): string => ''));
+        $twig->addFunction(new TwigFunction('iconSvg', static fn (string $name): string => ''));
         $twig->addFilter(new TwigFilter('attr', static fn (string $html, array $attributes): string => $html));
         $twig->addFunction(new TwigFunction('freeformBooleanMenu', static fn (array $config): string => ''));
         $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {

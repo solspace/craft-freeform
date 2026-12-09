@@ -1,10 +1,10 @@
 {% extends "demo/_layout" %}
 
-{% block title %}Freeform Demo | Submission #{{ craft.app.request.segment(baseUrlSegments + 3) }} for {{ form ? form.name : 'Unknown form' }}{% endblock %}
+{% block title %}Freeform Demo | Submission #{{ app('request').segment(baseUrlSegments + 3) }} for {{ form ? form.name : 'Unknown form' }}{% endblock %}
 
 {% block content %}
 
-    {% set submissionId = craft.app.request.segment(baseUrlSegments + 3) %}
+    {% set submissionId = app('request').segment(baseUrlSegments + 3) %}
 
     {# Allow Admins only to view submission data for Demo Templates by default #}
     {% if currentUser and currentUser.admin %}

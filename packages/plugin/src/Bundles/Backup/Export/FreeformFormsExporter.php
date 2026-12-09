@@ -579,8 +579,8 @@ class FreeformFormsExporter extends BaseExporter
         $exported->handle = $notification->handle;
         $exported->description = $notification->description;
 
-        $exported->fromName = $notification->fromName ?? '{{ craft.app.projectConfig.get("email.fromName") }}';
-        $exported->fromEmail = $notification->fromEmail ?? '{{ craft.app.projectConfig.get("email.fromEmail") }}';
+        $exported->fromName = $notification->fromName ?? '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromName") }}';
+        $exported->fromEmail = $notification->fromEmail ?? '{{ app("CraftCms\\\\Cms\\\\ProjectConfig\\\\ProjectConfig").get("email.fromEmail") }}';
         $exported->replyToName = $notification->replyToName ?? null;
         $exported->replyToEmail = $notification->replyToEmail ?? null;
         $exported->cc = FreeformStringHelper::extractSeparatedValues($notification->cc ?? '');

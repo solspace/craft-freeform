@@ -8,15 +8,22 @@
 
 {% set selectedSubnavItem = "statuses" %}
 {% set fullPageForm = false %}
+{% set canManageStatuses = not readOnly and currentUser.can("freeform-settingsAccess") %}
+{% set showSelection = canManageStatuses and statuses|length %}
 
 {% block actionButton %}
-
-    {% if not readOnly and currentUser.can("freeform-settingsAccess") %}
-        <a id="newstatuscontainer" class="btn submit add icon" href="{{ url('freeform/settings/statuses/new/') }}">
-            {{ "New Status"|t('freeform') }}
-        </a>
+    {% if statuses|length or canManageStatuses %}
+        <div class="ff-settings-table-tools">
+            {% if statuses|length %}
+                <craft-input-search id="ff-status-search" label="{{ 'Search statuses'|t('freeform') }}" placeholder="{{ 'Search statuses…'|t('freeform') }}" aria-controls="statuses"></craft-input-search>
+            {% endif %}
+            {% if canManageStatuses %}
+                <craft-button id="newstatuscontainer" variant="primary" icon="plus" href="{{ url('freeform/settings/statuses/new/') }}">
+                    {{ "New status"|t('freeform') }}
+                </craft-button>
+            {% endif %}
+        </div>
     {% endif %}
-
 {% endblock %}
 
 {% set title = "Statuses"|t('freeform') %}
@@ -26,54 +33,114 @@
     {{ parent() }}
 
     {% if statuses|length %}
-        <table id="statuses" class="data fullwidth collapsible cp-table cp-table--spacious freeform-settings-table">
-            <thead><tr>
-            <th scope="col">{{ "Name"|t('freeform') }}</th>
-            <th scope="col">{{ "Handle"|t('freeform') }}</th>
-            <th scope="col">{{ "Default"|t('freeform') }}</th>
-            {% if not readOnly %}
-                <th class="thin"></th>
-                <th class="thin"></th>
-            {% endif %}
-            </tr></thead>
-            <tbody>
-            {% for status in statuses %}
-                <tr data-id="{{ status.id }}" data-name="{{ status.name|t('freeform') }}">
-                    <th scope="row" data-title="{{ 'Name'|t('freeform') }}">
-                        <span class="ff-status-name">
-                        <craft-indicator fill="{{ status.color }}" appearance="solid" aria-hidden="true"></craft-indicator>
-                        {% if not readOnly and currentUser.can("freeform-settingsAccess") %}
-                            <a href="{{ url('freeform/settings/statuses/' ~ status.id) }}">
-                                {{ status.name }}
-                            </a>
-                        {% else %}
-                            {{ status.name }}
-                            {% endif %}
-                        </span>
+        <div class="ff-settings-table">
+            <table id="statuses" class="cp-table cp-table--spacious cp-table--auto cp-table--flush">
+                <thead>
+                <tr>
+                    {% if showSelection %}
+                        <th scope="col" class="thin">
+                            <craft-checkbox id="ff-status-select-all" label-sr-only>
+                                <label slot="label">{{ "Select all"|t('app') }}</label>
+                            </craft-checkbox>
                         </th>
-                        <td data-title="{{ 'Handle'|t('freeform') }}">
-                            <code>
-                                {{ status.handle }}
-                            </code>
-                        </td>
-                        <td class="thin centeralign" data-title="{{ 'Default'|t('freeform') }}">{% if status.id == defaultStatusId %}<span data-icon="check" aria-label="{{ 'Yes'|t('app') }}"></span>{% endif %}</td>
-                        {% if not readOnly %}
+                    {% endif %}
+                    <th scope="col" class="ff-settings-table-name-column">{{ "Name"|t('freeform') }}</th>
+                    <th scope="col" class="ff-status-handle-column">{{ "Handle"|t('freeform') }}</th>
+                    <th scope="col" class="ff-settings-table-flex-column">{{ "Preview"|t('freeform') }}</th>
+                    {% if canManageStatuses %}
+                        <th scope="col" class="thin ff-status-actions ff-settings-table-actions">{{ "Actions"|t('app') }}</th>
+                    {% endif %}
+                </tr>
+                </thead>
+                <tbody>
+                {% for status in statuses %}
+                    <tr class="cp-table-row" data-id="{{ status.id }}" data-name="{{ status.name|t('freeform') }}" data-handle="{{ status.handle }}" data-color="{{ status.color }}">
+                        {% if showSelection %}
                             <td class="thin">
-                                {% if currentUser.can("freeform-settingsAccess") and (statuses|length) > 1 %}
-                                    <a class="move icon" title="{{ 'Reorder'|t('freeform') }}" aria-label="{{ 'Reorder'|t('freeform') }}" role="button"></a>
+                                {% if status.id == defaultStatusId %}
+                                    <span id="ff-default-status-checkbox" class="ff-default-status-checkbox" tabindex="0">
+                                        <craft-checkbox label-sr-only disabled>
+                                            <label slot="label">{{ "Select {label}"|t('app', {label: status.name}) }}</label>
+                                        </craft-checkbox>
+                                    </span>
+                                    <craft-tooltip for="ff-default-status-checkbox">{{ "The default status can't be deleted."|t('freeform') }}</craft-tooltip>
+                                {% else %}
+                                    <craft-checkbox data-status-select label-sr-only>
+                                        <label slot="label">{{ "Select {label}"|t('app', {label: status.name}) }}</label>
+                                    </craft-checkbox>
                                 {% endif %}
                             </td>
-                            <td class="thin">
-                                {% if currentUser.can("freeform-settingsAccess") and status.id != defaultStatusId and (statuses|length) > 1 %}
-                                    <a class="delete icon" title="{{ 'Delete'|t('freeform') }}" aria-label="{{ 'Delete'|t('freeform') }}" role="button" tabindex="0"></a>
+                        {% endif %}
+                        <th scope="row">
+                            <span class="ff-status-name">
+                                {% if canManageStatuses %}
+                                    <a href="{{ url('freeform/settings/statuses/' ~ status.id) }}">{{ status.name }}</a>
+                                {% else %}
+                                    {{ status.name }}
                                 {% endif %}
+                                {% if status.id == defaultStatusId %}
+                                    <craft-badge fill="blue">
+                                        <craft-icon name="check" slot="prefix" aria-hidden="true"></craft-icon>
+                                        {{ "Default"|t('freeform') }}
+                                    </craft-badge>
+                                {% endif %}
+                            </span>
+                        </th>
+                        <td><code>{{ status.handle }}</code></td>
+                        <td><craft-badge fill="{{ status.color }}">{{ status.name }}</craft-badge></td>
+                        {% if canManageStatuses %}
+                            <td class="thin ff-status-actions ff-settings-table-actions">
+                                <div>
+                                    {% if statuses|length > 1 %}
+                                        <a class="move icon" title="{{ 'Reorder'|t('freeform') }}" aria-label="{{ 'Reorder'|t('freeform') }}" role="button"></a>
+                                    {% endif %}
+                                    <craft-button size="small" variant="plain" icon="copy"
+                                        href="{{ url('freeform/settings/statuses/new', {duplicate: status.id}) }}"
+                                        aria-label="{{ 'Duplicate {name}'|t('freeform', {name: status.name}) }}"
+                                        title="{{ 'Duplicate {name}'|t('freeform', {name: status.name}) }}"></craft-button>
+                                    {% if status.id == defaultStatusId %}
+                                        {% set deleteDisabledReason = "You cannot delete the default status."|t('freeform') %}
+                                        <span id="ff-default-status-delete" class="inline-flex" tabindex="0">
+                                            <craft-button type="button" size="small" variant="danger-plain" icon="xmark-large" disabled
+                                                aria-description="{{ deleteDisabledReason }}"
+                                                aria-label="{{ 'Delete {name}'|t('freeform', {name: status.name}) }}"></craft-button>
+                                            <craft-tooltip for="ff-default-status-delete">{{ deleteDisabledReason }}</craft-tooltip>
+                                        </span>
+                                    {% elseif statuses|length > 1 %}
+                                        <craft-button type="button" size="small" variant="danger-plain" icon="xmark-large"
+                                            data-status-delete aria-label="{{ 'Delete {name}'|t('freeform', {name: status.name}) }}"
+                                            title="{{ 'Delete {name}'|t('freeform', {name: status.name}) }}"></craft-button>
+                                    {% endif %}
+                                </div>
                             </td>
                         {% endif %}
                     </tr>
                 {% endfor %}
                 </tbody>
             </table>
+            <p class="ff-settings-table-empty-search" id="ff-status-search-results" role="status"></p>
+            {% if showSelection %}
+                <div class="ff-settings-table-footer">
+                    <output id="ff-status-selection-count" aria-live="polite"></output>
+                    <craft-button id="ff-clear-status-selection" type="button" size="small" variant="plain" hidden>
+                        {{ "Clear selection"|t('app') }}
+                    </craft-button>
+                    <craft-button id="ff-delete-selected-statuses" data-settings-table-delete-selected type="button" size="small" variant="danger-plain" icon="trash" hidden disabled>
+                        {{ "Delete selected"|t('freeform') }}
+                    </craft-button>
+                </div>
+            {% endif %}
         </div>
+        {% if canManageStatuses %}
+            <craft-dialog id="ff-status-delete-dialog" class="ff-settings-delete-dialog" data-default-status="{{ defaultStatusId }}">
+                <div class="ff-status-delete-content">
+                    <p>{{ "Submissions using these statuses will move to the status you choose."|t('freeform') }}</p>
+                    <craft-select-rich id="ff-status-replacement" label="{{ 'Move submissions to'|t('freeform') }}"></craft-select-rich>
+                </div>
+                <craft-button id="ff-status-delete-cancel" type="button" slot="footer">{{ "Cancel"|t('app') }}</craft-button>
+                <craft-button id="ff-status-delete-confirm" type="button" variant="danger" slot="footer">{{ "Delete"|t('app') }}</craft-button>
+            </craft-dialog>
+        {% endif %}
     {% else %}
         {{ ui('empty', {label: "No statuses exist yet."|t('freeform')}) }}
     {% endif %}
@@ -84,11 +151,191 @@
         tableSelector: '#statuses',
         noObjectsSelector: '#nostatuses',
         newObjectBtnSelector: '#newstatuscontainer',
-        deleteAction: Craft.getCpUrl('freeform/settings/statuses/delete'),
-        confirmDeleteMessage: '{{ "Are you sure you want to delete this status?"|t('freeform') }}',
         sortable: true,
         reorderAction: Craft.getCpUrl('freeform/settings/statuses/reorder'),
         reorderSuccessMessage: '{{ "Success"|t('freeform') }}',
         reorderFailMessage:    '{{ "Failed"|t('freeform') }}',
     });
+
+    (() => {
+        const selectAll = document.getElementById('ff-status-select-all');
+        const clearSelection = document.getElementById('ff-clear-status-selection');
+        const deleteButton = document.getElementById('ff-delete-selected-statuses');
+        const search = document.getElementById('ff-status-search');
+        const table = document.getElementById('statuses');
+        if (!table) return;
+
+        const count = document.getElementById('ff-status-selection-count');
+        const results = document.getElementById('ff-status-search-results');
+        const dialog = document.getElementById('ff-status-delete-dialog');
+        const replacement = document.getElementById('ff-status-replacement');
+        const confirmDelete = document.getElementById('ff-status-delete-confirm');
+        const checkboxes = () => Array.from(table.querySelectorAll('tbody > tr:not([hidden]) [data-status-select]'));
+        const rowDeleteButtons = () => table.querySelectorAll('[data-status-delete]');
+        const normalize = text => text.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+        let deleting = false;
+        let pendingDeletion;
+
+        function updateSelection() {
+            if (!selectAll) return;
+
+            const rows = checkboxes();
+            const selected = rows.filter(checkbox => checkbox.checked).length;
+            for (const checkbox of rows) {
+                checkbox.closest('tr').classList.toggle('is-selected', checkbox.checked);
+                checkbox.disabled = deleting;
+            }
+            for (const button of rowDeleteButtons()) {
+                button.disabled = deleting || table.tBodies[0].rows.length < 2;
+            }
+
+            selectAll.checked = selected > 0 && selected === rows.length;
+            selectAll.indeterminate = selected > 0 && selected < rows.length;
+            selectAll.disabled = deleting || rows.length === 0;
+            deleteButton.disabled = deleting || selected === 0;
+            deleteButton.hidden = selected === 0;
+            count.textContent = selected ? Craft.t('app', '{count} selected', { count: selected }) : '';
+            clearSelection.hidden = selected === 0;
+            clearSelection.disabled = deleting;
+        }
+
+        function filterStatuses() {
+            const terms = normalize(search.value ?? '').trim().split(/\s+/).filter(Boolean);
+            let matches = 0;
+            for (const row of table.tBodies[0].rows) {
+                const text = normalize(row.dataset.name + ' ' + row.dataset.handle);
+                row.hidden = !terms.every(term => text.includes(term));
+                if (row.hidden) {
+                    const checkbox = row.querySelector('[data-status-select]');
+                    if (checkbox) {
+                        checkbox.checked = false;
+                        row.classList.remove('is-selected');
+                    }
+                } else {
+                    matches++;
+                }
+            }
+            table.classList.toggle('is-filtered', terms.length > 0);
+            results.textContent = matches ? '' : Craft.t('freeform', 'No results found.');
+            updateSelection();
+        }
+
+        search.addEventListener('input', filterStatuses);
+        search.addEventListener('change', filterStatuses);
+
+        selectAll?.addEventListener('change', () => {
+            for (const checkbox of checkboxes()) {
+                checkbox.checked = selectAll.checked;
+            }
+            updateSelection();
+        });
+        table.tBodies[0].addEventListener('change', updateSelection);
+
+        clearSelection?.addEventListener('click', () => {
+            for (const checkbox of checkboxes()) {
+                checkbox.checked = false;
+            }
+            updateSelection();
+            selectAll.focus();
+        });
+
+        function promptToDelete(rows, trigger) {
+            if (deleting || trigger.disabled || !rows.length) return;
+
+            const excluded = new Set(rows);
+            const destinations = Array.from(table.tBodies[0].rows).filter(row => !excluded.has(row));
+            const defaultId = dialog.dataset.defaultStatus;
+            const destination = destinations.find(row => row.dataset.id === defaultId) ?? destinations[0];
+            for (const option of replacement.querySelectorAll(':scope > craft-option')) {
+                option.remove();
+            }
+            replacement.append(...destinations.map(row => {
+                const option = document.createElement('craft-option');
+                option.setAttribute('value', row.dataset.id);
+                const label = document.createElement('span');
+                label.className = 'ff-status-destination';
+                const indicator = document.createElement('craft-indicator');
+                indicator.setAttribute('fill', row.dataset.color);
+                indicator.setAttribute('appearance', 'solid');
+                indicator.setAttribute('aria-hidden', 'true');
+                label.append(indicator, row.dataset.name);
+                option.append(label);
+                return option;
+            }));
+            replacement.value = destination?.dataset.id ?? '';
+            confirmDelete.disabled = !destination;
+            pendingDeletion = { rows, trigger };
+            dialog.label = trigger === deleteButton
+                ? Craft.t('freeform', 'Delete selected statuses?')
+                : Craft.t('freeform', 'Delete “{name}”?', { name: rows[0].dataset.name });
+            dialog.open = true;
+        }
+
+        async function deleteStatuses(rows, trigger, replacementId) {
+            const bulk = trigger === deleteButton;
+            deleting = true;
+            search.disabled = true;
+            updateSelection();
+            let failures = 0;
+            for (const row of rows) {
+                try {
+                    const body = new FormData();
+                    body.set('id', row.dataset.id);
+                    body.set('replacementStatusId', replacementId);
+                    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
+                    const response = await fetch(Craft.getCpUrl('freeform/settings/statuses/delete'), {
+                        method: 'POST',
+                        body,
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    const data = await response.json();
+                    if (!response.ok || !data.success) {
+                        failures++;
+                        continue;
+                    }
+                    row.remove();
+                } catch {
+                    failures++;
+                }
+            }
+
+            deleting = false;
+            search.disabled = false;
+            filterStatuses();
+            if (failures) {
+                Craft.cp.displayError(bulk
+                    ? Craft.t('freeform', 'Some selected statuses could not be deleted.')
+                    : Craft.t('freeform', 'Could not delete this status.'));
+            } else {
+                Craft.cp.displayNotice(bulk
+                    ? Craft.t('freeform', 'Selected statuses deleted.')
+                    : Craft.t('freeform', 'Status deleted.'));
+            }
+            const next = table.querySelector('tbody > tr:not([hidden]) a[href]');
+            (failures ? trigger : (next ?? search)).focus();
+        }
+
+        document.getElementById('ff-status-delete-cancel')?.addEventListener('click', () => {
+            pendingDeletion = null;
+            dialog.open = false;
+        });
+        confirmDelete?.addEventListener('click', () => {
+            const replacementId = replacement.querySelector('craft-option[selected]')?.getAttribute('value');
+            if (!pendingDeletion || !replacementId) return;
+            const { rows, trigger } = pendingDeletion;
+            pendingDeletion = null;
+            dialog.open = false;
+            deleteStatuses(rows, trigger, replacementId);
+        });
+
+        deleteButton?.addEventListener('click', () => {
+            const selected = checkboxes().filter(checkbox => checkbox.checked).map(checkbox => checkbox.closest('tr'));
+            promptToDelete(selected, deleteButton);
+        });
+        for (const button of rowDeleteButtons()) {
+            button.addEventListener('click', () => promptToDelete([button.closest('tr')], button));
+        }
+
+        filterStatuses();
+    })();
 {% endjs %}

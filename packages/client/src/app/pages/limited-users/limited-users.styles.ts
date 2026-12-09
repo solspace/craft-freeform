@@ -96,26 +96,8 @@ export const PresetButton = styled.button`
     padding-inline-end: 0;
   }
 
-  &:hover:not(:disabled) {
-    border-color: var(--choice-accent);
-  }
-
-  &[aria-pressed='true'], &[aria-pressed='true']:hover:not(:disabled) {
-    border-color: var(--choice-accent);
-    background: var(--choice-selected-background);
-    box-shadow: inset 0 0 0 1px var(--choice-accent);
-
-    .choice-heading {
-      color: var(--choice-selected-heading);
-    }
-
-    .choice-icon {
-      color: var(--choice-accent);
-    }
-  }
-
   &:focus-visible {
-    outline: 2px solid var(--choice-accent);
+    outline: 2px solid var(--c-color-focus-outline);
     outline-offset: 3px;
   }
 
@@ -126,9 +108,13 @@ export const PresetButton = styled.button`
 `;
 
 export const PresetDescription = styled.span`
-  color: ${colors.gray600};
+  color: var(--c-text-quiet);
   font-size: 12px;
   line-height: 1.5;
+
+  [aria-pressed='true'] & {
+    color: inherit;
+  }
 `;
 
 export const TitleBlock = styled.div`

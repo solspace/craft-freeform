@@ -14,6 +14,9 @@ const built = readFileSync(
   "utf8",
 );
 
+const installUrl = "/admin/freeform/settings/demo-templates/install";
+const checkUrl = "/admin/freeform/settings/demo-templates/check-destination";
+
 for (const [name, script] of [
   ["source", source],
   ["built asset", built],
@@ -40,9 +43,8 @@ for (const [name, script] of [
 
     function mount(readOnly = false, exists = true) {
       document.body.innerHTML = `<div id="demo-installer">
-        <div data-install-setup><form id="demo-install-form" data-read-only="${readOnly}" data-checked-prefix="freeform-demo">
-          <input name="action" value="freeform/codepack/install" type="hidden">
-          <input name="CRAFT_CSRF_TOKEN" value="csrf-test-token" type="hidden">
+        <div data-install-setup><form id="demo-install-form" method="post" action="${installUrl}" data-check-url="${checkUrl}" data-read-only="${readOnly}" data-checked-prefix="freeform-demo">
+          <input name="_token" value="csrf-test-token" type="hidden">
           <input id="prefix" name="prefix" value="freeform-demo" required ${readOnly ? "disabled" : ""}>
           <p id="demo-prefix-error" data-prefix-error hidden>Enter a folder name</p>
           <button type="submit" ${readOnly ? "disabled" : ""}>Install</button>
@@ -54,10 +56,6 @@ for (const [name, script] of [
         <div data-install-result hidden tabindex="-1"></div>
       </div>`;
       form = document.querySelector("form")!;
-      // Browsers expose the hidden action input as form.action. jsdom does not.
-      Object.defineProperty(form, "action", {
-        value: form.elements.namedItem("action"),
-      });
       prefix = document.querySelector("#prefix")!;
       button = document.querySelector("button")!;
       root = document.querySelector("#demo-installer")!;
@@ -98,10 +96,10 @@ for (const [name, script] of [
       expect(root.getAttribute("aria-busy")).toBe("true");
       expect(button.disabled).toBe(true);
       const [url, options] = request.mock.calls[0];
-      expect(url).toBe(window.location.href);
-      expect(options.body.get("action")).toBe("freeform/codepack/install");
+      expect(url).toBe(installUrl);
+      expect(options.method).toBe("POST");
       expect(options.body.get("prefix")).toBe("freeform-demo");
-      expect(options.body.get("CRAFT_CSRF_TOKEN")).toBe("csrf-test-token");
+      expect(options.body.get("_token")).toBe("csrf-test-token");
       finish(
         respond({
           success: true,
@@ -238,11 +236,11 @@ for (const [name, script] of [
       await vi.advanceTimersByTimeAsync(1);
       expect(request).toHaveBeenCalledTimes(1);
       const [url, options] = request.mock.calls[0];
-      expect(url).toBe(window.location.href);
+      expect(url).toBe(checkUrl);
+      expect(options.method).toBe("POST");
       const data = options.body;
-      expect(data.get("action")).toBe("freeform/codepack/check-destination");
       expect(data.get("prefix")).toBe("another-folder");
-      expect(data.get("CRAFT_CSRF_TOKEN")).toBe("csrf-test-token");
+      expect(data.get("_token")).toBe("csrf-test-token");
       expect(element("[data-existing-templates]").hidden).toBe(true);
       expect(button.disabled).toBe(false);
     });

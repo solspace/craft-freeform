@@ -55,9 +55,19 @@ export function appendErrorSummary(
   form: HTMLFormElement,
   banner: HTMLElement,
 ): void {
-  if (banner.querySelector("[data-freeform-error-summary]")) return;
+  if (
+    !form.hasAttribute("data-error-summary-message") ||
+    banner.querySelector("[data-freeform-error-summary]")
+  ) {
+    return;
+  }
+
+  const target =
+    banner.querySelector<HTMLElement>("[data-freeform-error-summary-target]") ??
+    banner;
   const list = document.createElement("ul");
   list.dataset.freeformErrorSummary = "";
+  list.setAttribute("role", "list");
   for (const container of form.querySelectorAll<HTMLElement>(
     "[data-field-container]",
   )) {
@@ -67,9 +77,7 @@ export function appendErrorSummary(
       ),
     ).some((node) => node.closest("[data-field-container]") === container);
     if (!ownError) continue;
-    const target = fieldFocusTarget(container, form);
-    if (!target) continue;
-    if (!target.id) target.id = `freeform-error-${crypto.randomUUID()}`;
+    if (!fieldFocusTarget(container, form)) continue;
     const label =
       container
         .querySelector<HTMLElement>(
@@ -83,19 +91,16 @@ export function appendErrorSummary(
       .map((node) => node.textContent?.trim())
       .filter(Boolean)
       .join(" ");
-    const link = document.createElement("a");
-    link.href = `#${target.id}`;
-    link.dataset.freeformErrorField = container.dataset.fieldContainer;
-    link.textContent = errors ? `${label}: ${errors}` : (label ?? "");
     const item = document.createElement("li");
-    item.append(link);
+    item.textContent = errors ? `${label}: ${errors}` : (label ?? "");
     list.append(item);
   }
   if (!list.children.length) return;
   const heading = document.createElement("p");
+  heading.dataset.freeformErrorSummaryHeading = "";
   heading.textContent =
     form.dataset.errorSummaryMessage || "Please correct the following fields:";
-  banner.append(heading, list);
+  target.append(heading, list);
 }
 
 export function focusPage(form: HTMLFormElement): boolean {

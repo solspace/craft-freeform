@@ -4,6 +4,7 @@
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
 {% import "freeform/_components/measurement" as measurement %}
 {% import "freeform/_components/settings-cards" as cards %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -87,7 +88,7 @@
 
         <hr>
 
-        <h2>{{ "Save & Continue Later"|t('freeform') }}</h2>
+        <h2>{{ heading.label('Save & Continue Later'|t('freeform'), 'floppy-disk') }}</h2>
 
         {{ forms.selectField({
             label: "Keep Saved Progress For"|t('freeform'),

@@ -1,5 +1,5 @@
+import { moveArrayItem } from "@ff-client/utils/arrays";
 import { generateRandomHash } from "@ff-client/utils/hash";
-import update from "immutability-helper";
 
 import type { Card } from "./cards.types";
 
@@ -28,13 +28,4 @@ export const moveCard = (
   fromIndex: number,
   toIndex: number,
   cards: Card[],
-): Card[] => {
-  const prevCards = [...cards];
-
-  return update(prevCards, {
-    $splice: [
-      [fromIndex, 1],
-      [toIndex, 0, prevCards[fromIndex] as Card],
-    ],
-  });
-};
+): Card[] => moveArrayItem(cards, fromIndex, toIndex);

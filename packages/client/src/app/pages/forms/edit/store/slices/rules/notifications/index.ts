@@ -1,8 +1,8 @@
 import type { Condition, NotificationRule } from "@ff-client/types/rules";
 import { Combinator, Operator } from "@ff-client/types/rules";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
-import { v4 } from "uuid";
 
 import type { RuleState } from "..";
 
@@ -50,7 +50,7 @@ export const notificationRulesSlice = createSlice({
         notification: notificationUid,
         conditions: [
           {
-            uid: v4(),
+            uid: generateUuid(),
             field: "",
             operator: Operator.Equals,
             value: "",

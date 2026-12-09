@@ -1,4 +1,4 @@
-import update from "immutability-helper";
+import { moveArrayItem } from "@ff-client/utils/arrays";
 
 import type { CustomOptionsConfiguration, Option } from "../../options.types";
 
@@ -67,10 +67,12 @@ export const updateChecked = (
 export const cleanOptions = (
   value: CustomOptionsConfiguration,
 ): CustomOptionsConfiguration => {
-  return {
-    ...value,
-    options: value.options.filter((option) => !!option.label || !!option.value),
-  };
+  const options = value.options.filter(
+    (option) => !!option.label || !!option.value,
+  );
+  return options.length === value.options.length
+    ? value
+    : { ...value, options };
 };
 
 export const toggleUseCustomValues = (
@@ -98,16 +100,7 @@ export const moveOption = (
   value: CustomOptionsConfiguration,
   fromIndex: number,
   toIndex: number,
-): CustomOptionsConfiguration => {
-  const prevOptions = [...value.options];
-
-  return {
-    ...value,
-    options: update(prevOptions, {
-      $splice: [
-        [fromIndex, 1],
-        [toIndex, 0, prevOptions[fromIndex] as Option],
-      ],
-    }),
-  };
-};
+): CustomOptionsConfiguration => ({
+  ...value,
+  options: moveArrayItem(value.options, fromIndex, toIndex),
+});

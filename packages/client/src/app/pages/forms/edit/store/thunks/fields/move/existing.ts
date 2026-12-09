@@ -4,7 +4,7 @@ import type { Field } from "@editor/store/slices/layout/fields";
 import { fieldActions } from "@editor/store/slices/layout/fields";
 import { layoutSelectors } from "@editor/store/slices/layout/layouts/layouts.selectors";
 import { rowActions } from "@editor/store/slices/layout/rows";
-import { v4 } from "uuid";
+import { generateUuid } from "@ff-client/utils/uuid";
 
 import { removeEmptyRows } from "../../rows";
 
@@ -14,7 +14,7 @@ const newRow =
     const { field, order } = options;
     let { layoutUid } = options;
 
-    const rowUid = v4();
+    const rowUid = generateUuid();
 
     if (!layoutUid) {
       layoutUid = layoutSelectors.currentPageLayout(getState())?.uid;

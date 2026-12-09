@@ -21,6 +21,7 @@ import { useDebounce } from "@ff-client/hooks/use-debounce";
 import { PropertyType } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import DOMPurify from "dompurify";
+import isEqual from "lodash/isEqual";
 import React, { useEffect, useRef, useState } from "react";
 
 import type {
@@ -61,14 +62,24 @@ export const CustomEditor: React.FC<
   onBulkOpenChange,
 }) => {
   const [localValue, setLocalValue] = useState(value);
+  const [previousValue, setPreviousValue] = useState(value);
   const [bulkOpen, setBulkOpen] = useState(false);
   const bulkTrigger = useRef<HTMLButtonElement>(null);
   const debouncedValue = useDebounce(localValue, 500);
   const publishValue = useEventCallback(updateValue);
 
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    if (!isEqual(value, previousValue)) {
+      setLocalValue(value);
+    }
+  }
+
   useEffect(() => {
-    publishValue(debouncedValue);
-  }, [debouncedValue, publishValue]);
+    if (debouncedValue === localValue && !isEqual(debouncedValue, value)) {
+      publishValue(debouncedValue);
+    }
+  }, [debouncedValue, localValue, value, publishValue]);
 
   useEffect(() => {
     if (!localValue.options.length) {

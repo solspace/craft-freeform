@@ -1,10 +1,10 @@
 import type { Condition } from "@ff-client/types/rules";
 import { Operator } from "@ff-client/types/rules";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import DeleteIcon from "@ff-icons/actions/delete";
 import type React from "react";
 import Skeleton from "react-loading-skeleton";
-import { v4 } from "uuid";
 import { Action, Table } from "./condition-table.styles";
 import { FieldSelect } from "./field/field";
 import { OperatorSelect } from "./operator/operator";
@@ -103,7 +103,7 @@ export const ConditionTable: React.FC<Props> = ({
                   onChange?.([
                     ...conditions,
                     {
-                      uid: v4(),
+                      uid: generateUuid(),
                       field: "",
                       operator: Operator.Equals,
                       value: "",

@@ -1,4 +1,5 @@
 import type { OptionCollection } from "@ff-client/types/properties";
+import { generateUuid } from "@ff-client/utils/uuid";
 
 export type WizardField = {
   key: string;
@@ -88,9 +89,7 @@ export const normalizeRows = (fields: WizardField[]): WizardField[] => {
   const used = new Set<string>();
   return fieldRows(fields).flatMap((row) => {
     const id =
-      row[0].rowId && !used.has(row[0].rowId)
-        ? row[0].rowId
-        : crypto.randomUUID();
+      row[0].rowId && !used.has(row[0].rowId) ? row[0].rowId : generateUuid();
     used.add(id);
     return row.map((field) => ({ ...field, rowId: id }));
   });
@@ -126,6 +125,6 @@ export function placeField(
       .slice(0, originalIndex)
       .filter((item) => item.key !== key).length;
   }
-  remaining.splice(index, 0, { ...field, rowId: rowId ?? crypto.randomUUID() });
+  remaining.splice(index, 0, { ...field, rowId: rowId ?? generateUuid() });
   return remaining;
 }

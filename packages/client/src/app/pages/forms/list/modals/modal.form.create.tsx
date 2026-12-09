@@ -14,6 +14,7 @@ import { useOnKeypress } from "@ff-client/hooks/use-on-keypress";
 import type { Form } from "@ff-client/types/forms";
 import type { GenericValue } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import axios from "axios";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export const CreateFormModal: React.FC<ModalContainerProps> = ({
   const customName = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const request = useRef({ fingerprint: "", token: crypto.randomUUID() });
+  const request = useRef({ fingerprint: "", token: generateUuid() });
   const [startingPoint, setStartingPoint] = useState("");
   const [submitError, setSubmitError] = useState("");
 
@@ -182,7 +183,7 @@ export const CreateFormModal: React.FC<ModalContainerProps> = ({
         };
         const fingerprint = JSON.stringify(draft);
         if (request.current.fingerprint !== fingerprint)
-          request.current = { fingerprint, token: crypto.randomUUID() };
+          request.current = { fingerprint, token: generateUuid() };
         ({ data: form } = await axios.post<Pick<Form, "id">>(
           "/api/forms/wizard/create-starting-point",
           { ...draft, requestToken: request.current.token },

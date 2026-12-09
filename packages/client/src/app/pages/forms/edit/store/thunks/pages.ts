@@ -1,7 +1,7 @@
 import type { Page } from "@editor/builder/types/layout";
 import type { AppDispatch, AppThunk } from "@editor/store";
 import translate from "@ff-client/utils/translations";
-import { v4 } from "uuid";
+import { generateUuid } from "@ff-client/utils/uuid";
 
 import { contextActions } from "../slices/context";
 import type { Field } from "../slices/layout/fields";
@@ -13,8 +13,8 @@ import { rowActions } from "../slices/layout/rows";
 import { removeEmptyRows } from "./rows";
 
 export const addNewPage = (): AppThunk => (dispatch, getState) => {
-  const pageUid = v4();
-  const layoutUid = v4();
+  const pageUid = generateUuid();
+  const layoutUid = generateUuid();
 
   const state = getState();
 
@@ -60,7 +60,7 @@ export const moveFieldToPage =
   (dispatch, getState) => {
     const { layoutUid } = page;
 
-    const rowUid = v4();
+    const rowUid = generateUuid();
 
     dispatch(
       rowActions.add({

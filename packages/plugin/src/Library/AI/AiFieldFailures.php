@@ -17,6 +17,7 @@ class AiFieldFailures
     public static function definition(Migration $migration): Table
     {
         return (new Table('freeform_ai_field_failures'))
+            ->addField('id', $migration->primaryKey())
             ->addField('submissionId', $migration->integer()->notNull())
             ->addField('fieldId', $migration->integer()->notNull())
             ->addField('reasonCode', $migration->smallInteger()->notNull())

@@ -29,7 +29,7 @@ export class FreeformForm extends Plugin {
     editor.ui.componentFactory.add('freeformForm', (locale) => {
       const button = new ButtonView(locale);
       const enabled = window.FreeformEditorSettings?.enabled?.ckeditor !== false;
-      button.set({ label: Craft.t('freeform', 'Freeform Form'), icon: window.FreeformEditorSettings?.icon, tooltip: true, isVisible: enabled });
+      button.set({ label: window.FreeformEditorSettings?.labels?.title ?? 'Freeform Form', icon: window.FreeformEditorSettings?.icon, tooltip: true, isVisible: enabled });
       button.bind('isEnabled').to(editor, 'isReadOnly', (readOnly) => !readOnly && enabled);
       this.listenTo(button, 'execute', async () => {
         const selected = editor.model.document.selection.getSelectedElement();

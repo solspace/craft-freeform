@@ -1,19 +1,53 @@
-.freeform-editor-picker { width: 420px; max-width: calc(100vw - 40px); }
+.freeform-editor-picker {
+  width: min(420px, calc(100vw - 40px));
+  box-sizing: border-box;
+  margin: auto;
+  padding: var(--c-spacing-lg, 16px);
+  border: 1px solid var(--c-color-neutral-border-quiet, #cdd8e4);
+  border-radius: var(--c-radius-lg, 8px);
+  background: var(--c-surface-raised, Canvas);
+  color: var(--c-text-default, CanvasText);
+}
+.freeform-editor-picker::backdrop { background: var(--c-surface-shade, rgb(0 0 0 / 35%)); }
+.freeform-editor-picker h2 { margin: 0 0 16px; }
 .freeform-editor-picker label { display: block; margin-bottom: 8px; }
 .freeform-editor-picker .select, .freeform-editor-picker select { width: 100%; }
-.freeform-editor-picker .buttons { display: flex; align-items: center; gap: 8px; }
-.freeform-editor-picker .buttons .btn { margin: 0; }
+.freeform-editor-picker footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.freeform-editor-picker select,
+.freeform-editor-picker footer .btn {
+  min-height: var(--c-size-control-md, 32px);
+  border-radius: var(--c-radius-md, 4px);
+  font: inherit;
+}
+.freeform-editor-picker select {
+  padding-inline: var(--c-spacing-sm, 8px);
+  border: 1px solid var(--c-color-neutral-border-normal, ButtonBorder);
+  background: var(--c-surface-form, Canvas);
+  color: inherit;
+}
+.freeform-editor-picker footer .btn {
+  margin: 0;
+  padding-inline: var(--c-spacing-md, 12px);
+  border: 0;
+  background: var(--c-color-neutral-fill-normal, ButtonFace);
+  color: var(--c-color-neutral-on-normal, ButtonText);
+}
+.freeform-editor-picker footer .submit {
+  background: var(--c-color-accent-fill-loud, Highlight);
+  color: var(--c-color-accent-on-loud, HighlightText);
+}
+.freeform-editor-picker footer .btn:disabled { opacity: .5; }
 .ck-content .freeform-editor-form,
-vizy-editor .freeform-editor-form { padding: 16px; border: 1px solid var(--input-border-color, #cdd8e4); border-radius: 4px; }
-.freeform-editor-preview { display: flex; flex-direction: column; gap: 12px; color: var(--text-color, #3f4d5a); user-select: none; }
+vizy-editor .freeform-editor-form { padding: 16px; border: 1px solid var(--c-color-neutral-border-quiet, ButtonBorder); border-radius: 4px; }
+.freeform-editor-preview { display: flex; flex-direction: column; gap: 12px; color: var(--c-text-default, CanvasText); user-select: none; }
 .freeform-editor-preview-heading { display: flex; align-items: center; gap: 8px; }
-.freeform-editor-preview-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 18px; width: 18px; height: 18px; color: var(--light-text-color, #596673); }
+.freeform-editor-preview-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 18px; width: 18px; height: 18px; color: var(--c-text-quiet, currentColor); }
 .freeform-editor-preview-icon svg { display: block; width: 18px; height: 18px; }
 .freeform-editor-preview-title { font-size: 13px; font-weight: 600; line-height: 1.4; }
 .freeform-editor-preview-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; }
 .freeform-editor-preview-field { display: flex; flex-direction: column; gap: 5px; }
 .freeform-editor-preview-field:last-child { grid-column: 1 / -1; }
-.freeform-editor-preview-label { display: block; width: 54px; height: 4px; border-radius: 2px; background: var(--light-text-color, #596673); opacity: .25; }
+.freeform-editor-preview-label { display: block; width: 54px; height: 4px; border-radius: 2px; background: var(--c-text-quiet, currentColor); opacity: .25; }
 .freeform-editor-preview-field:nth-child(2) .freeform-editor-preview-label { width: 38px; }
-.freeform-editor-preview-input { display: block; height: 24px; border: 1px solid var(--input-border-color, #cdd8e4); border-radius: 3px; background: var(--input-bg, #fff); opacity: .65; }
-.freeform-editor-preview-button { display: block; width: 64px; height: 20px; border-radius: 3px; background: var(--button-bg, #d7dfe8); }
+.freeform-editor-preview-input { display: block; height: 24px; border: 1px solid var(--c-color-neutral-border-quiet, ButtonBorder); border-radius: 3px; background: var(--c-surface-form, Canvas); opacity: .65; }
+.freeform-editor-preview-button { display: block; width: 64px; height: 20px; border-radius: 3px; background: var(--c-color-neutral-fill-normal, ButtonFace); }

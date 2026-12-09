@@ -6,6 +6,7 @@ use CraftCms\Cms\View\Enums\Position;
 use CraftCms\Cms\View\HtmlStack;
 use CraftCms\Cms\View\LegacyAssets\CpAsset;
 use CraftCms\Cms\View\LegacyAssets\LegacyAssetInterface;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
 use Solspace\Freeform\Library\Integrations\Links\FormLinkProvider;
@@ -44,6 +45,13 @@ final class PickerLegacyAsset implements LegacyAssetInterface
             static fn ($settings) => "window.FreeformEditorSettings = {$settings};",
             [[
                 'icon' => $integrations->getIconSvg(),
+                'labels' => [
+                    'title' => Freeform::t('Freeform Form'),
+                    'prompt' => Freeform::t('Select a form'),
+                    'unavailable' => Freeform::t('Unavailable form'),
+                    'cancel' => Freeform::t('Cancel'),
+                    'select' => Freeform::t('Select'),
+                ],
                 'enabled' => array_combine(
                     array_keys(ExternalIntegrations::DEFINITIONS),
                     array_map(

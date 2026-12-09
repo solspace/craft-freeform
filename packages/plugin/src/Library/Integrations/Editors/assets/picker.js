@@ -1,12 +1,13 @@
 (() => {
-  const t = (message) => Craft.t('freeform', message);
+  let nextPickerId = 0;
+  const label = (key, fallback) => window.FreeformEditorSettings?.labels?.[key] ?? fallback;
   window.FreeformEditor = {
     name(id) {
       const option = window.FreeformEditorForms?.find((item) => item.value === `freeform:${id}`);
-      return option?.label || t('Unavailable form');
+      return option?.label || label('unavailable', 'Unavailable form');
     },
     label(id) {
-      return `${t('Freeform Form')}: ${this.name(id)}`;
+      return `${label('title', 'Freeform Form')}: ${this.name(id)}`;
     },
     preview(id, domDocument = document) {
       const preview = domDocument.createElement('div');
@@ -41,42 +42,61 @@
     pick(currentId = null, integration = null) {
       if (integration && window.FreeformEditorSettings?.enabled?.[integration] === false) return Promise.resolve(null);
       return new Promise((resolve) => {
-        const id = `freeform-picker-${Craft.randomString(10)}`;
-        const $modal = $('<div class="modal fitted freeform-editor-picker" role="dialog" aria-modal="true"/>')
-          .attr('aria-labelledby', `${id}-heading`).appendTo(document.body);
-        const $body = $('<div class="body"/>').appendTo($modal);
-        $('<h2/>').attr('id', `${id}-heading`).text(t('Freeform Form')).appendTo($body);
-        $('<label/>').attr('for', id).text(t('Select a form')).appendTo($body);
-        const $select = $('<select/>').attr('id', id).appendTo($('<div class="select"/>').appendTo($body));
-        for (const option of window.FreeformEditorForms || []) {
-          $('<option/>').val(option.value).text(option.label).appendTo($select);
+        const id = 'freeform-picker-' + ++nextPickerId;
+        const dialog = document.createElement('dialog');
+        dialog.className = 'freeform-editor-picker';
+        dialog.innerHTML = [
+          '<form method="dialog">',
+          '<h2></h2>',
+          '<label></label>',
+          '<div class="select"><select autofocus></select></div>',
+          '<footer><button type="button" class="btn"></button><button type="submit" class="btn submit"></button></footer>',
+          '</form>',
+        ].join('');
+
+        const title = dialog.querySelector('h2');
+        const prompt = dialog.querySelector('label');
+        const select = dialog.querySelector('select');
+        const cancel = dialog.querySelector('button[type="button"]');
+        const choose = dialog.querySelector('button[type="submit"]');
+        title.id = id + '-title';
+        title.textContent = label('title', 'Freeform Form');
+        dialog.setAttribute('aria-labelledby', title.id);
+        select.id = id;
+        prompt.htmlFor = id;
+        prompt.textContent = label('prompt', 'Select a form');
+        cancel.textContent = label('cancel', 'Cancel');
+        choose.textContent = label('select', 'Select');
+
+        const options = window.FreeformEditorForms ?? [];
+        for (const option of options) {
+          select.add(new Option(option.label, option.value));
         }
-        const current = currentId ? `freeform:${currentId}` : '';
-        if (current && !$select.find('option').toArray().some((option) => option.value === current)) {
-          $('<option/>').val(current).text(t('Unavailable form')).appendTo($select);
+        const current = currentId ? 'freeform:' + currentId : '';
+        if (current && !options.some((option) => option.value === current)) {
+          select.add(new Option(label('unavailable', 'Unavailable form'), current));
         }
-        $select.val(current);
-        const $buttons = $('<div class="footer"><div class="buttons"/></div>').appendTo($modal).find('.buttons');
-        const $cancel = $('<button type="button" class="btn"/>').text(Craft.t('app', 'Cancel')).appendTo($buttons);
-        const $choose = $('<button type="button" class="btn submit"/>').text(Craft.t('app', 'Select')).appendTo($buttons);
+        select.value = current;
+
+        const sync = () => { choose.disabled = !/^freeform:[1-9][0-9]*$/.test(select.value); };
         let result = null;
-        const modal = new Garnish.Modal($modal, {
-          closeOtherModals: false,
-          onHide() {
-            modal.destroy();
-            $modal.remove();
-            resolve(result);
-          },
+        select.addEventListener('change', sync);
+        cancel.addEventListener('click', () => dialog.close());
+        dialog.querySelector('form').addEventListener('submit', (event) => {
+          event.preventDefault();
+          if (!choose.disabled) {
+            result = { id: Number(select.value.slice(9)), label: select.selectedOptions[0].text };
+            dialog.close();
+          }
         });
-        const sync = () => $choose.prop('disabled', !/^freeform:[1-9][0-9]*$/.test($select.val()));
-        $select.on('change', sync);
+        dialog.addEventListener('close', () => {
+          dialog.remove();
+          resolve(result);
+        }, { once: true });
+
         sync();
-        $cancel.on('click', () => modal.hide());
-        $choose.on('click', () => {
-          result = { id: Number($select.val().slice(9)), label: $select.find(':selected').text() };
-          modal.hide();
-        });
-        $select.trigger('focus');
+        document.body.append(dialog);
+        dialog.showModal();
       });
     },
   };

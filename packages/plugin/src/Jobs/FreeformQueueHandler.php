@@ -15,9 +15,10 @@ namespace Solspace\Freeform\Jobs;
 
 use CraftCms\Cms\Cms;
 use CraftCms\Cms\Queue\Contracts\DescribableJob;
+use CraftCms\Cms\Queue\Enums\JobStatus;
+use CraftCms\Cms\Queue\Models\JobProgress;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Jobs\QueueJobEvent;
 use Solspace\Freeform\Form\Form;
@@ -29,8 +30,6 @@ use Solspace\Freeform\Services\SettingsService;
  * Prefer {@see FreeformJob} (ShouldQueue) for Freeform jobs.
  * {@see ShouldQueue} jobs dispatch via Laravel {@see dispatch()} (Craft 6 core).
  * Sync path calls {@see handle()} (no Yii queue execute).
- * Dedup ({@see isJobInQueue}) still reads the legacy Yii `queue` table — replace when
- *   job-progress store is the only writer.
  */
 class FreeformQueueHandler
 {
@@ -76,15 +75,23 @@ class FreeformQueueHandler
 
     public function queueSingleJobInstance(ShouldQueue $job): void
     {
-        if (!$this->supportsLegacyQueueTable()) {
+        if (!$job instanceof DescribableJob) {
+            $this->push($job, $this->queuePriority);
+
             return;
         }
 
-        if ($job instanceof DescribableJob && $this->isJobInQueue($job)) {
-            return;
-        }
-
-        $this->push($job, $this->queuePriority);
+        $description = $job->getDescription();
+        Cache::lock('freeform:queue-single:'.hash('sha256', $description), 30)->get(function () use ($job, $description): void {
+            $pending = JobProgress::query()
+                ->where('description', $description)
+                ->whereIn('status', [JobStatus::Pending->value, JobStatus::Delayed->value])
+                ->exists()
+            ;
+            if (!$pending) {
+                $this->push($job, $this->queuePriority);
+            }
+        });
     }
 
     public function queueJob(ShouldQueue $job, ?int $priority = null, bool $queuedExecution = true): void
@@ -133,30 +140,5 @@ class FreeformQueueHandler
     private function prepareJob(ShouldQueue $job, ?int $priority, bool $queuedExecution): QueueJobEvent
     {
         return app(FreeformDispatcher::class)->dispatch(new QueueJobEvent($job, $priority, $queuedExecution));
-    }
-
-    private function isJobInQueue(DescribableJob $job): bool
-    {
-        if (!$this->supportsLegacyQueueTable()) {
-            return false;
-        }
-
-        foreach (['description', 'fail', 'dateReserved'] as $column) {
-            if (!Schema::hasColumn('queue', $column)) {
-                return false;
-            }
-        }
-
-        return DB::table('queue')
-            ->where('description', $job->getDescription())
-            ->where('fail', false)
-            ->whereNull('dateReserved')
-            ->exists()
-        ;
-    }
-
-    private function supportsLegacyQueueTable(): bool
-    {
-        return Schema::hasTable('queue');
     }
 }

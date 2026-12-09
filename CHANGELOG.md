@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Upgrade steps
+
+- On Craft 5, finish queued Freeform work before upgrading to Craft 6. On Craft 6, stop queue workers and run `php craft freeform:queue:convert-legacy` to check pending and failed Freeform jobs in Laravel database queues. Run it again with `--apply` to convert those jobs in place, then restart the workers. For queues such as Redis or SQS, finish pending jobs and resolve or archive failed jobs with the previous release before upgrading.
+
 ### Changed
 
 - Renamed the `loops` notification template variable to `notification`. Existing `loops` expressions continue to work. Use the field picker to insert a field whose handle is `notification`.

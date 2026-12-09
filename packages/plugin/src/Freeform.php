@@ -50,6 +50,7 @@ use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTemplateProvid
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
 use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleProvider;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
+use Solspace\Freeform\Console\Commands\ConvertLegacyQueueJobsCommand;
 use Solspace\Freeform\Console\Commands\DatabaseCheckIntegrityCommand;
 use Solspace\Freeform\Console\Commands\DatabaseDeleteOrphansCommand;
 use Solspace\Freeform\Console\Commands\DatabaseRepairForeignKeysCommand;
@@ -309,6 +310,7 @@ class Freeform extends Plugin
         ExportNotificationsRunCommand::class,
         FormsSitesCommand::class,
         FreeformConvertHandlesCommand::class,
+        ConvertLegacyQueueJobsCommand::class,
     ];
 
     /**

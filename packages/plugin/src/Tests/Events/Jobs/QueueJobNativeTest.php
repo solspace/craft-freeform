@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Tests\Events\Jobs;
 
-use craft\queue\LegacyJobWrapper;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -11,6 +10,7 @@ use Solspace\Freeform\Events\Jobs\QueueJobEvent;
 use Solspace\Freeform\Events\Notifications\PrepareSendNotificationEvent;
 use Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners\EmailOverrides;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
+use Solspace\Freeform\Jobs\LegacyQueuePayload;
 use Solspace\Freeform\Jobs\PurgeActivityJob;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -19,18 +19,46 @@ use Solspace\Freeform\Tests\Helpers\ArrayEventDispatcher;
 use yii\base\Event;
 
 #[CoversClass(QueueJobEvent::class)]
+#[CoversClass(LegacyQueuePayload::class)]
 #[CoversClass(EmailOverrides::class)]
 class QueueJobNativeTest extends TestCase
 {
-    public function testQueuedActivityPurgeStillDeserializesInTheLegacyWrapper(): void
+    public function testStoredActivityPurgeConvertsToANativeJobAndKeepsItsProgressIdentity(): void
     {
         $job = new PurgeActivityJob(['throughId' => 42]);
-        $wrapped = unserialize(serialize(new LegacyJobWrapper($job)), [
-            'allowed_classes' => [LegacyJobWrapper::class, PurgeActivityJob::class],
-        ]);
+        $payload = [
+            'uuid' => 'test-activity-purge',
+            'displayName' => 'craft\queue\LegacyJobWrapper',
+            'timeout' => 120,
+            'data' => [
+                'commandName' => 'craft\queue\LegacyJobWrapper',
+                'command' => self::legacyWrapper(serialize($job)),
+            ],
+        ];
 
-        self::assertInstanceOf(PurgeActivityJob::class, $wrapped->getLegacyJob());
-        self::assertSame(42, $wrapped->getLegacyJob()->throughId);
+        $converted = LegacyQueuePayload::convert(json_encode($payload, \JSON_THROW_ON_ERROR));
+        self::assertNotNull($converted);
+        $decoded = json_decode($converted, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame($payload['uuid'], $decoded['uuid']);
+        self::assertSame($payload['timeout'], $decoded['timeout']);
+        self::assertSame(PurgeActivityJob::class, $decoded['displayName']);
+        self::assertSame(PurgeActivityJob::class, $decoded['data']['commandName']);
+        $restored = unserialize($decoded['data']['command'], ['allowed_classes' => [PurgeActivityJob::class]]);
+        self::assertInstanceOf(PurgeActivityJob::class, $restored);
+        self::assertSame(42, $restored->throughId);
+        self::assertNull(LegacyQueuePayload::convert($converted));
+    }
+
+    public function testAnotherPluginsLegacyJobIsLeftAlone(): void
+    {
+        $payload = [
+            'data' => [
+                'commandName' => 'craft\queue\LegacyJobWrapper',
+                'command' => self::legacyWrapper(serialize(new \stdClass())),
+            ],
+        ];
+
+        self::assertNull(LegacyQueuePayload::convert(json_encode($payload, \JSON_THROW_ON_ERROR)));
     }
 
     public function testEventIsNativeAndCancelable(): void
@@ -76,5 +104,13 @@ class QueueJobNativeTest extends TestCase
         $event = $dispatcher->dispatch(new QueueJobEvent($job));
 
         self::assertFalse($event->shouldQueue());
+    }
+
+    private static function legacyWrapper(string $command): string
+    {
+        $class = 'craft\queue\LegacyJobWrapper';
+        $property = "\0".$class."\0legacyJob";
+
+        return \sprintf('O:%d:"%s":1:{%s%s}', \strlen($class), $class, serialize($property), $command);
     }
 }

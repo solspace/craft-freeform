@@ -1,96 +1,43 @@
 # Setup Guide
 
-This guide assumes you have a [Google Workspace](https://workspace.google.com) account already.
-
-<span class="note warning"><b>Important:</b> In order for this to work, the site you are connecting the integration to will need to use a valid TLD.</span>
-
-## Compatibility
-
-Uses OAuth flow on `v4` of the REST API.
-
-### Endpoints
-Maps data to spreadsheets via the **Google Sheets API**.
-
-### Fields
-Maps Freeform submission data as new rows in a Google Sheets spreadsheet.
+Freeform adds submissions to Google Sheets as new rows using the Google Sheets API v4 and OAuth.
 
 ## Setup Instructions
 
-### 1. Prepare your site's end for Integration
+### 1. Copy the callback URL from Freeform
 
-- Copy the URL in the **OAuth Callback URL** field to your clipboard.
-- Leave this page open.
+Copy the **OAuth Callback URL**. Use the URL shown on the environment you plan to authorize.
 
-### 2. Set up Google Account for Integration
+### 2. Set up Google Cloud OAuth
 
-- Open up a new browser tab and go to the [Google API Console](https://console.cloud.google.com/apis/dashboard/) and log into your account.
-- On the **Enabled APIs & Services** page, click on the _Enable APIs & Services_ button.
-    - Search for or find `Google Sheets API` and click on it.
-    - Click on the _Enable_ button to enable it.
-    - Once enabled, click on the _Create Credentials_ button at the top right of the page.
-        - For **Which API are you using?**, select _Google Sheets API_.
-        - For **What data will you be accessing?**, select _User data_
-        - Click _Next_ button.
-- Under the **Scopes** section, click on the _Add or Remove Scopes_ button.
-    - Find `auth/spreadsheets` in the list, or manually add it... 
-        - To manually add, enter `https://www.googleapis.com/auth/spreadsheets` in **Manually Add Scopes** setting.
-        - Click _Save and continue_ button.
-- Under the **OAuth Client ID** section, fill out the settings as follows:
-    - For **Application type**, select _Web Application_.
-    - For **Name**, enter a value, e.g. `Freeform`
-    - Under **Authorized redirect URIs**, click on the _Add URI_ button.
-    - Paste the value you copied from Freeform's **OAuth Callback URL** field here
-    - Click _Next_ button.
-    - You will then be presented with your Client ID. You can ignore this for now.
-- Click on the **Credentials** navigation tab.
-    - Find your newly created app (e.g. `Freeform`) under the **OAuth 2.0 Client IDs** section and click on it.
-    - On the next page, you'll be presented with credential information.
-    - Copy the following newly created credentials:
-        - **Client ID**
-        - **Client Secret**
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/dashboard/), create or select a project and enable the **Google Sheets API**.
+2. In **Google Auth Platform**, set up **Branding** and **Audience**. Use **Internal** if the project belongs to a Google Workspace organization and only its members will authorize the connection. For an **External** app in **Testing**, add the Google account you will use under **Test users**.
+3. For an **External** app, go to **Data Access → Add or Remove Scopes** and add `https://www.googleapis.com/auth/spreadsheets`. For an **Internal** app, you can skip this step. Freeform requests the scope when you authorize the connection.
+4. Under **Clients**, create a **Web application** client. In **Authorized redirect URIs**, add the exact **OAuth Callback URL** from Freeform. Copy the **Client ID** and **Client Secret**.
 
-### 3. Prepare the Connection
+[Configure Google’s OAuth consent screen](https://developers.google.com/workspace/guides/configure-oauth-consent)
 
-- Switch back to this integration tab.
-- Paste the Google Sheets **Client ID** value into the **Client ID** field in Freeform.
-- Paste the Google Sheets **Client Secret** value into the **Client Secret** field in Freeform.
-- Additional settings to set the defaults for forms:
-    - **Allow Submitted Formulas**
-        - Enable to allow submitted formulas. Leave disabled to treat formula-like values as text.
-    - **Row Insert Behavior**
-        - **Insert New Row** inserts a spreadsheet row after the detected data table, shifting rows below it down. **Use Next Row** writes directly after the detected table without inserting a row. Existing cells in that destination can be replaced.
-- Click the **Save** button.
+### 3. Authorize the connection
 
-### 4. Finish & Verify the Integration
+Enter the **Client ID** and **Client Secret** in Freeform, save, and click **Authorize**. At Google’s consent prompt, sign in with an account that can edit the destination spreadsheet and grant access. Freeform shows **Authorized** when the connection succeeds.
 
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
-- A popup will load a Google OAuth page to allow permissions.
-    - If not currently logged in, fill in your credentials.
-    - Click **Allow** when asked for permissions.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
+### 4. Map and test the form
 
-### 5. Configure the Form
+In the form builder’s **Integrations** tab, enable **Google Sheets**. Copy the **Google Sheets Spreadsheet ID** from between `/d/` and the next slash in the spreadsheet URL. Choose the destination tab in **Sheet** and map the Freeform fields to column letters such as **A**, **B**, and **C**.
 
-To use this integration on your form(s), you'll need to configure each form individually.
+If the data table starts below title or notes rows, set **Row Offset** to skip those rows. For example, an offset of `3` starts the table search on row 4. Save the form, submit a test entry, and confirm the values land in the expected tab and columns.
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Google Sheets** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Set the **Google Sheets Spreadsheet ID**, e.g. `4hzvcabRd6yZwux7vK80-NK02zSDD7U-X8MePslAiHvc`
-    - Select the **Sheet** to use (optional)
-        - Choose the sheet the data should be pushed to. If you leave this field empty, the data will automatically be pushed to the first sheet.
-    - Set the **Row Offset** (optional)
-        - Enter the number of rows to skip from the beginning of the sheet. Input `0` to start from the first row, or `3` to skip the first 3 rows, and so on.
-    - **Allow Submitted Formulas**
-        - Enable to allow submitted formulas. Leave disabled to treat formula-like values as text.
-    - **Row Insert Behavior**
-        - **Insert New Row** inserts a spreadsheet row after the detected data table, shifting rows below it down. **Use Next Row** writes directly after the detected table without inserting a row. Existing cells in that destination can be replaced.
-    - Select the Freeform fields to be mapped to the applicable Google Sheet columns.
+## Row and formula settings
 
-<span class="note warning"><b>Important:</b> Please note that if you set this up initially on a development environment, you will need to update your callback URL and reauthorize the connection on your production environment. However, your settings and field mappings will remain intact.</span>
+Google finds the data table within the mapped columns and appends after it. **Insert New Row** inserts a row and shifts rows below it down. **Use Next Row** writes directly after the detected table and can replace cells at that destination. [Google Sheets append behavior](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append)
+
+Leave **Allow Submitted Formulas** off for public forms. Freeform treats formula-like values as text with this setting off. Google Sheets can still interpret other submitted values as dates or numbers.
+
+## Troubleshooting
+
+- **Google reports a redirect URI mismatch:** Match the entire **OAuth Callback URL** in Google Cloud, including the scheme, host, and path. When moving to production, add the production callback and authorize from the production control panel.
+- **An External connection stops working after a week:** Google expires refresh tokens after seven days while the OAuth app is in **Testing**. For an ongoing connection, use an eligible **Internal** app or publish the **External** app and complete any required Google verification. Then reauthorize in Freeform. [Google’s refresh token expiration rules](https://developers.google.com/identity/protocols/oauth2#expiration)
+- **Freeform shows Authorized but the row is missing:** Verify that the Google account used to authorize can edit the spreadsheet. Check the spreadsheet ID, selected tab, and column mappings, then review the Freeform logs for the Google API response.
 
 ---
 

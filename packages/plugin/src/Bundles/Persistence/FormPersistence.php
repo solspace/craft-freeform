@@ -13,10 +13,15 @@ use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Exceptions\Api\ApiException;
+use Solspace\Freeform\Library\Exceptions\Api\ErrorCollection;
 use Solspace\Freeform\Library\FileUploads\UploadVolumePolicy;
+use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Eloquent\FormRepository;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 
 use function CraftCms\Cms\craftAuth;
 
@@ -86,6 +91,7 @@ class FormPersistence extends FeatureBundle
         $record->handle = $payload?->settings?->general?->handle ?? null;
 
         $metadata = $this->getValidatedMetadata($payload, $event);
+        $this->protectHeadlessAccess($record, $metadata['general'] ??= new \stdClass(), $event);
         $limitErrors = array_merge(
             FormSchedule::validateSettings($metadata['behavior'] ?? new \stdClass()),
             SubmissionLimit::validateSettings($metadata['behavior'] ?? new \stdClass(), $metadata['general']->storeData ?? true),
@@ -93,7 +99,7 @@ class FormPersistence extends FeatureBundle
         if ($limitErrors) {
             $event->addErrorsToResponse('form', ['behavior' => $limitErrors]);
         }
-        $record->metadata = $metadata;
+        $record->replaceSettingsMetadata($metadata);
         $record->type = $metadata['general']->type ?? Regular::class;
 
         $user = craftAuth()->user();
@@ -215,6 +221,51 @@ class FormPersistence extends FeatureBundle
         }
 
         return $metadata;
+    }
+
+    private function protectHeadlessAccess(FormRecord $record, \stdClass $general, PersistFormEvent $event): void
+    {
+        $isNew = $record->getIsNewRecord();
+        $current = !$isNew && true === (JsonHelper::decode($record->metadata)->general->allowHeadlessAccess ?? false);
+        $posted = $event->getPayload()->form->settings?->general;
+        $requested = $isNew || !\is_object($posted) || !property_exists($posted, 'allowHeadlessAccess')
+            ? $current
+            : $posted->allowHeadlessAccess;
+        if (!\is_bool($requested)) {
+            $event->addErrorsToResponse('form', ['general' => ['allowHeadlessAccess' => [Freeform::t('Choose whether to allow headless access.')]]]);
+
+            return;
+        }
+
+        $handle = (string) $record->handle;
+        $currentHandle = $record->getOldAttributes()['handle'] ?? null;
+        $general->allowHeadlessAccess = $current;
+        if ($requested === $current && $handle === $currentHandle) {
+            return;
+        }
+
+        $headless = app(HeadlessAccessService::class);
+        $renameGrantsAccess = $headless->handleChangeGrantsAccess($currentHandle, $handle, $current);
+        if (($requested !== $current || $renameGrantsAccess)
+            && !PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)) {
+            $errors = new ErrorCollection();
+            if ($renameGrantsAccess) {
+                $errors->add('form', 'general', ['handle' => [
+                    Freeform::t('Changing this handle would grant public headless access. You need the Manage Headless Access permission to make this change.'),
+                ]]);
+            } else {
+                $errors->add('permissions', 'allowHeadlessAccess', [
+                    Freeform::t('You do not have permission to change headless access.'),
+                ]);
+            }
+
+            throw new ApiException(403, $errors);
+        }
+
+        // Keep the saved preference when site configuration controls access.
+        if ($headless->isEnabled() && !$headless->isFormConfigured($handle)) {
+            $general->allowHeadlessAccess = $requested;
+        }
     }
 
     /**

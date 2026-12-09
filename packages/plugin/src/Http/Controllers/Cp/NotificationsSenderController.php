@@ -11,6 +11,7 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
@@ -137,6 +138,7 @@ final class NotificationsSenderController
             return $this->jsonPayload('No emails specified', 400);
         }
 
+        $sent = 0;
         foreach ($submissions as $submission) {
             $notifications = $notificationsBySubmission[$submission->id] ?? [];
             if (!$notifications) {
@@ -148,7 +150,7 @@ final class NotificationsSenderController
 
             foreach ($notifications as $notification) {
                 $logger = $this->loggers->getLogger($notification['notification'] ?? $notification['template'], $form);
-                $this->mailer->sendEmail(
+                $sent += $this->mailer->sendEmail(
                     $form,
                     $notification['recipients'],
                     $notification['template'],
@@ -160,7 +162,7 @@ final class NotificationsSenderController
             }
         }
 
-        return $this->jsonPayload(true);
+        return $sent ? $this->jsonPayload(true) : $this->jsonPayload(Freeform::t('No notifications were sent. Review the Freeform logs for details.'), 422);
     }
 
     /**

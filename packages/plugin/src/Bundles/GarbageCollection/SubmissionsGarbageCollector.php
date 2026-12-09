@@ -9,8 +9,10 @@ use CraftCms\Cms\GarbageCollection\GarbageCollection;
 use CraftCms\Cms\Support\Query;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Records\FormRecord;
 
 class SubmissionsGarbageCollector extends FeatureBundle
 {
@@ -32,6 +34,15 @@ class SubmissionsGarbageCollector extends FeatureBundle
             ->where('type', Submission::class)
             ->whereNotNull('dateDeleted')
         ;
+
+        if (Schema::hasColumn(FormRecord::TABLE_STD, 'dateTrashed')) {
+            $query->whereNotExists(
+                DB::table(Submission::TABLE_STD.' as submission')
+                    ->join(FormRecord::TABLE_STD.' as form', 'form.id', '=', 'submission.formId')
+                    ->whereColumn('submission.id', 'elements.id')
+                    ->whereNotNull('form.dateTrashed')
+            );
+        }
 
         if (!app(GarbageCollection::class)->deleteAllTrashed) {
             // Laravel now()/subSeconds.

@@ -19,6 +19,7 @@ use Solspace\Freeform\Library\Integrations\SingletonIntegrationInterface;
 #[Type(
     name: 'Post Forwarding',
     type: Type::TYPE_SINGLE,
+    navigationGroup: Type::TYPE_WEBHOOKS,
     readme: __DIR__.'/README.md',
     iconPath: __DIR__.'/icon.svg',
 )]

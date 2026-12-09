@@ -4,87 +4,34 @@ namespace Solspace\Freeform\Http\Controllers\Surveys;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveyPdfRenderer;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 use function CraftCms\Cms\craftAuth;
 
-/**
- * Craft 6 controller for Yii {@see \Solspace\Freeform\Bundles\Form\Types\Surveys\Controllers\ExportController}.
- *
- * CP: `POST freeform/export/surveys/pdf|images`.
- */
 final class ExportController
 {
-    public function pdf(Request $request): Response
+    public function pdf(Request $request, SurveyPdfRenderer $renderer): Response
     {
-        $image = $request->input('image');
-
-        [$_, $encoded] = explode(',', (string) $image);
-        $decoded = base64_decode($encoded);
-
-        $tmp = tempnam(sys_get_temp_dir(), 'survey_').'.png';
-        file_put_contents($tmp, $decoded);
-
-        $src = imagecreatefrompng($tmp);
-        $srcWidth = imagesx($src);
-        $srcHeight = imagesy($src);
-
-        $pdf = new \TCPDF(PDF_PAGE_ORIENTATION, PDF_UNIT, PDF_PAGE_FORMAT);
-        $pdf->setAuthor(craftAuth()->user()->fullName);
-        $pdf->setTitle('Export of data');
-        $pdf->setJPEGQuality(80);
-
-        $margins = $pdf->getMargins();
-        $pageWidthMm = $pdf->getPageWidth() - $margins['left'] - $margins['right'];
-        $pageHeightMm = $pdf->getPageHeight() - $margins['top'] - $margins['bottom'];
-
-        $pxToMm = $pageWidthMm / $srcWidth;
-        $sliceHeightPx = (int) round($pageHeightMm / $pxToMm);
-
-        $offset = 0;
-
-        while ($offset < $srcHeight) {
-            $currentSliceHeight = min($sliceHeightPx, $srcHeight - $offset);
-
-            $slice = imagecreatetruecolor($srcWidth, $currentSliceHeight);
-
-            imagealphablending($slice, false);
-            imagesavealpha($slice, true);
-
-            $transparent = imagecolorallocatealpha($slice, 0, 0, 0, 127);
-            imagefilledrectangle($slice, 0, 0, $srcWidth, $currentSliceHeight, $transparent);
-
-            imagecopy(
-                $slice,
-                $src,
-                0,
-                0,
-                0,
-                $offset,
-                $srcWidth,
-                $currentSliceHeight
-            );
-
-            $slicePath = tempnam(sys_get_temp_dir(), 'slice_').'.png';
-            imagepng($slice, $slicePath);
-            imagedestroy($slice);
-
-            $pdf->AddPage();
-            $pdf->Image(
-                $slicePath,
-                $margins['left'],
-                $margins['top'],
-                $pageWidthMm,
-                0
-            );
-
-            $offset += $currentSliceHeight;
+        $dataUrl = $request->input('image');
+        $prefix = 'data:image/png;base64,';
+        if (!\is_string($dataUrl) || !str_starts_with($dataUrl, $prefix)) {
+            throw new BadRequestHttpException('Expected a PNG image.');
         }
 
-        $pdf->lastPage();
+        $bytes = base64_decode(substr($dataUrl, \strlen($prefix)), true);
+        if (false === $bytes || !str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
+            throw new BadRequestHttpException('Expected a PNG image.');
+        }
 
+        $image = @imagecreatefromstring($bytes);
+        if (false === $image) {
+            throw new BadRequestHttpException('Could not read the survey image.');
+        }
+
+        $content = $renderer->render($image, craftAuth()->user()?->fullName ?? '');
         $filename = 'survey-'.date('Y-m-d-His').'.pdf';
-        $content = $pdf->Output($filename, 'S');
 
         return response($content, 200, [
             'Content-Type' => 'application/pdf',

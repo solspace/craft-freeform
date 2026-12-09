@@ -16,6 +16,27 @@ use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 #[CoversClass(Settings::class)]
 class SettingsTest extends TestCase
 {
+    public function testDestructiveMcpConfirmationDefaultsToOnAndAcceptsAnExplicitOptOut(): void
+    {
+        $settings = $this->normalize([]);
+        self::assertTrue($settings->requireMcpDestructiveConfirmation);
+        $settings->setAttributes(['requireMcpDestructiveConfirmation' => false]);
+        self::assertFalse($settings->requireMcpDestructiveConfirmation);
+        self::assertTrue($settings->validate(['requireMcpDestructiveConfirmation']));
+        $settings->setAttributes(['requireMcpDestructiveConfirmation' => true]);
+        self::assertTrue($settings->requireMcpDestructiveConfirmation);
+    }
+
+    public function testMcpSubmissionValuesDefaultToOffAndAcceptAnExplicitOptIn(): void
+    {
+        $settings = $this->normalize([]);
+        self::assertFalse($settings->allowMcpSubmissionValues);
+        $settings->setAttributes(['allowMcpSubmissionValues' => true]);
+        self::assertTrue($settings->allowMcpSubmissionValues);
+        self::assertTrue($settings->validate(['allowMcpSubmissionValues']));
+    }
+
+
     use UsesCraft6Container;
 
     protected function setUp(): void
@@ -124,6 +145,17 @@ class SettingsTest extends TestCase
             $settings->validate(['formCreationOptions']);
             self::assertTrue($settings->errors()->has('formCreationOptions'));
         }
+    }
+
+    public function testQuickSetupStartingPointsCanBeTurnedOffAndSurviveOtherSettingsSaves(): void
+    {
+        $settings = $this->normalize([]);
+        self::assertTrue($settings->allowQuickSetupStartingPoints);
+        $settings->setAttributes(['allowQuickSetupStartingPoints' => ''], false);
+        $settings->setAttributes(['formCreationOptions' => ['blank']], false);
+        self::assertFalse($settings->allowQuickSetupStartingPoints);
+        $settings->setAttributes(['allowQuickSetupStartingPoints' => '1'], false);
+        self::assertTrue($settings->allowQuickSetupStartingPoints);
     }
 
     public function testDefaultBooleanStringsAreNormalized(): void

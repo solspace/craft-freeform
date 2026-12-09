@@ -1,5 +1,5 @@
 import { EmptyBlock } from "@components/empty-block/empty-block";
-import config from "@config/freeform/freeform.config";
+import config, { Edition } from "@config/freeform/freeform.config";
 import EmptyIcon from "@ff-client/app/pages/forms/edit/builder/tabs/integrations/property-editor/empty.icon";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
@@ -23,9 +23,11 @@ export const VersionUpgradeOverlay: FC<Props> = ({ integration }) => {
     <VersionOverlay>
       <EmptyBlock
         title={translate("Not available for {edition} edition", { edition })}
-        subtitle={translate(
-          "Upgrade to Pro to get access to this integration.",
-        )}
+        subtitle={
+          integration.type.editions.includes(Edition.Lite)
+            ? translate("Upgrade to Lite or Pro")
+            : translate("Upgrade to Pro to get access to this integration.")
+        }
         icon={<EmptyIcon />}
       >
         <a

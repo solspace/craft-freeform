@@ -55,7 +55,7 @@ class NotificationsBundle extends FeatureBundle
         $siteId = $this->getNotificationSiteId($form, $submission);
 
         app(FreeformDispatcher::class)->dispatch(
-            new SendNotificationsEvent($form, $submission, $this->plugin()->mailer, $siteId)
+            new SendNotificationsEvent($form, $submission, $this->plugin()->mailer, $siteId, $event->getDeferredAiFieldsJob())
         );
     }
 

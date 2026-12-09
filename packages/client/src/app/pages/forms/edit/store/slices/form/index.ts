@@ -1,7 +1,7 @@
 import type { FormSettingNamespace } from "@ff-client/types/forms";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
-import { v4 } from "uuid";
 
 import "./form.persistence";
 import "./form-monitor.persistence";
@@ -15,7 +15,7 @@ import type {
 
 const initialState: FormState = {
   id: null,
-  uid: v4(),
+  uid: generateUuid(),
   type: "Solspace\\Freeform\\Form\\Types\\Regular",
   name: "Create a new Form",
   handle: "newForm",

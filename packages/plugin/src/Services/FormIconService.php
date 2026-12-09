@@ -22,7 +22,7 @@ class FormIconService
 
     public function getSvg(?string $name): ?string
     {
-        if (null === $name || '' === $name || !$this->isSupported() || (new IconName())->validate($name)) {
+        if (null === $name || '' === $name || (new IconName())->validate($name)) {
             return null;
         }
 

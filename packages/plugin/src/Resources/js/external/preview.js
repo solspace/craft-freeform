@@ -9,6 +9,33 @@
     var size = 2;
     if (!form) return values;
     var data = new FormData(form);
+    function add(handle, value) {
+      var items = Array.isArray(value) ? value : [value];
+      if (items.length > 100 || items.some(function (item) { return encoder.encode(item).length > 10000; })) return;
+      var bytes = encoder.encode(JSON.stringify(handle) + ':' + JSON.stringify(value)).length + 1;
+      if (size + bytes > 65000) return;
+      size += bytes;
+      values[handle] = value;
+    }
+
+    Array.from(form.querySelectorAll('[data-freeform-repeater]')).forEach(function (repeater) {
+      var handle = repeater.getAttribute('data-freeform-repeater');
+      if (!handles.has(handle) || repeater.matches(':disabled')) return;
+
+      var rows = Array.from(repeater.querySelectorAll('[data-repeater-item]')).map(function (item) {
+        var row = Object.create(null);
+        Array.from(item.elements).forEach(function (input) {
+          if (!input.name || input.matches(':disabled') || input.type === 'file') return;
+          var child = input.name.match(/\[([\w-]+)\](\[\])?$/);
+          if (!child || child[1] === '_present') return;
+          var values = data.getAll(input.name).filter(function (value) { return typeof value === 'string'; });
+          row[child[1]] = child[2] || input.multiple ? values : (values[values.length - 1] || '');
+        });
+        return JSON.stringify(row);
+      });
+      add(handle, rows);
+    });
+
     Array.from(form.elements).forEach(function (input) {
       if (!input.name || input.type === 'file' || input.type === 'submit' || input.type === 'button') return;
       var name = input.name;
@@ -16,12 +43,8 @@
       if (!handles.has(handle)) return;
       if (Object.prototype.hasOwnProperty.call(values, handle)) return;
       var items = data.getAll(name).filter(function (value) { return typeof value === 'string'; });
-      if (items.length > 100 || items.some(function (value) { return encoder.encode(value).length > 10000; })) return;
       var value = name.endsWith('[]') || input.multiple ? items : (items[items.length - 1] || '');
-      var bytes = encoder.encode(JSON.stringify(handle) + ':' + JSON.stringify(value)).length + 1;
-      if (size + bytes > 65000) return;
-      size += bytes;
-      values[handle] = value;
+      add(handle, value);
     });
     return values;
   }
@@ -63,6 +86,7 @@
 
   document.addEventListener('input', function () { send('values'); });
   document.addEventListener('change', function () { send('values'); });
+  document.addEventListener('freeform-repeater-changed', function () { send('values'); });
   document.addEventListener('DOMContentLoaded', function () {
     send('values');
   });

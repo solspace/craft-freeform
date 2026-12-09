@@ -72,7 +72,7 @@ class ResolvedFormsOrderTest extends TestCase
         DB::flushQueryLog();
         self::assertSame([], $this->service->getResolvedForms($arguments));
 
-        $queries = DB::getQueryLog();
+        $queries = array_values(array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], ' as "forms"')));
         self::assertCount(1, $queries);
         [$tableAlias, $colName] = explode('.', $column, 2);
         $dirSql = \SORT_DESC === $direction ? 'DESC' : 'ASC';

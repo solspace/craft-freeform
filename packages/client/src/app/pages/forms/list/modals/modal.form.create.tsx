@@ -14,6 +14,7 @@ import { useOnKeypress } from "@ff-client/hooks/use-on-keypress";
 import type { Form } from "@ff-client/types/forms";
 import type { GenericValue } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import axios from "axios";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export const CreateFormModal: React.FC<ModalContainerProps> = ({
   const customName = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const request = useRef({ fingerprint: "", token: crypto.randomUUID() });
+  const request = useRef({ fingerprint: "", token: generateUuid() });
   const [startingPoint, setStartingPoint] = useState("");
   const [submitError, setSubmitError] = useState("");
 
@@ -51,13 +52,18 @@ export const CreateFormModal: React.FC<ModalContainerProps> = ({
   const { data, isFetching } = useFetchFormModalType();
   const {
     data: startingPoints,
-    isLoading: loadingStartingPoints,
     isError: startingPointsError,
     refetch: reloadStartingPoints,
   } = useFormStartingPoints();
-  const selectedPreset = startingPoints?.presets.find(
-    (preset) => preset.id === startingPoint,
-  );
+  const canUseStartingPoints =
+    startingPoints?.canUseQuickSetupStartingPoints !== false;
+  const selectedPreset = canUseStartingPoints
+    ? startingPoints?.presets.find((preset) => preset.id === startingPoint)
+    : undefined;
+  const showStartingPoints =
+    canUseStartingPoints &&
+    (startingPoint !== "" ||
+      startingPoints?.presets.some((preset) => preset.id !== "other"));
 
   useEffect(() => {
     if (data && !initialized.current) {
@@ -127,7 +133,7 @@ export const CreateFormModal: React.FC<ModalContainerProps> = ({
       setErrors({ name: [translate("Enter a name for your form.")] });
       return;
     }
-    if (startingPoint && !selectedPreset) {
+    if (canUseStartingPoints && startingPoint && !selectedPreset) {
       setSubmitError(translate("Choose an available starting point."));
       return;
     }
@@ -177,9 +183,9 @@ export const CreateFormModal: React.FC<ModalContainerProps> = ({
         };
         const fingerprint = JSON.stringify(draft);
         if (request.current.fingerprint !== fingerprint)
-          request.current = { fingerprint, token: crypto.randomUUID() };
+          request.current = { fingerprint, token: generateUuid() };
         ({ data: form } = await axios.post<Pick<Form, "id">>(
-          "/api/forms/wizard/create",
+          "/api/forms/wizard/create-starting-point",
           { ...draft, requestToken: request.current.token },
         ));
       } else {
@@ -223,14 +229,15 @@ export const CreateFormModal: React.FC<ModalContainerProps> = ({
           {!data && isFetching && <FormModalLoading />}
           {data && (
             <>
-              <StartingPointPicker
-                value={startingPoint}
-                presets={startingPoints?.presets ?? []}
-                loading={loadingStartingPoints}
-                disabled={isSaving}
-                onChange={chooseStartingPoint}
-              />
-              {startingPointsError && (
+              {showStartingPoints && (
+                <StartingPointPicker
+                  value={startingPoint}
+                  presets={startingPoints?.presets ?? []}
+                  disabled={isSaving}
+                  onChange={chooseStartingPoint}
+                />
+              )}
+              {canUseStartingPoints && startingPointsError && (
                 <p role="status">
                   {translate(
                     "Starting points could not be loaded. You can still create a blank form.",

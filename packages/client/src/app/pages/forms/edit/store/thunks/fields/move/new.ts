@@ -5,7 +5,7 @@ import { fieldActions } from "@editor/store/slices/layout/fields";
 import { layoutSelectors } from "@editor/store/slices/layout/layouts/layouts.selectors";
 import { rowActions } from "@editor/store/slices/layout/rows";
 import type { FieldType } from "@ff-client/types/fields";
-import { v4 } from "uuid";
+import { generateUuid } from "@ff-client/utils/uuid";
 
 const newRow =
   (options: {
@@ -32,8 +32,8 @@ const newRow =
       }
     }
 
-    const fieldUid = v4();
-    const rowUid = v4();
+    const fieldUid = generateUuid();
+    const rowUid = generateUuid();
 
     dispatch(
       rowActions.add({
@@ -49,7 +49,7 @@ const existingRow =
   (options: { fieldType: FieldType; row: Row; order: number }): AppThunk =>
   (dispatch) => {
     const { fieldType, row, order } = options;
-    const fieldUid = v4();
+    const fieldUid = generateUuid();
 
     dispatch(
       fieldActions.add({

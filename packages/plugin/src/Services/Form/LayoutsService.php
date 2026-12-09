@@ -8,6 +8,7 @@ use Solspace\Freeform\Bundles\Fields\FieldProvider;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\GroupField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\NoRenderInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
@@ -161,6 +162,15 @@ class LayoutsService extends BaseService
         return $this->fieldProvider->getFields($form);
     }
 
+    public function clearCache(): void
+    {
+        $this->pages = [];
+        $this->layouts = [];
+        $this->rows = [];
+        $this->formLayouts = [];
+        $this->fieldProvider->clearCache();
+    }
+
     private function attachRows(
         Form $form,
         Layout $layout,
@@ -169,6 +179,7 @@ class LayoutsService extends BaseService
         Page $page,
         FormLayout $mainLayout,
         ?FieldInterface $parent = null,
+        bool $schemaOnly = false,
     ): void {
         $allRowsCollection = $layout->getAllRows();
         $rowCollection = $layout->getRows();
@@ -190,8 +201,10 @@ class LayoutsService extends BaseService
                     $field->setParentField($parent);
                 }
 
-                $mainLayout->getFields()->add($field);
-                $page->getFields()->add($field);
+                if (!$schemaOnly) {
+                    $mainLayout->getFields()->add($field);
+                    $page->getFields()->add($field);
+                }
                 $row->getAllFields()->add($field);
 
                 $field->setPageIndex($page->getIndex());
@@ -200,7 +213,7 @@ class LayoutsService extends BaseService
                     continue;
                 }
 
-                if ($field instanceof GroupField) {
+                if ($field instanceof GroupField || ($field instanceof RepeaterField && !$schemaOnly)) {
                     if (null === $field->getLayout()) {
                         continue;
                     }
@@ -213,6 +226,7 @@ class LayoutsService extends BaseService
                         $page,
                         $mainLayout,
                         $field,
+                        $schemaOnly || $field instanceof RepeaterField,
                     );
                 }
 

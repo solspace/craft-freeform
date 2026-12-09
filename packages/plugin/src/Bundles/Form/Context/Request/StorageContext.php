@@ -12,6 +12,7 @@ use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Events\Forms\QuickLoadEvent;
 use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\ResetEvent;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -55,6 +56,11 @@ class StorageContext
                 continue;
             }
 
+            // Keep posted row keys and item errors when rerendering a failed Repeater.
+            if ($event instanceof RegisterContextEvent && $field instanceof RepeaterField && $field->hasErrors()) {
+                continue;
+            }
+
             if (!\array_key_exists($field->getHandle(), $storedValues)) {
                 continue;
             }
@@ -89,7 +95,7 @@ class StorageContext
                 continue;
             }
 
-            $storedValues[$field->getHandle()] = $field->getValue();
+            $storedValues[$field->getHandle()] = $field instanceof RepeaterField ? $field->getItems() : $field->getValue();
         }
 
         $bag->set(Form::PROPERTY_STORED_VALUES, $storedValues);

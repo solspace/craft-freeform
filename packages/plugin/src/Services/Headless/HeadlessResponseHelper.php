@@ -210,14 +210,7 @@ class HeadlessResponseHelper
      */
     private function collectFieldErrors(Form $form): array
     {
-        $errors = [];
-        foreach ($form->getLayout()->getFields() as $field) {
-            if ($field->hasErrors()) {
-                $errors[$field->getHandle()] = $field->getErrors();
-            }
-        }
-
-        return $errors;
+        return $form->getFieldErrors();
     }
 
     /**

@@ -30,6 +30,7 @@ use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\AfterResetEvent;
 use Solspace\Freeform\Events\Forms\AfterSubmitAttemptEvent;
 use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
+use Solspace\Freeform\Events\Forms\AfterFieldValidationEvent;
 use Solspace\Freeform\Events\Forms\AfterValidateEvent;
 use Solspace\Freeform\Events\Forms\AttachFormAttributesEvent;
 use Solspace\Freeform\Events\Forms\BeforeHandleRequestEvent;
@@ -57,6 +58,7 @@ use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
@@ -583,6 +585,9 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         foreach ($this->getLayout()->getFields() as $field) {
             if ($field->hasErrors()) {
                 $fieldErrors[$field->getHandle()] = $field->getErrors();
+                if ($field instanceof RepeaterField) {
+                    $fieldErrors += $field->getItemErrors();
+                }
             }
         }
 
@@ -1358,7 +1363,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
             }
 
             $event = app(FreeformDispatcher::class)->dispatch(
-                new TransformFromPostEvent($field, $fields->get($field)->getValue())
+                new TransformFromPostEvent($field, $fields->get($field)->getValue(), fromSubmission: true)
             );
 
             if (!$event->isValid) {
@@ -1444,6 +1449,11 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         }
 
         $this->valid = $isFormValid;
+
+        $event = $this->dispatcher()->dispatch(new AfterFieldValidationEvent($this));
+        if (!$event->isValid) {
+            $this->valid = $event->getValidationOverride();
+        }
 
         $event = $this->dispatcher()->dispatch(new AfterValidateEvent($this));
 

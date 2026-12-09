@@ -22,6 +22,8 @@ function captchaIdentity(captcha: ManifestCaptchaSecurity): string {
     captcha.apiEndpoint ?? "",
     captcha.version ?? "",
     captcha.size ?? "",
+    captcha.question ?? "",
+    captcha.challenge ?? "",
   ].join("|");
 }
 

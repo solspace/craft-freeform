@@ -341,6 +341,7 @@ class Craft6TemplateErrorsTest extends TestCase
                 'freeform/_components/env-fields' => $macros,
                 'freeform/_components/measurement' => '{% macro input(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}{% macro field(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}',
                 'freeform/_components/settings-cards' => '{% macro compactChoice(config) %}{% endmacro %}{% macro choice(config) %}{% endmacro %}{% macro field(config) %}{% endmacro %}',
+                'freeform/_components/settings-heading' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/settings-heading.twig'),
                 'freeform/_components/boolean-menu' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/boolean-menu.twig'),
             ]),
             (static function () {
@@ -353,6 +354,8 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig->addFilter(new TwigFilter('t', static fn (string $text): string => $text));
         $twig->addFilter(new TwigFilter('implementsClass', static fn (mixed $item, string $class): bool => $item instanceof $class));
         $twig->addFilter(new TwigFilter('kebab', static fn (string $text): string => Str::kebab($text)));
+        $twig->addFunction(new TwigFunction('svg', static fn (string $path): string => ''));
+        $twig->addFilter(new TwigFilter('attr', static fn (string $html, array $attributes): string => $html));
         $twig->addFunction(new TwigFunction('freeformBooleanMenu', static fn (array $config): string => ''));
         $twig->addFunction(new TwigFunction('app', static fn (string $id) => match ($id) {
             'request' => new class($requestPath) {

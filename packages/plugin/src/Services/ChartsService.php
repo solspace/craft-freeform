@@ -24,15 +24,19 @@ class ChartsService extends BaseService
         $rangeEnd = new Carbon('now', 'UTC');
 
         // Get every form in a single query rather than one query per form.
-        $rows = DB::table('freeform_submissions as s')
+        $query = DB::table('freeform_submissions as s');
+        $dateCreated = $query->getGrammar()->wrap('s.dateCreated');
+        $rows = $query
             ->join('elements as e', 'e.id', '=', 's.id')
-            ->selectRaw('s.formId as formId, COUNT(s.id) as count, DATE(s.dateCreated) as dt')
+            ->select('s.formId')
+            ->selectRaw("COUNT(*) as count, DATE({$dateCreated}) as dt")
             ->whereBetween('s.dateCreated', [$rangeStart->toDateTimeString(), $rangeEnd->toDateTimeString()])
             ->whereIn('s.formId', $formIds)
             ->where('s.isHidden', false)
             ->where('s.isSpam', false)
             ->whereNull('e.dateDeleted')
-            ->groupByRaw('s.formId, DATE(s.dateCreated)')
+            ->groupBy('s.formId')
+            ->groupByRaw("DATE({$dateCreated})")
             ->get()
             ->map(static fn ($row) => (array) $row)
             ->all()
@@ -88,13 +92,15 @@ class ChartsService extends BaseService
                 continue;
             }
 
-            $query = DB::table('freeform_submissions as s')
+            $query = DB::table('freeform_submissions as s');
+            $dateCreated = $query->getGrammar()->wrap('s.dateCreated');
+            $query
                 ->join('elements as e', 'e.id', '=', 's.id')
-                ->selectRaw('DATE(s.dateCreated) as dt, COUNT(s.id) as count')
+                ->selectRaw("DATE({$dateCreated}) as dt, COUNT(*) as count")
                 ->whereBetween('s.dateCreated', [$rangeStart->toDateTimeString(), $rangeEnd->toDateTimeString()])
                 ->where('s.isHidden', false)
                 ->whereNull('e.dateDeleted')
-                ->groupByRaw('DATE(s.dateCreated)')
+                ->groupByRaw("DATE({$dateCreated})")
             ;
 
             $form = null;
@@ -149,7 +155,8 @@ class ChartsService extends BaseService
 
         $query = DB::table('freeform_submissions as s')
             ->join('elements as e', 'e.id', '=', 's.id')
-            ->selectRaw('s.formId, COUNT(s.id) as count')
+            ->select('s.formId')
+            ->selectRaw('COUNT(*) as count')
             ->whereBetween('s.dateCreated', [$rangeStart, $rangeEnd])
             ->whereIn('s.formId', $formIds)
             ->where('s.isHidden', false)
@@ -230,15 +237,17 @@ class ChartsService extends BaseService
 
             $form = $forms[$formId];
 
-            $result = DB::table('freeform_submissions as s')
+            $query = DB::table('freeform_submissions as s');
+            $dateCreated = $query->getGrammar()->wrap('s.dateCreated');
+            $result = $query
                 ->join('elements as e', 'e.id', '=', 's.id')
-                ->selectRaw('DATE(s.dateCreated) as dt, COUNT(s.id) as count')
+                ->selectRaw("DATE({$dateCreated}) as dt, COUNT(*) as count")
                 ->where('s.dateCreated', '>=', $rangeStart->toDateTimeString())
                 ->where('s.dateCreated', '<=', $rangeEnd->toDateTimeString())
                 ->where('s.formId', $formId)
                 ->where('s.isSpam', false)
                 ->whereNull('e.dateDeleted')
-                ->groupByRaw('DATE(s.dateCreated)')
+                ->groupByRaw("DATE({$dateCreated})")
                 ->get()
                 ->map(static fn ($row) => (array) $row)
                 ->all()

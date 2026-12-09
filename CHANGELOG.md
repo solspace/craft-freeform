@@ -89,6 +89,163 @@
 ### Added
 - Added compatibility for Craft 6.x.
 
+## 5.19.6 - 2026-12-09
+
+### Fixed
+- Fixed upgrades on MySQL with `sql_require_primary_key=ON` by adding a primary key when Freeform creates the AI field failures table. [#2741](https://github.com/solspace/craft-freeform/issues/2741)
+
+## 5.19.5 - 2026-12-08
+
+### Added
+- Added a **Repeater** field in Freeform Pro for repeatable groups of fields, with configurable item counts, per-item validation, and support for submission editing, exports, GraphQL, and the Headless API. [#2732](https://github.com/solspace/craft-freeform/pull/2732)
+- Added **Integration Status** with manual and background connection checks, affected form counts, and provider notices. Connection failures and recoveries appear in the Activity Log. Pro adds a Forms dashboard widget.
+- Added a **Pipedrive v2** integration with the same record creation and field mapping options as v1. People, organizations, deals, and duplicate searches use v2 endpoints. Leads, notes, and connection checks still use v1. Follow the [Pipedrive migration guide](https://docs.solspace.com/craft/freeform/v5/integrations/pipedrive/#switch-from-pipedrive-v1-to-v2) to test a separate connection and recreate your form mappings before switching.
+- Added **Enable Headless API** in General Settings and **Public Headless Access** in the form builder for editors with **Manage Headless Access** permission. Both settings default to off. Explicit settings in `config/freeform.php` take precedence.
+- Added source submission IDs, UIDs, incremental IDs, and creation dates to Freeform Data JSON exports that include submissions.
+- Added selectable control panel icons and **Plugin Badge** options for integration notices and errors.
+
+### Changed
+- Survey PDF exports now use Dompdf, replacing the TCPDF dependency.
+
+### Fixed
+- Improved notification failure reporting without logging submission values or recipient addresses. Eligible preparation failures retry, and Freeform reports failures for deleted sites and bulk resends with zero accepted notifications. [#2733](https://github.com/solspace/craft-freeform/pull/2733)
+- Fixed missing notification resend buttons on mobile. [#2738](https://github.com/solspace/craft-freeform/issues/2738)
+- Fixed a Craft 5.12 compatibility error in headless profile submissions. [#2740](https://github.com/solspace/craft-freeform/issues/2740)
+- The Formie v3 importer now converts compatible Repeater fields to Freeform Pro Repeater fields.
+- Updated the Jira integration to use supported endpoints for loading issue types and selecting a default project. Existing connections and field mappings are preserved.
+- Fixed Jira field mappings so comma-separated values in **Labels** create separate labels on the issue.
+- Filled in missing control panel translations and improved field styling in the builder and built-in form templates.
+
+### Security
+- Strengthened permission and file path checks for file-based notification templates, including templates created through migration.
+- Updated the `minimatch` build dependency to 11.0.10 to address a Dependabot alert.
+
+## 5.19.4 - 2026-12-03
+
+### Added
+- Added **Uploaded File Links** under **Submission** in the `@` picker for shared and form-specific notifications. Use `{{ loops.uploadLinks }}` for ready-made links or `loops.uploads` for custom markup. Private downloads require Craft permissions. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+- Added optional saved-reply cleanup in **Settings → Submission Replies** and via `freeform/purge/replies` in Freeform Pro. Cleanup preserves replied status.
+- Added Account creation to Microsoft Dynamics 365 and the option to link a new Contact to an existing Account or one created by the same submission.
+
+### Changed
+- Clarified accepted formats, file counts, and size limits in upload hints across the builder and built-in templates.
+
+### Fixed
+- Improved contrast for selected code in the notification editor and the File Upload preview in dark mode.
+- Improved Microsoft Dynamics 365 delivery logs with per-record outcomes and IDs when available. Dataverse errors now omit credentials and request and response bodies.
+
+### Security
+- Updated DOMPurify to 3.5.0 to address HTML sanitization vulnerabilities.
+
+## 5.19.3 - 2026-12-02
+
+### Added
+- Added sorting to the email template and wrapper lists. Sort by name, handle, or file name, depending on the list. The default is **Name (A–Z)**. [#2726](https://github.com/solspace/craft-freeform/discussions/2726)
+
+### Fixed
+- Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2730](https://github.com/solspace/craft-freeform/issues/2730)
+- Fixed headless File Drag & Drop so visitors can remove uploaded files and submit the files they keep. Headless projects using Freeform’s client need the updated `@solspace/freeform-core` and `@solspace/freeform-extensions` packages.
+- Removed a legacy index from the shared CRM field cache that caused Salesforce Lead fields to disappear from **Field Mapping**. [#2725](https://github.com/solspace/craft-freeform/issues/2725)
+- Fixed a regression from 5.13.6 that prevented custom submission attributes registered through Craft’s search events from being indexed. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
+- Improved the contrast of read-only text areas in the form builder in dark mode.
+- Aligned the **No results found** message with the template list when a search returns no matches.
+
+## 5.19.2 - 2026-12-02
+
+### Fixed
+- Temporarily restored shared notification template rendering from before the 5.19.1 sandbox expansion so env vars, `{% extends %}`, wrappers, and file-based templates work again without extra config. Form-specific templates remain sandboxed. [#2721](https://github.com/solspace/craft-freeform/issues/2721)
+
+### Security
+- Updated the `minimatch` build dependency to 11.0.8 to address Dependabot security alerts.
+
+## 5.19.1 - 2026-12-02
+
+### Added
+- Added **Reply to submission** in Freeform Pro.
+  - Staff with permission can send plain-text replies from a submission, use Cc and Bcc, and insert saved field values. Sent replies are saved in the submission’s history.
+  - Admins can set a default subject, greeting, and signature in **Submission Replies**. Existing Pro installs can opt in there.
+  - Choose from three reply workflows.
+    - **Replies are optional** lets staff reply as needed without flags. This is the default for new Pro installs.
+    - **Replies are expected** flags submissions as **Needs reply** and lets staff mark exceptions as **No reply needed**.
+    - **Track until replied** keeps the **Needs reply** flag visible until staff send a reply.
+- Added per-form CAPTCHA and spam protection integrations.
+  - **All editions** can use **Snaptcha** with the Snaptcha Craft plugin.
+  - **Lite and Pro** get two CAPTCHA options and three spam filters.
+    - **Captcha.eu** and **Question** support headless forms. **Question** picks one configured prompt at random and accepts multiple answers per prompt. **Sample questions** adds five editable examples. The sample prompts and default error messages are available in English, German, French, Italian, and Dutch.
+    - **Akismet**, **CleanTalk**, and **OOPSpam** screen final submissions for spam.
+- Added support for sending multiple named CAPTCHA responses in a GraphQL submission.
+- Added the **HubSpot (Service Key)** CRM integration. Map form fields to contacts, companies, and deals, and create associations between records from the same submission.
+
+### Changed
+- Updated Composer requirements to allow Craft 5.12 and later 5.x releases, align Symfony and PhpSpreadsheet constraints with Craft, and require Stripe PHP SDK 13–15.
+- Moved **Honeypot** and **Javascript Test** to **Spam Blocking** in the integration settings and form builder, preserving their existing settings.
+- Renamed **General** to **Tracking & Monitoring** for Form Monitor, Google Tag Manager, and URL Parameter Tracking. Moved **Post Forwarding** to **Webhooks**.
+- Updated the **Dotdigital** setup guides and added a warning about the deprecated contact endpoint used by v2.
+
+### Fixed
+- Fixed conditional notifications evaluating AI field rules before the results were saved. Failed AI field processing now shows an error on the submission.
+- Restored support for `{{ form }}` as the form name in form-specific email notification templates. [#2720](https://github.com/solspace/craft-freeform/issues/2720)
+- Fixed folder checks and installation in **Settings → Demo Templates**. [#2719](https://github.com/solspace/craft-freeform/issues/2719)
+- Fixed **Dotdigital v3** so it sends the selected email opt-in and format settings. **Verified Double** allows Dotdigital to request confirmation when resubscribing a contact.
+
+### Security
+- Restricted **File Upload** and **File Drag & Drop** fields to files uploaded for the current form session or already attached to the submission being edited.
+- Hardened the background spam-validation lookup so it can check pending jobs without instantiating PHP classes.
+- Extended Twig sandboxing to shared notification templates, email wrappers, PDF templates, and scheduled export notifications. Custom templates that use Craft globals, template includes, or functions outside the sandbox may need updates.
+- Updated React Router and the `glob` build dependency to address upstream security advisories.
+
+## 5.19.0 - 2026-11-29
+
+### Added
+- Added **Model Context Protocol (MCP) support** through Craft's authenticated MCP server.
+  - **Form building:** Discover forms and sites, build and edit multipage forms, manage per-site translations, edit layouts and conditional rules, and populate choices from Craft elements or Freeform's predefined lists.
+  - **Launch and delivery:** Audit forms before launch, create test copies with delivery disabled, configure success behavior, preview emails, save disabled notification drafts, and inspect integration field mappings and recent delivery activity.
+  - **Impact previews and approval:** Review the impact of removing fields or choices, switching choice sources, or changing supported field types. These changes require approval in the Craft control panel by default.
+  - **Submission reporting:** Retrieve permission-scoped submission counts, summaries, and metadata. Access to individual submission answers is off by default and can be enabled by an admin.
+
+### Changed
+- **New system requirements:** Freeform 5.19 requires **Craft CMS 5.12.x** and **PHP 8.2 or later**. Support for Craft 4, earlier Craft 5 versions, and PHP versions below 8.2 has ended for this release series.
+
+## 5.18.8 - 2026-11-26
+
+### Fixed
+- Fixed notification rendering when a form has an unanswered multi-select field.
+
+### Security
+- Fixed missing authorization checks in Freeform's Control Panel API. Requests now require Control Panel and Freeform access, with additional checks for form-specific data and changes to global field groups. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+
+## 5.18.7 - 2026-11-25
+
+### Added
+- Added **Merge Forms** under **Import / Export** for Pro. Map compatible fields, add optional fields to another form, or use text rules to split and combine values when moving submissions. Review a preview before applying the merge. Large moves run in the background and can resume from the last completed batch. Empty originals moved to trash can be restored or permanently deleted from **Recently merged forms**.
+- Added **Trash** to the Forms dashboard. Deleted forms and their submissions can be restored or permanently deleted.
+- Added search to the Settings, Import / Export overviews and to the notification template lists.
+
+### Security
+- Restricted notification previews and test emails to users authorized to edit notifications for the relevant form and site. Form-specific notification templates now use sandboxed Twig for previews, test emails, and normal delivery. Custom templates that use Craft globals or unrestricted Twig features may need updates. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+- Fixed SQL injection in generated element option sorting. Freeform validates sort fields and directions for generated, saved, and translated configurations. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+- Fixed arbitrary PHP object construction in generated field options. Freeform accepts only registered option providers and their declared configuration properties. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+
+## 5.18.6 - 2026-11-23
+
+### Fixed
+- Approving spam now refreshes the Spam and Submissions caches without flushing the entire Craft application cache.
+- Newly detected spam now appears on the next load of the Spam folder, including when filtering by reason.
+- Fixed a visible seam between slices in Forms dashboard donut charts at certain sizes and zoom levels.
+
+## 5.18.5 - 2026-11-23
+
+### Added
+- Added a `--form` filter by handle or ID for submission and spam purge console commands. The interactive `--all` option purges submissions, spam, or unfinalized uploads of any age.
+- Added an option in General Settings and Limited Users profiles to start Quick Setup with a blank form.
+
+### Fixed
+- Form managers can now create and edit form-specific notification templates on sites they can edit without access to global Email Templates.
+- Fixed notification template links being rewritten by the editor. Twig errors now identify the affected template field.
+- Fixed Quick Setup and Guided Setup offering starting points with field types disabled for a Limited Users profile. [#2710](https://github.com/solspace/craft-freeform/discussions/2710#discussioncomment-19761081)
+- Fixed server errors during submission, Quick Save, or file uploads when the form hash is missing or invalid. [#2713](https://github.com/solspace/craft-freeform/issues/2713)
+- Fixed manually rendered CAPTCHAs appearing twice. [#2714](https://github.com/solspace/craft-freeform/issues/2714)
+
 ## 5.18.4 - 2026-11-16
 
 ### Added
@@ -285,7 +442,7 @@
 
 ### Added
 - Added live search to the Forms dashboard across form names, handles, and descriptions in Cards and List views, including archived forms.
-- Added an optional **Form Icon** setting on Craft 5, with matching icons for all 12 form starting points. Icons appear in form cards and the Forms list in each form’s color.
+- Added an optional **Form Icon** setting on Craft 5, with matching icons for all 12 form starting points. Icons appear in form cards and the Forms list in each form's color.
 - Added search, filtering, sorting, pagination, and refresh controls to the **Recent Submissions widget**, with settings to toggle search/filter controls and pagination.
 - Added inline success confirmation and a **Submit another** action to the **Quick Form widget**.
 - Added **Customize Appearance** and **Show Pen Cursor** settings for Signature fields, with transparent background and border options. New fields use template defaults, while existing fields retain their configured appearance.

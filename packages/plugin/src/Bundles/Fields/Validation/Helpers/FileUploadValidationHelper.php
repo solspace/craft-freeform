@@ -12,6 +12,21 @@ class FileUploadValidationHelper
 
     public function __construct(private FilesService $filesService) {}
 
+    public static function getPostedFiles(string $handle): array
+    {
+        if (!preg_match('/^([^\[\]]+)\[rows\]\[(0|[1-9][0-9]{0,9})\]\[([^\[\]]+)\]$/D', $handle, $parts)) {
+            return $_FILES[$handle] ?? [];
+        }
+
+        [, $repeater, $item, $child] = $parts;
+        $files = [];
+        foreach (self::FILE_KEYS as $key) {
+            $files[$key] = $_FILES[$repeater][$key]['rows'][$item][$child] ?? null;
+        }
+
+        return null === $files['name'] ? [] : $files;
+    }
+
     public function normalizeFilesInput(array $files): array
     {
         $name = $files['name'] ?? null;
@@ -30,7 +45,11 @@ class FileUploadValidationHelper
 
         $normalized = [];
         foreach ($files['name'] as $index => $entryName) {
-            $normalized[] = [
+            if (!\is_string($entryName)) {
+                continue;
+            }
+
+            $normalized[$index] = [
                 'name' => (string) $entryName,
                 'tmp_name' => (string) ($files['tmp_name'][$index] ?? ''),
                 'error' => (int) ($files['error'][$index] ?? \UPLOAD_ERR_NO_FILE),

@@ -66,7 +66,7 @@ class ActivityService extends BaseService
                 'level' => $definition[3],
                 'formId' => $formId > 0 ? $formId : null,
                 'submissionId' => $submissionId > 0 ? $submissionId : null,
-                'metadata' => json_encode(ActivityPolicy::metadata($metadata), \JSON_THROW_ON_ERROR),
+                'metadata' => json_encode(ActivityPolicy::metadata($metadata, $event), \JSON_THROW_ON_ERROR),
                 'dateCreated' => $now,
                 'dateUpdated' => $now,
                 'uid' => StringHelper::UUID(),

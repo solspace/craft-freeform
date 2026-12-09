@@ -11,6 +11,8 @@ use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Events\Forms\GraphQLRequestEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
@@ -78,6 +80,9 @@ class SubmissionMutationResolver extends ElementMutationResolver
                 $errors = [];
                 $errors[$field->getContentGqlHandle()] = $field->getErrors();
 
+                if ($field instanceof RepeaterField) {
+                    $errors += $field->getItemErrors();
+                }
                 $userErrors[] = $errors;
             }
         }

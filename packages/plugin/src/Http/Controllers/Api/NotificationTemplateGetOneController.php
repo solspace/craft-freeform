@@ -12,7 +12,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
-use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Notifications\BuilderNotificationAccess;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -33,12 +33,11 @@ final class NotificationTemplateGetOneController
     public function __construct(
         private readonly NotificationTemplateProvider $templateProvider,
         private readonly HtmlTemplateParser $htmlTemplateParser,
-        private readonly FormsService $formsService,
     ) {}
 
-    public function defaults(): Response
+    public function defaults(Request $request): Response
     {
-        $this->requireAccess();
+        $this->requireBuilderAccess($request, true);
 
         $record = NotificationTemplateRecord::createFormSpecific();
         $record->name = 'Notification';
@@ -61,18 +60,14 @@ final class NotificationTemplateGetOneController
 
     public function show(Request $request, int $id): Response
     {
-        $this->requireAccess();
+        $form = $this->requireBuilderAccess($request, false);
+        $requestedFormId = $form?->getId();
 
         $template = $this->templateProvider->getNotificationTemplate($id);
-        if (!$template) {
+        if (!$template || (null !== $requestedFormId && $requestedFormId !== $template->getFormId())
+            || (null === $requestedFormId && null !== $template->getFormId())) {
             throw new NotFoundHttpException('Notification template not found');
         }
-
-        $site = $request->query('site');
-        $formId = $template->getFormId();
-        $form = null !== $formId
-            ? $this->formsService->getFormById($formId, \is_string($site) ? $site : null)
-            : null;
 
         $values = $this->parseTwigValues([
             'body' => $template->getBody(),
@@ -111,10 +106,20 @@ final class NotificationTemplateGetOneController
         return $values;
     }
 
-    private function requireAccess(): void
+    private function requireBuilderAccess(Request $request, bool $creating): ?Form
     {
+        $formId = $request->query('formId');
+        if ($creating || null !== $formId) {
+            return app(BuilderNotificationAccess::class)->requireForm(
+                BuilderNotificationAccess::requireId($formId),
+                $request->query('site'),
+                $creating,
+            );
+        }
         if (!PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS)) {
             throw new AccessDeniedHttpException('User is not permitted to perform this action');
         }
+
+        return null;
     }
 }

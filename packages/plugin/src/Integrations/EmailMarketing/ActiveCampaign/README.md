@@ -1,68 +1,26 @@
-# Setup Guide
+# ActiveCampaign Email Marketing setup
 
-This guide assumes you have an [ActiveCampaign](https://www.activecampaign.com) account already.
+Use **ActiveCampaign under Email Marketing** to subscribe contacts to a mailing list and apply contact tags. This connection uses the ActiveCampaign v3 API.
 
-## Compatibility
+## Connect ActiveCampaign
 
-Uses `v3` of the REST API.
+In ActiveCampaign, go to **Settings → Developer** and copy the **API URL** and **API Key**. In Freeform, paste the key into **API Token** and copy the API URL as shown in ActiveCampaign. Save the connection and click **Verify credentials**. [Find your API credentials in ActiveCampaign](https://help.activecampaign.com/hc/en-us/articles/207317590-Getting-started-with-the-API).
 
-### Endpoints
-Maps data to the following endpoints:
+### Configure the form
 
-- **Contact**
-- **Contact Tags**
+1. In the form builder’s **Integrations** tab, enable the Email Marketing connection.
+2. Choose the **Target Email Field** and destination **Mailing List**. To send only opted-in submissions, select an **Opt-in Field**. Freeform skips submissions when that field is unchecked.
+3. Under **Custom Fields**, map contact details such as name and phone, any custom fields you need, and **Tags** if applicable. Save the form.
 
-### Fields
-Maps data to the following field types:
+Freeform matches contacts by email, updates their mapped details, and sets their membership in the selected list to active.
 
-- **Standard**
-- **Custom**
+### Map contact tags
 
-## Duplicate Check & Update
+Map **Tags** to a choice field for submitter-selected tags or a hidden field for fixed tags. Freeform uses the option values from choice fields. To supply multiple names in one value, separate them with semicolons, for example `newsletter;events`. Freeform applies the tags and creates missing tags as needed.
 
-- Duplicate check on **Contact** email address (will update other details if it matches instead of creating a new contact).
+### Test the connection
 
-## Setup Instructions
-
-### 1. Create & get API Key from ActiveCampaign
-
-- Go to the [ActiveCampaign website](https://www.activecampaign.com) and log into your account.
-- At the bottom left corner, click on the Settings nav menu option / gear icon (above the profile icon).
-- On the next page, click the **Developer** subnav option near the middle of the page.
-- Copy the values in the **API URL** and **API Key** fields.
-
-### 2. Set up Integration on your site
-
-- Switch back to this integration tab.
-- Paste the **API URL** value from ActiveCampaign into the **API URL** field in Freeform.
-- Paste the **API Key** value from ActiveCampaign into the **API Key** field in Freeform.
-- Click the **Save** button.
-
-### 3. Verify Authorization
-
-- After the integration is saved, you should see an **Authorize** button at the top of the page.
-- Click the **Authorize** button.
-- If successful, the _Unauthorized_ flag should now appear green with _Authorized_ at the top.
-
-### 4. Configure the Form
-
-To use this integration on your form(s), you'll need to configure each form individually.
-
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **ActiveCampaign** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
-    - Choose a Freeform field to be the target opt-in field.
-    - Select a mailing list that new users should be subscribed to.
-    - Select the API endpoints you wish to map to.
-    - Map Freeform fields to the ActiveCampaign fields as needed.
-
-## Notes
-
-When mapping to **Contact Tags**, you can use any type of Freeform field you like, allowing for the most flexibility for all workflows. If you wish to have the user select their own tags, Freeform will automatically map over option value(s) from option fields such as checkboxes, dropdown fields, etc. If you wish to have tags forced upon submitters, you can include a Hidden or Invisible field type and include tag(s) in the value in the form builder.
-
-When specifying multiples, separate each with a semi-colon (`;`), e.g. `basic;premium;premium plus;preferred`.
+Submit to a designated test list. Verify the contact’s list status, mapped fields, and tags. Submit again with the same email and a changed field value to confirm it updates the existing contact. If you selected an **Opt-in Field**, also test an unchecked submission.
 
 ---
 

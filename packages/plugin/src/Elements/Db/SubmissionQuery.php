@@ -9,7 +9,9 @@ use CraftCms\Cms\Support\Facades\Plugins;
 use CraftCms\Cms\Support\Query as SoftQuery;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Fields\Implementations\EmailField;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
@@ -18,6 +20,8 @@ use Solspace\Freeform\Records\Form\FormSiteRecord;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\SpamReasonRecord;
 use Solspace\Freeform\Records\StatusRecord;
+use Solspace\Freeform\Records\SubmissionReplyRecord;
+use Solspace\Freeform\Services\SubmissionReplyService;
 
 class SubmissionQuery extends ElementQuery
 {
@@ -37,6 +41,7 @@ class SubmissionQuery extends ElementQuery
     protected string $table = Submission::TABLE_STD;
     private mixed $freeformStatus = null;
     private bool $skipContentExplicit = false;
+    private bool $loadIndexReplyRecipients = false;
     private bool $submissionQueryPrepared = false;
 
     public function __construct(mixed $elementType, array $config = [])
@@ -185,6 +190,49 @@ class SubmissionQuery extends ElementQuery
         return $this;
     }
 
+    #[\Override]
+    public function getModels(array|string $columns = ['*']): array
+    {
+        $elements = parent::getModels($columns);
+        if ($this->loadIndexReplyRecipients && !$this->asArray) {
+            // All Submissions skips content-table joins. Load only email fields for the current page.
+            $replies = app(SubmissionReplyService::class);
+            $byForm = [];
+            foreach ($elements as $submission) {
+                if ('pending' === $replies->getReplyState($submission, (bool) $submission->latestReplySentAt) && $replies->canView($submission)) {
+                    $byForm[$submission->formId][$submission->id][] = $submission;
+                }
+            }
+
+            foreach ($byForm as $formId => $submissions) {
+                $form = reset($submissions)[0]->getForm();
+                $fields = $form?->getLayout()->getFields()->getList(EmailField::class);
+                if (!$fields?->count()) {
+                    continue;
+                }
+
+                $columns = [];
+                foreach ($fields as $field) {
+                    $columns[] = Submission::getFieldColumnName($field);
+                }
+                $rows = DB::table(Submission::getContentTableNameStd($form))
+                    ->whereIn('id', array_keys($submissions))
+                    ->get(['id', ...$columns])
+                ;
+
+                foreach ($rows as $row) {
+                    foreach ($submissions[$row->id] as $submission) {
+                        foreach ($columns as $column) {
+                            $submission->{"form_{$formId}__{$column}"} = $row->{$column};
+                        }
+                    }
+                }
+            }
+        }
+
+        return $elements;
+    }
+
     protected function elementQueryBeforeQuery(): void
     {
         if (!$this->submissionQueryPrepared) {
@@ -217,6 +265,10 @@ class SubmissionQuery extends ElementQuery
         $isSubmissionElementType = (!$isConsoleRequest) && (Submission::class === request()->post('elementType'));
         $isOrderElementType = $commerceAvailable && (!$isConsoleRequest) && ($orderClass === request()->post('elementType'));
         $isCpSubmissionIndexRequest = $isCpRequest && $isElementIndexAction && $isSubmissionElementType;
+        $loadsSubmissionIndexRows = $isCpSubmissionIndexRequest
+            && Freeform::getInstance()->isPro()
+            && Schema::hasTable(SubmissionReplyRecord::TABLE)
+            && \in_array(basename($normalizedPath), ['get-elements', 'get-more-elements'], true);
         $isCpOrderIndexRequest = $isCpRequest && $isElementIndexAction && $isOrderElementType;
         $isCpOrderDetailRequest = $commerceAvailable && $isCpRequest && (bool) preg_match('#^commerce/orders/\d+$#', $normalizedPath);
 
@@ -362,8 +414,15 @@ class SubmissionQuery extends ElementQuery
             $table.'.[[ip]]',
             $table.'.[[sourceUrl]]',
             $table.'.[[duplicateCheckIdentity]]',
+            $table.'.[[replyDismissed]]',
+            $table.'.[[hasPurgedReplies]]',
         ];
 
+        $replies = app(SubmissionReplyService::class);
+        $loadReplyRecipients = $loadsSubmissionIndexRows && !$this->skipContentExplicit
+            && (!$requestedLookup || isset($requestedLookup['replyStatus']))
+            && $replies->expectsReplies() && $replies->canSend();
+        $this->loadIndexReplyRecipients = $loadReplyRecipients && $this->skipContent;
         $joinedForms = [];
         if (!$this->skipContent) {
             $joinFormIds = [];
@@ -382,6 +441,7 @@ class SubmissionQuery extends ElementQuery
             foreach ($joinFormIds as $formId) {
                 $form = $forms[$formId];
                 $joinedForms[] = $form;
+                $storableFields = $form->getLayout()->getFields()->getExcludedList(NoStorageInterface::class);
                 $contentTable = Submission::getContentTableName($form);
                 $contentAlias = 'fc'.$formId;
 
@@ -405,8 +465,7 @@ class SubmissionQuery extends ElementQuery
                 if ($requestedFieldIdLookup) {
                     $hasAnyRequestedFieldsOnThisForm = true;
                 } elseif ($requestedLookup) {
-                    $storableFieldsForDetect = $form->getLayout()->getFields()->getExcludedList(NoStorageInterface::class);
-                    foreach ($storableFieldsForDetect as $fieldForDetect) {
+                    foreach ($storableFields as $fieldForDetect) {
                         $handleForDetect = $fieldForDetect->getHandle();
                         $columnForDetect = Submission::getFieldColumnName($fieldForDetect);
 
@@ -418,7 +477,6 @@ class SubmissionQuery extends ElementQuery
                     }
                 }
 
-                $storableFields = $form->getLayout()->getFields()->getExcludedList(NoStorageInterface::class);
                 foreach ($storableFields as $field) {
                     $handle = $field->getHandle();
                     $column = Submission::getFieldColumnName($field);
@@ -428,7 +486,7 @@ class SubmissionQuery extends ElementQuery
                         $fieldId = (string) $field->getId();
                     }
 
-                    if ($hasAnyRequestedFieldsOnThisForm) {
+                    if ($hasAnyRequestedFieldsOnThisForm && !($loadReplyRecipients && $field instanceof EmailField)) {
                         $isRequested = ($requestedLookup && (isset($requestedLookup[$handle]) || isset($requestedLookup[$column]))) || ($fieldId && isset($requestedFieldIdLookup[$fieldId]));
                         if (!$isRequested) {
                             continue;
@@ -446,6 +504,10 @@ class SubmissionQuery extends ElementQuery
 
         if (null !== $this->formId) {
             $this->applyParsedParam($table.'.[[formId]]', $this->formId);
+        }
+
+        if ($this->usesCraft6ElementQuery() && $this->query->getConnection()->getSchemaBuilder()->hasColumn(FormRecord::TABLE_STD, 'dateTrashed')) {
+            $this->query->whereNull($formTable.'.dateTrashed');
         }
 
         if (SitesHelper::isEnabled()) {
@@ -482,6 +544,23 @@ class SubmissionQuery extends ElementQuery
                     $this->subQuery->andWhere(['form_sites.[[siteId]]' => $formSiteIds]);
                 }
             }
+        }
+
+        if ($this->usesCraft6ElementQuery() && Schema::hasTable(SubmissionReplyRecord::TABLE)) {
+            $this->query->addSelect([
+                $table.'.duplicateCheckIdentity as duplicateCheckIdentity',
+                $table.'.replyDismissed as replyDismissed',
+                $table.'.hasPurgedReplies as hasPurgedReplies',
+            ]);
+        }
+
+        if ($loadsSubmissionIndexRows && $this->usesCraft6ElementQuery()) {
+            $latestReply = SubmissionReplyRecord::sentReplies()
+                ->select('sentAt')
+                ->whereColumn('submissionId', $table.'.id')
+                ->limit(1)
+            ;
+            $this->query->selectSub($latestReply, 'latestReplySentAt');
         }
 
         if ($this->usesCraft6ElementQuery()) {

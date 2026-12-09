@@ -13,6 +13,8 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Resources\ActivityBadgeLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Settings;
+use Solspace\Freeform\Services\FormMergeService;
+use Solspace\Freeform\Services\Integrations\IntegrationStatusService;
 
 class NavigationBundle extends FeatureBundle
 {
@@ -111,7 +113,21 @@ class NavigationBundle extends FeatureBundle
         }
 
         if ($canAccessIntegrations) {
-            $event->addSubnavItem('integrations', Freeform::t('Integrations'), 'freeform/integrations');
+            $badgeCount = null;
+
+            try {
+                $canManageIntegrations = PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+                $badgeCount = (new IntegrationStatusService())->getBadgeCount($canManageIntegrations) ?: null;
+            } catch (\Throwable) {
+                // Integration status may be unavailable while Craft is upgrading.
+            }
+
+            $event->addSubnavItem(
+                'integrations',
+                Freeform::t('Integrations'),
+                'freeform/integrations',
+                extraOptions: ['badgeCount' => $badgeCount],
+            );
         }
 
         if ($freeform->settings->getSettingsModel()->isActivityLoggingEnabled()
@@ -134,15 +150,6 @@ class NavigationBundle extends FeatureBundle
 
         if ($showImportExport) {
             $path = (string) request()->path();
-
-            // Determine default subnav landing
-            if ($canAccessExportProfiles) {
-                $defaultExportUrl = 'freeform/export/profiles';
-            } elseif ($canAccessExportNotifications) {
-                $defaultExportUrl = 'freeform/export/notifications';
-            } else {
-                $defaultExportUrl = 'freeform/export/forms';
-            }
 
             $subnav = [];
 
@@ -194,13 +201,23 @@ class NavigationBundle extends FeatureBundle
                 }
             }
 
+            if (FormMergeService::canAccess()) {
+                $subnav['merge'] = [
+                    'id' => 'merge',
+                    'label' => Freeform::t('Merge Forms'),
+                    'url' => 'freeform/export/merge',
+                    'sel' => str_starts_with($path, 'freeform/export/merge'),
+                ];
+            }
+
             $event->addSubnavItem(
                 'export',
                 Freeform::t('Import / Export'),
-                $defaultExportUrl,
+                'freeform/export',
                 extraOptions: [
                     'subnav' => $subnav,
-                    'sel' => str_starts_with($path, 'freeform/export/')
+                    'sel' => 'freeform/export' === $path
+                        || str_starts_with($path, 'freeform/export/')
                         || str_starts_with($path, 'freeform/import/'),
                 ],
             );
@@ -234,7 +251,8 @@ class NavigationBundle extends FeatureBundle
 
     public function attachBadgeCount(RegisterCpSubnavItemsEvent $event): void
     {
-        $badgeCount = $this->plugin()->settings->getBadgeCount();
+        $integrationNoticeCount = $event->getSubnavItems()['integrations']['badgeCount'] ?? 0;
+        $badgeCount = $this->plugin()->settings->getBadgeCount($integrationNoticeCount);
         if (!$badgeCount) {
             return;
         }

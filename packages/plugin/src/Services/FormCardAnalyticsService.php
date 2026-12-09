@@ -134,9 +134,14 @@ class FormCardAnalyticsService
 
     protected function getDailyRows(array $ids, Carbon $start, Carbon $end): array
     {
-        return $this->submissionQuery($ids, $start, $end)
-            ->selectRaw('s.formId, DATE(s.dateCreated) AS date, COUNT(*) AS count')
-            ->groupByRaw('s.formId, DATE(s.dateCreated)')
+        $query = $this->submissionQuery($ids, $start, $end);
+        $dateCreated = $query->getGrammar()->wrap('s.dateCreated');
+
+        return $query
+            ->select('s.formId')
+            ->selectRaw("DATE({$dateCreated}) as date, COUNT(*) as count")
+            ->groupBy('s.formId')
+            ->groupByRaw("DATE({$dateCreated})")
             ->get()
             ->map(static fn ($row) => (array) $row)
             ->all()
@@ -147,7 +152,8 @@ class FormCardAnalyticsService
     {
         return $this->submissionQuery($ids, $start, $end)
             ->join('freeform_statuses as status', 'status.id', '=', 's.statusId')
-            ->selectRaw('s.formId, s.statusId, status.name, COUNT(*) AS count')
+            ->select(['s.formId', 's.statusId', 'status.name'])
+            ->selectRaw('COUNT(*) as count')
             ->groupBy(['s.formId', 's.statusId', 'status.name', 'status.sortOrder'])
             ->orderBy('status.sortOrder')
             ->orderBy('s.statusId')

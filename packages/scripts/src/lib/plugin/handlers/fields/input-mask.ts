@@ -1,40 +1,49 @@
 import type Freeform from "@components/front-end/plugin/freeform";
+import events from "@lib/plugin/constants/event-types";
 import { createScript } from "@lib/plugin/helpers/html";
 import type { FreeformHandler } from "types/form";
 
+const maskScript =
+  "https://cdnjs.cloudflare.com/ajax/libs/imask/6.0.7/imask.min.js";
+
+declare const IMask: (
+  input: HTMLInputElement,
+  options: { mask: string },
+) => unknown;
+
 class InputMask implements FreeformHandler {
-  freeform: Freeform;
+  private mounted = new WeakSet<HTMLInputElement>();
 
-  constructor(freeform: Freeform) {
-    this.freeform = freeform;
-
-    if (!this.freeform.has("data-scripts-js-mask")) {
-      return;
-    }
-
-    createScript(
-      "https://cdnjs.cloudflare.com/ajax/libs/imask/6.0.7/imask.min.js",
-      {
-        onLoad: () => this.reload(),
-      },
-    );
+  constructor(private freeform: Freeform) {
+    this.reload();
   }
 
   reload = () => {
-    if (!this.freeform.has("data-scripts-js-mask")) {
+    const inputs = this.freeform.form.querySelectorAll<HTMLInputElement>(
+      "input[data-masked-input][data-pattern]",
+    );
+    if (!inputs.length) return;
+
+    if (typeof IMask !== "function") {
+      document.addEventListener(events.scripts.afterLoad, this.onScriptLoad);
+      createScript(maskScript);
       return;
     }
 
-    const maskedInputs = this.freeform.form.querySelectorAll(
-      "*[data-masked-input]",
-    );
-    maskedInputs.forEach((input) => {
-      const mask = input.getAttribute("data-pattern");
-      if (mask) {
-        // @ts-expect-error: IMask is not defined
-        new IMask(input, { mask });
+    inputs.forEach((input) => {
+      const mask = input.dataset.pattern;
+      if (mask && !this.mounted.has(input)) {
+        IMask(input, { mask });
+        this.mounted.add(input);
       }
     });
+  };
+
+  private onScriptLoad = (event: Event) => {
+    if (event instanceof CustomEvent && event.detail?.src === maskScript) {
+      document.removeEventListener(events.scripts.afterLoad, this.onScriptLoad);
+      this.reload();
+    }
   };
 }
 

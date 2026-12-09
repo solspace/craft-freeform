@@ -1,8 +1,8 @@
 import type { Condition, PageRule } from "@ff-client/types/rules";
 import { Combinator, Operator } from "@ff-client/types/rules";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
-import { v4 } from "uuid";
 
 import type { RuleState } from "..";
 
@@ -35,13 +35,13 @@ export const pageRulesSlice = createSlice({
       const pageUid = action.payload;
 
       state.items.push({
-        uid: v4(),
+        uid: generateUuid(),
         enabled: true,
         page: pageUid,
         combinator: Combinator.Or,
         conditions: [
           {
-            uid: v4(),
+            uid: generateUuid(),
             field: "",
             operator: Operator.Equals,
             value: "",

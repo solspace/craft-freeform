@@ -66,7 +66,7 @@ class CpPagesTest extends TestCase
         self::assertSame(0, FormsPageController::formId(['7']));
     }
 
-    public function testSettingsSectionsMatchTheYiiProvideSettingRoutes(): void
+    public function testNativeSettingsSectionsAreRegistered(): void
     {
         self::assertEqualsCanonicalizing(
             [
@@ -76,6 +76,7 @@ class CpPagesTest extends TestCase
                 'external-integrations',
                 'content-integrations',
                 'notices-and-alerts',
+                'submission-replies',
                 'template-manager',
                 'spam',
                 'queue-processing',

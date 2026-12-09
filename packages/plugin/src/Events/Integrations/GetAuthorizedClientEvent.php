@@ -6,6 +6,7 @@ use CraftCms\Cms\Support\Arr;
 use GuzzleHttp\HandlerStack;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Models\IntegrationModel;
 
 /**
  * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
@@ -15,7 +16,10 @@ class GetAuthorizedClientEvent
     private array $config = [];
     private ?HandlerStack $stack = null;
 
-    public function __construct(private IntegrationInterface $integration) {}
+    public function __construct(
+        private IntegrationInterface $integration,
+        public readonly ?IntegrationModel $backgroundCheck = null,
+    ) {}
 
     public function getIntegration(): IntegrationInterface
     {

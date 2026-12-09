@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Support\Facades\Assets;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\HtmlStack;
 use CraftCms\Cms\Support\Facades\Sites;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
@@ -22,6 +24,7 @@ use Solspace\Freeform\Events\Assets\RegisterEditAssetsEvent;
 use Solspace\Freeform\Events\Assets\RegisterIndexAssetsEvent;
 use Solspace\Freeform\Events\Submissions\AfterUpdateEvent;
 use Solspace\Freeform\Events\Submissions\BeforeUpdateEvent;
+use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Freeform;
@@ -46,13 +49,16 @@ use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\SoftSubmissionNoteRecord;
 use Solspace\Freeform\Records\SubmissionNoteRecord;
+use Solspace\Freeform\Records\SubmissionReplyRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
 use Solspace\Freeform\Services\SpamSubmissionsService;
 use Solspace\Freeform\Services\StatusesService;
 use Solspace\Freeform\Services\SubmissionsService;
+use Solspace\Freeform\Services\SubmissionReplyService;
 use Solspace\Freeform\Services\SubmissionUndoService;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -63,6 +69,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Vue element-index mutations stay on {@see SubmissionsIndexMutationsController}.
  * Yii `controllers/SubmissionsController` + `SpamSubmissionsController` deleted when NativeCpRoutes on.
  */
+use function CraftCms\Cms\currentUserElement;
+
 final class SubmissionsPageController
 {
     use AuthorizesFreeformRequests;
@@ -112,6 +120,48 @@ final class SubmissionsPageController
                 'spamReasons' => SpamReason::getReasons(),
             ]
         );
+    }
+
+    public function downloadUpload(int $id, int $fieldId, int $assetId): StreamedResponse
+    {
+        $this->requireFreeformPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
+
+        $submission = $this->submissions->getSubmissionById($id);
+        if (!$submission) {
+            throw new NotFoundHttpException();
+        }
+
+        $user = currentUserElement();
+        if (!$user || !$submission->canView($user) || !Sites::getEditableSiteIds()->containsStrict($submission->siteId)) {
+            throw new AccessDeniedHttpException();
+        }
+
+        $field = $submission->getFieldCollection()->get($fieldId);
+        if (!$field instanceof FileUploadInterface || !\in_array($assetId, array_map('intval', (array) $field->getValue()), true)) {
+            throw new NotFoundHttpException();
+        }
+
+        $asset = Assets::getAssetById($assetId);
+        if (!$asset) {
+            throw new NotFoundHttpException();
+        }
+        if (!$asset->canView($user)) {
+            throw new AccessDeniedHttpException();
+        }
+
+        $stream = $asset->getStream();
+
+        return response()->streamDownload(static function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, $asset->getFilename(), [
+            'Cache-Control' => 'private, no-store',
+            'Pragma' => 'no-cache',
+            'Content-Type' => $asset->getMimeType() ?? 'application/octet-stream',
+        ]);
     }
 
     public function edit(Request $request, int $id, bool $spam = false): Response
@@ -177,6 +227,29 @@ final class SubmissionsPageController
 
         if ($spam) {
             $variables['isSubmissionIpAddressBlocked'] = $this->isSubmissionIpAddressBlocked($submission);
+        }
+
+        $replies = app(SubmissionReplyService::class);
+        if (Schema::hasTable(SubmissionReplyRecord::TABLE) && $replies->canView($submission)) {
+            $canSend = $replies->canSend();
+            $recipients = $canSend ? $replies->getRecipients($submission) : [];
+            $insertableValues = $recipients ? $replies->getInsertableValues($submission) : [];
+            $history = $replies->getHistory($submission->id);
+            $responseSummary = $replies->getResponseSummary($history);
+            $variables['submissionReplies'] = [
+                'history' => $history,
+                'senderProfileUrls' => $replies->getSenderProfileUrls($history),
+                'responseSummary' => $responseSummary,
+                'replyState' => $replies->getReplyState($submission, $responseSummary['sentCount'] > 0),
+                'allowsReplyDismissal' => $replies->allowsReplyDismissal(),
+                'expectsReplies' => $replies->expectsReplies(),
+                'canSend' => $canSend,
+                'recipients' => $recipients,
+                'insertableValues' => $insertableValues,
+                'messageDefaults' => $recipients ? $replies->getMessageDefaults($insertableValues, (string) $submission->title) : [],
+                'sender' => $recipients ? $replies->getSender($submission) : null,
+                'requestKey' => bin2hex(random_bytes(16)),
+            ];
         }
 
         return $this->renderCpTemplate(

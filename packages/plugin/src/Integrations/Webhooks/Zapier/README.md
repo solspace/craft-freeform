@@ -1,50 +1,53 @@
 # Setup Guide
-The Zapier integration allows you to map Freeform submission data off to virtually every popular service available such as Slack, Trello, Google Docs, Salesforce, Mailchimp, and more! You can setup as many as you like.
 
-We will assume you already have a [Zapier](https://zapier.com/) account and some general knowledge about how to use it. While it seems just about anything is available with the free version of Zapier, having many *Zaps* and/or complex *workflows* will require [purchasing a paid plan](https://zapier.com/pricing).
+Send Freeform submissions to Zapier with **Webhooks by Zapier**. This feature requires a paid Zapier plan after any trial. [Zapier’s webhook trigger guide](https://help.zapier.com/hc/en-us/articles/8496288690317-Trigger-Classic-Zaps-from-webhooks)
 
 ## Setup Instructions
 
-### 1. Create a new <i>Zap</i>
+### 1. Create a Catch Hook trigger
 
-- Go to the [Zapier website](https://zapier.com/app/zaps) and create a new *Zap* (by clicking the bright orange *Make a Zap!* button at the top of the page).
-- For the *Choose App* option, select **Webhooks by Zapier**.
-- For the *Choose Trigger Event* option, select **Catch Hook**.
-- Proceed to the next step, and then you'll be presented the webhook URL (e.g. `https://hooks.zapier.com/hooks/catch/12345/67890/`)
-- Pause here and copy the *Custom Webhook URL*.
+Create a Classic Zap. For the trigger, select **Webhooks by Zapier → Catch Hook**. Leave **Pick Off A Child Key** blank to use the whole submission, then copy the webhook URL from the **Test** tab. Treat this URL like a password.
 
-### 2. Finish Integration on your site
+### 2. Connect Freeform and enable the form
 
-- Switch back to this integration tab.
-- Paste the *Custom Webhook URL* you copied earlier into the **Webhook URL** field in Freeform.
-- Click the **Save** button.
+Enter the URL in **Webhook URL**, or reference a Craft environment variable such as `$FREEFORM_ZAPIER_WEBHOOK_URL`. Save the connection.
 
-### 3. Configure the Form
+In the form builder’s **Integrations** tab, enable the connection and save the form. To send only matching submissions, add an integration rule.
 
-To use this integration on your form(s), you'll need to configure each form individually.
+### 3. Capture a sample and map your action
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Zapier** in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
+Submit the form with sample values in every field you plan to use in Zapier, including optional fields. In the Zap editor, return to the trigger’s **Test** tab and click **Test trigger**. Select the sample, then use its fields to configure and test your Zap action.
 
-### 4. Send test data to Zapier
+### 4. Publish and verify the Zap
 
-In order for Zapier to know that Freeform exists and what data is available to it, you need to submit a test submission for the form(s) that will be using the webhook/Zap. Go to your form in the front end and submit the form with as much sample data as possible. Zapier will then be listening for the data... 
+Publish the Zap and confirm it’s on. Send a fresh submission, then check **Zap History** and the destination app to verify the action and its values. If Zapier shows no run, check the webhook URL, the form’s integration rules, and Freeform’s integration log. If the Zap changes owners, copy its current webhook URL into Freeform. [Zapier webhook troubleshooting](https://help.zapier.com/hc/en-us/articles/8496291737485-Troubleshoot-webhooks-in-Zapier)
 
-### 5. Finish creating the new <i>Zap</i>
+## Example Output
 
-- Switch back to the Zapier browser tab.
-- Click the **Refresh Fields** button.
-- Click on the next step, and choose an example submit Zapier sniffed from your test submission.
-- Proceed to the next step and setup your output "Do this..." section as necessary (can be anything, so we can't fully provide steps for this part).
-- Once all done, save the Zap and be sure to switch the **OFF** toggle to **ON** before trying to use the *Zap*.
+Freeform sends the same JSON as [Generic Webhooks](https://docs.solspace.com/craft/freeform/v5/integrations/generic-webhooks/#example-output). Form details are nested under `form`. Submission metadata and field handles are top-level keys. The **Catch Hook** trigger parses the JSON and exposes its fields for mapping.
 
-### 6. Verify the Webhook
-
-- Try submitting one of your forms that use this webhook, and check if Freeform posts successfully to it and Zapier maps correctly.
-- If there are any issues on Freeform's end, you'll see errors in the Freeform error log. If there's an issue on Zapier's end, you'll see errors inside Zapier.
+```json
+{
+  "form": {
+    "id": 7,
+    "name": "Contact Us",
+    "handle": "contactUs",
+    "color": "#807447",
+    "description": "",
+    "returnUrl": ""
+  },
+  "id": 618,
+  "dateCreated": {
+    "date": "2026-12-08 09:30:00.000000",
+    "timezone_type": 3,
+    "timezone": "America/Winnipeg"
+  },
+  "uid": "1880fb76-d616-4c37-ac02-fc0c1765f349",
+  "token": "example-submission-token",
+  "name": "Sam Rivera",
+  "email": "sam@example.com"
+}
+```
 
 ---
 

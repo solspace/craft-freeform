@@ -2,40 +2,33 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Persistence;
 
+use CraftCms\Cms\User\Elements\User;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Attributes\Form\SettingsProvider;
 use Solspace\Freeform\Bundles\Persistence\FormPersistence;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\FileUploads\UploadVolumePolicy;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(FormPersistence::class)]
 class FormPersistenceTest extends TestCase
 {
-    private mixed $previousApp;
+    use UsesCraft6Container;
 
     protected function setUp(): void
     {
-        $this->previousApp = \Craft::$app;
-        \Craft::$app = new class {
-            public function getUser(): object
-            {
-                return new class {
-                    public function getIdentity(): object
-                    {
-                        return (object) ['id' => 1];
-                    }
-                };
-            }
-        };
-    }
-
-    protected function tearDown(): void
-    {
-        \Craft::$app = $this->previousApp;
+        $user = $this->createStub(User::class);
+        $user->id = 1;
+        \CraftCms\Cms\craftAuth()->setUser($user);
+        app('config')->set('craft.freeform.headless.enabled', true);
     }
 
     public function testDuplicateHandleOnExistingFormReturnsFieldErrorInsteadOfSuccess(): void
@@ -78,6 +71,23 @@ class FormPersistenceTest extends TestCase
         self::assertSame($form, $event->getForm());
     }
 
+    public function testBuilderSavePreservesOnlyTheStoredRetainedFieldIds(): void
+    {
+        [$bundle, , $record, $event] = $this->fixture(metadata: '{"retainedFieldIds":[42]}');
+        $event->getPayload()->form->settings->retainedFieldIds = [9];
+        $metadata = null;
+        $record->method('__set')->willReturnCallback(static function (string $attribute, mixed $value) use (&$metadata): void {
+            if ('metadata' === $attribute) {
+                $metadata = $value;
+            }
+        });
+        $record->expects(self::once())->method('save')->willReturn(true);
+
+        $this->update($bundle, $event, $record);
+        self::assertFalse($event->hasErrors());
+        self::assertSame([42], $metadata[FormRecord::RETAINED_FIELD_IDS]);
+    }
+
     public function testDisallowedUploadDestinationDoesNotWriteFormOrLoadPersistedValues(): void
     {
         [$bundle, $forms, $record, $event] = $this->fixture();
@@ -105,7 +115,88 @@ class FormPersistenceTest extends TestCase
         self::assertNull($event->getForm());
     }
 
-    private function fixture(bool $isNew = false): array
+    public function testTrustedEditorCanEnableHeadlessAccess(): void
+    {
+        [$bundle, , $record, $event] = $this->fixture();
+        $event->getPayload()->form->settings->general->allowHeadlessAccess = true;
+        $saved = $this->captureSavedHeadlessAccess($record);
+
+        PermissionHelper::asAuthenticatedUser(
+            fn () => $this->update($bundle, $event, $record),
+            [strtolower(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)]
+        );
+        self::assertTrue($saved->value);
+    }
+
+    public function testConfigManagedFormKeepsItsSavedPreference(): void
+    {
+        app('config')->set('craft.freeform.headless.forms', ['existingHandle' => ['exposeManifest' => false]]);
+        [$bundle, , $record, $event] = $this->fixture(metadata: '{"general":{"allowHeadlessAccess":true}}');
+        $event->getPayload()->form->settings->general->allowHeadlessAccess = false;
+        $saved = $this->captureSavedHeadlessAccess($record);
+
+        PermissionHelper::asAuthenticatedUser(
+            fn () => $this->update($bundle, $event, $record),
+            [strtolower(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS)]
+        );
+        self::assertTrue($saved->value);
+    }
+
+    public function testOrdinarySaveCanOmitTheHeadlessPreference(): void
+    {
+        [$bundle, , $record, $event] = $this->fixture(metadata: '{"general":{"allowHeadlessAccess":true}}');
+        $saved = $this->captureSavedHeadlessAccess($record);
+
+        PermissionHelper::asAuthenticatedUser(fn () => $this->update($bundle, $event, $record), []);
+        self::assertTrue($saved->value);
+    }
+
+    public function testEditorWithoutPermissionCannotEnableHeadlessAccess(): void
+    {
+        [$bundle, , $record, $event] = $this->fixture();
+        $event->getPayload()->form->settings->general->allowHeadlessAccess = true;
+        $record->expects(self::never())->method('save');
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionCode(403);
+
+        try {
+            PermissionHelper::asAuthenticatedUser(fn () => $this->update($bundle, $event, $record), []);
+        } catch (ApiException $exception) {
+            self::assertSame(
+                ['permissions' => ['allowHeadlessAccess' => ['You do not have permission to change headless access.']]],
+                $exception->getErrors()->asArray(),
+            );
+
+            throw $exception;
+        }
+    }
+
+    #[TestWith([['oldHandle' => ['exposeManifest' => false]], true])]
+    #[TestWith([['existingHandle' => ['allowSubmit' => true]], false])]
+    public function testRenameThatGrantsAccessReturnsAnErrorOnTheHandle(array $configuredForms, bool $savedAccess): void
+    {
+        app('config')->set('craft.freeform.headless.forms', $configuredForms);
+        $metadata = json_encode(['general' => ['allowHeadlessAccess' => $savedAccess]], \JSON_THROW_ON_ERROR);
+        [$bundle, , $record, $event] = $this->fixture(metadata: $metadata, oldHandle: 'oldHandle');
+        $record->expects(self::never())->method('save');
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionCode(403);
+
+        try {
+            PermissionHelper::asAuthenticatedUser(fn () => $this->update($bundle, $event, $record), []);
+        } catch (ApiException $exception) {
+            self::assertSame(
+                ['form' => ['general' => ['handle' => ['Changing this handle would grant public headless access. You need the Manage Headless Access permission to make this change.']]]],
+                $exception->getErrors()->asArray(),
+            );
+
+            throw $exception;
+        }
+    }
+
+    private function fixture(bool $isNew = false, string $metadata = '{}', string $oldHandle = 'existingHandle'): array
     {
         $forms = $this->createMock(FormsService::class);
         $settings = $this->createMock(SettingsProvider::class);
@@ -117,11 +208,16 @@ class FormPersistenceTest extends TestCase
 
         $record = $this->getMockBuilder(FormRecord::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['__get', '__set', 'getIsNewRecord', 'save', 'getErrors'])
+            ->onlyMethods(['__get', '__set', 'getIsNewRecord', 'getOldAttributes', 'save', 'getErrors'])
             ->getMock()
         ;
-        $record->method('__get')->with('id')->willReturn($isNew ? null : 7);
+        $record->method('__get')->willReturnMap([
+            ['id', $isNew ? null : 7],
+            ['handle', 'existingHandle'],
+            ['metadata', $metadata],
+        ]);
         $record->method('getIsNewRecord')->willReturn($isNew);
+        $record->method('getOldAttributes')->willReturn($isNew ? [] : ['handle' => $oldHandle]);
         $event = new PersistFormEvent((object) [
             'form' => (object) [
                 'settings' => (object) [
@@ -136,5 +232,18 @@ class FormPersistenceTest extends TestCase
     private function update(FormPersistence $bundle, PersistFormEvent $event, FormRecord $record): void
     {
         (new \ReflectionMethod(FormPersistence::class, 'update'))->invoke($bundle, $event, $record);
+    }
+
+    private function captureSavedHeadlessAccess(FormRecord $record): \stdClass
+    {
+        $saved = (object) ['value' => null];
+        $record->method('__set')->willReturnCallback(static function (string $attribute, mixed $value) use ($saved): void {
+            if ('metadata' === $attribute) {
+                $saved->value = $value['general']->allowHeadlessAccess;
+            }
+        });
+        $record->expects(self::once())->method('save')->willReturn(true);
+
+        return $saved;
     }
 }

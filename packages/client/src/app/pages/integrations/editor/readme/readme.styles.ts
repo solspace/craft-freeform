@@ -67,6 +67,18 @@ export const Content = styled.div`
     line-height: 28px;
   }
 
+  h2[id] {
+    scroll-margin-top: 12px;
+  }
+
+  && :is(p, li):not(:is(.tip, .danger) *) {
+    color: light-dark(${colors.text}, color-mix(in srgb, ${colors.text} 72%, ${colors.muted}));
+
+    strong:not(a *) {
+      color: ${colors.text};
+    }
+  }
+
   && .readme-code-block {
     margin-bottom: 16px;
     border: 1px solid var(--border-hairline, #cdd8e4);
@@ -298,8 +310,12 @@ export const Content = styled.div`
     border: 1px solid var(--error-color);
   }
 
-  hr {
+  && hr {
     height: 1px;
+    margin-block: 16px;
+    margin-inline: 0;
+    border: 0;
+    background: ${colors.hr};
   }
 
   && details {

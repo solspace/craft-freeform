@@ -5,20 +5,16 @@ namespace Solspace\Freeform\Http\Controllers\Api;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
+use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
+use Solspace\Freeform\Fields\Properties\Options\Elements\Types\OptionTypesProvider;
 use Solspace\Freeform\Fields\Properties\Options\OptionTypeProviderInterface;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Translations\TranslationTable;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
-/**
- * Native Craft 6 CP endpoint — generate options for an option-type provider.
- * Legacy Yii: `POST freeform/api/options` (`typeClass`, `properties`).
- *
- * *Diff:* Yii did `new $type()` on whatever class name was posted. The native port only instantiates classes that
- * implement {@see OptionTypeProviderInterface} (400 otherwise) and rejects non-array `properties`.
- * No permission gate beyond CP access (parity).
- */
 final class OptionsGenerateController
 {
     use ReadsRequestBody;
@@ -26,26 +22,36 @@ final class OptionsGenerateController
 
     public function __construct(
         private readonly PropertyProvider $propertyProvider,
+        private readonly OptionTypesProvider $optionTypes,
+        private readonly LimitedUserChecker $limitedUsers,
     ) {}
 
     public function __invoke(Request $request): Response
     {
         $body = $this->body($request);
 
+        $formId = filter_var($body['formId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$formId) {
+            throw new BadRequestHttpException('Invalid form ID.');
+        }
+        PermissionHelper::requireFormManagePermission($formId);
+
+        $source = $body['source'] ?? null;
         $type = $body['typeClass'] ?? null;
         $properties = $body['properties'] ?? [];
-
-        if (!self::isOptionProviderClass($type)) {
-            throw new BadRequestHttpException('Invalid option type class');
+        if (!\is_string($source) || !self::isOptionProviderClass($type) || !\is_array($properties)) {
+            throw new BadRequestHttpException('Invalid option provider configuration.');
         }
 
-        if (!\is_array($properties)) {
-            throw new BadRequestHttpException('Invalid properties');
+        $configuration = $this->optionTypes->getType($source, $type);
+        if (!$configuration) {
+            throw new BadRequestHttpException('Unknown option provider.');
+        }
+        if (!$this->limitedUsers->can("layout.options.{$source}.types", $type)) {
+            throw new AccessDeniedHttpException('User is not permitted to use this option provider.');
         }
 
-        /** @var OptionTypeProviderInterface $configuration */
-        $configuration = new $type();
-        $this->propertyProvider->setObjectProperties($configuration, $properties);
+        $this->propertyProvider->setStoredObjectProperties($configuration, $properties, onlyConfigurable: true);
 
         return $this->serializedJson(
             $configuration->generateOptions(new TranslationTable())->toArray(),

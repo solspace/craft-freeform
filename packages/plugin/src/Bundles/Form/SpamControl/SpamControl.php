@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\Form\SpamControl;
 
+use CraftCms\Cms\Support\Facades\ElementCaches;
+use Solspace\Freeform\Elements\SpamSubmission;
 use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\AfterValidateEvent;
 use Solspace\Freeform\Events\Forms\BeforeResetEvent;
@@ -89,6 +91,9 @@ class SpamControl extends FeatureBundle
                 $record->save();
             }
         }
+
+        // Craft saves these as Submission elements, but the Spam index queries SpamSubmission.
+        ElementCaches::invalidateForElementType(SpamSubmission::class);
     }
 
     public function handleFormReset(ResetEvent $event): void

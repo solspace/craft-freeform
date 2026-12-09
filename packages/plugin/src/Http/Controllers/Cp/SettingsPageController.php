@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Support\Facades\Gql;
 use CraftCms\Cms\Support\Facades\Plugins;
 use CraftCms\Cms\Support\File;
 use CraftCms\Cms\Support\Flash;
@@ -22,12 +23,18 @@ use Solspace\Freeform\Jobs\ManagedPingerRegisterJob;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
 use Solspace\Freeform\Library\Cp\SettingsPageContext;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\OverviewCardHelper;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper as FreeformStringHelper;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Settings;
+use Solspace\Freeform\Services\Headless\HeadlessAccessService;
+use Solspace\Freeform\Services\Notifications\NotificationFilesService;
 use Solspace\Freeform\Services\SettingsService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -57,11 +64,28 @@ final class SettingsPageController
 
     public function index(): RedirectResponse|Response
     {
-        if ($this->settings->isAllowAdminEdit()) {
-            return $this->page(null);
+        $this->requireSettingsAccess();
+        if (!$this->settings->isAllowAdminEdit()) {
+            return $this->redirectToCp('freeform/settings/statuses');
         }
 
-        return $this->redirectToCp('freeform/settings/statuses');
+        $navigation = $this->settings->getSettingsNavigation();
+        $cards = $this->settings->getOverviewCards($navigation);
+        $overview = OverviewCardHelper::groupByAccess($cards, Freeform::getInstance()->edition());
+
+        $cardGroups = [];
+        foreach ($overview['cards'] as $card) {
+            $handle = $card['group']['handle'] ?? '';
+            $cardGroups[$handle]['title'] = $card['group']['title'] ?? null;
+            $cardGroups[$handle]['cards'][] = $card;
+        }
+
+        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SettingsLegacyAsset::class);
+
+        return $this->renderCpTemplate('freeform/settings/overview', $overview + [
+            'navItems' => $navigation,
+            'cardGroups' => $cardGroups,
+        ]);
     }
 
     public function defaultView(): RedirectResponse
@@ -86,7 +110,7 @@ final class SettingsPageController
     {
         $this->requireSettingsAccess();
 
-        if (!self::isKnownSection($section)) {
+        if (!self::isKnownSection($section) || ('submission-replies' === $section && !Freeform::getInstance()->isPro())) {
             throw new NotFoundHttpException('Page does not exist');
         }
 
@@ -112,16 +136,44 @@ final class SettingsPageController
             $postData = [];
         }
 
+        $this->validateEditionSettings($postData);
+        foreach (['headlessEnabled', 'requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'] as $setting) {
+            if (!\array_key_exists($setting, $postData)) {
+                continue;
+            }
+
+            if (!PermissionHelper::isAdmin()) {
+                throw new AccessDeniedHttpException();
+            }
+
+            if ('headlessEnabled' === $setting && null !== app(HeadlessAccessService::class)->getConfiguredEnabled()) {
+                unset($postData[$setting]);
+
+                continue;
+            }
+
+            $postData[$setting] = match ($postData[$setting]) {
+                true, 1, '1' => true,
+                false, 0, '0', '' => false,
+                default => throw new BadRequestHttpException(Freeform::t('Invalid setting value.')),
+            };
+        }
+
         if (\array_key_exists('purgableFormIds', $postData) && '*' === $postData['purgableFormIds']) {
             $postData['purgableFormIds'] = null;
         }
 
         $oldSettings = $this->settingsModel();
+        $headlessChanged = isset($postData['headlessEnabled']) && $oldSettings->headlessEnabled !== $postData['headlessEnabled'];
         $oldManagedPingerEnabled = isset($postData['managedPingerEnabled']) ? (bool) $oldSettings->managedPingerEnabled : null;
         $oldIntervalSeconds = isset($postData['queuePingMinIntervalMinutes']) ? (int) $oldSettings->queuePingMinIntervalSeconds : null;
 
         if ($this->settings->saveSettings($postData)) {
             Flash::success(Freeform::t('Freeform settings saved.'));
+
+            if ($headlessChanged) {
+                Gql::invalidateCaches();
+            }
 
             if (isset($postData['purgableSubmissionAgeInDays']) || isset($postData['purgableSpamAgeInDays'])) {
                 Cache::forget(SettingsService::CACHE_KEY_PURGE);
@@ -150,6 +202,11 @@ final class SettingsPageController
 
     public function addEmailTemplate(Request $request): JsonResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        if (!$this->settingsModel()->allowFileTemplateEdit) {
+            throw new AccessDeniedHttpException(Freeform::t('Creating file based notification templates is prohibited'));
+        }
+
         return $this->addMessageTemplate($request, 'email');
     }
 
@@ -202,10 +259,11 @@ final class SettingsPageController
                 $errors[] = Freeform::t("Template '{name}' already exists", ['name' => $templateName.$extension]);
             } else {
                 try {
-                    $content = 'email' === $kind
-                        ? $settings->getEmailTemplateContent($sampleId ?: null)
-                        : $settings->getSuccessTemplateContent($sampleId ?: null);
-                    File::writeToFile($templatePath, $content);
+                    if ('email' === $kind) {
+                        app(NotificationFilesService::class)->create($templateName, $sampleId ?: null);
+                    } else {
+                        File::writeToFile($templatePath, $settings->getSuccessTemplateContent($sampleId ?: null));
+                    }
                 } catch (FreeformException $exception) {
                     $errors[] = $exception->getMessage();
                 }
@@ -256,6 +314,23 @@ final class SettingsPageController
             SettingsPageContext::template($section),
             SettingsPageContext::variables($section),
         );
+    }
+
+    private function validateEditionSettings(array $settings): void
+    {
+        $proOnly = [
+            'controlPanelIcon',
+            'allowEmailResponses',
+            'emailResponseWorkflow',
+            'emailResponseSubject',
+            'emailResponseGreeting',
+            'emailResponseSignature',
+            'emailReplyRetentionDays',
+        ];
+
+        if (!Freeform::getInstance()->isPro() && array_intersect($proOnly, array_keys($settings))) {
+            throw new AccessDeniedHttpException();
+        }
     }
 
     private function settingsModel(): Settings

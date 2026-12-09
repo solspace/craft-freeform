@@ -39,7 +39,7 @@ See [Atlassian's OAuth app guide](https://developer.atlassian.com/cloud/jira/pla
 
 **Project Key** identifies the destination project. If left blank, Freeform selects the first available project when authorizing. Enter it explicitly when you have multiple projects so the destination is clear.
 
-The authorizing user must have access to the site and project and permission to create issues there.
+The authorizing user needs access to the site and the **Browse Projects** and **Create Issues** permissions for the destination project. The OAuth app owner can authorize it directly. If someone else will authorize it, see Atlassian's instructions for sharing the app.
 
 </details>
 
@@ -48,7 +48,11 @@ The authorizing user must have access to the site and project and permission to 
 1. Open your form in Freeform and select **Integrations**, then **Jira**.
 2. Enable the integration.
 3. Map your fields to Jira issue fields. Supply **Issue Type** and **Summary**, along with any other fields required by your Jira project.
+
+   When mapping text to **Labels**, separate multiple labels with commas. For example, `customer-feedback, needs-review, triage` adds three separate labels in Jira.
+
 4. Save the form.
+5. Submit a test entry and confirm the issue appears in the selected project with the expected issue type and field values.
 
 <details>
 <summary>Troubleshoot authorization and mapping</summary>

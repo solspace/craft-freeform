@@ -14,6 +14,7 @@
 namespace Solspace\Freeform\Services;
 
 use CraftCms\Cms\Cms;
+use CraftCms\Cms\Mcp\Settings as McpSettings;
 use CraftCms\Cms\Support\Facades\Plugins;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\Freeform\RegisterSettingsNavigationEvent;
@@ -22,6 +23,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Integrations\Single\Honeypot\Honeypot;
 use Solspace\Freeform\Library\Configuration\ErrorAlertRecipients;
+use Solspace\Freeform\Library\Configuration\SettingsSearchIndex;
 use Solspace\Freeform\Library\DataObjects\FormTemplate;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
@@ -54,6 +56,11 @@ class SettingsService extends BaseService
     public function getPluginName(): ?string
     {
         return $this->getSettingsModel()->pluginName;
+    }
+
+    public function showMcpSettings(): bool
+    {
+        return PermissionHelper::isAdmin() && app(McpSettings::class)->enabled;
     }
 
     public function isFreeformHoneypotEnabled(?Form $form = null): bool
@@ -313,7 +320,8 @@ class SettingsService extends BaseService
             'spam' => ['title' => Freeform::t('Spam Protection')],
             'template-manager' => ['title' => Freeform::t('Template Manager')],
             'statuses' => ['title' => Freeform::t('Statuses')],
-            'content-integrations' => version_compare(Cms::version(), '5.0', '>=') ? ['title' => Freeform::t('Content Integrations')] : null,
+            'submission-replies' => Freeform::getInstance()->isPro() ? ['title' => Freeform::t('Submission Replies')] : null,
+            'content-integrations' => ['title' => Freeform::t('Content Integrations')],
             'demo-templates' => ['title' => Freeform::t('Demo Templates')],
             'ai' => $solspaceAiNavItem,
             'hdalerts' => ['heading' => Freeform::t('System Health')],
@@ -328,6 +336,98 @@ class SettingsService extends BaseService
         app(FreeformDispatcher::class)->dispatch($event);
 
         return $event->getNavigation();
+    }
+
+    public function getOverviewCards(array $navigation): array
+    {
+        $details = [
+            'setup' => ['list', 'Walk through initial setup and configure Freeform defaults.'],
+            'general' => ['settings', 'Configure the control panel, file uploads, and submission defaults.'],
+            'submission-replies' => ['mail', 'Set up email replies, tracking, and message defaults.'],
+            'form-behavior' => ['sliders', 'Control how forms submit, display errors, and load scripts and styles.'],
+            'queue-processing' => ['clock', 'Choose which tasks run in the background and configure queue pings.'],
+            'form-builder' => ['layout', 'Configure the builder’s templates, toolbars, and HTML blocks.'],
+            'limited-users' => ['users', 'Define which form builder features limited user groups can access.'],
+            'spam' => ['shield', 'Manage spam handling, submission throttling, and automatic cleanup.'],
+            'template-manager' => ['profile', 'Manage the templates used for forms, notifications, and success messages.'],
+            'statuses' => ['list', 'Create and organize the statuses used for submissions.'],
+            'content-integrations' => ['plug', 'Configure supported content integrations and field containers.'],
+            'demo-templates' => ['layout', 'Install sample templates for trying Freeform on the front end.'],
+            'ai' => ['sparkles', 'Review SolspaceAI usage, credits, and billing.'],
+            'surveys' => ['chart', 'Set default chart types and reporting preferences for surveys and polls.'],
+            'notices-and-alerts' => ['bell', 'Set up error alerts and scheduled digest emails.'],
+            'form-monitor' => ['pulse', 'Set up Form Monitor to check that your forms can be submitted.'],
+            'diagnostics' => ['pulse', 'Check Freeform’s configuration, database, and system health.'],
+            'activity' => ['list', 'Configure which events Freeform records and how long it keeps them.'],
+        ];
+
+        $canAccessForms = PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $proAccess = [
+            'limited-users' => $canAccessForms,
+            'submission-replies' => isset($navigation['submission-replies']),
+            'ai' => $canAccessForms && isset($navigation['ai']),
+            'surveys' => isset($navigation['surveys']),
+        ];
+
+        // Keep edition- or permission-restricted features discoverable on the overview.
+        $navigation += [
+            'submission-replies' => ['title' => Freeform::t('Submission Replies')],
+            'ai' => ['title' => Freeform::t('SolspaceAI')],
+            'surveys' => ['title' => Freeform::t('Surveys & Polls')],
+        ];
+
+        $cards = [];
+        $group = null;
+        foreach ($navigation as $handle => $item) {
+            if (isset($item['heading'])) {
+                $group = ['handle' => $handle, 'title' => $item['heading']];
+
+                continue;
+            }
+
+            if (!isset($item['title'])) {
+                continue;
+            }
+
+            [$icon, $description] = $details[$handle] ?? ['settings', null];
+            $additionalLabels = [];
+            if ('general' === $handle) {
+                if (PermissionHelper::isAdmin()) {
+                    $additionalLabels[] = 'Enable Headless API';
+                }
+                if (Freeform::getInstance()->isPro()) {
+                    $additionalLabels[] = 'Control Panel Icon';
+                }
+                if ($this->showMcpSettings()) {
+                    $additionalLabels[] = 'Require confirmation for destructive MCP actions';
+                    $additionalLabels[] = 'Allow MCP clients to read submission answers';
+                }
+            }
+            if ('queue-processing' === $handle && $this->isFormMonitorEnabledAndAuthorized()) {
+                $additionalLabels = ['Use Queue Pinging Service', 'Pinging Interval'];
+                if ($this->getSettingsModel()->managedPingerEnabled) {
+                    $additionalLabels[] = 'Manage Queue Pinging Service';
+                }
+            }
+
+            $card = [
+                'title' => $item['title'],
+                'description' => $description ? Freeform::t($description) : null,
+                'url' => 'freeform/settings/'.$handle,
+                'icon' => $icon,
+                'canAccess' => $proAccess[$handle] ?? true,
+                'group' => $group,
+                'searchSettings' => SettingsSearchIndex::forPage($handle, $additionalLabels),
+            ];
+
+            if (\array_key_exists($handle, $proAccess)) {
+                $card['edition'] = Freeform::EDITION_PRO;
+            }
+
+            $cards[] = $card;
+        }
+
+        return $cards;
     }
 
     public function isSpamFolderEnabled(): bool
@@ -408,11 +508,15 @@ class SettingsService extends BaseService
         return BooleanHelper::normalize($this->getSettingsModel()->digestOnlyOnProduction);
     }
 
-    public function getBadgeCount(): ?int
+    public function getBadgeCount(int $integrationNoticeCount = 0): ?int
     {
         $type = $this->getSettingsModel()->badgeType;
         if (!$type) {
             return null;
+        }
+
+        if ('integrations' === $type) {
+            return $integrationNoticeCount;
         }
 
         $freeform = Freeform::getInstance();
@@ -424,8 +528,9 @@ class SettingsService extends BaseService
             return $freeform->spamSubmissions->getSubmissionCount(null, null, true);
         }
 
-        $total = 0;
-        if ('errors' === $type) {
+        $includeIntegrationNotices = \in_array($type, ['errors-with-integrations', 'notices-with-integrations'], true);
+        $total = $includeIntegrationNotices ? $integrationNoticeCount : 0;
+        if ('errors' === $type || 'all' === $type || $includeIntegrationNotices) {
             if (PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS) || PermissionHelper::checkPermission(Freeform::PERMISSION_ACTIVITY_ACCESS)) {
                 $total += match ($this->getSettingsModel()->getEffectiveLoggingStyle()) {
                     'activity' => $freeform->activity->getErrorCount(),

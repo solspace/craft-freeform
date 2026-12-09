@@ -4,6 +4,7 @@ return [
     [
         'name' => 'Submission',
         'items' => [
+            ['token' => 'loops.uploadLinks', 'name' => 'Uploaded File Links', 'shortName' => 'Uploaded File Links'],
             ['token' => 'submission.id', 'name' => 'Submission ID', 'shortName' => 'ID'],
             ['token' => 'submission.incrementalId', 'name' => 'Submission Incremental ID', 'shortName' => 'Incremental ID'],
             ['token' => 'submission.token', 'name' => 'Submission Token', 'shortName' => 'Token'],

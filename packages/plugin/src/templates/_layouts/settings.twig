@@ -14,7 +14,29 @@
     retainScroll: true,
 }] %}
 
-{% set navItems = craft.freeform.settingsNavigation %}
+{% css %}
+    .ff-settings-heading-label {
+        display: inline-flex;
+        align-items: center;
+        gap: .5em;
+        max-width: 100%;
+        vertical-align: top;
+    }
+
+    .ff-settings-heading-icon {
+        flex: 0 0 1em;
+        color: var(--c-text-quiet);
+    }
+
+    .ff-settings-heading-icon svg {
+        display: block;
+        width: 1em;
+        height: 1em;
+        fill: currentColor;
+    }
+{% endcss %}
+
+{% set navItems = navItems ?? craft.freeform.settingsNavigation %}
 
 {% set segments = app('request').craftPath()|split('/') %}
 {% set segment3 = segments[2] ?? null %}
@@ -42,6 +64,39 @@
 
 {% if not (showSettingsHeading ?? true) %}
     {% set bodyClass = bodyClass|push('freeform-settings-no-heading') %}
+{% endif %}
+
+{% if app('request').query('setting') %}
+    {% js %}
+        (() => {
+            const setting = new URLSearchParams(window.location.search).get('setting');
+            const normalize = text => text.trim().replace(/\s+/g, ' ');
+            const candidates = document.querySelectorAll('#content :is(label, legend, h2, h3, h4, th, .choice-heading, .ff-settings-choice-title)');
+            const destination = [...candidates].find(element => normalize(element.textContent) === normalize(setting));
+            if (!destination) return;
+
+            for (let details = destination.closest('details'); details; details = details.parentElement.closest('details')) {
+                details.open = true;
+            }
+
+            const field = destination.closest('.field') ?? destination;
+            if (!field.getClientRects().length) return;
+
+            field.classList.add('ff-setting-search-target');
+            field.tabIndex = -1;
+            requestAnimationFrame(() => {
+                field.focus({preventScroll: true});
+                field.scrollIntoView({block: 'center'});
+            });
+        })();
+    {% endjs %}
+    {% css %}
+    .ff-setting-search-target {
+        outline: 2px solid var(--c-color-focus-outline);
+        outline-offset: .375rem;
+        border-radius: .25rem;
+    }
+    {% endcss %}
 {% endif %}
 
 {% block actionButton %}

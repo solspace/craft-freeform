@@ -13,10 +13,10 @@ import type { Integration } from "@ff-client/types/integrations";
 import type { ConditionalRulesProperty } from "@ff-client/types/properties";
 import { Combinator } from "@ff-client/types/rules";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type React from "react";
 import { useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
-import { v4 } from "uuid";
 
 const ConditionalIntegrationRules: React.FC<
   ControlType<ConditionalRulesProperty, Integration>
@@ -42,7 +42,7 @@ const ConditionalIntegrationRules: React.FC<
         return;
       }
 
-      const ruleUid = v4();
+      const ruleUid = generateUuid();
       generatedValues.current.push(ruleUid);
 
       dispatch(

@@ -7,4 +7,9 @@ export const TextArea = styled.textarea`
 
     user-select: none;
   }
+
+  :root[data-dark-mode="dark"] &.read-only {
+    border-color: var(--input-border-color);
+    color: var(--light-text-color);
+  }
 `;

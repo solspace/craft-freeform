@@ -1,4 +1,5 @@
 @use "../../shared/status.css";
+@use "../../shared/scan-progress.css";
 
 .diagnostic-color {
   &-error {
@@ -712,35 +713,10 @@
   }
 
   .ff-diag-scan-progress {
-    display: block;
-    width: 100%;
-    height: 6px;
     margin-bottom: 10px;
-    border: 0;
-    border-radius: 3px;
-    overflow: hidden;
-    appearance: none;
-    background: var(--gray-200);
-    accent-color: var(--ff-scan-color);
-
-    &::-webkit-progress-bar {
-      background: var(--gray-200);
-      border-radius: 3px;
-    }
-
-    &::-webkit-progress-value {
-      background: var(--ff-scan-color);
-      border-radius: 3px;
-      transition: width 200ms ease;
-    }
-
-    &::-moz-progress-bar {
-      background: var(--ff-scan-color);
-      border-radius: 3px;
-    }
 
     &:indeterminate {
-      background: linear-gradient(to right, var(--ff-scan-color) 30%, var(--gray-200) 30%);
+      background: linear-gradient(to right, var(--ff-scan-color) 30%, var(--ff-scan-track-color) 30%);
       background-size: 200% 100%;
       animation: ff-diag-scan-progress 1.2s linear infinite;
 

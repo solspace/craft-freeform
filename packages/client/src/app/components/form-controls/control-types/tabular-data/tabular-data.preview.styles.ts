@@ -33,7 +33,9 @@ export const PreviewRow = styled.div`
   justify-items: stretch;
   align-items: center;
 
-  border-bottom: 1px solid ${colors.gray100};
+  & + & {
+    border-top: 1px solid var(--border-hairline, rgba(51, 64, 77, 0.1));
+  }
 
   &:after {
     content: attr(data-title);

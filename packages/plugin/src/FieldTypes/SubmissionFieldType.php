@@ -20,7 +20,7 @@ class SubmissionFieldType extends BaseRelationField
 
     public static function icon(): string
     {
-        return '@freeform/icon-mask.svg';
+        return Freeform::getInstance()->getControlPanelIcon();
     }
 
     public static function elementType(): string

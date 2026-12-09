@@ -24,6 +24,8 @@ export function initDemoInstaller(root) {
   if (!form || !prefix) return;
   root.dataset.demoReady = "true";
 
+  // Craft's hidden action input shadows the form.action property.
+  const postUrl = form.getAttribute("action") || window.location.href;
   const submit = form.querySelector('[type="submit"]');
   const prefixError = root.querySelector("[data-prefix-error]");
   if (prefixError) {
@@ -93,7 +95,7 @@ export function initDemoInstaller(root) {
       const data = new FormData(form);
       data.set("prefix", value);
       try {
-        const response = await fetch(form.dataset.checkUrl || form.action, {
+        const response = await fetch(form.dataset.checkUrl || postUrl, {
           method: "POST",
           body: data,
           credentials: "same-origin",
@@ -157,7 +159,7 @@ export function initDemoInstaller(root) {
     progress.focus();
 
     try {
-      const response = await fetch(form.action, {
+      const response = await fetch(postUrl, {
         method: "POST",
         body: data,
         credentials: "same-origin",

@@ -30,11 +30,18 @@ class ManifestService
 
     public function buildPublicManifest(Form $form): array
     {
-        return $this->buildBaseManifest($form, [
+        $manifest = $this->buildBaseManifest($form, [
             'mode' => 'public',
             'submitUrl' => \sprintf('/freeform/api/forms/%s/submit', $form->getHandle()),
             'manifestUrl' => \sprintf('/freeform/api/forms/%s/manifest', $form->getHandle()),
         ]);
+
+        // A builder-managed manifest must stop being served when an editor revokes access.
+        if (!app(HeadlessAccessService::class)->isFormConfigured($form->getHandle())) {
+            $manifest['cache'] = ['visibility' => 'private', 'maxAge' => 0];
+        }
+
+        return $manifest;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Elements;
 
+use Carbon\CarbonImmutable;
 use CraftCms\Cms\Asset\Elements\Asset;
 use CraftCms\Cms\Edition;
 use CraftCms\Cms\Element\Actions\ClientAction;
@@ -10,6 +11,7 @@ use CraftCms\Cms\Element\Contracts\ElementInterface;
 use CraftCms\Cms\Element\Element;
 use CraftCms\Cms\Element\Events\ElementActionsResolving;
 use CraftCms\Cms\Support\Facades\Assets;
+use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\Support\Facades\Users;
 use CraftCms\Cms\Support\Html;
@@ -17,10 +19,13 @@ use CraftCms\Cms\Support\Query;
 use CraftCms\Cms\Support\Str;
 use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\User\Elements\User;
+use CraftCms\Cms\View\TemplateMode;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Elements\Actions\DeleteAllSubmissionsAction;
 use Solspace\Freeform\Elements\Actions\DeleteSubmissionAction;
@@ -51,14 +56,17 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SearchHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\SpamReasonRecord;
 use Solspace\Freeform\Services\NotesService;
+use Solspace\Freeform\Services\SubmissionReplyService;
+use Twig\Error\Error as TwigError;
 
 use function CraftCms\Cms\craftAuth;
-use function CraftCms\Cms\renderString;
 use function CraftCms\Cms\t;
+use function CraftCms\Cms\template;
 
 class Submission extends Element
 {
@@ -99,11 +107,14 @@ class Submission extends Element
     public ?string $token = null;
     public bool $isSpam = false;
     public bool $isHidden = false;
+    public bool $replyDismissed = false;
+    public bool $hasPurgedReplies = false;
     public ?string $requestId = null;
     public ?string $ip = null;
     public ?string $sourceUrl = null;
     public ?string $idempotencyKey = null;
     public ?string $duplicateCheckIdentity = null;
+    public ?string $latestReplySentAt = null;
 
     private ?FieldCollection $fieldCollection = null;
     private static array $permissionCache = [];
@@ -111,6 +122,7 @@ class Submission extends Element
     private static ?Lock $incrementalIdLock = null;
     private array $indexedAttributeCache = [];
     private array $loadedFieldValueMap = [];
+    private ?array $fieldHandlesToSave = null;
 
     /** @var SpamReason[] */
     private ?array $spamReasons = null;
@@ -224,13 +236,16 @@ class Submission extends Element
             $data[$handle] = $field->getValue();
         }
 
-        return renderString($generalSettings->submissionTitle, array_merge(
-            $data,
-            [
+        try {
+            return FormTemplateTwig::render($generalSettings->submissionTitle, array_merge($data, [
                 'dateCreated' => $submission->dateCreated,
                 'form' => $form,
-            ]
-        ));
+            ]));
+        } catch (TwigError $exception) {
+            Log::warning('Unable to render the Freeform submission title: '.$exception->getRawMessage());
+
+            return $form->getName();
+        }
     }
 
     public static function find(): SubmissionQuery
@@ -518,6 +533,23 @@ class Submission extends Element
         return $this;
     }
 
+    /**
+     * Save selected field values even when the submission was only partially loaded.
+     *
+     * @param string[] $handles
+     */
+    public function saveFormFields(array $handles): bool
+    {
+        $previousHandles = $this->fieldHandlesToSave;
+        $this->fieldHandlesToSave = array_fill_keys($handles, true);
+
+        try {
+            return Elements::saveElement($this, false, false, false);
+        } finally {
+            $this->fieldHandlesToSave = $previousHandles;
+        }
+    }
+
     public function getForm(): ?Form
     {
         if (!$this->formId) {
@@ -592,9 +624,10 @@ class Submission extends Element
         ];
 
         $contentData = [];
-        if ($isNew || $this->hasLoadedAllStorableFieldValues()) {
+        $saveAllFields = $isNew || (null === $this->fieldHandlesToSave && $this->hasLoadedAllStorableFieldValues());
+        if ($saveAllFields || $this->fieldHandlesToSave) {
             foreach ($this as $field) {
-                if ($field instanceof NoStorageInterface) {
+                if ($field instanceof NoStorageInterface || (!$saveAllFields && !isset($this->fieldHandlesToSave[$field->getHandle()]))) {
                     continue;
                 }
 
@@ -627,6 +660,15 @@ class Submission extends Element
         }
 
         if ($isNew) {
+            // Match the shared lock used by the submission FK, but recheck availability
+            // in case the form was moved to merge trash after this request loaded it.
+            $form = DB::table(FormRecord::TABLE_STD)->where('id', $this->formId);
+            if (Schema::hasColumn(FormRecord::TABLE_STD, 'dateTrashed')) {
+                $form->whereNull('dateTrashed');
+            }
+            if (!$form->sharedLock()->value('id')) {
+                throw new FreeformException(Freeform::t('This form is no longer available.'));
+            }
             $contentData['id'] = $this->id;
             $insertData['id'] = $this->id;
             $insertData['sourceUrl'] = $this->sourceUrl;
@@ -780,6 +822,7 @@ class Submission extends Element
             $titles = [
                 'userId' => ['label' => t('Author')],
                 'status' => ['label' => t('Status')],
+                'replyStatus' => ['label' => Freeform::t('Replied')],
                 'form' => ['label' => Freeform::t('Form')],
                 'dateCreated' => ['label' => t('Date Created')],
                 'id' => ['label' => Freeform::t('ID')],
@@ -797,7 +840,7 @@ class Submission extends Element
             $attributes = $titles;
         }
 
-        return $attributes;
+        return static::supportsReplyStatusColumn() ? $attributes : array_diff_key($attributes, ['replyStatus' => true]);
     }
 
     protected static function defineDefaultTableAttributes(string $source): array
@@ -806,10 +849,16 @@ class Submission extends Element
             'id',
             'title',
             'status',
+            ...(static::supportsReplyStatusColumn() ? ['replyStatus'] : []),
             'dateCreated',
             'form',
             'sourceUrl',
         ];
+    }
+
+    protected static function supportsReplyStatusColumn(): bool
+    {
+        return Freeform::getInstance()->isPro();
     }
 
     protected static function defineSearchableAttributes(): array
@@ -898,6 +947,37 @@ class Submission extends Element
 
     protected function attributeHtml(string $attribute): string
     {
+        if ('replyStatus' === $attribute) {
+            if (!Freeform::getInstance()->isPro() || !Sites::getEditableSiteIds()->containsStrict($this->siteId)) {
+                return '';
+            }
+
+            $replies = app(SubmissionReplyService::class);
+            $expectsReplies = $replies->expectsReplies();
+            $replyState = $replies->getReplyState($this, (bool) $this->latestReplySentAt);
+            $replyUrl = null;
+            if ('pending' === $replyState) {
+                if (!$expectsReplies || !$replies->canSend() || !$replies->canView($this) || !$replies->getRecipients($this)) {
+                    return '';
+                }
+
+                $editUrl = $this->getCpEditUrl();
+                if ($editUrl) {
+                    $replyUrl = Url::urlWithParams($editUrl, ['composeReply' => 1]).'#freeform-submission-replies';
+                }
+            }
+
+            return template('freeform/submissions/_replied', [
+                'replyState' => $replyState,
+                'expectsReplies' => $expectsReplies,
+                'replyUrl' => $replyUrl,
+            ], TemplateMode::Cp);
+        }
+
+        if ('dateCreated' === $attribute && $this->dateCreated) {
+            return $this->dateCreatedAttributeHtml();
+        }
+
         if ('status' === $attribute) {
             return $this->statusAttributeHtml(Cp::componentStatusLabelHtml($this) ?? '');
         }
@@ -953,6 +1033,38 @@ class Submission extends Element
     protected function getNotesService(): NotesService
     {
         return Freeform::getInstance()->notes;
+    }
+
+    private function dateCreatedAttributeHtml(): string
+    {
+        $timezone = date_default_timezone_get();
+        $locale = app()->getLocale();
+        $date = CarbonImmutable::instance($this->dateCreated)->setTimezone($timezone)->locale($locale);
+        $now = CarbonImmutable::now($timezone);
+        $days = (int) $date->startOfDay()->diffInDays($now->startOfDay());
+
+        $label = match (true) {
+            $date > $now || $days >= 7 => $date->isoFormat('L'),
+            0 === $days && $date->diffInSeconds($now) < 60 => t('Just now'),
+            0 === $days => $date->diffForHumans($now, \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW),
+            1 === $days => t('Yesterday'),
+            default => $now->subDays($days)->locale($locale)->diffForHumans($now, \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW),
+        };
+
+        $formattedTimestamp = $date->isoFormat('lll');
+        $tooltip = Html::tag('craft-tooltip', '', [
+            'trigger' => '.ff-submission-created-at',
+            'text' => $formattedTimestamp,
+            'placement' => 'top',
+            'delay' => 250,
+        ]);
+
+        return Html::tag('time', Html::encode($label).$tooltip, [
+            'class' => 'ff-submission-created-at',
+            'datetime' => $date->format(\DATE_ATOM),
+            'tabindex' => 0,
+            'aria' => ['description' => $formattedTimestamp],
+        ]);
     }
 
     private function statusAttributeHtml(string $label): string

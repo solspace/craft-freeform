@@ -14,10 +14,10 @@
 namespace Solspace\Freeform\Services;
 
 use CraftCms\Cms\Element\Models\Element;
+use CraftCms\Cms\Support\Facades\ElementCaches;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\Search;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\SpamSubmission;
@@ -53,7 +53,8 @@ class SpamSubmissionsService extends SubmissionsService implements SpamSubmissio
             Search::indexElementAttributes($submission);
         }
 
-        Cache::flush();
+        ElementCaches::invalidateForElementType(SpamSubmission::class);
+        ElementCaches::invalidateForElementType(Submission::class);
 
         $integrationsQueue = Freeform::getInstance()->integrationsQueue;
 

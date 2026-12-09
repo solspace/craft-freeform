@@ -4,18 +4,62 @@ namespace Solspace\Freeform\Tests\Services\Integrations;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
+use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
+use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
+use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
+use Solspace\Freeform\Bundles\Rules\Types\IntegrationRuleValidator;
+use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
+use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
 
 #[CoversClass(IntegrationsService::class)]
 class IntegrationsServiceTest extends TestCase
 {
+    use UsesFreeformDispatcher;
+
     private IntegrationsService $service;
 
     protected function setUp(): void
     {
         $this->service = (new \ReflectionClass(IntegrationsService::class))->newInstanceWithoutConstructor();
+    }
+
+    public function testProviderVersionsAreSortedOldestFirst(): void
+    {
+        $definitions = [
+            'pipedrive-v10' => new Type('Pipedrive', Type::TYPE_CRM, 'v10'),
+            'pipedrive-v2' => new Type('Pipedrive', Type::TYPE_CRM, 'v2'),
+            'mailer-new' => new Type('Mailer', Type::TYPE_EMAIL_MARKETING, '2026-09-17'),
+            'pipedrive-v1' => new Type('Pipedrive', Type::TYPE_CRM, 'v1'),
+            'mailer-old' => new Type('Mailer', Type::TYPE_EMAIL_MARKETING, '2026-07-15'),
+            'mailer-unversioned' => new Type('Mailer', Type::TYPE_EMAIL_MARKETING),
+        ];
+        $provider = $this->createStub(IntegrationTypeProvider::class);
+        $provider->method('getTypeDefinition')->willReturnCallback(static fn (string $class) => $definitions[$class]);
+        $service = new IntegrationsService(
+            $this->createStub(IntegrationClientProvider::class),
+            $provider,
+            $this->createStub(IntegrationLoggerProvider::class),
+            $this->createStub(PropertyProvider::class),
+            $this->createStub(IntegrationRuleValidator::class),
+        );
+        $register = static function (RegisterIntegrationTypesEvent $event) use ($definitions): void {
+            foreach (array_keys($definitions) as $class) {
+                $event->addType($class);
+            }
+        };
+
+        app()->instance(IntegrationTypeProvider::class, $provider);
+        $this->dispatcher->listen(RegisterIntegrationTypesEvent::class, $register);
+
+        self::assertSame(
+            ['Mailer', 'Mailer 2026-07-15', 'Mailer 2026-09-17', 'Pipedrive v1', 'Pipedrive v2', 'Pipedrive v10'],
+            array_map(static fn (Type $type) => $type->getNameWithVersion(), $service->getAllIntegrationTypes()),
+        );
     }
 
     public function testFormOverridesDoesNotLeakIntoOtherForms(): void

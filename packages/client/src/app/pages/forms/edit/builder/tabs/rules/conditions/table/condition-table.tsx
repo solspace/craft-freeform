@@ -1,10 +1,10 @@
 import { AddButtonArea } from "@components/elements/add-button-area/add-button-area";
 import type { Condition } from "@ff-client/types/rules";
 import { Operator } from "@ff-client/types/rules";
+import { generateUuid } from "@ff-client/utils/uuid";
 import DeleteIcon from "@ff-icons/actions/delete";
 import type React from "react";
 import Skeleton from "react-loading-skeleton";
-import { v4 } from "uuid";
 import { Action, Table } from "./condition-table.styles";
 import { FieldSelect } from "./field/field";
 import { OperatorSelect } from "./operator/operator";
@@ -101,7 +101,7 @@ export const ConditionTable: React.FC<Props> = ({
           onClick={() =>
             onChange?.([
               ...conditions,
-              { uid: v4(), field: "", operator: Operator.Equals, value: "" },
+              { uid: generateUuid(), field: "", operator: Operator.Equals, value: "" },
             ])
           }
         />

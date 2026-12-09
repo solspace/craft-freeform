@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
@@ -51,7 +52,7 @@
 
         <hr>
 
-        <h2>{{ "Spam Folder"|t('freeform') }}</h2>
+        <h2>{{ heading.label("Spam Folder"|t('freeform'), 'folder') }}</h2>
 
         {{ booleanMenu.field({
             includeEnvVars: true,

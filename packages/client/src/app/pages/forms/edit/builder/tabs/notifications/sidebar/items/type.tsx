@@ -6,11 +6,11 @@ import { addNewNotification } from "@editor/store/thunks/notifications";
 import type { NotificationType } from "@ff-client/types/notifications";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
+import { generateUuid } from "@ff-client/utils/uuid";
 import capitalize from "lodash/capitalize";
 import type React from "react";
 import type { PropsWithChildren } from "react";
 import { useNavigate } from "react-router-dom";
-import { v4 } from "uuid";
 import { Icon, Link } from "./item.styles";
 import {
   Button,
@@ -71,7 +71,7 @@ export const NotificationTypeItem: React.FC<PropsWithChildren<Props>> = ({
           <Button
             type="button"
             onClick={() => {
-              const uid = v4();
+              const uid = generateUuid();
               dispatch(addNewNotification(type, uid));
               setLastTab(uid);
               navigate(uid);

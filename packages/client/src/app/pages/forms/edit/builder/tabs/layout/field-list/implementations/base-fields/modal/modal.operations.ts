@@ -1,8 +1,8 @@
 import type { FieldListRefs, Group, GroupItem } from "@ff-client/types/groups";
+import { generateUuid } from "@ff-client/utils/uuid";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useCallback } from "react";
 import Sortable from "sortablejs";
-import { v4 } from "uuid";
 
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
 
@@ -34,7 +34,7 @@ export const useGroupOperations = (
         grouped: [
           ...prevState.groups.grouped,
           {
-            uid: v4(),
+            uid: generateUuid(),
             label: "",
             color: generateRandomColor(),
             types: [],

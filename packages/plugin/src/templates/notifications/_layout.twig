@@ -5,4 +5,10 @@
 
 {% set title = title ?? "Email Notifications"|t('freeform') %}
 
+{% block toolbar %}
+    {% if showTemplateSearch ?? false %}
+        {% include 'freeform/notifications/_search' with {sortByHandle: sortByHandle ?? false} only %}
+    {% endif %}
+{% endblock %}
+
 {% block sidebar %}{% endblock %}

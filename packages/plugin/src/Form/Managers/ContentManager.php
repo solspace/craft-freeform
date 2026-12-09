@@ -6,25 +6,37 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Managers\ContentManager\TableInfo;
 use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
+use Solspace\Freeform\Records\Form\FormLayoutRecord;
+use Solspace\Freeform\Records\Form\FormRowRecord;
+use Solspace\Freeform\Records\FormRecord;
 
 class ContentManager
 {
     private ?TableInfo $table = null;
 
     private array $noStorageFields = [];
+    private array $repeaterRows = [];
 
     /**
      * @param FormFieldRecord[] $fields
      */
     public function __construct(private Form $form, private array $fields)
     {
+        $repeaterLayouts = [];
         foreach ($this->fields as $field) {
+            if (is_a($field->type, RepeaterField::class, true)) {
+                $layout = JsonHelper::decode($field->metadata, true)['layout'] ?? null;
+                if ($layout) {
+                    $repeaterLayouts[] = $layout;
+                }
+            }
             if (null === $field->id) {
                 continue;
             }
@@ -33,6 +45,12 @@ class ContentManager
             if ($reflection->implementsInterface(NoStorageInterface::class)) {
                 $this->noStorageFields[] = (int) $field->id;
             }
+        }
+
+        if ($repeaterLayouts) {
+            $layoutIds = FormLayoutRecord::find()->select('id')->where(['formId' => $form->getId(), 'uid' => $repeaterLayouts])->column();
+            $rowIds = FormRowRecord::find()->select('id')->where(['formId' => $form->getId(), 'layoutId' => $layoutIds])->column();
+            $this->repeaterRows = array_fill_keys($rowIds, true);
         }
 
         $this->getTableSchema();
@@ -45,6 +63,13 @@ class ContentManager
 
         $this->renameFieldColumns();
         $this->deleteUnusedFieldColumns();
+        $this->createNewFieldColumns();
+    }
+
+    /** Add storage for newly appended fields without changing existing columns. */
+    public function addFieldColumns(): void
+    {
+        $this->ensureContentTableCreated();
         $this->createNewFieldColumns();
     }
 
@@ -125,7 +150,8 @@ class ContentManager
         $table = $this->table;
         $plain = self::plainTableName($table->getTableName());
 
-        $usedFieldIds = [];
+        $formMetadata = FormRecord::find()->select('metadata')->where(['id' => $this->form->getId()])->scalar();
+        $usedFieldIds = JsonHelper::decode($formMetadata)->{FormRecord::RETAINED_FIELD_IDS} ?? [];
         foreach ($this->fields as $field) {
             if ($this->isNoStorage($field) || null === $field->id) {
                 continue;
@@ -166,7 +192,7 @@ class ContentManager
                 continue;
             }
 
-            if ($this->isNoStorage($field)) {
+            if ($this->isNoStorage($field) || isset($this->repeaterRows[$field->rowId])) {
                 continue;
             }
 
@@ -178,8 +204,13 @@ class ContentManager
 
             $columnName = Submission::generateFieldColumnName($fieldId, $handle);
 
-            Schema::table($plain, static function (Blueprint $blueprint) use ($columnName): void {
-                $blueprint->text($columnName)->nullable();
+            $needsLargeColumn = DB::isMysql() && is_a($field->type, RepeaterField::class, true);
+            Schema::table($plain, static function (Blueprint $blueprint) use ($columnName, $needsLargeColumn): void {
+                if ($needsLargeColumn) {
+                    $blueprint->mediumText($columnName)->nullable();
+                } else {
+                    $blueprint->text($columnName)->nullable();
+                }
             });
 
             $this->table->addColumn($columnName);

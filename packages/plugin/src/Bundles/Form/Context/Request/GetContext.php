@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Bundles\Form\Context\Request;
 
 use Solspace\Freeform\Events\FormEventInterface;
 use Solspace\Freeform\Events\Forms\RegisterContextEvent;
+use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Fields\Interfaces\PersistentValueInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -26,7 +27,7 @@ class GetContext
         $form = $event->getForm();
         foreach ($form->getLayout()->getFields() as $field) {
             if (isset($_GET[$field->getHandle()])) {
-                if ($field instanceof PersistentValueInterface) {
+                if ($field instanceof PersistentValueInterface || $field instanceof FileUploadInterface) {
                     continue;
                 }
 

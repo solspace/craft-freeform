@@ -1,0 +1,48 @@
+<?php
+
+namespace Solspace\Freeform\Tests\Controllers;
+
+use CraftCms\Cms\User\Elements\User;
+use Illuminate\Http\Request;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\SettingsPageController;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\SettingsService;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
+#[CoversClass(SettingsPageController::class)]
+class SettingsControllerTest extends TestCase
+{
+    use UsesCraft6Container;
+
+    #[TestWith(['requireMcpDestructiveConfirmation', ''])]
+    #[TestWith(['allowMcpSubmissionValues', '1'])]
+    #[TestWith(['headlessEnabled', '1'])]
+    public function testSettingsAccessAloneCannotChangeAdminSettings(string $setting, string $value): void
+    {
+        $request = Request::create(
+            '/admin/freeform/settings/save-settings',
+            'POST',
+            server: ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+            content: http_build_query(['settings' => [$setting => $value]]),
+        );
+        $settings = $this->createMock(SettingsService::class);
+        $settings->method('isAllowAdminEdit')->willReturn(true);
+        $settings->expects(self::never())->method('saveSettings');
+        $user = $this->createStub(User::class);
+        $user->method('can')->willReturn(true);
+        \CraftCms\Cms\craftAuth()->setUser($user);
+        app()->instance(Freeform::class, $this->createStub(Freeform::class));
+        $controller = new SettingsPageController($settings);
+
+        $this->expectException(AccessDeniedHttpException::class);
+        PermissionHelper::asAuthenticatedUser(
+            static fn () => $controller->saveSettings($request),
+            [strtolower(Freeform::PERMISSION_SETTINGS_ACCESS)],
+        );
+    }
+}

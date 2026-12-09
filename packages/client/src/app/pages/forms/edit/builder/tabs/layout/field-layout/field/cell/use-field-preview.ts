@@ -24,6 +24,7 @@ import type {
 import { PropertyType } from "@ff-client/types/properties";
 import template from "lodash/template";
 import { useMemo } from "react";
+import { getUploadRequirements } from "./upload-requirements";
 
 const emptyAssets: AssetUrlRecords = {};
 const compiledTemplates = new WeakMap<
@@ -62,6 +63,7 @@ export const useFieldPreview = (
 
     collection.generatedOptions = generatedOptions;
     collection.fetchedAssets = fetchedAssets;
+    collection.uploadRequirements = getUploadRequirements(type, collection);
 
     return collection;
   }, [field, type, generatedOptions, fetchedAssets, getTranslation]);

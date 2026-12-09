@@ -1,16 +1,4 @@
-{% macro icon(name) %}
-    {% if name in ['error', 'warning', 'check'] %}
-        {% import 'freeform/_components/status-icon' as statusIcons %}
-        {{ statusIcons.icon(name == 'check' ? 'success' : name) }}
-    {% else %}
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-        {% if name == 'refresh' %}<path d="M20 7v5h-5M4 17v-5h5M6.1 6.1a8.3 8.3 0 0 1 13.4 3M17.9 17.9a8.3 8.3 0 0 1-13.4-3"/>
-        {% elseif name == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
-        {% else %}<path d="M5 12h14m-5-5 5 5-5 5"/>{% endif %}
-    </svg>
-    {% endif %}
-{% endmacro %}
-{% import _self as icons %}
+{% import 'freeform/_components/status-icon' as statusIcons %}
 <section class="ff-health-widget ff-status-theme" data-freeform-health-ready="{{ health.available ? 'true' : 'false' }}" aria-label="{{ 'Activity & Health'|t('freeform') }}">
 {% if not health.available %}
     <p class="ff-health-unavailable" role="status">{{ 'Activity could not be loaded. Refresh to try again.'|t('freeform') }}</p>
@@ -27,14 +15,14 @@
     <div class="ff-health-counts" data-clear="{{ hasIssues ? 'false' : 'true' }}">
     {% if not hasIssues %}
         <div class="ff-health-metric ff-status-surface ff-health-all-clear" data-level="success" role="status">
-            <span class="ff-health-metric-icon">{{ icons.icon('check') }}</span>
-            <span class="ff-health-clear-copy"><strong>{{ 'No errors or warnings'|t('freeform') }}</strong></span>
+            <span class="ff-widget-status-metric-icon">{{ statusIcons.icon('success') }}</span>
+            <span class="ff-health-clear-copy ff-widget-status-metric-copy"><strong>{{ 'No errors or warnings'|t('freeform') }}</strong></span>
         </div>
     {% else %}
     {% for metric in [{level:'error', count:health.errors, url:health.errorUrl, label:health.errors == 1 ? 'Error' : 'Errors'}, {level:'warning', count:health.warnings, url:health.warningUrl, label:health.warnings == 1 ? 'Warning' : 'Warnings'}] %}
         <{{ metric.url ? 'a' : 'div' }}{% if metric.url %} href="{{ metric.url }}"{% endif %} class="ff-health-metric ff-status-surface" title="{{ (health.style == 'activity' ? (metric.level == 'warning' ? 'Unresolved operational warnings. Spam and validation failures are excluded.' : 'Unresolved errors') : (metric.level == 'warning' ? 'Logged warnings' : 'Logged errors'))|t('freeform') }}" data-level="{{ metric.level }}" data-empty="{{ metric.count ? 'false' : 'true' }}">
-            <span class="ff-health-metric-icon">{{ icons.icon(metric.level) }}</span>
-            <span class="ff-health-metric-value"><strong>{{ metric.count|number }}</strong><span>{{ metric.label|t('freeform') }}</span></span>
+            <span class="ff-widget-status-metric-icon">{{ statusIcons.icon(metric.level) }}</span>
+            <span class="ff-health-metric-value ff-widget-status-metric-copy"><strong>{{ metric.count|number }}</strong><span>{{ metric.label|t('freeform') }}</span></span>
         </{{ metric.url ? 'a' : 'div' }}>
     {% endfor %}
     {% endif %}
@@ -42,7 +30,7 @@
     <div class="ff-health-content">
         {% if health.recent %}
             <section class="ff-health-recent" aria-label="{{ 'Recent issues'|t('freeform') }}"><div class="ff-health-section-heading"><h3>{{ 'Recent issues'|t('freeform') }}</h3></div>
-                <ul>{% for issue in health.recent %}<li data-level="{{ issue.level }}"><a href="{{ issue.url }}" title="{{ issue.title }} ({{ issue.date|datetime('short') }})"><span class="ff-health-issue-icon">{{ icons.icon(issue.level) }}</span><span class="ff-health-issue-text"><span title="{{ issue.title }}">{{ issue.title }}</span><time datetime="{{ issue.date|date('c', 'UTC') }}">{{ issue.date|datetime('short') }}</time></span><span class="ff-health-issue-arrow">{{ icons.icon('arrow') }}</span></a></li>{% endfor %}</ul>
+                <ul>{% for issue in health.recent %}<li data-level="{{ issue.level }}"><a href="{{ issue.url }}" title="{{ issue.title }} ({{ issue.date|datetime('short') }})"><span class="ff-health-issue-icon">{{ statusIcons.icon(issue.level) }}</span><span class="ff-health-issue-text"><span title="{{ issue.title }}">{{ issue.title }}</span><time datetime="{{ issue.date|date('c', 'UTC') }}">{{ issue.date|datetime('short') }}</time></span><span class="ff-widget-row-arrow">{{ statusIcons.arrow() }}</span></a></li>{% endfor %}</ul>
             </section>
         {% endif %}
         {% if health.style == 'activity' %}

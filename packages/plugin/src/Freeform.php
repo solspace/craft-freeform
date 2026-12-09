@@ -23,6 +23,7 @@ use CraftCms\Cms\Field\FieldTypes;
 use CraftCms\Cms\Plugin\Concerns\HasCommands;
 use CraftCms\Cms\Plugin\Concerns\HasViews;
 use CraftCms\Cms\Plugin\Contracts\PluginInterface;
+use CraftCms\Cms\Plugin\Events\PluginInstalled;
 use CraftCms\Cms\Plugin\Plugin;
 use CraftCms\Cms\Search\Events\KeywordsIndexing;
 use CraftCms\Cms\Search\Events\SearchStarting;
@@ -53,7 +54,9 @@ use Solspace\Freeform\Console\Commands\DatabaseRepairForeignKeysCommand;
 use Solspace\Freeform\Console\Commands\ExportNotificationsRunCommand;
 use Solspace\Freeform\Console\Commands\FormsSitesCommand;
 use Solspace\Freeform\Console\Commands\FreeformConvertHandlesCommand;
+use Solspace\Freeform\Bundles\Mcp\McpRegistration;
 use Solspace\Freeform\Console\Commands\PurgeNotificationLogsCommand;
+use Solspace\Freeform\Console\Commands\PurgeRepliesCommand;
 use Solspace\Freeform\Console\Commands\PurgeSpamCommand;
 use Solspace\Freeform\Console\Commands\PurgeSubmissionsCommand;
 use Solspace\Freeform\Console\Commands\PurgeUnfinalizedAssetsCommand;
@@ -97,6 +100,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\PhoneField;
 use Solspace\Freeform\Fields\Implementations\Pro\RangeField;
 use Solspace\Freeform\Fields\Implementations\Pro\RatingField;
 use Solspace\Freeform\Fields\Implementations\Pro\RegexField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\RichTextField;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
 use Solspace\Freeform\Fields\Implementations\Pro\SummaryField;
@@ -149,7 +153,6 @@ use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Services\NotesService;
 use Solspace\Freeform\Services\Notifications\NotificationWrappersService;
 use Solspace\Freeform\Services\NotificationsService;
-use Solspace\Freeform\Services\PreflightService;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Solspace\Freeform\Services\Pro\ExportNotificationsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
@@ -208,7 +211,6 @@ use Symfony\Component\Serializer\Serializer;
  * @property AiService                   $ai
  * @property FormGenerationService       $formGeneration
  * @property DiagnosticsService          $diagnostics
- * @property PreflightService            $preflight
  * @property TypesService                $formTypes
  * @property TranslationsService         $translations
  */
@@ -235,6 +237,7 @@ class Freeform extends Plugin
     public const PERMISSION_FORMS_CREATE = 'freeform-formsCreate';
     public const PERMISSION_FORMS_DELETE = 'freeform-formsDelete';
     public const PERMISSION_FORMS_MANAGE = 'freeform-formsManage';
+    public const PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS = 'freeform-formsManageHeadlessAccess';
     public const PERMISSION_FORMS_MANAGE_INDIVIDUAL = 'freeform-formsManageIndividual';
     public const PERMISSION_MANAGE_PERMISSIONS = 'freeform-managePermissions';
     public const PERMISSION_SETTINGS_ACCESS = 'freeform-settingsAccess';
@@ -244,6 +247,7 @@ class Freeform extends Plugin
     public const PERMISSION_SUBMISSIONS_READ_INDIVIDUAL = 'freeform-submissionsReadIndividual';
     public const PERMISSION_SUBMISSIONS_MANAGE = 'freeform-submissionsManage';
     public const PERMISSION_SUBMISSIONS_MANAGE_INDIVIDUAL = 'freeform-submissionsManageIndividual';
+    public const PERMISSION_SUBMISSIONS_REPLY = 'freeform-submissionsReply';
     public const PERMISSION_INTEGRATIONS_ACCESS = 'freeform-integrationsAccess';
     public const PERMISSION_INTEGRATIONS_MANAGE = 'freeform-integrationsManage';
     public const PERMISSION_NOTIFICATIONS_ACCESS = 'freeform-notificationsAccess';
@@ -289,6 +293,7 @@ class Freeform extends Plugin
     protected array $commands = [
         PurgeSubmissionsCommand::class,
         PurgeSpamCommand::class,
+        PurgeRepliesCommand::class,
         PurgeUnfinalizedAssetsCommand::class,
         PurgeNotificationLogsCommand::class,
         SubmissionsGenerateCommand::class,
@@ -445,11 +450,21 @@ class Freeform extends Plugin
         app(FreeformDispatcher::class)->dispatch($event);
 
         $navItem = $event->getNav();
-        $navItem->icon = __DIR__.'/icon-mask.svg';
+        $navItem->icon = $this->getControlPanelIcon();
         $navItem->iconSvg = Icons::svg($navItem->icon);
         $navItem->subnav = $this->convertSubnavToNavItems($event->getSubnavItems());
 
         return $navItem;
+    }
+
+    public function getControlPanelIcon(): string
+    {
+        $icon = $this->getSettings()?->controlPanelIcon;
+        if ($this->isPro() && $icon && $this->formIcons->getSvg($icon)) {
+            return $icon;
+        }
+
+        return __DIR__.'/icon-mask.svg';
     }
 
     public function beforeUninstall(): void
@@ -490,6 +505,15 @@ class Freeform extends Plugin
 
         if (null !== $schemaVersion) {
             $this->schemaVersion ??= $schemaVersion;
+        }
+
+        if ($this->isPro() && null === ProjectConfig::get('plugins.freeform')) {
+            SoftEvent::listen(PluginInstalled::class, function (PluginInstalled $event): void {
+                if ($event->plugin === $this) {
+                    ProjectConfig::set('plugins.freeform.settings.allowEmailResponses', true, 'Enable optional submission replies for a new Freeform Pro installation');
+                    $this->getSettings()->allowEmailResponses = true;
+                }
+            });
         }
     }
 
@@ -541,6 +565,7 @@ class Freeform extends Plugin
             ]],
             ['Special', '#5d9901', [
                 GroupField::class,
+                RepeaterField::class,
                 TableField::class,
                 ConfirmationField::class,
                 PasswordField::class,
@@ -653,6 +678,7 @@ class Freeform extends Plugin
         $this->initEventListeners();
         $this->initPaymentAssets();
         $this->initBundles();
+        McpRegistration::register();
 
         $settings = $this->getSettings();
         $pluginName = trim((string) ($settings->pluginName ?? ''));
@@ -854,7 +880,6 @@ class Freeform extends Plugin
                 'notes' => NotesService::class,
                 'notifications' => NotificationsService::class,
                 'notificationWrappers' => NotificationWrappersService::class,
-                'preflight' => PreflightService::class,
                 'relations' => RelationsService::class,
                 'settings' => SettingsService::class,
                 'spamSubmissions' => SpamSubmissionsService::class,

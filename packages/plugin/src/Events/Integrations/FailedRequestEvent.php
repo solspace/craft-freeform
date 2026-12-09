@@ -6,6 +6,7 @@ use Solspace\Freeform\Events\CancelableEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Models\IntegrationModel;
 
 /**
  * Freeform-owned event (no Yii base). Dispatched via {@see FreeformDispatcher}.
@@ -18,6 +19,8 @@ class FailedRequestEvent extends CancelableEvent
         private ?Form $form,
         private IntegrationInterface $integration,
         private \Exception $exception,
+        public readonly bool $isConnectionCheck = false,
+        public readonly ?IntegrationModel $backgroundCheck = null,
     ) {}
 
     public function getForm(): ?Form

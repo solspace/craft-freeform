@@ -162,6 +162,13 @@
         disabled: readOnly,
     }) }}
     </div>
+    {{ forms.lightswitchField({
+        label: 'Allow Starting Points in Quick Setup'|t('freeform'),
+        instructions: 'Turn this off to hide the Starting Point picker and always start Quick Setup with a blank form.'|t('freeform'),
+        name: 'settings[allowQuickSetupStartingPoints]',
+        on: settings.allowQuickSetupStartingPoints,
+        disabled: readOnly,
+    }) }}
     {% if craft.freeform.pro %}
         {% set aiOptions = [{value: '', label: "No default — choose when creating a form"|t('freeform')}] %}
         {% set defaultAiAvailable = false %}

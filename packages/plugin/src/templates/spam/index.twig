@@ -2,15 +2,6 @@
 {% import _self as spamUi %}
 
 {% macro reasonIcon(reason) %}
-    {% set icons = {
-        honeypot: '@Solspace/Freeform/Integrations/Single/Honeypot/icon.svg',
-        js_test: '@Solspace/Freeform/Integrations/Single/JavascriptTest/icon.svg',
-        blocked_keywords: '@Solspace/Freeform/Integrations/SpamBlocking/Keywords/icon.svg',
-        blocked_email_address: '@Solspace/Freeform/Integrations/SpamBlocking/Emails/icon.svg',
-        blocked_ip: '@Solspace/Freeform/Integrations/SpamBlocking/IpAddresses/icon.svg',
-        gibberish: '@Solspace/Freeform/Integrations/SpamBlocking/Gibberish/icon.svg',
-        ai_spam: '@Solspace/Freeform/Integrations/SpamBlocking/AI/icon.svg',
-    } %}
     {% set glyphs = {
         '': 'filter',
         generic: 'circle-question',
@@ -38,7 +29,7 @@
         {% elseif icons[reason] is defined %}
             {{ svg(icons[reason]) }}
         {% else %}
-            <span data-icon="{{ reason in ['minimum_submit_time', 'maximum_submit_time'] ? 'time' : 'help' }}"></span>
+            {{ svg('@appicons/' ~ (glyphs[reason] ?? 'circle-question') ~ '.svg') }}
         {% endif %}
     </span>
 {% endmacro %}

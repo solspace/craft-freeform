@@ -297,12 +297,7 @@ final class NotificationsPageController
             return $this->jsonPayload(['success' => false, 'errors' => ['Notification doesn\'t exist']]);
         }
 
-        $emailDirectory = Freeform::getInstance()->settings->getSettingsModel()->getAbsoluteEmailTemplateDirectory();
-        $original = $emailDirectory.'/'.$notification->filepath;
-        $new = $emailDirectory.'/'.$notification->handle.'-copy.twig';
-        copy($original, $new);
-
-        return $this->jsonPayload(['success' => true]);
+        return $this->jsonPayload(['success' => $this->filesService()->duplicate($notification)]);
     }
 
     public function wrappersSave(Request $request): JsonResponse|RedirectResponse|Response

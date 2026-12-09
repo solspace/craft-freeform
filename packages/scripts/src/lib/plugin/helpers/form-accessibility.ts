@@ -35,7 +35,9 @@ export function fieldFocusTarget(
     ),
   );
   const invalid = fields.filter(
-    (field) => field.getAttribute("aria-invalid") === "true",
+    (field) =>
+      field.getAttribute("aria-invalid") === "true" ||
+      field.closest("[data-repeater-item-missing]"),
   );
   for (const field of invalid.length ? invalid : fields) {
     const target = field.hasAttribute("data-freeform-file-upload")

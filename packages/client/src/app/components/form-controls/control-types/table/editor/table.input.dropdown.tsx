@@ -5,9 +5,9 @@ import { useCellNavigation } from "@components/form-controls/hooks/use-cell-navi
 import CrossIcon from "@components/form-controls/icons/cross";
 import MoveIcon from "@components/form-controls/icons/move";
 import { useDebounce } from "@ff-client/hooks/use-debounce";
+import { moveArrayItem } from "@ff-client/utils/arrays";
 import translate from "@ff-client/utils/translations";
 import DOMPurify from "dompurify";
-import update from "immutability-helper";
 import React, { useEffect, useRef, useState } from "react";
 
 import {
@@ -44,18 +44,6 @@ const updateOption = (
 
 const deleteOption = (index: number, options: string[]): string[] =>
   options.filter((_, optionIndex) => optionIndex !== index);
-
-const moveOption = (
-  options: string[],
-  fromIndex: number,
-  toIndex: number,
-): string[] =>
-  update(options, {
-    $splice: [
-      [fromIndex, 1],
-      [toIndex, 0, options[fromIndex]],
-    ],
-  });
 
 const areOptionsEqual = (left: string[] = [], right: string[] = []): boolean =>
   left.length === right.length &&
@@ -166,7 +154,7 @@ export const TableDropdownEditor: React.FC<TableEditorProps> = ({
                   dragRef={refs.current[index]}
                   onDrop={(fromIndex, toIndex) =>
                     setLocalOptions(
-                      moveOption(localOptions, fromIndex, toIndex),
+                      moveArrayItem(localOptions, fromIndex, toIndex),
                     )
                   }
                 >

@@ -84,16 +84,17 @@ class DynamicRecipients extends NotificationListener
                     $recipients = $valueRecipients;
                 }
 
-                [$recipients, $template] = $this->getProcessedRecipientsAndTemplate(
-                    $form,
+                $prepared = $this->getProcessedRecipientsAndTemplate(
+                    $event,
                     $notification,
                     $recipients,
                     $template,
+                    reportMissingRecipients: null !== $mapping || $defaultRecipients->count() > 0,
                 );
-
-                if (!$recipients->emailsToArray() || !$template) {
+                if (!$prepared) {
                     continue;
                 }
+                [$recipients, $template] = $prepared;
 
                 $this->queueHandler->executeNotificationJob(
                     new SendNotificationsJob([

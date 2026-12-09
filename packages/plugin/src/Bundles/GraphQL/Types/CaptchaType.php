@@ -25,6 +25,10 @@ class CaptchaType extends AbstractObjectType
      */
     protected function resolve($source, $arguments, mixed $context, ResolveInfo $resolveInfo): mixed
     {
+        if (\in_array($resolveInfo->fieldName, ['provider', 'siteKey', 'question', 'challenge'], true)) {
+            return $source[$resolveInfo->fieldName] ?? null;
+        }
+
         if ('version' === $resolveInfo->fieldName) {
             return $source['version'] ?? null;
         }

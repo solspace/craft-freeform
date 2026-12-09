@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Fields\Implementations\FileUpload;
 use Solspace\Freeform\Events\Forms\AfterHandleRequestEvent;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -51,6 +52,11 @@ class FileUploadAssetBundle extends FeatureBundle
 
         $this->uploadStandaloneFileFields($form, $storedValues);
         $this->uploadTableFileColumns($form, $storedValues);
+        foreach ($form->getLayout()->getFields(RepeaterField::class) as $field) {
+            if ($this->filesService->uploadRepeaterFiles($field, $form)) {
+                $storedValues[$field->getHandle()] = $field->getItems();
+            }
+        }
 
         $bag->set(Form::PROPERTY_STORED_VALUES, $storedValues);
     }

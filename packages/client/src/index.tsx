@@ -15,6 +15,7 @@ import { HTML5Backend } from "react-dnd-html5-backend";
 import { Provider } from "react-redux";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
+import "../../styles/src/shared/scan-progress.css";
 import "../config";
 import "./scripts";
 

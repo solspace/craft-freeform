@@ -177,6 +177,10 @@
     class: 'freeform-submission-note',
   }) }}
 
+  {% if submissionReplies is defined %}
+    {% include 'freeform/submissions/_replies' with submissionReplies %}
+  {% endif %}
+
   {% if submission.id and sidebarHtml %}
     {{ sidebarHtml|raw }}
   {% endif %}

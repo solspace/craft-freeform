@@ -62,6 +62,11 @@ class AiModelCatalog
             }
 
             $models[$id] = ['id' => $id, 'label' => $id];
+            $date = $item['shutdown_date'] ?? null;
+            $status = \is_string($date) ? AiModelNotices::retirement($date) : null;
+            if ($status) {
+                $models[$id]['notice'] = ['date' => $date, 'status' => $status, 'source' => 'https://developers.openai.com/api/docs/deprecations'];
+            }
         }
 
         return array_values($models);

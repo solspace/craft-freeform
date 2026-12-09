@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Fields\Validation;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
 use Solspace\Freeform\Events\Submissions\BeforeSubmitEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\ConfirmationField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -32,13 +33,22 @@ class ConfirmationFieldValidation extends FeatureBundle
 
         $form = $event->getForm();
 
+        $parent = $field->getParentField();
         $targetFieldUid = $field->getTargetField()?->getUid();
         if (!$targetFieldUid) {
+            if ($parent instanceof RepeaterField) {
+                $field->addError(Freeform::t('The confirmation target is unavailable in this item.'));
+            }
+
             return;
         }
 
-        $targetField = $form->get($targetFieldUid);
+        $targetField = $parent instanceof RepeaterField ? $parent->getConfirmationTarget($field) : $form->get($targetFieldUid);
         if (!$targetField) {
+            if ($parent instanceof RepeaterField) {
+                $field->addError(Freeform::t('The confirmation target is unavailable in this item.'));
+            }
+
             return;
         }
 

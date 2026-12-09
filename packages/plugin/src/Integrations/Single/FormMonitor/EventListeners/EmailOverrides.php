@@ -6,6 +6,7 @@ use Solspace\Freeform\Events\Jobs\QueueJobEvent;
 use Solspace\Freeform\Events\Mailer\BeforeSendEmailEvent;
 use Solspace\Freeform\Events\Notifications\PrepareSendNotificationEvent;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
+use Solspace\Freeform\Jobs\ProcessAiFieldsJob;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -83,6 +84,16 @@ class EmailOverrides extends FeatureBundle
     public function handleQueueJob(QueueJobEvent $event): void
     {
         $job = $event->getJob();
+
+        if ($job instanceof ProcessAiFieldsJob) {
+            // Keep test submissions in the request so conditional emails retain their suppression header.
+            $form = $event->shouldQueue() && $job->formId ? $this->formsService->getFormById($job->formId) : null;
+            if ($form && $this->formMonitorProvider->isRequestFromFormMonitor($form)) {
+                $event->bypassQueue();
+            }
+
+            return;
+        }
 
         if (!$job instanceof SendNotificationsJob) {
             return;

@@ -17,8 +17,11 @@ use Solspace\Freeform\Services\FormGroupsService;
 use Solspace\Freeform\Services\FormPreviewService;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\FormStatsService;
+use Solspace\Freeform\Services\FormTrashService;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -128,9 +131,53 @@ final class FormsActionsController
         $this->requireFormPermission($id);
         $this->requireFormPermission($id, Freeform::PERMISSION_FORMS_DELETE);
 
-        $this->forms->deleteById($id);
+        try {
+            app(FormTrashService::class)->moveToTrash($id);
+        } catch (\DomainException $exception) {
+            throw new ConflictHttpException($exception->getMessage(), $exception);
+        }
 
         return $this->emptyJson(204);
+    }
+
+    public function trash(Request $request, FormTrashService $trash): Response
+    {
+        $this->requireFreeformPermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $this->requireFreeformPermission(Freeform::PERMISSION_FORMS_DELETE);
+
+        if ($request->isMethod('GET')) {
+            $formatter = new \IntlDateFormatter(app()->getLocale(), \IntlDateFormatter::MEDIUM, \IntlDateFormatter::NONE);
+            $rows = $trash->listForms();
+            foreach ($rows as &$row) {
+                $date = new \DateTimeImmutable($row['dateTrashed'], new \DateTimeZone('UTC'));
+                $date = $date->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+                $row['id'] = (int) $row['id'];
+                $row['trashedDate'] = $date->format('Y-m-d');
+                $row['dateTrashed'] = $formatter->format($date) ?: $row['trashedDate'];
+                $row['trashedFromMerge'] = (bool) $row['trashedFromMerge'];
+            }
+
+            $response = $this->jsonPayload($rows);
+        } else {
+            $body = $this->body($request);
+            $action = $body['trashAction'] ?? null;
+            $id = $body['trashedForm'] ?? null;
+            if (!\in_array($action, ['restore', 'purge'], true) || !\is_scalar($id) || !ctype_digit((string) $id)) {
+                throw new BadRequestHttpException();
+            }
+
+            try {
+                $trash->change((int) $id, 'purge' === $action);
+            } catch (\DomainException $exception) {
+                throw new ConflictHttpException($exception->getMessage(), $exception);
+            }
+
+            $response = $this->emptyJson(204);
+        }
+
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response;
     }
 
     public function previewTemplates(int $id): JsonResponse

@@ -1,0 +1,39 @@
+{% if not showReplyTracking %}
+  <h2 class="ff-submission-replies__summary-heading ff-submission-replies__summary-heading--history">{{ 'Email replies'|t('freeform') }}</h2>
+{% elseif replyState == 'dismissed' %}
+  <h2 class="ff-submission-replies__summary-heading">{{ 'No reply needed'|t('freeform') }}</h2>
+{% else %}
+  {% set replied = replyState == 'replied' %}
+  <h2 class="ff-submission-replies__summary-status">
+    <span class="ff-submission-replies__summary-icon" aria-hidden="true">{{ iconSvg(replied ? 'check' : 'clock') }}</span>
+    <span>{{ (replied ? 'Replied' : 'No reply yet')|t('freeform') }}</span>
+  </h2>
+  {% if replied and not hasPurgedReplies and responseSummary.firstSentDate %}
+    {% set sentDate = responseSummary.firstSentDate %}
+    {% set formattedDate = sentDate|date('short') ~ ' ' ~ sentDate|time('short') %}
+    <time class="ff-submission-replies__summary-date" datetime="{{ sentDate|date('c') }}">
+      {{ (responseSummary.sentCount > 1 ? 'First response on {date}' : 'on {date}')|t('freeform', {date: formattedDate}) }}
+    </time>
+  {% elseif not replied and submittedAt %}
+    {% set elapsedMinutes = (date().timestamp - submittedAt.timestamp) // 60 %}
+    <time class="ff-submission-replies__summary-date" datetime="{{ submittedAt|date('c') }}"
+          title="{{ submittedAt|date('short') }} {{ submittedAt|time('short') }}">
+      {% if elapsedMinutes < 1 %}
+        {{ 'Submission received just now'|t('freeform') }}
+      {% else %}
+        {% set minutesPerDay = 24 * 60 %}
+        {% set roundedDays = (elapsedMinutes / minutesPerDay)|round %}
+        {% if elapsedMinutes < minutesPerDay %}
+          {% set duration = (elapsedMinutes * 60)|duration(false) %}
+        {% elseif elapsedMinutes < 2 * minutesPerDay %}
+          {% set duration = (((elapsedMinutes / 60)|round) * 3600)|duration(false) %}
+        {% elseif roundedDays <= 11 %}
+          {% set duration = '{num, number} {num, plural, =1{day} other{days}}'|t('app', {num: roundedDays}) %}
+        {% else %}
+          {% set duration = '{num, number} {num, plural, =1{week} other{weeks}}'|t('app', {num: (elapsedMinutes / (7 * minutesPerDay))|round}) %}
+        {% endif %}
+        {{ 'Submission received {duration} ago'|t('freeform', {duration: duration}) }}
+      {% endif %}
+    </time>
+  {% endif %}
+{% endif %}

@@ -82,7 +82,7 @@ class RecentWidget extends AbstractWidget implements ExtraWidgetInterface
     #[\Override]
     public static function icon(): string
     {
-        return '@freeform/icon-mask.svg';
+        return Freeform::getInstance()->getControlPanelIcon();
     }
 
     #[\Override]

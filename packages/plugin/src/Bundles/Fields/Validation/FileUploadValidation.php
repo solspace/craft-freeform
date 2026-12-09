@@ -9,6 +9,7 @@ use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelp
 use Solspace\Freeform\Events\Fields\ValidateEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -39,7 +40,7 @@ class FileUploadValidation extends FeatureBundle
     {
         $form = $event->getForm();
         $field = $event->getField();
-        if (!$field instanceof FileUploadField || $field instanceof FileDragAndDropField) {
+        if (!$field instanceof FileUploadField || ($field instanceof FileDragAndDropField && !$field->getParameters()->repeaterSubmissionEdit)) {
             return;
         }
 
@@ -57,10 +58,14 @@ class FileUploadValidation extends FeatureBundle
         $uploadedFiles = 0;
         $handle = $field->getHandle();
 
-        $exists = isset($_FILES[$handle]);
-        if ($exists) {
-            $files = $this->validationHelper->normalizeFilesInput($_FILES[$handle]);
-            $fileCount = \count($files);
+        $nested = $field->getParentField() instanceof RepeaterField;
+        $retained = $nested ? \count((array) $field->getValue()) : 0;
+        $posted = FileUploadValidationHelper::getPostedFiles($handle);
+        if ($posted) {
+            $files = $this->validationHelper->normalizeFilesInput($posted);
+            $fileCount = $nested
+                ? $retained + \count(array_filter($files, static fn (array $file) => \UPLOAD_ERR_NO_FILE !== $file['error']))
+                : \count($files);
 
             if ($fileCount > $field->getFileCount()) {
                 $field->addError(
@@ -84,7 +89,7 @@ class FileUploadValidation extends FeatureBundle
             }
         }
 
-        if (!$uploadedFiles && $field->isRequired() && !$this->sampleFiles->hasSubmittedSample($field)) {
+        if (!$uploadedFiles && !$retained && $field->isRequired() && !$this->sampleFiles->hasSubmittedSample($field)) {
             $field->addError(Freeform::t('This field is required'));
         }
 

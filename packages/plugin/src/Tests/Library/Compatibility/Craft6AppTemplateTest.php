@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\TwigFilter;
+use Twig\TwigFunction;
 
 #[CoversNothing]
 class Craft6AppTemplateTest extends TestCase
@@ -21,6 +22,7 @@ class Craft6AppTemplateTest extends TestCase
             'freeform/_layouts/main' => '{% block content %}{% endblock %}',
         ]), ['autoescape' => 'html']);
         $twig->addFilter(new TwigFilter('t', static fn ($text) => $text));
+        $twig->addFunction(new TwigFunction('app', static fn () => \Illuminate\Http\Request::create('/admin/freeform')));
         $config = ['templates' => ['method' => 'form'], 'name' => 'Form "name" </script><script>alert(1)</script>'];
 
         $html = $twig->render('app', ['config' => $config]);

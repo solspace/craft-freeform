@@ -1,6 +1,8 @@
 import { ControlWrapper } from "@components/form-controls/control.styles";
 import { scrollBar } from "@ff-client/styles/mixins";
+import { Link } from "react-router-dom";
 import styled from "styled-components";
+import { integrationStatusColors } from "../integration-status.styles";
 
 export const EditorContainer = styled.div`
   position: relative;
@@ -41,6 +43,75 @@ export const EditorWrapper = styled.div`
     border: 0;
     border-block-start: 1px solid var(--c-color-border-quiet);
   }
+`;
+
+export const SettingsWarning = styled.p`
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid ${integrationStatusColors.warning.border};
+  border-radius: 5px;
+  background: ${integrationStatusColors.warning.background};
+  color: ${integrationStatusColors.warning.foreground};
+
+  &:has(> svg) {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  > svg {
+    flex: 0 0 1em;
+    width: 1em;
+    height: 1em;
+    align-self: flex-start;
+    margin-top: 0.2em;
+    fill: currentColor;
+  }
+
+  :where(a) {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+`;
+
+export const InlineNoticeExternalIcon = styled.i.attrs({
+  className: "fa-solid fa-up-right-from-square",
+})`
+  margin-inline-start: 0.35em;
+  font-size: 0.7em;
+  vertical-align: 0.08em;
+`;
+
+export const IntegrationSwitchLink = styled(Link)`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--c-color-success-border-normal);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-color-success-fill-quiet);
+  color: var(--c-color-success-on-quiet);
+  font-size: 0.9em;
+  line-height: 18px;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--c-color-success-fill-normal);
+    color: var(--c-color-success-on-quiet);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+`;
+
+export const SettingsWarningSwitchLink = styled(IntegrationSwitchLink)`
+  margin-top: 6px;
 `;
 
 export const ActionsWrapper = styled.footer`

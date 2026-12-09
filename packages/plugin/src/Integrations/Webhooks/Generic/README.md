@@ -1,55 +1,49 @@
 # Setup Guide
-Freeform's Generic Webhooks feature allows you to generate and POST the JSON from the Freeform submission data off to your own custom endpoint. It also contains a few form identifying entries.
 
-This guide assumes you are familiar with what is necessary to connect Freeform data with a webhook from an external service, whether it's third party service or your own custom one, etc. For that matter, we cannot provide any assistance with setting this up, aside from the basics, and letting you know what kind of data to expect.
+Freeform sends a server-side `POST` with a JSON body containing form details and submission values. It skips spam submissions and follows any rules you set for the integration.
 
 ## Setup Instructions
 
-### 1. Set up the Webhook on your site
+### 1. Add the webhook URL
 
-- Add the webhook URL from your external source into the **Webhook URL** field in Freeform.
-- Click the **Save** button.
+Enter the receiving endpoint in **Webhook URL** and save. The endpoint should accept `POST` requests with `Content-Type: application/json`. You can also reference a Craft environment variable such as `$FREEFORM_WEBHOOK_URL`.
 
-### 2. Configure the Form
+### 2. Enable the webhook on the form
 
-To use this integration on your form(s), you'll need to configure each form individually.
+Open the form builder’s **Integrations** tab, select the webhook you saved, and enable it. To send only matching submissions, add a rule for the integration. Save the form.
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on your **Generic** webhook in the list of available integrations.
-- On the right side of the page:
-    - Enable the integration.
+### 3. Verify the webhook
 
-### 3. Verify the Webhook
-
-- Try submitting one of your forms that uses this webhook, and check if Freeform posts successfully to your custom endpoint.
+Submit the form with test data. Check that the endpoint received the payload and returned a successful HTTP status, then verify any downstream action. If the request is missing or failed, check the integration rules, Freeform’s logs, and the receiving service’s logs.
 
 ## Example Output
 
-``` json
+Freeform puts form details under `form` and uses field handles as top-level keys. For a saved submission, the payload also includes the submission metadata shown below. File Upload fields send asset metadata.
+
+```json
 {
   "form": {
     "id": 7,
-    "name": "My Form",
-    "handle": "myForm",
+    "name": "Contact Us",
+    "handle": "contactUs",
     "color": "#807447",
     "description": "",
     "returnUrl": ""
   },
   "id": 618,
   "dateCreated": {
-    "date": "2025-07-09 08:05:22.000000",
+    "date": "2026-12-08 09:30:00.000000",
     "timezone_type": 3,
-    "timezone": "America\/Los_Angeles"
+    "timezone": "America/Winnipeg"
   },
   "uid": "1880fb76-d616-4c37-ac02-fc0c1765f349",
-  "token": "nzkfa6VCY0YzOwnIkHMyJ8pEEHx2qu8llRCdL9u8wGLr7iMrokPypRp8F0lQwfm6zLibTXKKihdCJ1V4Iq5uprtyajz7MGtXVUq2",
-  "firstName": "Bob",
-  "lastName": "Smith",
-  "email": "bob@smith.test",
-  "acceptTerms": "1"
+  "token": "example-submission-token",
+  "name": "Sam Rivera",
+  "email": "sam@example.com"
 }
 ```
+
+If your endpoint requires custom headers or a different payload, see [Custom Webhook Types](https://docs.solspace.com/craft/freeform/v5/developer/webhooks/).
 
 ---
 

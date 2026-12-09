@@ -268,7 +268,7 @@
                     label: presetAssetsLabel|t('freeform'),
                     instructions: presetAssetsInstructions|t('freeform'),
                     elements: notification.getPresetAssets() ? craft.assets.id(notification.getPresetAssets()).all : [],
-                    selectionLabel: "Choose assets",
+                    selectionLabel: "Choose assets"|t('freeform'),
                     elementType: "craft\\elements\\Asset",
                     sources: "*",
                     criteria: {

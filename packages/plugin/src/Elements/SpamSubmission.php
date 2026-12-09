@@ -75,6 +75,11 @@ class SpamSubmission extends Submission
         return ['spamActions', ...parent::defineDefaultTableAttributes($source)];
     }
 
+    protected static function supportsReplyStatusColumn(): bool
+    {
+        return false;
+    }
+
     protected function attributeHtml(string $attribute): string
     {
         return 'spamActions' === $attribute ? $this->spamActionsHtml() : parent::attributeHtml($attribute);

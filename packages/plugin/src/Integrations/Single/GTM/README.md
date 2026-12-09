@@ -1,25 +1,17 @@
 # Setup Guide
 
-This guide assumes you have a basic understanding of [Google Tag Manager](https://tagmanager.google.com/).
+Track completed **AJAX submissions** with [Google Tag Manager](https://tagmanager.google.com/). Freeform pushes the event to the data layer. A GTM tag and trigger send it to Google Analytics or another destination.
 
 ## Setup Instructions
 
 ### 1. Enable Google Tag Manager inside Freeform
 
-- If you'd like GTM to be enabled for all forms by default, toggle on the **Enable on forms by default** setting.
-- If you wish to have Freeform insert its own scripts, enter your GTM ID (`GTM-XXXXXX`) in the **Container ID** setting and a custom event name (if applicable) in the **Event Name** setting.
-- Click the **Save** button.
+- To use an existing GTM container, leave **Container ID** blank. To have Freeform load the container, enter its ID, such as `GTM-XXXXXX`.
+- Set a default **Event Name**, if desired. Turn on **Enabled by default** if you want it enabled on forms by default, then save.
 
 ### 2. Configure the Form
-To use this integration on your form(s), you'll need to configure each form individually. If you toggled on the **Enable on forms by default** setting in the Freeform Settings, it will automatically be ON for all forms. You can disable them for each form as necessary.
 
-- Visit the form inside the form builder.
-- Click on the **Integrations** tab.
-- Click on **Google Tag Manager** in the list of available integrations.
-- On the right side of the page:
-    - Enable (or disable) the integration.
-    - Adjust any of the settings as needed.
-- Save the form.
+In the form builder, turn on **Use AJAX** under **Settings → Processing**. Under **Integrations → Google Tag Manager**, confirm the integration is enabled and set the **Event Name**, then save. When the event name is blank, Freeform uses `form-submission`.
 
 ### 3. Map Event Parameters
 
@@ -40,7 +32,6 @@ Freeform obtains mapped values from the submitted server-side values, including 
 
 Freeform pushes an event to `window.dataLayer`; this does not, by itself, send a GA4 event.
 
-- If GTM is already installed on your website, leave **Container ID** blank. Freeform will use the existing data layer. If you supply an ID, Freeform avoids loading that same container again when its loader or registered container is already present.
 - In GTM, create a **Custom Event** trigger matching the Freeform **Event Name**, such as `generate_lead`.
 - Configure a **GA4 Event** tag using your existing Google tag and that trigger. Map `form_name` and each custom parameter using data-layer variables with those names.
 - Enable this integration only on the forms you intend to track, or use form-specific trigger conditions.
@@ -56,6 +47,8 @@ The data layer contains the configured event name, `form_name`, mapped parameter
 
 Use GTM **Preview / Tag Assistant** and GA4 **DebugView**, or inspect the outgoing GA4 collection requests in the browser's Network panel. Test one accepted submission and confirm one GA4 event, then test validation failure and confirm none. Also check multi-page forms and any existing custom tracking scripts for additional event sources.
 
+See Google’s [Tag Assistant preview and troubleshooting guide](https://support.google.com/tagmanager/answer/6107056) for more on testing a draft container before publishing.
+
 ### Advanced Customization
 
 The existing `freeform-gtm-data-layer-push` hook remains available for developers. It runs once for an eligible submission, before the data-layer push:
@@ -67,9 +60,6 @@ document.addEventListener('freeform-gtm-data-layer-push', function (event) {
 ```
 
 Only add non-personal values. Do not read selections from the reset form here; use the native mappings. Calling `event.preventDefault()` suppresses Freeform's push for that submission.
-
-### 6. Troubleshooting
-Google offers a [Tag Assistant](https://tagassistant.google.com/) tool along with a [Tag Assistant Companion](https://chrome.google.com/webstore/detail/tag-assistant-companion/jmekfmbnaedfebfnmakmokmlfpblbfdm) Chrome extension. These help troubleshoot installation of `gtag.js` and **Google Tag Manager**. When the Chrome extension is present, it enables additional features for Tag Assistant including debugging iframes and debugging multiple windows from the same debug session.
 
 ---
 

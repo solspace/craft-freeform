@@ -30,6 +30,7 @@ export type Integration = {
   uid: string;
   instanceUid: string;
   type: string;
+  navigationGroup?: string | null;
   shortName: string;
 
   name: string;

@@ -106,7 +106,7 @@ export const WizardBody = styled.div`
   .wizard-toggle { align-items: flex-start; }
   .wizard-toggle button { flex: none; margin-top: 1px; }
   .wizard-toggle-text { flex: 1; min-width: 0; line-height: 20px; }
-  .wizard-toggle-instructions { margin: 3px 0 0; color: light-dark(#718196, var(--text-color)); font-size: 12px; line-height: 1.5; }
+  .wizard-toggle-instructions { margin: 2px 0 0; color: light-dark(#718196, var(--text-color)); font-size: 12px; line-height: 1.5; }
 
   .wizard-sites { border: 1px solid light-dark(#d8e2ed, var(--hairline-color)); border-radius: 6px; padding: 12px 16px; margin: 0 0 18px; }
   .wizard-sites legend { padding: 0 5px; font-size: 13px; font-weight: 600; }
@@ -125,10 +125,10 @@ export const WizardBody = styled.div`
   .wizard-purpose-grid { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .wizard-purpose { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 3px 12px; align-content: start; padding: 14px; border: 1px solid light-dark(#d3deea, var(--hairline-color)); border-radius: 8px; background: light-dark(#fff, var(--pane-bg, #fff)); text-align: left; cursor: pointer; color: light-dark(#415366, var(--text-color)); transition: border-color .18s, transform .18s, box-shadow .18s; }
   .wizard-purpose:hover { transform: translateY(-2px); border-color: var(--hairline-color); box-shadow: 0 4px 12px #3c699514; }
-  .wizard-purpose[aria-pressed=true] { border-color: var(--hairline-color); background: light-dark(#f0f6fd, var(--ui-control-bg-color)); box-shadow: 0 0 0 1px #4e8bc5; }
-  .wizard-purpose strong { grid-column: 2; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .wizard-purpose[aria-pressed=true] { border-color: var(--hairline-color); background: var(--ff-card-selected-bg); box-shadow: 0 0 0 1px #4e8bc5; }
+  .wizard-purpose strong { grid-column: 2; align-self: center; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
   .wizard-purpose small { grid-column: 2; color: light-dark(#718196, var(--text-color)); font-size: 11px; line-height: 1.4; }
-  .wizard-purpose-icon { grid-row: 1 / 3; align-self: start; margin-top: 2px; font-size: 21px; color: light-dark(#5c84af, var(--text-color)); }
+  .wizard-purpose-icon { display: flex; grid-row: 1; align-self: center; color: light-dark(#5c84af, var(--text-color)); }
   &[data-review=true] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   &[data-review=true] .wizard-editor { padding: 10px 28px; max-height: 240px; }
   &[data-review=true] .wizard-page { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }

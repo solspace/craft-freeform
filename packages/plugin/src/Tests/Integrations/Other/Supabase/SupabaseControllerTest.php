@@ -13,6 +13,7 @@ use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\CrmService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
@@ -20,6 +21,13 @@ use Symfony\Component\Serializer\Serializer;
 #[CoversClass(SupabaseController::class)]
 class SupabaseControllerTest extends TestCase
 {
+    use UsesCraft6Container;
+
+    protected function setUp(): void
+    {
+        (new \ReflectionProperty(app(), 'isRunningInConsole'))->setValue(app(), true);
+    }
+
     public function testMissingTableReturnsEmptyPayload(): void
     {
         $forms = $this->createMock(FormsService::class);

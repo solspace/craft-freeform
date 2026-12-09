@@ -14,7 +14,10 @@ use Solspace\Freeform\Events\Notifications\PrepareNotificationEvent;
 use Solspace\Freeform\Events\Notifications\PrepareSendNotificationEvent;
 use Solspace\Freeform\Events\Notifications\SaveEvent;
 use Solspace\Freeform\Events\Notifications\SaveWrapperEvent;
+use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Forms\SendNotificationsEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Services\MailerService;
 use Solspace\Freeform\Jobs\SendNotificationsJob;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
@@ -70,13 +73,15 @@ class NotificationLifecycleNativeTest extends TestCase
         });
 
         $listener = new class extends NotificationListener {
-            public function process(Form $form, NotificationInterface $notification, ?RecipientCollection $recipients, ?NotificationTemplate $template): array
+            public function process(SendNotificationsEvent $event, NotificationInterface $notification, ?RecipientCollection $recipients, ?NotificationTemplate $template): array
             {
-                return $this->getProcessedRecipientsAndTemplate($form, $notification, $recipients, $template);
+                return $this->getProcessedRecipientsAndTemplate($event, $notification, $recipients, $template);
             }
         };
 
-        [$recipients, $template] = $listener->process($this->createStub(Form::class), $notification, null, null);
+        [$recipients, $template] = $listener->process(new SendNotificationsEvent(
+            $this->createStub(Form::class), $this->createStub(Submission::class), $this->createStub(MailerService::class),
+        ), $notification, null, null);
 
         self::assertSame($replacement, $template);
         self::assertSame(['team@example.test'], $recipients->emailsToArray());

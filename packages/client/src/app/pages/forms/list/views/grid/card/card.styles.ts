@@ -17,18 +17,17 @@ export const FormBody = styled.div`
 `;
 
 export const FormIdentity = styled.div<{
-  $hasBadge: boolean;
   $hasMenu: boolean;
   $hasMonitor: boolean;
 }>`
   flex: 1;
   min-width: 0;
-  --card-title-end-space: ${({ $hasBadge, $hasMenu }) => ($hasMenu ? 28 : 0) + ($hasBadge ? 28 : 0) + ($hasBadge && $hasMenu ? 4 : 0) + ($hasBadge || $hasMenu ? 12 : 0)}px;
+  --card-title-end-space: ${({ $hasMenu }) => ($hasMenu ? 72 : 40)}px;
   --card-header-end-space: ${({ $hasMonitor }) => ($hasMonitor ? "0px" : "var(--card-title-end-space)")};
   h2 { padding-inline-end: var(--card-header-end-space); }
   [data-card-description] { max-width: calc(100% - var(--card-header-end-space)); }
   @media (pointer: coarse) {
-    --card-title-end-space: ${({ $hasBadge, $hasMenu }) => ($hasMenu ? 44 : 0) + ($hasBadge ? 28 : 0) + ($hasBadge && $hasMenu ? 8 : 0) + ($hasBadge || $hasMenu ? 12 : 0)}px;
+    --card-title-end-space: ${({ $hasMenu }) => ($hasMenu ? 92 : 40)}px;
   }
 
 `;
@@ -119,7 +118,7 @@ export const Controls = styled.div`
   }
 `;
 
-export const ControlButton = styled.button`
+export const ControlButton = styled.button<{ $destructive?: boolean }>`
   appearance: none;
   box-sizing: border-box;
   display: inline-flex;
@@ -143,6 +142,14 @@ export const ControlButton = styled.button`
     outline-offset: var(--c-focus-outline-offset);
   }
 
+  ${({ $destructive }) =>
+    $destructive &&
+    `
+    &:enabled:is(:hover, :focus-visible) {
+      color: var(--c-color-danger-on-quiet);
+      background: var(--c-color-danger-fill-quiet);
+    }
+  `}
 
   > svg {
     display: block;

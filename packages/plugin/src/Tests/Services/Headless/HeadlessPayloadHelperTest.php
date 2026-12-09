@@ -87,6 +87,18 @@ class HeadlessPayloadHelperTest extends TestCase
         );
     }
 
+    public function testGetCaptchaResponsePreservesZeroAndRejectsNonStringAnswers(): void
+    {
+        $form = $this->formWithPayload([
+            'meta' => [
+                'captcha' => ['name' => 'question-answer', 'value' => ['invalid']],
+                'captchas' => [['name' => 'question-answer', 'value' => '0']],
+            ],
+        ]);
+
+        self::assertSame('0', HeadlessPayloadHelper::getCaptchaResponse($form, 'question-answer'));
+    }
+
     private function formWithPayload(mixed $payload): Form
     {
         $properties = $this->createMock(PropertyBag::class);

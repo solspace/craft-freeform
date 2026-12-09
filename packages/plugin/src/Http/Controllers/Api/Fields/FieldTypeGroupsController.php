@@ -4,13 +4,16 @@ namespace Solspace\Freeform\Http\Controllers\Api\Fields;
 
 use Illuminate\Http\Request;
 use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
+use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Eloquent\FieldTypeGroupRepository;
 use Solspace\Freeform\Records\FieldTypeGroupRecord;
 use Solspace\Freeform\Records\SoftFieldTypeGroupRecord;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Native Craft 6 CP endpoints — field type groups.
@@ -21,8 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Mirror Yii {@see GroupsController}. The payload assembly is extracted into the pure
  * {@see self::assemble()} (Pro: custom groups + hidden types; other editions: groups filtered to registered
  * types, empty groups dropped). Save semantics are unchanged: every group row is deleted and recreated,
- * with a `__freeform_hidden__` row carrying the hidden types. No permission gate beyond CP access, as legacy —
- * **decide on a real gate **.
+ * with a `__freeform_hidden__` row carrying the hidden types.
  *
  * Dependencies: `FieldTypeGroupRecord` (ActiveRecord), `Freeform::getInstance()->isPro()`.
  */
@@ -39,6 +41,8 @@ final class FieldTypeGroupsController
 
     public function index(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+
         $records = FieldTypeGroupRecord::softAvailable()
             ? SoftFieldTypeGroupRecord::find()->all()
             : FieldTypeGroupRecord::find()->all();
@@ -57,6 +61,12 @@ final class FieldTypeGroupsController
 
     public function store(Request $request): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_MANAGE);
+        if (!app(LimitedUserChecker::class)->can('layout.fieldManager')) {
+            throw new AccessDeniedHttpException('User is not permitted to manage field type groups.');
+        }
+
         $parsed = self::parseGroups($this->body($request));
 
         if (FieldTypeGroupRecord::softAvailable()) {

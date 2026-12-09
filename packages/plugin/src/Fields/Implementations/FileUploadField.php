@@ -29,6 +29,7 @@ use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Bundles\GraphQL\Types\Inputs\FileUploadInputType;
 use Solspace\Freeform\Fields\AbstractField;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\EncryptionInterface;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Fields\Interfaces\MultiValueInterface;
@@ -37,9 +38,12 @@ use Solspace\Freeform\Fields\Interfaces\SkipGibberishCheckInterface;
 use Solspace\Freeform\Fields\Traits\EncryptionTrait;
 use Solspace\Freeform\Fields\Traits\FileUploadTrait;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\FileUploadPreviewHelper;
 use Solspace\Freeform\Services\FilesService;
 use Solspace\Freeform\Services\SampleFileService;
 use Twig\Markup;
+
+use function CraftCms\Cms\template;
 
 #[Type(
     name: 'File Upload',
@@ -236,33 +240,49 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
         }
 
         $allowedKinds = AssetsHelper::getAllowedFileKinds();
-        $friendlyKinds = [
-            'image' => Freeform::t('Images'),
-            'pdf' => Freeform::t('PDFs'),
-            'audio' => Freeform::t('Audio files'),
-            'video' => Freeform::t('Videos'),
-        ];
-        $kinds = [];
-        foreach ($this->getFileKinds() as $kind) {
-            if (isset($allowedKinds[$kind])) {
-                $kinds[] = $friendlyKinds[$kind] ?? \CraftCms\Cms\t($allowedKinds[$kind]['label'], [], 'app');
-            }
-        }
-
-        $requirements = [];
-        if ($kinds) {
-            $requirements[] = implode(', ', $kinds);
-        }
-
         $count = $this->getFileCount();
-        $requirements[] = 1 === $count
-            ? Freeform::t('1 file')
-            : Freeform::t('Up to {count} files', ['count' => $count]);
-        $requirements[] = Freeform::t('Up to {size} KB per file', [
-            'size' => I18N::getFormatter()->asInteger($this->getMaxFileSizeKB()),
-        ]);
+        $single = 1 === $count;
+        $kindNames = [
+            'image' => $single ? Freeform::t('image') : Freeform::t('images'),
+            'pdf' => $single ? 'PDF' : Freeform::t('PDFs'),
+            'audio' => $single ? Freeform::t('audio file') : Freeform::t('audio files'),
+            'video' => $single ? Freeform::t('video') : Freeform::t('videos'),
+        ];
+        $kinds = array_values(array_intersect($this->getFileKinds(), array_keys($allowedKinds)));
+        $names = array_map(static fn (string $kind) => $kindNames[$kind] ?? \CraftCms\Cms\t($allowedKinds[$kind]['label'], [], 'app'), $kinds);
+        $types = $names[0] ?? '';
+        if (\count($names) > 1) {
+            $last = array_pop($names);
+            $types = Freeform::t('{first} or {last}', ['first' => implode(', ', $names), 'last' => $last]);
+        }
 
-        return implode(' · ', $requirements);
+        $kilobytes = $this->getMaxFileSizeKB();
+        $formatter = new \NumberFormatter(I18N::getLocale()->id, \NumberFormatter::DECIMAL);
+        // Use MB when the limit can be shown exactly with at most two decimal places.
+        if ($kilobytes >= 1024 && 0 === $kilobytes % 256) {
+            $megabytes = $kilobytes / 1024;
+            $decimals = match (true) {
+                0 === $kilobytes % 1024 => 0,
+                0 === $kilobytes % 512 => 1,
+                default => 2,
+            };
+            $formatter->setAttribute(\NumberFormatter::FRACTION_DIGITS, $decimals);
+            $size = Freeform::t('{size} MB', ['size' => $formatter->format($megabytes)]);
+        } else {
+            $size = Freeform::t('{size} KB', ['size' => $formatter->format($kilobytes, \NumberFormatter::TYPE_INT64)]);
+        }
+
+        if ($types && !array_diff($kinds, array_keys($kindNames))) {
+            return $single
+                ? Freeform::t('Upload one {types} up to {size}.', ['types' => $types, 'size' => $size])
+                : Freeform::t('Upload up to {count} {types}, {size} each.', ['count' => $count, 'types' => $types, 'size' => $size]);
+        }
+
+        $requirements = $single
+            ? Freeform::t('Upload one file up to {size}.', ['size' => $size])
+            : Freeform::t('Upload up to {count} files, {size} each.', ['count' => $count, 'size' => $size]);
+
+        return $types ? $requirements.' '.Freeform::t('Accepted formats are {types}.', ['types' => $types]) : $requirements;
     }
 
     public function renderUploadRequirements(): Markup
@@ -272,8 +292,15 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
 
     public function getInputHtml(): string
     {
-        $preview = '';
+        if ($this->getParentField() instanceof RepeaterField && false === $this->getParameters()->useCustomAttributes) {
+            return template('freeform/submissions/fields/file', [
+                'field' => $this,
+                'repeaterUpload' => true,
+                'uploadPreviews' => FileUploadPreviewHelper::getPreviews($this->getValue()),
+            ]);
+        }
 
+        $preview = '';
         $assets = $this->getAssets()->all();
         if (!empty($assets)) {
             $items = '';
@@ -302,7 +329,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
             ->getInput()
             ->clone()
             ->setIfEmpty('name', $this->getHandle().'[]')
-            ->setIfEmpty('type', $this->getType())
+            ->setIfEmpty('type', 'file')
             ->setIfEmpty('id', $this->getIdAttribute())
             ->set('multiple', $this->getFileCount() > 1)
             ->set($this->getRequiredAttribute())

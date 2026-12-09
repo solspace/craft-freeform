@@ -12,6 +12,7 @@ use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\ErrorCollection;
 use Solspace\Freeform\Library\Helpers\NotificationTemplateNames;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
+use Solspace\Freeform\Services\Notifications\BuilderNotificationAccess;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -33,10 +34,6 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  *  Create without a positive integer `formId` is a 400 (Yii hit a `TypeError` → 500).
  *  The body is read raw (no trimming / null conversion) so bodies and handles are stored exactly as Yii did.
  *
- * **No new permission gate** (parity: Yii requires only CP access for this POST; the GET `get-one` requires
- * `NOTIFICATIONS_ACCESS`). Builder users create form-specific templates without notification permissions, so a
- * gate needs a product decision.
- *
  * Dependencies: `NotificationTemplateRecord` (ActiveRecord).
  */
 final class NotificationTemplatesSaveController
@@ -53,12 +50,20 @@ final class NotificationTemplatesSaveController
     {
         $body = $this->body($request);
 
+        $formId = self::parseFormId($body);
+        $editing = null !== ($body['id'] ?? null);
+        app(BuilderNotificationAccess::class)->requireForm($formId, $body['site'] ?? null, !$editing);
+        unset($body['formId'], $body['site']);
+
         try {
-            if (self::isEdit($body)) {
-                return $this->edit($body);
+            if ($editing) {
+                $id = BuilderNotificationAccess::requireId($body['id']);
+                unset($body['id']);
+
+                return $this->edit($id, $formId, $body);
             }
 
-            return $this->create($body);
+            return $this->create($formId, $body);
         } catch (ApiException $exception) {
             return $this->apiErrorResponse($exception);
         }
@@ -112,9 +117,9 @@ final class NotificationTemplatesSaveController
     /**
      * @param array<int|string, mixed> $body
      */
-    private function edit(array $body): Response
+    private function edit(int $id, int $formId, array $body): Response
     {
-        $notification = NotificationTemplateRecord::findOne(['id' => $body['id']]);
+        $notification = NotificationTemplateRecord::findOne(['id' => $id, 'formId' => $formId]);
         if (!$notification) {
             throw new ApiException(404, (new ErrorCollection())->add('notification', 'name', ['Notification not found']));
         }
@@ -137,10 +142,8 @@ final class NotificationTemplatesSaveController
     /**
      * @param array<int|string, mixed> $body
      */
-    private function create(array $body): Response
+    private function create(int $formId, array $body): Response
     {
-        $formId = self::parseFormId($body);
-
         $post = self::prepareCreateAttributes(
             $this->postedContentProvider->convertPost($body),
             static fn (string $handle): bool => NotificationTemplateRecord::find()

@@ -24,6 +24,11 @@ class SubmissionProcessingService
             $this->aiService->processAiFields($form, $submission);
         }
 
-        app(FreeformDispatcher::class)->dispatch(new ProcessSubmissionEvent($form, $submission));
+        $event = new ProcessSubmissionEvent($form, $submission);
+        try {
+            app(FreeformDispatcher::class)->dispatch($event);
+        } finally {
+            $event->enqueueDeferredAiFields();
+        }
     }
 }

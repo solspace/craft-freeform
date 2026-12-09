@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@solspace/freeform-core": "workspace:*",
+    "jsdom": "30.1.1",
     "typescript": "^5.8.3",
     "vitest": "4.1.12"
   },
@@ -49,8 +50,7 @@
   "dependencies": {
     "@friendlycaptcha/sdk": "^1.0.2",
     "@paypal/paypal-js": "^9.6.0",
-    "@stripe/stripe-js": "^8.11.0",
-    "expression-language": "^2.5.4"
+    "@stripe/stripe-js": "^8.11.0"
   },
   "publishConfig": {
     "access": "public"

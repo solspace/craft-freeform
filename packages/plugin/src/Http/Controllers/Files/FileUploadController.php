@@ -11,6 +11,7 @@ use Solspace\Freeform\Bundles\Form\Context\Request\EditSubmissionContext;
 use Solspace\Freeform\Bundles\Form\Context\Session\SessionContext;
 use Solspace\Freeform\Bundles\Form\Security\FormSecret;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Services\FilesService;
 use Solspace\Freeform\Services\FormsService;
@@ -46,10 +47,10 @@ final class FileUploadController
 
     public function get(Request $request): JsonResponse
     {
-        $handle = (string) $request->input('handle');
+        $handle = $request->post('handle');
 
-        $form = $this->getVerifiedForm();
-        $field = $form->get($handle);
+        $form = $this->getVerifiedForm($request);
+        $field = $this->getUploadField($form, $handle);
 
         if (!$field instanceof FileDragAndDropField) {
             return self::errorResponse(['Invalid field type']);
@@ -71,16 +72,34 @@ final class FileUploadController
 
     public function upload(Request $request): JsonResponse
     {
-        $handle = (string) $request->input('handle');
+        $handle = $request->post('handle');
 
-        $form = $this->getVerifiedForm();
-        $field = $form->get($handle);
+        $form = $this->getVerifiedForm($request);
+        $field = $this->getUploadField($form, $handle);
 
         if (!$field instanceof FileDragAndDropField) {
             return self::errorResponse(['Invalid file upload field used']);
         }
 
         $token = FormSecret::get($form);
+        if (!$token) {
+            return self::errorResponse(['Invalid form used']);
+        }
+
+        $parent = $field->getParentField();
+        if ($parent instanceof RepeaterField) {
+            $field->validate($form);
+            $pattern = addcslashes($parent->getHandle().'[rows][', '%_'.\chr(92))
+                .'%'.addcslashes(']['.$field->getUid().']', '%_'.\chr(92));
+            $count = (int) DB::table('freeform_unfinalized_files')
+                ->where('formToken', $token)
+                ->where('fieldHandle', 'like', $pattern)
+                ->count()
+            ;
+            if (self::hasReachedFileLimit($count, $parent->getMaximum() * $field->getFileCount())) {
+                return self::errorResponse(['Too many files uploaded']);
+            }
+        }
 
         $totalUploaded = (int) DB::table('freeform_unfinalized_files')
             ->where('fieldHandle', $handle)
@@ -112,10 +131,15 @@ final class FileUploadController
 
     public function delete(Request $request): JsonResponse
     {
-        $form = $this->getVerifiedForm();
+        $form = $this->getVerifiedForm($request);
         $token = FormSecret::get($form);
-        $handle = (string) $request->input('handle');
-        $uid = $request->input('id');
+        $handle = $request->post('handle');
+        $uid = $request->post('id');
+
+        $uploadField = $this->getUploadField($form, $handle);
+        if (!$uploadField) {
+            return self::errorResponse(['Invalid file upload field used']);
+        }
 
         $asset = \is_string($uid) && '' !== $uid ? Asset::find()->uid($uid)->one() : null;
         if (!$asset) {
@@ -127,28 +151,34 @@ final class FileUploadController
         if ($editToken) {
             $submission = $this->submissions->getSubmissionByToken($editToken);
 
-            if ($submission) {
+            if ($submission && (int) $submission->formId === $form->getId()) {
                 try {
-                    $field = $submission->{$handle};
-                    if ($field instanceof FileDragAndDropField) {
-                        $uploadedAssets = $field->getValue();
-                        $uploadedFileExists = \in_array($asset->id, $uploadedAssets, false);
-
-                        if ($uploadedFileExists && $uploadedAssets) {
-                            $remaining = self::withoutAssetId($uploadedAssets, (int) $asset->id);
+                    $parent = $uploadField->getParentField();
+                    if ($parent instanceof RepeaterField) {
+                        $storedRepeater = clone $parent;
+                        $storedRepeater->setValue($submission->getFormFieldValue($parent));
+                        if ($storedRepeater->removeSavedUpload($handle, (int) $asset->id)) {
+                            $submission->setFormFieldValues([$parent->getHandle() => $storedRepeater->getValue()], false);
+                            $uploadedFileExists = Elements::saveElement($submission);
+                        }
+                    } else {
+                        $uploadedAssets = (array) $submission->getFormFieldValue($uploadField);
+                        $remaining = self::withoutAssetId($uploadedAssets, (int) $asset->id);
+                        if (\count($uploadedAssets) !== \count($remaining)) {
                             $submission->setFormFieldValues([$handle => $remaining], false);
-                            Elements::saveElement($submission);
+                            $uploadedFileExists = Elements::saveElement($submission);
                         }
                     }
                 } catch (\Exception) {
-                    // Legacy parity: edit-submission detach failures are swallowed.
+                    // A failed detach must not allow a finalized file to be deleted.
                 }
             }
         }
 
-        if (!$uploadedFileExists) {
+        if (!$uploadedFileExists && $token) {
             $uploadedFileExists = DB::table('freeform_unfinalized_files')
                 ->where('assetId', $asset->id)
+                ->where('fieldHandle', $handle)
                 ->where('formToken', $token)
                 ->exists()
             ;
@@ -202,7 +232,24 @@ final class FileUploadController
         ];
     }
 
-    private function getVerifiedForm(): Form
+    private function getUploadField(Form $form, mixed $handle): ?FileDragAndDropField
+    {
+        if (!\is_string($handle)) {
+            return null;
+        }
+
+        $field = $form->get($handle);
+        if (!$field && str_contains($handle, '[')) {
+            $parent = $form->get(explode('[', $handle, 2)[0]);
+            if ($parent instanceof RepeaterField) {
+                $field = $parent->getItemUploadField($handle);
+            }
+        }
+
+        return $field instanceof FileDragAndDropField ? $field : null;
+    }
+
+    private function getVerifiedForm(Request $request): Form
     {
         $formId = SessionContext::getPostedFormId();
         $form = $formId ? $this->forms->getFormById($formId) : null;
@@ -211,7 +258,8 @@ final class FileUploadController
             throw new NotFoundHttpException(\sprintf('Form with ID %s not found', $formId ?? 'null'));
         }
 
-        $form->handleRequest(request());
+        $handle = $request->post('handle');
+        $form->handleRequest($request, lookupCall: \is_string($handle) && str_contains($handle, '[rows]['));
         if ($form->isFormPosted()) {
             return $form;
         }

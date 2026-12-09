@@ -18,8 +18,11 @@ use CraftCms\Cms\Queue\Contracts\DescribableJob;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Jobs\QueueJobEvent;
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
 use Solspace\Freeform\Services\SettingsService;
 
 /**
@@ -86,14 +89,16 @@ class FreeformQueueHandler
 
     public function queueJob(ShouldQueue $job, ?int $priority = null, bool $queuedExecution = true): void
     {
-        $event = app(FreeformDispatcher::class)->dispatch(
-            new QueueJobEvent($job, $priority, $queuedExecution)
-        );
+        $event = $this->prepareJob($job, $priority, $queuedExecution);
 
         if ($event->shouldQueue()) {
             $this->push($job, $event->getPriority() ?? $this->queuePriority);
         } elseif (method_exists($job, 'handle')) {
-            $job->handle();
+            try {
+                $job->handle();
+            } catch (RetryableNotificationPreparationException) {
+                // Inline notifications have already recorded this failure.
+            }
         }
     }
 
@@ -110,6 +115,24 @@ class FreeformQueueHandler
     public function executeAiFieldsJob(AiFieldsJobInterface $job, ?int $priority = null): void
     {
         $this->queueJob($job, $priority, $this->settingsService->isQueueEnabled());
+    }
+
+    public function executeOrDeferAiFieldsJob(ProcessAiFieldsJob $job, Form $form, Submission $submission, int $priority): ?\Closure
+    {
+        $event = $this->prepareJob($job, $priority, $this->settingsService->isQueueEnabled() && (bool) $submission->id);
+
+        if (!$submission->id || !$event->shouldQueue()) {
+            $job->executeForSubmission($form, $submission);
+
+            return null;
+        }
+
+        return fn () => $this->push($job, $event->getPriority() ?? $this->queuePriority);
+    }
+
+    private function prepareJob(ShouldQueue $job, ?int $priority, bool $queuedExecution): QueueJobEvent
+    {
+        return app(FreeformDispatcher::class)->dispatch(new QueueJobEvent($job, $priority, $queuedExecution));
     }
 
     private function isJobInQueue(DescribableJob $job): bool

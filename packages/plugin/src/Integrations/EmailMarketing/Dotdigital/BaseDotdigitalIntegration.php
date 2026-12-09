@@ -17,7 +17,6 @@ use GuzzleHttp\Client;
 use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Validators;
-use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\DataObjects\ListObject;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\EmailMarketingIntegration;
@@ -38,7 +37,7 @@ abstract class BaseDotdigitalIntegration extends EmailMarketingIntegration imple
     #[Validators\Required]
     #[Input\Text(
         label: 'API User Email',
-        instructions: 'Enter your Dotdigital API user email',
+        instructions: 'Enter the email address Dotdigital generated for your API user.',
         order: 2,
     )]
     protected string $apiUserEmail = '';
@@ -49,33 +48,18 @@ abstract class BaseDotdigitalIntegration extends EmailMarketingIntegration imple
     #[Validators\Required]
     #[Input\Text(
         label: 'API User Password',
-        instructions: 'Enter your Dotdigital API user password',
+        instructions: 'Enter the password set for that API user.',
         order: 3,
     )]
     protected string $apiUserPassword = '';
 
-    #[VisibilityFilter('Boolean(enabled)')]
-    #[Input\ButtonGroup(
-        label: 'Email Opt In Type',
-        instructions: 'Choose how email opt-in is recorded and confirmed.',
-        order: 4,
-        options: [
-            'Single' => 'Single',
-            'Double' => 'Double',
-            'VerifiedDouble' => 'Verified Double',
-        ],
-    )]
+    // Retain saved values from earlier versions of the editor.
+    #[Flag(self::FLAG_INTERNAL)]
+    #[Input\Hidden]
     protected string $optInType = 'VerifiedDouble';
 
-    #[VisibilityFilter('Boolean(enabled)')]
-    #[Input\ButtonGroup(
-        label: 'Email Type',
-        order: 5,
-        options: [
-            'PlainText' => 'Plain Text',
-            'Html' => 'HTML',
-        ],
-    )]
+    #[Flag(self::FLAG_INTERNAL)]
+    #[Input\Hidden]
     protected string $emailType = 'Html';
 
     public function checkConnection(Client $client): bool

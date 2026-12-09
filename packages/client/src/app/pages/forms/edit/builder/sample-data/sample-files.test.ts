@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { getUploadRequirements } from "@editor/builder/tabs/layout/field-layout/field/cell/upload-requirements";
+import { PropertyType } from "@ff-client/types/properties";
 import template from "lodash/template";
 import { afterEach, expect, it, vi } from "vitest";
 import { selectSampleFile, selectSampleFiles } from "./sample-files";
@@ -44,6 +46,70 @@ it.each(["image", "pdf", "text"])(
       expect(host.textContent).not.toContain(file!.name);
       expect(properties).not.toHaveProperty("sampleFile");
     }
+  },
+);
+
+it.each([
+  ["file", ["pdf"], 1, 5120, "Upload one PDF up to 5 MB."],
+  [
+    "file-dnd",
+    ["image", "pdf"],
+    2,
+    2048,
+    "Upload up to 2 images or PDFs, 2 MB each.",
+  ],
+  ["file", [], 1, 750, "Upload one file up to 750 KB."],
+  [
+    "file",
+    ["text"],
+    1,
+    1200,
+    "Upload one file up to 1,200 KB. Accepted formats are Text.",
+  ],
+  ["file", ["pdf"], 1, 1536, "Upload one PDF up to 1.5 MB."],
+])(
+  "previews the %s upload requirements as a sentence",
+  (type, fileKinds, fileCount, maxFileSizeKB, expected) => {
+    const uploadRequirements = getUploadRequirements(
+      {
+        type,
+        name: "Upload",
+        typeClass: "",
+        visible: true,
+        implements: [],
+        properties: [
+          {
+            type: PropertyType.Checkboxes,
+            handle: "fileKinds",
+            options: [
+              { value: "image", label: "Image" },
+              { value: "pdf", label: "PDF" },
+              { value: "text", label: "Text" },
+            ],
+          },
+        ],
+      },
+      { showUploadRequirements: true, fileKinds, fileCount, maxFileSizeKB },
+    );
+    const render = template(
+      readFileSync(
+        resolve(
+          import.meta.dirname,
+          "../../../../../../../../plugin/src/Fields/Implementations/PreviewTemplates",
+          type === "file" ? "file-upload.ejs" : "file-drag-n-drop.ejs",
+        ),
+        "utf8",
+      ),
+    );
+
+    expect(
+      render({
+        uploadRequirements,
+        accent: "#009688",
+        theme: "light",
+        placeholder: "Drop a file",
+      }),
+    ).toContain(expected);
   },
 );
 

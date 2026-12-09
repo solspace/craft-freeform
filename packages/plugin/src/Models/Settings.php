@@ -55,6 +55,10 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
     public const EMAIL_TEMPLATE_METHOD_FORM = 'form';
     public const EMAIL_TEMPLATE_METHOD_GLOBAL = 'global';
 
+    public const EMAIL_RESPONSE_WORKFLOW_OPTIONAL = 'optional';
+    public const EMAIL_RESPONSE_WORKFLOW_EXPECTED = 'expected';
+    public const EMAIL_RESPONSE_WORKFLOW_TRACK_UNTIL_REPLIED = 'trackUntilReplied';
+
     public const THROTTLING_TIME_FRAME_MINUTES = 'm';
     public const THROTTLING_TIME_FRAME_SECONDS = 's';
 
@@ -75,6 +79,7 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
     public const SAVE_FORM_SESSION_LIMIT = 10;
 
     public ?string $pluginName = null;
+    public string $controlPanelIcon = '';
 
     /** Missing keys retain the default enabled state for optional integrations. */
     public array $externalIntegrations = [];
@@ -93,7 +98,17 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
 
     public string $defaultView = Freeform::VIEW_FORMS;
     public array|string $formCreationOptions = self::FORM_CREATION_OPTIONS;
+    public bool $allowQuickSetupStartingPoints = true;
     public string $defaultAiIntegration = '';
+    public bool $requireMcpDestructiveConfirmation = true;
+    public bool $allowMcpSubmissionValues = false;
+    public bool $headlessEnabled = false;
+    public bool $allowEmailResponses = false;
+    public string $emailResponseWorkflow = self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL;
+    public string $emailResponseSubject = '';
+    public string $emailResponseGreeting = '';
+    public string $emailResponseSignature = '';
+    public int|string|null $emailReplyRetentionDays = null;
 
     /** '*' allows all volumes, 'none' allows none, and arrays contain volume handles. */
     public array|string $allowedUploadVolumes = '*';
@@ -180,6 +195,7 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
         if (isset($config['allowedUploadVolumes']) && \in_array($config['allowedUploadVolumes'], ['', []], true)) {
             $config['allowedUploadVolumes'] = 'none';
         }
+        $config = $this->normalizeQuickSetupStartingPoints($config);
         $this->defaults = new Defaults($config['defaults'] ?? []);
         unset($config['defaults']);
 
@@ -234,6 +250,7 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
         if (isset($values['allowedUploadVolumes']) && \in_array($values['allowedUploadVolumes'], ['', []], true)) {
             $values['allowedUploadVolumes'] = 'none';
         }
+        $values = $this->normalizeQuickSetupStartingPoints($values);
         if (\array_key_exists('defaults', $values) && !$values['defaults'] instanceof Defaults) {
             $values['defaults']['twigAccess'] ??= $this->defaults->twigAccess;
             $values['defaults'] = new Defaults($values['defaults']);
@@ -274,6 +291,20 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
                 }
             }],
             'externalIntegrationIcon' => ['nullable', 'string', 'regex:/^[a-z0-9-]{1,100}$/D'],
+            'controlPanelIcon' => ['nullable', 'string', 'regex:/^[a-z0-9-]{1,100}$/D'],
+            'headlessEnabled' => ['boolean'],
+            'requireMcpDestructiveConfirmation' => ['boolean'],
+            'allowMcpSubmissionValues' => ['boolean'],
+            'allowEmailResponses' => ['boolean'],
+            'emailResponseWorkflow' => ['required', 'in:'.implode(',', [
+                self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL,
+                self::EMAIL_RESPONSE_WORKFLOW_EXPECTED,
+                self::EMAIL_RESPONSE_WORKFLOW_TRACK_UNTIL_REPLIED,
+            ])],
+            'emailResponseSubject' => ['nullable', 'string', 'max:255'],
+            'emailResponseGreeting' => ['nullable', 'string', 'max:2000'],
+            'emailResponseSignature' => ['nullable', 'string', 'max:2000'],
+            'emailReplyRetentionDays' => ['nullable', 'integer', 'min:1', 'max:36500'],
             'formTemplateDirectory' => ['nullable', function (string $attribute, mixed $value, \Closure $fail): void {
                 $absolutePath = $this->getAbsolutePath($value);
 
@@ -316,6 +347,18 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
         }
 
         return 'none';
+    }
+
+    public function getEmailReplyRetentionDays(): ?int
+    {
+        $value = (string) $this->emailReplyRetentionDays;
+        if (!preg_match('/^\s*\+?[0-9]+\s*$/D', $value)) {
+            return null;
+        }
+
+        $days = (int) $value;
+
+        return $days >= 1 && $days <= 36500 ? $days : null;
     }
 
     public function validateExternalIntegrations(string $attribute): void
@@ -581,6 +624,18 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
      * renders with no selected option and the browser submits the first one ('1'),
      * silently enabling the setting on the next save. Store '1' / '0' instead.
      */
+    private function normalizeQuickSetupStartingPoints(array $values): array
+    {
+        $defaults = $values['defaults'] ?? null;
+        $legacyValue = \is_array($defaults) ? ($defaults['allowQuickSetupStartingPoints'] ?? null) : null;
+        $value = $values['allowQuickSetupStartingPoints'] ?? $legacyValue;
+        if (null !== $value) {
+            $values['allowQuickSetupStartingPoints'] = BooleanHelper::normalize($value);
+        }
+
+        return $values;
+    }
+
     private function normalizeBooleanStrings(): void
     {
         static $booleanProperties = null;

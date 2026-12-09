@@ -15,6 +15,7 @@ namespace Solspace\Freeform\Models;
 
 use CraftCms\Cms\Support\Url;
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Attributes\Property\Input\TabularData;
 use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
@@ -151,12 +152,16 @@ class IntegrationModel
         }
 
         if ($property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
-            $isEnvVariable = StringHelper::isEnvVariable($value);
-            if ($isEnvVariable) {
+            if (null === $value || StringHelper::isEnvVariable($value)) {
                 return $value;
             }
 
-            return SecurityHelper::decrypt($value);
+            $decoded = SecurityHelper::decrypt($value);
+            if ($property instanceof TabularData) {
+                return false === $decoded ? [] : (json_decode($decoded, true) ?? []);
+            }
+
+            return $decoded;
         }
 
         if ($property->hasFlag(IntegrationInterface::FLAG_READONLY)) {

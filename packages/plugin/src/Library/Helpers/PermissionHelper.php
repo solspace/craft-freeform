@@ -91,6 +91,16 @@ class PermissionHelper
         }
     }
 
+    public static function requireFormManagePermission(int $formId): void
+    {
+        self::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+
+        $permission = Freeform::PERMISSION_FORMS_MANAGE;
+        if (!self::checkPermission($permission) && !self::checkPermission(self::prepareNestedPermission($permission, $formId))) {
+            throw new AccessDeniedHttpException('User is not permitted to manage this form.');
+        }
+    }
+
     /**
      * Fetches all nested allowed permission IDs from a nested permission set.
      */
@@ -143,16 +153,16 @@ class PermissionHelper
      */
     public static function isAdmin(): bool
     {
-        if (self::isConsole() && !self::$authenticatedUserContext) {
+        if (self::isConsole()) {
             return true;
         }
 
         return craftAuth()->user()?->isAdmin() ?? false;
     }
 
-    private static function isConsole(): bool
+    public static function isConsole(): bool
     {
-        return app()->runningInConsole();
+        return !self::$authenticatedUserContext && app()->runningInConsole();
     }
 
     private static function permissionsEnabled(): bool

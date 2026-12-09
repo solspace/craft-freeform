@@ -4,18 +4,24 @@ namespace Solspace\Freeform\Integrations\Captchas;
 
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\CaptchaResolver;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
+use Solspace\Freeform\Events\Forms\AfterFieldValidationEvent;
 use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderCaptchasEvent;
+use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
+use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Forms\SetPropertiesEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
 use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Integrations\Captchas\CaptchaEu\CaptchaEu;
 use Solspace\Freeform\Integrations\Captchas\FriendlyCaptcha\FriendlyCaptcha;
 use Solspace\Freeform\Integrations\Captchas\hCaptcha\hCaptcha;
+use Solspace\Freeform\Integrations\Captchas\Question\Question;
 use Solspace\Freeform\Integrations\Captchas\ReCaptcha\ReCaptcha;
+use Solspace\Freeform\Integrations\Captchas\Snaptcha\Snaptcha;
 use Solspace\Freeform\Integrations\Captchas\Turnstile\Turnstile;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Library\Attributes\Attributes;
@@ -31,7 +37,8 @@ class CaptchasBundle extends FeatureBundle
     public const KEY_CAPTCHA_PROPERTIES = 'captchas';
     public const KEY_CAPTCHA_PROPERTY_STACK = 'captchaPropertyStack';
 
-    private array $renderedManually = [];
+    /** @var \WeakMap<Form, true> */
+    private \WeakMap $renderedManually;
 
     public function __construct(
         private FormIntegrationsProvider $formIntegrationsProvider,
@@ -39,6 +46,8 @@ class CaptchasBundle extends FeatureBundle
         private FormMonitorProvider $formMonitorProvider,
         ?FreeformDispatcher $dispatcher = null,
     ) {
+        $this->renderedManually = new \WeakMap();
+
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(RenderCaptchasEvent::class, [$this, 'renderCaptchaManually'])
         ;
@@ -55,7 +64,12 @@ class CaptchasBundle extends FeatureBundle
             ->listen(BeforeValidateEvent::class, [$this, 'triggerValidation'])
         ;
 
-        ($dispatcher ?? app(FreeformDispatcher::class))
+        $dispatcher ??= app(FreeformDispatcher::class);
+        $dispatcher->listen(AfterFieldValidationEvent::class, [$this, 'validateSnaptcha']);
+        $dispatcher->listen(CollectScriptsEvent::class, [$this, 'collectScripts']);
+        $dispatcher->listen(PrepareAjaxResponsePayloadEvent::class, [$this, 'attachSnaptchaTokens']);
+
+        $dispatcher
             ->listen(RegisterIntegrationTypesEvent::class, [$this, 'registerTypes'])
         ;
 
@@ -71,17 +85,17 @@ class CaptchasBundle extends FeatureBundle
     public function renderCaptchaManually(RenderTagEvent $event): void
     {
         if ($this->attachHtmlElement($event)) {
-            $this->renderedManually[] = spl_object_hash($event->getForm());
+            $this->renderedManually[$event->getForm()] = true;
         }
     }
 
     public function attachHtmlElement(RenderTagEvent $event): bool
     {
-        if (isset($this->renderedManually[spl_object_hash($event->getForm())])) {
+        $form = $event->getForm();
+        if (isset($this->renderedManually[$form])) {
             return false;
         }
 
-        $form = $event->getForm();
         if (!$form->isLastPage()) {
             return false;
         }
@@ -141,7 +155,8 @@ class CaptchasBundle extends FeatureBundle
         }
 
         $form = $event->getForm();
-        if (!$form->isLastPage()) {
+        $lastPage = $form->isLastPage();
+        if (!$lastPage && !$form->isGraphQLPosted()) {
             return;
         }
 
@@ -151,7 +166,52 @@ class CaptchasBundle extends FeatureBundle
 
         $integrations = $this->getCaptchasForForm($form);
         foreach ($integrations as $integration) {
-            $integration->validate($form);
+            if (!$integration instanceof Snaptcha && ($lastPage || $integration instanceof ChallengeIntegration)) {
+                $integration->validate($form);
+            }
+        }
+    }
+
+    public function validateSnaptcha(ValidationEvent $event): void
+    {
+        $form = $event->getForm();
+        if (!$event->isValid || !$form->isValid() || (!$form->isLastPage() && !$form->isGraphQLPosted()) || $form->isMarkedAsSpam()) {
+            return;
+        }
+
+        if ($this->settingsService->isBypassSpamCheckOnLoggedInUsers() && craftAuth()->id()) {
+            return;
+        }
+
+        if ($this->formMonitorProvider->isRequestFromFormMonitor($form)) {
+            return;
+        }
+
+        foreach ($this->getCaptchasForForm($form) as $integration) {
+            if ($integration instanceof Snaptcha) {
+                $integration->validate($form);
+            }
+        }
+
+        if ($form->hasErrors()) {
+            $event->setValidationOverride(false);
+        }
+    }
+
+    public function collectScripts(CollectScriptsEvent $event): void
+    {
+        $event->addScript('captcha-eu', CaptchaEu::SCRIPT);
+        $event->addScript('snaptcha', Snaptcha::SCRIPT);
+    }
+
+    public function attachSnaptchaTokens(PrepareAjaxResponsePayloadEvent $event): void
+    {
+        $form = $event->getForm();
+        if (!$form->isGraphQLPosted() && !$form->isHeadlessPosted()) {
+            $tokens = $form->getProperties()->get(Snaptcha::RESPONSE_TOKENS, []);
+            if ($tokens) {
+                $event->add('snaptchaTokens', $tokens);
+            }
         }
     }
 
@@ -197,12 +257,30 @@ class CaptchasBundle extends FeatureBundle
         return $attributes;
     }
 
+    public static function getGraphQLResponse(Form $form, string $name): ?string
+    {
+        $arguments = $form->getGraphQLArguments();
+        $multiple = $arguments['captchas'] ?? [];
+        $responses = [$arguments['captcha'] ?? null, ...(\is_array($multiple) ? array_values($multiple) : [])];
+        foreach ($responses as $response) {
+            if (\is_array($response) && ($response['name'] ?? null) === $name
+                && \is_string($response['value'] ?? null) && '' !== trim($response['value'])) {
+                return $response['value'];
+            }
+        }
+
+        return null;
+    }
+
     public function registerTypes(RegisterIntegrationTypesEvent $event): void
     {
         $event->addType(ReCaptcha::class);
         $event->addType(hCaptcha::class);
         $event->addType(Turnstile::class);
         $event->addType(FriendlyCaptcha::class);
+        $event->addType(CaptchaEu::class);
+        $event->addType(Question::class);
+        $event->addType(Snaptcha::class);
     }
 
     public function processOptions(SetPropertiesEvent $event): void

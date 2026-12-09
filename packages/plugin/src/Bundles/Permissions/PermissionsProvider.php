@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Permissions;
 use CraftCms\Cms\Edition;
 use CraftCms\Cms\Support\Facades\UserPermissions;
 use CraftCms\Cms\User\Elements\User;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 
 use function CraftCms\Cms\craftAuth;
 
@@ -37,7 +38,7 @@ class PermissionsProvider
 
     public function isConsole(): bool
     {
-        return app()->runningInConsole();
+        return PermissionHelper::isConsole();
     }
 
     public function getCurrentUser(): ?User

@@ -22,3 +22,5 @@
   outline: 2px solid var(--ff-color-border-focus, Highlight);
   outline-offset: 3px;
 }
+
+.ff-daisy-form[data-theme=light] .freeform-upload-requirements{margin:.5rem 0 0}

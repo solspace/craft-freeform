@@ -34,7 +34,7 @@ class FormFieldType extends Field
 
     public static function icon(): string
     {
-        return '@freeform/icon-mask.svg';
+        return Freeform::getInstance()->getControlPanelIcon();
     }
 
     // Craft 4

@@ -395,7 +395,7 @@ describe("Activity recording settings", () => {
     ).toBe(true);
   });
 
-  it("waits for native switch upgrades and keeps saved custom exclusions", async () => {
+  it("keeps saved custom exclusions when Craft replaces the settings during switch upgrades", async () => {
     await mount(
       "custom",
       false,
@@ -403,6 +403,8 @@ describe("Activity recording settings", () => {
       "activity",
       true,
     );
+    const root = document.querySelector("[data-activity-settings]")!;
+    root.replaceWith(root.cloneNode(true));
     defineNativeSwitches();
     await vi.waitFor(() => {
       expect(

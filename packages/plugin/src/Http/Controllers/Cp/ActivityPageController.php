@@ -27,6 +27,7 @@ use Solspace\Freeform\Library\Activity\ActivityQuery;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Resources\ActivityLegacyAsset;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
+use Solspace\Freeform\Library\Resources\SettingsCardsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Services\ActivityService;
@@ -463,6 +464,8 @@ final class ActivityPageController
 
     private function renderSettings(object $settings): Response
     {
+        SoftAssetRegistrar::register(SettingsCardsLegacyAsset::class);
+
         return $this->renderCpTemplate('freeform/settings/activity', [
             'settings' => $settings,
             'loggingStyle' => $settings->getEffectiveLoggingStyle(),

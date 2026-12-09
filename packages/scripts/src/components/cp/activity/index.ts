@@ -21,7 +21,7 @@ const craftUi = window as typeof window & {
   hljs?: { highlightElement(element: HTMLElement): void };
 };
 
-whenCpReady(async () => {
+whenCpReady(async function initializeActivity() {
   const settingsRoot = document.querySelector<HTMLElement>(
     "[data-activity-settings]",
   );
@@ -49,6 +49,10 @@ whenCpReady(async () => {
           (option) => (option as NativeActivitySwitch).updateComplete,
         ),
       );
+      // Craft can replace the bridged settings fragment during switch hydration.
+      if (!settingsRoot.isConnected) {
+        return initializeActivity();
+      }
     }
     const switches = new Map(
       options.map((option) => {

@@ -80,9 +80,10 @@ class ElementsBundle extends FeatureBundle
 
             $this->dispatcher->dispatch(new AfterValidateEvent($form, $integration, $element));
 
-            if ($element->hasErrors()) {
+            $errors = $element->errors();
+            if ($errors->isNotEmpty()) {
                 $this->mappingHelper->attachErrors($form, $element, $integration);
-                $logger->debug('Element integration validation failed', ['form' => $form->getHandle(), 'errors' => $element->getErrors()]);
+                $logger->debug('Element integration validation failed', ['form' => $form->getHandle(), 'errors' => $errors->getMessages()]);
             }
         }
     }

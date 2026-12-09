@@ -270,8 +270,9 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
                 $this->storeSubmission($form, $submission);
             }
 
-            if ($submission->hasErrors()) {
-                $form->addErrors(array_keys($submission->getErrors()));
+            $errors = $submission->errors();
+            if ($errors->isNotEmpty()) {
+                $form->addErrors($errors->keys());
             }
 
             $this->markFormAsSubmitted($form);

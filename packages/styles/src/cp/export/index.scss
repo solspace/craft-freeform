@@ -179,11 +179,31 @@
   }
 }
 
-.ff-export-field-table {
+.ff-export-profile-columns {
+  display: grid;
+  align-items: start;
+  gap: var(--c-spacing-xl);
+
+  > section { min-inline-size: 0; }
+  h2 { margin-block: 0 var(--c-spacing-xs); }
+
+  @media (min-width: 1200px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ff-export-profile-instructions {
+  color: var(--c-text-quiet);
+  margin-block: 0 var(--c-spacing-md);
+}
+
+table.ff-export-field-table {
   border-collapse: collapse;
+  table-layout: fixed;
   th, td { padding: 8px; vertical-align: middle; }
-  .ff-export-drag-cell { width: 32px; }
-  .ff-export-enabled-cell { width: 88px; }
+  col.ff-export-drag-cell { width: 40px; }
+  col.ff-export-enabled-cell { width: 88px; }
   .move { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--c-text-quiet); cursor: grab; }
   .move craft-icon { width: 16px; height: 16px; font-size: 16px; }
+  td:last-child { overflow-wrap: anywhere; }
 }

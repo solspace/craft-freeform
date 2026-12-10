@@ -147,15 +147,16 @@
 
         <hr>
 
-        <div class="field">
-            <div class="heading">
-                <label>{{ "Fields to export"|t('freeform') }}</label>
-                <div class="instructions">
-                    <p>{{ "Specify the fields you wish to export and their order."|t('freeform') }}</p>
-                </div>
-            </div>
-            <div class="input">
+        <div class="ff-export-profile-columns">
+            <section aria-labelledby="export-fields-heading">
+                <h2 id="export-fields-heading">{{ "Fields to export"|t('freeform') }}</h2>
+                <p class="ff-export-profile-instructions">{{ "Specify the fields you wish to export and their order."|t('freeform') }}</p>
                 <table id="field-settings" class="data fullwidth cp-table ff-export-field-table">
+                    <colgroup>
+                        <col class="ff-export-drag-cell">
+                        <col class="ff-export-enabled-cell">
+                        <col>
+                    </colgroup>
                     <thead>
                     <tr>
                         <th class="ff-export-drag-cell"><span class="visually-hidden">{{ 'Reorder'|t('app') }}</span></th>
@@ -183,48 +184,41 @@
                     {% endfor %}
                     </tbody>
                 </table>
-            </div>
-        </div>
+            </section>
 
-            <div class="field">
-                <div class="heading">
-                    <label>{{ "Filters"|t('app') }}</label>
-                    <div class="instructions">
-                        <p>{{ 'Choose **{like}** to match part of a value. For example, `cat%` matches values that start with `cat`. For Checkboxes, put the option value in double quotes with `%` on both sides, as in `%"option a"%`.'|t('freeform', { like: 'Like'|t('freeform') })|md(inlineOnly=true, encode=true) }}</p>
-                    </div>
-                </div>
-                <div class="input">
-                    {{ forms.editableTableHtml({
-                        id: 'export-filters',
-                        name: 'filters',
-                        cols: {
-                            field: {
-                                heading: 'Field'|t('freeform'),
-                                type: 'select',
-                                options: profile.fieldDescriptors|map(field => { label: field.label, value: field.id }),
-                            },
-                            type: {
-                                heading: 'Filter Type'|t('freeform'),
-                                type: 'select',
-                                options: {
-                                    '=': 'Equal To'|t('freeform'),
-                                    '!=': 'Not Equal To'|t('freeform'),
-                                    'like': 'Like'|t('freeform'),
-                                    'not-like': 'Not Like'|t('freeform'),
-                                },
-                            },
-                            value: {
-                                heading: 'Value'|t('app'),
-                                type: 'multiline',
-                                code: true,
+            <section aria-labelledby="export-filters-heading">
+                <h2 id="export-filters-heading">{{ "Filters"|t('app') }}</h2>
+                <p class="ff-export-profile-instructions">{{ 'Choose **{like}** to match part of a value. For example, `cat%` matches values that start with `cat`. For Checkboxes, put the option value in double quotes with `%` on both sides, as in `%"option a"%`.'|t('freeform', { like: 'Like'|t('freeform') })|md(inlineOnly=true, encode=true) }}</p>
+                {{ forms.editableTableHtml({
+                    id: 'export-filters',
+                    name: 'filters',
+                    cols: {
+                        field: {
+                            heading: 'Field'|t('freeform'),
+                            type: 'select',
+                            options: profile.fieldDescriptors|map(field => { label: field.label, value: field.id }),
+                        },
+                        type: {
+                            heading: 'Filter Type'|t('freeform'),
+                            type: 'select',
+                            options: {
+                                '=': 'Equal To'|t('freeform'),
+                                '!=': 'Not Equal To'|t('freeform'),
+                                'like': 'Like'|t('freeform'),
+                                'not-like': 'Not Like'|t('freeform'),
                             },
                         },
-                        rows: profile.filters ?? [],
-                        allowAdd: true,
-                        allowDelete: true,
-                    })|raw }}
-                </div>
-            </div>
+                        value: {
+                            heading: 'Value'|t('app'),
+                            type: 'multiline',
+                            code: true,
+                        },
+                    },
+                    rows: profile.filters ?? [],
+                    allowAdd: true,
+                    allowDelete: true,
+                })|raw }}
+            </section>
 
         </div>
 
@@ -277,59 +271,6 @@
 
         @media (max-width: 768px) {
             #date-range .field > .input { width: 100%; }
-        }
-
-        .ff-export-profile-columns {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            align-items: start;
-            gap: 24px;
-        }
-
-        .ff-export-profile-columns > .field {
-            min-width: 0;
-            margin: 0;
-        }
-
-        .ff-export-profile-columns .instructions code {
-            white-space: nowrap;
-        }
-
-        @media (min-width: 1200px) {
-            .ff-export-profile-columns {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-        #export-filters {
-            table-layout: fixed;
-        }
-
-        #export-filters th:nth-child(1) {
-            width: 40%;
-        }
-
-        #export-filters th:nth-child(2) {
-            width: 25%;
-        }
-
-        #export-filters th[scope="colgroup"] {
-            box-sizing: border-box;
-            width: calc(var(--touch-target-size, 24px) + 2 * var(--xs, 4px) + 1px);
-            padding-inline: 0;
-        }
-
-        #export-filters td.action {
-            text-align: center;
-        }
-
-        #export-filters .select,
-        #export-filters select {
-            max-width: 100%;
-        }
-
-        #export-filters select {
-            text-overflow: ellipsis;
         }
     </style>
 {% endblock %}

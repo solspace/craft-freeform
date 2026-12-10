@@ -208,28 +208,36 @@ class ExportNotifications extends FeatureBundle
         $fileName = $mailer->renderString($notification->fileName ?? '', $variables);
 
         $exportFile = tmpfile();
-        $exporter->export($exportFile);
-
-        $message->attachContent(
-            $exportFile,
-            [
-                'fileName' => $fileName.'.'.$exporter->getFileExtension(),
-                'contentType' => $exporter->getMimeType(),
-            ]
-        );
-
-        $emailLogContext = [
-            'recipients' => $recipients->emailsToArray(),
-            'processedRecipients' => $processedRecipients,
-        ];
-
-        if (!app()->runningInConsole()) {
-            $emailLogContext['message'] = $message;
+        if (false === $exportFile) {
+            throw new \RuntimeException('Could not create a temporary export file.');
         }
 
-        $logger->info("ExportNotifications {$logMethod} - {$notification->name} - Sending email", $emailLogContext);
+        try {
+            $exporter->export($exportFile);
 
-        Freeform::getInstance()->activity->observeEmail(static fn () => $message->send(), 3);
+            $message->attach(
+                stream_get_meta_data($exportFile)['uri'],
+                [
+                    'fileName' => $fileName.'.'.$exporter->getFileExtension(),
+                    'contentType' => $exporter->getMimeType(),
+                ]
+            );
+
+            $emailLogContext = [
+                'recipients' => $recipients->emailsToArray(),
+                'processedRecipients' => $processedRecipients,
+            ];
+
+            if (!app()->runningInConsole()) {
+                $emailLogContext['message'] = $message;
+            }
+
+            $logger->info("ExportNotifications {$logMethod} - {$notification->name} - Sending email", $emailLogContext);
+
+            $freeform->activity->observeEmail(static fn () => $message->send(), 3);
+        } finally {
+            fclose($exportFile);
+        }
 
         $logger->info("ExportNotifications {$logMethod} - {$notification->name} - Email sent");
         $logger->info("ExportNotifications {$logMethod} - {$notification->name} - Finished processing");

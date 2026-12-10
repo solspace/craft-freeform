@@ -252,7 +252,7 @@ class NavigationBundleTest extends TestCase
             $bundle = $this->getMockBuilder(NavigationBundle::class)->disableOriginalConstructor()->onlyMethods(['plugin'])->getMock();
             $bundle->method('plugin')->willReturn($plugin);
             $event = new RegisterCpSubnavItemsEvent(new NavItem(['id' => 'freeform', 'label' => 'Freeform']), []);
-            PermissionHelper::asAuthenticatedUser(static fn () => $bundle->registerNavigationItems($event), array_map('strtolower', $permissions));
+            PermissionHelper::asAuthenticatedUser(static fn () => $bundle->registerNavigationItems($event), $permissions);
             self::assertSame($visible, isset($event->getSubnavItems()['activity']));
             if ($visible) {
                 self::assertSame('freeform/activity', $event->getSubnavItems()['activity']['url']);

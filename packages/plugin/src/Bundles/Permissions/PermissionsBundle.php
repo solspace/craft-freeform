@@ -4,8 +4,6 @@ namespace Solspace\Freeform\Bundles\Permissions;
 
 use CraftCms\Cms\Edition;
 use CraftCms\Cms\User\Data\Permission;
-use CraftCms\Cms\User\Data\PermissionGroup;
-use CraftCms\Cms\User\UserPermissions;
 use Illuminate\Support\Collection;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -14,31 +12,13 @@ use Solspace\Freeform\Models\Eloquent\LimitedUsersRepository;
 use Solspace\Freeform\Records\LimitedUsersRecord;
 use Solspace\Freeform\Records\SoftLimitedUsersRecord;
 
-/**
- * {@see UserPermissions::registerPermissionGroup()} with nested {@see Permission} tree.
- */
 class PermissionsBundle extends FeatureBundle
 {
-    public function __construct()
-    {
-        // Gate: BundleLoader may resolve twice during boot /
-        // Package discover — Craft 6 throws if handle already registered.
-        try {
-            app(UserPermissions::class)->registerPermissionGroup(
-                'plugin:freeform',
-                fn (): ?PermissionGroup => $this->permissionGroup(),
-            );
-        } catch (\InvalidArgumentException $e) {
-            if (!str_contains($e->getMessage(), 'already registered')) {
-                throw $e;
-            }
-        }
-    }
-
-    private function permissionGroup(): ?PermissionGroup
+    /** @return list<Permission> */
+    public function getPermissions(): array
     {
         if (Edition::Solo === Edition::get()) {
-            return null;
+            return [];
         }
 
         $forms = $this->plugin()->forms->getAllFormNames();
@@ -76,11 +56,7 @@ class PermissionsBundle extends FeatureBundle
             $this->getDelegationPermissions(),
         );
 
-        return new PermissionGroup(
-            handle: 'plugin:freeform',
-            heading: $this->plugin()->name,
-            permissions: $this->toPermissions($permissions),
-        );
+        return $this->toPermissions($permissions)->all();
     }
 
     /**

@@ -22,14 +22,8 @@ class PermissionsProvider
 
         $permissionList = UserPermissions::getPermissionsByUserId($user->getId())->all();
         foreach ($permissionList as $permission) {
-            if (str_starts_with($permission, $name)) {
-                if (!str_contains($permission, ':')) {
-                    continue;
-                }
-
-                [, $permissionId] = explode(':', $permission);
-
-                return (int) $permissionId;
+            if (str_starts_with(strtolower($permission), $name.':')) {
+                return (int) substr($permission, \strlen($name) + 1);
             }
         }
 

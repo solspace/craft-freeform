@@ -47,6 +47,7 @@ use Solspace\Freeform\Bundles\Fields\FieldProvider;
 use Solspace\Freeform\Bundles\Form\FormUserProvider;
 use Solspace\Freeform\Bundles\Mcp\McpRegistration;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTemplateProvider;
+use Solspace\Freeform\Bundles\Permissions\PermissionsBundle;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
 use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleProvider;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
@@ -606,6 +607,11 @@ class Freeform extends Plugin
     public function getReadOnlySettingsResponse(): RedirectResponse
     {
         return $this->getSettingsResponse();
+    }
+
+    protected function getPermissions(): array
+    {
+        return app(PermissionsBundle::class)->getPermissions();
     }
 
     protected static function createSettings(): Settings

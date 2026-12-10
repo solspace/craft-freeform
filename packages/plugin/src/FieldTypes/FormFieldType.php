@@ -4,19 +4,22 @@ namespace Solspace\Freeform\FieldTypes;
 
 use CraftCms\Cms\Element\Contracts\ElementInterface;
 use CraftCms\Cms\Field\Field;
+use CraftCms\Cms\Field\FieldContext;
 use CraftCms\Cms\Gql\Gql as GqlService;
 use CraftCms\Cms\Gql\GqlHelper;
 use CraftCms\Cms\Support\Query;
+use CraftCms\Cms\Ui\Contracts\Control;
+use CraftCms\Cms\Ui\Controls\Choice;
+use CraftCms\Cms\Ui\Nodes\Field as UiField;
+use CraftCms\Cms\Ui\Ui;
+use CraftCms\Cms\Ui\UiContext;
 use GraphQL\Type\Definition\Type;
 use Solspace\Freeform\Bundles\GraphQL\Arguments\FormArguments;
 use Solspace\Freeform\Bundles\GraphQL\Interfaces\FormInterface;
 use Solspace\Freeform\Bundles\GraphQL\Resolvers\FormResolver;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
-use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
-
-use function CraftCms\Cms\template;
 
 class FormFieldType extends Field
 {
@@ -34,7 +37,7 @@ class FormFieldType extends Field
 
     public static function icon(): string
     {
-        return Freeform::getInstance()->getControlPanelIcon();
+        return 'file-pen';
     }
 
     // Craft 4
@@ -50,7 +53,7 @@ class FormFieldType extends Field
         return Query::TYPE_INTEGER;
     }
 
-    public function getInputHtml(mixed $value, ?ElementInterface $element = null): string
+    public function uiControl(FieldContext $context): Control
     {
         $freeform = Freeform::getInstance();
 
@@ -63,28 +66,22 @@ class FormFieldType extends Field
             $allowedIds = $freeform->forms->getAllFormIds();
         }
 
-        if ('*' !== $this->forms && \is_array($this->forms)) {
+        if (\is_array($this->forms) && !\in_array('*', $this->forms, true)) {
             $allowedIds = array_intersect($this->forms, $allowedIds);
         }
 
-        $formOptions = ['' => Freeform::t('Select a form')];
-
+        $options = [];
         foreach ($forms as $form) {
-            if (!\is_array($form) && !$form instanceof Form) {
-                continue;
-            }
-
             if (\in_array($form->getId(), $allowedIds)) {
-                $formOptions[(int) $form->getId()] = $form->getName();
+                $options[] = ['value' => (string) $form->getId(), 'label' => $form->getName()];
             }
         }
 
-        return template('freeform/_components/fieldTypes/form', [
-            'name' => $this->handle,
-            'forms' => $forms,
-            'formOptions' => $formOptions,
-            'selectedForm' => $value instanceof Form ? $value->getId() : null,
-        ]);
+        return Choice::make($context->path)
+            ->options($options)
+            ->placeholder(Freeform::t('Select a form'))
+            ->value($context->value instanceof Form ? (string) $context->value->getId() : null)
+        ;
     }
 
     public function serializeValue(mixed $value, ?ElementInterface $element = null): mixed
@@ -119,27 +116,21 @@ class FormFieldType extends Field
         return $gqlType;
     }
 
-    public function getSettingsHtml(): ?string
+    public function settingsUi(UiContext $context = new UiContext()): Ui
     {
-        $forms = Freeform::getInstance()->forms->getAllFormNames();
+        $options = [];
+        foreach (Freeform::getInstance()->forms->getAllFormNames() as $id => $name) {
+            $options[] = ['value' => (string) $id, 'label' => $name];
+        }
 
-        return Cp::checkboxSelectFieldHtml([
-            'label' => Freeform::t('Available Forms'),
-            'instructions' => Freeform::t('Select which forms should be available for selection.'),
-            'name' => 'forms',
-            'showAllOption' => true,
-            'values' => $this->forms,
-            'errors' => $this->getErrors('forms'),
-            'options' => array_map(
-                static fn ($name, $id) => ['label' => $name, 'value' => $id],
-                $forms,
-                array_keys($forms)
-            ),
+        return Ui::make([
+            UiField::make(Freeform::t('Available Forms'))
+                ->instructions(Freeform::t('Select which forms should be available for selection.'))
+                ->control(Choice::make('forms')
+                    ->multiple()
+                    ->options($options)
+                    ->allOption(value: '*')
+                    ->value(array_map('strval', (array) $this->forms))),
         ]);
-    }
-
-    protected function optionsSettingLabel(): string
-    {
-        return Freeform::t('Freeform Options');
     }
 }

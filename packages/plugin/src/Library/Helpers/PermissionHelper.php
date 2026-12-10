@@ -20,7 +20,7 @@ class PermissionHelper
         $previous = self::$authenticatedUserContext;
         $previousPermissions = self::$authenticatedPermissions;
         self::$authenticatedUserContext = true;
-        self::$authenticatedPermissions = $permissions;
+        self::$authenticatedPermissions = null === $permissions ? null : array_map('strtolower', $permissions);
 
         try {
             return $callback();
@@ -65,7 +65,7 @@ class PermissionHelper
 
             $permissionList = UserPermissions::getPermissionsByUserId($user->id)->all();
             foreach ($permissionList as $permission) {
-                if (str_starts_with($permission, $permissionName)) {
+                if (str_starts_with(strtolower($permission), $permissionName)) {
                     return true;
                 }
             }
@@ -123,14 +123,8 @@ class PermissionHelper
 
             $permissionList = UserPermissions::getPermissionsByUserId($user->id)->all();
             foreach ($permissionList as $permission) {
-                if (str_starts_with($permission, $permissionName)) {
-                    if (!str_contains($permission, ':')) {
-                        continue;
-                    }
-
-                    [$name, $id] = explode(':', $permission);
-
-                    $idList[] = $id;
+                if (str_starts_with(strtolower($permission), $permissionName.':')) {
+                    $idList[] = substr($permission, \strlen($permissionName) + 1);
                 }
             }
 

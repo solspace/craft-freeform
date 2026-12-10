@@ -1,0 +1,29 @@
+<freeform-overview-search>
+    <craft-input-search class="ff-overview-search-input" label="{{ label }}" placeholder="{{ placeholder }}">
+        <input slot="input"
+               type="search"
+               id="ff-overview-search"
+               aria-label="{{ label }}"
+               aria-controls="ff-overview-search-content"
+               placeholder="{{ placeholder }}">
+    </craft-input-search>
+    {% include 'freeform/_components/overview-search' with {
+        cards,
+        cardGroups: cardGroups ?? null,
+        permissionCards,
+        editionCards,
+        emptyMessage,
+        native: true,
+    } only %}
+</freeform-overview-search>
+
+{% css %}
+freeform-overview-search {
+    display: block;
+}
+
+freeform-overview-search > .ff-overview-search-input {
+    display: block;
+    margin-block-end: var(--c-spacing-lg);
+}
+{% endcss %}

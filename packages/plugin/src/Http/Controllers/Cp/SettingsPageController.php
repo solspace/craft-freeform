@@ -2,10 +2,16 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Cp\Data\ActionItem;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Gql;
 use CraftCms\Cms\Support\Facades\Plugins;
 use CraftCms\Cms\Support\File;
 use CraftCms\Cms\Support\Flash;
+use CraftCms\Cms\Support\Url;
+use CraftCms\Cms\Ui\Nodes\TemplateContent;
+use CraftCms\Cms\Ui\Ui;
+use CraftCms\Cms\View\TemplateMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +43,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+use function CraftCms\Cms\template;
+
 /**
  * Native Craft 6 CP: Settings pages + mutations.
  *
@@ -62,16 +70,18 @@ final class SettingsPageController
         private readonly SettingsService $settings,
     ) {}
 
-    public function index(): RedirectResponse|Response
+    public function index(): CpScreenResponse|RedirectResponse
     {
         $this->requireSettingsAccess();
         if (!$this->settings->isAllowAdminEdit()) {
             return $this->redirectToCp('freeform/settings/statuses');
         }
 
+        $freeform = Freeform::getInstance();
+        $title = Freeform::t('Settings');
         $navigation = $this->settings->getSettingsNavigation();
         $cards = $this->settings->getOverviewCards($navigation);
-        $overview = OverviewCardHelper::groupByAccess($cards, Freeform::getInstance()->edition());
+        $overview = OverviewCardHelper::groupByAccess($cards, $freeform->edition());
 
         $cardGroups = [];
         foreach ($overview['cards'] as $card) {
@@ -80,12 +90,35 @@ final class SettingsPageController
             $cardGroups[$handle]['cards'][] = $card;
         }
 
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SettingsLegacyAsset::class);
+        $crumbItems = [];
+        foreach ($navigation as $handle => $item) {
+            if (!isset($item['heading'])) {
+                $crumbItems[] = new ActionItem()
+                    ->label(strip_tags($item['title']))
+                    ->href(Url::cpUrl('freeform/settings/'.$handle))
+                ;
+            }
+        }
 
-        return $this->renderCpTemplate('freeform/settings/overview', $overview + [
-            'navItems' => $navigation,
+        $content = template('freeform/_components/native-overview-search', $overview + [
             'cardGroups' => $cardGroups,
-        ]);
+            'label' => Freeform::t('Search settings'),
+            'placeholder' => Freeform::t('Search settings…'),
+            'emptyMessage' => Freeform::t('No settings pages match your search.'),
+        ], TemplateMode::Cp);
+
+        return new CpScreenResponse()
+            ->title($title)
+            ->selectedSubnavItem('settings')
+            ->crumbs([
+                new ActionItem()->label($freeform->name)->href(Url::cpUrl('freeform')),
+                new ActionItem()->label($title)->items($crumbItems),
+            ])
+            ->ui(
+                Ui::make([TemplateContent::make('freeform-settings-overview', $content)->trusted()]),
+                props: ['contentMaxWidth' => false],
+            )
+        ;
     }
 
     public function defaultView(): RedirectResponse

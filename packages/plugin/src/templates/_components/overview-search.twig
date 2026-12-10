@@ -18,10 +18,9 @@
        data-message="{{ emptyMessage }}"></p>
 </div>
 
-{% js %}
-    (() => {
-        const overview = document.getElementById('ff-overview-search-content');
-        const input = document.getElementById('ff-overview-search');
+{% set searchScript %}
+(() => {
+    function mountSearch(overview, input) {
         const emptyMessage = overview.querySelector('[role="status"]');
         const pageCards = overview.querySelector('#ff-overview-browse-results');
         const results = overview.querySelector('.ff-overview-search-results');
@@ -151,10 +150,39 @@
         }
 
         input.addEventListener('input', filterCards);
-        window.addEventListener('pageshow', filterCards);
         filterCards();
-    })();
-{% endjs %}
+
+        return filterCards;
+    }
+
+    {% if native ?? false %}
+    if (!customElements.get('freeform-overview-search')) {
+        customElements.define('freeform-overview-search', class extends HTMLElement {
+            connectedCallback() {
+                if (this.initialized) return;
+
+                const overview = this.querySelector('#ff-overview-search-content');
+                const input = this.querySelector('#ff-overview-search');
+                if (!overview || !input) return;
+
+                mountSearch(overview, input);
+                this.initialized = true;
+            }
+        });
+    }
+    {% else %}
+    const overview = document.getElementById('ff-overview-search-content');
+    const input = document.getElementById('ff-overview-search');
+    window.addEventListener('pageshow', mountSearch(overview, input));
+    {% endif %}
+})();
+{% endset %}
+
+{% if native ?? false %}
+    {% js searchScript at endBody %}
+{% else %}
+    {% js searchScript %}
+{% endif %}
 
 {% css %}
 #content-main .cp-container > :has(> #toolbar .ff-overview-search-input) {

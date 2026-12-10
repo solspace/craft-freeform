@@ -74,7 +74,10 @@ class Craft6SettingsLayoutTest extends TestCase
             'freeform/_layouts/main' => '<script id="crumbs" type="application/json">{{ crumbs|json_encode|raw }}</script>{% if fullPageForm %}<button>Save</button>{% endif %}{% block contentNotice %}{% endblock %}{% block content %}{% endblock %}',
         ]));
         foreach (['css', 'js'] as $tag) {
-            $twig->addTokenParser(new RegisterResourceTokenParser($tag, 'strlen', ['allowTagPair' => true]));
+            $twig->addTokenParser(new RegisterResourceTokenParser($tag, 'strlen', [
+                'allowTagPair' => true,
+                'allowPosition' => 'js' === $tag,
+            ]));
         }
         $twig->addFilter(new TwigFilter('t', static fn ($text) => $text));
         $twig->addFilter(new TwigFilter('hash', static fn ($text) => $text));

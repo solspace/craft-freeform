@@ -67,27 +67,41 @@
 {% endif %}
 
 {% if app('request').query('setting') %}
-    {% js %}
-        (() => {
+    {% js at head %}
+        ;(() => {
             const setting = new URLSearchParams(window.location.search).get('setting');
             const normalize = text => text.trim().replace(/\s+/g, ' ');
-            const candidates = document.querySelectorAll('#content :is(label, legend, h2, h3, h4, th, .choice-heading, .ff-settings-choice-title)');
-            const destination = [...candidates].find(element => normalize(element.textContent) === normalize(setting));
-            if (!destination) return;
 
-            for (let details = destination.closest('details'); details; details = details.parentElement.closest('details')) {
-                details.open = true;
+            function focusSetting() {
+                const candidates = document.querySelectorAll('#content :is(label, legend, h2, h3, h4, th, .choice-heading, .ff-settings-choice-title)');
+                const destination = [...candidates].find(element => normalize(element.textContent) === normalize(setting));
+                if (!destination) return false;
+
+                for (let details = destination.closest('details'); details; details = details.parentElement.closest('details')) {
+                    details.open = true;
+                }
+
+                const field = destination.closest('.field') ?? destination;
+                if (!field.getClientRects().length) return false;
+
+                field.classList.add('ff-setting-search-target');
+                field.tabIndex = -1;
+                requestAnimationFrame(() => {
+                    field.focus({preventScroll: true});
+                    field.scrollIntoView({block: 'center'});
+                });
+
+                return true;
             }
 
-            const field = destination.closest('.field') ?? destination;
-            if (!field.getClientRects().length) return;
+            if (focusSetting()) return;
 
-            field.classList.add('ff-setting-search-target');
-            field.tabIndex = -1;
-            requestAnimationFrame(() => {
-                field.focus({preventScroll: true});
-                field.scrollIntoView({block: 'center'});
+            // The bridged control panel inserts the form after the document loads.
+            const observer = new MutationObserver(() => {
+                if (focusSetting()) observer.disconnect();
             });
+            observer.observe(document.documentElement, {childList: true, subtree: true});
+            window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
         })();
     {% endjs %}
     {% css %}

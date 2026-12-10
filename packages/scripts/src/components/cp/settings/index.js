@@ -14,26 +14,33 @@ import { initToolbarEditors } from "./toolbar";
 // eslint-disable no-undef
 whenCpReady(() => {
   initColorPickers();
-  loadFormattingTemplatesScript();
   loadTemplatesModeScript();
   initializeSettingsControls();
   initializeFormBuilderSettings();
   initToolbarEditors();
   initDigestSchedules();
-
   initScriptInsertLocation();
-  const templateDefault = $("#template-default");
   loadTemplateStorageScript();
 
-  templateDefault.on("change", () => {
+  const templateDefault = document.getElementById("template-default");
+  templateDefault?.addEventListener("change", () => {
     const isBoth =
-      templateDefault.hasClass("combined") &&
-      templateDefault.hasClass("builder-templates");
-    templateDefault.toggleClass("hidden", !isBoth);
+      templateDefault.classList.contains("combined") &&
+      templateDefault.classList.contains("builder-templates");
+    templateDefault.classList.toggle("hidden", !isBoth);
   });
 
+  if (typeof $ !== "function") return;
+
+  if (
+    document.getElementById("add-formatting-template") &&
+    typeof Garnish !== "undefined"
+  ) {
+    loadFormattingTemplatesScript();
+  }
+
   const notificationsMigrator = $("#notifications-migrator");
-  if (notificationsMigrator) {
+  if (notificationsMigrator.length) {
     const button = $("#migrate", notificationsMigrator);
 
     button.on({

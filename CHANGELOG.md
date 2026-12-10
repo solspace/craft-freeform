@@ -1,5 +1,11 @@
 # Solspace Freeform Changelog
 
+## 6.0.0-beta.10 - Unreleased
+
+### Fixed
+- Fixed a JavaScript error when opening Submission Replies settings directly in Craft 6.
+- Resolved deprecation warnings in General Settings and Submission Replies.
+
 ## 6.0.0-beta.9 - 2026-12-10
 
 ### Changed

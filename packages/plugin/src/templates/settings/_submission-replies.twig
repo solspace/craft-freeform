@@ -75,7 +75,7 @@
         {% endset %}
         {{ forms.textField({
             label: 'Default Subject'|t('freeform'),
-            labelExtra: subjectActions,
+            actions: subjectActions,
             instructions: 'Use @subject to insert the submission title.'|t('freeform'),
             instructionsPosition: 'after',
             placeholder: 'Re: @subject'|t('freeform'),
@@ -96,7 +96,7 @@
         {% endset %}
         {{ forms.textareaField({
             label: 'Default Opening Greeting'|t('freeform'),
-            labelExtra: greetingActions,
+            actions: greetingActions,
             instructions: 'Use @name or @firstName to personalize the greeting. Freeform skips a personalized greeting when the name is unavailable.'|t('freeform'),
             instructionsPosition: 'after',
             id: 'emailResponseGreeting',
@@ -123,7 +123,7 @@
         {% set retentionChoices = [1, 2, 3, 4, 5, 6, 7, 14, 30, 60, 90, 120, 180, 365] %}
         {% set customRetentionDays = retentionDays and retentionDays not in retentionChoices ? retentionDays : null %}
         {% if customRetentionDays %}
-            {% set retentionChoices = retentionChoices|merge([retentionDays])|sort %}
+            {% set retentionChoices = retentionChoices|merge([retentionDays])|sort((a, b) => a <=> b) %}
         {% endif %}
         {% set retentionOptions = [{value: '', label: 'Please select'|t('freeform')}] %}
         {% for days in retentionChoices %}

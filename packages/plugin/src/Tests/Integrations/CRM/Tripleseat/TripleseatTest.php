@@ -15,6 +15,7 @@ use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
+use Solspace\Freeform\Fields\Implementations\CheckboxField;
 use Solspace\Freeform\Fields\Implementations\DropdownField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\CRM\Tripleseat\Tripleseat;
@@ -92,6 +93,38 @@ class TripleseatTest extends TestCase
         self::assertTrue($this->createIntegration()->checkConnection(new Client(['handler' => $handler])));
         self::assertSame('GET', $handler->getLastRequest()->getMethod());
         self::assertSame('/v1/locations.json', $handler->getLastRequest()->getUri()->getPath());
+    }
+
+    #[DataProvider('consentValues')]
+    public function testOnlyAffirmativeConsentIsSent(string $value, ?int $expected): void
+    {
+        $integration = $this->createIntegration();
+        $mapping = $this->createMapping()->add('gdpr_consent_granted', FieldMapItem::TYPE_RELATION, 'consent');
+        (new \ReflectionProperty(Tripleseat::class, 'leadMapping'))->setValue($integration, $mapping);
+        $field = $this->createMock(CheckboxField::class);
+        $field->method('getValue')->willReturn($value);
+        $form = $this->createMock(Form::class);
+        $form->method('get')->with('consent')->willReturn($field);
+        $handler = new MockHandler([new Response(200, [], '{"success_message":"Lead created"}')]);
+
+        $integration->push($form, new Client(['handler' => $handler]));
+
+        $lead = json_decode((string) $handler->getLastRequest()->getBody(), true)['lead'];
+        if (null === $expected) {
+            self::assertArrayNotHasKey('gdpr_consent_granted', $lead);
+        } else {
+            self::assertSame($expected, $lead['gdpr_consent_granted']);
+        }
+    }
+
+    public static function consentValues(): iterable
+    {
+        yield ['yes', 1];
+        yield ['1', 1];
+        yield ['', null];
+        yield ['0', null];
+        yield ['false', null];
+        yield ['declined', null];
     }
 
     #[DataProvider('failedResponses')]

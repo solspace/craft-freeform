@@ -102,6 +102,7 @@ class Tripleseat extends CRMIntegration
             new FieldObject('event_date', 'Event Date', FieldObject::TYPE_DATE, $category),
             new FieldObject('guest_count', 'Guest Count', FieldObject::TYPE_STRING, $category),
             new FieldObject('additional_information', 'Additional Information', FieldObject::TYPE_STRING, $category),
+            new FieldObject('gdpr_consent_granted', 'Data Collection Consent', FieldObject::TYPE_STRING, $category),
         ];
     }
 
@@ -119,6 +120,12 @@ class Tripleseat extends CRMIntegration
         }
 
         $lead = array_filter($lead, static fn ($value) => null !== $value && '' !== $value);
+        $dataCollectionConsent = $lead['gdpr_consent_granted'] ?? null;
+        unset($lead['gdpr_consent_granted']);
+        if (filter_var($dataCollectionConsent, FILTER_VALIDATE_BOOLEAN)) {
+            $lead['gdpr_consent_granted'] = 1;
+        }
+
         if (isset($lead['guest_count'])) {
             $value = (string) $lead['guest_count'];
             $selection = $this->getGuestCountSelection($form, $value);

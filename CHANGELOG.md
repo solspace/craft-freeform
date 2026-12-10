@@ -2,34 +2,31 @@
 
 ## 6.0.0-beta.8 - Unreleased
 
-### Upgrade steps
-
-- If you’re on Freeform 4 or earlier, upgrade to Freeform 4.1.32 and run all pending migrations before moving to Freeform 6.
-- Before upgrading from Craft 5 to Craft 6, pause submissions and let the Craft 5 queue finish. Craft 6 drops the legacy queue table during its upgrade.
-- If you’re already on Craft 6 and use a Laravel database queue, stop the workers and run `php craft freeform:queue:convert-legacy` to check pending and failed Freeform jobs. If the command finds entries, run it again with `--apply` before restarting the workers. For non-database queues such as Redis or SQS, finish pending jobs and resolve or archive failed jobs with the previous release.
-- Before upgrading from Freeform 5, migrate any affected forms to Pipedrive v2, HubSpot (Service Key), or Dotdigital v3 and verify their field mappings with a test submission.
+> [!IMPORTANT]
+> **Upgrade steps**
+>
+> - If you're on Freeform 4 or earlier, upgrade to Freeform 4.1.32 and run all pending migrations before moving to Freeform 6.
+> - Before upgrading from Craft 5 to Craft 6, pause submissions and let the Craft 5 queue finish. Craft 6 drops the legacy queue table during its upgrade.
+> - If you're already on Craft 6 and use a Laravel database queue, stop the workers and run `php craft freeform:queue:convert-legacy` to check pending and failed Freeform jobs. If the command finds entries, run it again with `--apply` before restarting the workers. For non-database queues such as Redis or SQS, finish pending jobs and resolve or archive failed jobs with the previous release.
+> - Before upgrading from Freeform 5, migrate any affected forms to Pipedrive v2, HubSpot (Service Key), or Dotdigital v3 and verify their field mappings with a test submission.
 
 ### Added
-
 - Added **Show Error Summary** under **Behavior → Success & Errors**. Enable it on a form to list each invalid field and its validation message in the error banner above the form. It defaults to off and works with all bundled formatting templates.
 - Added search, status previews, duplication, and bulk deletion to **Statuses**. When deleting a status, choose where its submissions move. The default status is protected from deletion.
 - Added search, duplication, and bulk deletion to **Limited Users** profiles.
 
 ### Changed
-
 - Refined the Settings and Export landing pages, settings tables, builder controls, integration screens, and survey reports to better match Craft 6 in light and dark mode. Settings search now shows matching descriptions and highlights matches.
-- Updated the **Freeform Form** and **Freeform Submissions** fields, CKEditor form picker, and Freeform permissions to use Craft 6’s native APIs.
+- Updated the **Freeform Form** and **Freeform Submissions** fields, CKEditor form picker, and Freeform permissions to use Craft 6's native APIs.
 - Renamed the `loops` notification template variable to `notification`. Existing `loops` expressions continue to work. Use the field picker to insert a field whose handle is `notification`.
 - Renamed HubSpot (Service Key) to **HubSpot**. Existing service-key connections keep their credentials and mappings.
 
 ### Fixed
-
 - Fixed sorting and table actions in the Submissions and Spam lists on Craft 6.
 - Fixed loading and saving Forms dashboard widget preferences on Craft 6.
 
 ### Removed
-
-- Removed Freeform’s runtime dependency on `craftcms/yii2-adapter`. Freeform uses Craft 6 and Laravel for its control panel, data access, migrations, validation, and queue jobs.
+- Removed Freeform's runtime dependency on `craftcms/yii2-adapter`. Freeform uses Craft 6 and Laravel for its control panel, data access, migrations, validation, and queue jobs.
 - Removed legacy migrations from Freeform 1 through 4.
 - Removed Pipedrive v1, the legacy HubSpot OAuth integration, and Dotdigital v2.
 
@@ -171,9 +168,9 @@
 
 ### Fixed
 - Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2730](https://github.com/solspace/craft-freeform/issues/2730)
-- Fixed headless File Drag & Drop so visitors can remove uploaded files and submit the files they keep. Headless projects using Freeform’s client need the updated `@solspace/freeform-core` and `@solspace/freeform-extensions` packages.
+- Fixed headless File Drag & Drop so visitors can remove uploaded files and submit the files they keep. Headless projects using Freeform's client need the updated `@solspace/freeform-core` and `@solspace/freeform-extensions` packages.
 - Removed a legacy index from the shared CRM field cache that caused Salesforce Lead fields to disappear from **Field Mapping**. [#2725](https://github.com/solspace/craft-freeform/issues/2725)
-- Fixed a regression from 5.13.6 that prevented custom submission attributes registered through Craft’s search events from being indexed. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
+- Fixed a regression from 5.13.6 that prevented custom submission attributes registered through Craft's search events from being indexed. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
 - Improved the contrast of read-only text areas in the form builder in dark mode.
 - Aligned the **No results found** message with the template list when a search returns no matches.
 
@@ -189,7 +186,7 @@
 
 ### Added
 - Added **Reply to submission** in Freeform Pro.
-  - Staff with permission can send plain-text replies from a submission, use Cc and Bcc, and insert saved field values. Sent replies are saved in the submission’s history.
+  - Staff with permission can send plain-text replies from a submission, use Cc and Bcc, and insert saved field values. Sent replies are saved in the submission's history.
   - Admins can set a default subject, greeting, and signature in **Submission Replies**. Existing Pro installs can opt in there.
   - Choose from three reply workflows.
     - **Replies are optional** lets staff reply as needed without flags. This is the default for new Pro installs.

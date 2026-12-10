@@ -53,7 +53,9 @@ class CaptchasBundle extends FeatureBundle
         ;
 
         ($dispatcher ?? app(FreeformDispatcher::class))
-            ->listen(RenderBeforeClosingTagEvent::class, [$this, 'attachHtmlElement'])
+            ->listen(RenderBeforeClosingTagEvent::class, function (RenderBeforeClosingTagEvent $event): void {
+                $this->attachHtmlElement($event);
+            })
         ;
 
         ($dispatcher ?? app(FreeformDispatcher::class))

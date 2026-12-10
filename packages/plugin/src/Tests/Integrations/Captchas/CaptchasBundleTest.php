@@ -41,13 +41,18 @@ class CaptchasBundleTest extends TestCase
         $this->dispatcher->dispatch($manualRender);
         self::assertSame([$markup], $manualRender->getChunks());
 
+        $laterMarkup = '<div data-later-listener></div>';
+        $this->dispatcher->listen(RenderBeforeClosingTagEvent::class, static function (RenderBeforeClosingTagEvent $event) use ($laterMarkup): void {
+            $event->addChunk($laterMarkup);
+        });
+
         $manualFormClosingTag = new RenderBeforeClosingTagEvent($manualForm);
         $this->dispatcher->dispatch($manualFormClosingTag);
-        self::assertSame([], $manualFormClosingTag->getChunks());
+        self::assertSame([$laterMarkup], $manualFormClosingTag->getChunks());
 
         $automaticFormClosingTag = new RenderBeforeClosingTagEvent($this->createForm());
         $this->dispatcher->dispatch($automaticFormClosingTag);
-        self::assertSame([$markup], $automaticFormClosingTag->getChunks());
+        self::assertSame([$markup, $laterMarkup], $automaticFormClosingTag->getChunks());
     }
 
     private function createForm(): Form

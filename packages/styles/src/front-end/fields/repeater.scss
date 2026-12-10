@@ -245,7 +245,7 @@
   --ff-repeater-header: color-mix(in srgb, var(--ff-repeater-heading) 3%, transparent);
 }
 
-.freeform-basic:is([data-freeform-basic-light], [data-freeform-basic-floating-labels]) [data-field-type="repeater"] {
+.freeform-basic:is([data-freeform-light], [data-freeform-floating-labels], [data-freeform-basic-light], [data-freeform-basic-floating-labels]) [data-field-type="repeater"] {
   --ff-repeater-error: #dc3545;
 
   > [data-field-errors] {
@@ -255,7 +255,7 @@
   }
 }
 
-.freeform-basic[data-freeform-basic-floating-labels] [data-repeater-layout-row] > .floating {
+.freeform-basic:is([data-freeform-floating-labels], [data-freeform-basic-floating-labels]) [data-repeater-layout-row] > .floating {
   position: relative;
 
   > label {
@@ -294,6 +294,8 @@
   --ff-repeater-accent: #0a58ca;
 
   // Basic applies its form button margins with !important.
+  [data-repeater-item] > [data-repeater-heading] { display: flex; }
+
   [data-repeater-add], [data-repeater-remove] { margin-inline: 0 !important; }
 }
 

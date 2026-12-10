@@ -1098,11 +1098,11 @@ label.required:after {
   }
 
   [data-freeform-repeater] {
-    --ff-repeater-border: var(--hairline-color, #cdd8e4);
-    --ff-repeater-header: color-mix(in srgb, currentColor 5%, var(--pane-bg, #fff));
-    --ff-repeater-accent: var(--link-color, #2563eb);
-    --ff-repeater-remove: light-dark(#b42318, #faa);
-    --ff-repeater-error: var(--error-color, #cf1124);
+    --ff-repeater-border: var(--c-color-border-quiet, var(--hairline-color, #cdd8e4));
+    --ff-repeater-header: color-mix(in srgb, currentColor 6%, var(--c-surface-form, Canvas));
+    --ff-repeater-accent: var(--c-text-link, var(--link-color, #2563eb));
+    --ff-repeater-remove: var(--c-color-danger-on-quiet, light-dark(#b42318, #faa));
+    --ff-repeater-error: var(--c-color-danger-border-normal, var(--error-color, #cf1124));
 
     > legend, [data-repeater-heading] {
       font-weight: 600;

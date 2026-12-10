@@ -67,7 +67,7 @@
 
 {% set formAttributes = field.form.attributes.form %}
 {% set floatingTemplate = formAttributes.get('data-freeform-bootstrap-floating-labels') ? 'bootstrap-5-floating-labels'
-    : formAttributes.get('data-freeform-basic-floating-labels') ? 'basic-floating-labels' : null %}
+    : (formAttributes.get('data-freeform-floating-labels') or formAttributes.get('data-freeform-basic-floating-labels')) ? 'basic-floating-labels' : null %}
 {% set opinionScaleTemplate = field.parameters.repeaterOpinionScaleTemplate|default(null) %}
 {% set fakerUrl = field.fakerUrl %}
 <fieldset id="{{ field.idAttribute }}" data-freeform-repeater="{{ field.handle }}"

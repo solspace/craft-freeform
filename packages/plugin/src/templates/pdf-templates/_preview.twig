@@ -1,4 +1,6 @@
-{% do view.registerTranslations('freeform', [
+
+{% set previewMessages = {} %}
+{% for message in [
     'Load more',
     'Loading submissions…',
     'Choose a form first',
@@ -9,9 +11,15 @@
     'Try again',
     'Generating PDF…',
     'Unable to generate the PDF preview. Please try again.',
-]) %}
-
-<dialog id="pdf-preview-dialog" aria-labelledby="pdf-preview-heading">
+] %}
+    {% set previewMessages = previewMessages|merge({(message): message|t('freeform')}) %}
+{% endfor %}
+<dialog id="pdf-preview-dialog"
+    data-translations="{{ previewMessages|json_encode }}"
+    data-token-name="{{ config('session.csrf_token_name', '_token') }}"
+    data-token="{{ csrf_token() }}"
+    data-submissions-url="{{ cpUrl('freeform/notifications/pdf-templates/preview-submissions') }}"
+    data-preview-url="{{ cpUrl('freeform/notifications/pdf-templates/preview') }}" aria-labelledby="pdf-preview-heading">
     <div class="pdf-preview-header">
         <div>
             <h2 id="pdf-preview-heading">{{ 'Preview PDF'|t('freeform') }}</h2>
@@ -114,6 +122,8 @@
 {% js %}
 (() => {
     const dialog = document.getElementById('pdf-preview-dialog');
+    const messages = JSON.parse(dialog.dataset.translations || '{}');
+    const translate = message => messages[message] ?? message;
     const form = document.getElementById('pdf-preview-form');
     const search = document.getElementById('pdf-preview-search');
     const submission = document.getElementById('pdf-preview-submission');
@@ -169,29 +179,29 @@
         const version = ++listVersion;
         loading = true;
         retryList = false;
-        more.textContent = Craft.t('freeform', 'Load more');
+        more.textContent = translate('Load more');
         showError('');
         resetPreview();
         more.hidden = true;
         more.disabled = true;
         if (!append) {
             offset = 0;
-            submission.replaceChildren(new Option(Craft.t('freeform', 'Loading submissions…'), ''));
+            submission.replaceChildren(new Option(translate('Loading submissions…'), ''));
             setDisabled(submission, true);
         }
         if (!form.value) {
             loading = false;
-            submission.replaceChildren(new Option(Craft.t('freeform', 'Choose a form first'), ''));
+            submission.replaceChildren(new Option(translate('Choose a form first'), ''));
             return;
         }
-        status.textContent = Craft.t('freeform', 'Loading submissions…');
+        status.textContent = translate('Loading submissions…');
         try {
-            const listBody = new FormData();
+            const listBody = new URLSearchParams();
             listBody.set('formId', form.value);
             listBody.set('search', search.value);
             listBody.set('offset', offset);
-            listBody.set(Craft.csrfTokenName, Craft.csrfTokenValue);
-            const listRes = await fetch(Craft.getCpUrl('freeform/notifications/pdf-templates/preview-submissions'), {
+            listBody.set(dialog.dataset.tokenName, dialog.dataset.token);
+            const listRes = await fetch(dialog.dataset.submissionsUrl, {
                 method: 'POST', body: listBody, credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
@@ -202,8 +212,8 @@
             const rows = response.data.submissions;
             if (!append) {
                 submission.replaceChildren(new Option(rows.length
-                    ? Craft.t('freeform', 'Choose a submission')
-                    : Craft.t('freeform', 'No submissions found'), ''));
+                    ? translate('Choose a submission')
+                    : translate('No submissions found'), ''));
             }
             for (const row of rows) submission.add(new Option(row.label, row.value));
             offset += rows.length;
@@ -211,10 +221,10 @@
             more.hidden = !response.data.hasMore;
         } catch (exception) {
             if (version !== listVersion || !dialog.open) return;
-            if (!append) submission.replaceChildren(new Option(Craft.t('freeform', 'Unable to load submissions'), ''));
-            showError(requestError(exception, Craft.t('freeform', 'Unable to load submissions. Try choosing the form again.')));
+            if (!append) submission.replaceChildren(new Option(translate('Unable to load submissions'), ''));
+            showError(requestError(exception, translate('Unable to load submissions. Try choosing the form again.')));
             retryList = true;
-            more.textContent = Craft.t('freeform', 'Try again');
+            more.textContent = translate('Try again');
             more.hidden = false;
         } finally {
             if (version === listVersion && dialog.open) {
@@ -275,15 +285,15 @@
         rendering = true;
         generate.disabled = true;
         showError('');
-        status.textContent = Craft.t('freeform', 'Generating PDF…');
+        status.textContent = translate('Generating PDF…');
         try {
-            const previewBody = new FormData();
+            const previewBody = new URLSearchParams();
             previewBody.set('formId', form.value);
             previewBody.set('submissionId', submission.value);
             previewBody.set('fileName', document.querySelector('[name="fileName"]').value);
-            previewBody.set('body', ace.edit('editor').getValue());
-            previewBody.set(Craft.csrfTokenName, Craft.csrfTokenValue);
-            const previewRes = await fetch(Craft.getCpUrl('freeform/notifications/pdf-templates/preview'), {
+            previewBody.set('body', typeof ace !== 'undefined' && document.getElementById('editor') ? ace.edit('editor').getValue() : document.querySelector('textarea[name=body]').value);
+            previewBody.set(dialog.dataset.tokenName, dialog.dataset.token);
+            const previewRes = await fetch(dialog.dataset.previewUrl, {
                 method: 'POST', body: previewBody, credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
@@ -302,7 +312,7 @@
             download.download = response.data.fileName;
         } catch (exception) {
             if (version !== previewVersion || !dialog.open) return;
-            showError(requestError(exception, Craft.t('freeform', 'Unable to generate the PDF preview. Please try again.')));
+            showError(requestError(exception, translate('Unable to generate the PDF preview. Please try again.')));
         } finally {
             if (version === previewVersion && dialog.open) {
                 rendering = false;

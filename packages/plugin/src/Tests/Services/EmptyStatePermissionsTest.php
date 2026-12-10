@@ -91,9 +91,9 @@ class EmptyStatePermissionsTest extends TestCase
         ], $manage ? ['freeform-notificationsAccess', 'freeform-notificationsManage'] : ['freeform-notificationsAccess']);
         self::assertStringContainsString('ff-notification-filename', $html);
         self::assertStringContainsString('A reusable welcome message.', $html);
-        self::assertSame($manage, str_contains($html, 'data-notification-menu'));
-        self::assertSame($manage, str_contains($html, 'data-notification-action="duplicate"'));
-        self::assertSame($manage, str_contains($html, 'data-notification-action="delete"'));
+        self::assertSame($manage, str_contains($html, 'data-record-menu'));
+        self::assertSame($manage, str_contains($html, '/duplicate'));
+        self::assertSame($manage, str_contains($html, '/delete'));
     }
 
     private function page(string $path, array $context, array $permissions): string
@@ -108,6 +108,7 @@ class EmptyStatePermissionsTest extends TestCase
             'freeform/export/_layout' => $parent,
             'freeform/notifications/_layout' => $parent,
             'freeform/notifications/_empty' => file_get_contents($root.'notifications/_empty.twig'),
+            'freeform/export/profiles/_form-menu' => file_get_contents($root.'export/profiles/_form-menu.twig'),
             'freeform/notifications/_actions' => file_get_contents($root.'notifications/_actions.twig'),
             'freeform/_components/empty-state' => file_get_contents($root.'_components/empty-state.twig'),
             'freeform/pdf-templates/_empty' => file_get_contents($root.'pdf-templates/_empty.twig'),
@@ -119,6 +120,7 @@ class EmptyStatePermissionsTest extends TestCase
         }));
         $twig->addFunction(new TwigFunction('url', static fn ($value) => '/admin/'.$value));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($value) => '/admin/'.$value));
+        $twig->addFunction(new TwigFunction('app', static fn (string $class) => new $class()));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
         $craft = [
             'freeform' => new class {

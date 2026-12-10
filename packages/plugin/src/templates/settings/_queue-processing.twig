@@ -1,6 +1,6 @@
 {% extends "freeform/_layouts/settings" %}
 
-{% import "_includes/forms" as forms %}
+{% import "freeform/_components/cp-forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
 {% import "freeform/_components/settings-heading" as heading %}
 
@@ -101,10 +101,20 @@
     {% if settings.managedPingerEnabled %}
         <h3>{{ heading.label('Manage Queue Pinging Service'|t('freeform'), 'clock-rotate-left') }}</h3>
         <div class="buttons">
-            <button type="button" class="btn {{ disabled }}" id="disable-pinger-btn" {{ disabled }}>
+            <button type="button" class="btn {{ disabled }}" id="disable-pinger-btn" {{ disabled }}
+                data-freeform-pinger-action="{{ cpUrl('freeform/settings/disable-pinger') }}"
+                data-confirm-message="{{ 'Pause queue pinging for this site?'|t('freeform') }}"
+                data-error-message="{{ 'Unable to pause queue pinging.'|t('freeform') }}"
+                data-token-name="{{ config('session.csrf_token_name', '_token') }}"
+                data-token="{{ csrf_token() }}">
                 {{ "Pause Queue Pinging"|t('freeform') }}
             </button>
-            <button type="button" class="btn error {{ disabled }}" id="delete-pinger-btn" {{ disabled }}>
+            <button type="button" class="btn error {{ disabled }}" id="delete-pinger-btn" {{ disabled }}
+                data-freeform-pinger-action="{{ cpUrl('freeform/settings/delete-pinger') }}"
+                data-confirm-message="{{ 'Remove queue pinging for this site?'|t('freeform') }}"
+                data-error-message="{{ 'Unable to remove queue pinging.'|t('freeform') }}"
+                data-token-name="{{ config('session.csrf_token_name', '_token') }}"
+                data-token="{{ csrf_token() }}">
                 {{ "Remove Queue Pinging"|t('freeform') }}
             </button>
         </div>
@@ -113,52 +123,3 @@
     {% endif %}
 
 {% endblock %}
-
-{% if settings.managedPingerEnabled %}
-    {% js %}
-        var csrfData = {};
-        csrfData["{{ config('session.csrf_token_name', '_token') }}"] = "{{ csrf_token() }}";
-
-        $("#disable-pinger-btn").on("click", function() {
-            if (!confirm('{{ "Pause queue pinging for this site?"|t('freeform') }}')) {
-                return;
-            }
-            
-            $.ajax({
-                url: "{{ url('freeform/settings/disable-pinger') }}",
-                type: "post",
-                dataType: "json",
-                data: csrfData,
-                success: function(response) {
-                    if (response.success) {
-                        Craft.cp.displayNotice('{{ "Queue pinging paused."|t('freeform') }}');
-                        window.location.reload();
-                    } else {
-                        Craft.cp.displayError(response.error || '{{ "Unable to pause queue pinging."|t('freeform') }}');
-                    }
-                }
-            });
-        });
-
-        $("#delete-pinger-btn").on("click", function() {
-            if (!confirm('{{ "Remove queue pinging for this site?"|t('freeform') }}')) {
-                return;
-            }
-            
-            $.ajax({
-                url: "{{ url('freeform/settings/delete-pinger') }}",
-                type: "post",
-                dataType: "json",
-                data: csrfData,
-                success: function(response) {
-                    if (response.success) {
-                        Craft.cp.displayNotice('{{ "Queue pinging removed."|t('freeform') }}');
-                        window.location.reload();
-                    } else {
-                        Craft.cp.displayError(response.error || '{{ "Unable to remove queue pinging."|t('freeform') }}');
-                    }
-                }
-            });
-        });
-    {% endjs %}
-{% endif %}

@@ -30,6 +30,7 @@ use Solspace\Freeform\Library\DataObjects\FormWizard\PresetCatalog;
 use Solspace\Freeform\Library\FileUploads\UploadVolumePolicy;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Models\Eloquent\FormRowModel;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormLayoutRecord;
 use Solspace\Freeform\Records\Form\FormRowRecord;
@@ -379,7 +380,11 @@ final class FormTools
         $row->formId = $formId;
         $row->layoutId = $layoutId;
         $row->uid = $rowUid;
-        $row->order = (int) (FormRowRecord::find()->where(['formId' => $formId, 'layoutId' => $layoutId])->max('[[order]]') ?? -1) + 1;
+        $lastOrder = FormRowModel::query()
+            ->where(['formId' => $formId, 'layoutId' => $layoutId])
+            ->max('order')
+        ;
+        $row->order = (int) ($lastOrder ?? -1) + 1;
         $record = new FormFieldRecord();
         $record->uid = $field->uid;
         $record->formId = $formId;
@@ -391,8 +396,11 @@ final class FormTools
             throw new ToolCallException(implode(' ', array_merge(...array_values($record->getErrors()))));
         }
 
+        $connection = DB::connection();
+        $deferContentTable = ContentManager::hasImplicitSchemaCommits($connection);
+
         try {
-            DB::transaction(static function () use ($row, $record, $form): void {
+            $connection->transaction(static function () use ($row, $record, $form, $deferContentTable): void {
                 if (!$row->save()) {
                     throw new ToolCallException('The new row could not be saved.');
                 }
@@ -401,10 +409,16 @@ final class FormTools
                     throw new ToolCallException('The new field could not be saved.');
                 }
                 Access::recordChange($form);
-                (new ContentManager($form, [$record]))->addFieldColumns();
+                if (!$deferContentTable) {
+                    (new ContentManager($form, [$record]))->addFieldColumns();
+                }
             });
+
+            if ($deferContentTable) {
+                (new ContentManager($form, [$record]))->addFieldColumns();
+            }
         } catch (\Throwable $exception) {
-            // MySQL can commit the new records implicitly before a failed ALTER TABLE.
+            // On MySQL and MariaDB the records are committed before the schema change.
             FormFieldRecord::deleteAll(['formId' => $formId, 'uid' => $record->uid]);
             FormRowRecord::deleteAll(['formId' => $formId, 'uid' => $row->uid]);
 

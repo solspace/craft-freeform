@@ -1,5 +1,5 @@
 {% extends "freeform/_layouts/main" %}
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set selectedSubnavItem = "notifications" %}
 {% set saveShortcutRedirect = 'freeform/notifications/'~type~'/{id}' %}
@@ -42,6 +42,8 @@
 {% endblock %}
 
 {% block content %}
+    <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
+    {% if not notification.handle %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
     <div class="flex-fields">
 
@@ -50,7 +52,7 @@
         {% if notification.filepath %}<input type="hidden" name="notificationId" value="{{ notification.filepath }}">{% endif %}
         {{ csrfInput() }}
 
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             first: true,
             label: "Name"|t('freeform'),
             instructions: "What this notification template will be called in the CP."|t('freeform'),
@@ -61,11 +63,11 @@
             autofocus: true,
             required: true,
             fieldClass: 'width-50',
-        }) }}
+        })|raw }}
 
         {% if notification.fileBasedTemplate %}
 
-            {{ forms.textField({
+            {{ forms.textFieldHtml({
                 label: "File Name"|t('freeform'),
                 instructions: "File name of the template without the extension."|t('freeform'),
                 id: 'handle',
@@ -75,11 +77,11 @@
                 errors: notification.getErrors('handle'),
                 required: true,
                 fieldClass: 'width-50',
-            }) }}
+            })|raw }}
 
         {% else %}
 
-            {{ forms.textField({
+            {{ forms.textFieldHtml({
                 label: "Handle"|t('freeform'),
                 instructions: "How you’ll refer to this notification template in the templates."|t('freeform'),
                 id: 'handle',
@@ -89,11 +91,11 @@
                 errors: notification.getErrors('handle'),
                 required: true,
                 fieldClass: 'width-50',
-            }) }}
+            })|raw }}
 
         {% endif %}
 
-        {{ forms.textareaField({
+        {{ forms.textareaFieldHtml({
             label: "Description"|t('freeform'),
             instructions: "Description of this notification."|t('freeform'),
             id: 'description',
@@ -101,11 +103,11 @@
             value: notification.description,
             errors: notification.getErrors('description'),
             required: false
-        }) }}
+        })|raw }}
 
         <hr>
 
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             label: "Subject"|t('freeform'),
             instructions: "The subject line for the email notification."|t('freeform'),
             id: 'subject',
@@ -113,9 +115,9 @@
             value: notification.subject,
             errors: notification.getErrors('subject'),
             required: true
-        }) }}
+        })|raw }}
 
-        {{ forms.autosuggestField({
+        {{ forms.autosuggestFieldHtml({
             label: "From Email"|t('freeform'),
             instructions: "The email address that the email will appear from in your email notification."|t('freeform'),
             id: 'fromEmail',
@@ -125,9 +127,9 @@
             required: true,
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        })|raw }}
 
-        {{ forms.autosuggestField({
+        {{ forms.autosuggestFieldHtml({
             label: "From Name"|t('freeform'),
             instructions: "The name that the email will appear from in your email notification."|t('freeform'),
             id: 'fromName',
@@ -137,9 +139,9 @@
             required: true,
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        })|raw }}
 
-        {{ forms.autosuggestField({
+        {{ forms.autosuggestFieldHtml({
             label: "Reply-To Email"|t('freeform'),
             instructions: "The reply-to email address for your email notification. Leave blank to use 'From Email' address."|t('freeform'),
             id: 'replyToEmail',
@@ -148,9 +150,9 @@
             errors: notification.getErrors('replyToEmail'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        })|raw }}
 
-        {{ forms.autosuggestField({
+        {{ forms.autosuggestFieldHtml({
             label: "Reply-To Name"|t('freeform'),
             instructions: "The reply-to name that the email will appear from in your email notification."|t('freeform'),
             id: 'replyToName',
@@ -159,9 +161,9 @@
             errors: notification.getErrors('replyToName'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        })|raw }}
 
-        {{ forms.autosuggestField({
+        {{ forms.autosuggestFieldHtml({
             label: "CC"|t('freeform'),
             instructions: "The email address(es) you would like to be CC'd in the email notification. Separate multiples with commas. Leave blank to not use."|t('freeform'),
             id: 'cc',
@@ -170,9 +172,9 @@
             errors: notification.getErrors('cc'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        })|raw }}
 
-        {{ forms.autosuggestField({
+        {{ forms.autosuggestFieldHtml({
             label: "BCC"|t('freeform'),
             instructions: "The email address(es) you would like to be BCC'd in the email notification. Separate multiples with commas. Leave blank to not use."|t('freeform'),
             id: 'bcc',
@@ -181,9 +183,9 @@
             errors: notification.getErrors('bcc'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        })|raw }}
 
-        {{ forms.textareaField({
+        {{ forms.textareaFieldHtml({
             label: "Email Body (HTML)"|t('freeform'),
             instructions: "The HTML content of the email notification. If you wish to use Text only, leave this empty and fill out the Text body (below). See documentation for availability of variables."|t('freeform'),
             id: "emailBody",
@@ -191,7 +193,7 @@
             value: notification.bodyHtml,
             errors: notification.getErrors("bodyHtml"),
             required: false,
-        }) }}
+        })|raw }}
 
         <style>
             #emailBody-field {
@@ -225,17 +227,17 @@
         <div id="editor">{{ notification.bodyHtml }}</div>
 
 
-        {{ forms.lightswitchField({
+        {{ forms.lightswitchFieldHtml({
             label: "Auto 'Text-Only' version"|t('freeform'),
             instructions: "When enabled, Freeform will automatically provide a Text-only version of the notification based on the HTML version."|t('freeform'),
             name: "autoText",
             on: notification.autoText,
             errors: notification.getErrors("autoText"),
             reverseToggle: 'text-body',
-        }) }}
+        })|raw }}
 
         <div id="text-body" class="field {{ notification.autoText ? ' hidden' }}">
-            {{ forms.textareaField({
+            {{ forms.textareaFieldHtml({
                 label: "Email Body (Text)"|t('freeform'),
                 instructions: "The text content of the email notification. If you wish to send out both HTML and Text options, fill out both the HTML and Text body fields. See documentation for availability of variables."|t('freeform'),
                 id: "emailBodyText",
@@ -245,16 +247,16 @@
                 errors: notification.getErrors("bodyText"),
                 required: false,
                 rows: 20,
-            }) }}
+            })|raw }}
         </div>
 
-        {{ forms.lightswitchField({
+        {{ forms.lightswitchFieldHtml({
             label: "Include Attachments"|t('freeform'),
             instructions: "Include uploaded files as attachments in email notification."|t('freeform'),
             name: "includeAttachments",
             on: notification.includeAttachments,
             errors: notification.getErrors("includeAttachments"),
-        }) }}
+        })|raw }}
 
         {% if craft.freeform.pro %}
 
@@ -262,26 +264,19 @@
             {% set presetAssetsInstructions = 'Select any Assets you wish to include as attachments on all email notifications using this template.' %}
 
             {% if showPresetAssets %}
-                {{ forms.elementSelectField({
-                    id: "preset-assets",
-                    name: "presetAssets",
+                {{ forms.fieldHtml(ui('element-select', {
+                    id: 'preset-assets',
+                    name: 'presetAssets',
+                    elements: notification.getPresetAssets() ? craft.assets.id(notification.getPresetAssets()).all : [],
+                    selectionLabel: 'Choose assets'|t('freeform'),
+                    elementType: 'CraftCms\\Cms\\Asset\\Elements\\Asset',
+                    sources: '*',
+                    criteria: {siteId: currentSite.id},
+                }), {
+                    id: 'preset-assets',
                     label: presetAssetsLabel|t('freeform'),
                     instructions: presetAssetsInstructions|t('freeform'),
-                    elements: notification.getPresetAssets() ? craft.assets.id(notification.getPresetAssets()).all : [],
-                    selectionLabel: "Choose assets"|t('freeform'),
-                    elementType: "craft\\elements\\Asset",
-                    sources: "*",
-                    criteria: {
-                        kind: [],
-                        siteId: currentSite.id,
-                    },
-                    viewMode: "list",
-                    limit: "",
-                    defaultFieldLayoutId: null,
-                    modalSettings: {
-                        hideSidebar: 0,
-                    }
-                }) }}
+                })|raw }}
             {% else %}
                 <div class="field">
                     <div class="heading">
@@ -291,11 +286,7 @@
                         <p>{{ presetAssetsInstructions|t('freeform') }}</p>
                     </div>
                     <div class="input ltr">
-                        {{ forms.hidden({
-                            id: "preset-assets",
-                            name: "presetAssets",
-                            value: notification.getPresetAssets()
-                        }) }}
+                        {{ hiddenInput('presetAssets', notification.getPresetAssets(), {id: 'preset-assets'}) }}
                     </div>
                     <p id="preset-assets-tip" class="warning has-icon">
                         <span class="icon" aria-hidden="true"></span>
@@ -308,14 +299,14 @@
 
             {% if pdfTemplateOptions|length %}
 
-                {{ forms.checkboxSelectField({
+                {{ forms.checkboxSelectFieldHtml({
                     id: "pdf-templates",
                     name: "pdfTemplateIds",
                     label: "PDF Templates"|t('freeform'),
                     instructions: "Select any PDF Templates you wish to generate and include as attachments on all email notifications using this template."|t('freeform'),
                     options: pdfTemplateOptions,
                     values: notification.getPdfTemplateIdList(),
-                }) }}
+                })|raw }}
 
             {% endif %}
 
@@ -323,7 +314,7 @@
 
         <hr>
 
-        {{ forms.selectField({
+        {{ forms.selectFieldHtml({
             label: "Template Wrapper"|t('freeform'),
             instructions: "The template wrapper for the email notification. This is the HTML that wraps around the body of the email."|t('freeform'),
             id: 'wrapperId',
@@ -332,25 +323,29 @@
             errors: notification.getErrors('wrapperId'),
             options: wrappers,
             required: false
-        }) }}
+        })|raw }}
     </div>
 
 {% endblock %}
 
 {% js %}
-    {% if not notification.handle %}new Craft.HandleGenerator('#name', '#handle');{% endif %}
+(() => {
 
-    var editor = ace.edit("editor");
+    const textarea = document.querySelector('textarea[name="bodyHtml"]');
+    if (!textarea || !window.ace) return;
+    const field = textarea.closest('craft-field');
+    if (field) field.hidden = true;
+    const editor = window.ace.edit('editor');
     editor.setTheme("ace/theme/textmate");
-    var textarea = $('textarea[name="bodyHtml"]').hide();
 
-    editor.getSession().setValue(textarea.val());
+    editor.getSession().setValue(textarea.value);
     editor.getSession().on('change', function(){
-    textarea.val(editor.getSession().getValue());
+    textarea.value = editor.getSession().getValue();
     });
 
     editor.getSession().setUseWorker(false);
     editor.getSession().setMode("ace/mode/twig");
 
     document.getElementById("editor").style.display = "block";
+})();
 {% endjs %}

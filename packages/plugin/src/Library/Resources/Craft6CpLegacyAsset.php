@@ -11,7 +11,10 @@ final class Craft6CpLegacyAsset extends AbstractFreeformLegacyAsset
 {
     protected function scripts(): array
     {
-        return ['js/scripts/cp/craft6/boolean-menu.js'];
+        return [
+            'js/scripts/cp/craft6/boolean-menu.js',
+            'js/scripts/cp/craft6/native-post.js',
+        ];
     }
 
     protected function stylesheets(): array

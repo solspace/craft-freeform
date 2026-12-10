@@ -30,8 +30,8 @@ use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Tests\Fixtures\ChoicePdfFixture;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use yii\db\Connection;
-use yii\web\UploadedFile;
 
 #[CoversClass(FormGenerationService::class)]
 class FormReferenceGenerationTest extends TestCase
@@ -318,7 +318,7 @@ class FormReferenceGenerationTest extends TestCase
     {
         $service = $this->service();
         $fields = $this->invoke($service, 'prepareReferenceFields', [[
-            'type' => 'Html', 'label' => '<img src=x onerror=alert(1)>Heading', 'content' => '<h2 onclick="alert(1)">Section</h2><script>alert(1)</script><img src="https://example.com/remote">', 'defaultValue' => 'Private answer',
+            'type' => 'Html', 'label' => '<img src=x onerror=alert(1)>Heading', 'content' => '<div><h2 onclick="alert(1)">Section</h2></div><script>alert(1)</script><img src="https://example.com/remote">', 'defaultValue' => 'Private answer',
         ], ['type' => 'Radios', 'label' => 'Options', 'options' => ['<script>bad()</script>Yes', ['label' => '<img src=x>Other', 'value' => 'other']]]]);
         self::assertFalse($fields[0]['twig']);
         self::assertSame('Heading', $fields[0]['label']);
@@ -406,7 +406,7 @@ class FormReferenceGenerationTest extends TestCase
         file_put_contents($path, $bytes ?? "%PDF-1.4\n%%EOF");
 
         try {
-            return ReferenceFile::fromUploads([new UploadedFile(['name' => 'form.pdf', 'tempName' => $path, 'error' => 0])])[0];
+            return ReferenceFile::fromUploads([new UploadedFile($path, 'form.pdf', test: true)])[0];
         } finally {
             unlink($path);
         }

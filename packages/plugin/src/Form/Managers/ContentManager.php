@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Form\Managers;
 
+use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -54,6 +55,11 @@ class ContentManager
         }
 
         $this->getTableSchema();
+    }
+
+    public static function hasImplicitSchemaCommits(Connection $connection): bool
+    {
+        return \in_array($connection->getDriverName(), ['mysql', 'mariadb'], true);
     }
 
     public function performDatabaseColumnAlterations(): void

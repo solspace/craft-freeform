@@ -16,7 +16,7 @@ use Solspace\Freeform\Integrations\AI\OpenAI\Versions\OpenAIV1;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\Versions\SolspaceAIV1;
 use Solspace\Freeform\Library\AI\FormGenerationException;
 use Solspace\Freeform\Library\AI\ReferenceFile;
-use yii\web\UploadedFile;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 #[CoversClass(OpenAIV1::class)]
 #[CoversClass(AnthropicV1::class)]
@@ -86,11 +86,11 @@ class ReferenceAiRequestTest extends TestCase
         $integration = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
         $path = tempnam(sys_get_temp_dir(), 'ff-pdf-');
         file_put_contents($path, "%PDF-1.4\n%%EOF");
-        [$pdf] = ReferenceFile::fromUploads([new UploadedFile(['name' => 'form.pdf', 'tempName' => $path, 'size' => filesize($path), 'error' => 0])]);
+        [$pdf] = ReferenceFile::fromUploads([new UploadedFile($path, 'form.pdf', test: true)]);
         unlink($path);
         $path = tempnam(sys_get_temp_dir(), 'ff-png-');
         file_put_contents($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1cAAAAASUVORK5CYII='));
-        [$png] = ReferenceFile::fromUploads([new UploadedFile(['name' => 'form.png', 'tempName' => $path, 'size' => filesize($path), 'error' => 0])]);
+        [$png] = ReferenceFile::fromUploads([new UploadedFile($path, 'form.png', test: true)]);
         unlink($path);
         $response = match ($class) {
             OpenAIV1::class, SolspaceAIV1::class => ['choices' => [['message' => ['content' => '{"fields":[]}']]]],

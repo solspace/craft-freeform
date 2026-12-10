@@ -1,10 +1,10 @@
 {% extends "freeform/submissions/edit.twig" %}
-{% import "_includes/forms" as forms %}
 
 {% set title = "{title}"|t('freeform', {title: title}) %}
 {% set selectedSubnavItem = "spam" %}
 {% set saveShortcutRedirect = 'freeform/spam/{id}' %}
 {% set fullPageForm = true %}
+{% set submitButtonLabel = 'Allow'|t('freeform') %}
 {% set actionUrl = 'freeform/spam/allow' %}
 {% set redirectUrl = 'freeform/spam' %}
 
@@ -32,20 +32,20 @@
   ] %}
 {% endif %}
 
-{% block actionButton %}
+{% set additionalButtons %}
     {% if submission.ip and not isSubmissionIpAddressBlocked %}
-        <div class="btngroup submit">
-            <button type="button" class="btn" id="block-ip-address-button" data-id="{{ submission.id }}" data-ip="{{ submission.ip }}">
-                {{ 'Block IP Address'|t('freeform') }}
-            </button>
-        </div>
+        {{ ui('button', {
+            id: 'block-ip-address-button',
+            label: 'Block IP Address'|t('freeform'),
+            type: 'button',
+            attributes: {'data-ip': submission.ip},
+        }) }}
     {% endif %}
-    <div class="btngroup submit">
-        <button type="button" class="btn" id="delete-button" data-id="{{ submission.id }}">
-            {{ 'Delete'|t('freeform') }}
-        </button>
-    </div>
-    <div class="btngroup submit">
-        <input type="submit" class="btn submit" value="{{ 'Allow'|t('freeform') }}">
-    </div>
-{% endblock %}
+    {{ ui('button', {
+        id: 'freeform-delete-submission',
+        label: 'Delete'|t('freeform'),
+        icon: 'trash-can',
+        variant: 'danger-plain',
+        type: 'button',
+    }) }}
+{% endset %}

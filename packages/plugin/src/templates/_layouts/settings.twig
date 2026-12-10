@@ -117,4 +117,8 @@
 {% endblock %}
 
 {# Child settings pages may call parent() before rendering their fields. #}
-{% block content %}{% endblock %}
+{% block content %}
+    {% if fullPageForm %}
+        <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
+    {% endif %}
+{% endblock %}

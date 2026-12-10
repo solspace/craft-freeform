@@ -18,7 +18,7 @@ class CodepackInstallerTemplateTest extends TestCase
     #[TestWith(['fr'])]
     #[TestWith(['it'])]
     #[TestWith(['nl'])]
-    public function testInstallerRendersTranslatedMessagesAndRegistersItsJavascriptMessages(string $locale): void
+    public function testInstallerRendersTranslatedMessagesAndUsesTheNativeCatalog(string $locale): void
     {
         $messages = require __DIR__.'/../../translations/'.$locale.'/freeform.php';
         $templates = [];
@@ -26,15 +26,7 @@ class CodepackInstallerTemplateTest extends TestCase
             $templates['freeform/codepack/'.basename($path, '.twig')] = file_get_contents($path);
         }
         $templates['freeform/_layouts/settings'] = '{% block content %}{% endblock %}';
-        $templates['_includes/forms'] = '{% macro textField(options) %}<label>{{ options.label }}</label><p>{{ options.instructions }}</p><input id="{{ options.id }}" value="{{ options.value }}">{% endmacro %}';
-        $view = new class {
-            public array $registered = [];
-
-            public function registerTranslations(string $category, array $strings): void
-            {
-                $this->registered[$category] = $strings;
-            }
-        };
+        $templates['freeform/_components/cp-forms'] = '{% macro textField(options) %}<label>{{ options.label }}</label><p>{{ options.instructions }}</p><input id="{{ options.id }}" value="{{ options.value }}">{% endmacro %}';
         $twig = new Environment(new ArrayLoader($templates), ['autoescape' => 'html', 'strict_variables' => true]);
         $twig->addFilter(new TwigFilter('t', static function (string $text, string $category, array $parameters = []) use ($messages): string {
             $translated = 'freeform' === $category ? ($messages[$text] ?? $text) : $text;
@@ -66,7 +58,6 @@ class CodepackInstallerTemplateTest extends TestCase
             public function registerSoftAssets(string $class): void {}
         }]);
         $html = $twig->render('freeform/codepack/index', [
-            'view' => $view,
             'codePack' => [
                 'templates' => ['contents' => $folder('templates'), 'installDirectoryPath' => '/srv/project/templates'],
                 'assets' => ['contents' => $folder('assets'), 'installDirectoryPath' => '/outside/public/assets'],
@@ -86,13 +77,13 @@ class CodepackInstallerTemplateTest extends TestCase
         self::assertStringNotContainsString('<example>', $html);
         self::assertSame(2, substr_count($html, '&lt;example&gt;.twig'));
         self::assertSame(2, substr_count($html, 'data-name="/"'));
-        self::assertContains('Show fewer files', $view->registered['freeform']);
-        self::assertContains('Checking folder…', $view->registered['freeform']);
-        self::assertContains('Couldn’t check this folder. Retry the check before installing.', $view->registered['freeform']);
-        self::assertContains('Installation could not be confirmed. Check the demo folder before trying again.', $view->registered['freeform']);
+        $client = file_get_contents(\dirname(__DIR__, 4).'/scripts/src/components/cp/code-pack/index.js');
+        preg_match_all('/translate\(\s*"([^"]+)"/u', $client, $matches);
+        $strings = [...$matches[1], 'View all files', 'Show fewer files'];
+        self::assertContains('Checking folder…', $strings);
+        self::assertContains('Couldn’t check this folder. Retry the check before installing.', $strings);
+        self::assertContains('Installation could not be confirmed. Check the demo folder before trying again.', $strings);
 
-        // Cover both template strings and the messages sent to Craft.t() in the browser.
-        $strings = $view->registered['freeform'];
         foreach ($templates as $source) {
             preg_match_all('/([\'"])([^\'"\r\n]*)\1\|t\([\'"]freeform[\'"]/u', $source, $matches);
             array_push($strings, ...$matches[2]);

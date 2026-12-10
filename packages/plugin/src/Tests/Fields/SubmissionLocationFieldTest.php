@@ -8,6 +8,7 @@ use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
 use Solspace\Freeform\Form\Form;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
+use Twig\TwigFunction;
 
 /**
  * @coversNothing
@@ -21,10 +22,7 @@ class SubmissionLocationFieldTest extends TestCase
         $field = $this->getMockBuilder(LocationField::class)->setConstructorArgs([$this->createMock(Form::class)])->onlyMethods(['translate'])->getMock();
         $field->method('translate')->willReturnCallback(static fn ($key, $default) => $default);
         (new \ReflectionProperty(LocationField::class, 'includedComponents'))->setValue($field, $includeLine2 ? ['line1', 'line2', 'city'] : ['line1', 'city']);
-        $twig = new Environment(new ArrayLoader([
-            'location' => file_get_contents(__DIR__.'/../../templates/submissions/fields/location.twig'),
-            '_includes/forms' => '{% macro textField(options) %}<div class="field"><label for="{{ options.id }}" class="{{ options.required ? "required" : "" }}">{{ options.label }}</label><input id="{{ options.id }}" name="{{ options.name }}" value="{{ options.value }}"></div>{% endmacro %}',
-        ]), ['autoescape' => 'html', 'strict_variables' => true]);
+        $twig = $this->twig();
         $html = $twig->render('location', [
             'field' => ['handle' => 'address', 'label' => 'Location', 'addressFields' => 'included', 'componentLabels' => $field->getComponentLabels(), 'requiredComponents' => ['line1', 'city']],
             'submission' => ['address' => ['value' => ['search' => 'Selected "address"', 'line1' => '123 Main', 'city' => 'Winnipeg']]],
@@ -45,10 +43,7 @@ class SubmissionLocationFieldTest extends TestCase
 
     public function testMappedAddressKeepsStoredValuesWithoutDisplayingDuplicateComponents(): void
     {
-        $twig = new Environment(new ArrayLoader([
-            'location' => file_get_contents(__DIR__.'/../../templates/submissions/fields/location.twig'),
-            '_includes/forms' => '',
-        ]), ['autoescape' => 'html', 'strict_variables' => true]);
+        $twig = $this->twig();
         $values = [
             'search' => 'Selected "address"',
             'line1' => '123 Main',
@@ -70,5 +65,27 @@ class SubmissionLocationFieldTest extends TestCase
         foreach ($values as $key => $value) {
             self::assertSame($value, $xpath->query('//input[@name="locationCustom['.$key.']"]')->item(0)->getAttribute('value'));
         }
+    }
+
+    private function twig(): Environment
+    {
+        $twig = new Environment(new ArrayLoader([
+            'location' => file_get_contents(__DIR__.'/../../templates/submissions/fields/location.twig'),
+        ]), ['autoescape' => 'html', 'strict_variables' => true]);
+        $twig->addFunction(new TwigFunction('app', static fn () => new class {
+            public function textFieldHtml(array $config): string
+            {
+                return \sprintf(
+                    '<div class="field"><label for="%1$s" class="%2$s">%3$s</label><input id="%1$s" name="%4$s" value="%5$s"></div>',
+                    htmlspecialchars($config['id']),
+                    $config['required'] ? 'required' : '',
+                    htmlspecialchars($config['label']),
+                    htmlspecialchars($config['name']),
+                    htmlspecialchars($config['value']),
+                );
+            }
+        }));
+
+        return $twig;
     }
 }

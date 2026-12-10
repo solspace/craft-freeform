@@ -18,6 +18,7 @@ use Solspace\Freeform\Models\Eloquent\ExportSettingRepository;
 use Solspace\Freeform\Records\Pro\ExportSettingRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -177,7 +178,7 @@ final class QuickExportPageController
         );
     }
 
-    public function export(Request $request): void
+    public function export(Request $request): Response|StreamedResponse
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
 
@@ -195,7 +196,7 @@ final class QuickExportPageController
 
         $form = $this->forms->getFormById($formId);
         if (!$form) {
-            return;
+            return response()->noContent();
         }
 
         $canManage = PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_MANAGE);
@@ -288,7 +289,8 @@ final class QuickExportPageController
             $collection,
             $this->exportProfiles->getExportSettings($formatting),
         );
-        $this->exportProfiles->export($exporter, $form);
+
+        return $this->exportProfiles->export($exporter, $form);
     }
 
     private function exportSettings(): ExportSettingRecord

@@ -1,4 +1,4 @@
-{% import '_includes/forms' as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 {% set value = submission[field.handle].value ?? {} %}
 {% if field.addressFields == 'mapped' %}
     {% for key in ['search']|merge(field.componentLabels|keys) %}
@@ -10,13 +10,13 @@
     <input type="hidden" name="{{ field.handle }}[search]" value="{{ value.search ?? '' }}">
     <div class="freeform-submission-location-components">
     {% for key, label in field.componentLabels %}
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             label: label,
             id: field.handle ~ '-' ~ key,
             name: field.handle ~ '[' ~ key ~ ']',
             value: value[key] ?? '',
             required: key in field.requiredComponents,
-        }) }}
+        })|raw }}
     {% endfor %}
     </div>
 </fieldset>

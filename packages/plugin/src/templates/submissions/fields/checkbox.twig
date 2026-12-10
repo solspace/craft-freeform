@@ -1,28 +1,23 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {# Rich-text mode is inferred from the stored label's markup, as in the form builder. #}
 {% set checkboxLabel %}
-    {{- field.label|purify({
-        'HTML.Allowed': 'a[href|title|target|rel],strong,b,em,i,u,s,del,br,code,span',
-        'Attr.AllowedFrameTargets': ['_blank'],
-        'HTML.TargetNoopener': true,
-        'HTML.TargetNoreferrer': true,
-    }) -}}
+    {{- craft.freeformSubmissions.sanitizeCheckboxLabel(field.label) -}}
 {% endset %}
 
 {% set checkboxInput %}
-    {{ forms.checkboxField({
+    {{ ui('checkbox', {
         label: checkboxLabel,
         name: field.handle,
         id: field.handle,
-        checked: submission[field.handle] is not null ? submission[field.handle].value : false,
-        value: field.defaultValue,
+        checked: (submission[field.handle].value ?? false) ? true : false,
+        value: field.defaultValue ?? '',
     }) }}
 {% endset %}
 
-{{ forms.field({
+{{ forms.fieldHtml(checkboxInput, {
     label: null,
-    class: "checkbox-field",
+    fieldClass: "checkbox-field",
     errors: submission.errors().get(field.handle),
     required: field.required,
-}, checkboxInput) }}
+})|raw }}

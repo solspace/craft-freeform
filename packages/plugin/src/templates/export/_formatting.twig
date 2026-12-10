@@ -1,4 +1,4 @@
-{% import '_includes/forms' as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 {% set compact = compact ?? false %}
 {% set multilineHelp %}<craft-info-icon label="{{ 'About Multiline Text'|t('freeform') }}">{{ 'Choose how textarea content appears in the export.'|t('freeform') }}</craft-info-icon>{% endset %}
 {% set trackingHelp %}<craft-info-icon label="{{ 'About Tracked URL Parameters'|t('freeform') }}">{{ 'Include recorded URL parameters, such as UTM campaign data.'|t('freeform') }}</craft-info-icon>{% endset %}
@@ -6,21 +6,21 @@
     {% if not compact %}<h2 id="{{ idPrefix }}-formatting-heading">{{ 'Export Formatting'|t('freeform') }}</h2>{% endif %}
     {% if formattingErrors ?? [] %}<p class="error" role="alert">{{ formattingErrors|join(' ') }}</p>{% endif %}
     <div class="ff-export-formatting-fields">
-        {{ forms.selectField({
+        {{ forms.selectFieldHtml({
             id: idPrefix ~ '-headings',
             name: 'formatting[headings]',
             label: 'Column Headings'|t('freeform'),
             options: {labels: 'Field labels'|t('freeform'), handles: 'Field handles'|t('freeform')},
             value: formatting.headings,
-        }) }}
-        {{ forms.selectField({
+        })|raw }}
+        {{ forms.selectFieldHtml({
             id: idPrefix ~ '-options',
             name: 'formatting[options]',
             label: 'Option Text'|t('freeform'),
             options: {labels: 'Option labels'|t('freeform'), values: 'Stored values'|t('freeform')},
             value: formatting.options,
-        }) }}
-        {{ forms.selectField({
+        })|raw }}
+        {{ forms.selectFieldHtml({
             id: idPrefix ~ '-multiline',
             name: 'formatting[multiline]',
             label: 'Multiline Text'|t('freeform'),
@@ -28,8 +28,8 @@
             actions: compact ? multilineHelp : null,
             options: {preserve: 'Preserve line breaks'|t('freeform'), singleLine: 'Single line'|t('freeform')},
             value: formatting.multiline,
-        }) }}
-        {{ forms.selectField({
+        })|raw }}
+        {{ forms.selectFieldHtml({
             id: idPrefix ~ '-tracking',
             name: 'formatting[tracking]',
             label: 'Tracked URL Parameters'|t('freeform'),
@@ -37,7 +37,7 @@
             actions: compact ? trackingHelp : null,
             options: {exclude: 'Exclude'|t('freeform'), include: 'Include'|t('freeform')},
             value: formatting.tracking,
-        }) }}
+        })|raw }}
     </div>
 </section>
 <style>

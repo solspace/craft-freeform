@@ -455,8 +455,9 @@ class Freeform extends Plugin
         app(FreeformDispatcher::class)->dispatch($event);
 
         $navItem = $event->getNav();
-        $navItem->icon = $this->getControlPanelIcon();
-        $navItem->iconSvg = Icons::svg($navItem->icon);
+        $icon = $this->getControlPanelIcon();
+        $navItem->iconSvg = Icons::svg($icon);
+        $navItem->icon = is_file($icon) ? null : $icon;
         $navItem->subnav = $this->convertSubnavToNavItems($event->getSubnavItems());
 
         return $navItem;

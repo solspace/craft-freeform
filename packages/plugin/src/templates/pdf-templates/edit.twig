@@ -1,5 +1,5 @@
 {% extends "freeform/notifications/_layout" %}
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set selectedSubnavItem = "notifications" %}
 {% set saveShortcutRedirect = 'freeform/notifications/pdf-templates/{id}' %}
@@ -38,12 +38,13 @@
 ] %}
 
 {% block content %}
+    <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
 
     <input type="hidden" name="id" value="{{ template.getAttribute('id') }}" />
     {{ redirectInput('freeform/notifications/pdf-templates') }}
     {{ csrfInput() }}
 
-    {{ forms.textField({
+    {{ forms.textFieldHtml({
         first: true,
         label: "Name"|t('freeform'),
         instructions: "What this template will be called in the control panel."|t('freeform'),
@@ -53,9 +54,9 @@
         errors: template.getErrors('name'),
         autofocus: true,
         required: true
-    }) }}
+    })|raw }}
 
-    {{ forms.textareaField({
+    {{ forms.textareaFieldHtml({
         label: "Description"|t('freeform'),
         instructions: "Description of this template."|t('freeform'),
         id: 'description',
@@ -63,11 +64,11 @@
         value: template.getAttribute('description'),
         errors: template.getErrors('description'),
         required: false
-    }) }}
+    })|raw }}
 
     <hr>
 
-    {{ forms.autosuggestField({
+    {{ forms.autosuggestFieldHtml({
         first: true,
         label: "File Name"|t('freeform'),
         instructions: "The name of the PDF file when it's generated. Can use Twig variables."|t('freeform'),
@@ -77,9 +78,9 @@
         value: template.getAttribute('fileName'),
         errors: template.getErrors('fileName'),
         required: true
-    }) }}
+    })|raw }}
 
-    {{ forms.textareaField({
+    {{ forms.textareaFieldHtml({
         label: "PDF Body (HTML)"|t('freeform'),
         instructions: "The HTML content of the PDF file. See documentation for availability of variables."|t('freeform'),
         id: "body",
@@ -87,7 +88,7 @@
         value: template.getAttribute('body'),
         errors: template.getErrors("body"),
         required: false,
-    }) }}
+    })|raw }}
 
     <style>
         .content-footer:has(#pdf-preview-open) > .flex > .flex-1 {
@@ -114,9 +115,6 @@
             background: var(--ui-control-bg-color, #f4f7fc) !important;
         }
 
-        #body {
-            display: none;
-        }
     </style>
     <div id="editor">{{ template.getAttribute('body') }}</div>
 
@@ -127,17 +125,22 @@
 {% endblock %}
 
 {% js %}
-    var editor = ace.edit("editor");
+(() => {
+    const textarea = document.querySelector('textarea[name="body"]');
+    if (!textarea || !window.ace) return;
+    const field = textarea.closest('craft-field');
+    if (field) field.hidden = true;
+    const editor = window.ace.edit('editor');
     editor.setTheme("ace/theme/github");
-    var textarea = $('textarea[name="body"]').hide();
 
-    editor.getSession().setValue(textarea.val());
+    editor.getSession().setValue(textarea.value);
     editor.getSession().on('change', function() {
-        textarea.val(editor.getSession().getValue());
+        textarea.value = editor.getSession().getValue();
     });
 
     editor.getSession().setUseWorker(false);
     editor.getSession().setMode("ace/mode/html");
 
     document.getElementById("editor").style.display = "block";
+})();
 {% endjs %}

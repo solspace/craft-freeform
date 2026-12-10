@@ -43,7 +43,8 @@
     <div>
 
         {% if exportNotifications|length %}
-            <div class="tablepane ff-settings-table ff-export-tablepane">
+            <div class="tablepane ff-settings-table ff-export-tablepane" data-freeform-record-list data-record-empty="noexport-notifications">
+            <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
             <table id="export-notifications" class="cp-table cp-table--spacious cp-table--flush ff-export-table ff-export-notifications">
                 <thead><tr>
                 <th scope="col" class="ff-export-name-column">{{ "Name"|t('app') }}</th>
@@ -70,19 +71,19 @@
                         </th>
                         <td data-title="{{ 'Profile'|t('freeform') }}">
                             <div>
-                            {% set form = notification.profile.form %}
+                            {% set profile = notification.profile %}
+                            {% set form = profile ? profile.form : null %}
                             {% set canManageForm = form and (currentUser.can("freeform-formsManage") or currentUser.can("freeform-formsManage:" ~ form.id)) %}
                             {% set canManageProfile = currentUser.can("freeform-pro-exportProfilesManage") %}
 
                             {% if canManageProfile and canManageForm %}
-                                <a href="{{ url('freeform/export/profiles/' ~ notification.profile.id) }}">
-                                    {{ notification.profile.name }}
+                                <a href="{{ url('freeform/export/profiles/' ~ profile.id) }}">
+                                    {{ profile.name ?? 'Unavailable'|t('freeform') }}
                                 </a>
                             {% else %}
-                                {{ notification.profile.name }}
+                                {{ profile.name ?? 'Unavailable'|t('freeform') }}
                             {% endif %}
                             <div class="ff-export-secondary">
-                            {% set form = notification.profile.form %}
                             {% if form %}
                                 {% set canManage = currentUser.can("freeform-formsManage") or currentUser.can("freeform-formsManage:"~form.id) %}
                                 {% if canManage %}
@@ -99,16 +100,20 @@
                         <td data-title="{{ 'Type'|t('freeform') }}">
                             <span class="ff-export-badge">
                                 {% include 'freeform/export/_file-type-icon' with {type: notification.fileType} only %}
-                                {{ craft.freeformServices.exportProfiles.exporterTypes[notification.fileType] }}
+                                {{ craft.freeformServices.exportProfiles.exporterTypes[notification.fileType] ?? notification.fileType }}
                             </span>
                         </td>
-                        <td data-title="{{ 'Frequency'|t('freeform') }}">{{ frequencyMap[notification.frequency] }}</td>
+                        <td data-title="{{ 'Frequency'|t('freeform') }}">{{ frequencyMap[notification.frequency] ?? notification.frequency }}</td>
                         <td class="ff-export-recipients" data-title="{{ 'Recipients'|t('freeform') }}">
                             {% for recipient in notification.recipientArray %}<div>{{ recipient }}</div>{% endfor %}
                         </td>
                         <td class="ff-export-actions-cell">
                             {% if currentUser.can("freeform-pro-exportNotificationsManage") %}
-                                <button type="button" class="delete ff-export-delete" aria-label="{{ 'Delete'|t('freeform') }}: {{ notification.name }}" title="{{ 'Delete'|t('freeform') }}">
+                                <button type="button" data-record-delete data-delete-record="true"
+                                        data-url="{{ cpUrl('freeform/export/notifications/delete') }}"
+                                        data-id="{{ notification.id }}"
+                                        data-confirm-message="{{ 'Are you sure you want to delete this notification?'|t('freeform') }}"
+                                        data-error-message="{{ 'Could not delete this notification.'|t('freeform') }}" class="delete ff-export-delete" aria-label="{{ 'Delete'|t('freeform') }}: {{ notification.name }}" title="{{ 'Delete'|t('freeform') }}">
                                     {% include 'freeform/export/_delete-icon' %}
                                 </button>
                             {% endif %}
@@ -139,15 +144,3 @@
 
     </div>
 {% endset %}
-
-{% js %}
-    var adminTable = new Craft.AdminTable({
-    tableSelector: '#export-notifications',
-    noObjectsSelector: '#noexport-notifications',
-    noItemsSelector: '#noexport-notifications',
-    newObjectBtnSelector: '#newprofilecontainer',
-    deleteAction: Craft.getCpUrl('freeform/export/notifications/delete'),
-    confirmDeleteMessage: '{{ "Are you sure you want to delete this notification?"|t('freeform') }}'
-    });
-
-{% endjs %}

@@ -1,10 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
-import {
-  craftRequestFixture,
-  expectCpPost,
-  jsonResponse,
-} from "./request-fixture";
+import { describe, expect, it } from "vitest";
+import { recordActionFixture } from "./record-action-fixture";
+import { expectCpPost, jsonResponse } from "./request-fixture";
 
 const template = readFileSync(
   "../plugin/src/templates/pdf-templates/index.twig",
@@ -13,7 +10,7 @@ const template = readFileSync(
 const script = template.split("{% js %}")[1].split("{% endjs %}")[0];
 
 function fixture(count = 1, filename = "") {
-  document.body.innerHTML = `<div id="pdf-template-list"><table><tbody>${Array.from({ length: count }, (_, index) => `<tr data-id="${index + 1}" data-name="Template ${index + 1}"><td><button type="button" class="ff-pdf-actions">Actions</button></td></tr>`).join("")}</tbody></table></div>
+  document.body.innerHTML = `<div id="pdf-template-list" data-freeform-record-list data-record-empty="notemplates"><table><tbody>${Array.from({ length: count }, (_, index) => `<tr data-id="${index + 1}" data-name="Template ${index + 1}"><td data-record-menu><button type="button" slot="invoker" class="ff-pdf-actions">Actions</button></td></tr>`).join("")}</tbody></table></div>
     <div id="notemplates" hidden><a href="/new">Create PDF template</a></div>`;
   const code = document.createElement("code");
   code.className = "ff-pdf-filename";
@@ -22,41 +19,8 @@ function fixture(count = 1, filename = "") {
   tooltip.className = "ff-pdf-filename-tooltip";
   tooltip.textContent = filename;
   document.querySelector("td")!.append(code, tooltip);
-  const options: Array<(option: HTMLElement) => Promise<void>> = [];
-  const request = vi.fn().mockResolvedValue(jsonResponse({ success: true }));
-  const confirm = vi.fn().mockReturnValue(true);
-  const notice = vi.fn();
-  const error = vi.fn();
-  const reload = vi.fn();
-  const garn = {
-    MenuBtn: class {
-      constructor(
-        _button: unknown,
-        config: { onOptionSelect: (option: HTMLElement) => Promise<void> },
-      ) {
-        options.push(config.onOptionSelect);
-      }
-    },
-  };
-  const craft = {
-    t: (_category: string, message: string) => message,
-    ...craftRequestFixture,
-    cp: { displayNotice: notice, displayError: error },
-  };
-  new Function("Garnish", "$", "Craft", "confirm", "window", "fetch", script)(
-    garn,
-    (element: unknown) => element,
-    craft,
-    confirm,
-    { location: { reload } },
-    request,
-  );
-  const choose = (action: string, index = 0) => {
-    const option = document.createElement("a");
-    option.dataset.pdfAction = action;
-    return options[index](option);
-  };
-  return { request, confirm, notice, error, reload, choose, code, tooltip };
+  new Function(script)();
+  return { ...recordActionFixture("pdf-templates"), code, tooltip };
 }
 
 describe("PDF filename Twig highlighting", () => {

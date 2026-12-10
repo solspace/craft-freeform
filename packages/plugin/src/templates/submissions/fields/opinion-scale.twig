@@ -1,4 +1,4 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set selectedValue = submission[field.handle] is not null ? submission[field.handle].value : '' %}
 {% set errors = submission.errors().get(field.handle) %}
@@ -35,10 +35,10 @@
     </div>
 {% endset %}
 
-{{ forms.field({
+{{ forms.fieldHtml(input, {
     label: field.label,
     instructions: field.instructions,
     id: field.handle ~ '-0',
     required: field.required,
     errors: errors,
-}, input) }}
+})|raw }}

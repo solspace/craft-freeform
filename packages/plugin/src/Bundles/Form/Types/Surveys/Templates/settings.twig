@@ -1,5 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
-{% import "_includes/forms" as forms %}
+{% import "freeform/_components/cp-forms" as forms %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -7,13 +7,13 @@
     { label: "Form Types"|t("freeform"), url: url("freeform/settings/surveys") },
 ] %}
 
+{% set mainFormAttributes = {action: cpUrl('freeform/settings/surveys')} %}
 {% set title = "Surveys & Polls"|t("freeform") %}
 
 {% block content %}
 
     {{ parent() }}
 
-    <input type="hidden" name="action" value="freeform/surveys-settings/save">
     {{ redirectInput('freeform/settings/surveys') }}
     {{ csrfInput() }}
 

@@ -1,0 +1,15 @@
+{% set items = [] %}
+{% for form in forms %}
+    {% set items = items|merge([{
+        type: 'link',
+        label: form.name,
+        href: cpUrl('freeform/export/profiles/new/' ~ form.handle),
+    }]) %}
+{% endfor %}
+{% set invoker = app('CraftCms\\Cms\\Cp\\Components\\Button')
+    .type('button')
+    .variant('primary')
+    .icon('plus')
+    .label(label)
+    .slot('invoker') %}
+{{ app('CraftCms\\Cms\\Cp\\Components\\ActionMenu').items(items).invoker(invoker).toHtml()|raw }}

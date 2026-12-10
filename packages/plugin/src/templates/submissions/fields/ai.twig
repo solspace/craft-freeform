@@ -1,9 +1,9 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set aiValue = submission[field.handle] is not null ? submission[field.handle].value : '' %}
 {% set displayValue = aiValue|trim is not empty ? aiValue : (aiFailure ?? 'Processing...'|t('freeform')) %}
 
-{{ forms.textareaField({
+{{ forms.textareaFieldHtml({
     label: field.label,
     id: field.handle,
     required: false,
@@ -12,4 +12,4 @@
     readonly: true,
     rows: 3,
     class: 'ai-field-result',
-}) }} 
+})|raw }}

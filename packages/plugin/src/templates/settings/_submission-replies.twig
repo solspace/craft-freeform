@@ -1,5 +1,5 @@
 {% extends 'freeform/_layouts/settings' %}
-{% import '_includes/forms' as forms %}
+{% import 'freeform/_components/cp-forms' as forms %}
 {% import 'freeform/_components/settings-cards' as cards %}
 
 {% set title = 'Submission Replies'|t('freeform') %}
@@ -24,7 +24,7 @@
         disabled: readOnly,
     }) }}
 
-    <fieldset id="email-response-defaults"{% if readOnly or not settings.allowEmailResponses %} disabled{% endif %}>
+    <fieldset id="email-response-defaults" data-freeform-reply-settings{% if readOnly or not settings.allowEmailResponses %} disabled{% endif %}>
         {% set replyWorkflows = {
             optional: {
                 label: 'Replies are optional',
@@ -164,42 +164,6 @@
         </div>
     </fieldset>
 {% endblock %}
-
-{% js %}
-    const replySettings = $('#email-response-defaults');
-    const purgeSavedReplies = document.getElementById('purgeSavedReplies');
-    $('#allowEmailResponses:not(:disabled)').on('change', function() {
-        const disabled = !this.checked;
-        replySettings.prop('disabled', disabled);
-        purgeSavedReplies.closest('craft-switch').toggleAttribute('disabled', disabled);
-    });
-
-    const replyRetentionDays = document.getElementById('emailReplyRetentionDays');
-    $(purgeSavedReplies).on('change', function() {
-        const enabled = this.checked;
-        replyRetentionDays.disabled = !enabled;
-        $('#emailReplyRetentionOff').prop('disabled', enabled);
-    });
-    replyRetentionDays.form?.addEventListener('submit', (event) => {
-        if (!replyRetentionDays.reportValidity()) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-        }
-    }, true);
-
-    document.querySelectorAll('[data-response-alias]').forEach((button) => {
-        button.addEventListener('click', () => {
-            const input = document.getElementById(button.getAttribute('aria-controls'));
-            const alias = button.dataset.responseAlias;
-            const {selectionStart, selectionEnd} = input;
-            input.focus();
-            if (input.value.length - (selectionEnd - selectionStart) + alias.length <= input.maxLength) {
-                input.setRangeText(alias, selectionStart, selectionEnd, 'end');
-                input.dispatchEvent(new Event('input', {bubbles: true}));
-            }
-        });
-    });
-{% endjs %}
 
 {% css %}
     #email-response-defaults {

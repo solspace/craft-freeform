@@ -75,7 +75,7 @@ class ActivityTemplateTest extends TestCase
         $twig = new Environment(new ArrayLoader([
             'activity' => file_get_contents(__DIR__.'/../../../templates/activity/index.twig'),
             'freeform/_layouts/main' => '{% block actionButton %}{% endblock %}{% block content %}{% endblock %}',
-            '_includes/forms' => '{% macro selectize(config) %}<select name="{{ config.name }}"></select>{% endmacro %}{% macro selectField(config) %}{% endmacro %}',
+            'freeform/_components/cp-forms' => '{% macro selectize(config) %}<select name="{{ config.name }}"></select>{% endmacro %}{% macro selectField(config) %}{% endmacro %}',
             'freeform/activity/_results' => '<div data-activity-results></div>',
             'freeform/_components/confirmation-dialog' => '<dialog id="{{ id }}"></dialog>',
             'freeform/_components/log-alert' => '<div data-log-alert></div>',

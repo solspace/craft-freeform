@@ -1,3 +1,5 @@
+import { whenCpReady } from "@lib/cp/ready";
+
 type BadgeCount = { count: number; formattedCount: string; label: string };
 
 /** Keep Craft's native badge markup, including its screen-reader label. */
@@ -65,35 +67,25 @@ export function initializeActivityBadge(
   };
 }
 
-const craft = (
-  window as typeof window & {
-    Craft?: {
-      getCpUrl(path: string): string;
-    };
-  }
-).Craft;
+const activityLinkSelector = 'a[href$="/freeform/activity"]';
 
-if (craft) {
-  const activityUrl = new URL(
-    craft.getCpUrl("freeform/activity"),
-    location.href,
-  );
-  const link = Array.from(
-    document.querySelectorAll<HTMLAnchorElement>("#nav-freeform a[href]"),
-  ).find((item) => new URL(item.href).pathname === activityUrl.pathname);
-  if (link) {
-    initializeActivityBadge(link, async () => {
-      const response = await fetch(craft.getCpUrl("freeform/activity/badge"), {
-        credentials: "same-origin",
-        headers: {
-          Accept: "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-        },
-      });
-      if (!response.ok) {
-        throw new Error("Activity badge unavailable");
-      }
-      return (await response.json()) as BadgeCount;
+whenCpReady(() => {
+  const link = document.querySelector<HTMLAnchorElement>(activityLinkSelector);
+  if (!link) return;
+
+  const badgeUrl = new URL(link.href);
+  badgeUrl.pathname += "/badge";
+  initializeActivityBadge(link, async () => {
+    const response = await fetch(badgeUrl, {
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
     });
-  }
-}
+    if (!response.ok) {
+      throw new Error("Activity badge unavailable");
+    }
+    return (await response.json()) as BadgeCount;
+  });
+}, activityLinkSelector);

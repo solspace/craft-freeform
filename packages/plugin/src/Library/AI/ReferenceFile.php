@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Library\AI;
 
 use Solspace\Freeform\Freeform;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 final class ReferenceFile
 {
@@ -22,9 +23,7 @@ final class ReferenceFile
     }
 
     /**
-     * Duck-typed uploads (`error`/`tempName`/`name`) — was yii\web\UploadedFile.
-     *
-     * @param list<object{error: int, tempName: string, name: string}> $uploads
+     * @param list<UploadedFile> $uploads
      *
      * @return self[]
      */
@@ -36,20 +35,16 @@ final class ReferenceFile
         $files = [];
         $total = 0;
         foreach ($uploads as $upload) {
-            if (!\is_object($upload)
-                || !isset($upload->error, $upload->tempName, $upload->name)
-                || \UPLOAD_ERR_OK !== (int) $upload->error
-                || !is_file((string) $upload->tempName)
-            ) {
+            if (!$upload instanceof UploadedFile || !$upload->isValid() || !$upload->isFile()) {
                 throw new \InvalidArgumentException(Freeform::t('A reference file could not be uploaded. Check the server upload limits and try again.'));
             }
-            $tempName = (string) $upload->tempName;
+            $tempName = $upload->getPathname();
             $size = filesize($tempName);
             if (false === $size || 0 === $size || ($total += $size) > self::MAX_BYTES) {
                 throw new \InvalidArgumentException(Freeform::t('Reference files must be nonempty and total no more than 10 MB.'));
             }
             $mime = (new \finfo(\FILEINFO_MIME_TYPE))->file($tempName);
-            $extension = strtolower(pathinfo((string) $upload->name, \PATHINFO_EXTENSION));
+            $extension = strtolower(pathinfo($upload->getClientOriginalName(), \PATHINFO_EXTENSION));
             $extensions = ['application/pdf' => ['pdf'], 'image/png' => ['png'], 'image/jpeg' => ['jpg', 'jpeg']];
             if (!isset($extensions[$mime]) || !\in_array($extension, $extensions[$mime], true)) {
                 throw new \InvalidArgumentException(Freeform::t('Reference files must be valid PDF, PNG, or JPEG files.'));

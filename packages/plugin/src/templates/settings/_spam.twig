@@ -1,7 +1,7 @@
 {% extends "freeform/_layouts/settings" %}
 {% import "freeform/_components/settings-heading" as heading %}
 
-{% import "_includes/forms" as forms %}
+{% import "freeform/_components/cp-forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
 {% import "freeform/_components/measurement" as measurement %}
 {% import 'freeform/_components/settings-cards' as cards %}
@@ -17,7 +17,8 @@
 
     {{ parent() }}
 
-    <form action="" method="post" accept-charset="UTF-8">{{ redirectInput('freeform/settings/spam') }}
+    <div>
+        {{ redirectInput('freeform/settings/spam') }}
         {{ csrfInput() }}
 
         {% set spamBehaviors = {
@@ -159,6 +160,6 @@
             disabled: readOnly,
         }) }}
 
-    </form>
+    </div>
 
 {% endblock %}

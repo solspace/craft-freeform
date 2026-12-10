@@ -1,67 +1,157 @@
-$(() => {
-  document.querySelectorAll("[data-notification-menu]").forEach((button) => {
-    const row = button.closest("tr");
-    const type = button.dataset.notificationType;
-    let pending = false;
+import { whenCpReady } from "@lib/cp/ready";
 
-    new Garnish.MenuBtn($(button), {
-      onOptionSelect: async (option) => {
-        const action = option.dataset.notificationAction;
-        if (pending || !["duplicate", "delete"].includes(action)) return;
-        if (
-          action === "delete" &&
-          !confirm(
-            Craft.t("freeform", 'Are you sure you want to delete "{name}"?', {
-              name: row.dataset.name,
-            }),
-          )
-        )
-          return;
+const selector = "[data-freeform-record-list]";
+whenCpReady(() => {
+  const list = document.querySelector(selector);
+  let pending = false;
 
-        pending = true;
-        button.disabled = true;
-        row.setAttribute("aria-busy", "true");
-        try {
-          const body = new FormData();
-          body.set("id", row.dataset.id);
-          body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
-          const response = await fetch(
-            Craft.getCpUrl(`freeform/notifications/${type}/${action}`),
-            {
-              method: "POST",
-              body,
-              credentials: "same-origin",
-              headers: {
-                Accept: "application/json",
-                "X-Requested-With": "XMLHttpRequest",
-              },
-            },
-          );
-          const payload = await response.json();
-          if (!payload.success) throw new Error("Unsuccessful response");
-          if (action === "duplicate") {
-            window.location.reload();
-          } else {
-            const table = row.closest("table");
-            row.remove();
-            if (!table.querySelector("tbody tr")) {
-              table.closest(".tablepane").hidden = true;
-              document.querySelector("[data-notification-empty]").hidden =
-                false;
-            }
-          }
-        } catch {
-          Craft.cp.displayError(
-            action === "duplicate"
-              ? Craft.t("freeform", "Could not duplicate this template.")
-              : Craft.t("freeform", "Could not delete this template."),
-          );
-        } finally {
-          pending = false;
-          button.disabled = false;
-          row.removeAttribute("aria-busy");
+  async function submit({
+    url,
+    id,
+    deleteRecord,
+    confirmMessage,
+    errorMessage,
+    successMessage,
+  }) {
+    if (pending || (confirmMessage && !window.confirm(confirmMessage))) return;
+
+    const row = Array.from(list.querySelectorAll("tbody tr")).find(
+      (candidate) => candidate.dataset.id === String(id),
+    );
+    if (!row) return;
+    const trigger = row.querySelector(
+      "[data-record-menu] [slot=invoker], [data-record-delete]",
+    );
+
+    pending = true;
+    row.setAttribute("aria-busy", "true");
+    if (trigger) trigger.disabled = true;
+    let message = errorMessage;
+    try {
+      const body = new URLSearchParams(
+        new FormData(list.querySelector("form[data-record-action-csrf]")),
+      );
+      body.set("id", id);
+      const response = await fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        body,
+        headers: {
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        message = result.message || errorMessage;
+        throw new Error(message);
+      }
+      if (!deleteRecord) {
+        window.location.reload();
+        return;
+      }
+
+      row.remove();
+      updateTemplates();
+      if (successMessage) window.Craft?.cp?.displayNotice?.(successMessage);
+      if (!list.querySelector("tbody tr")) {
+        const empty = document.getElementById(list.dataset.recordEmpty);
+        list.hidden = true;
+        if (empty) {
+          empty.hidden = false;
+          empty.classList.remove("hidden");
+          empty.querySelector("a, button, craft-button")?.focus();
         }
-      },
-    });
+      } else {
+        const next = list.querySelector(
+          "tbody tr:not([hidden]) :is([slot=invoker], [data-record-delete])",
+        );
+        (next ?? document.getElementById("ff-template-search"))?.focus();
+      }
+    } catch {
+      if (window.Craft?.cp?.displayError) {
+        window.Craft.cp.displayError(message);
+      } else {
+        window.alert(message);
+      }
+    } finally {
+      pending = false;
+      row.removeAttribute("aria-busy");
+      if (trigger) trigger.disabled = false;
+    }
+  }
+
+  window.addEventListener("freeform:record-action", (event) => {
+    void submit(event.detail);
   });
+
+  list.addEventListener("click", (event) => {
+    const action = event.target.closest("[data-record-delete]");
+    if (action) void submit(action.dataset);
+  });
+}, selector);
+
+const collator = new Intl.Collator(document.documentElement.lang || undefined, {
+  numeric: true,
+  sensitivity: "base",
 });
+const normalize = (text) =>
+  text
+    .toLocaleLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[‘’]/g, "'");
+const identifier = (row) =>
+  row.cells[1].querySelector("code")?.textContent ?? "";
+
+function updateTemplates() {
+  const input = document.getElementById("ff-template-search");
+  const orderControl = document.getElementById("ff-template-sort");
+  const table = document.getElementById("templates");
+  const body = table?.tBodies?.[0];
+  if (!input || !orderControl || !body) return;
+
+  let status = table.nextElementSibling;
+  if (!status?.classList.contains("ff-template-search-status")) {
+    status = document.createElement("p");
+    status.className = "ff-template-search-status light";
+    status.setAttribute("role", "status");
+    table.after(status);
+  }
+
+  const [field, direction] = (orderControl.value || "name:asc").split(":");
+  const order = direction === "desc" ? -1 : 1;
+  const key = field === "identifier" ? identifier : (row) => row.dataset.name;
+  const rows = Array.from(body.rows);
+  const sorted = rows
+    .slice()
+    .sort(
+      (left, right) =>
+        order * collator.compare(key(left), key(right)) ||
+        collator.compare(identifier(left), identifier(right)),
+    );
+  if (sorted.some((row, index) => row !== rows[index])) body.append(...sorted);
+
+  const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+  let matches = 0;
+  for (const row of rows) {
+    const text = normalize(`${row.cells[0].textContent} ${identifier(row)}`);
+    row.hidden = !terms.every((term) => text.includes(term));
+    if (!row.hidden) matches++;
+  }
+  input.closest("#ff-template-tools").hidden = rows.length === 0;
+  status.textContent = rows.length && !matches ? input.dataset.noResults : "";
+}
+
+// Craft can replace the toolbar independently from the table during page setup.
+document.addEventListener("input", (event) => {
+  if (event.target.id === "ff-template-search") updateTemplates();
+});
+document.addEventListener("change", (event) => {
+  if (event.target.id === "ff-template-sort") updateTemplates();
+});
+window.addEventListener("pageshow", updateTemplates);
+whenCpReady(
+  updateTemplates,
+  "body:has(#ff-template-search):has(#templates tbody)",
+);

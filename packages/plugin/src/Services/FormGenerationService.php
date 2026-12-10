@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Property\Validators\ReservedWord;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
+use Solspace\Freeform\Bundles\Persistence\ContentTables\FormContentTable;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
 use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
@@ -39,6 +40,7 @@ use Solspace\Freeform\Fields\Implementations\RadiosField;
 use Solspace\Freeform\Fields\Implementations\TextareaField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
@@ -52,6 +54,9 @@ use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerAction;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 class FormGenerationService
 {
@@ -317,14 +322,18 @@ class FormGenerationService
         $dispatcher = app(FreeformDispatcher::class);
         $event = new CreatePersistFormEvent($payload);
 
+        $connection = DB::connection();
+        $deferContentTable = ContentManager::hasImplicitSchemaCommits($connection);
+
         try {
-            return DB::transaction(static function () use ($dispatcher, &$event, $formName): Form {
+            $form = $connection->transaction(static function () use ($dispatcher, &$event, $formName, $deferContentTable): Form {
                 if (empty(trim($formName))) {
                     $event->addErrorsToResponse('form', ['name' => [Freeform::t('Name cannot be empty')]]);
                 }
                 $dispatcher->dispatch($event);
                 if (!$event->hasErrors()) {
                     $event = $event->toPhase(UpsertPersistFormEvent::class);
+                    $event->deferContentTable = $deferContentTable;
                     $dispatcher->dispatch($event);
                 }
                 if ($event->hasErrors()) {
@@ -337,9 +346,14 @@ class FormGenerationService
 
                 return $form;
             });
+
+            if ($deferContentTable) {
+                app(FormContentTable::class)->createContentTable($event);
+            }
+
+            return $form;
         } catch (\Throwable $exception) {
-            // MySQL schema changes may commit implicitly. Remove only the new
-            // form owned by this generation if any persistence already committed.
+            // Remove the generated form if its data committed before the content table failed.
             $id = $event->getForm()?->getId();
             if ($id) {
                 try {
@@ -355,10 +369,17 @@ class FormGenerationService
 
     private function prepareReferenceFields(array $fields, array $choiceFields = []): array
     {
-        $config = \HTMLPurifier_Config::createDefault();
-        $config->set('HTML.Allowed', 'p,br,strong,em,h2,h3,h4,ul,ol,li');
-        $config->set('Cache.DefinitionImpl', null);
-        $purifier = new \HTMLPurifier($config);
+        $config = (new HtmlSanitizerConfig())
+            ->defaultAction(HtmlSanitizerAction::Block)
+            ->withMaxInputLength(-1)
+        ;
+        foreach (['script', 'style', 'iframe', 'template', 'object', 'svg', 'math'] as $element) {
+            $config = $config->dropElement($element);
+        }
+        foreach (['p', 'br', 'strong', 'em', 'h2', 'h3', 'h4', 'ul', 'ol', 'li'] as $element) {
+            $config = $config->allowElement($element);
+        }
+        $sanitizer = new HtmlSanitizer($config);
         foreach ($fields as &$field) {
             $definition = $choiceFields[$field['referenceField'] ?? ''] ?? null;
             if ($definition) {
@@ -367,7 +388,7 @@ class FormGenerationService
             }
             unset($field['referenceField']);
             if (isset($field['content'])) {
-                $field['content'] = $purifier->purify($field['content']);
+                $field['content'] = $sanitizer->sanitize($field['content']);
             }
             foreach (['label', 'instructions', 'placeholder'] as $textProperty) {
                 if (isset($field[$textProperty])) {

@@ -1,7 +1,7 @@
 {% extends "freeform/_layouts/settings" %}
 {% import "freeform/_components/settings-heading" as heading %}
 
-{% import "_includes/forms" as forms %}
+{% import "freeform/_components/cp-forms" as forms %}
 {% import "freeform/_components/env-fields" as envFields %}
 {% import 'freeform/_components/settings-cards' as cards %}
 
@@ -11,17 +11,6 @@
 ] %}
 
 {% set title = "Template Manager"|t("freeform") %}
-
-{% do view.registerTranslations('freeform', [
-    'Clone a Sample Template',
-    'Sample',
-    'Framework libraries are not cloned. Load the framework in your site layout if this sample uses one.',
-    'New template name',
-    'Cancel',
-    'Clone Template',
-    'Use letters, numbers, spaces, hyphens, or underscores.',
-    'Could not clone the sample template.',
-]) %}
 
 {% macro listFiles(files) %}
     {% if files|length %}
@@ -148,18 +137,10 @@
                     <span class="ff-template-file-count">{{ successFiles|length }} {{ "files"|t('freeform') }}</span>
                 </div>
                 {% if not readOnly %}
-                    <div class="btn-group">
-                        <button type="button" class="btn small icon add menubtn" id="add-success-template">
-                            {{ "Add Sample"|t('freeform') }}
-                        </button>
-                        <div class="menu" id="success-sample-template-list">
-                            <ul>
-                                {% for id, sample in successTemplateSamples %}
-                                    <li><a data-sample="{{ id }}">{{ sample.name|t('freeform') }}</a></li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    </div>
+                    {% include 'freeform/settings/_template-sample-menu' with {
+                        samples: successTemplateSamples,
+                        endpoint: 'freeform/settings/add-success-template',
+                    } only %}
                 {% endif %}
             </div>
             {{ _self.listFiles(successFiles) }}
@@ -293,18 +274,10 @@
                             <span class="ff-template-file-count">{{ emailFiles|length }} {{ "files"|t('freeform') }}</span>
                         </div>
                         {% if not readOnly %}
-                            <div class="btn-group">
-                                <button type="button" class="btn small icon add menubtn" id="add-email-template">
-                                    {{ "Add Sample"|t('freeform') }}
-                                </button>
-                                <div class="menu" id="email-sample-template-list">
-                                    <ul>
-                                        {% for id, sample in emailTemplateSamples %}
-                                            <li><a data-sample="{{ id }}">{{ sample.name|t('freeform') }}</a></li>
-                                        {% endfor %}
-                                    </ul>
-                                </div>
-                            </div>
+                            {% include 'freeform/settings/_template-sample-menu' with {
+                                samples: emailTemplateSamples,
+                                endpoint: 'freeform/settings/add-email-template',
+                            } only %}
                         {% endif %}
                     </div>
                     {{ _self.listFiles(emailFiles) }}
@@ -477,32 +450,3 @@
         .ff-template-file-list code { width: 100%; margin-inline-start: 24px; white-space: normal; }
     }
 {% endcss %}
-
-{% js %}
-    function addMessageTemplateSample(button, endpoint) {
-        if (!$(button).length) return;
-        new Garnish.MenuBtn($(button), {
-            onOptionSelect: function(option) {
-                var data = { sample: $(option).data('sample') };
-                data["{{ config('session.csrf_token_name', '_token') }}"] = "{{ csrf_token() }}";
-                $.ajax({
-                    url: endpoint,
-                    type: 'post',
-                    dataType: 'json',
-                    data: data,
-                    success: function(response) {
-                        if (!response.errors.length) {
-                            window.location.reload();
-                        } else {
-                            response.errors.forEach(function(message) { Craft.cp.displayError(message); });
-                        }
-                    },
-                    error: function() { Craft.cp.displayError({{ 'Could not add the sample template.'|t('freeform')|json_encode|raw }}); }
-                });
-            }
-        });
-    }
-
-    addMessageTemplateSample('#add-email-template', "{{ url('freeform/settings/add-email-template') }}");
-    addMessageTemplateSample('#add-success-template', "{{ url('freeform/settings/add-success-template') }}");
-{% endjs %}

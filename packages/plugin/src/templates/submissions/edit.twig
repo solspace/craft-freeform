@@ -1,5 +1,5 @@
 {% extends "freeform/_layouts/main" %}
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 {% import "freeform/submissions/macros/row" as rowMacro %}
 
 {% set bodyClass = (bodyClass ?? [])|explodeClass|push('freeform-submission-edit') %}
@@ -73,7 +73,16 @@
   {{ redirectInput(redirectUrl is defined ? redirectUrl : 'freeform/submissions') }}
   {{ csrfInput() }}
 
-  <div id="fields" data-freeform-submission data-form-anchor="{{ form.anchor }}" data-signature-filename="signature-{{ submission.formId }}-{{ submission.id }}">
+  <div id="fields" data-freeform-submission
+       data-form-anchor="{{ form.anchor }}"
+       data-signature-filename="signature-{{ submission.formId }}-{{ submission.id }}"
+       data-save-url="{{ cpUrl(actionUrl) }}"
+       data-index-url="{{ cpUrl(submission.isSpam ? 'freeform/spam' : 'freeform/submissions') }}"
+       data-delete-url="{{ cpUrl(submission.isSpam ? 'freeform/spam/delete' : 'freeform/submissions/delete') }}"
+       data-block-ip-url="{{ cpUrl('freeform/spam/block-ip-address') }}"
+       data-delete-confirm="{{ 'Are you sure you want to delete this?'|t('freeform') }}"
+       data-block-ip-confirm="{{ 'Block IP Address {ip}?'|t('freeform', {ip: submission.ip}) }}"
+       data-request-error="{{ 'The submission action could not be completed.'|t('freeform') }}">
     {% for page in layout.pages %}
       <div class="field tab-content{% if not loop.first %} hidden{% endif %}" id="tab-{{ page.index }}">
         {% for row in page.layout.allRows %}
@@ -83,16 +92,6 @@
     {% endfor %}
   </div>
 
-  {{ freeform.loadFreeformPlugin }}
-
-  <script>
-    function removeAsset(element) {
-      if (confirm('Are you sure?')) {
-        $(element).parents(".element:first").remove();
-      }
-    }
-  </script>
-
   {{ form.renderClosingTag(false) }}
 
 {% endblock %}
@@ -101,81 +100,60 @@
 
   <div id="settings" class="meta">
 
-    {{ forms.textField({
+    {{ forms.textFieldHtml({
       label: "Title"|t('app'),
       id: 'title',
       name: 'title',
       value: submission.title,
       placeholder: "Enter title"|t('freeform'),
       errors: submission.errors().get('title')|merge(submission.errors().get('uri')),
-    }) }}
+    })|raw }}
 
-    {{ forms.elementSelectField({
-      status: submission.getAttributeStatus('userId'),
-      label: "Author"|t('app'),
+    {{ forms.fieldHtml(ui('element-select', {
       id: 'author',
       name: 'author',
-      elementType: 'craft\\elements\\User',
-      selectionLabel: "Choose"|t('app'),
+      elementType: 'CraftCms\\Cms\\User\\Elements\\User',
+      selectionLabel: 'Choose'|t('app'),
       limit: 1,
-      elements: (submission.author ? [submission.author])
-    }) }}
+      elements: submission.author ? [submission.author] : [],
+    }), {
+      label: 'Author'|t('app'),
+      id: 'author',
+      status: submission.getAttributeStatus('userId'),
+    })|raw }}
 
-    {% set statusField %}
-      <div>
-        {% set selectedStatus = statuses[submission.statusId] ? statuses[submission.statusId] : statuses|first %}
-
-        <a id="status-menu-btn" class="btn menubtn" href="#">
-          <span class="status {{ selectedStatus.color }}"></span>
-          {{ selectedStatus.name|t('freeform')|title }}
-        </a>
-        <div class="menu" id="status-menu-select">
-          <ul class="padded">
-            {% for status in statuses %}
-              <li>
-                <a {% if selectedStatus.color == status.color %}class="sel"{% endif %}
-                   data-id="{{ status.id }}"
-                   data-name="{{ status.name }}"
-                   data-color="{{ status.color }}"
-                   href="#">
-                  <span class="status {{ status.color }}"></span>
-                  {{ status.name|t('freeform')|title }}
-                </a>
-              </li>
-            {% endfor %}
-          </ul>
-        </div>
-      </div>
-    {% endset %}
-
-    {{ forms.field({
-      label: 'Status'|t('app'),
-    }, statusField) }}
-
-    {{ forms.hidden({
-      id: "statusId",
-      name: "statusId",
-      value: submission.statusId,
-      errors: [],
-      required: true
-    }) }}
+    {% set statusOptions = [] %}
+    {% for status in statuses %}
+      {% set statusOptions = statusOptions|merge([{
+        value: status.id,
+        label: status.name|t('freeform')|title,
+        icon: 'circle',
+        iconColor: status.color,
+      }]) %}
+    {% endfor %}
+    {{ forms.fieldHtml(ui('select-rich', {
+      id: 'statusId',
+      name: 'statusId',
+      value: (statuses[submission.statusId] ?? statuses|first).id,
+      options: statusOptions,
+    }), {id: 'statusId', label: 'Status'|t('app')})|raw }}
 
     {% set formField %}
       <a class="freeform-submission-form" href="{{ url('freeform/forms/' ~ form.id) }}">
         <span class="status" style="background: {{ form.color }};"></span>{{ form.name }}
       </a>
     {% endset %}
-    {{ forms.field({label: 'Form'|t('freeform')}, formField) }}
+    {{ forms.fieldHtml(formField, {label: 'Form'|t('freeform')})|raw }}
   </div>
 
-  {{ forms.textareaField({
+  {{ forms.textareaFieldHtml({
     label: 'Notes about your changes'|t('app'),
     id: 'freeform-submission-note',
     name: 'freeform-submission-note',
     value: note|default(''),
     rows: 1,
     class: 'freeform-submission-note',
-  }) }}
+  })|raw }}
 
   {% if submissionReplies is defined %}
     {% include 'freeform/submissions/_replies' with submissionReplies %}

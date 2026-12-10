@@ -743,76 +743,36 @@ label.required:after {
   }
 }
 
-.menu.ff-submission-reply-recipient-menu {
-  box-sizing: content-box;
-  max-width: min(638px, calc(100vw - 34px));
-  padding: 4px;
-  border: 1px solid var(--hairline-color);
-  border-radius: var(--radius-lg, 7px);
-  background: var(--pane-bg);
-  color: var(--fg);
+dialog.ff-submission-reply-composer {
+  --ff-reply-blue: var(--c-text-link, #3b82f6);
+  --ff-reply-tint: color-mix(in srgb, var(--ff-reply-blue) 7%, var(--c-surface-form, Canvas));
+  --ff-reply-highlight: color-mix(in srgb, var(--ff-reply-blue) 15%, var(--c-surface-form, Canvas));
+  --ff-reply-border: color-mix(in srgb, var(--ff-reply-blue) 18%, var(--c-color-border-quiet));
 
-  ul { margin: 0; }
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, 42rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  color: var(--c-text-default);
+  background: var(--c-surface-form, Canvas);
+  border: 0;
+  border-inline-start: 1px solid var(--c-color-border-quiet);
+  box-shadow: 0 0 2rem rgb(0 0 0 / .2);
 
-  ul li > .menu-option.flex {
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    margin: 0;
-    padding: 7px 10px;
-    border-radius: var(--radius-md, 5px);
-    color: inherit;
-    line-height: 18px;
-    text-align: start;
-    white-space: normal;
-    cursor: pointer;
+  &::backdrop { background: var(--c-surface-shade, rgb(0 0 0 / .35)); }
 
-    &.sel { background: color-mix(in srgb, var(--blue-500, #3b82f6) 8%, var(--pane-bg)); }
-
-    &.hover,
-    &:hover { background: color-mix(in srgb, var(--blue-500, #3b82f6) 16%, var(--pane-bg)); }
-
-    .ff-submission-reply-recipient__icon {
-      color: var(--blue-500, #3b82f6);
-      visibility: hidden;
-    }
-
-    &.sel .ff-submission-reply-recipient__icon { visibility: visible; }
+  > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
   }
 
-  .ff-submission-reply-recipient-menu__content {
-    display: grid;
-    min-width: 0;
-    overflow-wrap: anywhere;
-
-    small {
-      color: var(--fg-subtle);
-      font-size: 12px;
-      line-height: 16px;
-    }
-  }
-}
-
-.slideout.ff-submission-reply-composer {
-  --ff-reply-blue: var(--blue-500, #3b82f6);
-  --ff-reply-tint: color-mix(in srgb, var(--ff-reply-blue) 7%, var(--pane-bg));
-  --ff-reply-highlight: color-mix(in srgb, var(--ff-reply-blue) 15%, var(--pane-bg));
-  --ff-reply-border: color-mix(in srgb, var(--ff-reply-blue) 18%, var(--hairline-color));
-
-  &:not(.so-mobile, .so-lp) {
-    --ff-reply-slideout-width: 672px;
-    --ff-reply-slideout-offset: max(0px, calc(55vw - var(--ff-reply-slideout-width)));
-    max-width: var(--ff-reply-slideout-width);
-    // Craft animates the slideout from an inset calculated for a 55%-wide panel.
-    margin-inline-start: var(--ff-reply-slideout-offset);
-
-    &.ff-submission-reply-composer--from-start {
-      margin-inline-start: 0;
-      margin-inline-end: var(--ff-reply-slideout-offset);
-    }
-  }
-
-  .so-footer .buttons { justify-content: flex-end; }
+  .pane-header, .so-content, .so-footer { padding: 1rem; }
+  .so-body { flex: 1; }
+  .so-footer .buttons { display: flex; gap: .5rem; justify-content: flex-end; }
 
   .ff-submission-reply-composer__toolbar {
     min-height: 34px;
@@ -826,32 +786,12 @@ label.required:after {
     .field { margin-block: 0 var(--ff-reply-field-spacing); }
     .field > .heading { margin-block-start: 0; }
 
-    textarea { resize: vertical; }
-  }
-
-  .ff-submission-reply-recipient {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
-    min-height: var(--ui-control-height, 34px);
-    padding-inline: 10px;
-    text-align: start;
-    cursor: pointer;
-
-    [data-recipient-value] {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    textarea {
+      min-block-size: 10rem;
+      resize: vertical;
     }
 
-    &[data-placeholder],
-    .ff-submission-reply-recipient__icon { color: var(--fg-subtle); }
-
-    &[aria-expanded="true"] .ff-submission-reply-recipient__icon { transform: rotate(180deg); }
-    &[aria-invalid="true"] { border-color: var(--fg-error); }
+    .errors[slot="feedback"] { color: var(--c-color-danger-on-quiet, var(--fg-error)); }
   }
 
   .ff-submission-reply-composer__error:empty { display: none; }

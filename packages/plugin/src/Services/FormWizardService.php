@@ -19,6 +19,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Layout;
 use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Form\Layout\Row;
+use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Form\Settings\Implementations\Options\FormattingTemplateOptions;
 use Solspace\Freeform\Form\Settings\Settings;
 use Solspace\Freeform\Form\Types\Regular;
@@ -414,7 +415,7 @@ class FormWizardService
         $createdTemplates = [];
         $requestedHandle = $payload->form->settings->general->handle;
         $connection = DB::connection();
-        $deferContentTable = \in_array($connection->getDriverName(), ['mysql', 'mariadb'], true);
+        $deferContentTable = ContentManager::hasImplicitSchemaCommits($connection);
 
         try {
             $connection->transaction(function () use ($dispatcher, &$event, $payload, &$createdTemplates, $requestedHandle, $useFieldHandles, $deferContentTable): void {

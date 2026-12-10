@@ -10,15 +10,18 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
+use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
+use Solspace\Freeform\Library\Resources\NotificationIndexLegacyAsset;
 use Solspace\Freeform\Library\Resources\PdfTemplateEditorLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Eloquent\PdfTemplateRepository;
@@ -56,7 +59,7 @@ final class PdfTemplatesPageController
     public function index(): Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_ACCESS);
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class);
+        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationIndexLegacyAsset::class);
 
         [$resolved, $rows] = PdfTemplateRepository::gate()->attempt(
             static fn (PdfTemplateRepository $repository): array => $repository->indexRows(),
@@ -191,7 +194,7 @@ final class PdfTemplatesPageController
         $record->name = mb_substr(Freeform::t('Copy of {name}', ['name' => $source->name]), 0, 255);
         $record->sortOrder = PdfTemplateRepository::isAvailable()
             ? (new PdfTemplateRepository())->maxSortOrder() + 1
-            : (int) PdfTemplateRecord::find()->max('sortOrder') + 1;
+            : (int) DB::table(SoftSchema::softName(PdfTemplateRecord::TABLE))->max('sortOrder') + 1;
         if (!$this->persistPdfTemplate($record)) {
             return $this->jsonPayload([
                 'success' => false,

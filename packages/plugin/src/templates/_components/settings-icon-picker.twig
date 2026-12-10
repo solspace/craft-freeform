@@ -1,4 +1,4 @@
-{% import '_includes/forms' as forms %}
+{% import 'freeform/_components/cp-forms' as forms %}
 
 <div id="{{ id }}-picker" class="ff-settings-icon-picker" style="--ff-default-icon: url('data:image/svg+xml,{{ defaultIconSvg|url_encode }}')">
     {{ forms.iconPickerField({

@@ -36,11 +36,7 @@ use function CraftCms\Cms\craftAuth;
  * without one the form is generated synchronously (201 + transformed form, `AfterSavePersistFormEvent`
  * dispatched). Validation failures are 400; an unknown generation id is a 404. Responses are `no-store`.
  *
- * Reference uploads are validated by the unchanged {@see ReferenceFile::fromUploads()}, which still takes
- * `yii\web\UploadedFile` — Laravel/Symfony uploads are bridged with {@see self::toYiiUploadConfig()}
- *
- * Dependencies: `Freeform::getInstance()->formGeneration`, `QueuedFormGenerationService` (Craft queue,
- * `craft\elements\User`), `Craft app->getUser()`, `yii\web\UploadedFile`.
+ * Reference uploads use Symfony's uploaded files and are validated by {@see ReferenceFile::fromUploads()}.
  */
 final class FormAiGenerationController
 {
@@ -160,27 +156,6 @@ final class FormAiGenerationController
     }
 
     /**
-     * `yii\web\UploadedFile` properties for a Symfony upload. Failed uploads carry no temp file, exactly like
-     * Yii, so `ReferenceFile::fromUploads()` rejects them with its own message.
-     *
-     * @return array{name: string, tempName: string, type: string, size: int, error: int}
-     */
-    public static function toYiiUploadConfig(UploadedFile $file): array
-    {
-        $error = $file->getError();
-        $path = $file->getPathname();
-        $usable = \UPLOAD_ERR_OK === $error && is_file($path);
-
-        return [
-            'name' => $file->getClientOriginalName(),
-            'tempName' => $usable ? $path : '',
-            'type' => (string) $file->getClientMimeType(),
-            'size' => $usable ? (int) filesize($path) : 0,
-            'error' => $usable || \UPLOAD_ERR_OK !== $error ? $error : \UPLOAD_ERR_NO_FILE,
-        ];
-    }
-
-    /**
      * @param array{prompt: string, name: ?string, integrationUid: string, requestId: mixed, referenceFileCount: mixed} $input
      * @param list<UploadedFile>                                                                                        $uploads
      */
@@ -191,10 +166,7 @@ final class FormAiGenerationController
             throw new \InvalidArgumentException(Freeform::t('A reference file could not be uploaded. Check the server upload limits and try again.'));
         }
 
-        $files = ReferenceFile::fromUploads(array_map(
-            static fn (UploadedFile $upload) => new \yii\web\UploadedFile(self::toYiiUploadConfig($upload)),
-            $uploads,
-        ));
+        $files = ReferenceFile::fromUploads($uploads);
 
         if (null !== $input['requestId']) {
             $state = $this->queuedGeneration->start(

@@ -1,7 +1,40 @@
-<craft-button type="button" variant="plain" icon="ellipsis" class="menubtn action-btn ff-notification-actions" data-notification-menu data-notification-type="{{ notificationType }}" aria-label="{{ 'Actions for {name}'|t('freeform', {name: templateName}) }}"></craft-button>
-<div class="menu">
-    <ul>
-        <li><a data-notification-action="duplicate">{{ 'Duplicate'|t('freeform') }}</a></li>
-        <li><a data-notification-action="delete" class="error">{{ 'Delete'|t('freeform') }}</a></li>
-    </ul>
-</div>
+{% set recordAction = 'freeform/notifications/' ~ notificationType ~ '/' %}
+{% set actions = [
+    {
+        type: 'button',
+        label: 'Duplicate'|t('freeform'),
+        icon: 'clone',
+        action: {
+            type: 'event',
+            name: 'freeform:record-action',
+            detail: {
+                id: templateId,
+                url: cpUrl(recordAction ~ 'duplicate'),
+                errorMessage: 'Could not duplicate this template.'|t('freeform'),
+            },
+        },
+    },
+    {
+        type: 'button',
+        label: 'Delete'|t('freeform'),
+        icon: 'trash',
+        variant: 'danger',
+        action: {
+            type: 'event',
+            name: 'freeform:record-action',
+            detail: {
+                id: templateId,
+                deleteRecord: true,
+                successMessage: 'Template deleted.'|t('freeform'),
+                url: cpUrl(recordAction ~ 'delete'),
+                confirmMessage: 'Are you sure you want to delete “{name}”?'|t('freeform', {name: templateName}),
+                errorMessage: 'Could not delete this template.'|t('freeform'),
+            },
+        },
+    },
+] %}
+{{ app('CraftCms\\Cms\\Cp\\Components\\ActionMenu')
+    .items(actions)
+    .attributes({'data-record-menu': true})
+    .label('Actions for {name}'|t('freeform', {name: templateName}))
+    .toHtml()|raw }}

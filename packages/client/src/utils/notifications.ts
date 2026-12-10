@@ -8,12 +8,16 @@ declare const Craft: {
 
 export const notifications = {
   success: (message: string): void => {
-    Craft.cp.displaySuccess(message);
+    if (typeof Craft !== "undefined") Craft.cp?.displaySuccess?.(message);
   },
   notice: (message: string): void => {
-    Craft.cp.displayNotice(message);
+    if (typeof Craft !== "undefined") Craft.cp?.displayNotice?.(message);
   },
   error: (message: string): void => {
-    Craft.cp.displayError(message);
+    if (Craft?.cp?.displayError) {
+      Craft.cp.displayError(message);
+    } else {
+      window.alert(message);
+    }
   },
 };

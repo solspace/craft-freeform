@@ -1,6 +1,6 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
-{{ forms.radioGroupField({
+{{ forms.radioGroupFieldHtml({
     label: field.label,
     name: field.handle,
     id: field.handle,
@@ -8,4 +8,4 @@
     errors: submission.errors().get(field.handle),
     value: submission[field.handle] is not null ? submission[field.handle].value : '',
     options: field.options.toTwigArray,
-}) }}
+})|raw }}

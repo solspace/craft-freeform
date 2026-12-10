@@ -1585,7 +1585,10 @@ const recursiveFreeformAttachment = (node: HTMLFormElement) => {
 // Add an observer which listens for new forms
 const observer = new MutationObserver((mutations) => {
   mutations.forEach((mutation) => {
-    if (mutation.type !== "childList") {
+    if (mutation.type === "attributes") {
+      if (mutation.target instanceof HTMLFormElement) {
+        recursiveFreeformAttachment(mutation.target);
+      }
       return;
     }
 
@@ -1606,7 +1609,11 @@ const runObserver = () => {
 
   // Start the observer
   if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      attributeFilter: ["data-freeform"],
+      childList: true,
+      subtree: true,
+    });
   } else {
     retries++;
     if (timeout) {

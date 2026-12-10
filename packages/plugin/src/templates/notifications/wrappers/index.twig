@@ -20,7 +20,8 @@
 
 {% set content %}
     {% if showTemplateSearch %}
-        <div class="tablepane ff-settings-table ff-notification-tablepane">
+        <div class="tablepane ff-settings-table ff-notification-tablepane" data-freeform-record-list data-record-empty="ff-notification-empty">
+            <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
             <table id="templates" data-file-templates class="cp-table cp-table--spacious cp-table--flush ff-notification-table">
                 <thead><tr>
                     <th scope="col" class="ff-notification-name-column">{{ 'Template'|t('freeform') }}</th>
@@ -39,7 +40,7 @@
                             </th>
                             <td class="ff-notification-filename-cell"><code class="ff-notification-filename" title="{{ wrapper.handle }}">{{ wrapper.handle }}</code></td>
                             {% if canManageTemplates %}
-                                <td class="ff-notification-actions-cell">{% include 'freeform/notifications/_actions' with {notificationType: 'wrappers', templateName: wrapper.name} only %}</td>
+                                <td class="ff-notification-actions-cell">{% include 'freeform/notifications/_actions' with {notificationType: 'wrappers', templateId: wrapper.id, templateName: wrapper.name} only %}</td>
                             {% endif %}
                         </tr>
                     {% endfor %}
@@ -47,7 +48,7 @@
             </table>
         </div>
     {% endif %}
-    <div data-notification-empty{% if list|length %} hidden{% endif %}>
+    <div id="ff-notification-empty" data-notification-empty{% if list|length %} hidden{% endif %}>
         {% include 'freeform/notifications/_empty' with {kind: 'wrappers'} %}
     </div>
 {% endset %}

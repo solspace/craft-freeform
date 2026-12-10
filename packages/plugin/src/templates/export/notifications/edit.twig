@@ -1,5 +1,5 @@
 {% extends "freeform/export/_layout" %}
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set saveShortcutRedirect = 'freeform/export/notifications/{id}' %}
 {% set fullPageForm = true %}
@@ -19,6 +19,7 @@
 {% endblock %}
 
 {% block content %}
+    <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
 
     {% if craft.freeform.pro %}
 
@@ -26,7 +27,7 @@
         {% if notification.getAttribute('id') %}<input type="hidden" name="notificationId" value="{{ notification.getAttribute('id') }}">{% endif %}
         {{ csrfInput() }}
 
-        {{ forms.lightswitchField({
+        {{ forms.lightswitchFieldHtml({
             first: true,
             label: "Enabled"|t('freeform'),
             instructions: "Controls whether this notification is currently active."|t('freeform'),
@@ -34,9 +35,9 @@
             name: 'enabled',
             on: (notification.getAttribute('id') ? notification.getAttribute('enabled') : true),
             errors: notification.getErrors('enabled'),
-        }) }}
+        })|raw }}
 
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             label: "Name"|t('freeform'),
             instructions: "What this export notification will be called in the control panel."|t('freeform'),
             id: 'name',
@@ -45,9 +46,9 @@
             errors: notification.getErrors('name'),
             autofocus: true,
             required: true
-        }) }}
+        })|raw }}
 
-        {{ forms.selectField({
+        {{ forms.selectFieldHtml({
             label: "Export Profile"|t('freeform'),
             instructions: "Choose the Export Profile to use for this notification."|t('freeform'),
             id: 'profileId',
@@ -56,10 +57,10 @@
             errors: notification.getErrors("profileId"),
             required: true,
             options: craft.freeformServices.exportProfiles.allNamesById,
-        })}}
+        })|raw }}
 
-        <div data-export-profile-formats="{{ profileExporterTypes|json_encode }}" data-export-format-placeholder="{{ 'Choose a file type'|t('freeform') }}">
-        {{ forms.selectField({
+        <div data-export-profile-formats="{{ profileExporterTypes|json_encode }}" data-export-format-placeholder="{{ 'Choose a file type'|t('freeform')|raw }}">
+        {{ forms.selectFieldHtml({
             label: "File Type"|t('freeform'),
             instructions: "Choose the export file type to use for this notification."|t('freeform'),
             id: 'fileType',
@@ -68,10 +69,10 @@
             errors: notification.getErrors("fileType"),
             required: true,
             options: fileTypeOptions,
-        })}}
+        })|raw }}
         </div>
 
-        {{ forms.selectField({
+        {{ forms.selectFieldHtml({
             label: "Frequency"|t('freeform'),
             instructions: "Specify how often and which days (if applicable) you'd like to receive the email notifications. Custom schedules are evaluated in the site timezone."|t('freeform'),
             id: 'frequency',
@@ -90,10 +91,10 @@
                 "6": 'Weekly on Saturdays'|t('freeform'),
                 "custom": 'Custom Cron Schedule'|t('freeform'),
             },
-        })}}
+        })|raw }}
 
         <div id="cron-expression-field"{% if notification.getAttribute('frequency') != 'custom' %} class="hidden"{% endif %}>
-            {{ forms.textField({
+            {{ forms.textFieldHtml({
                 label: "Cron Expression"|t('freeform'),
                 instructions: "Enter a standard five-part cron expression (minute, hour, day of month, month, day of week). For example, `0 0 1 * *` runs monthly on the 1st, `0 0 15 * *` runs monthly on the 15th, and `0 0 1,15 * *` runs on both."|t('freeform'),
                 id: 'cronExpression',
@@ -102,10 +103,10 @@
                 errors: notification.getErrors('cronExpression'),
                 required: true,
                 tip: "For reliable delivery, configure your server to run `php craft freeform/export-notifications/run` every minute. Use <a href='https://crontab.guru/' target='_blank' rel='noopener'>Crontab.guru</a> to build and check an expression."|t('freeform')|raw,
-            }) }}
+            })|raw }}
         </div>
 
-        {{ forms.textareaField({
+        {{ forms.textareaFieldHtml({
             label: "Emails to Notify"|t('freeform'),
             instructions: "Enter the email address(es) that should be notified. If more than one, enter each one on a new line."|t('freeform'),
             name: "recipients",
@@ -113,40 +114,40 @@
             errors: notification.getErrors("recipients"),
             required: true,
             rows: 4,
-        })}}
+        })|raw }}
 
         <hr>
 
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             label: "File Name"|t('freeform'),
             instructions: "The file name to be generated for the export. You can use the `form`, `profile` and `date` objects as a Twig template here to name your file. (e.g. `{{ form.handle }}-{{ date.toDateString }}` which would generate a filename of `some-form-handle-2025-01-01.csv`). The extension will be added automatically."|t('freeform'),
             name: 'fileName',
             placeholder: '{{ form.handle }}-{{ date.toDateString }}',
             value: notification.getAttribute('fileName') ?? '{{ form.handle }}-{{ date.toDateString }}',
             errors: notification.getErrors('fileName'),
-        }) }}
+        })|raw }}
 
         <hr>
 
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             label: "Email Subject"|t('freeform'),
             instructions: "The subject line for the email notification."|t('freeform'),
             name: 'subject',
             value: notification.getAttribute('subject'),
             errors: notification.getErrors('subject'),
-        }) }}
+        })|raw }}
 
-        {{ forms.textareaField({
+        {{ forms.textareaFieldHtml({
             label: "Email Message"|t('freeform'),
             instructions: "The text content of the email notification."|t('freeform'),
             name: "message",
             value: notification.getAttribute('message'),
             errors: notification.getErrors("message"),
             rows: 4,
-        })}}
+        })|raw }}
 
     {% else %}
-        {{ "Upgrade to the Pro edition of Freeform to get access to Export Notifications."|t('freeform') }}
+        {{ "Upgrade to the Pro edition of Freeform to get access to Export Notifications."|t('freeform')|raw }}
     {% endif %}
 
 {% endblock %}

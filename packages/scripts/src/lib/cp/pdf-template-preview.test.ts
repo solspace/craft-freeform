@@ -36,8 +36,8 @@ const settle = async () => {
 function fixture() {
   document.body.innerHTML = `
     <form id="save"><button type="button" id="pdf-preview-open">Preview PDF</button>
-      <craft-combobox id="fileName"><input name="fileName" value="unsaved-{{ submission.id }}.pdf"></craft-combobox>
-      <dialog id="pdf-preview-dialog">
+      <div id="editor"></div><craft-combobox id="fileName"><input name="fileName" value="unsaved-{{ submission.id }}.pdf"></craft-combobox>
+      <dialog id="pdf-preview-dialog" data-token-name="${craftRequestFixture.csrfTokenName}" data-token="${craftRequestFixture.csrfTokenValue}" data-submissions-url="/admin/freeform/notifications/pdf-templates/preview-submissions" data-preview-url="/admin/freeform/notifications/pdf-templates/preview">
         <button type="button" id="pdf-preview-close">Close</button>
         <select id="pdf-preview-form"><option value=""></option><option value="12">One</option><option value="34">Two</option></select>
         <input id="pdf-preview-search" disabled>

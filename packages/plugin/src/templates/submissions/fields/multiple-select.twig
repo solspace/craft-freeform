@@ -1,6 +1,6 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
-{{ forms.selectizeField({
+{{ forms.selectizeFieldHtml({
     multi: true,
     label: field.label,
     class: 'fullwidth',
@@ -10,4 +10,4 @@
     errors: submission.errors().get(field.handle),
     values: submission[field.handle] is not null ? submission[field.handle].value : [],
     options: field.options.toTwigArray,
-}) }}
+})|raw }}

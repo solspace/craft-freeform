@@ -1,6 +1,6 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
-{{ forms.selectField({
+{{ forms.selectFieldHtml({
     label: field.label,
     class: 'fullwidth',
     inputAttributes: field.enableSearch ? {
@@ -12,4 +12,4 @@
     errors: submission.errors().get(field.handle),
     value: submission[field.handle] is not null ? submission[field.handle].value : '',
     options: field.options.toTwigArray,
-}) }}
+})|raw }}

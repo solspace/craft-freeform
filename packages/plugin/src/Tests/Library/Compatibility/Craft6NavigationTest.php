@@ -48,7 +48,7 @@ class Craft6NavigationTest extends TestCase
         self::assertInstanceOf(NavItem::class, $nav);
         self::assertSame('Custom Freeform Name', $nav->label);
         self::assertStringContainsString('<svg', $nav->iconSvg);
-        self::assertFileExists($nav->icon, 'Keep the file icon for Craft\'s legacy Twig renderer.');
+        self::assertNull($nav->icon, 'Craft must not request an icon URL for the local SVG.');
         self::assertTrue(array_is_list($nav->subnav));
         self::assertTrue(array_is_list($nav->subnav[2]->subnav));
         self::assertSame(0, $nav->subnav[1]->badgeCount);

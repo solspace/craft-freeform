@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Library\Compatibility;
 
 use CraftCms\Cms\Asset\Volumes;
+use CraftCms\Cms\Cp\FormFields;
 use Illuminate\Container\Container;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
@@ -101,7 +102,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig = $this->twig();
         $twig->addFunction(new TwigFunction('hiddenInput', static fn (): string => ''));
         $source = file_get_contents(\dirname(__DIR__, 3).'/templates/settings/_submission-replies.twig');
-        $template = $twig->createTemplate(explode('{% js %}', $source)[0]);
+        $template = $twig->createTemplate(explode('{% css %}', $source)[0]);
         $settings = new Settings();
         $context = ['settings' => $settings, 'readOnly' => false, 'craft' => ['freeform' => ['name' => 'Freeform']]];
 
@@ -251,7 +252,7 @@ class Craft6TemplateErrorsTest extends TestCase
             'craft' => ['freeform' => ['name' => 'Freeform']],
         ]);
 
-        self::assertStringContainsString('new Craft.HandleGenerator', $html);
+        self::assertStringContainsString('data-freeform-generate-handle', $html);
         self::assertStringContainsString('freeform/notifications/wrappers/save', $html);
         self::assertStringContainsString('emailBody', $html);
     }
@@ -356,7 +357,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig = new Environment(new ChainLoader([
             new ArrayLoader([
                 'freeform/_layouts/settings' => '{% block content %}{% endblock %}',
-                '_includes/forms' => $macros,
+                'freeform/_components/cp-forms' => $macros,
                 'freeform/_components/env-fields' => $macros,
                 'freeform/_components/measurement' => '{% macro input(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}{% macro field(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}',
                 'freeform/_components/settings-cards' => '{% macro compactChoice(config) %}{% endmacro %}{% macro choice(config) %}{% endmacro %}{% macro field(config) %}{% endmacro %}',
@@ -384,6 +385,25 @@ class Craft6TemplateErrorsTest extends TestCase
                 public function craftPath(): string
                 {
                     return $this->requestPath;
+                }
+            },
+            FormFields::class => new class {
+                public function textFieldHtml(array $config): string
+                {
+                    $errors = $config['errors'] ?? [];
+                    TestCase::assertIsArray($errors);
+
+                    return '<script data-field="'.htmlspecialchars($config['name']).'" type="application/json">'.json_encode($errors, \JSON_THROW_ON_ERROR).'</script>';
+                }
+
+                public function selectFieldHtml(array $config): string
+                {
+                    return $this->textFieldHtml($config);
+                }
+
+                public function autosuggestFieldHtml(array $config): string
+                {
+                    return $this->textFieldHtml($config);
                 }
             },
             Volumes::class => new class {

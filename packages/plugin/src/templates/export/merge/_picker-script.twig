@@ -45,7 +45,7 @@ if (mergePicker) {
 
 const mappingForm = document.querySelector('[data-merge-mapping]');
 const fieldPickers = Array.from(mappingForm?.querySelectorAll('select[data-merge-field-picker]') ?? []);
-const moveSubmissions = mappingForm?.querySelector('#merge-move');
+const moveSubmissions = mappingForm?.querySelector('#merge-move')?.closest('craft-switch');
 const deleteOption = mappingForm?.querySelector('[data-merge-delete-option]');
 const reviewButton = mappingForm?.querySelector('button[value="review"]');
 const reviewInstructions = mappingForm?.querySelector('#merge-review-instructions');
@@ -53,7 +53,7 @@ const updateReviewButton = () => {
     const choices = fieldPickers.map((field) => field.value);
     const updatingFields = choices.some((choice) => choice.startsWith('add:') || choice.startsWith('options:'));
     const usingTextRules = choices.some((choice) => choice.startsWith('rule:'));
-    const moving = moveSubmissions?.checked ?? false;
+    const moving = moveSubmissions?.hasAttribute('checked') ?? false;
     reviewButton.disabled = !moving && (usingTextRules || !updatingFields);
     const instruction = reviewButton.disabled
         ? reviewInstructions.dataset[usingTextRules ? 'needMove' : 'needField']
@@ -73,14 +73,19 @@ const updateReviewButton = () => {
 };
 if (mappingForm) {
     mappingForm.addEventListener('change', updateReviewButton);
-    moveSubmissions?.addEventListener('change', updateReviewButton);
+    if (moveSubmissions) {
+        new MutationObserver(updateReviewButton).observe(moveSubmissions, {
+            attributes: true,
+            attributeFilter: ['checked'],
+        });
+    }
     window.addEventListener('pageshow', updateReviewButton);
 }
 
 const mappingIcons = {{ mappingIcons|json_encode(constant('JSON_HEX_TAG'))|raw }};
 let rulePickerId = 0;
 const enhancePicker = (select) => {
-    if (!$.fn.selectize || select.selectize) {
+    if (!window.jQuery?.fn.selectize || select.selectize) {
         return;
     }
 
@@ -138,7 +143,7 @@ const enhancePicker = (select) => {
     };
 
     select.parentElement.classList.add('selectize');
-    $(select).selectize({
+    window.jQuery(select).selectize({
         plugins: [
             'auto_position',
             'selectize-plugin-a11y',

@@ -1,6 +1,6 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
-{{ forms.textareaField({
+{{ forms.textareaFieldHtml({
     label: field.label,
     name: field.handle,
     id: field.handle,
@@ -9,4 +9,4 @@
     value: submission[field.handle] is not null ? submission[field.handle].value : '',
     placeholder: field.placeholder,
     rows: field.rows,
-}) }}
+})|raw }}

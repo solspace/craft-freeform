@@ -1,5 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
-{% import "_includes/forms" as forms %}
+{% import "freeform/_components/cp-forms" as forms %}
 
 {% set title = "Statuses"|t('freeform') %}
 {% set selectedSubnavItem = "statuses" %}
@@ -31,6 +31,8 @@
 ] %}
 
 {% block content %}
+    {{ parent() }}
+    {% if not status.handle %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
     {{ redirectInput('freeform/settings/statuses') }}
     {% if status.id %}<input type="hidden" name="statusId" value="{{ status.id }}">{% endif %}
@@ -81,9 +83,3 @@
     },colorField) }}
 
 {% endblock %}
-
-
-{% js %}
-    {% if not status.handle %}new Craft.HandleGenerator('#name', '#handle');{% endif %}
-
-{% endjs %}

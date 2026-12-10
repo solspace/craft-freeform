@@ -386,51 +386,6 @@ class Slice7ControllersTest extends TestCase
         $this->assertSame([$file], FormAiGenerationController::normalizeUploads([null, $file, 'x']));
     }
 
-    public function testToYiiUploadConfigForValidUpload(): void
-    {
-        $this->requireSymfonyHttpFoundation();
-
-        $file = new UploadedFile(__FILE__, 'brief.pdf', 'application/pdf', null, true);
-
-        $this->assertSame(
-            ['name' => 'brief.pdf', 'tempName' => __FILE__, 'type' => 'application/pdf', 'size' => filesize(__FILE__), 'error' => \UPLOAD_ERR_OK],
-            FormAiGenerationController::toYiiUploadConfig($file),
-        );
-    }
-
-    public function testToYiiUploadConfigForFailedUploadHasNoTempFile(): void
-    {
-        $this->requireSymfonyHttpFoundation();
-
-        $file = new UploadedFile(__FILE__, 'big.pdf', 'application/pdf', \UPLOAD_ERR_INI_SIZE, true);
-
-        $config = FormAiGenerationController::toYiiUploadConfig($file);
-
-        $this->assertSame('', $config['tempName']);
-        $this->assertSame(0, $config['size']);
-        $this->assertSame(\UPLOAD_ERR_INI_SIZE, $config['error']);
-    }
-
-    public function testToYiiUploadConfigForMissingTempFileIsAnError(): void
-    {
-        $this->requireSymfonyHttpFoundation();
-
-        $file = new UploadedFile(__FILE__, 'gone.pdf', 'application/pdf', \UPLOAD_ERR_OK, true);
-        $config = FormAiGenerationController::toYiiUploadConfig($file);
-        $this->assertSame(\UPLOAD_ERR_OK, $config['error']);
-
-        $missing = new class(__FILE__, 'gone.pdf', 'application/pdf', \UPLOAD_ERR_OK, true) extends UploadedFile {
-            public function getPathname(): string
-            {
-                return '/definitely/not/here.pdf';
-            }
-        };
-        $config = FormAiGenerationController::toYiiUploadConfig($missing);
-
-        $this->assertSame('', $config['tempName']);
-        $this->assertSame(\UPLOAD_ERR_NO_FILE, $config['error']);
-    }
-
     private function requireSymfonyHttpFoundation(): void
     {
         if (!class_exists(UploadedFile::class)) {

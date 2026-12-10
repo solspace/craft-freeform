@@ -1,0 +1,25 @@
+{% set actions = [] %}
+{% for id, sample in samples %}
+    {% set actions = actions|merge([{
+        type: 'button',
+        label: sample.name|t('freeform'),
+        action: {
+            type: 'event',
+            name: 'freeform:add-template-sample',
+            detail: {
+                sample: id,
+                endpoint: cpUrl(endpoint),
+                tokenName: config('session.csrf_token_name', '_token'),
+                token: csrf_token(),
+                errorMessage: 'Could not add the sample template.'|t('freeform'),
+            },
+        },
+    }]) %}
+{% endfor %}
+{% set invoker = app('CraftCms\\Cms\\Cp\\Components\\Button')
+    .type('button')
+    .icon('plus')
+    .size('small')
+    .label('Add Sample'|t('freeform'))
+    .slot('invoker') %}
+{{ app('CraftCms\\Cms\\Cp\\Components\\ActionMenu').items(actions).invoker(invoker).toHtml()|raw }}

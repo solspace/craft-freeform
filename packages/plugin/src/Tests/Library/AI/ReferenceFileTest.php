@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\AI\ReferenceFile;
 use Solspace\Freeform\Tests\Fixtures\ChoicePdfFixture;
-use yii\web\UploadedFile;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 #[CoversClass(ReferenceFile::class)]
 class ReferenceFileTest extends TestCase
@@ -24,8 +24,7 @@ class ReferenceFileTest extends TestCase
     public function testImagesAreVerifiedFromBytesAndFilenamesAreNeutralized(): void
     {
         $bytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1cAAAAASUVORK5CYII=');
-        $upload = $this->upload('../../private-customer.png', $bytes);
-        $upload->type = 'text/plain';
+        $upload = $this->upload('../../private-customer.png', $bytes, 'text/plain');
         [$file] = ReferenceFile::fromUploads([$upload]);
         self::assertSame('reference-1.png', $file->name);
         self::assertSame('image/png', $file->mimeType);
@@ -42,7 +41,7 @@ class ReferenceFileTest extends TestCase
         [$file] = ReferenceFile::fromUploads([$upload]);
         self::assertSame('application/pdf', $file->mimeType);
         self::assertSame($bytes, base64_decode($file->getBase64()));
-        self::assertFileExists($upload->tempName);
+        self::assertFileExists($upload->getPathname());
     }
 
     public function testPdfChoiceDefinitionsUseNeutralReferenceIdentifiers(): void
@@ -71,10 +70,9 @@ class ReferenceFileTest extends TestCase
         ReferenceFile::fromUploads([$this->upload($name, $data)]);
     }
 
-    public function testActualFileSizeControlsLimitInsteadOfClientMetadata(): void
+    public function testActualFileSizeControlsLimit(): void
     {
         $upload = $this->upload('large.pdf', '%PDF-'.str_repeat('x', ReferenceFile::MAX_BYTES).'%%EOF');
-        $upload->size = 1;
         $this->expectException(\InvalidArgumentException::class);
         ReferenceFile::fromUploads([$upload]);
     }
@@ -89,13 +87,22 @@ class ReferenceFileTest extends TestCase
     public function testTooManyFilesAreRejectedBeforeReadingThem(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        ReferenceFile::fromUploads(array_fill(0, 6, new UploadedFile()));
+        ReferenceFile::fromUploads(array_fill(0, 6, new UploadedFile(__FILE__, 'form.pdf', test: true)));
     }
 
     public function testPhpUploadErrorsAreNotSilentlyDropped(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        ReferenceFile::fromUploads([new UploadedFile(['error' => \UPLOAD_ERR_INI_SIZE])]);
+        ReferenceFile::fromUploads([new UploadedFile('', 'form.pdf', error: \UPLOAD_ERR_INI_SIZE, test: true)]);
+    }
+
+    public function testMissingTemporaryUploadIsRejected(): void
+    {
+        $upload = $this->upload('form.pdf', "%PDF-1.4\n%%EOF");
+        unlink($upload->getPathname());
+
+        $this->expectException(\InvalidArgumentException::class);
+        ReferenceFile::fromUploads([$upload]);
     }
 
     public function testOversizedImageDimensionsAreRejected(): void
@@ -106,12 +113,12 @@ class ReferenceFileTest extends TestCase
         ReferenceFile::fromUploads([$this->upload('huge.png', $bytes)]);
     }
 
-    private function upload(string $name, string $data): UploadedFile
+    private function upload(string $name, string $data, ?string $clientMimeType = null): UploadedFile
     {
         $path = tempnam(sys_get_temp_dir(), 'ff-ref-');
         $this->temporary[] = $path;
         file_put_contents($path, $data);
 
-        return new UploadedFile(['name' => $name, 'tempName' => $path, 'size' => \strlen($data), 'error' => \UPLOAD_ERR_OK]);
+        return new UploadedFile($path, $name, $clientMimeType, test: true);
     }
 }

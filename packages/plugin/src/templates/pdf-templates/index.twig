@@ -3,12 +3,6 @@
 {% set canManageTemplates = currentUser.can('freeform-pdfTemplatesManage') %}
 {% set showTemplateSearch = craft.freeform.pro == 'pro' and templates|length > 0 %}
 
-{% do view.registerTranslations('freeform', [
-    'Are you sure you want to delete “{name}”?',
-    'Unable to update this PDF template.',
-    'PDF template deleted.',
-    'Unable to update this PDF template. Please try again.',
-]) %}
 
 {% block actionButton %}
     {% if canManageTemplates and craft.freeform.pro == 'pro' %}
@@ -28,8 +22,9 @@
 
 {% block content %}
     {% if craft.freeform.pro == 'pro' %}
-        <div id="pdf-template-list"{% if not templates|length %} hidden{% endif %}>
+        <div id="pdf-template-list" data-freeform-record-list data-record-empty="notemplates"{% if not templates|length %} hidden{% endif %}>
             <div class="tablepane ff-settings-table ff-pdf-tablepane">
+                <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
                 <table id="templates" class="cp-table cp-table--spacious cp-table--flush ff-pdf-templates">
                     <thead>
                         <tr>
@@ -64,16 +59,11 @@
                                 </td>
                                 {% if canManageTemplates %}
                                     <td class="ff-pdf-actions-cell">
-                                        <craft-button type="button" variant="plain" icon="ellipsis" class="menubtn action-btn ff-pdf-actions" aria-label="{{ 'Actions for {name}'|t('freeform', {name: template.name}) }}"></craft-button>
-                                        <div class="menu">
-                                            <ul>
-                                                <li><a role="button" tabindex="0" data-pdf-action="duplicate">{{ 'Duplicate'|t('freeform') }}</a></li>
-                                            </ul>
-                                            <hr>
-                                            <ul>
-                                                <li><a role="button" tabindex="0" class="error" data-pdf-action="delete">{{ 'Delete'|t('freeform') }}</a></li>
-                                            </ul>
-                                        </div>
+                                        {% include 'freeform/notifications/_actions' with {
+                                            notificationType: 'pdf-templates',
+                                            templateId: id,
+                                            templateName: template.name,
+                                        } only %}
                                     </td>
                                 {% endif %}
                             </tr>
@@ -176,55 +166,5 @@
     }
     document.querySelectorAll('.ff-pdf-filename, .ff-pdf-filename-tooltip').forEach(highlightFilename);
 
-    const list = document.getElementById('pdf-template-list');
-    const empty = document.getElementById('notemplates');
-    const buttons = document.querySelectorAll('.ff-pdf-actions');
-    buttons.forEach(button => {
-        const row = button.closest('tr');
-        let pending = false;
-        new Garnish.MenuBtn($(button), {
-            onOptionSelect: async function(option) {
-                const action = option.dataset.pdfAction;
-                if (pending || !['duplicate', 'delete'].includes(action)) return;
-                if (action === 'delete' && !confirm(Craft.t('freeform', 'Are you sure you want to delete “{name}”?', { name: row.dataset.name }))) return;
-                pending = true;
-                button.disabled = true;
-                button.setAttribute('aria-busy', 'true');
-                try {
-                    const body = new FormData();
-                    body.set('id', row.dataset.id);
-                    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
-                    const response = await fetch(Craft.getCpUrl('freeform/notifications/pdf-templates/' + action), {
-                        method: 'POST', body, credentials: 'same-origin',
-                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    });
-                    const data = await response.json();
-                    if (!data.success) throw new Error(data.message || Craft.t('freeform', 'Unable to update this PDF template.'));
-                    if (action === 'duplicate') {
-                        window.location.reload();
-                    } else {
-                        row.remove();
-                        Craft.cp.displayNotice(Craft.t('freeform', 'PDF template deleted.'));
-                        const next = list.querySelector('tr:not([hidden]) .ff-pdf-actions');
-                        if (!list.querySelector('tbody tr')) {
-                            list.hidden = true;
-                            empty.hidden = false;
-                            const target = empty.querySelector('a');
-                            if (target) target.focus();
-                        } else {
-                            const target = next ?? document.getElementById('ff-template-search');
-                            target?.focus();
-                        }
-                    }
-                } catch (exception) {
-                    Craft.cp.displayError(exception.message || Craft.t('freeform', 'Unable to update this PDF template. Please try again.'));
-                } finally {
-                    pending = false;
-                    button.disabled = false;
-                    button.removeAttribute('aria-busy');
-                }
-            },
-        });
-    });
 })();
 {% endjs %}

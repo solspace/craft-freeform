@@ -1,6 +1,10 @@
 export function initDemoInstaller(root) {
   if (!root || root.dataset.demoReady) return;
 
+  const messages = JSON.parse(root.dataset.translations || "{}");
+  const translate = (message) =>
+    messages[message] ?? globalThis.Craft?.t?.("freeform", message) ?? message;
+
   for (const preview of root.querySelectorAll("[data-file-preview]")) {
     const toggle = preview.querySelector("[data-view-files]");
     if (!toggle) continue;
@@ -9,8 +13,7 @@ export function initDemoInstaller(root) {
     toggle.addEventListener("click", () => {
       const collapsed = preview.classList.toggle("is-collapsed");
       toggle.setAttribute("aria-expanded", String(!collapsed));
-      toggle.textContent = Craft.t(
-        "freeform",
+      toggle.textContent = translate(
         collapsed ? "View all files" : "Show fewer files",
       );
     });
@@ -39,8 +42,7 @@ export function initDemoInstaller(root) {
   const error = root.querySelector("[data-install-error]");
   const result = root.querySelector("[data-install-result]");
   const readOnly = form.dataset.readOnly === "true";
-  const invalidMessage = Craft.t(
-    "freeform",
+  const invalidMessage = translate(
     "Enter a folder name using letters, numbers, hyphens, underscores, or dots. Start with a letter or number.",
   );
   const warning = root.querySelector("[data-existing-templates]");
@@ -87,12 +89,12 @@ export function initDemoInstaller(root) {
     updatePrefix();
     if (!checking) return;
 
-    checkMessage.textContent = Craft.t("freeform", "Checking folder…");
+    checkMessage.textContent = translate("Checking folder…");
     checkTimer = setTimeout(async () => {
       const controller = new AbortController();
       checkController = controller;
       const timeout = setTimeout(() => controller.abort(), 10000);
-      const data = new FormData(form);
+      const data = new URLSearchParams(new FormData(form));
       data.set("prefix", value);
       try {
         const response = await fetch(form.dataset.checkUrl || postUrl, {
@@ -116,8 +118,7 @@ export function initDemoInstaller(root) {
       } catch {
         if (revision !== checkRevision) return;
         checkFailed = true;
-        checkMessage.textContent = Craft.t(
-          "freeform",
+        checkMessage.textContent = translate(
           "Couldn’t check this folder. Retry the check before installing.",
         );
         retryCheck.hidden = false;
@@ -148,7 +149,7 @@ export function initDemoInstaller(root) {
       return;
     }
 
-    const data = new FormData(form);
+    const data = new URLSearchParams(new FormData(form));
     busy = true;
     submit.disabled = true;
     setup.hidden = true;
@@ -172,8 +173,7 @@ export function initDemoInstaller(root) {
       if (!response.ok || !payload.success || !payload.html) {
         throw new Error(
           payload.message ||
-            Craft.t(
-              "freeform",
+            translate(
               "Installation could not be completed. Check your folder permissions and try again.",
             ),
         );
@@ -182,8 +182,7 @@ export function initDemoInstaller(root) {
       result.hidden = false;
     } catch (exception) {
       // A lost response does not mean the server stopped installing. Never retry automatically.
-      error.textContent = Craft.t(
-        "freeform",
+      error.textContent = translate(
         "Installation could not be confirmed. Check the demo folder before trying again.",
       );
       if (exception instanceof Error && exception.name === "Error") {
@@ -203,6 +202,6 @@ export function initDemoInstaller(root) {
 
 const initialize = () =>
   initDemoInstaller(document.getElementById("demo-installer"));
-whenCpReady(initialize, "#demo-installer");
+whenCpReady(initialize, "#demo-installer [data-install-result]");
 
 import { whenCpReady } from "../../../lib/cp/ready";

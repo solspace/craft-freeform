@@ -1,5 +1,5 @@
 {% extends "freeform/export/_layout" %}
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 {% if not craft.freeform.softCpAssets %}
     {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\ExportIndexLegacyAsset') %}
 {% endif %}
@@ -18,13 +18,14 @@
 {% set formActions = [{label: 'Save and continue editing'|t('app'), redirect: saveShortcutRedirect|hash, shortcut: true, retainScroll: true}] %}
 
 {% block content %}
+    <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
 
         <input type="hidden" name="formId" value="{{ profile.formId }}">
         {{ redirectInput('freeform/export/profiles') }}
         {% if profile.id %}<input type="hidden" name="profileId" value="{{ profile.id }}">{% endif %}
         {{ csrfInput() }}
 
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             first: true,
             label: "Name"|t('app'),
             instructions: "What this export profile will be called in the CP."|t('freeform'),
@@ -34,7 +35,7 @@
             errors: profile.getErrors('name'),
             autofocus: true,
             required: true
-        }) }}
+        })|raw }}
 
         {% set formatOptions = [] %}
         {% for type, label in craft.freeformServices.exportProfiles.exporterTypes %}
@@ -87,7 +88,7 @@
             showAllOption: true,
         } only %}
 
-        {{ forms.selectField({
+        {{ forms.selectFieldHtml({
             label: "Date Range"|t('app'),
             instructions: "The date range for fetching submissions"|t('freeform'),
             id: 'dateRange',
@@ -104,10 +105,10 @@
                 365: 'Last 365 days'|t('freeform'),
             },
             errors: profile.getErrors('dateRange'),
-        }) }}
+        })|raw }}
 
         <div id="date-range" class="field {{ profile.dateRange != 'custom' ? 'hidden' }}">
-            {{ forms.textField({
+            {{ forms.textFieldHtml({
                 label: "Range Start"|t('freeform'),
                 instructions: "Enter the beginning of the time period. Specify an exact date (e.g. '2025-09-01') or use something relative like '15 days ago'. Default is 'today'."|t('freeform'),
                 name: 'rangeStart',
@@ -115,9 +116,9 @@
                 inputAttributes: { 'data-export-range-picker': 'Choose Range Start date'|t('freeform') },
                 value: profile.rangeStart,
                 errors: profile.getErrors('rangeStart'),
-            }) }}
+            })|raw }}
 
-            {{ forms.textField({
+            {{ forms.textFieldHtml({
                 label: "Range End"|t('freeform'),
                 instructions: "Enter the end of the time period. Specify an exact date (e.g. '2025-09-30') or use something relative like '15 days ago'. Default is 'today'."|t('freeform'),
                 name: 'rangeEnd',
@@ -125,10 +126,10 @@
                 inputAttributes: { 'data-export-range-picker': 'Choose Range End date'|t('freeform') },
                 value: profile.rangeEnd,
                 errors: profile.getErrors('rangeEnd'),
-            }) }}
+            })|raw }}
         </div>
 
-        {{ forms.textField({
+        {{ forms.textFieldHtml({
             label: "Limit"|t('app'),
             instructions: "Maximum number of submissions to fetch."|t('freeform'),
             id: 'limit',
@@ -136,7 +137,7 @@
             size: 8,
             value: profile.limit,
             errors: profile.getErrors('limit'),
-        }) }}
+        })|raw }}
 
         <hr>
 
@@ -167,10 +168,10 @@
                                 <a class="move" title="{{ 'Reorder'|t('app') }}" aria-label="{{ 'Reorder'|t('app') }}"><craft-icon name="grip-dots"></craft-icon></a>
                             </td>
                             <td class="ff-export-enabled-cell">
-                                {{ forms.lightswitch({
+                                {{ forms.lightswitchFromConfig({
                                     name: 'fieldSettings[' ~ field.id ~ '][checked]',
                                     on: field.used
-                                }) }}
+                                }).toHtml()|raw }}
                             </td>
                             <td>
                                 {{ field.label|t('freeform') }}
@@ -191,7 +192,7 @@
                     </div>
                 </div>
                 <div class="input">
-                    {{ forms.editableTable({
+                    {{ forms.editableTableHtml({
                         id: 'export-filters',
                         name: 'filters',
                         cols: {
@@ -219,100 +220,10 @@
                         rows: profile.filters ?? [],
                         allowAdd: true,
                         allowDelete: true,
-                    }) }}
+                    })|raw }}
                 </div>
             </div>
-            <div class="input">
 
-                <table class="fullwidth" id="filter-table"
-                       data-type="checkbox_group">
-                    <colgroup>
-                        <col class="filter-field">
-                        <col class="filter-type">
-                        <col>
-                        <col class="filter-action">
-                    </colgroup>
-                    <thead>
-                    <tr>
-                        <th class="header">{{ "Field"|t('freeform') }}</th>
-                        <th class="header">{{ "Filter Type"|t('freeform') }}</th>
-                        <th class="header filter-value" colspan="2">{{ "Value"|t('app') }}</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {% for filter in profile.filters %}
-                        {% set iterator = loop.index0 %}
-
-                        <tr data-iterator="{{ iterator }}">
-                            <td>
-                                <div class="select">
-                                    <select name="filters[{{ iterator }}][field]">
-                                        {% for field in profile.fieldDescriptors %}
-                                            <option value="{{ field.id }}"{{ field.id == filter.field ? ' selected' }}>
-                                                {{ field.label }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="select">
-                                    {{ forms.select({
-                                        name: 'filters['~iterator~'][type]',
-                                        value: filter.type,
-                                        options: {
-                                            '=': 'Equal To'|t('app'),
-                                            '!=': 'Not Equal To'|t('app'),
-                                            'like': 'Like'|t('app'),
-                                            'not-like': 'Not Like'|t('app'),
-                                        }
-                                    }) }}
-                                </div>
-                            </td>
-                            <td class="textual">
-                                <textarea class="text code" name="filters[{{ iterator }}][value]" rows="1">{{ filter.value }}</textarea>
-                            </td>
-                            <td class="thin action"><button type="button" class="delete ff-export-delete" title="{{ 'Delete'|t('freeform') }}" aria-label="{{ 'Delete'|t('freeform') }}">{% include 'freeform/export/_delete-icon' %}</button></td>
-                        </tr>
-                    {% endfor %}
-                    <template>
-                        <tr data-iterator="__iterator__">
-                            <td>
-                                <div class="select">
-                                    <select name="filters[__iterator__][field]">
-                                        {% for field in profile.fieldDescriptors %}
-                                            <option value="{{ field.id }}">{{ field.label }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="select">
-                                    {{ forms.select({
-                                        name: 'filters[__iterator__][type]',
-                                        options: {
-                                            '=': 'Equal To'|t('freeform'),
-                                            '!=': 'Not Equal To'|t('freeform'),
-                                            'like': 'Like'|t('freeform'),
-                                            'not-like': 'Not Like'|t('freeform'),
-                                        }
-                                    }) }}
-                                </div>
-                            </td>
-                            <td class="textual">
-                                <textarea class="text code" name="filters[__iterator__][value]" rows="1"></textarea>
-                            </td>
-                            <td class="thin action"><button type="button" class="delete ff-export-delete" title="{{ 'Delete'|t('freeform') }}" aria-label="{{ 'Delete'|t('freeform') }}">{% include 'freeform/export/_delete-icon' %}</button></td>
-                        </tr>
-                    </template>
-                    </tbody>
-                </table>
-
-                <button type="button" class="btn dashed add icon" id="add-filter">
-                    {{ addRowLabel is defined ? addRowLabel : "Add an option"|t('freeform') }}
-                </button>
-
-            </div>
         </div>
 
     <style>

@@ -11,7 +11,7 @@ final class ExportIndexLegacyAsset extends AbstractFreeformLegacyAsset
 {
     protected function scripts(): array
     {
-        return [];
+        return ['js/scripts/cp/notifications/index.js'];
     }
 
     protected function stylesheets(): array

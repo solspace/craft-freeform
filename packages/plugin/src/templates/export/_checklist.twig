@@ -1,4 +1,4 @@
-{% import '_includes/forms' as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 {% set showAllOption = showAllOption ?? false %}
 {% set selectedOptions = options|filter(option => values == '*' or option.value in values) %}
 {% set allSelected = showAllOption ? values == '*' : selectedOptions|length == options|length %}
@@ -23,22 +23,22 @@
             <svg class="ff-export-checklist-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg>
         </button>
         <div class="pane ff-export-checklist-panel" data-checklist-options hidden>
-            {{ forms.checkboxSelect({
+            {{ forms.checkboxSelectFromConfig({
                 id: id ~ '-options',
                 name: name,
                 class: 'ff-export-checkbox-options' ~ (showAllOption ? ' ff-export-checkbox-options--all' : ''),
                 values: values,
                 options: options,
                 showAllOption: showAllOption,
-            }) }}
+            }).toHtml()|raw }}
         </div>
     </div>
 {% endset %}
-{{ forms.field({
+{{ forms.fieldHtml(input, {
     id: id,
     label: label,
     fieldset: true,
     instructions: instructions,
     errors: errors,
     required: required ?? false,
-}, input) }}
+})|raw }}

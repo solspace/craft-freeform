@@ -146,13 +146,19 @@ final class NotificationsPageController
         ]);
     }
 
-    public function filesCreate(): Response
+    public function filesCreate(): RedirectResponse|Response
     {
         if (!$this->filesAreEditable()) {
             throw new AccessDeniedHttpException(Freeform::t('Creating file based notification templates is prohibited'));
         }
 
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+
+        if (!Freeform::getInstance()->settings->getSettingsModel()->getAbsoluteEmailTemplateDirectory()) {
+            Flash::error(Freeform::t('Choose an email template directory in Template Manager first.'));
+
+            return $this->redirectToCp('freeform/notifications/files');
+        }
 
         $date = (new \DateTime())->format('Ymd-His');
         $handle = "new-template-{$date}";

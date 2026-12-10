@@ -1,10 +1,10 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set selectedValues = submission[field.handle] is not null ? submission[field.handle].value : [] %}
 {% set inputs = '' %}
 {% for opt in field.options %}
     {% set inputs = inputs ~ '<div>' %}
-    {% set inputs = inputs ~ forms.checkbox({
+    {% set inputs = inputs ~ ui('checkbox', {
         name: field.handle~'[]',
         value: opt.value,
         label: opt.label,
@@ -13,13 +13,10 @@
     {% set inputs = inputs ~ '</div>' %}
 {% endfor %}
 
-{{ forms.field(
-    {
+{{ forms.fieldHtml(inputs | raw, {
         label: field.label,
         instructions: field.instructions,
         id: field.handle,
         required: field.required,
         errors: submission.errors().get(field.handle),
-    },
-    inputs | raw
-) }}
+    })|raw }}

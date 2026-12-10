@@ -1,0 +1,81 @@
+{# Craft 6 form rendering for the remaining Twig control-panel screens. #}
+
+{% macro autosuggest(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.autosuggestFromConfig(config).toHtml()|raw }}
+{% endmacro %}
+
+{% macro autosuggestField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.autosuggestFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro checkboxField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.checkboxFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro checkboxSelect(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.checkboxSelectFromConfig(config).toHtml()|raw }}
+{% endmacro %}
+
+{% macro checkboxSelectField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.checkboxSelectFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro iconPickerField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.iconPickerFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro lightswitch(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.lightswitchFromConfig(config).toHtml()|raw }}
+{% endmacro %}
+
+{% macro lightswitchField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.lightswitchFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro radio(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.radioFromConfig(config).toHtml()|raw }}
+{% endmacro %}
+
+{% macro select(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.selectHtml(config)|raw }}
+{% endmacro %}
+
+{% macro selectField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.selectFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro selectize(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.selectizeHtml(config)|raw }}
+{% endmacro %}
+
+{% macro text(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.textHtml(config)|raw }}
+{% endmacro %}
+
+{% macro textField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.textFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro textareaField(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.textareaFieldHtml(config)|raw }}
+{% endmacro %}
+
+{% macro field(config, input) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.fieldHtml(input ?? '', config)|raw }}
+{% endmacro %}

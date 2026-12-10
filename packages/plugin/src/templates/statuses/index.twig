@@ -34,7 +34,20 @@
 
     {% if statuses|length %}
         <div class="ff-settings-table">
-            <table id="statuses" class="cp-table cp-table--spacious cp-table--auto cp-table--flush">
+            <form id="ff-status-request-token" hidden>{{ csrfInput() }}</form>
+            {% set statusMessages = {
+                failure: 'Failed'|t('freeform'),
+                selected: '{count} selected'|t('app'),
+                noResults: 'No results found.'|t('freeform'),
+                deleteSelected: 'Delete selected statuses?'|t('freeform'),
+                deleteOne: 'Delete “{name}”?'|t('freeform'),
+                deleteFailed: 'Could not delete this status.'|t('freeform'),
+                bulkDeleteFailed: 'Some selected statuses could not be deleted.'|t('freeform'),
+                deleted: 'Status deleted.'|t('freeform'),
+                bulkDeleted: 'Selected statuses deleted.'|t('freeform'),
+            } %}
+            <table data-messages="{{ statusMessages|json_encode }}" data-delete-url="{{ cpUrl('freeform/settings/statuses/delete') }}"
+                   data-reorder-url="{{ cpUrl('freeform/settings/statuses/reorder') }}" id="statuses" class="cp-table cp-table--spacious cp-table--auto cp-table--flush">
                 <thead>
                 <tr>
                     {% if showSelection %}
@@ -92,7 +105,7 @@
                             <td class="thin ff-status-actions ff-settings-table-actions">
                                 <div>
                                     {% if statuses|length > 1 %}
-                                        <a class="move icon" title="{{ 'Reorder'|t('freeform') }}" aria-label="{{ 'Reorder'|t('freeform') }}" role="button"></a>
+                                        <a class="move icon" data-status-reorder draggable="true" tabindex="0" title="{{ 'Reorder'|t('freeform') }}" aria-label="{{ 'Reorder'|t('freeform') }}" role="button"></a>
                                     {% endif %}
                                     <craft-button size="small" variant="plain" icon="copy"
                                         href="{{ url('freeform/settings/statuses/new', {duplicate: status.id}) }}"
@@ -147,16 +160,6 @@
 {% endblock %}
 
 {% js %}
-    var adminTable = new Craft.AdminTable({
-        tableSelector: '#statuses',
-        noObjectsSelector: '#nostatuses',
-        newObjectBtnSelector: '#newstatuscontainer',
-        sortable: true,
-        reorderAction: Craft.getCpUrl('freeform/settings/statuses/reorder'),
-        reorderSuccessMessage: '{{ "Success"|t('freeform') }}',
-        reorderFailMessage:    '{{ "Failed"|t('freeform') }}',
-    });
-
     (() => {
         const selectAll = document.getElementById('ff-status-select-all');
         const clearSelection = document.getElementById('ff-clear-status-selection');
@@ -164,6 +167,69 @@
         const search = document.getElementById('ff-status-search');
         const table = document.getElementById('statuses');
         if (!table) return;
+
+        const messages = JSON.parse(table.dataset.messages);
+        const showError = message => {
+            if (window.Craft?.cp?.displayError) window.Craft.cp.displayError(message);
+            else window.alert(message);
+        };
+        const request = async (url, fields) => {
+            const body = new URLSearchParams(new FormData(document.getElementById('ff-status-request-token')));
+            for (const [name, value] of Object.entries(fields)) body.set(name, value);
+            const response = await fetch(url, {
+                method: 'POST',
+                body,
+                headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+            });
+            return response.ok && (await response.json()).success;
+        };
+
+        let draggedRow;
+        let reordering = false;
+        const tbody = table.tBodies[0];
+        const reorder = async (row, target) => {
+            if (!target || row === target || reordering) return;
+            const original = Array.from(tbody.rows);
+            reordering = true;
+            const next = original.indexOf(row) < original.indexOf(target) ? target.nextElementSibling : target;
+            tbody.insertBefore(row, next);
+            try {
+                if (!await request(table.dataset.reorderUrl, {ids: JSON.stringify(Array.from(tbody.rows, item => item.dataset.id))})) {
+                    throw new Error();
+                }
+            } catch {
+                tbody.append(...original);
+                showError(messages.failure);
+            } finally {
+                reordering = false;
+                row.querySelector('[data-status-reorder]')?.focus();
+            }
+        };
+        tbody.addEventListener('dragstart', event => {
+            const handle = event.target.closest('[data-status-reorder]');
+            if (!handle || reordering) return;
+            draggedRow = handle.closest('tr');
+            event.dataTransfer.setData('text/plain', draggedRow.dataset.id);
+            event.dataTransfer.effectAllowed = 'move';
+        });
+        tbody.addEventListener('dragover', event => {
+            if (draggedRow && event.target.closest('tr')) event.preventDefault();
+        });
+        tbody.addEventListener('drop', event => {
+            if (!draggedRow) return;
+            event.preventDefault();
+            void reorder(draggedRow, event.target.closest('tr'));
+            draggedRow = null;
+        });
+        tbody.addEventListener('dragend', () => { draggedRow = null; });
+        tbody.addEventListener('keydown', event => {
+            const handle = event.target.closest('[data-status-reorder]');
+            if (!handle || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+            event.preventDefault();
+            const row = handle.closest('tr');
+            const rows = Array.from(tbody.rows).filter(item => !item.hidden);
+            void reorder(row, rows[rows.indexOf(row) + (event.key === 'ArrowUp' ? -1 : 1)]);
+        });
 
         const count = document.getElementById('ff-status-selection-count');
         const results = document.getElementById('ff-status-search-results');
@@ -194,7 +260,7 @@
             selectAll.disabled = deleting || rows.length === 0;
             deleteButton.disabled = deleting || selected === 0;
             deleteButton.hidden = selected === 0;
-            count.textContent = selected ? Craft.t('app', '{count} selected', { count: selected }) : '';
+            count.textContent = selected ? messages.selected.replace('{count}', selected) : '';
             clearSelection.hidden = selected === 0;
             clearSelection.disabled = deleting;
         }
@@ -216,7 +282,7 @@
                 }
             }
             table.classList.toggle('is-filtered', terms.length > 0);
-            results.textContent = matches ? '' : Craft.t('freeform', 'No results found.');
+            results.textContent = matches ? '' : messages.noResults;
             updateSelection();
         }
 
@@ -266,8 +332,8 @@
             confirmDelete.disabled = !destination;
             pendingDeletion = { rows, trigger };
             dialog.label = trigger === deleteButton
-                ? Craft.t('freeform', 'Delete selected statuses?')
-                : Craft.t('freeform', 'Delete “{name}”?', { name: rows[0].dataset.name });
+                ? messages.deleteSelected
+                : messages.deleteOne.replace('{name}', () => rows[0].dataset.name);
             dialog.open = true;
         }
 
@@ -279,17 +345,7 @@
             let failures = 0;
             for (const row of rows) {
                 try {
-                    const body = new FormData();
-                    body.set('id', row.dataset.id);
-                    body.set('replacementStatusId', replacementId);
-                    body.set(Craft.csrfTokenName, Craft.csrfTokenValue);
-                    const response = await fetch(Craft.getCpUrl('freeform/settings/statuses/delete'), {
-                        method: 'POST',
-                        body,
-                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    });
-                    const data = await response.json();
-                    if (!response.ok || !data.success) {
+                    if (!await request(table.dataset.deleteUrl, {id: row.dataset.id, replacementStatusId: replacementId})) {
                         failures++;
                         continue;
                     }
@@ -303,13 +359,9 @@
             search.disabled = false;
             filterStatuses();
             if (failures) {
-                Craft.cp.displayError(bulk
-                    ? Craft.t('freeform', 'Some selected statuses could not be deleted.')
-                    : Craft.t('freeform', 'Could not delete this status.'));
+                showError(bulk ? messages.bulkDeleteFailed : messages.deleteFailed);
             } else {
-                Craft.cp.displayNotice(bulk
-                    ? Craft.t('freeform', 'Selected statuses deleted.')
-                    : Craft.t('freeform', 'Status deleted.'));
+                window.Craft?.cp?.displayNotice?.(bulk ? messages.bulkDeleted : messages.deleted);
             }
             const next = table.querySelector('tbody > tr:not([hidden]) a[href]');
             (failures ? trigger : (next ?? search)).focus();

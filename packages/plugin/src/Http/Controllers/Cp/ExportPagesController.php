@@ -25,6 +25,7 @@ use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -188,9 +189,33 @@ final class ExportPagesController
             throw new BadRequestHttpException(Freeform::t('Choose valid export formatting options.'));
         }
 
+        if (\array_key_exists('limit', $post)) {
+            $limit = $post['limit'];
+            if (null === $limit || (\is_string($limit) && '' === trim($limit))) {
+                $post['limit'] = null;
+            } else {
+                $validatedLimit = filter_var($limit, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                if (false === $validatedLimit) {
+                    throw new BadRequestHttpException(Freeform::t('Enter a valid submission limit.'));
+                }
+
+                $post['limit'] = $validatedLimit;
+            }
+        }
+
+        $filters = $post['filters'] ?? [];
+        if (\is_string($filters)) {
+            $filters = '' === $filters ? [] : json_decode($filters, true);
+        }
+
+        if (!\is_array($filters)) {
+            throw new BadRequestHttpException(Freeform::t('Enter valid export filters.'));
+        }
+
+        unset($post['filters']);
         $profile->setAttributes($post);
         $profile->fields = $post['fieldSettings'] ?? [];
-        $profile->filters = $post['filters'] ?? [];
+        $profile->filters = $filters;
 
         if (Freeform::getInstance()->exportProfiles->save($profile)) {
             if ($request->ajax()) {
@@ -223,7 +248,7 @@ final class ExportPagesController
         return $this->jsonPayload(['success' => true]);
     }
 
-    public function exportProfile(Request $request): void
+    public function exportProfile(Request $request): StreamedResponse
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_PROFILES_ACCESS);
 
@@ -239,7 +264,8 @@ final class ExportPagesController
 
         $form = $profile->getForm();
         $exporter = $exportProfilesService->createProfileExporter((string) $type, $profile);
-        $exportProfilesService->export($exporter, $form);
+
+        return $exportProfilesService->export($exporter, $form);
     }
 
     public function saveNotification(Request $request): JsonResponse|RedirectResponse|Response

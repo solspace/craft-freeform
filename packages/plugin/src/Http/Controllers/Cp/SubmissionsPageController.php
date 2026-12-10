@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Site\Data\Site;
 use CraftCms\Cms\Support\Facades\Assets;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\HtmlStack;
@@ -24,6 +25,8 @@ use Solspace\Freeform\Events\Assets\RegisterEditAssetsEvent;
 use Solspace\Freeform\Events\Assets\RegisterIndexAssetsEvent;
 use Solspace\Freeform\Events\Submissions\AfterUpdateEvent;
 use Solspace\Freeform\Events\Submissions\BeforeUpdateEvent;
+use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page;
@@ -33,9 +36,11 @@ use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\HandlesSubmissionEditUploads;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
+use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\SpamBlocking\IpAddresses\BlockIpAddresses;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
@@ -48,8 +53,10 @@ use Solspace\Freeform\Library\Resources\SubmissionIndexLegacyAsset;
 use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\SoftSubmissionNoteRecord;
+use Solspace\Freeform\Records\SoftUnfinalizedFileRecord;
 use Solspace\Freeform\Records\SubmissionNoteRecord;
 use Solspace\Freeform\Records\SubmissionReplyRecord;
+use Solspace\Freeform\Records\UnfinalizedFileRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
@@ -181,6 +188,272 @@ final class SubmissionsPageController
 
         $this->requireSubmissionManagePermission($submission);
 
+        return $this->renderSubmissionEditor($submission, $selectedSite, $spam);
+    }
+
+    public function save(Request $request): JsonResponse|RedirectResponse|Response
+    {
+        $post = $this->bodyOrAll($request);
+
+        $submissionId = $post['submissionId'] ?? null;
+        $model = $this->submissions->getSubmissionById($submissionId);
+        if (!$model) {
+            throw new FreeformException(Freeform::t('Submission not found'));
+        }
+
+        $this->requireSubmissionManagePermission($model);
+
+        $userId = $post['author'] ?? $model->userId;
+        if (\is_array($userId)) {
+            $userId = reset($userId);
+        }
+
+        $title = $post['title'] ?? $model->title;
+
+        $model->title = $title;
+        $model->userId = (int) $userId;
+        $model->statusId = $post['statusId'];
+
+        [$preservedValues, $errors, $uploadedAssets] = $this->prepareSubmissionValues($model, $post);
+        if ($errors) {
+            return $this->submissionValueErrors($request, $model, array_diff_key($post, $preservedValues), $errors);
+        }
+
+        $this->removeStaleAssets($model, $post);
+        $post = $this->uploadAndAddFiles($model->getForm(), $post);
+        $model->setFormFieldValues($preservedValues + $post);
+
+        $event = new BeforeUpdateEvent($model, $model->getForm());
+        app(FreeformDispatcher::class)->dispatch($event);
+
+        if ($event->isValid && Elements::saveElement($model)) {
+            $this->finalizeSubmissionUploads($uploadedAssets);
+
+            if ($model->getForm()->getSettings()->getGeneral()->translations) {
+                $sites = Sites::getAllSiteIds()->all();
+                foreach ($sites as $siteId) {
+                    if ($siteId === Sites::getCurrentSite()->id) {
+                        continue;
+                    }
+
+                    $model->siteId = $siteId;
+                    $model->title = $title;
+                    Elements::saveElement($model, true, false);
+                }
+            }
+
+            app(FreeformDispatcher::class)->dispatch(
+                new AfterUpdateEvent($model, $model->getForm())
+            );
+
+            if ($request->ajax()) {
+                return $this->jsonPayload(['success' => true]);
+            }
+
+            Flash::success(Freeform::t('Submission updated.'));
+            session()->flash(Freeform::t('Submission updated.'), true);
+
+            return $this->redirectAfterSave(
+                $post['redirect'] ?? null,
+                'freeform/submissions',
+                ['id' => $model->id]
+            );
+        }
+
+        if ($request->ajax()) {
+            return $this->jsonPayload(['success' => false]);
+        }
+
+        Flash::error(Freeform::t('Submission could not be updated.'));
+
+        return $this->edit($request, (int) $model->id);
+    }
+
+    public function delete(Request $request, bool $spam = false): JsonResponse
+    {
+        $post = $this->bodyOrAll($request);
+        $id = $post['id'] ?? null;
+
+        if ($spam) {
+            $this->spamSubmissions->delete(SpamSubmission::find()->id($id));
+
+            return $this->jsonPayload(['success' => true]);
+        }
+
+        if (!$id) {
+            return $this->jsonPayload(['success' => false, 'message' => Freeform::t('Submission ID is missing.')], 400);
+        }
+
+        $query = Submission::find()->id($id);
+        if (!$query->count()) {
+            return $this->jsonPayload(
+                ['success' => false, 'message' => Freeform::t('Submission with ID {id} not found', ['id' => $id])],
+                404
+            );
+        }
+
+        $submission = $query->one();
+        if ($submission) {
+            $this->requireSubmissionManagePermission($submission);
+        }
+
+        $deleted = $this->submissions->delete($query);
+        if (!$deleted) {
+            return $this->jsonPayload(['success' => false, 'message' => Freeform::t('Submission could not be deleted.')], 500);
+        }
+
+        $message = Freeform::t('Submission deleted.');
+        Flash::success($message);
+
+        return $this->jsonPayload(['success' => true, 'message' => $message]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $query = $this->exportQuery($request);
+        $submission = $this->exportProfiles->getSubmissionForExport($query);
+        $form = $submission->getForm();
+
+        $this->checkExportPermissions($form);
+
+        $fieldDescriptors = (new FieldDescriptorCollection())
+            ->add(new FieldDescriptor('id', Freeform::t('ID')))
+            ->add(new FieldDescriptor('title', \CraftCms\Cms\t('Title', [], 'app')))
+            ->add(new FieldDescriptor('ip', Freeform::t('IP Address')))
+            ->add(new FieldDescriptor('dateCreated', \CraftCms\Cms\t('Date Created', [], 'app')))
+            ->add(new FieldDescriptor('status', \CraftCms\Cms\t('Status', [], 'app')))
+            ->add(new FieldDescriptor('userId', \CraftCms\Cms\t('Author', [], 'app')))
+            ->add(new FieldDescriptor('sourceUrl', Freeform::t('Source URL')))
+        ;
+
+        foreach ($submission->getFieldCollection() as $field) {
+            $fieldDescriptors->add(new FieldDescriptor($field->getId(), $field->getLabel()));
+        }
+
+        $exporter = new ExportCsv($form, $query, $fieldDescriptors, $this->exportProfiles->getExportSettings());
+
+        return $this->exportProfiles->export($exporter, $form);
+    }
+
+    public function validateExport(Request $request): JsonResponse
+    {
+        try {
+            $submission = $this->exportProfiles->getSubmissionForExport($this->exportQuery($request));
+        } catch (BadRequestHttpException|FreeformException $exception) {
+            return $this->jsonPayload(['success' => false, 'message' => $exception->getMessage()]);
+        }
+
+        $this->checkExportPermissions($submission->getForm());
+
+        return $this->jsonPayload(['success' => true]);
+    }
+
+    public function allow(Request $request): JsonResponse|RedirectResponse|Response
+    {
+        $post = $this->bodyOrAll($request);
+        $submissionId = $post['submissionId'] ?? null;
+
+        /** @var null|SpamSubmission $model */
+        $model = $this->spamSubmissions->getSubmissionById($submissionId);
+        if (!$model) {
+            throw new FreeformException(Freeform::t('Submission not found'));
+        }
+
+        $this->requireSubmissionManagePermission($model);
+
+        $model->title = $post['title'] ?? $model->title;
+        $model->statusId = $post['statusId'] ?? $model->statusId;
+        [$preservedValues, $errors, $uploadedAssets] = $this->prepareSubmissionValues($model, $post);
+        if ($errors) {
+            return $this->submissionValueErrors($request, $model, array_diff_key($post, $preservedValues), $errors, spam: true);
+        }
+        $model->setFormFieldValues($preservedValues + $post);
+
+        if ($this->spamSubmissions->allowSpamSubmission($model)) {
+            $this->finalizeSubmissionUploads($uploadedAssets);
+
+            if ($request->ajax()) {
+                return $this->jsonPayload(['success' => true]);
+            }
+
+            Flash::success(Freeform::t('Submission updated.'));
+            session()->flash(Freeform::t('Submission updated.'), true);
+
+            return $this->redirectAfterSave(
+                $post['redirect'] ?? null,
+                'freeform/spam',
+                ['id' => $model->id]
+            );
+        }
+
+        if ($request->ajax()) {
+            return $this->jsonPayload(['success' => false]);
+        }
+
+        Flash::error(Freeform::t('Submission could not be updated.'));
+
+        return $this->edit($request, (int) $model->id, spam: true);
+    }
+
+    public function blockIpAddress(Request $request): JsonResponse
+    {
+        $submission = $this->spamSubmissionFromPost($request);
+
+        $post = $this->bodyOrAll($request);
+        $ip = trim((string) ($post['ip'] ?? ''));
+        if (!filter_var($ip, \FILTER_VALIDATE_IP)) {
+            return $this->jsonPayload([
+                'success' => false,
+                'message' => Freeform::t('IP Address is not valid.'),
+            ]);
+        }
+
+        $integrationModel = $this->getOrCreateBlockedIpIntegration();
+        if (!$integrationModel) {
+            return $this->jsonPayload([
+                'success' => false,
+                'message' => Freeform::t('Could not create Blocked IP Addresses integration.'),
+            ]);
+        }
+
+        $globalIps = $this->metadataIps($integrationModel->metadata, 'defaultIps');
+
+        $record = $this->formIntegrationRecord($submission, $integrationModel);
+        $metadata = $this->recordMetadata($record);
+
+        $formSpecificIps = $this->metadataIps($metadata, 'ips');
+        $formDefaultIps = $this->metadataIps($metadata, 'defaultIps');
+
+        $alreadyBlocked = \in_array($ip, array_unique(array_merge($globalIps, $formSpecificIps, $formDefaultIps)), true);
+        if ($alreadyBlocked) {
+            return $this->jsonPayload([
+                'success' => true,
+                'message' => Freeform::t('IP Address is already blocked.'),
+            ]);
+        }
+
+        $formSpecificIps[] = $ip;
+        $metadata['ips'] = array_values($formSpecificIps);
+
+        $record->enabled = true;
+        $record->metadata = json_encode($metadata, \JSON_THROW_ON_ERROR);
+
+        if ($record->save()) {
+            return $this->jsonPayload([
+                'success' => true,
+                'message' => Freeform::t('IP Address blocked successfully.'),
+            ]);
+        }
+
+        return $this->jsonPayload([
+            'success' => false,
+            'message' => Freeform::t('Could not block IP Address.'),
+        ]);
+    }
+
+    private function renderSubmissionEditor(Submission $submission, Site $selectedSite, bool $spam): Response
+    {
+        $id = $submission->id;
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SubmissionEditLegacyAsset::class);
 
         app(FreeformDispatcher::class)->dispatch(new RegisterEditAssetsEvent(app(\CraftCms\Cms\View\HtmlStack::class)));
@@ -261,251 +534,89 @@ final class SubmissionsPageController
         );
     }
 
-    public function save(Request $request): JsonResponse|RedirectResponse|Response
+    /** @return array{array<string, mixed>, array<string, list<string>>, list<int>} */
+    private function prepareSubmissionValues(Submission $submission, array $post): array
     {
-        $post = $this->bodyOrAll($request);
+        $fields = $submission->getFieldCollection();
+        $repeaters = $fields->getList(RepeaterField::class);
+        $values = [];
+        $errors = [];
+        $uploaded = [];
 
-        $submissionId = $post['submissionId'] ?? null;
-        $model = $this->submissions->getSubmissionById($submissionId);
-        if (!$model) {
-            throw new FreeformException(Freeform::t('Submission not found'));
-        }
+        $pendingValue = static function (string $uid) use ($fields, $post): ?FieldInterface {
+            $field = $fields->get($uid);
 
-        $this->requireSubmissionManagePermission($model);
+            return $field ? (clone $field)->setValue($post[$field->getHandle()] ?? null) : null;
+        };
 
-        $this->removeStaleAssets($model, $post);
-        $post = $this->uploadAndAddFiles($model->getForm(), $post);
-
-        $userId = $post['author'] ?? $model->userId;
-        if (\is_array($userId)) {
-            $userId = reset($userId);
-        }
-
-        $title = $post['title'] ?? $model->title;
-
-        $model->title = $title;
-        $model->userId = (int) $userId;
-        $model->statusId = $post['statusId'];
-        $model->setFormFieldValues($post);
-
-        $event = new BeforeUpdateEvent($model, $model->getForm());
-        app(FreeformDispatcher::class)->dispatch($event);
-
-        if ($event->isValid && Elements::saveElement($model)) {
-            if ($model->getForm()->getSettings()->getGeneral()->translations) {
-                $sites = Sites::getAllSiteIds()->all();
-                foreach ($sites as $siteId) {
-                    if ($siteId === Sites::getCurrentSite()->id) {
-                        continue;
-                    }
-
-                    $model->siteId = $siteId;
-                    $model->title = $title;
-                    Elements::saveElement($model, true, false);
+        $form = $submission->getForm();
+        foreach ($repeaters as $repeater) {
+            $handle = $repeater->getHandle();
+            if (\array_key_exists($handle, $post)) {
+                $repeater->acceptPost($post[$handle], $repeater->getValue());
+                $repeater->validateForSubmissionEdit($form, $pendingValue);
+                if (!$repeater->isValid()) {
+                    $errors += [$handle => $repeater->getErrors()] + $repeater->getItemErrors();
                 }
             }
 
-            app(FreeformDispatcher::class)->dispatch(
-                new AfterUpdateEvent($model, $model->getForm())
-            );
+            $values[$handle] = $repeater->getValue();
+        }
 
-            if ($request->ajax()) {
-                return $this->jsonPayload(['success' => true]);
+        foreach ($fields->getList(AiField::class) as $field) {
+            $values[$field->getHandle()] = $field->getValue();
+        }
+
+        if ($errors) {
+            return [$values, $errors, $uploaded];
+        }
+
+        foreach ($repeaters as $repeater) {
+            $handle = $repeater->getHandle();
+            if (!\array_key_exists($handle, $post)) {
+                continue;
             }
 
-            Flash::success(Freeform::t('Submission updated.'));
-            session()->flash(Freeform::t('Submission updated.'), true);
+            try {
+                $uploaded = [...$uploaded, ...Freeform::getInstance()->files->uploadRepeaterFiles($repeater, $form)];
+            } catch (FileUploadException) {
+                $errors = [$handle => $repeater->getErrors()] + $repeater->getItemErrors();
 
-            return $this->redirectAfterSave(
-                $post['redirect'] ?? null,
-                'freeform/submissions',
-                ['id' => $model->id]
-            );
-        }
-
-        if ($request->ajax()) {
-            return $this->jsonPayload(['success' => false]);
-        }
-
-        Flash::error(Freeform::t('Submission could not be updated.'));
-
-        return $this->edit($request, (int) $model->id);
-    }
-
-    public function delete(Request $request, bool $spam = false): JsonResponse
-    {
-        $post = $this->bodyOrAll($request);
-        $id = $post['id'] ?? null;
-
-        if ($spam) {
-            $this->spamSubmissions->delete(SpamSubmission::find()->id($id));
-
-            return $this->jsonPayload(['success' => true]);
-        }
-
-        if (!$id) {
-            return $this->jsonPayload(['success' => false, 'message' => Freeform::t('Submission ID is missing.')], 400);
-        }
-
-        $query = Submission::find()->id($id);
-        if (!$query->count()) {
-            return $this->jsonPayload(
-                ['success' => false, 'message' => Freeform::t('Submission with ID {id} not found', ['id' => $id])],
-                404
-            );
-        }
-
-        $submission = $query->one();
-        if ($submission) {
-            $this->requireSubmissionManagePermission($submission);
-        }
-
-        $deleted = $this->submissions->delete($query);
-        if (!$deleted) {
-            return $this->jsonPayload(['success' => false, 'message' => Freeform::t('Submission could not be deleted.')], 500);
-        }
-
-        $message = Freeform::t('Submission deleted.');
-        Flash::success($message);
-
-        return $this->jsonPayload(['success' => true, 'message' => $message]);
-    }
-
-    public function export(Request $request): void
-    {
-        $query = $this->exportQuery($request);
-        $submission = $this->exportProfiles->getSubmissionForExport($query);
-        $form = $submission->getForm();
-
-        $this->checkExportPermissions($form);
-
-        $fieldDescriptors = (new FieldDescriptorCollection())
-            ->add(new FieldDescriptor('id', Freeform::t('ID')))
-            ->add(new FieldDescriptor('title', \CraftCms\Cms\t('Title', [], 'app')))
-            ->add(new FieldDescriptor('ip', Freeform::t('IP Address')))
-            ->add(new FieldDescriptor('dateCreated', \CraftCms\Cms\t('Date Created', [], 'app')))
-            ->add(new FieldDescriptor('status', \CraftCms\Cms\t('Status', [], 'app')))
-            ->add(new FieldDescriptor('userId', \CraftCms\Cms\t('Author', [], 'app')))
-            ->add(new FieldDescriptor('sourceUrl', Freeform::t('Source URL')))
-        ;
-
-        foreach ($submission->getFieldCollection() as $field) {
-            $fieldDescriptors->add(new FieldDescriptor($field->getId(), $field->getLabel()));
-        }
-
-        $exporter = new ExportCsv($form, $query, $fieldDescriptors, $this->exportProfiles->getExportSettings());
-
-        $this->exportProfiles->export($exporter, $form);
-    }
-
-    public function validateExport(Request $request): JsonResponse
-    {
-        try {
-            $submission = $this->exportProfiles->getSubmissionForExport($this->exportQuery($request));
-        } catch (BadRequestHttpException|FreeformException $exception) {
-            return $this->jsonPayload(['success' => false, 'message' => $exception->getMessage()]);
-        }
-
-        $this->checkExportPermissions($submission->getForm());
-
-        return $this->jsonPayload(['success' => true]);
-    }
-
-    public function allow(Request $request): JsonResponse|RedirectResponse|Response
-    {
-        $post = $this->bodyOrAll($request);
-        $submissionId = $post['submissionId'] ?? null;
-
-        /** @var null|SpamSubmission $model */
-        $model = $this->spamSubmissions->getSubmissionById($submissionId);
-        if (!$model) {
-            throw new FreeformException(Freeform::t('Submission not found'));
-        }
-
-        $this->requireSubmissionManagePermission($model);
-
-        $model->setFormFieldValues($post);
-        $model->title = $post['title'] ?? $model->title;
-        $model->statusId = $post['statusId'] ?? $model->statusId;
-
-        if ($this->spamSubmissions->allowSpamSubmission($model)) {
-            if ($request->ajax()) {
-                return $this->jsonPayload(['success' => true]);
+                break;
             }
 
-            Flash::success(Freeform::t('Submission updated.'));
-            session()->flash(Freeform::t('Submission updated.'), true);
-
-            return $this->redirectAfterSave(
-                $post['redirect'] ?? null,
-                'freeform/spam',
-                ['id' => $model->id]
-            );
+            $values[$handle] = $repeater->getValue();
         }
 
-        if ($request->ajax()) {
-            return $this->jsonPayload(['success' => false]);
-        }
-
-        Flash::error(Freeform::t('Submission could not be updated.'));
-
-        return $this->edit($request, (int) $model->id, spam: true);
+        return [$values, $errors, $uploaded];
     }
 
-    public function blockIpAddress(Request $request): JsonResponse
+    private function submissionValueErrors(Request $request, Submission $submission, array $post, array $errors, bool $spam = false): JsonResponse|Response
     {
-        $submission = $this->spamSubmissionFromPost($request);
-
-        $post = $this->bodyOrAll($request);
-        $ip = trim((string) ($post['ip'] ?? ''));
-        if (!filter_var($ip, \FILTER_VALIDATE_IP)) {
-            return $this->jsonPayload([
-                'success' => false,
-                'message' => Freeform::t('IP Address is not valid.'),
-            ]);
+        if ($request->ajax()) {
+            return $this->jsonPayload(['success' => false, 'errors' => $errors], 422);
         }
 
-        $integrationModel = $this->getOrCreateBlockedIpIntegration();
-        if (!$integrationModel) {
-            return $this->jsonPayload([
-                'success' => false,
-                'message' => Freeform::t('Could not create Blocked IP Addresses integration.'),
-            ]);
+        $submission->setFormFieldValues($post, override: false);
+        Flash::error(Freeform::t('Review the highlighted fields before saving the submission.'));
+        $site = ($submission->siteId ? Sites::getSiteById($submission->siteId) : null) ?? Sites::getCurrentSite();
+        Sites::setCurrentSite($site);
+
+        return $this->renderSubmissionEditor($submission, $site, $spam);
+    }
+
+    private function finalizeSubmissionUploads(array $assetIds): void
+    {
+        if (!$assetIds) {
+            return;
         }
 
-        $globalIps = $this->metadataIps($integrationModel->metadata, 'defaultIps');
-
-        $record = $this->formIntegrationRecord($submission, $integrationModel);
-        $metadata = $this->recordMetadata($record);
-
-        $formSpecificIps = $this->metadataIps($metadata, 'ips');
-        $formDefaultIps = $this->metadataIps($metadata, 'defaultIps');
-
-        $alreadyBlocked = \in_array($ip, array_unique(array_merge($globalIps, $formSpecificIps, $formDefaultIps)), true);
-        if ($alreadyBlocked) {
-            return $this->jsonPayload([
-                'success' => true,
-                'message' => Freeform::t('IP Address is already blocked.'),
-            ]);
+        $records = UnfinalizedFileRecord::softAvailable()
+            ? SoftUnfinalizedFileRecord::findAll(['assetId' => $assetIds])
+            : UnfinalizedFileRecord::findAll(['assetId' => $assetIds]);
+        foreach ($records as $record) {
+            $record->delete();
         }
-
-        $formSpecificIps[] = $ip;
-        $metadata['ips'] = array_values($formSpecificIps);
-
-        $record->enabled = true;
-        $record->metadata = json_encode($metadata, \JSON_THROW_ON_ERROR);
-
-        if ($record->save()) {
-            return $this->jsonPayload([
-                'success' => true,
-                'message' => Freeform::t('IP Address blocked successfully.'),
-            ]);
-        }
-
-        return $this->jsonPayload([
-            'success' => false,
-            'message' => Freeform::t('Could not block IP Address.'),
-        ]);
     }
 
     private function service(bool $spam): SubmissionsService

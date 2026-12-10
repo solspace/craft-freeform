@@ -12,21 +12,7 @@
         <div class="buttons">
             {% if forms|length %}
                 {% if forms|length > 1 %}
-                    <craft-button type="button" variant="primary" icon="plus" class="menubtn action-btn ff-export-create" aria-label="{{ 'New Export Profile'|t('freeform') }}">{{ "New Export Profile"|t('freeform') }}<craft-icon name="chevron-down" slot="suffix"></craft-icon></craft-button>
-                    <div class="menu">
-                        <ul>
-                            {% for form in forms %}
-                                <li>
-                                    <a href="{{ url('freeform/export/profiles/new/'~form.handle) }}">
-                                        {% if form.color %}
-                                            <span class="color-indicator" style="background-color: {{ form.color }};"></span>
-                                        {% endif %}
-                                        {{ form.name|t }}
-                                    </a>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
+                    {% include 'freeform/export/profiles/_form-menu' with {forms, label: 'New Export Profile'|t('freeform')} only %}
                 {% else %}
                     <craft-button variant="primary" icon="plus" href="{{ url('freeform/export/profiles/new/'~(forms|first).handle|default) }}">
                         {{ "New Export Profile for {form}"|t({form: (forms|first).name}) }}
@@ -46,7 +32,8 @@
 {% set content %}
 
     {% if exportProfiles|length %}
-        <div class="tablepane ff-settings-table ff-export-tablepane">
+        <div class="tablepane ff-settings-table ff-export-tablepane" data-freeform-record-list data-record-empty="noexport-profiles">
+            <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
         <table id="export-profiles" class="cp-table cp-table--spacious cp-table--flush ff-export-table ff-export-profiles">
             <thead><tr>
             <th scope="col" class="ff-export-name-column">{{ "Name"|t('app') }}</th>
@@ -93,20 +80,23 @@
                         </span>
                     </td>
                     <td class="ff-export-download-cell" data-title="{{ 'Actions'|t('app') }}">
-                        <div class="file-download-list" role="group" aria-label="{{ profile.name }}">
-                            {% for type, exporter in craft.freeformServices.exportProfiles.getAllowedExporterTypes(profile) %}
-                                <craft-button type="button" data-type="{{ type }}" variant="fill" size="medium">{% include 'freeform/export/_file-type-icon' with {type: type, slot: 'prefix'} only %}{{ exporter }}</craft-button>
-                            {% endfor %}
-                        </div>
-                        <form method="post" action="{{ cpUrl('freeform/export/profiles/export') }}" style="position: absolute; left:-9999px; top: -9999px;">
+                        <form method="post" action="{{ cpUrl('freeform/export/profiles/export') }}" class="file-download-list" aria-label="{{ profile.name }}">
                             {{ csrfInput() }}
-                            <input type="hidden" name="type" value="csv" />
-                            <input type="hidden" name="profileId" value="{{ profile.id }}" />
+                            <input type="hidden" name="profileId" value="{{ profile.id }}">
+                            {% for type, exporter in craft.freeformServices.exportProfiles.getAllowedExporterTypes(profile) %}
+                                <button type="submit" name="type" value="{{ type }}" class="btn">
+                                    {% include 'freeform/export/_file-type-icon' with {type: type} only %}{{ exporter }}
+                                </button>
+                            {% endfor %}
                         </form>
                     </td>
                     <td class="ff-export-actions-cell">
                         {% if currentUser.can("freeform-pro-exportProfilesManage") %}
-                            <button type="button" class="delete ff-export-delete" aria-label="{{ 'Delete'|t('freeform') }}: {{ profile.name }}" title="{{ 'Delete'|t('freeform') }}">
+                            <button type="button" data-record-delete data-delete-record="true"
+                                        data-url="{{ cpUrl('freeform/export/profiles/delete') }}"
+                                        data-id="{{ profile.id }}"
+                                        data-confirm-message="{{ 'Are you sure you want to delete this profile?'|t('freeform') }}"
+                                        data-error-message="{{ 'Could not delete this profile.'|t('freeform') }}" class="delete ff-export-delete" aria-label="{{ 'Delete'|t('freeform') }}: {{ profile.name }}" title="{{ 'Delete'|t('freeform') }}">
                                 {% include 'freeform/export/_delete-icon' %}
                             </button>
                         {% endif %}
@@ -133,12 +123,7 @@
                 {% block primaryAction %}
                     {% if primaryAction %}
                         {% if forms|length > 1 %}
-                            <div>
-                                <button type="button" class="btn submit menubtn">{{ primaryAction.label }}</button>
-                                <div class="menu"><ul>
-                                    {% for form in forms %}<li><a href="{{ url('freeform/export/profiles/new/' ~ form.handle) }}">{{ form.name }}</a></li>{% endfor %}
-                                </ul></div>
-                            </div>
+                            {% include 'freeform/export/profiles/_form-menu' with {forms, label: primaryAction.label} only %}
                         {% else %}
                             <a class="btn submit" href="{{ url('freeform/export/profiles/new/' ~ (forms|first).handle) }}">{{ primaryAction.label }}</a>
                         {% endif %}
@@ -150,24 +135,3 @@
         <div class="zilch">{{ "Upgrade to the Lite or Pro edition of Freeform to get access to Export Profiles."|t('freeform') }}</div>
     {% endif %}
 {% endset %}
-
-{% js %}
-    var adminTable = new Craft.AdminTable({
-    tableSelector: '#export-profiles',
-    noObjectsSelector: '#noexport-profiles',
-    noItemsSelector: '#noexport-profiles',
-    newObjectBtnSelector: '#newprofilecontainer',
-    deleteAction: Craft.getCpUrl('freeform/export/profiles/delete'),
-    confirmDeleteMessage: '{{ "Are you sure you want to delete this profile?"|t }}'
-    });
-
-    $('.file-download-list > [data-type]').on({
-        click: function() {
-            var parent = $(this).closest(".file-download-list");
-            var type = $(this).data('type');
-
-            parent.next().find("input[name=type]").val(type);
-            parent.next("form").submit();
-        }
-    });
-{% endjs %}

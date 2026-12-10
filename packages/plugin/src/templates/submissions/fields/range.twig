@@ -1,6 +1,6 @@
-{% import "_includes/forms" as forms %}
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
-{{ forms.textField({
+{{ forms.textFieldHtml({
     label: field.label,
     name: field.handle,
     id: field.handle,
@@ -11,4 +11,4 @@
     required: field.required,
     errors: submission.errors().get(field.handle),
     value: submission[field.handle] is not null ? submission[field.handle].value : '',
-}) }}
+})|raw }}

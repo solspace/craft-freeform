@@ -1,5 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
-{% import "_includes/forms" as forms %}
+{% import "freeform/_components/cp-forms" as forms %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -38,22 +38,25 @@
     },
 ] %}
 
-{% do view.registerTranslations('freeform', [
-    'View all files',
-    'Show fewer files',
-    'Enter a folder name using letters, numbers, hyphens, underscores, or dots. Start with a letter or number.',
-    'Checking folder…',
-    'Couldn’t check this folder. Retry the check before installing.',
-    'Installation could not be completed. Check your folder permissions and try again.',
-    'Installation could not be confirmed. Check the demo folder before trying again.',
-]) %}
-
 {% block actionButton %}{% endblock %}
 
 {% block content %}
     {{ parent() }}
 
-    <div id="demo-installer" class="freeform-demo-installer">
+    {% set installerMessages = [
+        'View all files',
+        'Show fewer files',
+        'Enter a folder name using letters, numbers, hyphens, underscores, or dots. Start with a letter or number.',
+        'Checking folder…',
+        'Couldn’t check this folder. Retry the check before installing.',
+        'Installation could not be completed. Check your folder permissions and try again.',
+        'Installation could not be confirmed. Check the demo folder before trying again.',
+    ] %}
+    {% set installerTranslations = {} %}
+    {% for message in installerMessages %}
+        {% set installerTranslations = installerTranslations|merge({(message): message|t('freeform')}) %}
+    {% endfor %}
+    <div id="demo-installer" class="freeform-demo-installer" data-translations="{{ installerTranslations|json_encode }}">
         <div data-install-setup>
             <p class="light">{{ "Try your forms on the front end with ready-to-use examples you can explore and customize."|t('freeform') }}</p>
 

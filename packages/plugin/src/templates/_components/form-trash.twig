@@ -1,5 +1,5 @@
 {% include 'freeform/_components/form-trash-styles' only %}
-{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\FormMergeBundle') %}
+{% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Resources\\Bundles\\FormMergeBundle') %}
 
 <section class="ff-merge-trash"{% if mergeOnly %} aria-labelledby="merge-trash-heading"{% else %} aria-label="{{ 'Trashed forms'|t('freeform') }}"{% endif %}>
     {% if mergeOnly %}

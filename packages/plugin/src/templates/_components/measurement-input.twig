@@ -1,4 +1,4 @@
-{% import "_includes/forms" as forms %}
+{% import "freeform/_components/cp-forms" as forms %}
 
 {% set id = id ?? "measurement#{random()}" %}
 {% set unit = unit ?? null %}
@@ -10,7 +10,7 @@
 {% endif %}
 
 {% if suggestEnvVars ?? false %}
-    {% set envInput %}{% include "_includes/forms/autosuggest" %}{% endset %}
+    {% set envInput %}{% include "freeform/_components/cp-forms/autosuggest" %}{% endset %}
     {{ freeformEnvControl(_context, envInput, "measurement") }}
 {% else %}
     {{ forms.text(_context|merge({unit: null, suffix: false})) }}

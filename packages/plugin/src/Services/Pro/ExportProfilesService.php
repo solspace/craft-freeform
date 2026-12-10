@@ -5,7 +5,6 @@ namespace Solspace\Freeform\Services\Pro;
 use CraftCms\Cms\Cms;
 use CraftCms\Cms\Support\Facades\ProjectConfig;
 use Illuminate\Support\Facades\DB;
-use JetBrains\PhpStorm\NoReturn;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
 use Solspace\Freeform\Bundles\Export\Implementations\Excel\ExportExcel;
@@ -32,6 +31,7 @@ use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Records\Pro\ExportProfileRecord;
 use Solspace\Freeform\Records\Pro\ExportSettingRecord;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -413,8 +413,7 @@ class ExportProfilesService
         return new $class($form, $query, $fieldDescriptors, $settings ?? $this->getExportSettings());
     }
 
-    #[NoReturn]
-    public function export(SubmissionExportInterface $exporter, Form $form): void
+    public function export(SubmissionExportInterface $exporter, Form $form): StreamedResponse
     {
         $fileName = \sprintf(
             '%s submissions %s.%s',
@@ -426,21 +425,12 @@ class ExportProfilesService
         $resource = \tmpfile();
         $exporter->export($resource);
 
-        $this->outputFile($resource, $fileName, $exporter->getMimeType());
+        return $this->streamFile($resource, $fileName, $exporter->getMimeType());
     }
 
-    #[NoReturn]
-    public function outputFile($file, string $fileName, string $contentType): void
+    public function outputFile($file, string $fileName, string $contentType): never
     {
-        rewind($file);
-
-        response()->streamDownload(
-            static function () use ($file) {
-                fpassthru($file);
-            },
-            $fileName,
-            ['Content-Type' => $contentType],
-        )->send();
+        $this->streamFile($file, $fileName, $contentType)->send();
 
         exit;
     }
@@ -449,6 +439,23 @@ class ExportProfilesService
     protected function getActiveNotificationsForProfile(int $profileId): array
     {
         return ExportNotificationRecord::find()->where(['profileId' => $profileId, 'enabled' => true])->all();
+    }
+
+    private function streamFile($file, string $fileName, string $contentType): StreamedResponse
+    {
+        rewind($file);
+
+        return response()->streamDownload(
+            static function () use ($file) {
+                try {
+                    fpassthru($file);
+                } finally {
+                    fclose($file);
+                }
+            },
+            $fileName,
+            ['Content-Type' => $contentType],
+        );
     }
 
     /**

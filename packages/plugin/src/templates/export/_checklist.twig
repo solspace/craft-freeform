@@ -5,8 +5,8 @@
 {% set input %}
     <div class="ff-export-checklist" data-export-checklist
         data-all-label="{{ allLabel }}" data-empty-label="{{ emptyLabel }}" data-count-label="{{ countLabel }}">
-        <button type="button" class="btn ff-export-checklist-toggle" data-checklist-toggle aria-controls="{{ id }}-options"
-            aria-labelledby="{{ id }}-label {{ id }}-summary" aria-expanded="false">
+        <button type="button" class="ff-export-checklist-toggle" data-checklist-toggle aria-controls="{{ id }}-options"
+            aria-label="{{ label }}" aria-describedby="{{ id }}-summary" aria-expanded="false">
             <span id="{{ id }}-summary" data-checklist-summary class="ff-export-checklist-summary">
                 {% if allSelected %}
                     {{ allLabel }}

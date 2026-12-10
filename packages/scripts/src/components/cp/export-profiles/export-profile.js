@@ -7,6 +7,9 @@ whenCpReady(() => {
   document
     .querySelectorAll("[data-export-checklist]")
     .forEach(attachExportChecklist);
+}, "[data-export-checklists-ready]");
+
+whenCpReady(() => {
   document
     .querySelectorAll("[data-export-profile-formats]")
     .forEach(attachProfileFormats);

@@ -99,20 +99,32 @@
   label[slot="label"] { display: flex; align-items: center; width: 100%; padding: 0; line-height: 20px; cursor: pointer; }
   &--all > div:first-child { padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--c-color-neutral-border-quiet); }
 }
-.ff-export-checklist[data-export-checklist] { position: relative; flex: 0 1 50%; width: 50%; max-width: 50%; }
-@media (max-width: 800px) { .ff-export-checklist[data-export-checklist] { flex-basis: 100%; width: 100%; max-width: 100%; } }
-.ff-export-checklist-toggle.btn {
+.ff-export-checklist[data-export-checklist] {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: 40rem;
+  min-inline-size: 0;
+}
+.ff-export-checklist-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 34px;
-  height: auto;
-  padding: 6px 10px;
-  &:focus-visible { outline: 2px solid var(--link-color, #0d78f2); outline-offset: 2px; }
+  gap: var(--c-spacing-lg);
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--c-input-height, var(--c-size-control-md));
+  padding-inline: var(--c-input-spacing-inline, var(--c-spacing-md));
+  border: var(--c-input-border-width, 1px) solid var(--c-input-border-color, var(--c-form-control-border-color));
+  border-radius: var(--c-input-radius, var(--c-radius-sm));
+  background: var(--c-input-fill, var(--c-form-control-fill));
+  box-shadow: var(--c-input-shadow);
+  color: var(--c-input-text);
+  font: inherit;
+  cursor: pointer;
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: var(--c-focus-outline-offset);
+  }
 }
 .ff-export-checklist-summary { display: inline-flex; flex: 1; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-align: start; }
 .ff-export-summary-selection { display: inline-flex; flex-shrink: 0; align-items: center; }
@@ -125,15 +137,13 @@
   inset-inline-start: 0;
   z-index: 100;
   box-sizing: border-box;
-  width: max-content;
-  min-width: 100%;
-  max-width: calc(100vw - 32px);
-  max-height: min(320px, 50vh);
+  inline-size: 100%;
+  max-block-size: min(320px, 50vh);
   overflow: auto;
   margin: 0;
   padding: 6px;
-  border: 1px solid var(--hairline-color, #e3e8ef);
-  border-radius: 5px;
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  border-radius: var(--c-radius-md);
   background: var(--c-surface-raised);
   color: var(--c-text-default);
   box-shadow: var(--c-shadow-floating, 0 4px 16px #0004);

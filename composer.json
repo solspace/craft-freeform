@@ -37,7 +37,6 @@
     "setasign/fpdi": "^2.6.8"
   },
   "require-dev": {
-    "craftcms/yii2-adapter": "^6.0.0-beta.1",
     "phpunit/phpunit": "^11.5.1",
     "friendsofphp/php-cs-fixer": "^3.85",
     "phpcompatibility/php-compatibility": "^9.3.5",

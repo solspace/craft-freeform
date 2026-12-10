@@ -31,7 +31,7 @@ export const Percentage = styled.div`
 export const Votes = styled.div`
   grid-area: votes;
 
-  color: #c2c5c7;
+  color: var(--c-text-quiet);
   font-size: 12px;
   text-align: right;
 `;
@@ -50,7 +50,7 @@ export const Bar = styled.div<BarProps>`
   height: 20px;
 
   border-radius: 3px;
-  background: #f3f7fd;
+  background: var(--c-color-neutral-fill-quiet);
 
   &:before {
     content: '';

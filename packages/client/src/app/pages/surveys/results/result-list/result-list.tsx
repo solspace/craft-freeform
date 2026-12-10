@@ -79,9 +79,21 @@ export const ResultList: React.FC = () => {
       <Wrapper ref={ref}>
         <Container>
           <Heading>
-            {translate("{count} Responses", { count: data.form.submissions })}
+            {translate(
+              data.form.submissions === 1
+                ? "{count} Response"
+                : "{count} Responses",
+              { count: data.form.submissions },
+            )}
             <small>
-              ({translate("{count} questions", { count: data.results.length })})
+              (
+              {translate(
+                data.results.length === 1
+                  ? "{count} question"
+                  : "{count} questions",
+                { count: data.results.length },
+              )}
+              )
             </small>
           </Heading>
 

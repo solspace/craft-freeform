@@ -32,20 +32,16 @@ type BulletinProps = {
 export const Bulletin = styled.div<BulletinProps>`
   grid-area: bulletin;
 
-  padding-top: 5px;
+  display: grid;
+  place-items: center;
 
-  background-color: #f3f7fd;
+  background-color: var(--c-color-neutral-fill-quiet);
   border-radius: 4px;
 
-  color: #df2733;
+  color: var(--c-text-default);
   text-align: center;
   font-size: 24px;
   font-weight: bold;
-
-  &:hover {
-    transition: background-color 0.2s ease-out;
-    background-color: #e0e4e9;
-  }
 
   span {
     white-space: nowrap;
@@ -77,6 +73,7 @@ export const Heading = styled.div`
   svg {
     width: 30px;
     height: 30px;
+    fill: currentColor;
   }
 `;
 
@@ -84,7 +81,7 @@ export const SubHeading = styled.div`
   position: relative;
 
   font-size: 12px;
-  color: #ccc;
+  color: var(--c-text-quiet);
 `;
 
 export const Extras = styled.div`
@@ -103,7 +100,7 @@ export const HiddenBlock = styled.li`
   padding: 3px 0;
   margin-bottom: 42px;
 
-  background: #f3f7fd;
+  background: var(--c-color-neutral-fill-quiet);
   text-align: center;
   font-size: 12px;
 

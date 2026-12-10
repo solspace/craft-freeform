@@ -35,7 +35,7 @@ export const Donut: React.FC<Props> = ({ breakdown, pie }) => {
         key={index}
         x={x}
         y={y}
-        fill="black"
+        fill="var(--c-text-default)"
         textAnchor={x > cx ? "start" : "end"}
         dominantBaseline="central"
       >
@@ -43,7 +43,7 @@ export const Donut: React.FC<Props> = ({ breakdown, pie }) => {
         <tspan
           style={{
             fontSize: "12px",
-            fill: "#999",
+            fill: "var(--c-text-quiet)",
           }}
         >
           {" "}
@@ -54,17 +54,18 @@ export const Donut: React.FC<Props> = ({ breakdown, pie }) => {
   };
 
   return (
-    <div style={{ width: 800 }}>
-      <ResponsiveContainer width="100%" height={400}>
+    <div style={{ width: "100%", maxWidth: 800 }}>
+      <ResponsiveContainer width="100%" height={360}>
         <PieChart>
           <Pie
             data={filtered}
+            isAnimationActive={false}
             dataKey={"votes"}
             nameKey={"label"}
             cx="50%"
             cy="50%"
-            outerRadius={180}
-            innerRadius={pie ? 0 : 100}
+            outerRadius={140}
+            innerRadius={pie ? 0 : 80}
             fill="#82ca9d"
             labelLine
             label={renderCustomizedLabel}

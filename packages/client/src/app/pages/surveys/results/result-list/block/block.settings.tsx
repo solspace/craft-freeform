@@ -1,4 +1,5 @@
 import classes from "@ff-client/utils/classes";
+import translate from "@ff-client/utils/translations";
 import type React from "react";
 
 import SettingsIcon from "../../../assets/icons/settings";
@@ -9,6 +10,7 @@ import {
   DropdownItem,
   DropdownWrapper,
   SettingsButton,
+  SettingsControl,
 } from "./block.settings.styles";
 
 const chartOptions = Object.keys(Chart);
@@ -31,20 +33,28 @@ export const SettingsBlock: React.FC<Props> = ({
   const { mutate, isPending } = useSettingsMutation();
 
   return (
-    <SettingsButton
-      className={classes(isPending && "loading", isShown && "open")}
-      onClick={toggle}
-    >
-      <SettingsIcon />
+    <SettingsControl>
+      <SettingsButton
+        type="button"
+        className={classes("btn", isPending && "loading")}
+        aria-label={translate("Chart settings")}
+        aria-expanded={isShown}
+        onClick={toggle}
+      >
+        <SettingsIcon aria-hidden="true" />
+      </SettingsButton>
       {isShown && (
         <DropdownWrapper>
           {chartOptions.map((type) => (
             <DropdownItem
               key={type}
+              type="button"
+              aria-pressed={selectedChartType === type}
               className={selectedChartType === type && "selected"}
               onClick={() => {
                 changeType(type as Chart);
                 mutate({ fieldId, chartType: type as Chart });
+                toggle();
               }}
             >
               {type}
@@ -52,6 +62,6 @@ export const SettingsBlock: React.FC<Props> = ({
           ))}
         </DropdownWrapper>
       )}
-    </SettingsButton>
+    </SettingsControl>
   );
 };

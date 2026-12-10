@@ -6,26 +6,16 @@ export const Settings = styled.div`
   position: relative;
 `;
 
+export const SettingsControl = styled.div`
+  position: relative;
+`;
+
 export const SettingsButton = styled.button`
-  display: block;
-
-  width: 100%;
-  padding: 5px 12px;
-
-  border-radius: 4px;
-  color: #ced6df;
-
-  transition: all 0.2s ease-out;
-
-  &:hover,
-  &.open {
-    background-color: #c8cfd5;
-    color: #ffffff;
-  }
-
-  &.open {
-    border-radius: 4px 4px 0 0;
-  }
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
 
   @keyframes rotator {
     0% {
@@ -47,35 +37,37 @@ export const SettingsButton = styled.button`
 export const DropdownWrapper = styled.div`
   position: absolute;
   left: 0;
-  top: 26px;
+  top: calc(100% + 4px);
   z-index: 2;
 
   width: 150px;
   overflow: hidden;
 
-  border-radius: 0 5px 5px 5px;
-  border: 1px solid #e0e2e6;
-  background: light-dark(#ffffff, var(--pane-bg, #fff));
+  border-radius: 5px;
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  background: var(--c-surface-default);
 
   box-shadow: rgba(17, 17, 26, 0.1) 5px 5px 8px;
 `;
 
-export const DropdownItem = styled.a`
+export const DropdownItem = styled.button`
   display: block;
-  padding: 3px 10px;
+  width: 100%;
+  padding: 5px 10px;
+  text-align: start;
 
-  background-color: light-dark(#ffffff, var(--pane-bg, #fff));
-  color: #000000 !important;
+  background-color: var(--c-surface-default);
+  color: var(--c-text-default);
   font-size: 12px;
 
   transition: background-color 0.2s ease-out;
 
   &.selected {
-    background-color: #f3f7fd;
+    background-color: var(--c-color-accent-fill-quiet);
   }
 
   &:hover {
-    background-color: #d8dce1;
+    background-color: var(--c-color-neutral-fill-quiet);
     text-decoration: none;
   }
 `;

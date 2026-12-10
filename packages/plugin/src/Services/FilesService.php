@@ -385,7 +385,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
                 $uploadedAssetIds[] = $assetId;
             } elseif ($asset) {
-                $errors = array_merge($errors, $asset->getErrors());
+                $errors = array_merge($errors, $asset->errors()->all());
             }
         }
 
@@ -496,23 +496,18 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
 
         $asset = null;
-        $uploadedSuccessfully = false;
 
         try {
             $asset = $this->saveUploadedFileToFolder($uploadedFile, $folder, $errors, $field);
-            $uploadedSuccessfully = null !== $asset;
         } catch (\Throwable $e) {
             $errors[] = $e->getMessage();
         }
 
-        if ($uploadedSuccessfully) {
+        if ($asset) {
             $assetId = $asset->id;
             $formToken = FormSecret::get($form);
 
             $this->markAssetUnfinalized($assetId, $field, $formToken);
-        } elseif ($asset) {
-            $errors = array_merge($errors, $asset->getErrorSummary());
-            $asset = null;
         }
 
         if (\count($errors)) {
@@ -838,7 +833,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
 
         if ($asset) {
-            $errors = array_merge($errors, $asset->getErrorSummary(true));
+            $errors = array_merge($errors, $asset->errors()->all());
         }
 
         return null;

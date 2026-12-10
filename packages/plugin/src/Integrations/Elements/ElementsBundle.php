@@ -122,7 +122,7 @@ class ElementsBundle extends FeatureBundle
 
             $isSaved = Elements::saveElement($element, true, true, true);
             if (!$isSaved) {
-                $errors = $element->getErrors();
+                $errors = $element->errors()->getMessages();
                 $logger->debug('Element integration failed to save', ['form' => $form->getHandle(), 'errors' => $errors]);
                 foreach ($errors as $fieldErrors) {
                     $form->addErrors($fieldErrors);

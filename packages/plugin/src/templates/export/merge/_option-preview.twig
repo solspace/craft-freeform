@@ -17,16 +17,15 @@
 
 {% css %}
 .ff-merge-option-preview {
-    --merge-option-accent: #187d45;
+    --merge-option-accent: var(--c-color-success-on-quiet);
     display: grid;
     gap: .25rem;
     margin-block-start: .375rem;
     font-size: .75rem;
     line-height: 1.125rem;
 }
-:root[data-dark-mode="dark"] .ff-merge-option-preview { --merge-option-accent: #51ca84; }
 .ff-merge-option-preview-count {
-    color: var(--secondary-text-color, #596979);
+    color: var(--c-text-quiet);
     font-weight: 600;
 }
 .ff-merge-option-preview-list {
@@ -57,7 +56,7 @@
 }
 .ff-merge-option-preview-chip > span { font-weight: 600; }
 .ff-merge-option-preview-chip code {
-    color: var(--secondary-text-color, #596979);
+    color: var(--c-text-quiet);
     font-size: .6875rem;
     line-height: inherit;
 }

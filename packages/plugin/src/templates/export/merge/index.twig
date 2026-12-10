@@ -56,10 +56,7 @@
     {% include 'freeform/export/merge/_job-styles' only %}
     {% include 'freeform/export/merge/_text-styles' only %}
     {% set result = app('session').get('freeformMergeResult') %}
-    <div class="ff-form-merge{{ step == 'review' ? ' ff-form-merge-review' }}">
-        {% if step == 'review' %}
-            <h2 class="ff-merge-review-heading">{{ 'Review the merge'|t('freeform') }}</h2>
-        {% endif %}
+    <div class="ff-form-merge">
         {% if result %}
             {% include 'freeform/export/merge/_result' with {result} only %}
         {% endif %}
@@ -69,7 +66,7 @@
         {% endif %}
 
         {% if step == 'choose' %}
-            <h2>{{ 'Choose forms'|t('freeform') }}</h2>
+            <h2 class="ff-merge-section-heading">{{ 'Choose forms'|t('freeform') }}</h2>
             {% if forms|length < 2 %}
                 <p class="light">{{ 'You need access to manage at least two active Freeform forms to start a merge.'|t('freeform') }}</p>
             {% else %}
@@ -133,10 +130,10 @@
                     {% set canTransformText = canMove and textSources and textTargets %}
                     {% set canSplit = canTransformText and textTargets|length >= 2 %}
                     {% set canCombine = canTransformText and textSources|length >= 2 %}
-                    <h2>{{ 'Map fields'|t('freeform') }}</h2>
+                    <h2 class="ff-merge-section-heading">{{ 'Map fields'|t('freeform') }}</h2>
                     {% if rows %}
                         {% if canMove %}
-                            <p>{{ 'Excluded field values are lost when their submissions move.'|t('freeform') }}</p>
+                            <p class="ff-merge-section-description">{{ 'Excluded field values are lost when their submissions move.'|t('freeform') }}</p>
                         {% endif %}
                         <div class="ff-merge-table ff-merge-field-table">
                             <table class="data fullwidth">
@@ -257,6 +254,7 @@
                     {% if delete %}{{ hiddenInput('delete', '1') }}{% endif %}
                     {{ hiddenInput('token', review.token) }}
 
+                    <h2 class="ff-merge-section-heading">{{ 'Review the merge'|t('freeform') }}</h2>
                     <p class="ff-merge-review-submissions{{ move and review.count ? ' ff-merge-review-submissions-moving' }}">
                         {% if move and review.count %}
                             <svg class="ff-merge-review-transfer-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -378,14 +376,32 @@
 
 {% css %}
 .ff-form-merge { --merge-field-column: 38%; --merge-field-cell-padding: .75rem; container-type: inline-size; }
-.ff-merge-review-heading { margin-block: 0 .875rem; }
+.ff-form-merge :is(.ff-merge-section-heading, #merge-activity-heading, #merge-trash-heading) {
+    margin-block: 0 var(--c-spacing-lg);
+    font-size: 1rem;
+    line-height: 1.375;
+}
+.ff-merge-section-heading:has(+ .ff-merge-section-description) { margin-block-end: var(--c-spacing-sm); }
+.ff-merge-section-description {
+    margin-block: 0 var(--c-spacing-lg);
+    color: var(--c-text-quiet);
+}
+.ff-merge-picker > .field > .heading {
+    display: grid;
+    gap: var(--c-spacing-xs);
+    margin-block-end: var(--c-spacing-md);
+}
+.ff-merge-picker > .field > .heading label { font-weight: 600; }
+.ff-merge-picker > .field > .heading p {
+    margin: 0;
+    color: var(--c-text-quiet);
+}
 .ff-form-merge .ff-activity-table { max-width: none; }
-.ff-merge-form-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .75rem; }
+.ff-merge-form-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--c-spacing-lg); }
 .ff-form-merge .ff-merge-picker > .field { display: flex; flex-direction: column; justify-content: space-between; margin: 0; }
 .ff-merge-direction { display: grid; place-items: center; align-self: end; width: 30px; height: var(--ui-control-height, 34px); color: var(--secondary-text-color, #596979); font-size: 22px; line-height: 1; }
 .ff-merge-direction:dir(rtl) { transform: scaleX(-1); }
-.ff-merge-form-pair.is-ready .ff-merge-direction { color: #187d45; }
-:root[data-dark-mode="dark"] .ff-merge-form-pair.is-ready .ff-merge-direction { color: #51ca84; }
+.ff-merge-form-pair.is-ready .ff-merge-direction { color: var(--c-color-success-on-quiet); }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .ff-merge-form-pair.is-ready .ff-merge-direction > span {
         animation: ff-merge-direction-nudge 3.6s ease-in-out infinite;
@@ -412,6 +428,7 @@
     outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
     outline-offset: var(--c-focus-outline-offset);
 }
+.ff-form-merge .selectize-input.dropdown-active::before { background: var(--c-color-neutral-border-quiet); }
 .ff-form-merge .selectize-input > :is(.item, input) { min-width: 0; margin: 0; line-height: 20px; color: inherit; }
 .ff-form-merge .selectize-input input::placeholder { color: var(--c-text-quiet); }
 .ff-form-merge .selectize-input .ff-merge-picker-option > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -450,7 +467,14 @@
 .ff-merge-handle { opacity: .7; font-weight: 400; }
 .ff-merge-picker-option .ff-merge-handle { margin-inline-start: .2rem; }
 .ff-merge-label-with-handle { display: inline-flex; align-items: baseline; gap: .15rem .4rem; flex-wrap: wrap; }
-.ff-merge-picker-menu .optgroup-header { padding: .4rem .625rem; font-size: .75rem; font-weight: 600; color: var(--light-text-color, #596979); }
+.selectize-dropdown.ff-merge-picker-menu .optgroup-header {
+    padding: var(--c-spacing-md) .625rem;
+    border-block-start: 1px solid var(--c-color-neutral-border-quiet);
+    background: var(--c-color-neutral-fill-quiet);
+    color: var(--c-color-neutral-on-quiet);
+    font-size: .75rem;
+    font-weight: 600;
+}
 .ff-merge-action-icon {
     display: inline-grid;
     place-items: center;
@@ -463,24 +487,22 @@
 .ff-merge-action-icon svg { display: block; width: .75rem; height: .75rem; }
 .selectize-dropdown.ff-merge-picker-menu .ff-merge-action-icon path { fill: none; stroke-width: 1.75; }
 .ff-merge-action-map svg:dir(rtl) { transform: scaleX(-1); }
-.ff-merge-action-map { --merge-action-color: var(--link-color, #2563eb); }
-.ff-merge-action-split, .ff-merge-action-combine { --merge-action-color: #7041be; }
-:root[data-dark-mode="dark"] :is(.ff-merge-action-split, .ff-merge-action-combine) { --merge-action-color: #b6a0f0; }
-.ff-merge-action-add, .ff-merge-action-options { --merge-action-color: #187d45; }
-.ff-merge-action-skip { --merge-action-color: #b42332; }
-:root[data-dark-mode="dark"] :is(.ff-merge-action-add, .ff-merge-action-options) { --merge-action-color: #51ca84; }
-:root[data-dark-mode="dark"] .ff-merge-action-skip { --merge-action-color: #f47780; }
+.ff-merge-action-map { --merge-action-color: var(--c-color-info-on-quiet); }
+.ff-merge-action-split, .ff-merge-action-combine { --merge-action-color: var(--c-color-accent-on-quiet); }
+.ff-merge-action-add, .ff-merge-action-options { --merge-action-color: var(--c-color-success-on-quiet); }
+.ff-merge-action-skip { --merge-action-color: var(--c-color-danger-on-quiet); }
 .ff-merge-picker-option .ff-merge-picker-dot { --merge-accent: var(--secondary-text-color, #596979); flex-basis: 12px; height: 12px; }
 .ff-merge-selected {
     position: relative;
     grid-template-columns: var(--merge-field-column) minmax(0, 1fr) auto;
     gap: 0;
     align-items: center;
-    padding-block: 1rem;
-    margin-bottom: 1.5rem;
-    box-shadow: inset 0 0 0 1px var(--hairline-color, #dbe2eb);
-    border-radius: 6px;
-    background: var(--gray-050, #f4f7fb);
+    padding-block: var(--c-spacing-lg);
+    margin-block-end: var(--c-spacing-xl);
+    border: 1px solid var(--c-color-neutral-border-quiet);
+    border-radius: var(--c-radius-md);
+    background: var(--c-color-neutral-fill-quiet);
+    color: var(--c-color-neutral-on-quiet);
 }
 .ff-merge-selected .ff-merge-direction {
     position: absolute;
@@ -491,18 +513,18 @@
 }
 .ff-merge-selected-form { padding-inline: var(--merge-field-cell-padding); overflow-wrap: anywhere; }
 .ff-merge-selected-form:first-child { padding-inline-end: 2.75rem; }
-.ff-merge-selected-form > strong { color: var(--light-text-color, #596979); font-size: .8125rem; }
+.ff-merge-selected-form > strong { color: var(--c-text-quiet); font-size: .8125rem; }
 .ff-merge-selected-name {
     display: flex;
     align-items: center;
     gap: .5rem;
     margin-block: .2rem;
-    font-size: 1.25rem;
-    font-weight: 650;
+    font-size: 1rem;
+    font-weight: 600;
     line-height: 1.25;
 }
 .ff-merge-selected-name .ff-merge-chip-dot { --merge-accent: var(--secondary-text-color, #596979); flex-basis: .75rem; height: .75rem; }
-.ff-merge-selected-form > code { display: block; margin-inline-start: 1.25rem; }
+.ff-merge-selected-form > code { display: block; margin-inline-start: 1.25rem; color: var(--c-text-quiet); }
 .ff-merge-change-forms { display: inline-flex; align-items: center; justify-self: start; margin-inline: var(--merge-field-cell-padding); white-space: nowrap; }
 .ff-merge-table { overflow-x: auto; }
 .ff-merge-table table { table-layout: fixed; }
@@ -510,22 +532,23 @@
 .ff-merge-table table th, .ff-merge-table table td { vertical-align: middle; }
 .ff-merge-field-table > table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: var(--merge-field-cell-padding); }
 .ff-merge-review-submissions {
-    margin-block: 1rem 1.5rem;
-    padding: .75rem 1rem;
-    border: 1px solid var(--hairline-color, #dbe2eb);
-    border-radius: 6px;
-    background: var(--gray-050, #f4f7fb);
+    margin-block: 0 var(--c-spacing-lg);
+    padding: var(--c-spacing-lg);
+    border: 1px solid var(--c-color-neutral-border-quiet);
+    border-radius: var(--c-radius-md);
+    background: var(--c-color-neutral-fill-quiet);
+    color: var(--c-color-neutral-on-quiet);
     font-weight: 600;
 }
 .ff-merge-review-submissions-moving {
-    --merge-summary-accent: var(--link-color, #2563eb);
     display: flex;
     align-items: center;
     gap: .5rem;
-    border-color: color-mix(in srgb, var(--merge-summary-accent) 22%, transparent);
-    background: color-mix(in srgb, var(--merge-summary-accent) 8%, var(--pane-bg, #fff));
+    border-color: var(--c-color-info-border-quiet);
+    background: var(--c-color-info-fill-quiet);
+    color: var(--c-color-info-on-quiet);
 }
-.ff-merge-review-transfer-icon { flex: 0 0 1.125rem; height: 1.125rem; color: var(--merge-summary-accent); }
+.ff-merge-review-transfer-icon { flex: 0 0 1.125rem; height: 1.125rem; color: inherit; }
 .ff-merge-review-transfer-icon:dir(rtl) { transform: scaleX(-1); }
 .ff-merge-review-table > table.data { border-collapse: separate; border-spacing: 0 .25rem; }
 .ff-merge-review-fields { display: grid; justify-items: start; gap: .125rem; }
@@ -533,7 +556,7 @@
 .ff-merge-mapping-action:has(.ff-merge-review-fields) .ff-merge-action-icon,
 .ff-merge-mapping-action:has(small) .ff-merge-action-icon { align-self: start; margin-block-start: 2px; }
 .ff-merge-field-table > table.data > tbody > tr.ff-merge-review-action-row > :is(th, td) {
-    background: color-mix(in srgb, var(--merge-action-color) var(--merge-review-row-tint, 6%), var(--pane-bg, #fff));
+    background: color-mix(in srgb, var(--merge-action-color) var(--merge-review-row-tint, 6%), var(--c-surface-raised));
 }
 .ff-merge-review-action-row.ff-merge-action-map { --merge-review-row-tint: 2%; }
 .ff-merge-review-action-row > th {
@@ -578,20 +601,18 @@
 .ff-merge-table td small { display: block; margin-top: .25rem; }
 .ff-form-merge > hr { margin-block: 1.5rem; margin-inline: calc(var(--pane-padding, 24px) * -1); }
 .ff-merge-jobs { margin-block-end: 1.5rem; }
-.ff-merge-jobs h2 { margin-block-start: 0; }
 .ff-merge-job-route { display: inline-grid; grid-template-columns: minmax(0, auto) auto minmax(0, auto); align-items: center; gap: .65rem; font-weight: 600; }
 .ff-merge-job-route:is(:hover, :focus-visible) { text-decoration: none; }
 .ff-merge-job-route:is(:hover, :focus-visible) .ff-merge-form-label > span:last-child { text-decoration: underline; }
 .ff-merge-job-arrow { color: var(--secondary-text-color, #596979); font-size: 1.15em; line-height: 1; }
 .ff-merge-job-arrow:dir(rtl) { transform: scaleX(-1); }
 .ff-form-merge .select.fullwidth, .ff-form-merge .select.fullwidth select { width: 100%; }
-.ff-merge-submissions { min-inline-size: 0; padding: 0; border: 1px solid var(--hairline-color, #dbe2eb); border-radius: 6px; margin-block-start: 1.5rem; }
+.ff-merge-submissions { min-inline-size: 0; padding: 0; border: 1px solid var(--c-color-neutral-border-quiet); border-radius: var(--c-radius-md); margin-block-start: var(--c-spacing-xl); }
 .ff-merge-submission-option:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: .75rem; padding: .75rem; }
-.ff-merge-submission-option + .ff-merge-submission-option { border-block-start: 1px solid var(--hairline-color, #dbe2eb); }
+.ff-merge-submission-option + .ff-merge-submission-option { border-block-start: 1px solid var(--c-color-neutral-border-quiet); }
 .ff-merge-submission-label { display: flex; align-items: center; min-block-size: 22px; font-weight: 600; }
 .ff-merge-submission-option p { margin: .25rem 0 0; }
-.ff-merge-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; }
-.ff-form-merge-review > form > .ff-merge-actions { margin-block-start: 2rem; }
+.ff-merge-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--c-spacing-md); margin-block-start: var(--c-spacing-xl); }
 .ff-merge-actions > .btn { display: inline-flex; align-items: center; justify-content: center; }
 .ff-merge-actions > .btn:disabled { opacity: .5; }
 .ff-merge-review-actions { column-gap: .75rem; }

@@ -1,6 +1,6 @@
 # Solspace Freeform Changelog
 
-## 6.0.0-beta.8 - Unreleased
+## 6.0.0-beta.8 - 2026-12-10
 
 > [!IMPORTANT]
 > **Upgrade steps**

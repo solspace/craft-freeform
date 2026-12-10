@@ -1,3 +1,4 @@
+import { getCpNotices, showCpError } from "@lib/cp/notices";
 import { whenCpReady } from "@lib/cp/ready";
 import {
   mountSignaturePreviews,
@@ -7,11 +8,7 @@ import { mountSubmissionDownload } from "@lib/cp/submission-download";
 import { mountSubmissionUploads } from "@lib/cp/submission-uploads";
 
 function showError(message) {
-  if (window.Craft?.cp?.displayError) {
-    window.Craft.cp.displayError(message);
-  } else {
-    window.alert(message);
-  }
+  showCpError(message);
 }
 
 async function postSubmissionAction(fields, form, url, params) {
@@ -138,7 +135,7 @@ whenCpReady(() => {
           fields.dataset.blockIpUrl,
           { ip: button.dataset.ip },
         );
-        window.Craft?.cp?.displaySuccess?.(data.message);
+        getCpNotices()?.displaySuccess?.(data.message);
         button.remove();
       } catch (error) {
         button.disabled = false;

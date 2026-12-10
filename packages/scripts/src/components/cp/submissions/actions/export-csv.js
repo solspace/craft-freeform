@@ -1,3 +1,5 @@
+import { getCpNotices } from "@lib/cp/notices";
+
 let pending = false;
 
 async function postJson(path, data) {
@@ -30,7 +32,7 @@ export async function exportSubmissions(ids) {
     });
 
     if (!data.success) {
-      Craft.cp.displayError(data.message);
+      getCpNotices()?.displayError?.(data.message);
       return;
     }
 
@@ -57,7 +59,7 @@ export async function exportSubmissions(ids) {
       form.remove();
     }
   } catch {
-    Craft.cp.displayError(
+    getCpNotices()?.displayError?.(
       Craft.t("freeform", "Could not export submissions. Please try again."),
     );
   } finally {

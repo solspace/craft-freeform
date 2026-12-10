@@ -10,6 +10,11 @@
     {{ forms.autosuggestFieldHtml(config)|raw }}
 {% endmacro %}
 
+{% macro checkbox(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {{ forms.checkboxFromConfig(config).toHtml()|raw }}
+{% endmacro %}
+
 {% macro checkboxField(config) %}
     {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
     {{ forms.checkboxFieldHtml(config)|raw }}

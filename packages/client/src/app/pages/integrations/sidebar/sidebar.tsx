@@ -1,7 +1,7 @@
 import { Search } from "@components/search/search";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { NavLink } from "react-router-dom";
 
 import { integrationLocale } from "../integration-deadline";
@@ -16,7 +16,6 @@ import {
   IntegrationList,
   SearchWrapper,
   SidebarNavigation,
-  StatusBadge,
   StatusNavigationItem,
 } from "./sidebar.styles";
 
@@ -25,7 +24,6 @@ export const Sidebar: FC = () => {
     useIntegrationOverview();
   const { data = [] } = navigation;
   const affectedIds = new Set(notices.data?.saved.map(({ id }) => String(id)));
-  const tone = attentionIds.size ? "error" : "warning";
   const count = new Set([...attentionIds, ...upcomingIds]).size;
   const countLabel = count.toLocaleString(integrationLocale);
   const badgeLabel = [
@@ -83,9 +81,17 @@ export const Sidebar: FC = () => {
             <span>{translate("Integration Status")}</span>
             {statusKnown && count > 0 && (
               <>
-                <StatusBadge $tone={tone} title={badgeLabel} aria-hidden="true">
-                  {countLabel}
-                </StatusBadge>
+                {createElement(
+                  "craft-badge",
+                  {
+                    fill: attentionIds.size ? "danger" : "warning",
+                    size: "small",
+                    "no-prefix": "",
+                    title: badgeLabel,
+                    "aria-hidden": true,
+                  },
+                  countLabel,
+                )}
                 <span className="visually-hidden"> {badgeLabel}</span>
               </>
             )}

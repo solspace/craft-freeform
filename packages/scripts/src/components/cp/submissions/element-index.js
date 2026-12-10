@@ -1,5 +1,6 @@
 /** biome-ignore-all lint/suspicious/noDoubleEquals: We need to use == for type coercion */
 
+import { getCpNotices } from "@lib/cp/notices";
 import { bindSpamReviewActions } from "@lib/cp/spam-review";
 import { mountSubmissionStatuses } from "@lib/cp/submission-status";
 import { bindSubmissionUndo } from "@lib/cp/submission-undo";
@@ -94,8 +95,8 @@ const initStatusMenus = function () {
         this.$statusMenuContainer.find("[role=combobox]")[0]?.focus(),
       notify: (type, message) =>
         type === "success"
-          ? Craft.cp.displayNotice(message)
-          : Craft.cp.displayError(message),
+          ? getCpNotices()?.displayNotice?.(message)
+          : getCpNotices()?.displayError?.(message),
       translate: (message) => Craft.t("freeform", message),
     });
   }
@@ -129,8 +130,8 @@ const initStatusMenus = function () {
       },
       notify: (type, message) =>
         type === "success"
-          ? Craft.cp.displayNotice(message)
-          : Craft.cp.displayError(message),
+          ? getCpNotices()?.displayNotice?.(message)
+          : getCpNotices()?.displayError?.(message),
       translate: (message) => Craft.t("freeform", message),
     });
     if (this.statusFocusId) {
@@ -157,8 +158,8 @@ const initStatusMenus = function () {
         },
         notify: (type, message) =>
           type === "success"
-            ? Craft.cp.displayNotice(message)
-            : Craft.cp.displayError(message),
+            ? getCpNotices()?.displayNotice?.(message)
+            : getCpNotices()?.displayError?.(message),
         translate: (message) => Craft.t("freeform", message),
       });
       if (this.spamReviewFocus) {

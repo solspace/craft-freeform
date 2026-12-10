@@ -132,7 +132,8 @@ it("counts both severities once per integration in a single sidebar badge", () =
 
   const badges = page.querySelectorAll('a[href="/integrations"] [title]');
   expect(badges).toHaveLength(1);
-  expect(badges[0]?.classList.contains("badge")).toBe(true);
+  expect(badges[0]?.tagName).toBe("CRAFT-BADGE");
+  expect(badges[0]?.getAttribute("fill")).toBe("danger");
   expect(badges[0]?.textContent).toBe("2");
   expect(badges[0]?.getAttribute("title")).toBe(
     "1 Needs attention · 2 Upcoming changes",
@@ -150,6 +151,8 @@ it("shows upcoming changes in the sidebar while unchecked connections stay neutr
   const badges = page.querySelectorAll('a[href="/integrations"] [title]');
   expect(badges).toHaveLength(1);
   expect(badges[0]?.getAttribute("title")).toBe("1 Upcoming change");
+  expect(badges[0]?.getAttribute("fill")).toBe("warning");
+  expect(badges[0]?.textContent).toBe("1");
   expect(
     renderStatus([], options).querySelector('a[href="/integrations"] [title]'),
   ).toBeNull();

@@ -1,5 +1,15 @@
 # Solspace Freeform Changelog
 
+## 6.0.0-beta.9 - 2026-12-10
+
+### Changed
+- Raised the minimum Craft CMS version in Diagnostics to `6.0.0-beta.4`.
+- Kept the Submissions heading, toolbar, and pagination in place when scrolling the table horizontally.
+- Refined Integration Status styling and added a count badge that shows yellow for upcoming changes and red when any integration needs attention.
+
+### Fixed
+- Restored Craft 6 Beta 4 compatibility for Freeform control panel screens, dashboard widgets, Quick Export, and the Send Notifications dialog.
+
 ## 6.0.0-beta.8 - 2026-12-10
 
 > [!IMPORTANT]

@@ -14,7 +14,5 @@
     <div class="freeform-chart-legend" data-chart-legend role="group" aria-label="{{ 'Toggle forms in the chart'|t('freeform') }}"></div>
 </div>
 {% js %}
-    $(function () {
-        window.FreeformDashboardChart(document.getElementById('{{ ID }}'), {{ chartData|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }});
-    });
+    window.FreeformDashboardChart(document.getElementById('{{ ID }}'), {{ chartData|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }});
 {% endjs %}

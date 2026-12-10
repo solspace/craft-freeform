@@ -1,4 +1,4 @@
-{% import "_includes/forms" as formFields %}
+{% import 'freeform/_components/cp-forms' as formFields %}
 <form id="export-csv-modal" method="post">
     {{ csrfInput() }}
     <input type="hidden" name="action" value="freeform/export/quick-export" />

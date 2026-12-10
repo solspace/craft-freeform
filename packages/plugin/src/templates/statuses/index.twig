@@ -170,7 +170,8 @@
 
         const messages = JSON.parse(table.dataset.messages);
         const showError = message => {
-            if (window.Craft?.cp?.displayError) window.Craft.cp.displayError(message);
+            const notices = window.FreeformCpNotices ?? window.Craft?.cp;
+            if (notices?.displayError) notices.displayError(message);
             else window.alert(message);
         };
         const request = async (url, fields) => {
@@ -361,7 +362,7 @@
             if (failures) {
                 showError(bulk ? messages.bulkDeleteFailed : messages.deleteFailed);
             } else {
-                window.Craft?.cp?.displayNotice?.(bulk ? messages.bulkDeleted : messages.deleted);
+                (window.FreeformCpNotices ?? window.Craft?.cp)?.displayNotice?.(bulk ? messages.bulkDeleted : messages.deleted);
             }
             const next = table.querySelector('tbody > tr:not([hidden]) a[href]');
             (failures ? trigger : (next ?? search)).focus();

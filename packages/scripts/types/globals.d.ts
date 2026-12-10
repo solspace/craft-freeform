@@ -17,3 +17,11 @@ interface CraftGlobal {
     csrfTokenValue: string;
   };
 }
+
+interface Window {
+  FreeformCpNotices?: {
+    displaySuccess?: (message: string) => void;
+    displayNotice?: (message: string) => void;
+    displayError?: (message: string) => void;
+  };
+}

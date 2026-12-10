@@ -1,3 +1,4 @@
+import { getCpNotices, showCpError } from "@lib/cp/notices";
 import { whenCpReady } from "@lib/cp/ready";
 
 const selector = "[data-freeform-record-list]";
@@ -53,7 +54,7 @@ whenCpReady(() => {
 
       row.remove();
       updateTemplates();
-      if (successMessage) window.Craft?.cp?.displayNotice?.(successMessage);
+      if (successMessage) getCpNotices()?.displayNotice?.(successMessage);
       if (!list.querySelector("tbody tr")) {
         const empty = document.getElementById(list.dataset.recordEmpty);
         list.hidden = true;
@@ -69,11 +70,7 @@ whenCpReady(() => {
         (next ?? document.getElementById("ff-template-search"))?.focus();
       }
     } catch {
-      if (window.Craft?.cp?.displayError) {
-        window.Craft.cp.displayError(message);
-      } else {
-        window.alert(message);
-      }
+      showCpError(message);
     } finally {
       pending = false;
       row.removeAttribute("aria-busy");

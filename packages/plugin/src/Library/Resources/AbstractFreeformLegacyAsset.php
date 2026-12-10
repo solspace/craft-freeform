@@ -19,6 +19,7 @@ abstract class AbstractFreeformLegacyAsset implements LegacyAssetInterface
 {
     public array $depends = [
         CpAsset::class,
+        ControlPanelApiLegacyAsset::class,
     ];
 
     public function register(HtmlStack $htmlStack): void

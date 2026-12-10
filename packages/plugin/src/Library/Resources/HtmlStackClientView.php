@@ -33,6 +33,11 @@ final class HtmlStackClientView
 
     public function registerJs(string $js, int $position = Position::Ready->value, ?string $key = null): void
     {
+        // The React entry calls Craft helpers during its first render.
+        if ('ff-client-entry' === $key) {
+            $js = 'Promise.resolve(window.freeformCpApiReady).then(() => {'.$js.'});';
+        }
+
         $this->htmlStack->js($js, Position::from($position), $key);
     }
 

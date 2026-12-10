@@ -135,7 +135,6 @@ export const StatusMetric = styled.div`
   --status-tone-color: var(--c-text-quiet);
   --status-tone-border: var(--c-color-border-normal);
   --status-tone-accent: var(--c-color-border-normal);
-  --status-tone-fill: var(--c-surface-default);
 
   display: grid;
   align-content: start;
@@ -152,14 +151,12 @@ export const StatusMetric = styled.div`
     --status-tone-color: ${statusColors.error.foreground};
     --status-tone-border: ${statusColors.error.border};
     --status-tone-accent: ${statusColors.error.border};
-    --status-tone-fill: ${statusColors.error.fill};
   }
 
   &[data-tone="warning"] {
     --status-tone-color: ${statusColors.warning.foreground};
     --status-tone-border: ${statusColors.warning.border};
     --status-tone-accent: ${statusColors.warning.border};
-    --status-tone-fill: ${statusColors.warning.fill};
   }
 `;
 
@@ -175,7 +172,7 @@ export const StatusTabCard = styled(StatusMetric).attrs({
   &[data-tone] {
     background-image: linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--status-tone-fill) 55%, transparent),
+      color-mix(in srgb, var(--status-tone-accent) 14%, transparent),
       transparent 65%
     );
   }
@@ -191,7 +188,6 @@ export const StatusTabCard = styled(StatusMetric).attrs({
     margin-block-end: -1px;
     padding-block-end: 10px;
     border-inline-color: var(--status-tone-accent);
-    background-color: var(--status-tone-fill);
     border-block-end: 0;
     border-end-start-radius: 0;
     border-end-end-radius: 0;

@@ -1,3 +1,4 @@
+import { showCpError } from "@lib/cp/notices";
 import { whenCpReady } from "@lib/cp/ready";
 
 const selector = "[data-freeform-post-target]";
@@ -141,8 +142,7 @@ window.addEventListener("freeform:add-template-sample", async (event) => {
     }
     window.location.reload();
   } catch {
-    if (window.Craft?.cp?.displayError) window.Craft.cp.displayError(message);
-    else window.alert(message);
+    showCpError(message);
   } finally {
     addingSample = false;
   }
@@ -189,8 +189,7 @@ document.addEventListener("click", async (event) => {
     }
     window.location.reload();
   } catch {
-    if (window.Craft?.cp?.displayError) window.Craft.cp.displayError(message);
-    else window.alert(message);
+    showCpError(message);
     button.disabled = false;
   }
 });

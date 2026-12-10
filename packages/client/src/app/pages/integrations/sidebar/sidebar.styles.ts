@@ -152,24 +152,26 @@ export const Integration = styled.li`
     &.integration-warning {
       --integration-status-accent: ${integrationStatusColors.warning.foreground};
       --integration-status-background: ${integrationStatusColors.warning.background};
-      --integration-status-selected-accent: ${integrationStatusColors.warning.selectedAccent};
+      --integration-status-border: ${integrationStatusColors.warning.border};
+      --integration-status-selected-foreground: ${integrationStatusColors.warning.selectedForeground};
       --integration-status-selected-background: ${integrationStatusColors.warning.selectedBackground};
     }
 
     &.connection-error {
       --integration-status-accent: ${integrationStatusColors.error.foreground};
       --integration-status-background: ${integrationStatusColors.error.background};
-      --integration-status-selected-accent: ${integrationStatusColors.error.selectedAccent};
+      --integration-status-border: ${integrationStatusColors.error.border};
+      --integration-status-selected-foreground: ${integrationStatusColors.error.selectedForeground};
       --integration-status-selected-background: ${integrationStatusColors.error.selectedBackground};
     }
 
     &:is(.integration-warning, .connection-error) {
       &:not(.active) {
         color: var(--c-text-default);
-        background: var(--integration-status-background);
+        background: color-mix(in srgb, var(--integration-status-background) 40%, var(--c-surface-default));
 
         &:hover {
-          background: color-mix(in srgb, var(--integration-status-accent) 8%, var(--integration-status-background));
+          background: var(--integration-status-background);
         }
 
         .ff-integration-version {
@@ -178,9 +180,10 @@ export const Integration = styled.li`
       }
 
       &.active {
-        --integration-status-accent: var(--integration-status-selected-accent);
-        color: #fff;
+        --integration-status-accent: var(--integration-status-selected-foreground);
+        color: var(--integration-status-selected-foreground);
         background: var(--integration-status-selected-background);
+        border-color: var(--integration-status-border);
 
         .ff-integration-version {
           opacity: 1;
@@ -198,13 +201,13 @@ export const Integration = styled.li`
 
           &.active {
             background-color: var(--integration-status-accent);
-            color: light-dark(#fff, #252019);
+            color: var(--integration-status-background);
           }
         }
       }
 
       &.active ${StatusIndicator}.active {
-        color: #252019;
+        color: var(--integration-status-selected-background);
       }
     }
   }
@@ -229,15 +232,6 @@ export const StatusNavigationItem = styled(Integration)`
       text-align: center;
     }
   }
-`;
-
-export const StatusBadge = styled.span.attrs({ className: "badge" })<{
-  $tone: "error" | "warning";
-}>`
-  --nav-item-badge-bg: ${({ $tone }) => integrationStatusColors[$tone].selectedBackground};
-  --nav-item-badge-fg: var(--white, #fff);
-  flex-shrink: 0;
-  margin-inline-start: auto;
 `;
 
 export const Icon = styled.span`

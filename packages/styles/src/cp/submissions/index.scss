@@ -1,6 +1,11 @@
 @use "../choice-cards/choice-cards.css";
 @use "../../shared/submission-replied";
 
+// Let only the results scroll horizontally, keeping the index controls in the pane.
+.freeform-element-index #content-main .element-index__body:has(.cp-table) {
+  overflow-x: auto;
+}
+
 .status {
   &.green {
     background-color: #27ab83 !important;

@@ -1,3 +1,4 @@
+import { getCpNotices } from "@lib/cp/notices";
 // eslint-disable no-undef
 
 import {
@@ -53,7 +54,7 @@ window.freeform_notify = (ids) => {
         if (sending) return false;
         const selectedEmails = selectedNotificationEmails(form);
         if (!selectedEmails.length && !form.emails.value.trim()) {
-          Craft.cp.displayError(
+          getCpNotices()?.displayError?.(
             Craft.t(
               "freeform",
               "Select a recipient or enter an email address.",
@@ -81,12 +82,12 @@ window.freeform_notify = (ids) => {
           success: () => {
             close();
 
-            Craft.cp.displaySuccess(
+            getCpNotices()?.displaySuccess?.(
               Craft.t("freeform", "Notifications sent successfully."),
             );
           },
           error: (error) => {
-            Craft.cp.displayError(
+            getCpNotices()?.displayError?.(
               error.responseJSON?.message ||
                 error.responseJSON ||
                 Craft.t(
@@ -107,7 +108,7 @@ window.freeform_notify = (ids) => {
     },
     error: () => {
       content.remove();
-      Craft.cp.displayError(
+      getCpNotices()?.displayError?.(
         Craft.t(
           "freeform",
           "Unable to load notification recipients. Please try again.",

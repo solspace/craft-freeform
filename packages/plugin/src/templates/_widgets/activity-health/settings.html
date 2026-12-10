@@ -1,4 +1,4 @@
-{% import '_includes/forms' as forms %}
+{% import 'freeform/_components/cp-forms' as forms %}
 
 <div class="freeform-widget-settings">
 {{ forms.textField({label:'Title'|t('app'), name:'title', id:'title', value:settings.title, placeholder:'Activity & Health'|t('freeform'), errors:settings.errors().get('title')}) }}

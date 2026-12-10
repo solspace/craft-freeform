@@ -5,7 +5,7 @@ import { craftRequestFixture, jsonResponse } from "./request-fixture";
 const script = readFileSync(
   "src/components/cp/notifications/index.js",
   "utf8",
-).replace(/^import[^\n]*\n/, "");
+).replace(/^import[^\n]*\n/gm, "");
 
 export function recordActionFixture(type: string) {
   const list = document.querySelector("[data-freeform-record-list]")!;
@@ -28,10 +28,19 @@ export function recordActionFixture(type: string) {
     Craft: { cp: { displayNotice: notice, displayError: error } },
     confirm,
   };
-  new Function("whenCpReady", "window", "fetch", script)(
+  new Function(
+    "whenCpReady",
+    "getCpNotices",
+    "showCpError",
+    "window",
+    "fetch",
+    script,
+  )(
     (callback: () => void, selector: string) => {
       if (document.querySelector(selector)) callback();
     },
+    () => browser.Craft.cp,
+    error,
     browser,
     request,
   );

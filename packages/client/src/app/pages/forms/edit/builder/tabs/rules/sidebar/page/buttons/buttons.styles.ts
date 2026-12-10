@@ -43,15 +43,13 @@ export const Button = styled.button`
   }
 
   &.submit {
-    background-color: light-dark(${colors.gray600}, var(--bg-selection-dark));
-    color: light-dark(${colors.white}, ${colors.text});
+    background-color: var(--c-color-accent-fill-quiet);
+    color: var(--c-color-accent-on-quiet);
 
-    &.active {
-      background-color: light-dark(${colors.gray900}, var(--ui-control-active-bg-color));
-    }
-
+    &.active,
     &:hover:not(.active) {
-      background-color: light-dark(${colors.gray900}, var(--ui-control-active-bg-color));
+      background-color: var(--c-color-accent-fill-loud);
+      color: var(--c-color-accent-on-loud);
     }
   }
 

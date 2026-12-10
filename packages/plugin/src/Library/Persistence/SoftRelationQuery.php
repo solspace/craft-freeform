@@ -240,7 +240,7 @@ final class SoftRelationQuery
             $query->with(...$this->with);
         }
         if (null !== $this->indexBy) {
-            $query->indexBy($this->indexBy);
+            $query = $query->indexBy($this->indexBy);
         }
         if ($this->asArray) {
             $query->asArray();

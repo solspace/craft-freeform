@@ -87,7 +87,7 @@ class AiModelNotices
                 return;
             }
 
-            Freeform::getInstance()->get('activity')->record('ai-model-replaced', metadata: [
+            Freeform::getInstance()->activity->record('ai-model-replaced', metadata: [
                 'integrationId' => $integration->getId(),
                 'previousModel' => $previousModel,
                 'replacementModel' => $replacementModel,

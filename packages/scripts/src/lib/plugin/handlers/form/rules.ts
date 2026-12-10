@@ -141,11 +141,11 @@ class RuleHandler implements FreeformHandler {
               listener = ["input", "change"];
               break;
             case "number":
-              listener = ["keyup", "change"];
+              listener = ["input", "keyup", "change"];
               break;
 
             default:
-              listener = "keyup";
+              listener = ["input", "keyup"];
               break;
           }
 

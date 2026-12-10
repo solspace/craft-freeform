@@ -88,9 +88,11 @@ class ContentManager
         $tableName = Submission::getContentTableName($this->form);
         $plain = self::plainTableName($tableName);
 
-        Schema::create($plain, static function (Blueprint $table): void {
+        $foreignKey = 'ff_submission_content_'.substr(hash('sha256', DB::getTablePrefix().$plain), 0, 24);
+
+        Schema::create($plain, static function (Blueprint $table) use ($foreignKey): void {
             $table->integer('id')->primary();
-            $table->foreign('id')
+            $table->foreign('id', $foreignKey)
                 ->references('id')
                 ->on('freeform_submissions')
                 ->cascadeOnDelete()

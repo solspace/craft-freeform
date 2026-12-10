@@ -1,6 +1,7 @@
 import { AddButtonArea } from "@components/elements/add-button-area/add-button-area";
 import type { Condition } from "@ff-client/types/rules";
 import { Operator } from "@ff-client/types/rules";
+import translate from "@ff-client/utils/translations";
 import { generateUuid } from "@ff-client/utils/uuid";
 import DeleteIcon from "@ff-icons/actions/delete";
 import type React from "react";
@@ -80,15 +81,16 @@ export const ConditionTable: React.FC<Props> = ({
                 />
               </td>
               <td>
-                <Action>
-                  <DeleteIcon
-                    onClick={() => {
-                      onChange?.([
-                        ...conditions.slice(0, index),
-                        ...conditions.slice(index + 1),
-                      ]);
-                    }}
-                  />
+                <Action
+                  aria-label={translate("Delete condition")}
+                  onClick={() =>
+                    onChange?.([
+                      ...conditions.slice(0, index),
+                      ...conditions.slice(index + 1),
+                    ])
+                  }
+                >
+                  <DeleteIcon aria-hidden="true" />
                 </Action>
               </td>
             </tr>

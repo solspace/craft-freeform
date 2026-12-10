@@ -57,7 +57,7 @@ class WebhooksBundle extends FeatureBundle
             }
 
             try {
-                $this->plugin()->get('activity')->observeIntegration($form, static fn () => $webhook->trigger($form), $webhook->getId());
+                $this->plugin()->activity->observeIntegration($form, static fn () => $webhook->trigger($form), $webhook->getId());
             } catch (\Exception $exception) {
                 app(FreeformDispatcher::class)->dispatch(
                     new FailedRequestEvent($form, $webhook, $exception),

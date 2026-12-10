@@ -131,6 +131,23 @@ class SoftRecordLeavesTest extends TestCase
         self::assertSame(['First error', 'Second error'], $b->getErrorSummary(true));
     }
 
+    public function testSoftRelationKeepsUidKeysWhenIndexingResults(): void
+    {
+        $first = new SoftUnfinalizedFileRecord();
+        $first->assetId = 101;
+        self::assertTrue($first->save(false));
+
+        $second = new SoftUnfinalizedFileRecord();
+        $second->assetId = 101;
+        self::assertTrue($second->save(false));
+
+        $related = $first->hasMany(SoftUnfinalizedFileRecord::class, ['assetId' => 'assetId'])->indexBy('uid')->all();
+
+        self::assertCount(2, $related);
+        self::assertSame($first->id, $related[$first->uid]->id);
+        self::assertSame($second->id, $related[$second->uid]->id);
+    }
+
     public function testSoftStatusCreateAndJsonMutators(): void
     {
         $status = SoftStatusRecord::create();

@@ -2,8 +2,8 @@
 
 ## Freeform release branches and QA sites
 
-- Use `feat/v5.18` for feature planning and implementation requests explicitly targeting Freeform 5.18. Work on that branch, or base a dedicated feature branch on it and target it for pull requests, unless the user specifies otherwise.
-- Use `feat/v5.19` for the page builder: Page forms, Content/Layout/Components pickers, Component Design, Builder Templates, and inserting Form Starters. These features are intentionally excluded from `feat/v5.18`.
+- Use `v5.18` for Freeform 5.18 maintenance and fixes. Work on that branch, or base a dedicated fix branch on it and target `v5.18` for pull requests, unless the user specifies otherwise.
+- Use `feat/v5.19` for the page builder: Page forms, Content/Layout/Components pickers, Component Design, Builder Templates, and inserting Form Starters. These features are intentionally excluded from `v5.18`.
 - When starting Freeform 5.19 work, remind Kelsey to confirm whether to end Craft 4 support. This is a proposed 5.19 decision; preserve Craft 4 support for 5.18 and do not drop it without confirmation.
 - Use `craft5.test` for Freeform 5.18 database changes and workflow checks, and `craft5install.test` for 5.19/page-builder checks.
 - Keep `craft5.test`'s Freeform Composer path repository symlinked to `/Users/kmartens/Repos/craft-freeform` so testing follows that checkout's active branch and uncommitted changes, including branch switches in Tower.

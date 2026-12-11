@@ -1,5 +1,13 @@
 # Solspace Freeform Changelog
 
+## 5.19.7
+
+### Changed
+- Removed unused Composer and JavaScript dependencies and declared the PHP packages Freeform uses directly. [#2734](https://github.com/solspace/craft-freeform/pull/2734)
+
+### Security
+- Raised the minimum Carbon version to 3.15.2 to address two denial-of-service vulnerabilities in date formatting and interval parsing. [GHSA-2v85-79j8-g549](https://github.com/advisories/GHSA-2v85-79j8-g549) · [GHSA-5m4p-gmwq-gpww](https://github.com/advisories/GHSA-5m4p-gmwq-gpww) · [#2743](https://github.com/solspace/craft-freeform/pull/2743)
+
 ## 5.19.6 - 2026-12-09
 
 ### Fixed

@@ -113,6 +113,29 @@ class FilesServiceTest extends TestCase
         }
     }
 
+    public function testEmptyMultipartFieldKeepsAnEarlierUpload(): void
+    {
+        $_FILES['attachment'] = [
+            'name' => [''],
+            'tmp_name' => [''],
+            'size' => [0],
+            'error' => [\UPLOAD_ERR_NO_FILE],
+            'type' => [''],
+        ];
+        $form = $this->createMock(Form::class);
+        $field = $this->getMockBuilder(FileUploadField::class)
+            ->setConstructorArgs([$form])
+            ->onlyMethods(['getHandle', 'getAssetSourceId'])
+            ->getMock()
+        ;
+        $field->method('getHandle')->willReturn('attachment');
+        $field->method('getAssetSourceId')->willReturn(1);
+        $field->setValue([21]);
+
+        self::assertNull((new FilesService())->uploadFile($field, $form));
+        self::assertSame([21], $field->getValue());
+    }
+
     public function testGraphQlUrlUploadRejectsDisallowedExtensionBeforeDownload(): void
     {
         $form = $this->createMock(Form::class);

@@ -3,9 +3,13 @@
 namespace Solspace\Freeform\Bundles\Fields\Implementations\FileUpload;
 
 use Carbon\Carbon;
+use craft\db\Query;
+use craft\elements\Asset;
 use craft\helpers\StringHelper;
+use Solspace\Freeform\Bundles\Form\Context\Request\EditSubmissionContext;
 use Solspace\Freeform\Bundles\Form\SaveForm\Events\SaveFormEvent;
 use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
+use Solspace\Freeform\Bundles\Form\Security\FormSecret;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Fields\TransformValueEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
@@ -28,6 +32,7 @@ class FileUploadBundle extends FeatureBundle
         Event::on(Form::class, Form::EVENT_AFTER_SUBMIT, [$this, 'finalizeFiles']);
         Event::on(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, [$this, 'handleDnDPost']);
         Event::on(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, [$this, 'handleBasicUploadPost']);
+        Event::on(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_STORAGE, [$this, 'restorePendingUploads']);
         Event::on(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$this, 'renderTableValue']);
         Event::on(SaveForm::class, SaveForm::EVENT_SAVE_FORM, [$this, 'prolongUnfinalizedAssets']);
     }
@@ -67,13 +72,11 @@ class FileUploadBundle extends FeatureBundle
     public function handleBasicUploadPost(TransformValueEvent $event): void
     {
         $field = $event->getField();
-        if (FileUploadField::class !== $field::class) {
+        if (!$field instanceof FileUploadField || $field instanceof FileDragAndDropField) {
             return;
         }
 
-        if (null === $event->getValue()) {
-            $event->setValue($field->getValue());
-        }
+        $event->setValue($field->getValue());
     }
 
     public function handleDnDPost(TransformValueEvent $event): void
@@ -83,27 +86,18 @@ class FileUploadBundle extends FeatureBundle
             return;
         }
 
-        $uids = $event->getValue();
-        if (!\is_array($uids)) {
-            $event->setValue([]);
+        $references = $event->getValue();
+        $event->setValue($this->filterUploadReferences($field, \is_array($references) ? $references : [], true));
+    }
 
+    public function restorePendingUploads(TransformValueEvent $event): void
+    {
+        $field = $event->getField();
+        if (!$field instanceof FileUploadField) {
             return;
         }
 
-        $ids = [];
-        foreach ($uids as $uid) {
-            if (StringHelper::isUUID($uid)) {
-                $asset = \Craft::$app->getElements()->getElementByUid($uid);
-            } else {
-                $asset = \Craft::$app->assets->getAssetById($uid);
-            }
-
-            if ($asset) {
-                $ids[] = $asset->id;
-            }
-        }
-
-        $event->setValue($ids);
+        $event->setValue($this->filterUploadReferences($field, (array) $event->getValue()));
     }
 
     public function renderTableValue(RenderTableValueEvent $event): void
@@ -129,6 +123,53 @@ class FileUploadBundle extends FeatureBundle
         $event->setOutput($output);
     }
 
+    private function filterUploadReferences(FileUploadField $field, array $references, bool $allowUids = false): array
+    {
+        if (!$references) {
+            return [];
+        }
+
+        $form = $field->getForm();
+        $secrets = FormSecret::getUploadSecrets($form);
+        $allowedIds = [];
+        if ($secrets) {
+            $allowedIds = (new Query())
+                ->select('assetId')
+                ->from(UnfinalizedFileRecord::TABLE)
+                ->where(['formToken' => $secrets, 'fieldHandle' => $field->getHandle()])
+                ->column()
+            ;
+        }
+
+        $submission = $form->getSubmission();
+        $editToken = EditSubmissionContext::getToken($form);
+        if ($submission?->getId() && $editToken && $editToken === $submission->token && (int) $submission->formId === $form->getId()) {
+            $allowedIds = array_merge($allowedIds, (array) $submission->getFormFieldValue($field));
+        }
+
+        if (!$allowedIds) {
+            return [];
+        }
+
+        $allowedIds = array_fill_keys(array_map('intval', $allowedIds), true);
+        $ids = [];
+        foreach ($references as $reference) {
+            if (\is_int($reference) || (\is_string($reference) && ctype_digit($reference))) {
+                $id = (int) $reference;
+            } elseif ($allowUids && \is_string($reference) && StringHelper::isUUID($reference)) {
+                $id = \Craft::$app->getElements()->getElementByUid($reference, Asset::class)?->id;
+            } else {
+                continue;
+            }
+
+            if ($id && isset($allowedIds[$id])) {
+                $ids[$id] = $id;
+            }
+        }
+
+        return array_values($ids);
+    }
+
     /**
      * @return UnfinalizedFileRecord[]
      */
@@ -136,10 +177,19 @@ class FileUploadBundle extends FeatureBundle
     {
         $assetIds = [];
 
+        $records = [];
+        $secrets = FormSecret::getUploadSecrets($form);
+
         /** @var FileUploadInterface[] $fields */
         $fields = $form->getLayout()->getFields(FileUploadField::class);
         foreach ($fields as $field) {
-            $assetIds = array_merge($assetIds, $field->getValue() ?? []);
+            if ($secrets && $field->getValue()) {
+                $records = array_merge($records, UnfinalizedFileRecord::findAll([
+                    'assetId' => $field->getValue(),
+                    'fieldHandle' => $field->getHandle(),
+                    'formToken' => $secrets,
+                ]));
+            }
         }
 
         /** @var TableField[] $tableFields */
@@ -154,10 +204,14 @@ class FileUploadBundle extends FeatureBundle
         )));
 
         if (empty($assetIds)) {
-            return [];
+            return $records;
         }
 
-        return UnfinalizedFileRecord::findAll(['assetId' => $assetIds]);
+        return array_merge($records, UnfinalizedFileRecord::findAll([
+            'assetId' => $assetIds,
+            'fieldHandle' => null,
+            'formToken' => null,
+        ]));
     }
 
     private function extractTableFileAssetIds(TableField $field): array

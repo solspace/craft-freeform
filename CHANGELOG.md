@@ -1,12 +1,22 @@
 # Solspace Freeform Changelog
 
-## 5.18.8 - Unreleased
+## 5.18.9 - 2026-12-11
+
+### Fixed
+- Fixed removing and submitting files uploaded through headless **File Drag & Drop** fields in the updated headless client and extensions.
+
+### Security
+- Fixed path traversal in file-based notification templates. Freeform confines template writes to the configured directory and honors the file-template editing setting when saving or converting templates. Credit to [kevinsleegerslameco](https://github.com/kevinsleegerslameco) for reporting. [GHSA-wj79-vc9p-f6vq](https://github.com/solspace/craft-freeform/security/advisories/GHSA-wj79-vc9p-f6vq)
+- Fixed an authorization bypass in **File Upload** and **File Drag & Drop** fields. These fields accept files uploaded for the current form session or already attached to the submission being edited. [GHSA-f3wc-j54g-7f7x](https://github.com/solspace/craft-freeform/security/advisories/GHSA-f3wc-j54g-7f7x)
+- Fixed unsafe deserialization when checking for pending spam validation. Freeform checks queued jobs without instantiating PHP classes. [GHSA-8297-66g2-6hqr](https://github.com/solspace/craft-freeform/security/advisories/GHSA-8297-66g2-6hqr)
+
+## 5.18.8 - 2026-11-25
 
 ### Fixed
 - Fixed notification rendering when a form has an unanswered multi-select field.
 
 ### Security
-- Fixed missing authorization checks in Freeform's Control Panel API. Requests now require Control Panel and Freeform access, with additional checks for form-specific data and changes to global field groups. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+- Fixed missing authorization checks in Freeform's Control Panel API. Requests now require Control Panel and Freeform access, with additional checks for form-specific data and changes to global field groups. Credit to [nullthrix](https://github.com/nullthrix) for reporting. [GHSA-gw8g-4xff-vc2m](https://github.com/solspace/craft-freeform/security/advisories/GHSA-gw8g-4xff-vc2m)
 
 ## 5.18.7 - 2026-11-25
 
@@ -16,9 +26,9 @@
 - Added search to the Settings, Import / Export overviews and to the notification template lists.
 
 ### Security
-- Restricted notification previews and test emails to users authorized to edit notifications for the relevant form and site. Form-specific notification templates now use sandboxed Twig for previews, test emails, and normal delivery. Custom templates that use Craft globals or unrestricted Twig features may need updates. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
-- Fixed SQL injection in generated element option sorting. Freeform validates sort fields and directions for generated, saved, and translated configurations. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
-- Fixed arbitrary PHP object construction in generated field options. Freeform accepts only registered option providers and their declared configuration properties. Credit to [nullthrix](https://github.com/nullthrix) for reporting.
+- Restricted notification previews and test emails to users authorized to edit notifications for the relevant form and site. Form-specific notification templates now use sandboxed Twig for previews, test emails, and normal delivery. Custom templates that use Craft globals or unrestricted Twig features may need updates. Credit to [nullthrix](https://github.com/nullthrix) for reporting. [GHSA-pq2f-pm3f-f339](https://github.com/solspace/craft-freeform/security/advisories/GHSA-pq2f-pm3f-f339)
+- Fixed SQL injection in generated element option sorting. Freeform validates sort fields and directions for generated, saved, and translated configurations. Credit to [nullthrix](https://github.com/nullthrix) for reporting. [GHSA-3v8w-7g6w-vxff](https://github.com/solspace/craft-freeform/security/advisories/GHSA-3v8w-7g6w-vxff)
+- Fixed arbitrary PHP object construction in generated field options. Freeform accepts only registered option providers and their declared configuration properties. Credit to [nullthrix](https://github.com/nullthrix) for reporting. [GHSA-7mpw-65qx-cq8v](https://github.com/solspace/craft-freeform/security/advisories/GHSA-7mpw-65qx-cq8v)
 
 ## 5.18.6 - 2026-11-23
 
@@ -61,7 +71,7 @@
 - Added missing control panel translations across all five supported languages.
 
 ### Security
-- Fixed a PayPal payment verification bypass that could allow unpaid or underpaid submissions. Payments are verified against the submitted amount, currency, and form, and reused orders are rejected. Credit to [hgrgr](https://github.com/hgrgr) for reporting.
+- Fixed a PayPal payment verification bypass that could allow unpaid or underpaid submissions. Payments are verified against the submitted amount, currency, and form, and reused orders are rejected. Credit to [hgrgr](https://github.com/hgrgr) for reporting. [GHSA-2r24-fqfc-2222](https://github.com/solspace/craft-freeform/security/advisories/GHSA-2r24-fqfc-2222)
 
 ## 5.18.3 - 2026-11-13
 
@@ -69,7 +79,7 @@
 - Fixed concurrent submissions failing when assigned the same incremental ID.
 
 ### Security
-- Fixed SQL injection through the GraphQL form queries' `orderBy` argument by restricting ordering to supported form and site columns. Credit to [riddhish-lichade](https://github.com/riddhish-lichade) for reporting.
+- Fixed SQL injection through the GraphQL form queries' `orderBy` argument by restricting ordering to supported form and site columns. Credit to [riddhish-lichade](https://github.com/riddhish-lichade) for reporting. [GHSA-55xg-3qxg-mrrc](https://github.com/solspace/craft-freeform/security/advisories/GHSA-55xg-3qxg-mrrc)
 
 ## 5.18.2 - 2026-11-11
 
@@ -155,12 +165,12 @@
 ## 5.17.9 - 2026-11-09
 
 ### Security
-- Fixed stored cross-site scripting in the form builder field picker when displaying field labels from other forms or favorites. Credit to [arpitjain099](https://github.com/arpitjain099) for reporting.
+- Fixed stored cross-site scripting in the form builder field picker when displaying field labels from other forms or favorites. Credit to [arpitjain099](https://github.com/arpitjain099) for reporting. [GHSA-p9r6-2w66-rf8h](https://github.com/solspace/craft-freeform/security/advisories/GHSA-p9r6-2w66-rf8h)
 
 ## 5.17.8 - 2026-11-06
 
 ### Security
-- Fixed a validation bypass that could allow underpayment on forms using dynamic payment amounts with Mollie, PayPal, Square, or Stripe. Credit to [riddhish-lichade](https://github.com/riddhish-lichade) for reporting.
+- Fixed a validation bypass that could allow underpayment on forms using dynamic payment amounts with Mollie, PayPal, Square, or Stripe. Credit to [riddhish-lichade](https://github.com/riddhish-lichade) for reporting. [GHSA-34hg-fxr9-v95r](https://github.com/solspace/craft-freeform/security/advisories/GHSA-34hg-fxr9-v95r)
 
 ## 5.17.7 - 2026-11-02
 
@@ -181,8 +191,10 @@
 - Fixed searchable field heights in Bootstrap 5 templates and missing or low-contrast search hints in floating-label and dark templates.
 
 ### Security
-- Fixed a submission read-permission bypass that could allow control panel users to access submissions from unauthorized forms, including through element indexes and exports. Credit to [kta1kri](https://github.com/kta1kri) for reporting.
+- Fixed a submission read-permission bypass that could allow control panel users to access submissions from unauthorized forms, including through element indexes and exports. Credit to [kta1kri](https://github.com/kta1kri) for reporting. [GHSA-99mh-523r-gcxr](https://github.com/solspace/craft-freeform/security/advisories/GHSA-99mh-523r-gcxr)
 - Updated dependencies to address credential disclosure and denial-of-service vulnerabilities.
+  - follow-redirects [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p)
+  - glob and minimatch [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
 
 ## 5.17.6 - 2026-10-28
 
@@ -204,13 +216,15 @@
 - Fixed upload requirement text overriding template instruction styling.
 
 ### Security
-- Updated TinyMCE to address a stored cross-site scripting vulnerability in rich-text and email-template editors.
+- Updated TinyMCE to address a stored cross-site scripting vulnerability in rich-text and email-template editors. [GHSA-mf2p-h6hf-fcwm](https://github.com/advisories/GHSA-mf2p-h6hf-fcwm)
 
 ## 5.17.5 - 2026-10-27
 
 ### Security
-- Updated DOMPurify to address sanitization bypasses, including its bundled copy in the code editor.
+- Updated DOMPurify to address sanitization bypasses, including its bundled copy in the code editor. [GHSA-cg2g-xh64-v4q7](https://github.com/advisories/GHSA-cg2g-xh64-v4q7) [GHSA-mrv2-3pqr-j5jr](https://github.com/advisories/GHSA-mrv2-3pqr-j5jr) [GHSA-c6gr-qvv4-5v3f](https://github.com/advisories/GHSA-c6gr-qvv4-5v3f)
 - Updated Vitest and Undici development dependencies to address code injection, path traversal, denial-of-service, and integrity-check bypass advisories.
+  - Vitest [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) [GHSA-xp26-3454-mjgp](https://github.com/advisories/GHSA-xp26-3454-mjgp)
+  - Undici [GHSA-4w7w-5xrc-9h26](https://github.com/advisories/GHSA-4w7w-5xrc-9h26) [GHSA-2m5v-pch6-74hx](https://github.com/advisories/GHSA-2m5v-pch6-74hx) [GHSA-qrxm-fqhp-jwvm](https://github.com/advisories/GHSA-qrxm-fqhp-jwvm) [GHSA-9fm3-97px-rjf6](https://github.com/advisories/GHSA-9fm3-97px-rjf6) [GHSA-55wc-3pg8-jfw6](https://github.com/advisories/GHSA-55wc-3pg8-jfw6) [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c) [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) [GHSA-f72v-6w45-q472](https://github.com/advisories/GHSA-f72v-6w45-q472)
 
 ## 5.17.4 - 2026-10-26
 
@@ -281,6 +295,9 @@
 
 ### Security
 - Updated Vite and transitive dependencies to address command injection, source-map denial of service, and redirect credential disclosure advisories.
+  - Vite and launch-editor [GHSA-9jrq-w75r-8gcw](https://github.com/advisories/GHSA-9jrq-w75r-8gcw) [GHSA-rq7h-c2jc-7f22](https://github.com/advisories/GHSA-rq7h-c2jc-7f22) [GHSA-vfpm-58rq-9qcg](https://github.com/advisories/GHSA-vfpm-58rq-9qcg) [GHSA-r825-w8mm-5pxw](https://github.com/advisories/GHSA-r825-w8mm-5pxw) [GHSA-587h-7wmj-h5pm](https://github.com/advisories/GHSA-587h-7wmj-h5pm) [GHSA-698v-4r3x-3vcv](https://github.com/advisories/GHSA-698v-4r3x-3vcv)
+  - shell-quote and source-map-js [GHSA-pqg4-j6r4-53mv](https://github.com/advisories/GHSA-pqg4-j6r4-53mv) [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q)
+  - follow-redirects [GHSA-q3jh-wrc6-jgq8](https://github.com/advisories/GHSA-q3jh-wrc6-jgq8) [GHSA-8r9p-f939-6h3c](https://github.com/advisories/GHSA-8r9p-f939-6h3c)
 - Hardened Signature previews by validating inline PNG/JPEG images and escaping image markup.
 - Restricted Signature email attachments to validated image data, preventing submitted values from being treated as file paths or URLs.
 - Removed submission tokens from the Google Tag Manager data layer. Submission IDs and customization hooks remain available.
@@ -412,7 +429,7 @@
 - Improved **Forms list** performance, particularly on sites with many forms.
 
 ### Security
-- Fixed a security vulnerability where visitor-supplied notification recipient addresses could evaluate Twig expressions and disclose server-side information.
+- Fixed a security vulnerability where visitor-supplied notification recipient addresses could evaluate Twig expressions and disclose server-side information. [GHSA-3wcm-cgph-3989](https://github.com/solspace/craft-freeform/security/advisories/GHSA-3wcm-cgph-3989)
 
 ## 5.16.5 - 2026-10-06
 
@@ -430,7 +447,9 @@
 
 ### Security
 - Updated Axios, DOMPurify, JSDom, and Vue dependencies to resolve multiple security vulnerabilities.
-- Updated `brace-expansion` to resolve three denial-of-service vulnerabilities in build dependencies.
+  - Axios [GHSA-j8rh-479h-cp32](https://github.com/advisories/GHSA-j8rh-479h-cp32) [GHSA-4hqw-qxg8-jxx2](https://github.com/advisories/GHSA-4hqw-qxg8-jxx2) [GHSA-m8m8-qj5v-23w3](https://github.com/advisories/GHSA-m8m8-qj5v-23w3) [GHSA-44g4-m2mj-wpvx](https://github.com/advisories/GHSA-44g4-m2mj-wpvx) [GHSA-r4gj-5m52-g5wh](https://github.com/advisories/GHSA-r4gj-5m52-g5wh) [GHSA-vh66-26gq-q6x8](https://github.com/advisories/GHSA-vh66-26gq-q6x8) [GHSA-9fr6-4gfg-395g](https://github.com/advisories/GHSA-9fr6-4gfg-395g) [GHSA-c29m-xwm3-cm6r](https://github.com/advisories/GHSA-c29m-xwm3-cm6r) [GHSA-mghh-pgcx-3jjj](https://github.com/advisories/GHSA-mghh-pgcx-3jjj) [GHSA-x97p-jq2g-jp4f](https://github.com/advisories/GHSA-x97p-jq2g-jp4f) [GHSA-3pq3-5fj3-cg6v](https://github.com/advisories/GHSA-3pq3-5fj3-cg6v) [GHSA-542g-h47m-68v8](https://github.com/advisories/GHSA-542g-h47m-68v8)
+  - DOMPurify [GHSA-p98j-92pf-mc4p](https://github.com/advisories/GHSA-p98j-92pf-mc4p)
+- Updated `brace-expansion` to resolve three denial-of-service vulnerabilities in build dependencies. [GHSA-6j4f-fj2g-mc7p](https://github.com/advisories/GHSA-6j4f-fj2g-mc7p) [GHSA-qhr7-859c-m2p7](https://github.com/advisories/GHSA-qhr7-859c-m2p7) [GHSA-q2hr-2g5m-vwhr](https://github.com/advisories/GHSA-q2hr-2g5m-vwhr)
 
 ## 5.16.3 - 2026-09-28
 
@@ -441,7 +460,7 @@
 ## 5.16.2 - 2026-09-24
 
 ### Security
-- Fixed a security issue in GraphQL file uploads by URL that could allow requests to internal network addresses and bypass a field's allowed file extensions. Remote downloads now validate destinations, reject redirects, and enforce the file size limit.
+- Fixed a security issue in GraphQL file uploads by URL that could allow requests to internal network addresses and bypass a field's allowed file extensions. Remote downloads now validate destinations, reject redirects, and enforce the file size limit. [GHSA-5r6p-f282-rc8g](https://github.com/solspace/craft-freeform/security/advisories/GHSA-5r6p-f282-rc8g)
 
 ## 5.16.1 - 2026-09-23
 
@@ -457,7 +476,7 @@
 - Fixed an issue where the submit state was not properly restored after a failed quick-save request.
 
 ### Security
-- Enforced **File Upload (Drag & Drop)** restrictions before files are stored.
+- Enforced **File Upload (Drag & Drop)** restrictions before files are stored. [GHSA-rg3p-gv46-823m](https://github.com/solspace/craft-freeform/security/advisories/GHSA-rg3p-gv46-823m)
 
 ## 5.16.0 - 2026-09-17
 
@@ -483,7 +502,7 @@
 - Fixed a bug where resending email notifications could fail or omit submission data depending on the columns displayed in the submissions table.
 
 ### Security
-- Updated Vitest to **4.1.11** to address a security vulnerability in development tooling.
+- Updated Vitest to **4.1.11** to address a security vulnerability in development tooling. [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9)
 
 ## 5.15.29 - 2026-09-07
 
@@ -524,7 +543,7 @@
 ### Fixed
 - Updated the **Payment Configuration ID** setting to note that Stripe does not support it for subscription payments.
 - Fixed migrating submissions from **Formie** when using the **Name** field type with subfields configured.
-- Fixed a bug where there were some missing permission checks in the Control Panel.
+- Fixed a bug where there were some missing permission checks in the Control Panel. [GHSA-5wqp-7h55-q86m](https://github.com/solspace/craft-freeform/security/advisories/GHSA-5wqp-7h55-q86m)
 
 ## 5.15.26 - 2026-08-13
 
@@ -537,7 +556,7 @@
 ## 5.15.25 - 2026-08-12
 
 ### Security
-- Updated `dompdf/dompdf` to the latest compatible version and removed support for `2.x`.
+- Updated `dompdf/dompdf` to the latest compatible version and removed support for `2.x`. [GHSA-cx96-42px-69fm](https://github.com/advisories/GHSA-cx96-42px-69fm) [GHSA-8hg6-c449-896m](https://github.com/advisories/GHSA-8hg6-c449-896m) [GHSA-j8qw-6jw8-r297](https://github.com/advisories/GHSA-j8qw-6jw8-r297) [GHSA-f5gf-2cj8-52g2](https://github.com/advisories/GHSA-f5gf-2cj8-52g2)
 - Updated dependencies to address security vulnerabilities.
 
 ## 5.15.24 - 2026-08-11
@@ -875,7 +894,7 @@
 - Fixed an issue where console requests were not properly detected before calling `getBodyParam()` in submission queries.
 
 ### Security
-- Updated the **axios** dependency to the latest compatible version.
+- Updated the **axios** dependency to the latest compatible version. [GHSA-43fc-jf86-j433](https://github.com/advisories/GHSA-43fc-jf86-j433)
 
 ## 5.14.13 - 2026-02-10
 
@@ -964,7 +983,7 @@
 - Corrected user-element mapping for label/value fields in the Freeform 4 migration.
 
 ### Security
-- Updated **lodash** to the latest compatible version.
+- Updated **lodash** to the latest compatible version. [GHSA-xxjr-mmjv-4gpg](https://github.com/advisories/GHSA-xxjr-mmjv-4gpg)
 
 ## 5.14.8 - 2026-01-28
 
@@ -990,7 +1009,7 @@
 - Fixed DOM re-renders causing loss of third-party **Flatpickr** bindings.
 
 ### Security
-- Resolved several potential security vulnerabilities.
+- Resolved several potential security vulnerabilities. [GHSA-jp3q-wwp3-pwv9](https://github.com/solspace/craft-freeform/security/advisories/GHSA-jp3q-wwp3-pwv9)
 
 ## 5.14.6 - 2026-01-17
 
@@ -1224,7 +1243,7 @@
 ## 5.11.15 - 2025-09-03
 
 ### Security
-- Updated the `phpoffice/phpspreadsheet` dependency versions to address a potential security vulnerability.
+- Updated the `phpoffice/phpspreadsheet` dependency versions to address a potential security vulnerability. [GHSA-rx7m-68vc-ppxh](https://github.com/advisories/GHSA-rx7m-68vc-ppxh)
 
 ## 5.11.14 - 2025-09-02
 
@@ -1415,7 +1434,7 @@
 - Fixed a race condition issue that caused Digest email notifications to sometimes send multiple duplicates. Added debug and info logging as well.
 
 ### Security
-- Fixed a potential security vulnerability with submission titles.
+- Fixed a potential security vulnerability with submission titles. [GHSA-9hp3-f5g8-rccg](https://github.com/advisories/GHSA-9hp3-f5g8-rccg)
 
 ## 5.10.15.1 - 2025-05-22
 
@@ -1445,7 +1464,7 @@
 - Fixed a bug where `composer.lock` was included in the Freeform package, potentially causing false security warnings from security scanners.
 
 ### Security
-- Fixed a vulnerability allowing isolated Twig template rendering in default field values.
+- Fixed a vulnerability allowing isolated Twig template rendering in default field values. [GHSA-gxrg-x694-283w](https://github.com/solspace/craft-freeform/security/advisories/GHSA-gxrg-x694-283w)
 
 ## 5.10.13 - 2025-05-06
 
@@ -2149,7 +2168,8 @@
 - Fixed a bug where the Pardot integration was missing the `pardot_api` scope.
 
 ### Security
-- Updated the `phpoffice/phpspreadsheet` dependency to correct an XSS vulnerability.
+- Updated the `phpoffice/phpspreadsheet` dependency to correct an XSS vulnerability. [GHSA-wgmf-q9vr-vww6](https://github.com/advisories/GHSA-wgmf-q9vr-vww6)
+- Updated the bundled Axios dependency to address potential XSRF token disclosure. [GHSA-rwr8-xrpw-9qf5](https://github.com/solspace/craft-freeform/security/advisories/GHSA-rwr8-xrpw-9qf5)
 
 ## 5.5.8 - 2024-08-30
 
@@ -3034,7 +3054,7 @@
 ## 4.1.30 - 2026-01-15
 
 ### Security
-- Updated **Axios** to a patched version to address a security vulnerability.
+- Updated **Axios** to a patched version to address a security vulnerability. [GHSA-58q2-9x27-h2jm](https://github.com/solspace/craft-freeform/security/advisories/GHSA-58q2-9x27-h2jm)
 
 ## 4.1.29 - 2025-12-05
 
@@ -3084,7 +3104,7 @@
 - Verified support for Craft 4.13.x.
 
 ### Changed
-- Updated the `phpoffice/phpspreadsheet` dependency to include `^2.0` and `^3.0`.
+- Updated the `phpoffice/phpspreadsheet` dependency to include `^2.0` and `^3.0`. [GHSA-44jg-mv3h-wj6g](https://github.com/advisories/GHSA-44jg-mv3h-wj6g)
 
 ## 4.1.22 - 2024-09-06
 
@@ -3096,7 +3116,7 @@
 - Fixed a bug where an error could occur when creating new forms on some MySQL installs.
 
 ### Security
-- Updated `axios` dependencies to address potential security vulnerabilities.
+- Updated `axios` dependencies to address potential security vulnerabilities. [GHSA-rwr8-xrpw-9qf5](https://github.com/solspace/craft-freeform/security/advisories/GHSA-rwr8-xrpw-9qf5)
 
 ## 4.1.21 - 2024-08-14
 

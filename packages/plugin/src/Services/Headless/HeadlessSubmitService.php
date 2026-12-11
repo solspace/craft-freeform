@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Services\Headless;
 
 use craft\web\Request;
+use Solspace\Freeform\Bundles\Form\Security\FormSecret;
 use Solspace\Freeform\Events\Forms\HeadlessRequestEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
@@ -78,6 +79,8 @@ class HeadlessSubmitService
         }
 
         $form->registerContext($context);
+        $uploadToken = FormSecret::getHeadlessUploadToken($request, $payload['uploadToken'] ?? $payload['meta']['uploadToken'] ?? null);
+        FormSecret::addHeadlessUploadToken($form, $uploadToken);
         $form->getProperties()->set('headlessPayload', $payload);
         $form->getProperties()->set('headlessIntent', $intent);
         $form->setHeadlessPosted(true);

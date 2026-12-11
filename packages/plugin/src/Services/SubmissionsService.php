@@ -326,14 +326,38 @@ class SubmissionsService extends BaseService implements SubmissionHandlerInterfa
             ->all()
         ;
 
+        $jobClass = ProcessSpamValidationJob::class;
+        $jobPrefix = 'O:'.\strlen($jobClass).':"'.$jobClass.'":';
+
         foreach ($rows as $row) {
+            $payload = $row['job'];
+            if (\is_resource($payload)) {
+                $payload = stream_get_contents($payload);
+                if (\is_string($payload) && str_starts_with($payload, 'x')) {
+                    $hex = substr($payload, 1);
+                    if (0 === \strlen($hex) % 2 && ctype_xdigit($hex)) {
+                        $payload = hex2bin($hex);
+                    }
+                }
+            }
+
+            if (!\is_string($payload) || !str_starts_with($payload, $jobPrefix)) {
+                continue;
+            }
+
             try {
-                $job = unserialize($row['job'], ['allowed_classes' => true]);
+                $job = @unserialize($payload, ['allowed_classes' => false]);
             } catch (\Throwable) {
                 continue;
             }
 
-            if ($job instanceof ProcessSpamValidationJob && (int) $job->submissionId === (int) $submission->id) {
+            if (!$job instanceof \__PHP_Incomplete_Class) {
+                continue;
+            }
+
+            // Read the serialized job properties without constructing the queued class.
+            $properties = (array) $job;
+            if ($submission->id === ($properties['submissionId'] ?? null)) {
                 return true;
             }
         }

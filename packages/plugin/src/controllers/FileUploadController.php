@@ -104,6 +104,10 @@ class FileUploadController extends BaseController
         $handle = \Craft::$app->request->post('handle');
         $uid = \Craft::$app->request->post('id');
 
+        if (!\is_string($handle) || !$form->get($handle) instanceof FileDragAndDropField) {
+            return $this->createErrorResponse(['Invalid file upload field used']);
+        }
+
         $asset = Asset::find()->uid($uid)->one();
         if (!$asset) {
             return $this->createErrorResponse(['File doesn\'t exist.']);
@@ -117,7 +121,7 @@ class FileUploadController extends BaseController
                 ->getSubmissionByToken($editToken)
             ;
 
-            if ($submission) {
+            if ($submission && (int) $submission->formId === $form->getId()) {
                 try {
                     $field = $submission->{$handle};
                     if ($field instanceof FileDragAndDropField) {
@@ -136,12 +140,13 @@ class FileUploadController extends BaseController
             }
         }
 
-        if (!$uploadedFileExists) {
+        if (!$uploadedFileExists && \is_string($token) && '' !== $token) {
             $uploadedFileExists = (bool) (new Query())
                 ->select('id')
                 ->from(UnfinalizedFileRecord::TABLE)->where([
                     'assetId' => $asset->id,
                     'formToken' => $token,
+                    'fieldHandle' => $handle,
                 ])
                 ->count()
             ;

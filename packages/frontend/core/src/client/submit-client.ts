@@ -79,6 +79,9 @@ async function submitJson(
   if (csrf) {
     headers["X-CSRF-Token"] = csrf.value;
   }
+  if (request.meta?.uploadToken) {
+    headers["X-Freeform-Upload-Token"] = request.meta.uploadToken;
+  }
 
   const body = buildJsonBody(request, options.clientVersion);
 
@@ -102,6 +105,10 @@ async function submitMultipart(
 ): Promise<SubmitResponse> {
   const formData = new FormData();
   const payload = buildJsonBody(request, options.clientVersion);
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (request.meta?.uploadToken) {
+    headers["X-Freeform-Upload-Token"] = request.meta.uploadToken;
+  }
 
   formData.append("_freeform", JSON.stringify(payload));
 
@@ -127,7 +134,7 @@ async function submitMultipart(
   const response = await fetchFn(url, {
     method: "POST",
     credentials: options.credentials ?? "include",
-    headers: { Accept: "application/json" },
+    headers,
     body: formData,
   });
 

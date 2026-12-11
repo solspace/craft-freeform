@@ -11,6 +11,7 @@ export type SubmitContext = {
 
 export type SubmitMeta = {
   idempotencyKey?: string;
+  uploadToken?: string;
   client?: string;
   clientVersion?: string;
   honeypot?: { name: string; value: string };

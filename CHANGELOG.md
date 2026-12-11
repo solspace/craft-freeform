@@ -1,12 +1,12 @@
 # Solspace Freeform Changelog
 
-## 5.19.7
+## 5.19.7 - 2026-12-11
 
 ### Changed
-- Removed unused Composer and JavaScript dependencies and declared the PHP packages Freeform uses directly. [#2734](https://github.com/solspace/craft-freeform/pull/2734)
+- Removed the Composer requirements for `ext-json`, `doctrine/annotations`, and the development-only `craftcms/commerce`, along with the JavaScript dependencies `uuid`, `immutability-helper`, and `expression-language`. Freeform now declares `commerceguys/addressing`, `guzzlehttp/guzzle`, `guzzlehttp/psr7`, and `monolog/monolog` directly.
 
 ### Security
-- Raised the minimum Carbon version to 3.15.2 to address two denial-of-service vulnerabilities in date formatting and interval parsing. [GHSA-2v85-79j8-g549](https://github.com/advisories/GHSA-2v85-79j8-g549) · [GHSA-5m4p-gmwq-gpww](https://github.com/advisories/GHSA-5m4p-gmwq-gpww) · [#2743](https://github.com/solspace/craft-freeform/pull/2743)
+- Raised the minimum Carbon version to 3.15.2 to address two denial-of-service vulnerabilities in date formatting and interval parsing. [GHSA-2v85-79j8-g549](https://github.com/advisories/GHSA-2v85-79j8-g549), [GHSA-5m4p-gmwq-gpww](https://github.com/advisories/GHSA-5m4p-gmwq-gpww), [#2743](https://github.com/solspace/craft-freeform/pull/2743)
 
 ## 5.19.6 - 2026-12-09
 

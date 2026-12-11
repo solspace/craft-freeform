@@ -93,7 +93,7 @@ class ChartsService extends BaseService
 
         $elements = Table::ELEMENTS;
 
-        $diff = $rangeStart->diffInDays($rangeEnd);
+        $diff = (int) $rangeStart->diffInDays($rangeEnd, true);
 
         $labels = $dates = [];
         $dateContext = $rangeStart->copy();
@@ -309,7 +309,7 @@ class ChartsService extends BaseService
             ];
         }
 
-        $diff = $rangeStart->diffInDays($rangeEnd);
+        $diff = (int) $rangeStart->diffInDays($rangeEnd, true);
 
         $chartData = [];
         $dateContext = $rangeStart->copy();

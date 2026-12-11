@@ -80,7 +80,7 @@
     {{ forms.textareaFieldHtml(config)|raw }}
 {% endmacro %}
 
-{% macro field(config, input) %}
+{% macro field(config, input = null) %}
     {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
     {{ forms.fieldHtml(input ?? '', config)|raw }}
 {% endmacro %}

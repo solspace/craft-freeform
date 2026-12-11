@@ -1,5 +1,5 @@
 {% macro autosuggestField(config) %}
     {% import 'freeform/_components/cp-forms' as forms %}
-    {% set config = config|merge({id: config.id ?? 'freeform-env-' ~ random()}) %}
+    {% set config = config|merge({id: config.id ?? ('freeform-env-' ~ random())}) %}
     {{ forms.field(config, freeformEnvControl(config, forms.autosuggest(config))) }}
 {% endmacro %}

@@ -64,10 +64,15 @@ class TripleseatTest extends TestCase
     public static function guestCounts(): iterable
     {
         yield ['100 to 150', 150];
+
         yield ['100-150', 150];
+
         yield ['100–150', 150];
+
         yield ['200+', 200];
+
         yield ['1,000–1,500 guests', 1500];
+
         yield ['75', 75];
     }
 
@@ -120,10 +125,15 @@ class TripleseatTest extends TestCase
     public static function consentValues(): iterable
     {
         yield ['yes', 1];
+
         yield ['1', 1];
+
         yield ['', null];
+
         yield ['0', null];
+
         yield ['false', null];
+
         yield ['declined', null];
     }
 
@@ -142,8 +152,11 @@ class TripleseatTest extends TestCase
     public static function failedResponses(): iterable
     {
         yield [new Response(422, [], '{"errors":["sam@example.test"]}'), 'Tripleseat returned HTTP 422.'];
+
         yield [new Response(200, [], '{"errors":["sam@example.test"]}'), 'Tripleseat rejected the request or returned an invalid response.'];
+
         yield [new Response(200, [], 'not json'), 'Tripleseat rejected the request or returned an invalid response.'];
+
         yield [new ConnectException('Network error includes test-key', new Request('POST', '/')), 'Could not reach Tripleseat.'];
     }
 

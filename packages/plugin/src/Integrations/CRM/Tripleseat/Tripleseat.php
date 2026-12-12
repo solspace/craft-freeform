@@ -10,7 +10,6 @@ use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Attributes\Property\Edition;
 use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapItem;
-
 use Solspace\Freeform\Attributes\Property\Implementations\FieldMapping\FieldMapping;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Input\Special\Properties\FieldMappingTransformer;
@@ -122,7 +121,7 @@ class Tripleseat extends CRMIntegration
         $lead = array_filter($lead, static fn ($value) => null !== $value && '' !== $value);
         $dataCollectionConsent = $lead['gdpr_consent_granted'] ?? null;
         unset($lead['gdpr_consent_granted']);
-        if (filter_var($dataCollectionConsent, FILTER_VALIDATE_BOOLEAN)) {
+        if (filter_var($dataCollectionConsent, \FILTER_VALIDATE_BOOLEAN)) {
             $lead['gdpr_consent_granted'] = 1;
         }
 

@@ -125,6 +125,11 @@
 ### Changed
 - **New system requirements:** Freeform 5.19 requires **Craft CMS 5.12.x** and **PHP 8.2 or later**. Support for Craft 4, earlier Craft 5 versions, and PHP versions below 8.2 has ended for this release series.
 
+## 5.18.10 - 2026-12-12
+
+### Fixed
+- Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2744](https://github.com/solspace/craft-freeform/issues/2744)
+
 ## 5.18.9 - 2026-12-11
 
 ### Fixed

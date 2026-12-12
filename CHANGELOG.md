@@ -1,6 +1,6 @@
 # Solspace Freeform Changelog
 
-## Unreleased
+## 5.18.10 - 2026-12-12
 
 ### Fixed
 - Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2744](https://github.com/solspace/craft-freeform/issues/2744)

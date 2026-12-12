@@ -72,7 +72,7 @@ class FileUploadBundle extends FeatureBundle
     public function handleBasicUploadPost(TransformValueEvent $event): void
     {
         $field = $event->getField();
-        if (!$field instanceof FileUploadField || $field instanceof FileDragAndDropField) {
+        if ($event->isFromSubmission() || !$field instanceof FileUploadField || $field instanceof FileDragAndDropField) {
             return;
         }
 
@@ -82,7 +82,7 @@ class FileUploadBundle extends FeatureBundle
     public function handleDnDPost(TransformValueEvent $event): void
     {
         $field = $event->getField();
-        if (!$field instanceof FileDragAndDropField) {
+        if ($event->isFromSubmission() || !$field instanceof FileDragAndDropField) {
             return;
         }
 

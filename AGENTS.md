@@ -15,6 +15,14 @@
 - Always use Conventional Commit prefixes, such as `fix:`, `feat:`, `chore:`, `docs:`, `refactor:`, or `test:`. Choose the prefix that describes the change.
 - For every fix tied to a GitHub issue, include the issue number in the commit prefix using `fix(#1234):`.
 
+## Local runtimes and CI checks
+
+- Before running client commands, select the Node.js version in `.nvmrc` (`nvm use` with nvm) and verify `node --version` and `pnpm --version`. The Builder workflow currently uses Node.js 24 and pnpm 11. Use the versions specified by the checked-out branch and its workflows, including in linked worktrees. Use `pnpm install --frozen-lockfile` when dependencies are missing.
+- Before pushing a branch update, including a merge or rebase from `v5`, review the full diff against the PR base and the workflows in `.github/workflows/`. Base the checks on all code the PR carries, including existing feature commits. Run `git diff --check` against the PR base as a separate whitespace check.
+- For PRs with PHP changes, run `composer run fix:dry-run` from the repository root. Run `vendor/bin/phpcs -p ./packages/plugin --extensions=php` and `composer run-script test:unit` for PHP behavior changes. Match the workflow's PHP version when available. If PHP CS Fixer's parallel mode cannot open a local socket, run `vendor/bin/php-cs-fixer fix --dry-run --diff --sequential --using-cache=no --config=.php-cs-fixer.dist.php`.
+- For PRs with client changes, run `pnpm --filter @ff/client lint`, `pnpm --filter @ff/client test --run`, and `pnpm --filter @ff/client test:build`, along with the builder regression checks below when applicable.
+- Resolve failing local checks before pushing. Report any check blocked by a missing runtime or dependency and its specific blocker. When pushing a fix for a failed CI run, verify that the corresponding job passes on the new commit.
+
 ## Generated client assets
 
 - After changing client source, run `pnpm --filter @ff/client build` before committing or pushing. This repository tracks the built JavaScript and manifest in `packages/plugin/src/Resources/js/client`; include the regenerated assets in the commit so normal Craft installs receive the change.

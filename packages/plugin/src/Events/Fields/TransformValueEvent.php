@@ -16,14 +16,17 @@ class TransformValueEvent extends CancelableEvent
     /** @var mixed */
     private $value;
 
+    private bool $fromSubmission;
+
     /**
      * @param T     $field
      * @param mixed $value
      */
-    public function __construct(AbstractField $field, $value)
+    public function __construct(AbstractField $field, $value, bool $fromSubmission = false)
     {
         $this->field = $field;
         $this->value = $value;
+        $this->fromSubmission = $fromSubmission;
     }
 
     /**
@@ -37,6 +40,11 @@ class TransformValueEvent extends CancelableEvent
     public function getValue()
     {
         return $this->value;
+    }
+
+    public function isFromSubmission(): bool
+    {
+        return $this->fromSubmission;
     }
 
     public function setValue($value): void

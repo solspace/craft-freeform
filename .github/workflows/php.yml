@@ -96,3 +96,69 @@ jobs:
 
       - name: Run Unit Tests
         run: composer run-script test:unit
+
+  php-migration-tests:
+    name: AI field failures migration (${{ matrix.database.driver }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        database:
+          - driver: mysql
+            image: mysql:8.0.46
+            port: '3306'
+            user: root
+            health: mysqladmin ping -h 127.0.0.1
+          - driver: mariadb
+            image: mariadb:11.8
+            port: '3306'
+            user: root
+            health: mariadb-admin ping -h 127.0.0.1
+          - driver: pgsql
+            image: postgres:16
+            port: '5432'
+            user: postgres
+            health: pg_isready -h 127.0.0.1 -U postgres -d freeform_test
+
+    services:
+      database:
+        image: ${{ matrix.database.image }}
+        env:
+          MYSQL_DATABASE: freeform_test
+          MYSQL_ROOT_PASSWORD: freeform_test
+          MYSQL_ROOT_HOST: '%'
+          MARIADB_DATABASE: freeform_test
+          MARIADB_ROOT_PASSWORD: freeform_test
+          MARIADB_ROOT_HOST: '%'
+          POSTGRES_DB: freeform_test
+          POSTGRES_PASSWORD: freeform_test
+        ports:
+          - ${{ matrix.database.port }}/tcp
+        options: >-
+          --health-cmd "${{ matrix.database.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, gd, pdo_mysql, pdo_pgsql
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Run migration tests
+        env:
+          FREEFORM_TEST_DB_DRIVER: ${{ matrix.database.driver }}
+          FREEFORM_TEST_DB_HOST: 127.0.0.1
+          FREEFORM_TEST_DB_PORT: ${{ job.services.database.ports[matrix.database.port] }}
+          FREEFORM_TEST_DB_NAME: freeform_test
+          FREEFORM_TEST_DB_USER: ${{ matrix.database.user }}
+          FREEFORM_TEST_DB_PASSWORD: freeform_test
+        run: vendor/bin/phpunit --configuration phpunit.xml packages/plugin/src/Tests/Migrations/AddAiFieldFailuresTest.php

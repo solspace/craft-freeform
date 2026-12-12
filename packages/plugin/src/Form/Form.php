@@ -1226,7 +1226,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
                 continue;
             }
 
-            $event = new TransformValueEvent($field, $fields->get($field)->getValue());
+            $event = new TransformValueEvent($field, $fields->get($field)->getValue(), fromSubmission: true);
             Event::trigger(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, $event);
 
             if (!$event->isValid) {

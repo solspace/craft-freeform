@@ -1,74 +1,180 @@
+<!DOCTYPE html>
 <html lang="{{ craft.app.language }}">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ 'Connection failed'|t('freeform') }} · Freeform</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            color: #333;
+        :root {
+            color-scheme: light dark;
+            --canvas: #f2f5f9;
+            --surface: #fff;
+            --border: #dce3ed;
+            --text: #19263a;
+            --muted: #465870;
+            --error: #a92624;
+            --error-background: #fce9e7;
+            --primary: #185acf;
+            --primary-hover: #1147ab;
+            --focus: #185acf;
+            --shadow: 0 8px 32px #25395812;
+        }
 
-            padding: 0;
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --canvas: #121822;
+                --surface: #1c2635;
+                --border: #354459;
+                --text: #eff4fa;
+                --muted: #bfcbdb;
+                --error: #ffaba2;
+                --error-background: #502a30;
+                --primary: #2264d7;
+                --primary-hover: #1b54bc;
+                --focus: #95baff;
+                --shadow: 0 8px 32px #0004;
+            }
+        }
+
+        body {
+            box-sizing: border-box;
+            display: grid;
+            min-height: 100vh;
+            place-items: center;
             margin: 0;
-            background-color: #f9f9f9;
+            padding: clamp(16px, 5vw, 32px);
+            background: var(--canvas);
+            color: var(--text);
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+
+        main {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 480px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+        }
+
+        header,
+        .content {
+            padding: clamp(16px, 5vw, 28px);
         }
 
         header {
-            background-color: #0388FE;
-            height: 50px;
-
-            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-block: 16px;
+            border-block-end: 1px solid var(--border);
+            font-weight: 650;
         }
 
-        header img {
-            width: auto;
-            height: 100%;
-            max-width: 100%;
+        header svg {
+            flex: none;
+            width: 28px;
+            height: 28px;
         }
 
-        .container {
-            max-width: 700px;
-            margin: 0 auto;
-            padding: 20px;
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
         }
 
-        .errors {
-            color: #d9534f;
+        .status-icon {
+            display: grid;
+            flex: none;
+            width: 40px;
+            height: 40px;
+            place-items: center;
+            border-radius: 10px;
+            background: var(--error-background);
+            color: var(--error);
         }
 
         h1 {
-            color: #d9534f;
-        }
-        p {
-            font-size: 16px;
+            margin: 0;
+            font-size: 1.375rem;
+            line-height: 1.25;
         }
 
-        .info {
-            font-size: 14px;
-            color: #555;
-            margin-top: 20px;
+        p {
+            margin: 12px 0 0;
+            color: var(--muted);
+            overflow-wrap: anywhere;
+        }
+
+        button {
+            min-height: 40px;
+            margin-block-start: 20px;
+            padding: 8px 16px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: var(--primary);
+            color: white;
+            cursor: pointer;
+            font: inherit;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+        }
+
+        button:focus-visible {
+            outline: 2px solid var(--focus);
+            outline-offset: 3px;
         }
     </style>
 </head>
 <body>
-<header>
-    <img alt="Freeform for Craft CMS" src="https://docs.solspace.com/img/intro/freeform-dark.png">
-</header>
+    <main aria-labelledby="connection-heading">
+        <header>
+            {{ svg('@freeform/icon.svg')|attr({ 'aria-hidden': 'true', focusable: 'false' }) }}
+            <span>Freeform</span>
+        </header>
 
-<div class="container">
-    <h1>
-        {{ "An Error Occurred"|t('freeform') }}
-    </h1>
-    <div class="errors">
-        {% for message in messages %}
-            <p>{{ message|t('freeform') }}</p>
-        {% endfor %}
-    </div>
-    <p class="info">
-        {{ "Please check your credentials and try again, or contact support."|t('freeform') }}
-    </p>
-</div>
-<script>
-    if (window.opener) {
-        window.opener.postMessage({ type: 'oauth2', status: 'error' }, window.location.origin);
-    }
-</script>
+        <div class="content">
+            <div class="status">
+                <span class="status-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 8v4m0 4h.01"/>
+                    </svg>
+                </span>
+                <h1 id="connection-heading">{{ 'Connection failed'|t('freeform') }}</h1>
+            </div>
+
+            <div id="connection-errors">
+                {% for message in messages %}
+                    <p>{{ message|t('freeform') }}</p>
+                {% endfor %}
+            </div>
+
+            <button type="button" id="close-window" hidden>{{ 'Close'|t('freeform') }}</button>
+            <p id="close-instructions" role="status" hidden>{{ 'Close this window to return to Freeform.'|t('freeform') }}</p>
+            <noscript>
+                <p>{{ 'Close this window to return to Freeform.'|t('freeform') }}</p>
+            </noscript>
+        </div>
+    </main>
+
+    <script>
+        const closeButton = document.getElementById('close-window');
+        closeButton.hidden = false;
+        closeButton.addEventListener('click', () => {
+            window.close();
+            document.getElementById('close-instructions').hidden = false;
+        });
+
+        if (window.opener) {
+            const message = Array.from(document.querySelectorAll('#connection-errors p'), (error) => error.textContent.trim()).join('\n');
+            window.opener.postMessage({ type: 'oauth2', status: 'error', message }, window.location.origin);
+        }
+    </script>
 </body>
 </html>

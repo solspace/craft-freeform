@@ -129,6 +129,32 @@ class LoggerRoutingTest extends TestCase
         self::assertCount($expectedDetails, $this->service->getLogReader($file));
     }
 
+    public function testOAuthErrorsIncludeTypedIntegrationAndHttpStatusInActivity(): void
+    {
+        $this->activity->expects(self::once())->method('record')->with(
+            'integration-error',
+            null,
+            null,
+            [
+                'httpStatus' => 401,
+                'integrationId' => 42,
+                'reasonCode' => ActivityContext::INTEGRATION_OAUTH_FAILED,
+                'diagnostics' => [
+                    'message' => 'OAuth2 token exchange failed',
+                    'context' => ['service' => 'Mailchimp', 'code' => 'invalid_client'],
+                ],
+            ],
+            false
+        );
+        $this->service->getLogger('mailchimp-v3', 'freeform-integrations.log')->error('OAuth2 token exchange failed', [
+            'activityIntegrationId' => 42,
+            'activityHttpStatus' => 401,
+            'activityReason' => ActivityContext::INTEGRATION_OAUTH_FAILED,
+            'service' => 'Mailchimp',
+            'code' => 'invalid_client',
+        ]);
+    }
+
     #[TestWith(['classic', false])]
     #[TestWith(['classic', true])]
     #[TestWith(['activity', false])]

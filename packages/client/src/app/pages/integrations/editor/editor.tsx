@@ -288,7 +288,11 @@ export const IntegrationsEditor: FC = () => {
       )}
 
       <EditorWrapper>
-        <Titlebar integration={data} instructionsRef={instructions} />
+        <Titlebar
+          key={`${data.type.class}-${data.id ?? "new"}`}
+          integration={data}
+          instructionsRef={instructions}
+        />
 
         {data.type.settingsWarning && (
           <SettingsWarning>

@@ -42,13 +42,17 @@ export const connectionActions = (
   }
 };
 
+export type AuthWindowFailure =
+  | { status: "error"; message?: string }
+  | { status: "blocked" | "closed" };
+
 type AuthWindow = (
   id: number,
-  callback: () => void,
-  onError?: () => void,
+  onSuccess: () => void,
+  onFailure: (failure: AuthWindowFailure) => void,
 ) => () => void;
 
-export const showAuthWindow: AuthWindow = (id, callback, onError) => {
+export const showAuthWindow: AuthWindow = (id, onSuccess, onFailure) => {
   const url = Craft.getCpUrl(`freeform/integrations/${id}/authorize`);
   const width = 600;
   const height = 700;
@@ -72,7 +76,7 @@ export const showAuthWindow: AuthWindow = (id, callback, onError) => {
   const popup = window.open(url, "OAuthFlow", optionsString);
 
   if (!popup) {
-    onError?.();
+    onFailure({ status: "blocked" });
     return () => {};
   }
 
@@ -81,28 +85,46 @@ export const showAuthWindow: AuthWindow = (id, callback, onError) => {
     window.clearInterval(closedCheck);
   };
 
-  const listener = (event: MessageEvent): void => {
+  const listener = (
+    event: MessageEvent<{
+      type?: unknown;
+      status?: unknown;
+      message?: unknown;
+    }>,
+  ): void => {
     if (event.origin !== window.location.origin || event.source !== popup) {
       return;
     }
 
-    if (event.data?.type === "oauth2") {
-      cleanup();
-      if (event.data.status === "error") {
-        onError?.();
-      } else {
-        popup.close();
-        callback();
-      }
+    const result = event.data;
+    if (
+      result?.type !== "oauth2" ||
+      (result.status !== "success" && result.status !== "error")
+    ) {
+      return;
     }
+
+    cleanup();
+    if (result.status === "success") {
+      onSuccess();
+    } else {
+      const message =
+        typeof result.message === "string" ? result.message.trim() : undefined;
+      onFailure({ status: "error", message });
+    }
+    popup.close();
   };
 
   window.addEventListener("message", listener);
   const closedCheck = window.setInterval(() => {
     if (popup.closed) {
       cleanup();
-      onError?.();
+      onFailure({ status: "closed" });
     }
   }, 500);
-  return cleanup;
+
+  return () => {
+    cleanup();
+    popup.close();
+  };
 };

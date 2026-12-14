@@ -27,9 +27,13 @@ import IconBook from "./icon.book";
 import IconFavorite from "./icon.favorite";
 import IconRefresh from "./icon.refresh";
 import IconShield from "./icon.shield";
-import { connectionActions, showAuthWindow } from "./titlebar.actions";
+import {
+  type AuthWindowFailure,
+  connectionActions,
+  showAuthWindow,
+} from "./titlebar.actions";
 import { connectionErrorMessage } from "./titlebar.error";
-import { type AuthCheckResponse, useAuthCheck } from "./titlebar.queries";
+import { useAuthCheck } from "./titlebar.queries";
 import {
   Action,
   Actions,
@@ -63,6 +67,7 @@ export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
   const navigate = useNavigate();
   const instructionsId = useId();
   const [readme, setReadme] = useState<ReadmeState>({ active: false });
+  const [authFailure, setAuthFailure] = useState<AuthWindowFailure>();
   useImperativeHandle(
     instructionsRef,
     () => ({
@@ -71,39 +76,39 @@ export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
     [],
   );
   const authCleanup = useRef<() => void>(() => {});
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Switching integrations must cancel the previous authorization attempt.
-  useEffect(() => () => authCleanup.current(), [integration.id]);
+  useEffect(() => () => authCleanup.current(), []);
 
   const { toggleFavorite, hasFavorite } = useTitlebarFavorites();
   const { data, isError, isFetching, refetch } = useAuthCheck(integration);
 
-  const status = isError ? "error" : (data?.status ?? "pending");
+  const connectionStatus = isError ? "error" : (data?.status ?? "pending");
+  const authorizationFailed = authFailure?.status === "error";
+  const status =
+    authorizationFailed && connectionStatus !== "unauthorized"
+      ? "error"
+      : connectionStatus;
   const state = isFetching ? "pending" : status;
   const StatusIcon = statusIcons[state];
-  const errors = isFetching ? [] : (data?.errors ?? []);
+  const authMessage = authorizationFailed ? authFailure.message : undefined;
+  const connectionErrors = isFetching ? [] : (data?.errors ?? []);
+  const errors = authFailure
+    ? [authMessage || authFailureMessages[authFailure.status]]
+    : connectionErrors.map(
+        (error) =>
+          connectionErrorMessage(error) ||
+          translate("The provider returned an unexpected response."),
+      );
   const actions = connectionActions(
     status,
     integration.authorizationMode ?? "provider",
-    data?.authorizationRequired,
+    data?.authorizationRequired ||
+      (authorizationFailed && connectionStatus === "authorized"),
   );
 
   const authorize = (id: number): void => {
     authCleanup.current();
-    authCleanup.current = showAuthWindow(id, refetch, () => {
-      const message = translate(
-        "Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.",
-      );
-      queryClient.setQueryData<AuthCheckResponse>(
-        QKIntegrations.authCheck(id),
-        {
-          status: status === "unauthorized" ? "unauthorized" : "error",
-          authorizationRequired:
-            data?.authorizationRequired || status === "authorized",
-          errors: [message],
-        },
-      );
-      notifications.error(message);
-    });
+    setAuthFailure(undefined);
+    authCleanup.current = showAuthWindow(id, refetch, setAuthFailure);
   };
 
   const onDelete = (): void => {
@@ -197,6 +202,7 @@ export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
                       onClick={() => {
                         if (isFetching) return;
                         if (type === "check") {
+                          setAuthFailure(undefined);
                           void refetch();
                         } else if (integration.id) {
                           authorize(integration.id);
@@ -252,16 +258,13 @@ export const Titlebar: FC<Props> = ({ integration, instructionsRef }) => {
       </Title>
 
       {errors.length > 0 && (
-        <ErrorBanner role="status">
+        <ErrorBanner role="alert">
           <ExclamationIcon aria-hidden="true" />
           <div>
             <strong>{translate("Connection error")}</strong>
             <ul>
               {errors.map((error, index) => (
-                <li key={index}>
-                  {connectionErrorMessage(error) ||
-                    translate("The provider returned an unexpected response.")}
-                </li>
+                <li key={index}>{error}</li>
               ))}
             </ul>
           </div>
@@ -289,4 +292,16 @@ const messages: Record<AuthState, string> = {
   unauthorized: translate("Unauthorized"),
   pending: translate("Checking..."),
   error: translate("Error"),
+};
+
+const authFailureMessages: Record<AuthWindowFailure["status"], string> = {
+  blocked: translate(
+    "Your browser blocked the authorization window. Allow pop-ups for this site, then try again.",
+  ),
+  closed: translate(
+    "The authorization window closed before the connection finished. Try connecting again.",
+  ),
+  error: translate(
+    "Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.",
+  ),
 };

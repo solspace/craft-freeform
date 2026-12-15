@@ -16,6 +16,8 @@ use yii\web\Response;
 
 class MollieWebhookController extends BaseMollieController
 {
+    private const WEBHOOK_HANDLED = 'molliePaidWebhookHandled';
+
     private const SUPPORTED_STATUSES = [
         'paid',
         'failed',
@@ -133,6 +135,12 @@ class MollieWebhookController extends BaseMollieController
             return $this->asEmptyResponse(400);
         }
 
+        $mutex = \Craft::$app->getMutex();
+        $lock = 'freeform-mollie-webhook-'.hash('sha256', $paymentId);
+        if (!$mutex->acquire($lock, 5)) {
+            return $this->asEmptyResponse(503);
+        }
+
         try {
             if ('paid' === $status) {
                 $this->processPaidPayment($payment);
@@ -148,6 +156,8 @@ class MollieWebhookController extends BaseMollieController
             ]);
 
             return $this->asSerializedJson(['error' => 'Payment processing failed'], 500);
+        } finally {
+            $mutex->release($lock);
         }
     }
 
@@ -158,9 +168,23 @@ class MollieWebhookController extends BaseMollieController
             throw new \Exception('Payment missing ID');
         }
 
-        $submission = $this->findSubmissionByPaymentId($paymentId);
+        $db = \Craft::$app->getDb();
+        $record = $db->useMaster(static fn () => $db->noCache(
+            static fn () => PaymentRecord::findOne(['resourceId' => $paymentId])
+        ));
+        if (!$record || !$record->submissionId) {
+            throw new \RuntimeException('Submission not found for payment');
+        }
+
+        $metadata = json_decode($record->metadata ?? '', true) ?: [];
+        if ($metadata[self::WEBHOOK_HANDLED] ?? false) {
+            return;
+        }
+
+        $submissionsService = Freeform::getInstance()->submissions;
+        $submission = $submissionsService->getSubmissionById((int) $record->submissionId);
         if (!$submission) {
-            throw new \Exception('Submission not found for payment');
+            throw new \RuntimeException('Submission not found for payment');
         }
 
         $form = Freeform::getInstance()->forms->getFormById($submission->formId);
@@ -168,12 +192,21 @@ class MollieWebhookController extends BaseMollieController
             throw new \Exception('Form not found for submission');
         }
 
-        $this->updatePaymentRecord($payment, $submission, $form);
+        $this->updatePaymentRecord($record, $payment, $submission, $form);
         $form->setSubmission($submission);
         $this->updatePaymentFieldValue($form, $submission, $paymentId);
 
-        $submissionsService = Freeform::getInstance()->submissions;
-        $submissionsService->storeSubmission($form, $submission);
+        if (!$submissionsService->storeSubmission($form, $submission)) {
+            throw new \RuntimeException('Could not save the Mollie submission.');
+        }
+
+        // Claim dispatch before calling listeners, which can have external side effects.
+        $metadata = json_decode($record->metadata ?? '', true) ?: [];
+        $metadata[self::WEBHOOK_HANDLED] = true;
+        $record->metadata = json_encode($metadata, \JSON_THROW_ON_ERROR);
+        if (!$record->save(false)) {
+            throw new \RuntimeException('Could not record that the Mollie webhook was handled.');
+        }
 
         // Reload in case AI spam marked it after the initial submit.
         $submission = $submissionsService->getSubmissionById((int) $submission->id) ?? $submission;
@@ -192,24 +225,12 @@ class MollieWebhookController extends BaseMollieController
         $submissionsService->postProcessSubmission($form, $submission);
     }
 
-    private function findSubmissionByPaymentId(string $paymentId): ?Submission
-    {
-        $paymentRecord = PaymentRecord::findOne(['resourceId' => $paymentId]);
-        if (!$paymentRecord || !$paymentRecord->submissionId) {
-            return null;
-        }
-
-        return Freeform::getInstance()->submissions->getSubmissionById((int) $paymentRecord->submissionId);
-    }
-
-    private function updatePaymentRecord(array $payment, $submission, $form): void
+    private function updatePaymentRecord(PaymentRecord $record, array $payment, Submission $submission, $form): void
     {
         $paymentId = $payment['id'] ?? '';
         $amountValue = (string) ($payment['amount']['value'] ?? '0');
         $currency = (string) ($payment['amount']['currency'] ?? 'EUR');
         $amount = (float) $amountValue; // store as major units, consistent with FinalizePayment
-
-        $record = PaymentRecord::findOne(['resourceId' => $paymentId]) ?? new PaymentRecord();
 
         $record->submissionId = $submission->id;
         $record->resourceId = $paymentId;
@@ -238,7 +259,9 @@ class MollieWebhookController extends BaseMollieController
             }
         }
 
-        $record->save(false);
+        if (!$record->save(false)) {
+            throw new \RuntimeException('Could not update the Mollie payment record.');
+        }
     }
 
     private function updatePaymentFieldValue($form, $submission, string $paymentId): void

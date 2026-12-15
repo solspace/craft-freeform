@@ -14,6 +14,7 @@
 namespace Solspace\Freeform\Records;
 
 use craft\db\ActiveRecord;
+use Solspace\Freeform\Bundles\Permissions\FormPermissionCleanup;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 
 /**
@@ -61,6 +62,21 @@ class FormRecord extends ActiveRecord
             $settings[self::RETAINED_FIELD_IDS] = $retained;
         }
         $this->metadata = $settings;
+    }
+
+    public function transactions(): array
+    {
+        return [self::SCENARIO_DEFAULT => self::OP_INSERT];
+    }
+
+    public function afterSave($insert, $changedAttributes): void
+    {
+        if ($insert) {
+            // Clear grants from an earlier form before any permissions are assigned to this one.
+            FormPermissionCleanup::revoke($this->id);
+        }
+
+        parent::afterSave($insert, $changedAttributes);
     }
 
     public function rules(): array

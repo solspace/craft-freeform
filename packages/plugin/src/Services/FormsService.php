@@ -20,6 +20,7 @@ use craft\helpers\App;
 use craft\helpers\Template;
 use craft\web\View;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
+use Solspace\Freeform\Bundles\Permissions\FormPermissionCleanup;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
@@ -415,6 +416,10 @@ class FormsService extends BaseService implements FormHandlerInterface
                 ->delete(FormRecord::TABLE, ['id' => $formId])
                 ->execute()
             ;
+
+            if ($affectedRows) {
+                FormPermissionCleanup::revoke($formId);
+            }
 
             $transaction?->commit();
 

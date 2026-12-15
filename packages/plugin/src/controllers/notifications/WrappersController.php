@@ -15,6 +15,8 @@ class WrappersController extends BaseController
 {
     public function actionIndex(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
+
         $this->view->registerAssetBundle(NotificationIndexBundle::class);
 
         return $this->renderTemplate('freeform/notifications/wrappers', [
@@ -24,6 +26,8 @@ class WrappersController extends BaseController
 
     public function actionCreate(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+
         $record = new NotificationWrapperRecord();
         $record->content = <<<'EOT'
             <html lang="en">
@@ -39,6 +43,8 @@ class WrappersController extends BaseController
 
     public function actionEdit(int $id): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
+
         $record = NotificationWrapperRecord::findOne(['id' => $id]);
         if (!$record) {
             throw new NotFoundHttpException('Notification wrapper not found');
@@ -64,6 +70,8 @@ class WrappersController extends BaseController
 
     public function actionDuplicate(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+
         $this->requirePostRequest();
 
         $id = $this->request->post('id');

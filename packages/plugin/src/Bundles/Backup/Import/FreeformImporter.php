@@ -1032,23 +1032,29 @@ class FreeformImporter
         foreach ($collection as $template) {
             $path = $template->path;
             $fileName = $template->fileName;
+            $destination = TemplatePath::resolve($templateDirectory, $fileName);
 
-            if (ImportStrategy::TYPE_SKIP === $strategy) {
-                if (file_exists($templateDirectory.'/'.$fileName)) {
-                    $this->sse->message('progress', 1);
+            if (ImportStrategy::TYPE_SKIP === $strategy && file_exists($destination)) {
+                $this->sse->message('progress', 1);
 
-                    continue;
-                }
+                continue;
             }
 
             if (preg_match('/\/index\.(twig|html)$/i', $fileName)) {
-                $dir = \dirname($path);
-                $dirName = basename($dir);
-                FileHelper::copyDirectory($dir, $templateDirectory.'/'.$dirName);
-            } else {
-                $newPath = $templateDirectory.'/'.$fileName;
+                FileHelper::copyDirectory(\dirname($path), \dirname($destination), [
+                    'beforeCopy' => static function (string $source, string $target): bool {
+                        if (is_link($source) || is_link($target)) {
+                            throw new \RuntimeException('Backup template paths must not traverse symbolic links.');
+                        }
 
-                copy($path, $newPath);
+                        return is_file($source) || is_dir($source);
+                    },
+                ]);
+            } else {
+                FileHelper::createDirectory(\dirname($destination));
+                if (!copy($path, $destination)) {
+                    throw new \RuntimeException('Could not copy the backup template.');
+                }
             }
 
             $this->sse->message('progress', 1);

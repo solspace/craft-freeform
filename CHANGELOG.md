@@ -1,5 +1,13 @@
 # Solspace Freeform Changelog
 
+## 5.19.9 - 2026-12-15
+
+### Added
+- Added a **Tripleseat** integration in Freeform Pro. Create event leads from form submissions, map contact and event details, and route inquiries to the appropriate venue. See the [Tripleseat setup guide](https://docs.solspace.com/craft/freeform/v5/integrations/tripleseat/).
+
+### Fixed
+- Fixed Form Monitor reporting successful submissions as failures when Freeform was configured to leave the submission unsaved.
+
 ## 5.19.8 - 2026-12-15
 
 ### Added

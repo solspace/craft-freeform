@@ -17,6 +17,7 @@ use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Rules\Types\ButtonRule;
 use Solspace\Freeform\Library\Rules\Types\FieldRule;
 use Solspace\Freeform\Library\Rules\Types\IntegrationRule;
@@ -371,7 +372,21 @@ class FreeformImporter
                 $formIntegration->formId = $formRecord->id;
                 $formIntegration->integrationId = $integrationRecord->id;
                 $formIntegration->enabled = $integration->enabled;
-                $formIntegration->metadata = json_encode($integration->metadata);
+                $metadata = (array) $integration->metadata;
+                if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+                    $existingMetadata = json_decode($formIntegration->metadata ?? '{}', true) ?? [];
+                    foreach ($this->propertyProvider->getEditableProperties($integrationRecord->class) as $property) {
+                        if (!$property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
+                            continue;
+                        }
+
+                        unset($metadata[$property->handle]);
+                        if (\array_key_exists($property->handle, $existingMetadata)) {
+                            $metadata[$property->handle] = $existingMetadata[$property->handle];
+                        }
+                    }
+                }
+                $formIntegration->metadata = json_encode((object) $metadata);
                 $formIntegration->save();
 
                 $this->formIntegrationRecords[$formIntegration->uid] = $formIntegration;

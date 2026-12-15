@@ -35,17 +35,20 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldInterface;
 use Solspace\Freeform\Library\Activity\ActivityContext;
+use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\SignatureHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Mailing\MailHandlerInterface;
+use Solspace\Freeform\Library\Mailing\MailTransportFailure;
 use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
 use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mime\Address;
 use Twig\Error\Error as TwigError;
 use Twig\Error\LoaderError as TwigLoaderError;
@@ -112,6 +115,8 @@ class MailerService extends BaseService implements MailHandlerInterface
         $metadata = ActivityPolicy::metadata([
             'reasonCode' => $reason,
             'mailStage' => $stage,
+            'diagnostics' => \in_array($stage, [ActivityContext::MAIL_REJECTED, ActivityContext::MAIL_SEND_EXCEPTION], true)
+                && $exception instanceof TransportExceptionInterface ? ActivityDiagnostics::fromException($exception) : null,
             'notificationId' => $notificationId,
             'siteId' => $siteId,
             'durationMs' => null === $started ? null : ActivityContext::elapsed($started),
@@ -539,11 +544,12 @@ class MailerService extends BaseService implements MailHandlerInterface
                     }
 
                     $stage = ActivityContext::MAIL_SEND_EXCEPTION;
-                    if (\Craft::$app->mailer->send($email)) {
+                    [$emailSent, $transportFailure] = MailTransportFailure::observe(static fn () => \Craft::$app->mailer->send($email));
+                    if ($emailSent) {
                         ++$sentMailCount;
                         $this->recordActivity('email-sent', $form->getId(), $submission?->id, $metadata + ['durationMs' => ActivityContext::elapsed($started)]);
                     } else {
-                        $this->reportNotificationFailure(ActivityContext::MAIL_REJECTED, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, started: $started, form: $form);
+                        $this->reportNotificationFailure(ActivityContext::MAIL_REJECTED, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, exception: $transportFailure, started: $started, form: $form);
                     }
 
                     $stage = ActivityContext::MAIL_AFTER_SEND_FAILED;

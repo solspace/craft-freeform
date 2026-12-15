@@ -15,8 +15,6 @@ use Solspace\Freeform\Library\Activity\ActivityPresentation;
 use Solspace\Freeform\Library\Activity\ActivityQuery;
 use Solspace\Freeform\Library\Activity\ActivityTable;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
-use Solspace\Freeform\Records\Form\FormNotificationRecord;
-use Solspace\Freeform\Records\IntegrationRecord;
 use Solspace\Freeform\Resources\Bundles\ActivityBundle;
 use Solspace\Freeform\Services\ActivityService;
 use yii\db\Expression;
@@ -26,10 +24,7 @@ use yii\web\Response;
 
 class ActivityController extends BaseController
 {
-    private array $integrationNames = [];
-    private array $notificationNames = [];
-    private array $resolvedIntegrations = [];
-    private array $resolvedNotifications = [];
+    private ?ActivityPresentation $presentation = null;
 
     public function beforeAction($action): bool
     {
@@ -99,14 +94,13 @@ class ActivityController extends BaseController
             $previousCursor = $page['previousCursor'];
             $total = $page['total'];
             $throughId = (int) (new Query())->from(ActivityTable::TABLE)->max('id');
-            $this->loadContextNames($rows);
-            foreach ($rows as &$row) {
-                $row = $this->present($row);
+            $this->presentation ??= new ActivityPresentation();
+            $rows = $this->presentation->presentEvents($rows);
+            foreach ($rows as $row) {
                 if ((int) $row['id'] === $selectedId) {
                     $selected = $row;
                 }
             }
-            unset($row);
             // A timeline step can be selected without replacing the submission's summary.
             if (!$selected && $selectedId && 'submissions' === $view) {
                 $candidate = (new Query())->from(ActivityTable::TABLE)->where(['id' => $selectedId])
@@ -116,7 +110,6 @@ class ActivityController extends BaseController
                     $chainKey = ActivityFeed::chainKey($candidate);
                     foreach ($rows as $row) {
                         if ($row['chainKey'] === $chainKey) {
-                            $this->loadContextNames([$candidate]);
                             $selected = $this->present($candidate + ['chainKey' => $chainKey]);
 
                             break;
@@ -126,13 +119,9 @@ class ActivityController extends BaseController
             }
             $selected ??= $rows[0] ?? null;
             if ($selected && $selected['submissionId']) {
-                $timeline = (new Query())->from(ActivityTable::TABLE)
-                    ->where(['submissionId' => $selected['submissionId'], 'formId' => $selected['formId']])
-                    ->andWhere(['>=', 'dateCreated', ActivityService::cutoff($settings)])
-                    ->orderBy(['id' => \SORT_DESC])->limit(30)->all()
-                ;
-                $this->loadContextNames($timeline);
-                $timeline = array_map([$this, 'present'], array_reverse($timeline));
+                $formId = null === $selected['formId'] ? null : (int) $selected['formId'];
+                $events = ActivityQuery::submissionTimeline($formId, (int) $selected['submissionId'], ActivityService::cutoff($settings));
+                $timeline = $this->presentation->presentEvents(array_reverse($events));
             }
         } catch (\Throwable) {
             $rows = $timeline = [];
@@ -363,53 +352,7 @@ class ActivityController extends BaseController
 
     public function present(array $row): array
     {
-        return ActivityPresentation::present($row, [], $this->integrationNames, $this->notificationNames);
-    }
-
-    /** Resolve current labels in bounded batches; names and notification payloads are not stored. */
-    private function loadContextNames(array $rows): void
-    {
-        $integrations = $notifications = [];
-        foreach ($rows as $row) {
-            $metadata = \is_array($row['metadata'] ?? null) ? $row['metadata'] : json_decode($row['metadata'] ?? '{}', true);
-            $metadata = ActivityPolicy::metadata(\is_array($metadata) ? $metadata : []);
-            if (isset($metadata['integrationId']) && !isset($this->resolvedIntegrations[$metadata['integrationId']])) {
-                $integrations[] = $metadata['integrationId'];
-            }
-            if (isset($metadata['notificationId']) && !isset($this->resolvedNotifications[$metadata['notificationId']])) {
-                $notifications[] = $metadata['notificationId'];
-            }
-        }
-        foreach ($integrations as $id) {
-            $this->resolvedIntegrations[$id] = true;
-        }
-        foreach ($notifications as $id) {
-            $this->resolvedNotifications[$id] = true;
-        }
-
-        try {
-            if ($integrations) {
-                $this->integrationNames += (new Query())->select(['name' => new Expression('SUBSTRING([[name]], 1, 160)')])->from(IntegrationRecord::TABLE)->where(['id' => array_unique($integrations)])->indexBy('id')->column();
-            }
-        } catch (\Throwable) {
-            // IDs remain useful if the optional name lookup is unavailable.
-        }
-
-        try {
-            if ($notifications) {
-                $name = 'pgsql' === \Craft::$app->getDb()->getDriverName()
-                    ? new Expression("SUBSTRING(CAST([[metadata]] AS JSONB)->>'name', 1, 160)")
-                    : new Expression("SUBSTRING(JSON_UNQUOTE(JSON_EXTRACT([[metadata]], '$.name')), 1, 160)");
-                $names = (new Query())->select(['id', 'name' => $name])->from(FormNotificationRecord::TABLE)->where(['id' => array_unique($notifications)])->all();
-                foreach ($names as $record) {
-                    if (\is_string($record['name']) && '' !== trim($record['name'])) {
-                        $this->notificationNames[(int) $record['id']] = $record['name'];
-                    }
-                }
-            }
-        } catch (\Throwable) {
-            // Fetch only the display label, never recipient/template configuration into this page.
-        }
+        return ($this->presentation ??= new ActivityPresentation())->presentEvents([$row])[0];
     }
 
     private function renderSettings($settings): Response

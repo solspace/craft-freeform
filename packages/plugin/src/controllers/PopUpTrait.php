@@ -13,8 +13,11 @@ trait PopUpTrait
         $this->response->statusCode = 200;
         $this->response->content = <<<'HTML'
                 <script>
-                  window.opener && window.opener.postMessage({ type: 'oauth2' }, window.location.origin);
-                  window.close();
+                  if (window.opener) {
+                      window.opener.postMessage({ type: 'oauth2', status: 'success' }, window.location.origin);
+                  } else {
+                      window.close();
+                  }
                 </script>
             HTML;
 
@@ -27,16 +30,14 @@ trait PopUpTrait
             $messages = [$messages];
         }
 
-        $this->getLoggerService()->getLogger('oauth', 'freeform-integrations.log')->error(
-            'Integration authorization failed',
-            ['controller' => static::class, 'action' => $this->action?->id]
-        );
-
-        \Craft::$app->view->setTemplateMode(View::TEMPLATE_MODE_CP);
-
-        return $this->renderTemplate(
+        // Render the standalone document without registering the Control Panel page assets.
+        $this->response->format = Response::FORMAT_HTML;
+        $this->response->content = \Craft::$app->getView()->renderTemplate(
             'freeform/integrations/callback-error',
             ['messages' => $messages],
+            View::TEMPLATE_MODE_CP,
         );
+
+        return $this->response;
     }
 }

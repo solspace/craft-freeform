@@ -332,7 +332,7 @@ label.required:after {
   --ff-reply-summary-icon-size: 30px;
   --ff-reply-summary-gap: 8px;
   --ff-reply-panel-accent: var(--fg-subtle);
-  --ff-reply-panel-border: var(--hairline-color);
+  --ff-reply-panel-border: var(--gray-200, var(--hairline-color));
   --ff-reply-panel-bg: var(--pane-bg);
 
   display: grid;
@@ -546,7 +546,11 @@ label.required:after {
     }
   }
 
-  &__empty,
+  &__notice {
+    margin: 0;
+    padding: 8px 10px;
+  }
+
   &__feedback {
     margin: 0;
     color: var(--fg-subtle);

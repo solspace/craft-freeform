@@ -1,4 +1,5 @@
 {% import '_includes/forms' as forms %}
+{% import 'freeform/_components/status-icon' as statusIcons %}
 {% set anotherReplyLabel = 'Send another reply'|t('freeform') %}
 {% set replyLabel = 'Reply to submission'|t('freeform') %}
 {% set replyAnywayLabel = 'Reply anyway'|t('freeform') %}
@@ -17,7 +18,7 @@
       </button>
     {% endif %}
   {% endset %}
-  <section class="ff-submission-replies" id="freeform-submission-replies" aria-label="{{ 'Email replies'|t('freeform') }}"
+  <section class="ff-submission-replies ff-status-theme" id="freeform-submission-replies" aria-label="{{ 'Email replies'|t('freeform') }}"
            data-submission-id="{{ submission.id }}" data-reply-state="{{ replyState }}"
            {% if showReplyTracking %}data-reply-tracking{% endif %}>
     <div class="ff-submission-replies__header">
@@ -37,7 +38,10 @@
       {% endif %}
     </div>
     {% if canSend and not recipients %}
-      <p class="ff-submission-replies__empty">{{ 'This submission has no valid email address in an Email field.'|t('freeform') }}</p>
+      <p class="ff-submission-replies__notice ff-status-surface" data-status="info">
+        {{ statusIcons.icon('notice') }}
+        <span>{{ 'This submission has no valid email address in an Email field.'|t('freeform') }}</span>
+      </p>
     {% endif %}
     <p class="ff-submission-replies__feedback" data-reply-status role="status"></p>
     <div class="ff-submission-replies__history" data-reply-history>

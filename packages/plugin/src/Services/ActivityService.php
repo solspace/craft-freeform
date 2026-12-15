@@ -13,6 +13,7 @@ use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Activity\ActivityTable;
+use Solspace\Freeform\Library\Mailing\MailTransportFailure;
 use Solspace\Freeform\Models\Settings;
 
 class ActivityService extends BaseService
@@ -193,7 +194,7 @@ class ActivityService extends BaseService
         $started = microtime(true);
 
         try {
-            $sent = $operation();
+            [$sent, $transportFailure] = MailTransportFailure::observe($operation);
         } catch (\Throwable $exception) {
             $this->record('email-error', metadata: ['emailType' => $emailType, 'reasonCode' => ActivityContext::exceptionReason($exception, ActivityContext::MAIL_SEND_EXCEPTION), 'durationMs' => ActivityContext::elapsed($started), 'diagnostics' => ActivityDiagnostics::fromException($exception)]);
             $this->reportedEmailFailures ??= new \WeakMap();
@@ -201,7 +202,12 @@ class ActivityService extends BaseService
 
             throw $exception;
         }
-        $this->record($sent ? 'email-sent' : 'email-error', metadata: ['emailType' => $emailType, 'reasonCode' => $sent ? null : ActivityContext::MAIL_REJECTED, 'durationMs' => ActivityContext::elapsed($started)]);
+        $this->record($sent ? 'email-sent' : 'email-error', metadata: [
+            'emailType' => $emailType,
+            'reasonCode' => $sent ? null : ActivityContext::MAIL_REJECTED,
+            'durationMs' => ActivityContext::elapsed($started),
+            'diagnostics' => $transportFailure ? ActivityDiagnostics::fromException($transportFailure) : null,
+        ]);
 
         return $sent;
     }

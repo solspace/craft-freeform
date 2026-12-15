@@ -85,12 +85,6 @@ class OAuth2Bundle extends FeatureBundle
         $origin = \Craft::$app->request->getHostInfo();
         $callback = (string) ($event->getPayload()['redirect_uri'] ?? '');
         if (!CallbackOrigin::matches($callback, $origin)) {
-            // Do not log query strings, authorization codes, or credentials.
-            Freeform::getInstance()->logger->getLogger('oauth', 'freeform-integrations.log')->error(
-                'OAuth2 callback URL does not match the control panel origin',
-                ['integrationId' => $integration->getId(), 'expectedOrigin' => $origin, 'callbackHost' => parse_url($callback, \PHP_URL_HOST)]
-            );
-
             throw new IntegrationException(Freeform::t('The callback URL must use this site’s origin: {origin}.', ['origin' => $origin]));
         }
 

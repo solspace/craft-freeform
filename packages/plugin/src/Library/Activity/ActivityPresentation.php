@@ -2,11 +2,27 @@
 
 namespace Solspace\Freeform\Library\Activity;
 
+use craft\db\Query;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Records\Form\FormNotificationRecord;
+use Solspace\Freeform\Records\IntegrationRecord;
+use yii\db\Expression;
 
 /** One presentation contract for persisted Activity and illustrative settings examples. */
 class ActivityPresentation
 {
+    private array $integrationNames = [];
+    private array $notificationNames = [];
+    private array $resolvedIntegrations = [];
+    private array $resolvedNotifications = [];
+
+    public function presentEvents(array $rows): array
+    {
+        $this->loadContextNames($rows);
+
+        return array_map(fn (array $row) => self::present($row, [], $this->integrationNames, $this->notificationNames), $rows);
+    }
+
     public static function present(array $row, array $forms = [], array $integrations = [], array $notifications = []): array
     {
         $definition = ActivityPolicy::EVENTS[$row['event']] ?? ActivityPolicy::EVENTS['error'];
@@ -44,6 +60,11 @@ class ActivityPresentation
         }
         if (isset($metadata['twigLine'])) {
             $row['context'][Freeform::t('Twig line')] = $metadata['twigLine'];
+        }
+        if ('email-error' === $row['event']
+            && \in_array($reason, [ActivityContext::MAIL_REJECTED, ActivityContext::MAIL_SEND_EXCEPTION, ActivityContext::MAIL_TRANSPORT_AUTH], true)
+            && !empty($metadata['diagnostics']['message'])) {
+            $row['context'][Freeform::t('Reason')] = $metadata['diagnostics']['message'];
         }
         if (isset($metadata['integrationId'])) {
             $id = $metadata['integrationId'];
@@ -95,5 +116,51 @@ class ActivityPresentation
         }
 
         return $row;
+    }
+
+    /** Resolve current labels in bounded batches; names and notification payloads are not stored. */
+    private function loadContextNames(array $rows): void
+    {
+        $integrations = $notifications = [];
+        foreach ($rows as $row) {
+            $metadata = \is_array($row['metadata'] ?? null) ? $row['metadata'] : json_decode($row['metadata'] ?? '{}', true);
+            $metadata = ActivityPolicy::metadata(\is_array($metadata) ? $metadata : []);
+            if (isset($metadata['integrationId']) && !isset($this->resolvedIntegrations[$metadata['integrationId']])) {
+                $integrations[] = $metadata['integrationId'];
+            }
+            if (isset($metadata['notificationId']) && !isset($this->resolvedNotifications[$metadata['notificationId']])) {
+                $notifications[] = $metadata['notificationId'];
+            }
+        }
+        foreach ($integrations as $id) {
+            $this->resolvedIntegrations[$id] = true;
+        }
+        foreach ($notifications as $id) {
+            $this->resolvedNotifications[$id] = true;
+        }
+
+        try {
+            if ($integrations) {
+                $this->integrationNames += (new Query())->select(['name' => new Expression('SUBSTRING([[name]], 1, 160)')])->from(IntegrationRecord::TABLE)->where(['id' => array_unique($integrations)])->indexBy('id')->column();
+            }
+        } catch (\Throwable) {
+            // IDs remain useful if the optional name lookup is unavailable.
+        }
+
+        try {
+            if ($notifications) {
+                $name = 'pgsql' === \Craft::$app->getDb()->getDriverName()
+                    ? new Expression("SUBSTRING(CAST([[metadata]] AS JSONB)->>'name', 1, 160)")
+                    : new Expression("SUBSTRING(JSON_UNQUOTE(JSON_EXTRACT([[metadata]], '$.name')), 1, 160)");
+                $names = (new Query())->select(['id', 'name' => $name])->from(FormNotificationRecord::TABLE)->where(['id' => array_unique($notifications)])->all();
+                foreach ($names as $record) {
+                    if (\is_string($record['name']) && '' !== trim($record['name'])) {
+                        $this->notificationNames[(int) $record['id']] = $record['name'];
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Fetch only the display label, never recipient/template configuration into this page.
+        }
     }
 }

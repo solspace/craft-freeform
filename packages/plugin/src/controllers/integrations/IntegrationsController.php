@@ -41,6 +41,11 @@ class IntegrationsController extends BaseController
                 $event
             );
             if ($event->hasErrors()) {
+                $this->getLoggerService()->getLogger('oauth', 'freeform-integrations.log')->error(
+                    'Integration authorization was rejected',
+                    ['activityIntegrationId' => $id, 'service' => $integration->getServiceProvider()]
+                );
+
                 return $this->renderPopUpError($event->getErrors());
             }
 
@@ -48,7 +53,7 @@ class IntegrationsController extends BaseController
         } catch (\Throwable $e) {
             $this->getLoggerService()->getLogger('oauth', 'freeform-integrations.log')->error(
                 'Integration authorization could not start',
-                ['integrationId' => $id, 'exceptionClass' => $e::class]
+                ['activityIntegrationId' => $id, 'exceptionClass' => $e::class]
             );
 
             return $this->renderPopUpError(

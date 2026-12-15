@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Library\Logging;
 
 use GuzzleHttp\Exception\RequestException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use yii\db\Exception;
 
 /** Best-effort masking, never a guarantee that arbitrary text is anonymous. */
@@ -105,6 +106,10 @@ class DiagnosticSanitizer
         }
         if ($exception instanceof \PDOException || $exception instanceof Exception) {
             return '[database details omitted]';
+        }
+        if ($exception instanceof TransportExceptionInterface) {
+            $message = preg_replace('/(SMTP server with username )"[^"\r\n]*"/i', '$1'.self::REDACTED, $message);
+            $message = preg_replace('/\b334[ -][a-z0-9+\/=]+(?=["\s.]|$)/i', '334 '.self::REDACTED, $message);
         }
 
         return $this->text($message);

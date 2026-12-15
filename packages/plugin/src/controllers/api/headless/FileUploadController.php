@@ -10,9 +10,14 @@ use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
 use yii\web\BadRequestHttpException;
 use yii\web\NotFoundHttpException;
+use yii\web\ServiceUnavailableHttpException;
+use yii\web\TooManyRequestsHttpException;
 
 class FileUploadController extends BaseHeadlessController
 {
+    private const UPLOAD_WINDOW_SECONDS = 600;
+    private const MINIMUM_UPLOADS_PER_WINDOW = 120;
+
     public function actionUpload(string $handle, string $fieldHandle): Response
     {
         $this->requirePostRequest();
@@ -49,23 +54,6 @@ class FileUploadController extends BaseHeadlessController
             ], 400);
         }
 
-        $totalUploaded = (int) (new Query())
-            ->select('id')
-            ->from(UnfinalizedFileRecord::TABLE)
-            ->where([
-                'fieldHandle' => $fieldHandle,
-                'formToken' => $uploadSecret,
-            ])
-            ->count()
-        ;
-
-        if ($totalUploaded >= $field->getFileCount()) {
-            return $this->asHeadlessJson([
-                'success' => false,
-                'message' => 'Too many files uploaded.',
-            ], 400);
-        }
-
         if (!$field->isValid()) {
             return $this->asHeadlessJson([
                 'success' => false,
@@ -74,7 +62,70 @@ class FileUploadController extends BaseHeadlessController
             ], 400);
         }
 
-        $asset = $this->getFilesService()->uploadDragAndDropFile($field, $form);
+        $app = \Craft::$app;
+        $userId = $app->getUser()->getId();
+        $requester = $userId ? 'user-'.$userId : 'ip-'.$this->request->getUserIP();
+        $quotaKey = 'freeform-headless-upload-'.hash('sha256', $form->getUid().'|'.$fieldHandle.'|'.$requester);
+        $mutex = $app->getMutex();
+        if (!$mutex->acquire($quotaKey, 5)) {
+            throw new TooManyRequestsHttpException('Another file upload is in progress. Please try again.');
+        }
+
+        $tokenLock = 'freeform-headless-file-token-'.hash('sha256', $uploadSecret.'|'.$fieldHandle);
+        $tokenLocked = false;
+
+        try {
+            $tokenLocked = $mutex->acquire($tokenLock, 5);
+            if (!$tokenLocked) {
+                throw new TooManyRequestsHttpException('Another file upload is in progress. Please try again.');
+            }
+
+            $db = $app->getDb();
+            $totalUploaded = (int) $db->useMaster(
+                static fn () => (new Query())
+                    ->from(UnfinalizedFileRecord::TABLE)
+                    ->where([
+                        'fieldHandle' => $fieldHandle,
+                        'formToken' => $uploadSecret,
+                    ])
+                    ->noCache()
+                    ->count('*', $db)
+            );
+            if ($totalUploaded >= $field->getFileCount()) {
+                return $this->asHeadlessJson([
+                    'success' => false,
+                    'message' => 'Too many files uploaded.',
+                ], 400);
+            }
+
+            // This quota keys on the requester so rotating upload tokens cannot reset it.
+            $cache = $app->getCache();
+            $now = time();
+            $quota = $cache->get($quotaKey);
+            if (!\is_array($quota) || $quota['expires'] <= $now) {
+                $quota = ['count' => 0, 'expires' => $now + self::UPLOAD_WINDOW_SECONDS];
+            }
+
+            $limit = max(self::MINIMUM_UPLOADS_PER_WINDOW, $field->getFileCount() * 20);
+            if ($quota['count'] >= $limit) {
+                $this->response->headers->set('Retry-After', (string) ($quota['expires'] - $now));
+
+                throw new TooManyRequestsHttpException('Too many file uploads. Please try again later.');
+            }
+
+            ++$quota['count'];
+            if (!$cache->set($quotaKey, $quota, $quota['expires'] - $now)) {
+                throw new ServiceUnavailableHttpException('File uploads are temporarily unavailable.');
+            }
+
+            $asset = $this->getFilesService()->uploadDragAndDropFile($field, $form);
+        } finally {
+            if ($tokenLocked) {
+                $mutex->release($tokenLock);
+            }
+            $mutex->release($quotaKey);
+        }
+
         if (!$asset) {
             return $this->asHeadlessJson([
                 'success' => false,

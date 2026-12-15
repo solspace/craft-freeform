@@ -3,7 +3,6 @@
 namespace Solspace\Freeform\Integrations\PaymentGateways\Square\EventListeners;
 
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Events\Submissions\RenderSubmissionFieldEvent;
 use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Fields\SquareField;
@@ -34,59 +33,6 @@ class RenderTemplates extends FeatureBundle
         \Craft::$app->view->hook(
             'freeform.submissions.edit.sidepanel',
             [$this, 'renderSubmissionSidePanel']
-        );
-
-        Event::on(
-            Submission::class,
-            Submission::EVENT_PROCESS_SUBMISSION,
-            function (ProcessSubmissionEvent $event) {
-                $form = $event->getForm();
-                $submission = $event->getSubmission();
-
-                foreach ($form->getLayout()->getFields() as $field) {
-                    if (!$field instanceof SquareField) {
-                        continue;
-                    }
-
-                    $value = (string) $field->getValue();
-                    if (!$value) {
-                        continue;
-                    }
-
-                    $integration = $field->getIntegration();
-                    if (!$integration) {
-                        continue;
-                    }
-
-                    $existing = PaymentRecord::findOne([
-                        'fieldId' => $field->getId(),
-                        'integrationId' => $integration->getId(),
-                        'resourceId' => $value,
-                    ]);
-
-                    if ($existing) {
-                        continue;
-                    }
-
-                    $record = new PaymentRecord();
-                    $record->integrationId = $integration->getId();
-                    $record->fieldId = $field->getId();
-                    $record->submissionId = $submission->id;
-                    $record->resourceId = $value;
-                    $record->type = 'payment';
-                    $record->currency = $field->getCurrency();
-
-                    try {
-                        $amount = $this->priceService->getAmount($form, $field);
-                    } catch (\Throwable) {
-                        $amount = 0;
-                    }
-
-                    $record->amount = $amount;
-                    $record->status = 'COMPLETED';
-                    $record->save();
-                }
-            }
         );
     }
 

@@ -43,16 +43,13 @@ class LoadSavedForm extends FeatureBundle
             return;
         }
 
-        $encryptionKey = SaveForm::getEncryptionKey($key);
+        $payload = SaveFormsHelper::decodePayload($record, $key);
+        if (null === $payload) {
+            return;
+        }
 
-        $payload = $record->payload;
-        $decrypted = \Craft::$app->security->decryptByKey(base64_decode($payload), $encryptionKey);
-
-        $json = json_decode($decrypted, true);
-        $properties = $json['properties'] ?? [];
-        $attributes = $json['attributes'] ?? [];
-
-        unset($attributes['method']);
+        ['properties' => $properties, 'attributes' => $attributes] = $payload;
+        unset($attributes['method'], $properties[SaveFormsHelper::BAG_KEY_SAVED_SESSION]);
 
         $properties[SaveFormsHelper::BAG_KEY_LOADED] = true;
 
@@ -67,11 +64,7 @@ class LoadSavedForm extends FeatureBundle
         $form = $event->getForm();
 
         [$key, $token] = SaveFormsHelper::getTokens($form);
-        if (!$key || !$token) {
-            return;
-        }
-
-        $record = SavedFormRecord::findOne(['formId' => $form->getId(), 'token' => $token]);
+        $record = SaveFormsHelper::getLoadedRecord($form, $key, $token);
         if (!$record) {
             return;
         }

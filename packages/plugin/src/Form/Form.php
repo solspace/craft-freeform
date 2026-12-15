@@ -348,7 +348,9 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     public function getStopSubmissionsAfter(): ?\DateTime
     {
-        return $this->getSettings()->getBehavior()->stopSubmissionsAfter;
+        $behavior = $this->getSettings()->getBehavior();
+
+        return false === $behavior->scheduleEnabled ? null : $behavior->stopSubmissionsAfter;
     }
 
     public function getFields(): FieldCollection

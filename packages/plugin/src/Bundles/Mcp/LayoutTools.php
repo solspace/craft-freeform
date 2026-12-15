@@ -26,7 +26,7 @@ use Solspace\Freeform\Records\Rules\RuleRecord;
 
 final class LayoutTools
 {
-    private const OPERATORS = [
+    public const OPERATORS = [
         Condition::TYPE_EQUALS,
         Condition::TYPE_NOT_EQUALS,
         Condition::TYPE_CONTAINS,
@@ -287,15 +287,7 @@ final class LayoutTools
         });
     }
 
-    private static function page(Form $form, int $number): FormPageRecord
-    {
-        $page = $number > 0 ? $form->getPages()->getByIndex($number - 1) : null;
-        $record = $page ? FormPageRecord::findOne(['formId' => $form->getId(), 'uid' => $page->getUid()]) : null;
-
-        return $record ?? throw new ToolCallException('Choose an existing page number from freeform.forms.get.');
-    }
-
-    private static function field(Form $form, string $handle): FormFieldRecord
+    public static function field(Form $form, string $handle): FormFieldRecord
     {
         Access::requireEditorOption('layout.fields');
         $field = $form->getLayout()->getFields()->get($handle);
@@ -306,6 +298,14 @@ final class LayoutTools
 
         return FormFieldRecord::findOne(['formId' => $form->getId(), 'uid' => $field->getUid()])
             ?? throw new ToolCallException('The field is unavailable.');
+    }
+
+    private static function page(Form $form, int $number): FormPageRecord
+    {
+        $page = $number > 0 ? $form->getPages()->getByIndex($number - 1) : null;
+        $record = $page ? FormPageRecord::findOne(['formId' => $form->getId(), 'uid' => $page->getUid()]) : null;
+
+        return $record ?? throw new ToolCallException('Choose an existing page number from freeform.forms.get.');
     }
 
     private static function dependsOn(int $source, int $target): bool

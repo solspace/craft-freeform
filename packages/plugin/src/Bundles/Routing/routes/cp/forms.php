@@ -10,6 +10,7 @@ return [
     'freeform/forms/trash' => 'freeform/forms/trash',
     'freeform/forms/mcp-field-removal' => 'freeform/mcp-field-removal/review',
     'freeform/forms/mcp-field-change' => 'freeform/mcp-field-removal/review-change',
+    'freeform/forms/mcp-notification' => 'freeform/mcp-notification/review',
 
     'freeform/forms' => 'freeform/app',
     'freeform/forms/<id:.*>' => 'freeform/app',

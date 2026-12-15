@@ -22,7 +22,7 @@ class CapabilityRegistrationTest extends TestCase
         Event::trigger(Mcp::class, Mcp::EVENT_REGISTER_CAPABILITY_TYPES, $event);
 
         $tools = (new CapabilityRegistry($event->types))->definitions()->getTools();
-        self::assertCount(30, $tools);
+        self::assertCount(33, $tools);
         self::assertSame(
             ['handle', 'type', 'label'],
             $tools['freeform.forms.create']->tool->inputSchema['properties']['fields']['items']['required'],
@@ -51,10 +51,15 @@ class CapabilityRegistrationTest extends TestCase
         self::assertFalse($tools['freeform.fields.request-removal']->tool->annotations->destructiveHint);
         self::assertTrue($tools['freeform.fields.remove']->tool->annotations->destructiveHint);
         self::assertSame(['reviewId'], $tools['freeform.fields.remove']->tool->inputSchema['required']);
+        $draft = $tools['freeform.notifications.draft']->tool->inputSchema;
+        self::assertSame(['form', 'site', 'name', 'subject', 'body'], $draft['required']);
+        self::assertSame(['field', 'operator'], $draft['properties']['conditions']['items']['required']);
+        self::assertTrue($tools['freeform.notifications.list']->tool->annotations->readOnlyHint);
+        self::assertTrue($tools['freeform.notifications.apply-delivery']->tool->annotations->destructiveHint);
         $writes = [
             'freeform.forms.create', 'freeform.fields.update', 'freeform.fields.add', 'freeform.fields.request-removal', 'freeform.fields.remove', 'freeform.translations.save',
             'freeform.forms.duplicate', 'freeform.pages.update', 'freeform.pages.add', 'freeform.fields.move', 'freeform.rules.set-field',
-            'freeform.forms.update-success', 'freeform.notifications.draft',
+            'freeform.forms.update-success', 'freeform.notifications.draft', 'freeform.notifications.request-delivery', 'freeform.notifications.apply-delivery',
             'freeform.fields.request-change', 'freeform.fields.apply-change',
         ];
         self::assertFalse($tools['freeform.fields.request-change']->tool->annotations->destructiveHint);

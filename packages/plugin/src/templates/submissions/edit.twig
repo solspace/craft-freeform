@@ -74,6 +74,14 @@
   </form>
 {% endblock %}
 
+{% block main %}
+  {{ parent() }}
+
+  {% if submissionActivity is defined and submissionActivity is not null %}
+    {% include 'freeform/submissions/_activity.twig' with { activity: submissionActivity, submission: submission } only %}
+  {% endif %}
+{% endblock %}
+
 {% block content %}
 
   <input type="hidden" name="action" value="{{ actionUrl }}">
@@ -90,10 +98,6 @@
       </div>
     {% endfor %}
   </div>
-
-  {% if submissionActivity is defined and submissionActivity is not null %}
-    {% include 'freeform/submissions/_activity.twig' with { activity: submissionActivity, submission: submission } only %}
-  {% endif %}
 
   {{ freeform.loadFreeformPlugin }}
 

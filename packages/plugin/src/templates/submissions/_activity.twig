@@ -1,9 +1,9 @@
 {% set logFilters = { formId: submission.formId, submissionId: submission.id } %}
 
-<section class="ff-submission-activity ff-status-theme" aria-labelledby="ff-submission-activity-title">
+<section class="content-pane content-grid__main ff-submission-activity ff-status-theme" aria-labelledby="ff-submission-activity-title">
   <div class="ff-submission-activity-heading">
     <h2 id="ff-submission-activity-title">{{ 'Submission activity'|t('freeform') }}</h2>
-    <a href="{{ cpUrl('freeform/activity', logFilters|merge({ view: 'events' })) }}">{{ 'Open Activity Log'|t('freeform') }}</a>
+    <a class="btn" href="{{ cpUrl('freeform/activity', logFilters|merge({ view: 'events' })) }}">{{ 'Open Activity Log'|t('freeform') }}</a>
   </div>
 
   {% if activity.unavailable %}
@@ -37,15 +37,13 @@
 
 {% css %}
 .ff-submission-activity {
-  margin-block-start: 24px;
-  padding-block-start: 20px;
-  border-block-start: 1px solid var(--hairline-color, #dbe2eb);
+  margin-block-start: 16px;
 }
 
 .ff-submission-activity-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 16px;
   margin-block-end: 8px;

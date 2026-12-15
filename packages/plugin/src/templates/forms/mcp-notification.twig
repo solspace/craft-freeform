@@ -1,0 +1,27 @@
+{% extends 'freeform/_layouts/main' %}
+{% hook 'freeform.prepareCpTemplate' %}
+{% set title = 'Review Notification Delivery'|t('freeform') %}
+{% set selectedSubnavItem = 'forms' %}
+{% block content %}
+    {% if error is defined %}
+        <p class="error">{{ error|t('freeform') }}</p>
+    {% else %}
+        <h2>{{ (impact.requestedEnabled ? 'Enable delivery' : 'Disable delivery')|t('freeform') }} · {{ impact.form }} · {{ impact.name }}</h2>
+        <p>{{ 'Template'|t('freeform') }} · {{ impact.templateId }}</p>
+        <p>{{ 'Recipients'|t('freeform') }} · {{ impact.emailField ?? (impact.recipients ?? [])|join(', ') }}</p>
+        {% if impact.cc ?? false %}<p>CC · {{ impact.cc }}</p>{% endif %}
+        {% if impact.bcc ?? false %}<p>BCC · {{ impact.bcc }}</p>{% endif %}
+        {% if impact.conditions is defined %}
+            <p>{{ (impact.sendWhenMatched ? 'Send when matched' : 'Skip when matched')|t('freeform') }} · {{ impact.combinator }}</p>
+            <ul>{% for condition in impact.conditions %}
+                <li>{{ condition.field }} {{ condition.operator }} {{ condition.value }}</li>
+            {% endfor %}</ul>
+        {% endif %}
+        <form method="post">
+            {{ csrfInput() }}
+            {{ hiddenInput('review', token) }}
+            <label><input type="checkbox" name="confirmDelivery" value="1" required> {{ 'I confirm this change for future submissions.'|t('freeform') }}</label>
+            <button type="submit" class="btn submit">{{ 'Apply change'|t('freeform') }}</button>
+        </form>
+    {% endif %}
+{% endblock %}

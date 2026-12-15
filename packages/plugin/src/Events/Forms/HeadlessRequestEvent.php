@@ -14,6 +14,7 @@ class HeadlessRequestEvent extends CancelableArrayableEvent implements FormEvent
         private Request $request,
         private array $values,
         private string $intent = 'submit',
+        private array $forcedFieldValues = [],
     ) {
         parent::__construct();
     }
@@ -39,6 +40,11 @@ class HeadlessRequestEvent extends CancelableArrayableEvent implements FormEvent
     public function getValues(): array
     {
         return $this->values;
+    }
+
+    public function hasForcedValue(string $handle): bool
+    {
+        return \array_key_exists($handle, $this->forcedFieldValues);
     }
 
     public function getIntent(): string

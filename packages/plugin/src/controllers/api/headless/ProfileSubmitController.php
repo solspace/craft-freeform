@@ -74,9 +74,7 @@ class ProfileSubmitController extends BaseHeadlessController
 
         $overrides = [];
         foreach ($protected as $handle) {
-            if (\array_key_exists($handle, $defaults)) {
-                $overrides[$handle] = $defaults[$handle];
-            }
+            $overrides[$handle] = $defaults[$handle] ?? null;
         }
 
         return $overrides;

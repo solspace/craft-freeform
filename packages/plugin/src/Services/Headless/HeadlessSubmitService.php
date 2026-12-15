@@ -9,6 +9,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use yii\base\Event;
 use yii\web\BadRequestHttpException;
+use yii\web\UploadedFile;
 
 class HeadlessSubmitService
 {
@@ -29,10 +30,14 @@ class HeadlessSubmitService
         $payload = $this->parseRequestPayload($request);
         if ($valueOverrides) {
             $values = \is_array($payload['values'] ?? null) ? $payload['values'] : [];
-            $payload['values'] = array_merge($values, $valueOverrides);
+            $payload['values'] = array_replace($values, $valueOverrides);
+            foreach (array_keys($valueOverrides) as $handle) {
+                unset($_FILES[$handle]);
+            }
+            UploadedFile::reset();
         }
 
-        return $this->submitWithPayload($form, $request, $payload);
+        return $this->submitWithPayload($form, $request, $payload, forcedFieldValues: $valueOverrides);
     }
 
     /**
@@ -48,6 +53,7 @@ class HeadlessSubmitService
         array $payload,
         bool $validateCsrf = true,
         bool $persistSubmission = true,
+        array $forcedFieldValues = [],
     ): array {
         if ($validateCsrf) {
             $this->validateCsrf($request, $payload);
@@ -90,7 +96,7 @@ class HeadlessSubmitService
         Event::trigger(
             Form::class,
             Form::EVENT_HEADLESS_REQUEST,
-            new HeadlessRequestEvent($form, $request, $values, $intent)
+            new HeadlessRequestEvent($form, $request, $values, $intent, $forcedFieldValues)
         );
 
         $requestHandled = $form->handleRequest($request);

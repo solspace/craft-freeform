@@ -13,6 +13,7 @@ class SubmissionEditBundle extends AbstractFreeformAssetBundle
     {
         return [
             'css/shared/fonts.css',
+            'css/shared/status.css',
             'css/cp/submissions/edit.css',
         ];
     }

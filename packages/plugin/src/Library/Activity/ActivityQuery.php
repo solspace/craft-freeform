@@ -8,6 +8,17 @@ use Solspace\Freeform\Freeform;
 /** The feed and downloads share one validated filter contract. */
 class ActivityQuery
 {
+    public static function submissionTimeline(?int $formId, int $submissionId, string $cutoff): array
+    {
+        return (new Query())->from(ActivityTable::TABLE)
+            ->where(['formId' => $formId, 'submissionId' => $submissionId])
+            ->andWhere(['>=', 'dateCreated', $cutoff])
+            ->orderBy(['id' => \SORT_DESC])
+            ->limit(30)
+            ->all()
+        ;
+    }
+
     public static function filtered(array $filters, string $cutoff): Query
     {
         $query = (new Query())->from(ActivityTable::TABLE)->where(['>=', 'dateCreated', $cutoff]);

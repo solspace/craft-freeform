@@ -91,6 +91,10 @@
     {% endfor %}
   </div>
 
+  {% if submissionActivity is defined and submissionActivity is not null %}
+    {% include 'freeform/submissions/_activity.twig' with { activity: submissionActivity, submission: submission } only %}
+  {% endif %}
+
   {{ freeform.loadFreeformPlugin }}
 
   <script>

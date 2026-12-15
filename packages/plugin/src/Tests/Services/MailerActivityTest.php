@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
+use craft\mail\Mailer;
 use craft\mail\Message;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -10,11 +11,13 @@ use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
+use Solspace\Freeform\Library\Activity\ActivityPresentation;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\MailerService;
+use Symfony\Component\Mailer\Exception\TransportException;
 
 #[CoversNothing]
 class MailerActivityTest extends TestCase
@@ -22,6 +25,7 @@ class MailerActivityTest extends TestCase
     #[TestWith(['unavailable', null])]
     #[TestWith(['accepted', null])]
     #[TestWith(['rejected', ActivityContext::MAIL_REJECTED])]
+    #[TestWith(['reported-rejection', ActivityContext::MAIL_REJECTED])]
     #[TestWith(['render', ActivityContext::MAIL_RENDER_FAILED])]
     #[TestWith(['recipient-exception', ActivityContext::MAIL_RECIPIENT_RESOLUTION_FAILED])]
     #[TestWith(['variables-error', ActivityContext::MAIL_VARIABLES_FAILED])]
@@ -35,6 +39,9 @@ class MailerActivityTest extends TestCase
     {
         $previousApp = \Craft::$app;
         $previousYiiApp = \Yii::$app;
+        $yiiLogger = \Yii::getLogger();
+        $previousLogMessages = $yiiLogger->messages;
+        $previousFlushInterval = $yiiLogger->flushInterval;
         $events = [];
         $activity = $this->createMock(ActivityService::class);
         $activity->method('record')->willReturnCallback(static function ($event, $formId, $submissionId, $metadata) use (&$events) {
@@ -74,6 +81,13 @@ class MailerActivityTest extends TestCase
                 if ('transport' === $this->scenario) {
                     throw new \RuntimeException('Transport failed: password=SECRET');
                 }
+                if ('reported-rejection' === $this->scenario) {
+                    $exception = new TransportException('SMTP server with username "PRIVATEUSER": 550 Sender rejected for private@example.test; password=SECRET');
+                    \Yii::warning('Error sending email: '.$exception->getMessage(), Mailer::class.'::send');
+                    \Yii::error($exception, $exception::class);
+
+                    return false;
+                }
 
                 return 'rejected' !== $this->scenario;
             }
@@ -81,6 +95,14 @@ class MailerActivityTest extends TestCase
         \Craft::$app = (object) ['view' => $view, 'mailer' => $transport];
 
         try {
+            if ('rejected' === $scenario) {
+                $exception = new TransportException('An unrelated SMTP failure');
+                \Yii::warning('Error sending email: '.$exception->getMessage(), Mailer::class.'::send');
+                \Yii::error($exception, $exception::class);
+            }
+            if ('reported-rejection' === $scenario) {
+                $yiiLogger->flushInterval = 1;
+            }
             $mailer = $this->getMockBuilder(MailerService::class)->disableOriginalConstructor()->onlyMethods(['processRecipients', 'compileTwigVariables', 'compileMessage'])->getMock();
             $mailer->method('processRecipients')->willReturnCallback(static fn () => match ($scenario) {
                 'recipients' => [],
@@ -135,8 +157,17 @@ class MailerActivityTest extends TestCase
             self::assertStringNotContainsString('SECRET', json_encode($events));
             self::assertStringNotContainsString('Private answer', json_encode($events));
             self::assertStringNotContainsString('private@example.test', json_encode($events));
-            self::assertSame(\in_array($scenario, ['accepted', 'rejected', 'transport', 'after'], true) ? 1 : 0, $transport->calls);
+            self::assertSame(\in_array($scenario, ['accepted', 'rejected', 'reported-rejection', 'transport', 'after'], true) ? 1 : 0, $transport->calls);
+            if ('reported-rejection' === $scenario) {
+                self::assertSame(1, $yiiLogger->flushInterval);
+                $detail = ActivityPresentation::present(['event' => $last[0], 'metadata' => $last[3], 'dateCreated' => new \DateTimeImmutable()]);
+                self::assertSame('SMTP server with username [redacted]: 550 Sender rejected for p***@example.test; [secret redacted]', $detail['context']['Reason']);
+            } elseif ('rejected' === $scenario) {
+                self::assertNull($last[3]['diagnostics'] ?? null);
+            }
         } finally {
+            $yiiLogger->messages = $previousLogMessages;
+            $yiiLogger->flushInterval = $previousFlushInterval;
             \Craft::$app = $previousApp;
             \Yii::$app = $previousYiiApp;
         }

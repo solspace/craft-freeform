@@ -32,6 +32,8 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\Fields\AiField;
+use Solspace\Freeform\Library\Activity\ActivityPresentation;
+use Solspace\Freeform\Library\Activity\ActivityQuery;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
@@ -41,6 +43,7 @@ use Solspace\Freeform\Records\UnfinalizedFileRecord;
 use Solspace\Freeform\Resources\Bundles\ExportButtonBundle;
 use Solspace\Freeform\Resources\Bundles\SubmissionEditBundle;
 use Solspace\Freeform\Resources\Bundles\SubmissionIndexBundle;
+use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\SubmissionReplyService;
 use Solspace\Freeform\Services\SubmissionUndoService;
 use yii\web\BadRequestHttpException;
@@ -553,6 +556,7 @@ class SubmissionsController extends BaseController
             'tabs' => $tabs,
             'sidebarHtml' => $submission->getSidebarHtml(true),
             'selectedSite' => $selectedSite,
+            'submissionActivity' => $this->getSubmissionActivity($submission),
         ];
 
         $variables = array_merge($variables, $siteVariables, $this->getEditTemplateVariables($submission));
@@ -584,6 +588,23 @@ class SubmissionsController extends BaseController
             $this->getTemplateBasePath().'/edit',
             $variables
         );
+    }
+
+    private function getSubmissionActivity(Submission $submission): ?array
+    {
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_ACTIVITY_ACCESS)
+            && !PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS)) {
+            return null;
+        }
+
+        try {
+            $cutoff = ActivityService::cutoff($this->getSettingsService()->getSettingsModel());
+            $rows = ActivityQuery::submissionTimeline($submission->formId, $submission->id, $cutoff);
+
+            return ['events' => (new ActivityPresentation())->presentEvents($rows), 'unavailable' => false];
+        } catch (\Throwable) {
+            return ['events' => [], 'unavailable' => true];
+        }
     }
 
     private function getExportQuery(): SubmissionQuery

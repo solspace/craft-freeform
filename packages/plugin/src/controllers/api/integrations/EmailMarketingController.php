@@ -5,6 +5,7 @@ namespace Solspace\Freeform\controllers\api\integrations;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\controllers\BaseCpApiController;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\EmailMarketingIntegrationInterface;
 use Solspace\Freeform\Services\Integrations\EmailMarketingService;
 use yii\web\NotFoundHttpException;
@@ -23,6 +24,8 @@ class EmailMarketingController extends BaseCpApiController
 
     public function actionLists(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
+
         $id = $this->request->get('id');
         $refresh = $this->request->get('refresh', false);
 
@@ -43,6 +46,8 @@ class EmailMarketingController extends BaseCpApiController
 
     public function actionFields(string $category): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
+
         $id = $this->request->get('id');
         $refresh = $this->request->get('refresh', false);
         if (!$id) {

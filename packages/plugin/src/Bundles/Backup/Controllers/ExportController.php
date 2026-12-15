@@ -4,20 +4,35 @@ namespace Solspace\Freeform\Bundles\Backup\Controllers;
 
 use craft\helpers\App;
 use JetBrains\PhpStorm\NoReturn;
+use Solspace\Freeform\Bundles\Backup\BackupExportPermissions;
 use Solspace\Freeform\Bundles\Backup\DTO\FreeformDataset;
 use Solspace\Freeform\Bundles\Backup\Export\ExpressFormsExporter;
 use Solspace\Freeform\Bundles\Backup\Export\FreeformFormsExporter;
-use Solspace\Freeform\controllers\BaseApiController;
+use Solspace\Freeform\controllers\BaseCpApiController;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\ServerSentEvents\SSE;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class ExportController extends BaseApiController
+class ExportController extends BaseCpApiController
 {
     private const QUERY_PARAM_SERVER_TOKEN = 'server-token';
 
     private array $unlinkFiles = [];
+
+    public function beforeAction($action): bool
+    {
+        if (!parent::beforeAction($action)) {
+            return false;
+        }
+
+        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+
+        return true;
+    }
 
     public function actionFreeform(): Response
     {
@@ -35,10 +50,11 @@ class ExportController extends BaseApiController
         $this->requireAcceptsJson();
 
         $post = \Craft::$app->request->post();
+        BackupExportPermissions::requireExportAccess($post);
         $token = CryptoHelper::getUniqueToken(14);
 
         \Craft::$app->cache->set(
-            "freeform-export-{$token}",
+            'freeform-export-'.$this->currentUserId().'-'.$token,
             $post,
             30
         );
@@ -51,7 +67,7 @@ class ExportController extends BaseApiController
     public function actionDownload(): Response
     {
         $serverToken = $this->request->get(self::QUERY_PARAM_SERVER_TOKEN);
-        $file = \Craft::$app->cache->get("freeform-export-file-{$serverToken}");
+        $file = \Craft::$app->cache->get('freeform-export-file-'.$this->currentUserId().'-'.$serverToken);
 
         if (!$file) {
             throw new NotFoundHttpException('Invalid token');
@@ -85,13 +101,15 @@ class ExportController extends BaseApiController
         $serializer = $this->getSerializer();
 
         $serverToken = $this->request->get(self::QUERY_PARAM_SERVER_TOKEN);
-        $post = \Craft::$app->cache->get("freeform-export-{$serverToken}");
+        $post = \Craft::$app->cache->get('freeform-export-'.$this->currentUserId().'-'.$serverToken);
         if (!$post) {
             $sse->message('err', json_encode(['Invalid token']));
             $sse->message('exit', 'error');
 
             exit;
         }
+
+        BackupExportPermissions::requireExportAccess($post);
 
         $password = $post['password'] ?? null;
 
@@ -242,7 +260,7 @@ class ExportController extends BaseApiController
 
         $token = CryptoHelper::getUniqueToken(14);
         \Craft::$app->cache->set(
-            "freeform-export-file-{$token}",
+            'freeform-export-file-'.$this->currentUserId().'-'.$token,
             $zipPath,
             30
         );
@@ -255,9 +273,16 @@ class ExportController extends BaseApiController
 
     protected function get(): array|object
     {
+        $this->requireAdmin();
+
         $exporter = \Craft::$container->get(ExpressFormsExporter::class);
 
         return $exporter->collect();
+    }
+
+    private function currentUserId(): int
+    {
+        return (int) \Craft::$app->getUser()->getId();
     }
 
     private function announceTotals(SSE $sse, FreeformDataset $dataset): void

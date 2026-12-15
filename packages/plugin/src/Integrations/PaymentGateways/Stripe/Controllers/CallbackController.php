@@ -26,7 +26,7 @@ class CallbackController extends BaseStripeController
     public function actionCallback(): Response
     {
         try {
-            [$form, $integration, $field] = $this->getRequestItems();
+            [$form, $integration, $field, $hash] = $this->getRequestItems();
         } catch (NotFoundHttpException $exception) {
             return $this->asSerializedJson(['errors' => [$exception->getMessage()]], 404);
         }
@@ -36,11 +36,7 @@ class CallbackController extends BaseStripeController
         $token = $request->get('stripe_token');
         $paymentIntentId = $request->get('payment_intent');
 
-        if (!$token) {
-            throw new NotFoundHttpException('Stripe Token not found');
-        }
-
-        if (!$paymentIntentId) {
+        if (!\is_string($token) || !\is_string($paymentIntentId) || '' === $token || $token !== $paymentIntentId) {
             throw new NotFoundHttpException('Payment Intent not found');
         }
 
@@ -52,14 +48,14 @@ class CallbackController extends BaseStripeController
             )
         ;
 
+        if (($paymentIntent->metadata->hash ?? null) !== $hash) {
+            throw new NotFoundHttpException('Payment Intent not found');
+        }
+
         $savedForm = SavedFormRecord::findOne([
             'token' => $paymentIntent->id,
             'formId' => $form->getId(),
         ]);
-
-        if (PaymentIntent::STATUS_SUCCEEDED !== $paymentIntent->status && $integration->isSuppressOnFail()) {
-            $form->disableFunctionality(['notifications', 'api']);
-        }
 
         $this->callbackService->handleSavedForm(
             $form,

@@ -10,6 +10,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MolliePaymentService;
+use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use yii\web\Response;
@@ -174,6 +175,10 @@ class MollieWebhookController extends BaseMollieController
         ));
         if (!$record || !$record->submissionId) {
             throw new \RuntimeException('Submission not found for payment');
+        }
+
+        if (\Craft::$container->get(MollieSubmissionPayments::class)->confirm($record, $payment)) {
+            return;
         }
 
         $metadata = json_decode($record->metadata ?? '', true) ?: [];

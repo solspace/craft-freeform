@@ -30,11 +30,14 @@ trait PopUpTrait
             $messages = [$messages];
         }
 
-        \Craft::$app->view->setTemplateMode(View::TEMPLATE_MODE_CP);
-
-        return $this->renderTemplate(
+        // Render the standalone document without registering the Control Panel page assets.
+        $this->response->format = Response::FORMAT_HTML;
+        $this->response->content = \Craft::$app->getView()->renderTemplate(
             'freeform/integrations/callback-error',
             ['messages' => $messages],
+            View::TEMPLATE_MODE_CP,
         );
+
+        return $this->response;
     }
 }

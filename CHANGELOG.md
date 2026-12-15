@@ -1,5 +1,16 @@
 # Solspace Freeform Changelog
 
+## 5.19.8 - 2026-12-15
+
+### Added
+- Added a **Submission activity** panel with recent events, email delivery failure details, and a link to the filtered Activity Log.
+
+### Fixed
+- Improved OAuth connection errors in integration settings, with guidance for expired sessions, rejected credentials, and provider outages. Mailchimp errors also explain where to check the redirect URI.
+- Fixed stale permissions after a form is permanently deleted so a new form cannot inherit access grants from a reused form ID. [#2746](https://github.com/solspace/craft-freeform/issues/2746)
+- Fixed `form.stopSubmissionsAfter` in Twig so it returns `null` when scheduling is disabled. The saved cutoff is restored when scheduling is re-enabled. [#2748](https://github.com/solspace/craft-freeform/issues/2748)
+- Added a migration to repair existing AI field failure tables that lack a primary key, preserving their records. [#2741](https://github.com/solspace/craft-freeform/issues/2741)
+
 ## 5.19.7 - 2026-12-11
 
 ### Changed

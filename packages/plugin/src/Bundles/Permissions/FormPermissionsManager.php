@@ -25,7 +25,7 @@ class FormPermissionsManager extends FeatureBundle
     public function managePermissionsForNewForm(PersistFormEvent $event): void
     {
         $form = $event->getForm();
-        if (PermissionHelper::isAdmin()) {
+        if (!$form || PermissionHelper::isAdmin()) {
             return;
         }
 
@@ -47,14 +47,28 @@ class FormPermissionsManager extends FeatureBundle
         foreach ($permissions as $permissionName) {
             $name = strtolower($permissionName.':'.$form->getId());
 
-            $permission = new UserPermission();
-            $permission->name = $name;
-            $permission->save();
+            $permission = UserPermission::findOne(['name' => $name]);
+            if (!$permission) {
+                $permission = new UserPermission();
+                $permission->name = $name;
+                if (!$permission->save()) {
+                    throw new \RuntimeException("Could not save form permission {$name}.");
+                }
+            }
 
-            $userPermission = new UserPermission_User();
-            $userPermission->userId = $user->id;
-            $userPermission->permissionId = $permission->id;
-            $userPermission->save();
+            $assignment = ['userId' => $user->id, 'permissionId' => $permission->id];
+            if (UserPermission_User::find()->where($assignment)->exists()) {
+                continue;
+            }
+
+            $userPermission = new UserPermission_User($assignment);
+            if (!$userPermission->save()) {
+                throw new \RuntimeException("Could not assign form permission {$name}.");
+            }
+        }
+
+        if ($permissions) {
+            \Craft::$app->getUserPermissions()->reset();
         }
     }
 }

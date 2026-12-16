@@ -58,7 +58,7 @@ class AssetsController extends BaseCpApiController
         $response->format = Response::FORMAT_RAW;
         $response->stream = $stream;
 
-        return $response->send();
+        return $response;
     }
 
     protected function get(): array

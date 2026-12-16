@@ -19,6 +19,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundException;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
@@ -309,6 +310,9 @@ class FormMonitorController extends BaseApiController
 
     public function actionDisableMe(): Response
     {
+        $this->requirePostRequest();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+
         try {
             $formMonitor = $this->getFormMonitor();
             $client = $this->clientProvider->getAuthorizedClient($formMonitor);
@@ -332,6 +336,9 @@ class FormMonitorController extends BaseApiController
 
     public function actionDeleteMe(): Response
     {
+        $this->requirePostRequest();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+
         try {
             $formMonitor = $this->getFormMonitor();
             $client = $this->clientProvider->getAuthorizedClient($formMonitor);

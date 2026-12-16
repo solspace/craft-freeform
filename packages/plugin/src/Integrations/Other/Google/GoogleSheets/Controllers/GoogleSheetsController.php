@@ -3,26 +3,20 @@
 namespace Solspace\Freeform\Integrations\Other\Google\GoogleSheets\Controllers;
 
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
-use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
-use Solspace\Freeform\controllers\BaseApiController;
+use Solspace\Freeform\controllers\api\integrations\BaseBuilderIntegrationController;
 use Solspace\Freeform\Integrations\Other\Google\GoogleSheets\BaseGoogleSheetsIntegration;
 use Solspace\Freeform\Integrations\Other\Google\GoogleSheets\Utilities\SheetsHelper;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Types\Other\GoogleSheetsIntegrationInterface;
-use Solspace\Freeform\Services\FormsService;
-use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class GoogleSheetsController extends BaseApiController
+class GoogleSheetsController extends BaseBuilderIntegrationController
 {
     public function __construct(
         $id,
         $module,
         $config,
-        private FormIntegrationsProvider $integrationProvider,
-        private FormsService $formsService,
         private IntegrationClientProvider $clientProvider,
     ) {
         parent::__construct($id, $module, $config);
@@ -72,27 +66,14 @@ class GoogleSheetsController extends BaseApiController
 
     private function getResources(): array
     {
-        $request = \Craft::$app->getRequest();
-        $googleSheetsId = $request->get('googleSheetsId');
-
-        $formId = $request->get('formId');
-        $integrationId = $request->get('integrationId');
-
-        $form = $this->formsService->getFormById($formId);
-
         /** @var BaseGoogleSheetsIntegration $integration */
-        $integration = $this->integrationProvider->getFirstForForm(
-            $form,
+        $integration = $this->getBuilderIntegration(
+            (int) $this->request->get('integrationId'),
             GoogleSheetsIntegrationInterface::class,
-            filter: static fn (IntegrationInterface $integration) => $integration->getId() === (int) $integrationId,
         );
-
-        if (!$integration) {
-            throw new NotFoundHttpException('Integration not found');
-        }
 
         $client = $this->clientProvider->getAuthorizedClient($integration);
 
-        return [$integration, $client, $googleSheetsId];
+        return [$integration, $client, $this->request->get('googleSheetsId')];
     }
 }

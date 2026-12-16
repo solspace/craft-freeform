@@ -11,10 +11,12 @@ use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MolliePaymentService;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MolliePriceService;
+use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Helpers\ComparisonHelper;
 use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
@@ -288,11 +290,24 @@ class MolliePaymentController extends BaseMollieController
         try {
             $this->clientProvider->getAuthorizedClient($integration);
             $payment = (new MolliePaymentService($integration))->getPayment($paymentId);
-
-            return $payment['status'] ?? null;
         } catch (\Throwable) {
             return null;
         }
+
+        if ('paid' === ($payment['status'] ?? null)) {
+            try {
+                $record = PaymentRecord::findOne(['integrationId' => $integration->getId(), 'resourceId' => $paymentId]);
+                if ($record) {
+                    \Craft::$container->get(MollieSubmissionPayments::class)->confirm($record, $payment);
+                }
+            } catch (\Throwable $exception) {
+                $this->getLoggerService()->getLogger('Mollie')->error('Could not process a confirmed payment on browser return', [
+                    'exception' => $exception::class,
+                ]);
+            }
+        }
+
+        return $payment['status'] ?? null;
     }
 
     private function renderTwig(string $template, Form $form): string

@@ -7,9 +7,11 @@ use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\RequestOptions;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\PostForwarding\PostForwardingEvent;
+use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
@@ -17,6 +19,7 @@ use Solspace\Freeform\Integrations\Captchas\FriendlyCaptcha\FriendlyCaptcha;
 use Solspace\Freeform\Integrations\Captchas\hCaptcha\hCaptcha;
 use Solspace\Freeform\Integrations\Captchas\ReCaptcha\ReCaptcha;
 use Solspace\Freeform\Integrations\Captchas\Turnstile\Turnstile;
+use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
@@ -37,6 +40,7 @@ class PostForwardingTrigger extends FeatureBundle
         private FormIntegrationsProvider $integrationsProvider,
         private IsolatedTwig $isolatedTwig,
         private IntegrationLoggerProvider $loggerProvider,
+        private MollieSubmissionPayments $molliePayments = new MollieSubmissionPayments(),
     ) {
         Event::on(
             Form::class,
@@ -48,6 +52,12 @@ class PostForwardingTrigger extends FeatureBundle
             Form::class,
             Form::EVENT_AFTER_ASYNC_SPAM_VALIDATION,
             [$this, 'sendPostPayloadAfterAsyncSpamValidation']
+        );
+
+        Event::on(
+            Submission::class,
+            Submission::EVENT_PROCESS_SUBMISSION,
+            [$this, 'sendPostPayloadAfterMollieConfirmation']
         );
 
         Event::on(
@@ -64,12 +74,21 @@ class PostForwardingTrigger extends FeatureBundle
             return;
         }
 
-        $this->sendPostPayload($event);
+        $this->sendPostPayloadAfterAsyncSpamValidation($event);
     }
 
     public function sendPostPayloadAfterAsyncSpamValidation(SubmitEvent $event): void
     {
-        $this->sendPostPayload($event);
+        if (!$this->molliePayments->handles($event->getForm(), $event->getSubmission())) {
+            $this->sendPostPayload($event);
+        }
+    }
+
+    public function sendPostPayloadAfterMollieConfirmation(ProcessSubmissionEvent $event): void
+    {
+        if ($this->molliePayments->handles($event->getForm(), $event->getSubmission())) {
+            $this->sendPostPayload(new SubmitEvent($event->getForm()));
+        }
     }
 
     public function attachToJson(OutputAsJsonEvent $event): void

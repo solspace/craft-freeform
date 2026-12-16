@@ -72,6 +72,9 @@ class IntegrationsController extends BaseCpApiController
                 IntegrationInterface::FLAG_INSTANCE_ONLY,
                 IntegrationInterface::FLAG_INTERNAL,
             );
+            if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+                $properties->removeFlagged(IntegrationInterface::FLAG_ENCRYPTED);
+            }
 
             return $this->asSerializedJson([
                 'id' => $model->getId(),

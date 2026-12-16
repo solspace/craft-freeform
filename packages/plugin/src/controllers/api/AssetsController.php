@@ -27,6 +27,10 @@ class AssetsController extends BaseCpApiController
 
         $urls = [];
         foreach ($assets as $asset) {
+            if (!$asset->canView(\Craft::$app->getUser()->getIdentity())) {
+                continue;
+            }
+
             $urls[$asset->id] = [
                 'title' => $asset->title,
                 'src' => $asset->getUrl($transform),
@@ -43,7 +47,7 @@ class AssetsController extends BaseCpApiController
 
         /** @var Asset $asset */
         $asset = Asset::find()->id($assetId)->one();
-        if (!$asset) {
+        if (!$asset || !$asset->canView(\Craft::$app->getUser()->getIdentity())) {
             throw new NotFoundHttpException('Asset not found');
         }
 
@@ -54,7 +58,7 @@ class AssetsController extends BaseCpApiController
         $response->format = Response::FORMAT_RAW;
         $response->stream = $stream;
 
-        return $response->send();
+        return $response;
     }
 
     protected function get(): array
@@ -67,7 +71,11 @@ class AssetsController extends BaseCpApiController
         }
 
         $service = \Craft::$app->getAssets();
-        $assets = Asset::find()->id($ids)->all();
+        $user = \Craft::$app->getUser()->getIdentity();
+        $assets = array_values(array_filter(
+            Asset::find()->id($ids)->all(),
+            static fn (Asset $asset) => $asset->canView($user),
+        ));
 
         return array_map(
             static fn (Asset $asset) => [

@@ -227,7 +227,12 @@ class Freeform extends Plugin
     public const PERMISSION_EXPORT_PROFILES_MANAGE = 'freeform-pro-exportProfilesManage';
     public const PERMISSION_EXPORT_NOTIFICATIONS_ACCESS = 'freeform-pro-exportNotificationsAccess';
     public const PERMISSION_EXPORT_NOTIFICATIONS_MANAGE = 'freeform-pro-exportNotificationsManage';
+
+    /** @deprecated Use the separate data import, data export, and form merge permissions. */
     public const PERMISSION_EXPORT_DATA_UTILITY_ACCESS = 'freeform-pro-exportDataUtilityAccess';
+    public const PERMISSION_DATA_IMPORT = 'freeform-pro-dataImport';
+    public const PERMISSION_DATA_EXPORT = 'freeform-pro-dataExport';
+    public const PERMISSION_FORM_MERGE = 'freeform-pro-formMerge';
     public const PERMISSION_AB_ACCESS = 'freeform-pro-abAccess';
     public const PERMISSION_AB_MANAGE = 'freeform-pro-abManage';
 

@@ -10,6 +10,7 @@ use Solspace\Freeform\controllers\BaseApiController;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Fields\SquareField;
+use Solspace\Freeform\Integrations\PaymentGateways\Square\Services\SquarePaymentService;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Services\SquarePriceService;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Square;
 use Solspace\Freeform\Library\Helpers\HashHelper;
@@ -86,6 +87,7 @@ class PaymentsController extends BaseApiController
             ],
             'source_id' => $nonce,
             'location_id' => $integration->getLocationId(),
+            'reference_id' => SquarePaymentService::getReference($form, $field),
         ];
 
         try {
@@ -100,7 +102,7 @@ class PaymentsController extends BaseApiController
             $payment = $data['payment'] ?? [];
             $status = (string) ($payment['status'] ?? '');
 
-            $isSuccessful = \in_array($status, ['COMPLETED', 'APPROVED'], true);
+            $isSuccessful = 'COMPLETED' === $status;
 
             // Respond with success state; existing form behavior controls redirects client-side
             $payload = [

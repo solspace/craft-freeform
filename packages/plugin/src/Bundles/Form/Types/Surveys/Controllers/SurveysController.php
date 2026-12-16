@@ -4,12 +4,12 @@ namespace Solspace\Freeform\Bundles\Form\Types\Surveys\Controllers;
 
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Providers\ChartDataProvider;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Survey;
-use Solspace\Freeform\controllers\BaseApiController;
-use Solspace\Freeform\Freeform;
+use Solspace\Freeform\controllers\BaseCpApiController;
+use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class SurveysController extends BaseApiController
+class SurveysController extends BaseCpApiController
 {
     public function actionChartData(string $handle): Response
     {
@@ -28,9 +28,15 @@ class SurveysController extends BaseApiController
 
     private function getForm(string $handle): Survey
     {
-        $form = Freeform::getInstance()->forms->getFormByHandle($handle);
+        $forms = $this->getFormsService();
+        $form = $forms->getFormByHandle($handle);
         if (!$form instanceof Survey) {
             throw new NotFoundHttpException('Form does not exist');
+        }
+
+        $allowedIds = array_map('intval', $forms->getAllowedReadFormIds());
+        if (!\in_array($form->getId(), $allowedIds, true)) {
+            throw new ForbiddenHttpException('User is not permitted to read results for this survey.');
         }
 
         return $form;

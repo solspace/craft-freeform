@@ -37,6 +37,8 @@ class DatabaseController extends AbstractNotificationsController
 
     public function actionCreate(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+
         $settingsModel = Freeform::getInstance()->settings->getSettingsModel();
 
         $date = (new \DateTime())->format('Ymd-His');
@@ -55,6 +57,8 @@ class DatabaseController extends AbstractNotificationsController
 
     public function actionEdit(string $id): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
+
         $record = $this->getService()->getById($id);
 
         if (!$record) {
@@ -69,6 +73,8 @@ class DatabaseController extends AbstractNotificationsController
 
     public function actionDuplicate(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+
         $this->requirePostRequest();
 
         $id = $this->request->post('id');

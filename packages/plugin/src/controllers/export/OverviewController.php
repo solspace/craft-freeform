@@ -6,6 +6,7 @@ use Solspace\Freeform\controllers\BaseController;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\OverviewCardHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\FormMergeService;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
@@ -17,7 +18,9 @@ class OverviewController extends BaseController
 
         if (!PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_PROFILES_ACCESS)
             && !PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_ACCESS)
-            && !PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS)
+            && !PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_IMPORT)
+            && !PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_EXPORT)
+            && !FormMergeService::canAccess()
         ) {
             throw new ForbiddenHttpException();
         }

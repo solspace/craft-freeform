@@ -51,7 +51,7 @@ class FormsController extends BaseCpApiController
     public function actionBuilder(int $id): Response
     {
         $this->requireCpRequest();
-        $this->requireFormPermission($id, Freeform::PERMISSION_FORMS_ACCESS);
+        PermissionHelper::requireFormManagePermission((int) $id);
 
         $form = $this->getFormsService()->getFormById($id);
         if (!$form) {
@@ -383,7 +383,7 @@ class FormsController extends BaseCpApiController
 
     protected function getOne($id): array|object|null
     {
-        $this->requireFormPermission($id, Freeform::PERMISSION_FORMS_ACCESS);
+        PermissionHelper::requireFormManagePermission((int) $id);
 
         $form = $this->getFormsService()->getFormById($id);
         if (!$form) {

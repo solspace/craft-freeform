@@ -15,11 +15,13 @@ namespace Solspace\Freeform\controllers;
 
 use Solspace\Freeform\Bundles\Form\Context\Session\Bag\SessionBag;
 use Solspace\Freeform\Bundles\Form\Context\Session\SessionContext;
+use Solspace\Freeform\Bundles\Form\SaveForm\SavedFormCleanup;
 use Solspace\Freeform\Events\Controllers\ConfigureCORSEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
 use Solspace\Freeform\Events\Forms\SubmitResponseEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Records\SavedFormRecord;
@@ -98,9 +100,18 @@ class SubmitController extends BaseController
             $record->token = $token;
         }
 
-        $record->sessionId = \Craft::$app->getSession()->getId();
+        $session = \Craft::$app->getSession();
+        $session->open();
+        $record->sessionId = $session->getId();
         $record->payload = $payload;
-        $record->save();
+        if (!$record->save()) {
+            throw new HttpException(500, 'Could not save the form.');
+        }
+
+        $limit = (int) Freeform::getInstance()->settings->getSettingsModel()->saveFormSessionLimit;
+        if ($record->sessionId && $limit > 0) {
+            (new SavedFormCleanup(\Craft::$app->getDb()))->purgeForSession($record->sessionId, $limit);
+        }
 
         Event::on(
             Form::class,

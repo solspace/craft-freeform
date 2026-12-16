@@ -95,7 +95,7 @@ class FinalizePayment extends FeatureBundle
             } catch (\Throwable $exception) {
                 $message = $exception instanceof \InvalidArgumentException
                     ? $exception->getMessage()
-                    : 'Unable to verify Square payment. Please try again.';
+                    : 'Unable to verify the Square payment. If you see a charge, contact the site owner before trying again.';
                 $field->addError(Freeform::t($message));
                 $form->addError(Freeform::t($message));
                 $event->isValid = false;

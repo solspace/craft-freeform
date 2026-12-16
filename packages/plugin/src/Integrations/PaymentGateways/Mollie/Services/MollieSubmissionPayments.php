@@ -61,6 +61,35 @@ class MollieSubmissionPayments
         });
     }
 
+    public function getDeliveryHoldReason(Submission $submission): ?string
+    {
+        if (!$submission->id || $submission->isSpam) {
+            return null;
+        }
+
+        $records = $this->getPendingFlowRecords($submission);
+        if (!$records) {
+            return null;
+        }
+
+        $metadata = json_decode(reset($records)->metadata, true);
+        if (!empty($metadata[self::DISPATCHED])) {
+            return null;
+        }
+
+        foreach ($records as $record) {
+            if ('paid' !== $record->status) {
+                return 'Awaiting payment confirmation';
+            }
+        }
+
+        if (!empty($metadata[self::REQUIRE_SPAM_CHECK]) && empty($metadata[self::SPAM_CHECK_PASSED])) {
+            return 'Awaiting spam check';
+        }
+
+        return null;
+    }
+
     public function confirm(PaymentRecord $record, array $payment): bool
     {
         if (!self::requiresConfirmation($record)) {

@@ -65,6 +65,7 @@ class MollieSubmissionPaymentsTest extends TestCase
             $submission->id = 4;
             $payments = new MollieSubmissionPayments();
 
+            self::assertSame('Awaiting payment confirmation', $payments->getDeliveryHoldReason($submission));
             self::assertFalse($payments->claimDispatch($form, $submission));
             if ($paymentFirst) {
                 $db->createCommand()->update(PaymentRecord::TABLE, ['status' => 'paid'])->execute();
@@ -73,6 +74,10 @@ class MollieSubmissionPaymentsTest extends TestCase
             }
 
             self::assertFalse($payments->claimDispatch($form, $submission));
+            self::assertSame(
+                $paymentFirst ? 'Awaiting spam check' : 'Awaiting payment confirmation',
+                $payments->getDeliveryHoldReason($submission),
+            );
             if ($paymentFirst) {
                 $spamChecked = true;
             } else {
@@ -81,6 +86,7 @@ class MollieSubmissionPaymentsTest extends TestCase
             }
 
             self::assertTrue($payments->claimDispatch($form, $submission));
+            self::assertNull($payments->getDeliveryHoldReason($submission));
             self::assertFalse($payments->claimDispatch($form, $submission));
         } finally {
             $db->close();

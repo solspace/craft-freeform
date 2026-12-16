@@ -36,7 +36,7 @@ class SquarePaymentService
             || ($payment['amount_money']['currency'] ?? null) !== $currency
             || 0 !== ($payment['refunded_money']['amount'] ?? 0)
         ) {
-            throw new \InvalidArgumentException('Square did not confirm a completed payment for this form.');
+            throw new \InvalidArgumentException('Unable to verify the Square payment. If you see a charge, contact the site owner before trying again.');
         }
 
         return $payment;

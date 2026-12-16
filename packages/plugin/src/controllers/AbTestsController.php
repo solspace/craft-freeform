@@ -5,8 +5,10 @@ namespace Solspace\Freeform\controllers;
 use craft\db\Query;
 use craft\helpers\StringHelper;
 use Solspace\Freeform\Bundles\ABTesting\Providers\ABTestWinnerResolver;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\ErrorCollection;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Records\AbTests\AbTestRecord;
 use Solspace\Freeform\Records\AbTests\AbTestStatisticsRecord;
 use Solspace\Freeform\Records\AbTests\AbTestVariantRecord;
@@ -14,9 +16,23 @@ use Solspace\Freeform\Records\FormRecord;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class AbTestsController extends BaseController
+class AbTestsController extends BaseCpApiController
 {
     private const DASHBOARD_DAYS = 21;
+
+    public function beforeAction($action): bool
+    {
+        if (!parent::beforeAction($action)) {
+            return false;
+        }
+
+        PermissionHelper::requirePermission(match ($action->id) {
+            'post', 'delete' => Freeform::PERMISSION_AB_MANAGE,
+            default => Freeform::PERMISSION_AB_ACCESS,
+        });
+
+        return true;
+    }
 
     public function actionGetOne(int $id): Response
     {

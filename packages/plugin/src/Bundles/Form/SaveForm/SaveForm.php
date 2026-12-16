@@ -68,13 +68,8 @@ class SaveForm extends FeatureBundle
             return;
         }
 
-        $isLoaded = SaveFormsHelper::isLoaded($form);
         [$key, $token] = SaveFormsHelper::getTokens($form);
-
-        $record = null;
-        if ($isLoaded && $token && $key) {
-            $record = SavedFormRecord::findOne(['token' => $token]);
-        }
+        $record = SaveFormsHelper::getLoadedRecord($form, $key, $token);
 
         if (!$record) {
             $token = CryptoHelper::getUniqueToken();
@@ -195,7 +190,10 @@ class SaveForm extends FeatureBundle
             $returnUrl = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
             if (empty($returnUrl)) {
                 $currentUrl = \Craft::$app->request->getUrl();
-                $returnUrl = UrlHelper::url($currentUrl, ['session-token' => '{token}', 'key' => '{key}']);
+                $returnUrl = UrlHelper::url($currentUrl, [
+                    SaveFormsHelper::QUERY_TOKEN => '{token}',
+                    SaveFormsHelper::QUERY_KEY => '{key}',
+                ]);
             }
         }
 

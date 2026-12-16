@@ -7,6 +7,7 @@ use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Events\Forms\SetPropertiesEvent;
 use Solspace\Freeform\Events\Forms\ValidationEvent;
@@ -41,6 +42,8 @@ class CaptchasBundle extends FeatureBundle
         private FormMonitorProvider $formMonitorProvider,
     ) {
         $this->renderedManually = new \WeakMap();
+
+        Event::on(Form::class, Form::EVENT_REGISTER_CONTEXT, [$this, 'resetManualRendering']);
 
         Event::on(
             Form::class,
@@ -87,6 +90,12 @@ class CaptchasBundle extends FeatureBundle
             Form::EVENT_OUTPUT_AS_JSON,
             [$this, 'attachToJson']
         );
+    }
+
+    public function resetManualRendering(RegisterContextEvent $event): void
+    {
+        // Separate embeds can reuse the same Form object during one request.
+        unset($this->renderedManually[$event->getForm()]);
     }
 
     public function renderCaptchaManually(RenderTagEvent $event): void

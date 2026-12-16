@@ -25,6 +25,17 @@ final class NotificationDelivery
 {
     private const PREFIX = 'freeform:notification-review:';
     private const TTL = 600;
+    private const STORED_OPERATORS = [
+        ...LayoutTools::OPERATORS,
+        Condition::TYPE_GREATER_THAN,
+        Condition::TYPE_GREATER_THAN_OR_EQUALS,
+        Condition::TYPE_LESS_THAN,
+        Condition::TYPE_LESS_THAN_OR_EQUALS,
+        Condition::TYPE_STARTS_WITH,
+        Condition::TYPE_ENDS_WITH,
+        Condition::TYPE_IS_ONE_OF,
+        Condition::TYPE_IS_NOT_ONE_OF,
+    ];
 
     public static function conditions(array $conditions, string $combinator): array
     {
@@ -252,9 +263,7 @@ final class NotificationDelivery
             $impact['cc'] = $template->cc;
             $impact['bcc'] = $template->bcc;
             if (Conditional::class === $record->class) {
-                foreach (self::conditions($impact['conditions'], $impact['combinator'] ?? '') as $condition) {
-                    LayoutTools::field($target, $condition['field']);
-                }
+                self::validateStoredRule($target, $impact['conditions'], $impact['combinator']);
             }
             if (EmailNotification::class === $record->class) {
                 if (!$impact['emailField']) {
@@ -266,5 +275,18 @@ final class NotificationDelivery
         }
 
         return [$impact, hash('sha256', json_encode([$impact, $record->metadata, $record->dateUpdated, $template], \JSON_THROW_ON_ERROR))];
+    }
+
+    private static function validateStoredRule(Form $form, array $conditions, ?string $combinator): void
+    {
+        if (!$conditions || !\in_array($combinator, ['and', 'or'], true)) {
+            throw new ToolCallException('Check the existing notification rule in the builder before enabling delivery.');
+        }
+
+        foreach ($conditions as $condition) {
+            if (null === $condition['field'] || !$form->get($condition['field']) || !\in_array($condition['operator'], self::STORED_OPERATORS, true)) {
+                throw new ToolCallException('Check the existing notification rule in the builder before enabling delivery.');
+            }
+        }
     }
 }

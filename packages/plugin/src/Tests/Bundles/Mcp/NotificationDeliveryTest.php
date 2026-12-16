@@ -50,6 +50,23 @@ class NotificationDeliveryTest extends TestCase
         }
     }
 
+    public function testDeliveryReviewAcceptsExistingBuilderOperators(): void
+    {
+        $field = $this->createStub(FieldInterface::class);
+        $form = $this->createMock(Form::class);
+        $form->expects(self::exactly(2))->method('get')->willReturn($field);
+        $conditions = [
+            ['field' => 'location', 'operator' => Condition::TYPE_IS_ONE_OF, 'value' => '["north","south"]'],
+            ['field' => 'quantity', 'operator' => Condition::TYPE_GREATER_THAN, 'value' => '10'],
+        ];
+
+        $review = new \ReflectionMethod(NotificationDelivery::class, 'validateStoredRule');
+        $review->invoke(null, $form, $conditions, 'and');
+
+        $this->expectException(ToolCallException::class);
+        NotificationDelivery::conditions($conditions, 'and');
+    }
+
     public function testFreeformEvaluatesOnlyMatchingCampRoutes(): void
     {
         $field = $this->createStub(FieldInterface::class);

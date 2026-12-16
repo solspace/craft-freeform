@@ -191,7 +191,7 @@ final class WorkflowTools
      * @param null|string $recipient  One email address for a team notification. Use this or emailField.
      * @param null|string $emailField form Email field handle for a visitor notification
      */
-    #[McpTool(name: 'freeform.notifications.draft', description: 'Create a disabled draft or replace a disabled route by notification UID. Use an existing templateId or supply an inline subject and body. Pro team routes accept conditions using stored field values. Omit conditions for unconditional delivery.', annotations: new ToolAnnotations(destructiveHint: false))]
+    #[McpTool(name: 'freeform.notifications.draft', description: 'Create a disabled draft or replace a disabled route by notification UID. Use a templateId from freeform.notifications.templates or supply an inline subject and body. Pro team routes accept conditions using stored field values. Omit conditions for unconditional delivery.', annotations: new ToolAnnotations(destructiveHint: false))]
     #[RequiresPermission('accessCp')]
     #[RequiresPermission('accessPlugin-freeform')]
     #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
@@ -203,6 +203,7 @@ final class WorkflowTools
         ?string $body = null,
         ?string $recipient = null,
         ?string $emailField = null,
+        ?string $templateId = null,
         #[Schema(maxItems: 50, items: ['type' => 'object', 'required' => ['field', 'operator'], 'additionalProperties' => false, 'properties' => [
             'field' => ['type' => 'string'],
             'operator' => ['type' => 'string', 'enum' => LayoutTools::OPERATORS],
@@ -212,7 +213,6 @@ final class WorkflowTools
         #[Schema(enum: ['and', 'or'])]
         string $combinator = 'and',
         ?string $notification = null,
-        ?string $templateId = null,
     ): array {
         return Access::editForm($form, $site, static function (Form $target) use ($name, $subject, $body, $recipient, $emailField, $conditions, $combinator, $notification, $templateId): array {
             [$type, $delivery] = self::notificationTarget($target, $recipient, $emailField, (bool) $conditions);

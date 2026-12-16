@@ -206,7 +206,7 @@ class ImportController extends BaseCpApiController
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
         if (FileExportReader::class === $exporter) {
-            PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+            PermissionHelper::requirePermission(Freeform::PERMISSION_DATA_IMPORT);
 
             return;
         }

@@ -29,7 +29,7 @@ class ExportController extends BaseCpApiController
         }
 
         PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
-        PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_DATA_EXPORT);
 
         return true;
     }

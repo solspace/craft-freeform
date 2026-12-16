@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Permissions;
 
 use craft\events\RegisterUserPermissionsEvent;
+use craft\services\ProjectConfig;
 use craft\services\UserPermissions;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -19,6 +20,12 @@ class PermissionsBundle extends FeatureBundle
             UserPermissions::EVENT_REGISTER_PERMISSIONS,
             [$this, 'loadPermissions'],
         );
+
+        $path = ProjectConfig::PATH_USER_GROUPS.'.{uid}.permissions';
+        \Craft::$app->getProjectConfig()
+            ->onAdd($path, [DataUtilityPermissionUpgrade::class, 'applyGroupConfig'])
+            ->onUpdate($path, [DataUtilityPermissionUpgrade::class, 'applyGroupConfig'])
+        ;
     }
 
     public function loadPermissions(RegisterUserPermissionsEvent $event): void
@@ -214,7 +221,9 @@ class PermissionsBundle extends FeatureBundle
                     ],
                 ],
             ],
-            Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS => ['label' => Freeform::t('Access Import/Export Data Utility')],
+            Freeform::PERMISSION_DATA_IMPORT => ['label' => Freeform::t('Import Freeform Data')],
+            Freeform::PERMISSION_DATA_EXPORT => ['label' => Freeform::t('Export Freeform Data')],
+            Freeform::PERMISSION_FORM_MERGE => ['label' => Freeform::t('Merge Forms')],
         ];
     }
 

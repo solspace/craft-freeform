@@ -41,7 +41,7 @@ class BackupExportPermissionsTest extends TestCase
 
         PermissionHelper::asAuthenticatedUser(
             static fn () => BackupExportPermissions::requireExportAccess(['integrations' => ['selected']]),
-            [strtolower(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS)],
+            [strtolower(Freeform::PERMISSION_DATA_EXPORT)],
         );
     }
 
@@ -51,7 +51,7 @@ class BackupExportPermissionsTest extends TestCase
             self::assertTrue(BackupExportPermissions::canExport('integrations'));
             BackupExportPermissions::requireExportAccess(['integrations' => ['selected']]);
         }, array_map('strtolower', [
-            Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS,
+            Freeform::PERMISSION_DATA_EXPORT,
             Freeform::PERMISSION_INTEGRATIONS_MANAGE,
         ]));
     }
@@ -65,7 +65,7 @@ class BackupExportPermissionsTest extends TestCase
                 'notification' => [],
                 'templates' => ['notification' => ['selected']],
             ]),
-            [strtolower(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS)],
+            [strtolower(Freeform::PERMISSION_DATA_EXPORT)],
         );
     }
 }

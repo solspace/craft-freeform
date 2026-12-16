@@ -21,7 +21,6 @@ class ExportService extends BaseService
     public function getOverviewCards(): array
     {
         $canAccessForms = PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_ACCESS);
-        $canAccessData = $canAccessForms && PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
 
         $cards = [
             [
@@ -45,14 +44,14 @@ class ExportService extends BaseService
                 'description' => Freeform::t('Download selected forms, submissions, and related settings as a backup or for transfer to another site.'),
                 'url' => 'freeform/export/forms',
                 'icon' => 'download',
-                'canAccess' => $canAccessData,
+                'canAccess' => $canAccessForms && PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_EXPORT),
             ],
             [
                 'title' => Freeform::t('Import Freeform Data'),
                 'description' => Freeform::t('Upload a Freeform export file to bring forms, submissions, and related settings into this site.'),
                 'url' => 'freeform/import/forms',
                 'icon' => 'upload',
-                'canAccess' => $canAccessData,
+                'canAccess' => $canAccessForms && PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_IMPORT),
             ],
         ];
 
@@ -92,7 +91,8 @@ class ExportService extends BaseService
     {
         $canAccessProfiles = PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_PROFILES_ACCESS);
         $canAccessNotifications = PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_ACCESS);
-        $canAccessExport = PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        $canAccessExport = PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_EXPORT);
+        $canAccessImport = PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_IMPORT);
 
         $navigation = [
             ['heading' => Freeform::t('Export')],

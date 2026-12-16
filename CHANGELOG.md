@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed compatibility with FPDI 2.6.12 when reading PDF choice fields.
+- Updated the builder's `semver` dependencies.
+
 ### Upgrade notes
 
 - **Control panel permissions.** Review delegated roles before deploying. Opening a builder configuration requires **Manage All Forms** or permission to manage that form. Asset previews follow Craft asset permissions. Export profiles and survey results require permission to read the associated form's submissions. A/B tests and email templates enforce their respective access and management permissions. Builder provider lookups require permission to manage the form. **Access Integrations** allows viewing site-wide integration settings. Viewing encrypted properties, linking OAuth, or disabling or deleting a Form Monitor account requires **Manage Integrations**.
@@ -9,6 +14,7 @@
 - **Stripe and Square.** Stripe retains saved form state while payment is pending and still keeps a submission when Stripe confirms a failure. If you use a custom Stripe return handler, preserve the PaymentIntent and Freeform integration identifiers supplied by the checkout. Let active Square checkouts finish before deploying. Freeform verifies completed Square payments against the form and field recorded at payment creation, so a payment captured just before the update may require manual reconciliation.
 - **Mollie.** Freeform saves a verified pending submission so checkout can continue. Built-in notifications, webhooks, and integrations run after Mollie confirms payment and any required spam check passes. Verify that payment confirmation reaches Freeform through your configured webhook. Custom listeners that fulfill orders should check the payment state, because the form's after-submit event can still run while payment is pending.
 - **Headless forms and quick save.** Uploads have a requester-level limit in addition to the configured field limit. Clients should handle HTTP 429 and respect `Retry-After` when supplied, especially when many visitors share an IP address. Hidden or locked profile fields use provider defaults. Supply a provider default for any required protected field that clients previously populated. Quick saves count toward the saved-form session limit. Drafts already saved before the update remain resumable until they expire under the existing retention setting. The session limit applies to drafts created after the update.
+- **Save & Continue Later.** Valid resume links still work. Freeform removes resume credentials from the submission's recorded source URL. If a custom export or integration reads those parameters from the source URL, update it to use the submission ID or another non-sensitive reference.
 
 ## 5.19.9 - 2026-12-15
 

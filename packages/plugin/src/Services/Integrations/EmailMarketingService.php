@@ -24,14 +24,19 @@ class EmailMarketingService extends IntegrationsService
 {
     private array $cache = [];
 
-    public function getListObjectById(?int $id): ?ListObject
+    public function getListObjectById(?int $id, ?int $integrationId = null): ?ListObject
     {
         if (!$id) {
             return null;
         }
 
-        if (!\array_key_exists($id, $this->cache)) {
-            $record = EmailMarketingListRecord::findOne(['id' => $id]);
+        $key = $id.':'.$integrationId;
+        if (!\array_key_exists($key, $this->cache)) {
+            $criteria = ['id' => $id];
+            if (null !== $integrationId) {
+                $criteria['integrationId'] = $integrationId;
+            }
+            $record = EmailMarketingListRecord::findOne($criteria);
             $object = null;
             if ($record) {
                 $object = new ListObject(
@@ -42,10 +47,10 @@ class EmailMarketingService extends IntegrationsService
                 );
             }
 
-            $this->cache[$id] = $object;
+            $this->cache[$key] = $object;
         }
 
-        return $this->cache[$id];
+        return $this->cache[$key];
     }
 
     /**

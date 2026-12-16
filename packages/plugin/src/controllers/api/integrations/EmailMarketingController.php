@@ -3,15 +3,11 @@
 namespace Solspace\Freeform\controllers\api\integrations;
 
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
-use Solspace\Freeform\controllers\BaseCpApiController;
-use Solspace\Freeform\Freeform;
-use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\EmailMarketingIntegrationInterface;
 use Solspace\Freeform\Services\Integrations\EmailMarketingService;
-use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class EmailMarketingController extends BaseCpApiController
+class EmailMarketingController extends BaseBuilderIntegrationController
 {
     public function __construct(
         $id,
@@ -24,15 +20,8 @@ class EmailMarketingController extends BaseCpApiController
 
     public function actionLists(): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
-
-        $id = $this->request->get('id');
+        $integration = $this->getBuilderIntegration((int) $this->request->get('id'), EmailMarketingIntegrationInterface::class);
         $refresh = $this->request->get('refresh', false);
-
-        $integration = Freeform::getInstance()->integrations->getIntegrationObjectById($id);
-        if (!$integration instanceof EmailMarketingIntegrationInterface) {
-            throw new NotFoundHttpException('Integration not found');
-        }
 
         $lists = $this->emailMarketingService->getLists($integration, $refresh);
 
@@ -46,26 +35,16 @@ class EmailMarketingController extends BaseCpApiController
 
     public function actionFields(string $category): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
-
-        $id = $this->request->get('id');
+        $integration = $this->getBuilderIntegration((int) $this->request->get('id'), EmailMarketingIntegrationInterface::class);
         $refresh = $this->request->get('refresh', false);
-        if (!$id) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
-        $integration = Freeform::getInstance()->integrations->getIntegrationObjectById($id);
-        if (!$integration instanceof EmailMarketingIntegrationInterface) {
-            throw new NotFoundHttpException('Integration not found');
-        }
 
         $listId = $this->request->get('mailingListId');
-        $list = $this->getEmailMarketingService()->getListObjectById((int) $listId);
+        $list = $this->emailMarketingService->getListObjectById((int) $listId, $integration->getId());
         if (!$list) {
             return $this->asSerializedJson([]);
         }
 
-        $fields = $this->getEmailMarketingService()->getFields($list, $integration, $category, $refresh);
+        $fields = $this->emailMarketingService->getFields($list, $integration, $category, $refresh);
 
         $payload = [];
         foreach ($fields as $field) {

@@ -2,28 +2,14 @@
 
 namespace Solspace\Freeform\controllers\api\integrations;
 
-use Solspace\Freeform\controllers\BaseCpApiController;
-use Solspace\Freeform\Freeform;
-use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegrationInterface;
-use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class CrmController extends BaseCpApiController
+class CrmController extends BaseBuilderIntegrationController
 {
     public function actionFields(string $category): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS);
-
-        $id = $this->request->get('id');
-        if (!$id) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
-        $integration = Freeform::getInstance()->integrations->getIntegrationObjectById($id);
-        if (!$integration instanceof CRMIntegrationInterface) {
-            throw new NotFoundHttpException('Integration not found');
-        }
+        $integration = $this->getBuilderIntegration((int) $this->request->get('id'), CRMIntegrationInterface::class);
 
         $refresh = $this->request->get('refresh', false);
         $fields = $this->getCrmService()->getFields($integration, $category, $refresh);

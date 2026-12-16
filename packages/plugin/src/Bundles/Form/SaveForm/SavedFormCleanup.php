@@ -40,7 +40,7 @@ class SavedFormCleanup
 
         $query = (new Query())
             ->from(SavedFormRecord::TABLE)
-            ->where(['sessionId' => $sessionId])
+            ->where(['sessionId' => $sessionId, 'countsTowardSessionLimit' => true])
             ->orderBy(['dateUpdated' => \SORT_DESC, 'id' => \SORT_DESC])
             ->offset($limit)
         ;

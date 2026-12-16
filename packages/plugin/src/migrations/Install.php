@@ -435,6 +435,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('formId', $this->integer()->notNull())
                 ->addField('token', $this->string(100)->notNull())
                 ->addField('payload', $this->longText())
+                ->addField('countsTowardSessionLimit', $this->boolean())
                 ->addIndex(['token'])
                 ->addIndex(['dateCreated'])
                 ->addIndex(['sessionId'])

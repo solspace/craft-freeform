@@ -54,6 +54,7 @@ class SavedFormCleanupTest extends TestCase
             'sessionId' => 'varchar(100) NOT NULL',
             'payload' => 'text NOT NULL',
             'dateUpdated' => 'datetime NOT NULL',
+            'countsTowardSessionLimit' => 'boolean',
         ])->execute();
         $this->cleanup = new SavedFormCleanup($this->db);
     }
@@ -120,6 +121,33 @@ class SavedFormCleanupTest extends TestCase
         }
         $this->cleanup->purgeForSession('session', 2);
         self::assertCount($listen ? 1 : 0, $this->events);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testPreUpgradeDraftsKeepTheirNormalExpirationAndDoNotConsumeTheNewQuota(bool $listen): void
+    {
+        $this->seed(1, '2026-10-01 11:59:59', countsTowardSessionLimit: null);
+        $this->seed(2, '2026-10-29 12:00:00', countsTowardSessionLimit: null);
+        $this->seed(3, '2026-10-28 12:00:00');
+        $this->seed(4, '2026-10-29 11:00:00');
+        $this->seed(5, '2026-10-29 12:00:00');
+        if ($listen) {
+            $this->listen();
+        }
+
+        $this->cleanup->purgeForSession('session', 2);
+        self::assertSame([1, 2, 4, 5], $this->ids());
+
+        $this->cleanup->purgeExpired(new \DateTimeImmutable('2026-10-01T12:00:00Z'), 28);
+        self::assertSame([2, 4, 5], $this->ids());
+
+        if ($listen) {
+            self::assertSame(
+                ['session_limit', 'ttl_expired'],
+                array_map(static fn (SavedFormsPurgedEvent $event): string => $event->reason, $this->events),
+            );
+        }
     }
 
     #[TestWith(['session', 0])]
@@ -346,8 +374,13 @@ class SavedFormCleanupTest extends TestCase
         }
     }
 
-    private function seed(int $id, string $dateUpdated = '2026-09-01 12:00:00', string $sessionId = 'session', int $formId = 7): void
-    {
+    private function seed(
+        int $id,
+        string $dateUpdated = '2026-09-01 12:00:00',
+        string $sessionId = 'session',
+        int $formId = 7,
+        ?bool $countsTowardSessionLimit = true,
+    ): void {
         $this->db->createCommand()->insert(SavedFormRecord::TABLE, [
             'id' => $id,
             'formId' => $formId,
@@ -355,6 +388,7 @@ class SavedFormCleanupTest extends TestCase
             'sessionId' => $sessionId,
             'payload' => 'encrypted-private-data',
             'dateUpdated' => $dateUpdated,
+            'countsTowardSessionLimit' => $countsTowardSessionLimit,
         ])->execute();
     }
 

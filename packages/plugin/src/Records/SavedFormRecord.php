@@ -10,6 +10,7 @@ use craft\db\ActiveRecord;
  * @property int    $formId
  * @property string $token
  * @property string $payload
+ * @property ?bool  $countsTowardSessionLimit
  */
 class SavedFormRecord extends ActiveRecord
 {
@@ -18,5 +19,14 @@ class SavedFormRecord extends ActiveRecord
     public static function tableName(): string
     {
         return self::TABLE;
+    }
+
+    public function beforeSave($insert): bool
+    {
+        if ($insert) {
+            $this->countsTowardSessionLimit = true;
+        }
+
+        return parent::beforeSave($insert);
     }
 }

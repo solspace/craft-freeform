@@ -7,6 +7,7 @@ use craft\web\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\controllers\AbTestsController;
 use Solspace\Freeform\controllers\api\AutosuggestController;
 use Solspace\Freeform\controllers\api\fields\GroupsController;
 use Solspace\Freeform\controllers\api\forms\LayoutController;
@@ -24,6 +25,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 
 #[CoversClass(BaseCpApiController::class)]
+#[CoversClass(AbTestsController::class)]
 #[CoversClass(BaseBuilderIntegrationController::class)]
 #[CoversClass(GroupsController::class)]
 #[CoversClass(LayoutController::class)]
@@ -66,6 +68,46 @@ class ControlPanelApiPermissionsTest extends TestCase
         }
 
         self::assertTrue($controller->beforeAction(new Action('env', $controller)));
+    }
+
+    #[TestWith(['list', Freeform::PERMISSION_AB_ACCESS])]
+    #[TestWith(['get-one', Freeform::PERMISSION_AB_ACCESS])]
+    #[TestWith(['statistics', Freeform::PERMISSION_AB_ACCESS])]
+    #[TestWith(['dashboard', Freeform::PERMISSION_AB_ACCESS])]
+    #[TestWith(['post', Freeform::PERMISSION_AB_MANAGE])]
+    #[TestWith(['delete', Freeform::PERMISSION_AB_MANAGE])]
+    public function testAbTestActionAllowsItsRequiredPermission(string $actionId, string $permission): void
+    {
+        $request = $this->configureApp(true, ['accessCp', 'accessPlugin-freeform', strtolower($permission)]);
+        $controller = (new \ReflectionClass(AbTestsController::class))->newInstanceWithoutConstructor();
+        $controller->request = $request;
+        $controller->enableCsrfValidation = false;
+
+        self::assertTrue($controller->beforeAction(new Action($actionId, $controller)));
+    }
+
+    #[TestWith(['dashboard', []])]
+    #[TestWith(['post', [Freeform::PERMISSION_AB_ACCESS]])]
+    #[TestWith(['delete', [Freeform::PERMISSION_AB_ACCESS]])]
+    public function testAbTestActionRejectsInsufficientPermissions(string $actionId, array $permissions): void
+    {
+        $request = $this->configureApp(true, ['accessCp', 'accessPlugin-freeform', ...array_map('strtolower', $permissions)]);
+        $controller = (new \ReflectionClass(AbTestsController::class))->newInstanceWithoutConstructor();
+        $controller->request = $request;
+        $controller->enableCsrfValidation = false;
+
+        $this->expectException(ForbiddenHttpException::class);
+        $controller->beforeAction(new Action($actionId, $controller));
+    }
+
+    public function testAbTestActionRequiresControlPanelRequest(): void
+    {
+        $request = $this->configureApp(false, ['accessCp', 'accessPlugin-freeform', strtolower(Freeform::PERMISSION_AB_ACCESS)]);
+        $controller = (new \ReflectionClass(AbTestsController::class))->newInstanceWithoutConstructor();
+        $controller->request = $request;
+
+        $this->expectException(BadRequestHttpException::class);
+        $controller->beforeAction(new Action('list', $controller));
     }
 
     #[TestWith([42, true])]

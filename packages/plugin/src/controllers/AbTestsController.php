@@ -16,14 +16,26 @@ use Solspace\Freeform\Records\FormRecord;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class AbTestsController extends BaseController
+class AbTestsController extends BaseCpApiController
 {
     private const DASHBOARD_DAYS = 21;
 
+    public function beforeAction($action): bool
+    {
+        if (!parent::beforeAction($action)) {
+            return false;
+        }
+
+        PermissionHelper::requirePermission(match ($action->id) {
+            'post', 'delete' => Freeform::PERMISSION_AB_MANAGE,
+            default => Freeform::PERMISSION_AB_ACCESS,
+        });
+
+        return true;
+    }
+
     public function actionGetOne(int $id): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_AB_ACCESS);
-
         $test = AbTestRecord::find()
             ->with('variants')
             ->where(['id' => $id])
@@ -39,8 +51,6 @@ class AbTestsController extends BaseController
 
     public function actionStatistics(): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_AB_ACCESS);
-
         $statistics = [];
 
         $data = (new Query())
@@ -85,8 +95,6 @@ class AbTestsController extends BaseController
 
     public function actionPost(?int $id = null): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_AB_MANAGE);
-
         $this->requirePostRequest();
         $post = $this->request->post();
 
@@ -154,8 +162,6 @@ class AbTestsController extends BaseController
 
     public function actionList(): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_AB_ACCESS);
-
         $tests = AbTestRecord::find()->with('variants')->all();
         $serialized = array_map([$this, 'serializeTest'], $tests);
 
@@ -164,8 +170,6 @@ class AbTestsController extends BaseController
 
     public function actionDelete(int $id): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_AB_MANAGE);
-
         $this->requirePostRequest();
 
         $record = AbTestRecord::findOne(['id' => $id]);
@@ -180,8 +184,6 @@ class AbTestsController extends BaseController
 
     public function actionDashboard(): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_AB_ACCESS);
-
         $winnerResolver = new ABTestWinnerResolver();
         $tests = AbTestRecord::find()->with('variants')->all();
         $formTitles = $this->getFormTitles($tests);

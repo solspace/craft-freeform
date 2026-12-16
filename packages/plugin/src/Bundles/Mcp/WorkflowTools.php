@@ -20,6 +20,7 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
+use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField as EmailNotification;
 use Solspace\Freeform\Records\Form\FormNotificationRecord;
 use Solspace\Freeform\Records\FormRecord;
@@ -186,11 +187,11 @@ final class WorkflowTools
     }
 
     /**
-     * @param string      $body       plain text with optional {formName} or {fieldHandle} placeholders
+     * @param null|string $body       plain text with optional {formName} or {fieldHandle} placeholders
      * @param null|string $recipient  One email address for a team notification. Use this or emailField.
      * @param null|string $emailField form Email field handle for a visitor notification
      */
-    #[McpTool(name: 'freeform.notifications.draft', description: 'Save a disabled draft with an existing templateId from freeform.notifications.templates or an inline plain-text subject and body.', annotations: new ToolAnnotations(destructiveHint: false))]
+    #[McpTool(name: 'freeform.notifications.draft', description: 'Create a disabled draft or replace a disabled route by notification UID. Use a templateId from freeform.notifications.templates or supply an inline subject and body. Pro team routes accept conditions using stored field values. Omit conditions for unconditional delivery.', annotations: new ToolAnnotations(destructiveHint: false))]
     #[RequiresPermission('accessCp')]
     #[RequiresPermission('accessPlugin-freeform')]
     #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
@@ -203,24 +204,76 @@ final class WorkflowTools
         ?string $recipient = null,
         ?string $emailField = null,
         ?string $templateId = null,
+        #[Schema(maxItems: 50, items: ['type' => 'object', 'required' => ['field', 'operator'], 'additionalProperties' => false, 'properties' => [
+            'field' => ['type' => 'string'],
+            'operator' => ['type' => 'string', 'enum' => LayoutTools::OPERATORS],
+            'value' => ['type' => 'string'],
+        ]])]
+        array $conditions = [],
+        #[Schema(enum: ['and', 'or'])]
+        string $combinator = 'and',
+        ?string $notification = null,
     ): array {
-        return Access::editForm($form, $site, static function (Form $target) use ($name, $subject, $body, $recipient, $emailField, $templateId): array {
-            [$type, $delivery] = self::notificationTarget($target, $recipient, $emailField);
+        return Access::editForm($form, $site, static function (Form $target) use ($name, $subject, $body, $recipient, $emailField, $conditions, $combinator, $notification, $templateId): array {
+            [$type, $delivery] = self::notificationTarget($target, $recipient, $emailField, (bool) $conditions);
             $name = Access::text($name, 100, true);
-            $template = self::resolveTemplate($target, $name, $templateId, $subject, $body);
+            $metadata = [];
+            if (null === $notification) {
+                $record = new FormNotificationRecord();
+                $record->formId = $target->getId();
+                $record->uid = StringHelper::UUID();
+                $record->class = $type;
+                $record->enabled = false;
+            } else {
+                $record = NotificationDelivery::find($target, $notification);
+                if ($record->enabled || $record->class !== $type) {
+                    throw new ToolCallException('Only disabled notifications of the same type can be updated.');
+                }
+                $metadata = (array) JsonHelper::decode($record->metadata);
+            }
 
-            $record = new FormNotificationRecord();
-            $record->formId = $target->getId();
-            $record->uid = StringHelper::UUID();
-            $record->class = $type;
-            $record->enabled = false;
-            $record->metadata = ['name' => $name, 'template' => $template] + $delivery;
+            $template = self::resolveTemplate($target, $name, $templateId, $subject, $body);
+            $rule = $conditions ? NotificationDelivery::saveRule($target, $record, $conditions, $combinator) : null;
+            if ($rule) {
+                $metadata['rule'] = $rule->uid;
+            }
+            $record->metadata = ['name' => $name, 'template' => $template] + $delivery + $metadata;
             if (!$record->save()) {
                 throw new ToolCallException('The notification draft could not be saved.');
+            }
+            if ($rule && null === $notification) {
+                NotificationDelivery::attach($record, $rule);
             }
 
             return ['notification' => $record->uid, 'name' => $name, 'enabled' => false];
         });
+    }
+
+    #[McpTool(name: 'freeform.notifications.list', description: 'List accessible notifications and team routing conditions for a form.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    #[RequiresPermission('accessCp')]
+    #[RequiresPermission('accessPlugin-freeform')]
+    #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
+    public function listNotifications(string $form, string $site): array
+    {
+        return Access::run(Freeform::PERMISSION_FORMS_ACCESS, static fn () => NotificationDelivery::listing(Access::form($form, Access::site($site))));
+    }
+
+    #[McpTool(name: 'freeform.notifications.request-delivery', description: 'Propose enabling or disabling a notification by UID. Review recipients and conditions before applying. Does not change delivery.', annotations: new ToolAnnotations(destructiveHint: false))]
+    #[RequiresPermission('accessCp')]
+    #[RequiresPermission('accessPlugin-freeform')]
+    #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
+    public function requestDelivery(string $form, string $site, string $notification, bool $enabled): array
+    {
+        return NotificationDelivery::request($form, $site, $notification, $enabled);
+    }
+
+    #[McpTool(name: 'freeform.notifications.apply-delivery', description: 'Apply a confirmed delivery change by reviewId only when Craft approval is disabled. Otherwise follow the private Craft link.', annotations: new ToolAnnotations(destructiveHint: true))]
+    #[RequiresPermission('accessCp')]
+    #[RequiresPermission('accessPlugin-freeform')]
+    #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
+    public function applyDelivery(string $reviewId): array
+    {
+        return NotificationDelivery::review($reviewId, true, true);
     }
 
     #[McpTool(name: 'freeform.notifications.templates', description: 'List existing notification templates available to a form without exposing their contents.', annotations: new ToolAnnotations(readOnlyHint: true))]
@@ -319,21 +372,25 @@ final class WorkflowTools
         Access::requireEditorOption('notifications.tab');
     }
 
-    private static function notificationTarget(Form $form, ?string $recipient, ?string $emailField): array
+    private static function notificationTarget(Form $form, ?string $recipient, ?string $emailField, bool $conditional = false): array
     {
         self::requireNotificationAccess();
         if ((null === $recipient) === (null === $emailField)) {
             throw new ToolCallException('Specify one recipient address or one Email field.');
         }
         if (null !== $recipient) {
-            Access::requireEditorOption('notifications.tab.'.Admin::class);
+            $type = $conditional ? Conditional::class : Admin::class;
+            Access::requireEditorOption('notifications.tab.'.$type);
             if (!filter_var($recipient, \FILTER_VALIDATE_EMAIL) || mb_strlen($recipient) > 254) {
                 throw new ToolCallException('Supply a valid recipient email address.');
             }
 
-            return [Admin::class, ['recipients' => [['email' => $recipient, 'name' => '']]]];
+            return [$type, ['recipients' => [['email' => $recipient, 'name' => '']]]];
         }
 
+        if ($conditional) {
+            throw new ToolCallException('Conditional routing requires a team recipient.');
+        }
         Access::requireEditorOption('notifications.tab.'.EmailNotification::class);
         $field = $form->getLayout()->getFields()->get($emailField);
         if (!$field instanceof EmailField || $field->getParentField()) {

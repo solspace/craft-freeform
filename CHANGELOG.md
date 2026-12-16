@@ -1,20 +1,35 @@
 # Solspace Freeform Changelog
 
-## Unreleased
+## 5.19.10 - 2026-12-16
+
+> [!IMPORTANT]
+> ### Upgrade notes
+> Update to **Craft 5.12.6 or later in the 5.x series** before or alongside Freeform 5.19.10. Let active Square checkouts and Freeform Data imports and exports finish before deploying. For guidance on Composer constraints, delegated permissions, custom payment handlers, and headless configurations, see the [Freeform 5.19.10 release notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/#v5-19-10).
+
+### Added
+- MCP can now set up notifications in Freeform Pro that go to different recipients based on form answers. You can review and approve delivery changes in Craft. [#2755](https://github.com/solspace/craft-freeform/pull/2755)
+
+### Changed
+- Split the Freeform Data utility permission into **Import Freeform Data**, **Export Freeform Data**, and **Merge Forms**. Users and groups with the old grant automatically receive all three. Administrators can adjust them individually after upgrading.
+- Quick Save now counts new drafts toward the existing per-session limit. Drafts saved before the upgrade remain resumable until they expire on their usual schedule.
 
 ### Fixed
+- MCP can now reuse existing email templates when drafting notifications, including on sites that store their templates in files. [#2752](https://github.com/solspace/craft-freeform/pull/2752)
+- Fixed missing CAPTCHA markup when a template manually renders CAPTCHA for multiple copies of the same form on one page. [#2714](https://github.com/solspace/craft-freeform/issues/2714#issuecomment-7773415259)
+- Fixed an error when **Create with AI** reads dropdown and multi-select options from fillable PDFs on sites using FPDI 2.6.12.
+- Stripe preserves the saved form while payment is pending and still records a submission when Stripe confirms a failed payment. Square verifies the payment against the form and payment field before finalizing the submission.
+- Mollie still saves pending submissions. Freeform's built-in notifications, webhooks, and integrations wait until payment is confirmed and any required spam checks pass. Repeated payment webhooks no longer rerun those actions.
 
-- Fixed compatibility with FPDI 2.6.12 when reading PDF choice fields.
-- Updated the builder's `semver` dependencies.
-
-### Upgrade notes
-
-- **Control panel permissions.** Review delegated roles before deploying. Opening a builder configuration requires **Manage All Forms** or permission to manage that form. Asset previews follow Craft asset permissions. Export profiles and survey results require permission to read the associated form's submissions. A/B tests and email templates enforce their respective access and management permissions. Builder provider lookups require permission to manage the form. **Access Integrations** allows viewing site-wide integration settings. Viewing encrypted properties, linking OAuth, or disabling or deleting a Form Monitor account requires **Manage Integrations**.
-- **Backups and migrations.** The old **Access Import/Export Data Utility** grant automatically becomes **Import Freeform Data**, **Export Freeform Data**, and **Merge Forms** for existing users and groups. Administrators can adjust these permissions individually in Craft after upgrading. Data transfers still require the permissions for the selected forms, submissions, integrations, and templates. Site-wide settings, limited-user mappings, and formatting or success template files require an administrator. Running an Express Forms or Formie migration requires **Create Forms**. Finish active imports and exports before deploying, or start them again afterward. Import archives must use relative template paths within the configured directories and contain regular template files. Replace symlinked template paths in an archive with regular files before importing it.
-- **Stripe and Square.** Stripe retains saved form state while payment is pending and still keeps a submission when Stripe confirms a failure. If you use a custom Stripe return handler, preserve the PaymentIntent and Freeform integration identifiers supplied by the checkout. Let active Square checkouts finish before deploying. Freeform verifies completed Square payments against the form and field recorded at payment creation, so a payment captured just before the update may require manual reconciliation.
-- **Mollie.** Freeform saves a verified pending submission so checkout can continue. Built-in notifications, webhooks, and integrations run after Mollie confirms payment and any required spam check passes. Verify that payment confirmation reaches Freeform through your configured webhook. Custom listeners that fulfill orders should check the payment state, because the form's after-submit event can still run while payment is pending.
-- **Headless forms and quick save.** Uploads have a requester-level limit in addition to the configured field limit. Clients should handle HTTP 429 and respect `Retry-After` when supplied, especially when many visitors share an IP address. Hidden or locked profile fields use provider defaults. Supply a provider default for any required protected field that clients previously populated. Quick saves count toward the saved-form session limit. Drafts already saved before the update remain resumable until they expire under the existing retention setting. The session limit applies to drafts created after the update.
-- **Save & Continue Later.** Valid resume links still work. Freeform removes resume credentials from the submission's recorded source URL. If a custom export or integration reads those parameters from the source URL, update it to use the submission ID or another non-sensitive reference.
+### Security
+- Raised the minimum Craft version to 5.12.6 to pick up Craft’s security fix. [Craft security advisory](https://github.com/craftcms/cms/security/advisories/GHSA-vr5f-x4ch-vcpx)
+- Raised the minimum versions of Guzzle, Guzzle PSR-7, FPDI, PhpSpreadsheet, Symfony Filesystem, ExpressionLanguage, and Serializer to patched releases on their supported branches. The development requirements now also use patched versions of PHPUnit and PHP_CodeSniffer.
+- Enforced the relevant permissions for opening forms in the builder, previewing assets, running saved exports, viewing survey results, and managing A/B tests and email templates.
+- Restricted sensitive integration settings and account changes to staff with **Manage Integrations**. Form editors can still load field mappings for forms they can manage.
+- Enforced permissions for data included in Freeform Data transfers and restricted archived template files to their configured directories. Full-site backups and restores require a Craft administrator. Express Forms and Formie migrations require **Create Forms**.
+- Limited headless drag-and-drop uploads per requester and form field. Fields marked hidden or locked in a headless profile use server-side defaults.
+- Strengthened Save & Continue Later resume validation and removed resume credentials from recorded submission source URLs.
+- Updated the `semver` build dependencies to 6.3.2 and 7.8.6 to address two Dependabot alerts.
+- Updated Vite to 8.2.6 to address a critical vulnerability in network-exposed development servers. [Vite security advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)
 
 ## 5.19.9 - 2026-12-15
 

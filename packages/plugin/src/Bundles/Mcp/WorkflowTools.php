@@ -190,43 +190,31 @@ final class WorkflowTools
      * @param null|string $recipient  One email address for a team notification. Use this or emailField.
      * @param null|string $emailField form Email field handle for a visitor notification
      */
-    #[McpTool(name: 'freeform.notifications.draft', description: 'Save a disabled notification draft with an inline plain-text template. Delivery can be enabled in the Craft builder after review.', annotations: new ToolAnnotations(destructiveHint: false))]
+    #[McpTool(name: 'freeform.notifications.draft', description: 'Save a disabled draft with an existing templateId from freeform.notifications.templates or an inline plain-text subject and body.', annotations: new ToolAnnotations(destructiveHint: false))]
     #[RequiresPermission('accessCp')]
     #[RequiresPermission('accessPlugin-freeform')]
     #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
-    public function draftNotification(string $form, string $site, string $name, string $subject, string $body, ?string $recipient = null, ?string $emailField = null): array
-    {
-        return Access::editForm($form, $site, static function (Form $target) use ($name, $subject, $body, $recipient, $emailField): array {
+    public function draftNotification(
+        string $form,
+        string $site,
+        string $name,
+        ?string $subject = null,
+        ?string $body = null,
+        ?string $recipient = null,
+        ?string $emailField = null,
+        ?string $templateId = null,
+    ): array {
+        return Access::editForm($form, $site, static function (Form $target) use ($name, $subject, $body, $recipient, $emailField, $templateId): array {
             [$type, $delivery] = self::notificationTarget($target, $recipient, $emailField);
-            $policy = FormWizardNotificationService::policy(Freeform::getInstance()->getSettings(), true, PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE));
-            if (!$policy['canCreateNotificationTemplates'] || Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE !== $policy['notificationTemplateStorage']) {
-                throw new ToolCallException('Saving inline notification drafts requires permission to create database templates in this installation.');
-            }
             $name = Access::text($name, 100, true);
-            $subject = self::notificationText($target, $subject, 200, false);
-            $body = self::notificationText($target, $body, 5000, true);
-
-            $template = NotificationTemplateRecord::create();
-            $template->name = $name;
-            $template->handle = 'mcp_'.str_replace('-', '', StringHelper::UUID());
-            $template->formId = 'form' === $policy['notificationTemplateScope'] ? $target->getId() : null;
-            $template->subject = self::compilePlaceholders($subject, false);
-            if (mb_strlen($template->subject) > 255) {
-                throw new ToolCallException('Shorten the subject or use fewer placeholders.');
-            }
-            $template->bodyText = self::compilePlaceholders($body, false);
-            $template->bodyHtml = nl2br(self::compilePlaceholders(htmlspecialchars($body, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8'), true));
-            $template->autoText = false;
-            if (!$template->save()) {
-                throw new ToolCallException('The notification template could not be saved.');
-            }
+            $template = self::resolveTemplate($target, $name, $templateId, $subject, $body);
 
             $record = new FormNotificationRecord();
             $record->formId = $target->getId();
             $record->uid = StringHelper::UUID();
             $record->class = $type;
             $record->enabled = false;
-            $record->metadata = ['name' => $name, 'template' => (int) $template->id] + $delivery;
+            $record->metadata = ['name' => $name, 'template' => $template] + $delivery;
             if (!$record->save()) {
                 throw new ToolCallException('The notification draft could not be saved.');
             }
@@ -235,12 +223,105 @@ final class WorkflowTools
         });
     }
 
-    private static function notificationTarget(Form $form, ?string $recipient, ?string $emailField): array
+    #[McpTool(name: 'freeform.notifications.templates', description: 'List existing notification templates available to a form without exposing their contents.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    #[RequiresPermission('accessCp')]
+    #[RequiresPermission('accessPlugin-freeform')]
+    #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
+    public function notificationTemplates(string $form, string $site): array
+    {
+        return Access::run(Freeform::PERMISSION_FORMS_ACCESS, static function () use ($form, $site): array {
+            $target = Access::form($form, Access::site($site));
+            Access::requireAllFormSites($target);
+            self::requireNotificationAccess();
+            $templates = [];
+            foreach (self::templates($target) as $template) {
+                $templates[] = ['templateId' => (string) $template->id, 'name' => $template->name];
+            }
+
+            return compact('templates');
+        });
+    }
+
+    private static function resolveTemplate(Form $target, string $name, ?string $templateId, ?string $subject, ?string $body): int|string
+    {
+        if (null !== $templateId) {
+            if (null !== $subject || null !== $body) {
+                throw new ToolCallException('Use either templateId or inline subject and body.');
+            }
+
+            return self::template($target, $templateId);
+        }
+        if (null === $subject || null === $body) {
+            throw new ToolCallException('Provide templateId or both subject and body.');
+        }
+        $policy = FormWizardNotificationService::policy(Freeform::getInstance()->getSettings(), true, PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE));
+        if (Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE !== $policy['notificationTemplateStorage']) {
+            throw new ToolCallException('This site defaults to file templates. Pass a templateId from freeform.notifications.templates instead of subject and body.');
+        }
+        if (!$policy['canCreateNotificationTemplates']) {
+            throw new ToolCallException('Inline drafts require builder template creation and, for global templates, Manage Notifications permission.');
+        }
+
+        $subject = self::notificationText($target, $subject, 200, false);
+        $body = self::notificationText($target, $body, 5000, true);
+
+        $template = NotificationTemplateRecord::create();
+        $template->name = $name;
+        $template->handle = 'mcp_'.str_replace('-', '', StringHelper::UUID());
+        $template->formId = 'form' === $policy['notificationTemplateScope'] ? $target->getId() : null;
+        $template->subject = self::compilePlaceholders($subject, false);
+        if (mb_strlen($template->subject) > 255) {
+            throw new ToolCallException('Shorten the subject or use fewer placeholders.');
+        }
+        $template->bodyText = self::compilePlaceholders($body, false);
+        $template->bodyHtml = nl2br(self::compilePlaceholders(htmlspecialchars($body, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8'), true));
+        $template->autoText = false;
+        if (!$template->save()) {
+            throw new ToolCallException('The notification template could not be saved.');
+        }
+
+        return (int) $template->id;
+    }
+
+    private static function template(Form $form, string $id): int|string
+    {
+        foreach (self::templates($form) as $template) {
+            if ((string) $template->id === $id) {
+                return $template->id;
+            }
+        }
+
+        throw new ToolCallException('Choose a templateId available to this form from freeform.notifications.templates.');
+    }
+
+    private static function templates(Form $form): array
+    {
+        $settings = Freeform::getInstance()->getSettings();
+        $provider = \Craft::$container->get(NotificationTemplateProvider::class);
+        $templates = Settings::EMAIL_TEMPLATE_METHOD_GLOBAL === $settings->emailTemplateMethod ? [] : $provider->getFormTemplates($form->getId());
+        if (Settings::EMAIL_TEMPLATE_METHOD_FORM !== $settings->emailTemplateMethod) {
+            if (Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES !== $settings->emailTemplateStorageType) {
+                $templates = array_merge($templates, $provider->getDatabaseTemplates());
+            }
+            if (Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE !== $settings->emailTemplateStorageType) {
+                $templates = array_merge($templates, $provider->getFileTemplates());
+            }
+        }
+
+        return $templates;
+    }
+
+    private static function requireNotificationAccess(): void
     {
         if (!PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS)) {
             throw new ToolCallException('You do not have permission to configure notifications.');
         }
         Access::requireEditorOption('notifications.tab');
+    }
+
+    private static function notificationTarget(Form $form, ?string $recipient, ?string $emailField): array
+    {
+        self::requireNotificationAccess();
         if ((null === $recipient) === (null === $emailField)) {
             throw new ToolCallException('Specify one recipient address or one Email field.');
         }

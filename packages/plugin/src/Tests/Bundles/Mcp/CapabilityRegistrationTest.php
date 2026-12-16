@@ -22,7 +22,7 @@ class CapabilityRegistrationTest extends TestCase
         Event::trigger(Mcp::class, Mcp::EVENT_REGISTER_CAPABILITY_TYPES, $event);
 
         $tools = (new CapabilityRegistry($event->types))->definitions()->getTools();
-        self::assertCount(30, $tools);
+        self::assertCount(31, $tools);
         self::assertSame(
             ['handle', 'type', 'label'],
             $tools['freeform.forms.create']->tool->inputSchema['properties']['fields']['items']['required'],
@@ -51,6 +51,10 @@ class CapabilityRegistrationTest extends TestCase
         self::assertFalse($tools['freeform.fields.request-removal']->tool->annotations->destructiveHint);
         self::assertTrue($tools['freeform.fields.remove']->tool->annotations->destructiveHint);
         self::assertSame(['reviewId'], $tools['freeform.fields.remove']->tool->inputSchema['required']);
+        $draft = $tools['freeform.notifications.draft']->tool->inputSchema;
+        self::assertSame(['form', 'site', 'name'], $draft['required']);
+        self::assertArrayHasKey('templateId', $draft['properties']);
+        self::assertTrue($tools['freeform.notifications.templates']->tool->annotations->readOnlyHint);
         $writes = [
             'freeform.forms.create', 'freeform.fields.update', 'freeform.fields.add', 'freeform.fields.request-removal', 'freeform.fields.remove', 'freeform.translations.save',
             'freeform.forms.duplicate', 'freeform.pages.update', 'freeform.pages.add', 'freeform.fields.move', 'freeform.rules.set-field',

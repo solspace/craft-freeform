@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Bundles\Permissions;
 
 use craft\events\RegisterUserPermissionsEvent;
 use craft\services\UserPermissions;
+use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveysBundle;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
@@ -53,6 +54,9 @@ class PermissionsBundle extends FeatureBundle
             $this->getSubmissionPermissions($readPermissions, $managePermissions),
             $this->getFormPermissions($formPermissions),
             $this->getAbPermissions(),
+            $this->plugin()->isPro() ? [
+                SurveysBundle::PERMISSION_SURVEYS_ACCESS => ['label' => Freeform::t('Access Surveys & Polls')],
+            ] : [],
             $this->getIntegrationPermissions(),
             $this->getNotificationPermissions(),
             $this->getPdfTemplatePermissions(),

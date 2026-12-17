@@ -29,7 +29,7 @@ final class PdfChoiceFieldExtractor
             private int $depth = 0;
             private ?float $startedAt = null;
 
-            public function readValue($token = null, $expectedType = null)
+            public function readValue($token = null, $expectedType = null, int $level = 0, int &$valueCount = 0)
             {
                 $this->startedAt ??= microtime(true);
                 if (++$this->reads > 100000 || ++$this->depth > 32 || microtime(true) - $this->startedAt > 2) {
@@ -37,7 +37,7 @@ final class PdfChoiceFieldExtractor
                 }
 
                 try {
-                    return parent::readValue($token, $expectedType);
+                    return parent::readValue($token, $expectedType, $level, $valueCount);
                 } finally {
                     --$this->depth;
                 }

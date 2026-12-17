@@ -38,6 +38,8 @@ use Solspace\Freeform\Http\Controllers\Cp\Concerns\HandlesSubmissionEditUploads;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
 use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\SpamBlocking\IpAddresses\BlockIpAddresses;
+use Solspace\Freeform\Library\Activity\ActivityPresentation;
+use Solspace\Freeform\Library\Activity\ActivityQuery;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
@@ -57,6 +59,7 @@ use Solspace\Freeform\Records\SoftUnfinalizedFileRecord;
 use Solspace\Freeform\Records\SubmissionNoteRecord;
 use Solspace\Freeform\Records\SubmissionReplyRecord;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
+use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
@@ -499,6 +502,7 @@ final class SubmissionsPageController
             'selectedSite' => $selectedSite,
             'selectableSites' => $submission::isLocalized() ? Cp::siteMenuItems(selectedSite: $selectedSite) : [],
             'earthIcon' => Cp::earthIcon(),
+            'submissionActivity' => $this->submissionActivity($submission),
         ];
 
         if ($spam) {
@@ -792,5 +796,22 @@ final class SubmissionsPageController
         $post = $this->body($request);
 
         return [] !== $post ? $post : $request->all();
+    }
+
+    private function submissionActivity(Submission $submission): ?array
+    {
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_ACTIVITY_ACCESS)
+            && !PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS)) {
+            return null;
+        }
+
+        try {
+            $cutoff = ActivityService::cutoff(Freeform::getInstance()->getSettings());
+            $rows = ActivityQuery::submissionTimeline((int) $submission->formId, (int) $submission->id, $cutoff);
+
+            return ['events' => array_map(ActivityPresentation::present(...), $rows), 'unavailable' => false];
+        } catch (\Throwable) {
+            return ['events' => [], 'unavailable' => true];
+        }
     }
 }

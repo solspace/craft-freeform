@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Backup\Export;
 use CraftCms\Cms\Support\Facades\Sites;
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
+use Solspace\Freeform\Bundles\Backup\BackupExportPermissions;
 use Solspace\Freeform\Bundles\Backup\BatchProcessing\ElementQueryProcessor;
 use Solspace\Freeform\Bundles\Backup\Collections\FavoritesCollection;
 use Solspace\Freeform\Bundles\Backup\Collections\FieldCollection;
@@ -97,17 +98,17 @@ class FreeformFormsExporter extends BaseExporter
     {
         $preview = new ImportPreview();
 
-        $preview->forms = $this->collectForms();
-        $preview->favorites = $this->collectFavorites();
-        $preview->formGroups = $this->collectFormGroups();
-        $preview->limitedUsers = $this->collectLimitedUsers();
-        $preview->settings = (bool) $this->collectSettings(true);
+        $preview->forms = $this->collectForms(BackupExportPermissions::getFormUids(submissions: false));
+        $preview->favorites = $this->collectFavorites(BackupExportPermissions::canExport('favorites') ? null : []);
+        $preview->formGroups = $this->collectFormGroups(BackupExportPermissions::canExport('formGroups') ? null : []);
+        $preview->limitedUsers = $this->collectLimitedUsers(BackupExportPermissions::canExport('limitedUsers') ? null : []);
+        $preview->settings = (bool) $this->collectSettings(BackupExportPermissions::canExport('settings'));
         $preview->templates = (new TemplateCollection())
-            ->setPdf($this->collectPdfTemplates())
-            ->setWrapper($this->collectWrapperTemplates())
-            ->setNotification($this->collectNotifications())
-            ->setFormatting($this->collectFormattingTemplates())
-            ->setSuccess($this->collectSuccessTemplates())
+            ->setPdf($this->collectPdfTemplates(BackupExportPermissions::canExport('pdf') ? null : []))
+            ->setWrapper($this->collectWrapperTemplates(BackupExportPermissions::canExport('wrapper') ? null : []))
+            ->setNotification($this->collectNotifications(BackupExportPermissions::canExport('notification') ? null : []))
+            ->setFormatting($this->collectFormattingTemplates(BackupExportPermissions::canExport('formatting') ? null : []))
+            ->setSuccess($this->collectSuccessTemplates(BackupExportPermissions::canExport('success') ? null : []))
         ;
 
         $uidToNameMap = [];
@@ -115,7 +116,7 @@ class FreeformFormsExporter extends BaseExporter
             $uidToNameMap[$form->uid] = $form->name;
         }
 
-        $integrations = $this->integrations->getAllIntegrations();
+        $integrations = BackupExportPermissions::canExport('integrations') ? $this->integrations->getAllIntegrations() : [];
         $preview->integrations = new IntegrationCollection();
         foreach ($integrations as $integration) {
             $dto = new Integration();
@@ -130,6 +131,7 @@ class FreeformFormsExporter extends BaseExporter
             ->join(FormRecord::TABLE_STD.' as f', 'f.id', '=', 's.formId')
             ->join('elements as e', 'e.id', '=', 's.id')
             ->whereNull('e.dateDeleted')
+            ->whereIn('f.uid', BackupExportPermissions::getFormUids(submissions: true))
             ->selectRaw('f.uid, COUNT(s.id) as count')
             ->groupBy('f.uid')
             ->pluck('count', 'uid')
@@ -252,24 +254,37 @@ class FreeformFormsExporter extends BaseExporter
                 $exported->notificationTemplates->add($exportedTemplate);
             }
 
-            $integrationUids = DB::table('freeform_integrations')
-                ->pluck('uid', 'id')
+            $integrationRecords = DB::table('freeform_integrations')
+                ->get(['id', 'uid', 'class'])
+                ->keyBy('id')
                 ->all()
             ;
 
             /** @var FormIntegrationRecord[] $formIntegrations */
             $formIntegrations = FormIntegrationRecord::find()->where(['formId' => $form->getId()])->all();
             foreach ($formIntegrations as $formIntegration) {
-                $integrationUid = $integrationUids[$formIntegration->integrationId] ?? null;
-                if (!$integrationUid) {
+                $integrationRecord = $integrationRecords[$formIntegration->integrationId] ?? null;
+                if (!$integrationRecord) {
                     continue;
                 }
 
                 $exportIntegration = new FormIntegration();
                 $exportIntegration->uid = $formIntegration->uid;
-                $exportIntegration->integrationUid = $integrationUid;
-                $exportIntegration->metadata = json_decode($formIntegration->metadata, false);
+                $exportIntegration->integrationUid = $integrationRecord->uid;
+                $exportIntegration->metadata = (object) json_decode($formIntegration->metadata ?? '{}', false);
                 $exportIntegration->enabled = $formIntegration->enabled;
+
+                if (!BackupExportPermissions::canExport('integrations')) {
+                    if (!is_a($integrationRecord->class, IntegrationInterface::class, true)) {
+                        $exportIntegration->metadata = new \stdClass();
+                    } else {
+                        foreach ($this->propertyProvider->getEditableProperties($integrationRecord->class) as $property) {
+                            if ($property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED)) {
+                                unset($exportIntegration->metadata->{$property->handle});
+                            }
+                        }
+                    }
+                }
 
                 $exported->integrations->add($exportIntegration);
             }

@@ -41,6 +41,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldInterface;
 use Solspace\Freeform\Library\Activity\ActivityContext;
+use Solspace\Freeform\Library\Activity\ActivityDiagnostics;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -55,6 +56,7 @@ use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Twig\Error\Error as TwigError;
 use Twig\Error\LoaderError as TwigLoaderError;
 use Twig\Error\SyntaxError as TwigSyntaxError;
@@ -139,6 +141,7 @@ class MailerService extends BaseService implements MailHandlerInterface
             'notificationId' => $notificationId,
             'siteId' => $siteId,
             'durationMs' => null === $started ? null : ActivityContext::elapsed($started),
+            'diagnostics' => $exception instanceof TransportExceptionInterface ? ActivityDiagnostics::fromException($exception) : null,
         ] + ActivityContext::mailTemplateLocation($exception));
 
         $this->recordActivity('email-error', $formId, $submissionId, $metadata);
@@ -574,7 +577,7 @@ class MailerService extends BaseService implements MailHandlerInterface
                         ++$sentMailCount;
                         $this->recordActivity('email-sent', $form->getId(), $submission?->id, $metadata + ['durationMs' => ActivityContext::elapsed($started)]);
                     } else {
-                        $this->reportNotificationFailure(ActivityContext::MAIL_REJECTED, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, started: $started, form: $form);
+                        $this->reportNotificationFailure(ActivityContext::MAIL_REJECTED, $form->getId(), $submission?->id, $notificationId, $siteId, $logger, exception: $email->getSendFailure(), started: $started, form: $form);
                     }
 
                     $stage = ActivityContext::MAIL_AFTER_SEND_FAILED;

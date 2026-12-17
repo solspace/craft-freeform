@@ -11,6 +11,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Payments\Concerns\ResolvesPaymentIntegration;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Fields\SquareField;
+use Solspace\Freeform\Integrations\PaymentGateways\Square\Services\SquarePaymentService;
 use Solspace\Freeform\Integrations\PaymentGateways\Square\Services\SquarePriceService;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -77,6 +78,7 @@ class PaymentsController
             ],
             'source_id' => $nonce,
             'location_id' => $integration->getLocationId(),
+            'reference_id' => SquarePaymentService::getReference($form, $field),
         ];
 
         try {
@@ -90,7 +92,7 @@ class PaymentsController
             $payment = $data['payment'] ?? [];
             $status = (string) ($payment['status'] ?? '');
 
-            $isSuccessful = \in_array($status, ['COMPLETED', 'APPROVED'], true);
+            $isSuccessful = 'COMPLETED' === $status;
 
             return $this->asSerializedJson([
                 'success' => $isSuccessful,

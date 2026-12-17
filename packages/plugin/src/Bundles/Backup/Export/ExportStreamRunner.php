@@ -9,6 +9,8 @@ use Solspace\Freeform\Library\ServerSentEvents\SSE;
 use Solspace\Freeform\Services\FormsService;
 use Symfony\Component\Serializer\Serializer;
 
+use function CraftCms\Cms\craftAuth;
+
 /**
  * Body of the export event stream (`freeform/api/export`), shared by the native Laravel
  * `StreamedResponse` route and the legacy Yii action. It never `exit`s — callers decide how to end the request.
@@ -28,12 +30,12 @@ class ExportStreamRunner
 
     public static function exportKey(string $token): string
     {
-        return "freeform-export-{$token}";
+        return 'freeform-export-'.craftAuth()->id()."-{$token}";
     }
 
     public static function exportFileKey(string $token): string
     {
-        return "freeform-export-file-{$token}";
+        return 'freeform-export-file-'.craftAuth()->id()."-{$token}";
     }
 
     /**

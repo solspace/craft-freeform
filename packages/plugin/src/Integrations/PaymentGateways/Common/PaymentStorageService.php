@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Common;
 
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
@@ -48,6 +50,29 @@ class PaymentStorageService
         }
 
         throw new \InvalidArgumentException($gateway.' payments require stored submissions.');
+    }
+
+    /** @param array<array-key, Lock> $keys */
+    public static function releaseLocksAfterTransaction(array $keys): void
+    {
+        $release = static function () use ($keys): void {
+            foreach ($keys as $lock) {
+                if ($lock instanceof Lock) {
+                    $lock->release();
+                }
+            }
+        };
+        $connection = DB::connection();
+        $transaction = app('db.transactions')->getPendingTransactions()->first(
+            static fn ($transaction) => $transaction->connection === $connection->getName() && 1 === $transaction->level
+        );
+        if ($transaction) {
+            // Craft 6 commits through Laravel, including native element saves.
+            $transaction->addCallback($release);
+            $transaction->addCallbackForRollback($release);
+        } else {
+            $release();
+        }
     }
 
     protected function getActivity(): ActivityService

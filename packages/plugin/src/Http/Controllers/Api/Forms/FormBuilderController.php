@@ -4,8 +4,8 @@ namespace Solspace\Freeform\Http\Controllers\Api\Forms;
 
 use Illuminate\Http\Response;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\BuilderDataProvider;
-use Solspace\Freeform\Http\Controllers\Concerns\RequiresFormAccess;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\FormsService;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -22,7 +22,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class FormBuilderController
 {
-    use RequiresFormAccess;
     use RespondsWithSerializedJson;
 
     public function __construct(
@@ -32,7 +31,7 @@ final class FormBuilderController
 
     public function __invoke(int $id): Response
     {
-        $this->requireFormAccess($id);
+        PermissionHelper::requireFormManagePermission($id);
 
         $form = $this->forms->getFormById($id);
         if (!$form) {

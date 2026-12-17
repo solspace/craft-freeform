@@ -19,6 +19,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundException;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
@@ -302,6 +303,8 @@ final class FormMonitorController
 
     public function disableMe(): JsonResponse
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+
         try {
             $formMonitor = $this->getFormMonitor();
             $client = $this->clientProvider->getAuthorizedClient($formMonitor);
@@ -325,6 +328,8 @@ final class FormMonitorController
 
     public function deleteMe(): JsonResponse
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+
         try {
             $formMonitor = $this->getFormMonitor();
             $client = $this->clientProvider->getAuthorizedClient($formMonitor);

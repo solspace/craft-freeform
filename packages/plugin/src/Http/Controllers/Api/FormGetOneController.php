@@ -34,7 +34,7 @@ final class FormGetOneController
 
     public function __invoke(int $id): Response
     {
-        self::requireFormAccess($id);
+        PermissionHelper::requireFormManagePermission($id);
 
         $form = $this->forms->getFormById($id);
         if (!$form) {

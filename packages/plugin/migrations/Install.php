@@ -404,6 +404,7 @@ class Install extends StreamlinedInstallMigration
 
             (new Table('freeform_saved_forms'))
                 ->addField('id', $this->primaryKey())
+                ->addField('countsTowardSessionLimit', $this->boolean()->null())
                 ->addField('sessionId', $this->string(100))
                 ->addField('formId', $this->integer()->notNull())
                 ->addField('token', $this->string(100)->notNull())

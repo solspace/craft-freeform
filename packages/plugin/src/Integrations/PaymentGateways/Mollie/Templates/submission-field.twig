@@ -40,6 +40,12 @@
                 <div>{{ 'Status'|t('freeform') }}</div>
                 <span class="mollie-status {{ status }}">{{ status|capitalize }}</span>
             </li>
+            {% if deliveryHoldReason %}
+                <li>
+                    <div>{{ 'Submission delivery'|t('freeform') }}</div>
+                    <span>{{ deliveryHoldReason|t('freeform') }}</span>
+                </li>
+            {% endif %}
             <li>
                 <div>{{ 'Payment ID'|t('freeform') }}</div>
                 <span>{{ payment.resourceId }}</span>

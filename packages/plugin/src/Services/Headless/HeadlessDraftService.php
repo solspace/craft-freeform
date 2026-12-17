@@ -75,19 +75,8 @@ class HeadlessDraftService
             return null;
         }
 
-        // Only update an existing draft when LoadSavedForm already proved the
-        // supplied key decrypts that token for this form. Token alone is not
-        // enough — otherwise a guessed token + arbitrary key could overwrite.
-        $isLoaded = SaveFormsHelper::isLoaded($form);
         [$key, $token] = SaveFormsHelper::getTokens($form);
-
-        $record = null;
-        if ($isLoaded && $token && $key) {
-            $record = SavedFormRecord::findOne([
-                'formId' => $form->getId(),
-                'token' => $token,
-            ]);
-        }
+        $record = SaveFormsHelper::getLoadedRecord($form, $key, $token);
 
         if (!$record) {
             $token = CryptoHelper::getUniqueToken();
@@ -115,6 +104,7 @@ class HeadlessDraftService
             $record = new SavedFormRecord();
             $record->formId = $form->getId();
             $record->token = $token;
+            $record->countsTowardSessionLimit = true;
         }
 
         $record->sessionId = $sessionId;

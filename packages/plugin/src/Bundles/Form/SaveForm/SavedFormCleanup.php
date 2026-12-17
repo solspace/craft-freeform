@@ -57,6 +57,7 @@ class SavedFormCleanup
             do {
                 $ids = DB::table(self::table())
                     ->where('sessionId', $sessionId)
+                    ->where('countsTowardSessionLimit', true)
                     ->orderByDesc('dateUpdated')
                     ->orderByDesc('id')
                     ->limit(self::BATCH_SIZE)
@@ -76,6 +77,7 @@ class SavedFormCleanup
             static function () use ($sessionId, $limit): array {
                 $ids = DB::table(self::table())
                     ->where('sessionId', $sessionId)
+                    ->where('countsTowardSessionLimit', true)
                     ->orderByDesc('dateUpdated')
                     ->orderByDesc('id')
                     ->offset($limit)

@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Http\Controllers\Payments\Mollie;
 use CraftCms\Cms\Support\Facades\Elements;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
@@ -15,6 +16,7 @@ use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Controllers\MollieWebh
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MolliePaymentService;
+use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 
@@ -33,6 +35,8 @@ final class WebhookController
         'canceled',
         'expired',
     ];
+
+    private const WEBHOOK_HANDLED = 'paidWebhookHandled';
 
     private LoggerInterface $logger;
 
@@ -87,18 +91,18 @@ final class WebhookController
                 return $this->emptyJson(200);
             }
 
-            return $this->processPaymentStatus($payment, $status);
+            $lock = Cache::lock('freeform-mollie-webhook-'.hash('sha256', $paymentId), 60);
+
+            return $lock->block(10, fn (): Response => $this->processPaymentStatus($payment, $status));
         } catch (IntegrationException $e) {
             $this->logger->error('Mollie webhook processing error', [
                 'error' => $e->getMessage(),
-                'payload' => $rawBody,
             ]);
 
             return $this->serializedJson(['error' => $e->getMessage()], 500);
         } catch (\Exception $e) {
             $this->logger->error('Unexpected webhook error', [
                 'error' => $e->getMessage(),
-                'payload' => $rawBody,
             ]);
 
             return $this->serializedJson(['error' => 'Internal server error'], 500);
@@ -163,7 +167,21 @@ final class WebhookController
             throw new \Exception('Payment missing ID');
         }
 
-        $submission = $this->findSubmissionByPaymentId($paymentId);
+        $record = PaymentRecord::findOne(['resourceId' => $paymentId]);
+        if (!$record || !$record->submissionId) {
+            throw new \RuntimeException('Submission not found for payment');
+        }
+
+        if (app(MollieSubmissionPayments::class)->confirm($record, $payment)) {
+            return;
+        }
+
+        $metadata = json_decode($record->metadata ?? '', true) ?: [];
+        if ($metadata[self::WEBHOOK_HANDLED] ?? false) {
+            return;
+        }
+
+        $submission = Freeform::getInstance()->submissions->getSubmissionById((int) $record->submissionId);
         if (!$submission) {
             throw new \Exception('Submission not found for payment');
         }
@@ -173,12 +191,21 @@ final class WebhookController
             throw new \Exception('Form not found for submission');
         }
 
-        $this->updatePaymentRecord($payment, $submission, $form);
+        $this->updatePaymentRecord($record, $payment, $submission, $form);
         $form->setSubmission($submission);
         $this->updatePaymentFieldValue($form, $submission, $paymentId);
 
         $submissionsService = Freeform::getInstance()->submissions;
-        $submissionsService->storeSubmission($form, $submission);
+        if (!$submissionsService->storeSubmission($form, $submission)) {
+            throw new \RuntimeException('Could not save the Mollie submission.');
+        }
+
+        $metadata = json_decode($record->metadata ?? '', true) ?: [];
+        $metadata[self::WEBHOOK_HANDLED] = true;
+        $record->metadata = json_encode($metadata, \JSON_THROW_ON_ERROR);
+        if (!$record->save(false)) {
+            throw new \RuntimeException('Could not record that the Mollie webhook was handled.');
+        }
 
         $submission = $submissionsService->getSubmissionById((int) $submission->id) ?? $submission;
         if ($submission->isSpam) {
@@ -206,14 +233,12 @@ final class WebhookController
         return Freeform::getInstance()->submissions->getSubmissionById((int) $paymentRecord->submissionId);
     }
 
-    private function updatePaymentRecord(array $payment, $submission, $form): void
+    private function updatePaymentRecord(PaymentRecord $record, array $payment, Submission $submission, $form): void
     {
         $paymentId = $payment['id'] ?? '';
         $amountValue = (string) ($payment['amount']['value'] ?? '0');
         $currency = (string) ($payment['amount']['currency'] ?? 'EUR');
         $amount = (float) $amountValue;
-
-        $record = PaymentRecord::findOne(['resourceId' => $paymentId]) ?? new PaymentRecord();
 
         $record->submissionId = $submission->id;
         $record->resourceId = $paymentId;

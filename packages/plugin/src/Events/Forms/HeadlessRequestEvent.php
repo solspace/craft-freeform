@@ -18,6 +18,7 @@ class HeadlessRequestEvent extends CancelableEvent implements FormEventInterface
         private Request $request,
         private array $values,
         private string $intent = 'submit',
+        private array $forcedFieldValues = [],
     ) {}
 
     public function fields(): array
@@ -41,6 +42,11 @@ class HeadlessRequestEvent extends CancelableEvent implements FormEventInterface
     public function getValues(): array
     {
         return $this->values;
+    }
+
+    public function hasForcedValue(string $handle): bool
+    {
+        return \array_key_exists($handle, $this->forcedFieldValues);
     }
 
     public function getIntent(): string

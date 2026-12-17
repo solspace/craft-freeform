@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Tests\Integrations\Captchas;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderCaptchasEvent;
 use Solspace\Freeform\Form\Form;
@@ -49,6 +50,11 @@ class CaptchasBundleTest extends TestCase
         $manualFormClosingTag = new RenderBeforeClosingTagEvent($manualForm);
         $this->dispatcher->dispatch($manualFormClosingTag);
         self::assertSame([$laterMarkup], $manualFormClosingTag->getChunks());
+
+        $this->dispatcher->dispatch(new RegisterContextEvent($manualForm));
+        $secondEmbed = new RenderBeforeClosingTagEvent($manualForm);
+        $this->dispatcher->dispatch($secondEmbed);
+        self::assertSame([$markup, $laterMarkup], $secondEmbed->getChunks());
 
         $automaticFormClosingTag = new RenderBeforeClosingTagEvent($this->createForm());
         $this->dispatcher->dispatch($automaticFormClosingTag);

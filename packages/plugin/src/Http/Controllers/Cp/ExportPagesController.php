@@ -263,6 +263,11 @@ final class ExportPagesController
         }
 
         $form = $profile->getForm();
+        $allowed = Freeform::getInstance()->forms->getAllowedReadFormIds();
+        if (!$form || !\in_array((int) $form->getId(), array_map('intval', $allowed), true)) {
+            abort(403);
+        }
+
         $exporter = $exportProfilesService->createProfileExporter((string) $type, $profile);
 
         return $exportProfilesService->export($exporter, $form);

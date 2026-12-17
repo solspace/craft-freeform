@@ -19,7 +19,7 @@ trait SoftPopUpResponses
         return response(
             <<<'HTML'
                     <script>
-                      window.opener && window.opener.postMessage({ type: 'oauth2' }, window.location.origin);
+                      window.opener && window.opener.postMessage({ type: 'oauth2', status: 'success' }, window.location.origin);
                       window.close();
                     </script>
                 HTML,

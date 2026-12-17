@@ -15,16 +15,16 @@ use Solspace\Freeform\Bundles\Backup\Import\ImportStreamRunner;
 #[CoversClass(ImportStreamRunner::class)]
 class StreamRunnersTest extends TestCase
 {
-    public function testCacheKeysAreCompatibleWithTheYiiCacheTokens(): void
+    public function testExportAndImportTokensUseDistinctCacheKeys(): void
     {
-        $this->assertSame('freeform-export-abc', ExportStreamRunner::exportKey('abc'));
-        $this->assertSame('freeform-export-file-abc', ExportStreamRunner::exportFileKey('abc'));
-        $this->assertSame('freeform-import-abc', ImportStreamRunner::importKey('abc'));
+        $this->assertSame('freeform-export--abc', ExportStreamRunner::exportKey('abc'));
+        $this->assertSame('freeform-export-file--abc', ExportStreamRunner::exportFileKey('abc'));
+        $this->assertSame('freeform-import--abc', ImportStreamRunner::importKey('abc'));
     }
 
     public function testNormalizeConfigAcceptsTheClientExporterNamesWithLeadingBackslash(): void
     {
-        foreach ([ExpressFormsExporter::class, FileExportReader::class, FormieV3Exporter::class, FreeformFormsExporter::class] as $class) {
+        foreach ([ExpressFormsExporter::class, FileExportReader::class, FormieV3Exporter::class] as $class) {
             $config = ImportStreamRunner::normalizeConfig([
                 'exporter' => '\\'.$class,
                 'options' => ['a' => 1],
@@ -56,6 +56,7 @@ class StreamRunnersTest extends TestCase
         $this->assertNull(ImportStreamRunner::normalizeConfig(['exporter' => 'Nope\Missing\Class']));
         // Arbitrary container-resolvable classes must never be instantiated from a client payload.
         $this->assertNull(ImportStreamRunner::normalizeConfig(['exporter' => \stdClass::class]));
+        $this->assertNull(ImportStreamRunner::normalizeConfig(['exporter' => FreeformFormsExporter::class]));
     }
 
     public function testTemplateEntryNameDistinguishesSingleFileAndFolderTemplates(): void

@@ -45,6 +45,12 @@ class ActivityPresentation
         if (isset($metadata['twigLine'])) {
             $row['context'][Freeform::t('Twig line')] = $metadata['twigLine'];
         }
+        if ('email-error' === $row['event']
+            && \in_array($reason, [ActivityContext::MAIL_REJECTED, ActivityContext::MAIL_SEND_EXCEPTION, ActivityContext::MAIL_TRANSPORT_AUTH], true)
+            && !empty($metadata['diagnostics']['message'])) {
+            $row['context'][Freeform::t('Reason')] = $metadata['diagnostics']['message'];
+        }
+
         if (isset($metadata['integrationId'])) {
             $id = $metadata['integrationId'];
             $name = $integrations[$id] ?? null;

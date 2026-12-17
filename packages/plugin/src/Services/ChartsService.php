@@ -75,7 +75,7 @@ class ChartsService extends BaseService
         bool $aggregate = false,
         bool $includeSpam = false
     ): LinearChartData {
-        $diff = $rangeStart->diffInDays($rangeEnd);
+        $diff = (int) $rangeStart->diffInDays($rangeEnd, true);
 
         $labels = $dates = [];
         $dateContext = $rangeStart->copy();
@@ -268,7 +268,7 @@ class ChartsService extends BaseService
             ];
         }
 
-        $diff = $rangeStart->diffInDays($rangeEnd);
+        $diff = (int) $rangeStart->diffInDays($rangeEnd, true);
 
         $chartData = [];
         $dateContext = $rangeStart->copy();

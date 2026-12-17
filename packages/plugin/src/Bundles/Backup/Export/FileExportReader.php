@@ -45,6 +45,7 @@ use Solspace\Freeform\Bundles\Backup\DTO\Templates\PdfTemplate;
 use Solspace\Freeform\Bundles\Backup\DTO\Templates\WrapperTemplate;
 use Solspace\Freeform\Bundles\Backup\DTO\Translation;
 use Solspace\Freeform\Bundles\Backup\Import\ImportFileStorage;
+use Solspace\Freeform\Bundles\Backup\Import\TemplatePath;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Form\Settings\Settings as FormSettings;
 use Solspace\Freeform\Freeform;
@@ -659,7 +660,10 @@ class FileExportReader extends BaseExporter
             $fileTemplate = new FileTemplate();
             $fileTemplate->name = $json['name'];
             $fileTemplate->fileName = $json['fileName'];
-            $fileTemplate->path = $root.$json['fileName'];
+            $fileTemplate->path = TemplatePath::resolve($root, $fileTemplate->fileName);
+            if (!is_file($fileTemplate->path)) {
+                throw new \RuntimeException('A template listed in the backup is missing.');
+            }
 
             $collection->add($fileTemplate);
         }

@@ -13,12 +13,14 @@ use Solspace\Freeform\Events\Forms\AfterSubmitEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Events\PostForwarding\PostForwardingEvent;
+use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Captchas\FriendlyCaptcha\FriendlyCaptcha;
 use Solspace\Freeform\Integrations\Captchas\hCaptcha\hCaptcha;
 use Solspace\Freeform\Integrations\Captchas\ReCaptcha\ReCaptcha;
 use Solspace\Freeform\Integrations\Captchas\Turnstile\Turnstile;
+use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -45,6 +47,7 @@ class PostForwardingTrigger extends FeatureBundle
         $dispatcher ??= app(FreeformDispatcher::class);
         $dispatcher->listen(AfterSubmitEvent::class, [$this, 'sendPostPayloadAfterSubmit']);
         $dispatcher->listen(AfterAsyncSpamValidationEvent::class, [$this, 'sendPostPayloadAfterAsyncSpamValidation']);
+        $dispatcher->listen(ProcessSubmissionEvent::class, [$this, 'sendAfterPaymentConfirmation']);
         $dispatcher->listen(OutputAsJsonEvent::class, [$this, 'attachToJson']);
     }
 
@@ -55,12 +58,19 @@ class PostForwardingTrigger extends FeatureBundle
             return;
         }
 
-        $this->sendPostPayload($event);
+        $this->sendUnlessPaymentIsPending($event);
     }
 
     public function sendPostPayloadAfterAsyncSpamValidation(AfterAsyncSpamValidationEvent $event): void
     {
-        $this->sendPostPayload($event);
+        $this->sendUnlessPaymentIsPending($event);
+    }
+
+    public function sendAfterPaymentConfirmation(ProcessSubmissionEvent $event): void
+    {
+        if (app(MollieSubmissionPayments::class)->handles($event->getForm(), $event->getSubmission())) {
+            $this->sendPostPayload(new SubmitEvent($event->getForm()));
+        }
     }
 
     public function attachToJson(OutputAsJsonEvent $event): void
@@ -83,10 +93,18 @@ class PostForwardingTrigger extends FeatureBundle
         ]);
     }
 
+    private function sendUnlessPaymentIsPending(SubmitEvent $event): void
+    {
+        $submission = $event->getSubmission();
+        if (!$submission || !app(MollieSubmissionPayments::class)->handles($event->getForm(), $submission)) {
+            $this->sendPostPayload($event);
+        }
+    }
+
     private function sendPostPayload(SubmitEvent $event): void
     {
         $form = $event->getForm();
-        $submission = $form->getSubmission();
+        $submission = $event->getSubmission();
 
         if ($form->isDisabled()->payload || $form->isMarkedAsSpam()) {
             return;

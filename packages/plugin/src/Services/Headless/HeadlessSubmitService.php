@@ -34,7 +34,7 @@ class HeadlessSubmitService
             $payload['values'] = array_merge($values, $valueOverrides);
         }
 
-        return $this->submitWithPayload($form, $request, $payload);
+        return $this->submitWithPayload($form, $request, $payload, forcedFieldValues: $valueOverrides);
     }
 
     /**
@@ -50,6 +50,7 @@ class HeadlessSubmitService
         array $payload,
         bool $validateCsrf = true,
         bool $persistSubmission = true,
+        array $forcedFieldValues = [],
     ): array {
         if ($validateCsrf) {
             $this->validateCsrf($request, $payload);
@@ -90,7 +91,7 @@ class HeadlessSubmitService
         $this->applyIntent($form, $intent);
 
         app(FreeformDispatcher::class)->dispatch(
-            new HeadlessRequestEvent($form, $request, $values, $intent)
+            new HeadlessRequestEvent($form, $request, $values, $intent, $forcedFieldValues)
         );
 
         $requestHandled = $form->handleRequest($request);

@@ -50,7 +50,7 @@ class FormMergeService
 
     public static function hasAccessPermissions(): bool
     {
-        return PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS)
+        return PermissionHelper::checkPermission(Freeform::PERMISSION_FORM_MERGE)
             && (
                 PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE)
                 || PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE.':', true)

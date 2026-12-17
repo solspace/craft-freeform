@@ -9,6 +9,7 @@ use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
 use Solspace\Freeform\Events\Forms\CollectScriptsEvent;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\RenderBeforeClosingTagEvent;
 use Solspace\Freeform\Events\Forms\RenderCaptchasEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
@@ -49,6 +50,10 @@ class CaptchasBundle extends FeatureBundle
         $this->renderedManually = new \WeakMap();
 
         ($dispatcher ?? app(FreeformDispatcher::class))
+            ->listen(RegisterContextEvent::class, [$this, 'resetManualRendering'])
+        ;
+
+        ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(RenderCaptchasEvent::class, [$this, 'renderCaptchaManually'])
         ;
 
@@ -82,6 +87,11 @@ class CaptchasBundle extends FeatureBundle
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(OutputAsJsonEvent::class, [$this, 'attachToJson'])
         ;
+    }
+
+    public function resetManualRendering(RegisterContextEvent $event): void
+    {
+        unset($this->renderedManually[$event->getForm()]);
     }
 
     public function renderCaptchaManually(RenderTagEvent $event): void

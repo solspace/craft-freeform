@@ -6,11 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
-use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\Types\EmailMarketing\EmailMarketingIntegrationInterface;
 use Solspace\Freeform\Services\Integrations\EmailMarketingService;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Native Craft 6 CP endpoints — email marketing lists + list fields.
@@ -27,13 +24,13 @@ final class EmailMarketingIntegrationsController
     use RespondsWithSerializedJson;
 
     public function __construct(
-        private readonly IntegrationsService $integrations,
+        private readonly BuilderIntegrationLookup $integrations,
         private readonly EmailMarketingService $emailMarketing,
     ) {}
 
     public function lists(Request $request): Response
     {
-        $integration = $this->requireIntegration($request->query('id'));
+        $integration = $this->integrations->find($request, EmailMarketingIntegrationInterface::class);
 
         $lists = $this->emailMarketing->getLists($integration, CrmIntegrationsController::parseRefresh($request->query('refresh')));
 
@@ -47,9 +44,9 @@ final class EmailMarketingIntegrationsController
 
     public function fields(Request $request, string $category): Response
     {
-        $integration = $this->requireIntegration($request->query('id'));
+        $integration = $this->integrations->find($request, EmailMarketingIntegrationInterface::class);
 
-        $list = $this->emailMarketing->getListObjectById(CrmIntegrationsController::parseId($request->query('mailingListId')));
+        $list = $this->emailMarketing->getListObjectById(CrmIntegrationsController::parseId($request->query('mailingListId')), $integration->getId());
         if (!$list) {
             return $this->serializedJson([]);
         }
@@ -62,25 +59,5 @@ final class EmailMarketingIntegrationsController
         );
 
         return $this->serializedJson(CrmIntegrationsController::fieldsPayload($fields), context: []);
-    }
-
-    private function requireIntegration(mixed $rawId): EmailMarketingIntegrationInterface
-    {
-        $id = CrmIntegrationsController::parseId($rawId);
-        if (null === $id) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
-        try {
-            $integration = $this->integrations->getIntegrationObjectById($id);
-        } catch (IntegrationException) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
-        if (!$integration instanceof EmailMarketingIntegrationInterface) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
-        return $integration;
     }
 }

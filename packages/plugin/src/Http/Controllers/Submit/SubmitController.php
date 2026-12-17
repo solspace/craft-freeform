@@ -9,11 +9,13 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Bundles\Form\Context\Session\Bag\SessionBag;
 use Solspace\Freeform\Bundles\Form\Context\Session\SessionContext;
+use Solspace\Freeform\Bundles\Form\SaveForm\SavedFormCleanup;
 use Solspace\Freeform\Events\Controllers\ConfigureCORSEvent;
 use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
 use Solspace\Freeform\Events\Forms\SubmitResponseEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Api\NativeApiRoutes;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
@@ -290,12 +292,20 @@ final class SubmitController
             $record = new SavedFormRecord();
             $record->formId = $form->getId();
             $record->token = $token;
+            $record->countsTowardSessionLimit = true;
         }
 
         session()->start();
         $record->sessionId = session()->getId();
         $record->payload = $payload;
-        $record->save();
+        if (!$record->save()) {
+            throw new HttpException(500, 'Could not save the form.');
+        }
+
+        $limit = Freeform::getInstance()->getSettings()->saveFormSessionLimit;
+        if ($record->sessionId && $limit > 0) {
+            app(SavedFormCleanup::class)->purgeForSession($record->sessionId, $limit);
+        }
 
         $this->dispatcher->once(
             PrepareAjaxResponsePayloadEvent::class,

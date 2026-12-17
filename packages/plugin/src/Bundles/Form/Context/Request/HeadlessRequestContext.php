@@ -31,6 +31,7 @@ class HeadlessRequestContext
             }
 
             $handle = $field->getHandle();
+            $forced = $event->hasForcedValue($handle);
             if (!\array_key_exists($handle, $values)) {
                 continue;
             }
@@ -38,7 +39,7 @@ class HeadlessRequestContext
             $posted = $values[$handle];
 
             // Resume hydrate often posts empty defaults — don't wipe loaded draft values.
-            if ($draftLoaded && self::isEmptyPostedValue($posted) && !$this->isFieldValueEmpty($field->getValue())) {
+            if (!$forced && $draftLoaded && self::isEmptyPostedValue($posted) && !$this->isFieldValueEmpty($field->getValue())) {
                 continue;
             }
 

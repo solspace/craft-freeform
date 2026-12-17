@@ -241,6 +241,7 @@ export const IntegrationsEditor: FC = () => {
 
       <EditorWrapper>
         <Titlebar
+          key={`${data.type.class}-${data.id ?? "new"}`}
           integration={data}
           instructionsRef={instructions}
           addUrl={

@@ -6,6 +6,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\ABTesting\Providers\ABTestWinnerResolver;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
@@ -30,12 +31,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *  `GET freeform/api/native/ab-tests/statistics` → {@see self::statistics()}
  *  `GET freeform/api/native/ab-tests/dashboard` → {@see self::dashboard()}
  *
- * Port of Yii `controllers/AbTestsController` (same payloads / 404 / 400 `{errors}` behaviour); the
- * counting + date maths now live in the framework-free {@see AbTestReport}. As in Yii there is **no permission
- * gate beyond CP access**. Differences: a variant posted without an `id` is created
- * (Yii raised an undefined-index notice first), `variants` that is not an array is ignored, and a test that fails
- * validation (e.g. duplicate handle) is a 400 `{errors}` instead of a 500 from inserting variants with a null test id.
- *
  * Eloquent writes when `FREEFORM_ELOQUENT_AB_TESTS` / umbrella is on (AR validates + fallback).
  * Statistics / forms reads use Illuminate `DB::table`.
  */
@@ -47,6 +42,8 @@ final class AbTestsController
 
     public function index(): JsonResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_AB_ACCESS);
+
         $tests = AbTestRecord::find()->with('variants')->all();
 
         return $this->jsonPayload(array_map(self::serializeTest(...), $tests));
@@ -54,6 +51,8 @@ final class AbTestsController
 
     public function show(int $id): JsonResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_AB_ACCESS);
+
         $test = AbTestRecord::find()->with('variants')->where(['id' => $id])->one();
         if (!$test) {
             throw new NotFoundHttpException('A/B Test group not found');
@@ -64,6 +63,8 @@ final class AbTestsController
 
     public function statistics(): JsonResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_AB_ACCESS);
+
         $rows = DB::table('freeform_ab_tests_statistics')
             ->selectRaw('abVariantId, status, COUNT(*) as count')
             ->groupBy(['abVariantId', 'status'])
@@ -77,6 +78,8 @@ final class AbTestsController
 
     public function store(Request $request, ?int $id = null): SymfonyResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_AB_MANAGE);
+
         $post = $this->body($request);
 
         if ($id) {
@@ -155,6 +158,8 @@ final class AbTestsController
 
     public function destroy(int $id): JsonResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_AB_MANAGE);
+
         $record = AbTestRecord::findOne(['id' => $id]);
         if (!$record) {
             throw new NotFoundHttpException('A/B Test group not found');
@@ -171,6 +176,8 @@ final class AbTestsController
 
     public function dashboard(): JsonResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_AB_ACCESS);
+
         $winnerResolver = new ABTestWinnerResolver();
         $now = time();
 

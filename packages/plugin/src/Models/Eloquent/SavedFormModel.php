@@ -48,6 +48,7 @@ class SavedFormModel extends BaseModel
         'formId',
         'token',
         'payload',
+        'countsTowardSessionLimit',
     ];
 
     #[\Override]

@@ -905,6 +905,10 @@ $registerCpPages = static function (string $namePrefix): void {
         ->name($namePrefix.'forms.mcp-field-change')
     ;
 
+    Route::match(['GET', 'POST'], 'forms/mcp-notification', [McpFieldRemovalController::class, 'reviewNotification'])
+        ->name($namePrefix.'forms.mcp-notification')
+    ;
+
     Route::get('forms/{path}', [FormsPageController::class, 'index'])
         ->where('path', NativeCpRoutes::FORMS_PATH_PATTERN)
         ->name($namePrefix.'forms.path')

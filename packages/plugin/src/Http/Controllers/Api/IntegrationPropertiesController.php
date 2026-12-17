@@ -11,6 +11,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
@@ -52,6 +53,9 @@ final class IntegrationPropertiesController
 
         $properties = $this->propertyProvider->getEditableProperties($model);
         $properties->removeFlagged(IntegrationInterface::FLAG_INSTANCE_ONLY, IntegrationInterface::FLAG_INTERNAL);
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+            $properties->removeFlagged(IntegrationInterface::FLAG_ENCRYPTED);
+        }
 
         return $this->serializedJson([
             'id' => $model->getId(),
@@ -76,6 +80,9 @@ final class IntegrationPropertiesController
 
         $properties = $this->propertyProvider->getEditableProperties($definition->class);
         $properties->removeFlagged(IntegrationInterface::FLAG_INSTANCE_ONLY, IntegrationInterface::FLAG_INTERNAL);
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
+            $properties->removeFlagged(IntegrationInterface::FLAG_ENCRYPTED);
+        }
 
         return $this->serializedJson([
             'id' => null,

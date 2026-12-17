@@ -89,7 +89,7 @@ class SpamSubmissionsServiceTest extends TestCase
         $plugin->method('__get')->willReturnMap([['integrationsQueue', $queue], ['submissions', $postProcessing]]);
         app()->instance(Search::class, $search);
         app()->instance(Elements::class, $elements);
-        app()->instance(ElementCaches::class, new ElementCaches());
+        app()->instance(ElementCaches::class, app()->build(ElementCaches::class));
 
         $settings = $this->createMock(SettingsService::class);
         $settings->method('isUpdateSearchIndexes')->willReturn($updateSearchIndexes);

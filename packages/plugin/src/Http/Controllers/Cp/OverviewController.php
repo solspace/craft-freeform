@@ -11,6 +11,7 @@ use CraftCms\Cms\View\TemplateMode;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\OverviewCardHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\FormMergeService;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 use function CraftCms\Cms\template;
@@ -21,7 +22,9 @@ final class OverviewController
     {
         if (!PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_PROFILES_ACCESS)
             && !PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_ACCESS)
-            && !PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS)
+            && !PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_EXPORT)
+            && !PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_IMPORT)
+            && !FormMergeService::canAccess()
         ) {
             throw new AccessDeniedHttpException();
         }

@@ -47,6 +47,7 @@ use Solspace\Freeform\Bundles\Fields\FieldProvider;
 use Solspace\Freeform\Bundles\Form\FormUserProvider;
 use Solspace\Freeform\Bundles\Mcp\McpRegistration;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTemplateProvider;
+use Solspace\Freeform\Bundles\Permissions\DataUtilityPermissionUpgrade;
 use Solspace\Freeform\Bundles\Permissions\PermissionsBundle;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
 use Solspace\Freeform\Bundles\Rules\Types\NotificationRuleProvider;
@@ -267,7 +268,12 @@ class Freeform extends Plugin
     public const PERMISSION_EXPORT_PROFILES_MANAGE = 'freeform-pro-exportProfilesManage';
     public const PERMISSION_EXPORT_NOTIFICATIONS_ACCESS = 'freeform-pro-exportNotificationsAccess';
     public const PERMISSION_EXPORT_NOTIFICATIONS_MANAGE = 'freeform-pro-exportNotificationsManage';
+
+    /** @deprecated Use the separate data import, data export, and form merge permissions. */
     public const PERMISSION_EXPORT_DATA_UTILITY_ACCESS = 'freeform-pro-exportDataUtilityAccess';
+    public const PERMISSION_DATA_IMPORT = 'freeform-pro-dataImport';
+    public const PERMISSION_DATA_EXPORT = 'freeform-pro-dataExport';
+    public const PERMISSION_FORM_MERGE = 'freeform-pro-formMerge';
     public const PERMISSION_AB_ACCESS = 'freeform-pro-abAccess';
     public const PERMISSION_AB_MANAGE = 'freeform-pro-abManage';
 
@@ -437,6 +443,9 @@ class Freeform extends Plugin
     public function boot(): void
     {
         $this->bootFreeformApplication();
+        $permissionPath = \CraftCms\Cms\ProjectConfig\ProjectConfig::PATH_USER_GROUPS.'.{uid}.permissions';
+        ProjectConfig::onAdd($permissionPath, [DataUtilityPermissionUpgrade::class, 'applyGroupConfig']);
+        ProjectConfig::onUpdate($permissionPath, [DataUtilityPermissionUpgrade::class, 'applyGroupConfig']);
         $this->app->make(IconSets::class)->defer(fn (IconSets $sets) => $sets->register(new ControlPanelIconSet($this->formIcons)));
     }
 

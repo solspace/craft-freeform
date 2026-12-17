@@ -63,6 +63,7 @@ class ActivityContext
     public const INTEGRATION_LINKED = 62;
     public const INTEGRATION_SUBSCRIBED = 63;
     public const INTEGRATION_SAVED = 64;
+    public const INTEGRATION_OAUTH_FAILED = 66;
 
     public const MAIL_STAGES = [
         self::MAIL_TEMPLATE_MISSING, self::MAIL_NO_RECIPIENTS, self::MAIL_RENDER_FAILED,
@@ -138,6 +139,7 @@ class ActivityContext
         63 => ['Subscription action reported', 'The integration reported a subscription action. This does not confirm delivery of later marketing emails.', 'Integration action'],
         64 => ['Record save reported', 'The integration reported saving a record. External record IDs and contents are excluded.', 'Integration action'],
         65 => ['AI model unavailable', 'The provider rejected the configured model. Verify the model ID and account access or choose a supported replacement in Integrations.', 'AI processing'],
+        66 => ['Integration authorization failed', 'Freeform could not complete OAuth authorization. Review the connection error in the integration settings before trying again.', 'Integration authorization'],
     ];
 
     public static function httpReason(int $status): ?int
@@ -181,7 +183,7 @@ class ActivityContext
             $twigStage && $exception instanceof SecurityError => self::MAIL_SANDBOX_DENIED,
             $twigStage && $exception instanceof SyntaxError => self::MAIL_TEMPLATE_SYNTAX,
             $twigStage && $exception instanceof LoaderError => self::MAIL_TEMPLATE_UNAVAILABLE,
-            self::MAIL_SEND_EXCEPTION === $fallback && $exception instanceof TransportExceptionInterface
+            \in_array($fallback, [self::MAIL_REJECTED, self::MAIL_SEND_EXCEPTION], true) && $exception instanceof TransportExceptionInterface
                 && \in_array($exception->getCode(), [530, 534, 535, 538], true) => self::MAIL_TRANSPORT_AUTH,
             self::SUBMISSION_SAVE_EXCEPTION === $fallback && $exception instanceof QueryException => self::SUBMISSION_CONSTRAINT,
             default => $fallback,

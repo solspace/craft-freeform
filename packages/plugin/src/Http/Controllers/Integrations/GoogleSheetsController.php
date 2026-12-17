@@ -5,16 +5,13 @@ namespace Solspace\Freeform\Http\Controllers\Integrations;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
-use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
+use Solspace\Freeform\Http\Controllers\Api\Integrations\BuilderIntegrationLookup;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Integrations\Other\Google\GoogleSheets\BaseGoogleSheetsIntegration;
 use Solspace\Freeform\Integrations\Other\Google\GoogleSheets\Utilities\SheetsHelper;
 use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
-use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Types\Other\GoogleSheetsIntegrationInterface;
-use Solspace\Freeform\Services\FormsService;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Craft 6 controller for Yii {@see \Solspace\Freeform\Integrations\Other\Google\GoogleSheets\Controllers\GoogleSheetsController}.
@@ -26,8 +23,7 @@ final class GoogleSheetsController
     use RespondsWithSerializedJson;
 
     public function __construct(
-        private readonly FormIntegrationsProvider $integrationProvider,
-        private readonly FormsService $formsService,
+        private readonly BuilderIntegrationLookup $lookup,
         private readonly IntegrationClientProvider $clientProvider,
     ) {}
 
@@ -79,22 +75,9 @@ final class GoogleSheetsController
     private function getResources(Request $request): array
     {
         $googleSheetsId = $request->query('googleSheetsId');
-        $formId = $request->query('formId');
-        $integrationId = $request->query('integrationId');
 
-        $form = $this->formsService->getFormById($formId);
-
-        /** @var null|BaseGoogleSheetsIntegration $integration */
-        $integration = $this->integrationProvider->getFirstForForm(
-            $form,
-            GoogleSheetsIntegrationInterface::class,
-            filter: static fn (IntegrationInterface $integration) => $integration->getId() === (int) $integrationId,
-        );
-
-        if (!$integration) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
+        /** @var BaseGoogleSheetsIntegration $integration */
+        $integration = $this->lookup->find($request, GoogleSheetsIntegrationInterface::class, 'integrationId');
         $client = $this->clientProvider->getAuthorizedClient($integration);
 
         return [$integration, $client, $googleSheetsId];

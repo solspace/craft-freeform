@@ -62,6 +62,7 @@ class ActivityLogHandler extends AbstractHandler
                     'reasonCode' => $reason ?? ($level >= Logger::ERROR ? ActivityContext::loggerReason($this->category) : null),
                     'integrationId' => $context['activityIntegrationId'] ?? null,
                     'notificationId' => $context['activityNotificationId'] ?? null,
+                    'httpStatus' => $context['activityHttpStatus'] ?? null,
                     'diagnostics' => ActivityDiagnostics::fromLog($record instanceof LogRecord ? $record->message : ($record['message'] ?? ''), $context, \is_array($extra['fingerprints'] ?? null) ? $extra['fingerprints'] : []),
                 ]);
                 $formId = $context['activityFormId'] ?? null;

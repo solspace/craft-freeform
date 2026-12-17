@@ -36,7 +36,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * {@see ImportFileStorage}) so the Yii stream can consume tokens issued here.
  *
  * New permission gate: Yii only required CP access; these require
- * {@see Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS} (the "Import/Export Data Utility" permission).
+ * {@see Freeform::PERMISSION_DATA_IMPORT} (the "Import/Export Data Utility" permission).
  * Decide whether to keep it.
  */
 final class ImportController
@@ -75,19 +75,25 @@ final class ImportController
             throw new NotAcceptableHttpException('Request must accept JSON responses.');
         }
 
-        $body = $this->body($request);
-        $exporter = $body['exporter'] ?? null;
-        $options = $body['options'] ?? [];
+        $config = ImportStreamRunner::normalizeConfig($this->body($request));
 
-        if (!$exporter) {
+        if (!$config) {
             return $this->errorResponse(400, 'exporter', 'class', ['Exporter is required']);
         }
 
         $token = CryptoHelper::getUniqueToken(14);
 
+        if (FileExportReader::class === $config['exporter']) {
+            $fileToken = $config['options']['fileToken'] ?? null;
+            if (!\is_string($fileToken) || !preg_match('/^[a-zA-Z0-9]{14}$/D', $fileToken)) {
+                return $this->errorResponse(400, 'import', 'file', ['File token is invalid']);
+            }
+            $config['options']['fileToken'] = self::importKey($fileToken);
+        }
+
         Cache::put(
             self::importKey($token),
-            ['exporter' => $exporter, 'options' => $options],
+            $config,
             self::TOKEN_TTL,
         );
 
@@ -105,20 +111,21 @@ final class ImportController
 
         $token = CryptoHelper::getUniqueToken(14);
         $password = $request->input('password');
+        $userFileToken = self::importKey($token);
 
         $storage = app(ImportFileStorage::class);
         $reader = app(FileExportReader::class);
-        $reader->setOptions(['fileToken' => $token]);
+        $reader->setOptions(['fileToken' => $userFileToken]);
 
         try {
             if (!$file->isValid()) {
                 throw new \RuntimeException('Failed to upload import file.');
             }
 
-            $storage->store($token, $file->getPathname(), $password);
+            $storage->store($userFileToken, $file->getPathname(), $password);
             $preview = $reader->collectDataPreview();
         } catch (\Throwable $e) {
-            $storage->delete($token);
+            $storage->delete($userFileToken);
 
             return $this->errorResponse(403 === $e->getCode() ? 403 : 400, 'import', 'file', [$e->getMessage()]);
         } finally {
@@ -145,7 +152,7 @@ final class ImportController
 
     public static function importKey(string $token): string
     {
-        return "freeform-import-{$token}";
+        return ImportStreamRunner::importKey($token);
     }
 
     /**
@@ -161,7 +168,7 @@ final class ImportController
 
     private static function requireAccess(): void
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_DATA_IMPORT);
     }
 
     private function errorResponse(int $status, string $category, string $field, array $messages): Response

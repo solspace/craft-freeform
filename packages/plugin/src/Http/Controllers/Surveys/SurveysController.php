@@ -35,6 +35,11 @@ final class SurveysController
             throw new NotFoundHttpException('Form does not exist');
         }
 
+        $allowedIds = array_map('intval', Freeform::getInstance()->forms->getAllowedReadFormIds());
+        if (!\in_array((int) $form->getId(), $allowedIds, true)) {
+            abort(403, 'User is not permitted to read results for this survey.');
+        }
+
         return $form;
     }
 }

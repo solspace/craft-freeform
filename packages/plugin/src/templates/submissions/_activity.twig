@@ -1,0 +1,131 @@
+{% set logFilters = { formId: submission.formId, submissionId: submission.id } %}
+
+<section class="content-pane content-grid__main ff-submission-activity ff-status-theme" aria-labelledby="ff-submission-activity-title">
+  <div class="ff-submission-activity-heading">
+    <h2 id="ff-submission-activity-title">{{ 'Submission activity'|t('freeform') }}</h2>
+    <a class="btn" href="{{ cpUrl('freeform/activity', logFilters|merge({ view: 'events' })) }}">{{ 'Open Activity Log'|t('freeform') }}</a>
+  </div>
+
+  {% if activity.unavailable %}
+    <p class="light">{{ 'Activity could not be loaded. Refresh to try again.'|t('freeform') }}</p>
+  {% elseif activity.events is empty %}
+    <p class="light">{{ 'No activity to show'|t('freeform') }}</p>
+  {% else %}
+    <ol class="ff-submission-activity-events">
+      {% for event in activity.events %}
+        <li data-level="{{ event.level }}">
+          <span class="ff-submission-activity-icon">
+            {% include 'freeform/_components/activity-event-icon' with { key: event.event } only %}
+          </span>
+          <div class="ff-submission-activity-event">
+            <a href="{{ cpUrl('freeform/activity', logFilters|merge({ view: 'submissions', eventId: event.id })) }}">{{ event.title }}</a>
+            {% set notification = event.context['Notification'|t('freeform')]|default %}
+            {% if notification %}
+              <div class="light">{{ notification }}</div>
+            {% endif %}
+            {% set reason = event.context['Reason'|t('freeform')]|default|replace({"\r": " ", "\n": " "})|trim %}
+            {% if event.event == 'email-error' and reason %}
+              <div class="light">{{ reason|truncate(160) }}</div>
+            {% endif %}
+          </div>
+          <time class="light" datetime="{{ event.recordedAt }}">{{ event.dateCreated|datetime('short') }}</time>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+</section>
+
+{% css %}
+.ff-submission-activity {
+  margin-block-start: 16px;
+}
+
+.ff-submission-activity-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-block-end: 8px;
+}
+
+.ff-submission-activity-heading h2,
+.ff-submission-activity-events {
+  margin: 0;
+}
+
+.ff-submission-activity-events {
+  padding: 0;
+  list-style: none;
+}
+
+.ff-submission-activity-events li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  background-color: var(--activity-row-bg, transparent);
+}
+
+.ff-submission-activity-events li + li {
+  border-block-start: 1px solid var(--hairline-color, #dbe2eb);
+}
+
+.ff-submission-activity-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--activity-icon-bg, var(--ui-control-bg, rgb(128 128 128 / 12%)));
+  color: var(--activity-icon-color, var(--light-text-color, #596979));
+}
+
+.ff-submission-activity-events [data-level="success"] {
+  --activity-icon-color: var(--ff-status-success-fg);
+  --activity-icon-bg: var(--ff-status-success-bg);
+}
+
+.ff-submission-activity-events [data-level="error"] {
+  --activity-icon-color: var(--ff-status-error-fg);
+  --activity-icon-bg: var(--ff-status-error-bg);
+  --activity-row-bg: color-mix(in srgb, var(--ff-status-error-fg) 8%, transparent);
+}
+
+.ff-submission-activity-events [data-level="warning"] {
+  --activity-icon-color: var(--ff-status-warning-fg);
+  --activity-icon-bg: var(--ff-status-warning-bg);
+  --activity-row-bg: color-mix(in srgb, var(--ff-status-warning-bg) 58%, transparent);
+}
+
+.ff-submission-activity-events [data-level="notice"] {
+  --activity-icon-color: var(--ff-status-notice-fg);
+  --activity-icon-bg: var(--ff-status-notice-bg);
+}
+
+.ff-submission-activity-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ff-submission-activity-event {
+  overflow-wrap: anywhere;
+}
+
+.ff-submission-activity-events time {
+  font-size: .875em;
+  text-align: end;
+}
+
+@media (max-width: 600px) {
+  .ff-submission-activity-events li {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .ff-submission-activity-events time {
+    grid-column: 2;
+    text-align: start;
+  }
+}
+{% endcss %}

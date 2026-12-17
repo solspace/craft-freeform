@@ -170,9 +170,28 @@ class FormMonitor extends APIIntegration
         $client->delete($endpoint);
     }
 
+    /**
+     * A submission is successful when the form has no errors and, only if Freeform
+     * is expected to store it, a stored submission exists.
+     *
+     * Forms with "Store Submitted Data" disabled (or without opt-in consent) never
+     * receive a submission ID, so a missing ID must not be reported as a failure.
+     */
+    public function isSubmissionSuccessful(Form $form, Submission $submission): bool
+    {
+        if ($form->hasErrors()) {
+            return false;
+        }
+
+        $expectsStoredSubmission = $form->getSettings()->getGeneral()->storeData
+            && $form->hasOptInPermission();
+
+        return !$expectsStoredSubmission || (bool) $submission->getId();
+    }
+
     public function acknowledgeSubmission(Client $client, Form $form, Submission $submission, string $requestId): void
     {
-        $isSuccessful = !$form->hasErrors() && $submission->getId();
+        $isSuccessful = $this->isSubmissionSuccessful($form, $submission);
         $errors = [];
 
         if (!$isSuccessful) {

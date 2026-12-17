@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Mcp\Exception\ToolCallException;
 use Solspace\Freeform\Bundles\Mcp\FieldChange;
 use Solspace\Freeform\Bundles\Mcp\FieldRemoval;
+use Solspace\Freeform\Bundles\Mcp\NotificationDelivery;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
@@ -25,6 +26,33 @@ final class McpFieldRemovalController
     public function reviewChange(Request $request): Response
     {
         return $this->protectedReview($request, true);
+    }
+
+    public function reviewNotification(Request $request): Response
+    {
+        $confirm = $request->isMethod('POST');
+        $body = $this->body($request);
+        $token = $confirm ? ($body['review'] ?? null) : $request->query('review');
+
+        try {
+            if (!\is_string($token) || ($confirm && '1' !== ($body['confirmDelivery'] ?? null))) {
+                throw new ToolCallException('Confirm the delivery change before proceeding.');
+            }
+            $impact = NotificationDelivery::review($token, $confirm);
+            if ($confirm) {
+                Flash::notice(Freeform::t('Notification delivery updated.'));
+                $response = $this->redirectToCp('freeform/forms/'.$impact['formId']);
+            } else {
+                $response = $this->renderCpTemplate('freeform/forms/mcp-notification', compact('impact', 'token'));
+            }
+        } catch (ToolCallException $exception) {
+            $response = $this->renderCpTemplate('freeform/forms/mcp-notification', ['error' => $exception->getMessage()]);
+        }
+
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+
+        return $response;
     }
 
     private function protectedReview(Request $request, bool $fieldChange): Response

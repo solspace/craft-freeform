@@ -56,7 +56,9 @@ class NavigationBundle extends FeatureBundle
 
         $canAccessExportProfiles = PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_PROFILES_ACCESS);
         $canAccessExportNotifications = PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_ACCESS);
-        $canAccessExportDataUtility = PermissionHelper::checkPermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        $canAccessDataExport = $canAccessForms && PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_EXPORT);
+        $canAccessDataImport = $canAccessForms && PermissionHelper::checkPermission(Freeform::PERMISSION_DATA_IMPORT);
+        $canMergeForms = FormMergeService::canAccess();
 
         $canAccessSettings = PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS);
 
@@ -145,7 +147,9 @@ class NavigationBundle extends FeatureBundle
         $showImportExport = (
             $canAccessExportProfiles
             || $canAccessExportNotifications
-            || $canAccessExportDataUtility
+            || $canAccessDataExport
+            || $canAccessDataImport
+            || $canMergeForms
         );
 
         if ($showImportExport) {
@@ -171,14 +175,16 @@ class NavigationBundle extends FeatureBundle
                 ];
             }
 
-            if ($canAccessExportDataUtility) {
+            if ($canAccessDataExport) {
                 $subnav['forms-export'] = [
                     'id' => 'forms-export',
                     'label' => Freeform::t('Export Forms'),
                     'url' => 'freeform/export/forms',
                     'sel' => str_starts_with($path, 'freeform/export/forms'),
                 ];
+            }
 
+            if ($canAccessDataImport) {
                 $subnav['forms-import'] = [
                     'id' => 'forms-import',
                     'label' => Freeform::t('Import Forms'),
@@ -201,7 +207,7 @@ class NavigationBundle extends FeatureBundle
                 }
             }
 
-            if (FormMergeService::canAccess()) {
+            if ($canMergeForms) {
                 $subnav['merge'] = [
                     'id' => 'merge',
                     'label' => Freeform::t('Merge Forms'),

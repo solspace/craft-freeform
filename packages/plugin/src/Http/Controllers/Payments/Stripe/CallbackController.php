@@ -31,7 +31,7 @@ final class CallbackController
     public function callback(Request $request): RedirectResponse|Response
     {
         try {
-            [$form, $integration, $field] = $this->resolvePaymentContext(
+            [$form, $integration, $field, $hash] = $this->resolvePaymentContext(
                 $request,
                 'FF-STRIPE-INTEGRATION',
             );
@@ -42,11 +42,7 @@ final class CallbackController
         $token = $request->query('stripe_token') ?? $request->input('stripe_token');
         $paymentIntentId = $request->query('payment_intent') ?? $request->input('payment_intent');
 
-        if (!$token) {
-            throw new NotFoundHttpException('Stripe Token not found');
-        }
-
-        if (!$paymentIntentId) {
+        if (!\is_string($token) || !\is_string($paymentIntentId) || '' === $token || $token !== $paymentIntentId) {
             throw new NotFoundHttpException('Payment Intent not found');
         }
 
@@ -58,14 +54,14 @@ final class CallbackController
             )
         ;
 
+        if (($paymentIntent->metadata->hash ?? null) !== $hash) {
+            throw new NotFoundHttpException('Payment Intent not found');
+        }
+
         $savedForm = SavedFormRecord::findOne([
             'token' => $paymentIntent->id,
             'formId' => $form->getId(),
         ]);
-
-        if (PaymentIntent::STATUS_SUCCEEDED !== $paymentIntent->status && $integration->isSuppressOnFail()) {
-            $form->disableFunctionality(['notifications', 'api']);
-        }
 
         $this->callbackService->handleSavedForm(
             $form,

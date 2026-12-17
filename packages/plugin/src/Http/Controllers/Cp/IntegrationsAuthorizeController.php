@@ -8,6 +8,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\SoftPopUpResponses;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -27,6 +28,8 @@ final class IntegrationsAuthorizeController
 
     public function authorize(int $id): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+
         $model = $this->integrations->getById($id);
         if (!$model) {
             throw new NotFoundHttpException('Integration not found');

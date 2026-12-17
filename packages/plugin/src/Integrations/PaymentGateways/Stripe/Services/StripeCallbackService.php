@@ -79,9 +79,23 @@ class StripeCallbackService
         }
 
         if (!$payment && $savedForm) {
-            if (1 !== SavedFormRecord::deleteAll(['id' => $savedForm->id])) {
+            // An incomplete intent can still be confirmed later. Keep its saved form.
+            if (!self::canFinalize($paymentIntent)) {
+                return false;
+            }
+
+            $savedForm = SavedFormRecord::findOne($savedForm->id);
+            if (!$savedForm) {
                 $logger->debug('Saved form already handled. Exiting.', ['paymentIntent' => $paymentIntent->id]);
 
+                return false;
+            }
+
+            $paymentIntent = $stripe->paymentIntents->retrieve(
+                $paymentIntent->id,
+                ['expand' => ['customer', 'payment_method', 'invoice.subscription.plan.product']]
+            );
+            if (!self::canFinalize($paymentIntent)) {
                 return false;
             }
 
@@ -93,10 +107,13 @@ class StripeCallbackService
                 true
             );
 
-            $paymentIntent = $stripe->paymentIntents->retrieve(
-                $paymentIntent->id,
-                ['expand' => ['customer', 'payment_method', 'invoice.subscription.plan.product']]
-            );
+            if (1 !== SavedFormRecord::deleteAll(['id' => $savedForm->id])) {
+                return false;
+            }
+
+            if (PaymentIntent::STATUS_SUCCEEDED !== $paymentIntent->status && $integration->isSuppressOnFail()) {
+                $form->disableFunctionality(['notifications', 'api']);
+            }
 
             $form->quickLoad($payload);
             $form->setFinished(true);
@@ -265,6 +282,16 @@ class StripeCallbackService
         }
 
         return true;
+    }
+
+    private static function canFinalize(PaymentIntent $paymentIntent): bool
+    {
+        if (PaymentIntent::STATUS_SUCCEEDED === $paymentIntent->status) {
+            return true;
+        }
+
+        return null !== ($paymentIntent->last_payment_error ?? null)
+            && \in_array($paymentIntent->status, [PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, PaymentIntent::STATUS_CANCELED], true);
     }
 
     private function generateLink(PaymentIntent $paymentIntent, Stripe $integration): string

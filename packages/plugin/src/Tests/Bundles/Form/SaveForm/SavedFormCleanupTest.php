@@ -82,13 +82,15 @@ class SavedFormCleanupTest extends TestCase
         $this->seed(2, '2026-10-28 12:00:00');
         $this->seed(3, '2026-10-29 12:00:00');
         $this->seed(4, '2026-10-01 12:00:00', 'other-session');
+        $this->seed(5, '2026-10-01 12:00:00');
+        DB::table('freeform_saved_forms')->where('id', 5)->update(['countsTowardSessionLimit' => null]);
         if ($listen) {
             $this->listen();
         }
 
         $this->cleanup->purgeForSession('session', 2);
 
-        self::assertSame([2, 3, 4], $this->ids());
+        self::assertSame([2, 3, 4, 5], $this->ids());
         if ($listen) {
             self::assertCount(1, $this->events);
             self::assertSame([
@@ -311,6 +313,7 @@ class SavedFormCleanupTest extends TestCase
             $table->string('sessionId', 100);
             $table->text('payload');
             $table->dateTime('dateUpdated');
+            $table->boolean('countsTowardSessionLimit')->nullable();
         });
     }
 
@@ -322,6 +325,7 @@ class SavedFormCleanupTest extends TestCase
             'token' => 'token-'.$id,
             'sessionId' => $sessionId,
             'payload' => 'encrypted-private-data',
+            'countsTowardSessionLimit' => true,
             'dateUpdated' => $dateUpdated,
         ]);
     }

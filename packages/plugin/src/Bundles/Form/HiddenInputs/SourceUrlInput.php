@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Form\HiddenInputs;
 
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
 use Solspace\Freeform\Events\Forms\OutputAsJsonEvent;
 use Solspace\Freeform\Events\Forms\RenderAfterOpenTagEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
@@ -23,7 +24,7 @@ class SourceUrlInput extends FeatureBundle
 
     public function attachInput(RenderTagEvent $event): void
     {
-        $sourceUrl = request()->fullUrl();
+        $sourceUrl = SaveFormsHelper::stripResumeCredentials(request()->fullUrl());
         $sourceUrl = htmlspecialchars($sourceUrl, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML401);
 
         $event->addChunk('<input type="hidden" name="'.Form::SOURCE_URL_KEY.'" value="'.$sourceUrl.'" />');
@@ -31,6 +32,6 @@ class SourceUrlInput extends FeatureBundle
 
     public function attachToJson(OutputAsJsonEvent $event): void
     {
-        $event->add(Form::SOURCE_URL_KEY, request()->fullUrl());
+        $event->add(Form::SOURCE_URL_KEY, SaveFormsHelper::stripResumeCredentials(request()->fullUrl()));
     }
 }

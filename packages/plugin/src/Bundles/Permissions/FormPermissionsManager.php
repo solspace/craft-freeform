@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Permissions;
 
 use CraftCms\Cms\Database\Table;
+use CraftCms\Cms\Support\Facades\UserPermissions;
 use CraftCms\Cms\Support\Query;
 use CraftCms\Cms\User\Models\UserPermission;
 use Illuminate\Support\Facades\DB;
@@ -29,11 +30,14 @@ class FormPermissionsManager extends FeatureBundle
     public function managePermissionsForNewForm(PersistFormEvent $event): void
     {
         $form = $event->getForm();
-        if (PermissionHelper::isAdmin()) {
+        if (!$form || PermissionHelper::isAdmin()) {
             return;
         }
 
         $user = craftAuth()->user();
+        if (!$user) {
+            return;
+        }
 
         $permissions = [];
         if (PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_INDIVIDUAL)) {
@@ -54,13 +58,17 @@ class FormPermissionsManager extends FeatureBundle
             $permission = UserPermission::firstOrCreate(['name' => $name]);
 
             $now = Query::prepareDateForDb(now());
-            DB::table(Table::USERPERMISSIONS_USERS)->insert([
+            DB::table(Table::USERPERMISSIONS_USERS)->insertOrIgnore([
                 'permissionId' => $permission->id,
                 'userId' => $user->id,
                 'dateCreated' => $now,
                 'dateUpdated' => $now,
                 'uid' => (string) Str::uuid(),
             ]);
+        }
+
+        if ($permissions) {
+            UserPermissions::reset();
         }
     }
 }

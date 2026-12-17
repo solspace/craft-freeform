@@ -36,6 +36,8 @@ class CraftMessageAdapter
 
     private ?string $subject = null;
 
+    private ?\Throwable $sendFailure = null;
+
     private ?string $htmlBody = null;
 
     private ?string $textBody = null;
@@ -181,11 +183,15 @@ class CraftMessageAdapter
      */
     public function send(): bool
     {
+        $this->sendFailure = null;
+
         try {
             Mail::send($this->toMailable());
 
             return true;
-        } catch (\Throwable) {
+        } catch (\Throwable $exception) {
+            $this->sendFailure = $exception;
+
             return false;
         }
     }
@@ -193,6 +199,11 @@ class CraftMessageAdapter
     /**
      * Preview / tools path — Symfony Email without sending (Yii Message::getSymfonyEmail parity).
      */
+    public function getSendFailure(): ?\Throwable
+    {
+        return $this->sendFailure;
+    }
+
     public function getSymfonyEmail(): Email
     {
         $email = new Email();

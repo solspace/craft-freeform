@@ -5,11 +5,8 @@ namespace Solspace\Freeform\Http\Controllers\Api\Integrations;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
-use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegrationInterface;
 use Solspace\Freeform\Services\Integrations\CrmService;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Native Craft 6 CP endpoint — CRM integration remote fields.
@@ -26,27 +23,13 @@ final class CrmIntegrationsController
     use RespondsWithSerializedJson;
 
     public function __construct(
-        private readonly IntegrationsService $integrations,
+        private readonly BuilderIntegrationLookup $integrations,
         private readonly CrmService $crm,
     ) {}
 
     public function fields(Request $request, string $category): Response
     {
-        $id = self::parseId($request->query('id'));
-        if (null === $id) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
-        try {
-            $integration = $this->integrations->getIntegrationObjectById($id);
-        } catch (IntegrationException) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
-        if (!$integration instanceof CRMIntegrationInterface) {
-            throw new NotFoundHttpException('Integration not found');
-        }
-
+        $integration = $this->integrations->find($request, CRMIntegrationInterface::class);
         $fields = $this->crm->getFields($integration, $category, self::parseRefresh($request->query('refresh')));
 
         return $this->serializedJson(self::fieldsPayload($fields), context: []);

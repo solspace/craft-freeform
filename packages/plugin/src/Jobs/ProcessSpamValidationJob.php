@@ -10,6 +10,7 @@ use Solspace\Freeform\Events\Integrations\ProcessPostedValuesEvent;
 use Solspace\Freeform\Events\Submissions\SubmitEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Library\Activity\SpamChecks;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Integrations\Types\SpamBlocking\AsyncSpamBlockingIntegrationInterface;
@@ -75,6 +76,7 @@ class ProcessSpamValidationJob extends FreeformJob implements AiFieldsJobInterfa
         }
 
         $form->markAsyncSpamValidated();
+        app(MollieSubmissionPayments::class)->recordSpamCheck($form, $submission);
         $freeform->submissions->postProcessSubmission($form, $submission);
 
         app(FreeformDispatcher::class)->dispatch(new AfterAsyncSpamValidationEvent($form));

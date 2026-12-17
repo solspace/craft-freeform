@@ -142,6 +142,26 @@ class ActivityResolutionTest extends TestCase
         self::assertFalse($row['isResolved']);
     }
 
+    public function testSubmissionTimelineScopesEventsAndKeepsTheLatestThirty(): void
+    {
+        $cutoff = gmdate('Y-m-d H:i:s', time() - 86400 * 30);
+        self::assertSame([7, 4, 3, 2, 1], array_map('intval', array_column(ActivityQuery::submissionTimeline(1, 10, $cutoff), 'id')));
+
+        $now = gmdate('Y-m-d H:i:s');
+        $rows = array_map(static fn (int $id) => [
+            'id' => $id,
+            'event' => 'email-sent',
+            'category' => 'email',
+            'level' => 'success',
+            'formId' => 1,
+            'submissionId' => 10,
+            'dateCreated' => $now,
+        ], range(9, 40));
+        DB::table('freeform_activity')->insert($rows);
+
+        self::assertSame(range(40, 11), array_map('intval', array_column(ActivityQuery::submissionTimeline(1, 10, $cutoff), 'id')));
+    }
+
     public function testResolvingRequiresActivityManagementPermission(): void
     {
         \Craft::$app = new class {

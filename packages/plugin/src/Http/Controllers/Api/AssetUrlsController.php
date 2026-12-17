@@ -8,6 +8,7 @@ use Illuminate\Http\Response;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\ParsesIdList;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Library\Helpers\ElementHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 
 /**
@@ -31,8 +32,13 @@ final class AssetUrlsController
         $transform = $request->query('transform');
         $assets = Asset::find()->id($ids)->all();
 
+        $user = ElementHelper::currentUserElement();
         $urls = [];
         foreach ($assets as $asset) {
+            if (!$user || !$asset->canView($user)) {
+                continue;
+            }
+
             $urls[$asset->id] = [
                 'title' => $asset->title,
                 'src' => $asset->getUrl($transform),

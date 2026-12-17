@@ -3,8 +3,14 @@
 namespace Solspace\Freeform\Bundles\Backup\Import;
 
 use Illuminate\Support\Facades\Cache;
+use Solspace\Freeform\Bundles\Backup\BackupImportPermissions;
 use Solspace\Freeform\Bundles\Backup\Export\ExporterInterface;
+use Solspace\Freeform\Bundles\Backup\Export\ExpressFormsExporter;
+use Solspace\Freeform\Bundles\Backup\Export\FileExportReader;
+use Solspace\Freeform\Bundles\Backup\Export\FormieV3Exporter;
 use Solspace\Freeform\Library\ServerSentEvents\SSE;
+
+use function CraftCms\Cms\craftAuth;
 
 /**
  * Body of the import event stream (`freeform/api/import`), shared by the native Laravel
@@ -23,7 +29,7 @@ class ImportStreamRunner
 
     public static function importKey(string $token): string
     {
-        return "freeform-import-{$token}";
+        return 'freeform-import-'.craftAuth()->id()."-{$token}";
     }
 
     /**
@@ -41,7 +47,7 @@ class ImportStreamRunner
         // The class name originates from a client-supplied `import/prepare` payload; only exporters may be resolved.
         // The client sends fully qualified names with a leading backslash.
         $exporter = \is_string($exporter) ? ltrim($exporter, '\\') : null;
-        if (!$exporter || !is_a($exporter, ExporterInterface::class, true)) {
+        if (!\in_array($exporter, [ExpressFormsExporter::class, FileExportReader::class, FormieV3Exporter::class], true)) {
             return null;
         }
 
@@ -67,6 +73,7 @@ class ImportStreamRunner
             $exporter = app($config['exporter']);
             $exporter->setOptions($config['options']);
             $dataset = $exporter->collect();
+            BackupImportPermissions::requireImportAccess($dataset);
 
             $sse->message('info', 'Starting import');
 

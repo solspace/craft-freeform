@@ -101,6 +101,20 @@ class FormScheduleTest extends TestCase
         self::assertNull(FormSchedule::getStatus($settings, new \DateTimeImmutable('2030-01-01')));
     }
 
+    public function testFormHidesStoredCutoffWhileScheduleIsDisabled(): void
+    {
+        $settings = $this->settings();
+        $form = $this->form($settings);
+        $cutoff = $settings->stopSubmissionsAfter;
+
+        self::assertSame($cutoff, $form->getStopSubmissionsAfter());
+        $settings->scheduleEnabled = false;
+        self::assertNull($form->getStopSubmissionsAfter());
+        self::assertSame($cutoff, $settings->stopSubmissionsAfter);
+        $settings->scheduleEnabled = true;
+        self::assertSame($cutoff, $form->getStopSubmissionsAfter());
+    }
+
     public function testEitherBoundaryCanBeOmitted(): void
     {
         $settings = $this->settings();

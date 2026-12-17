@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Http\Controllers\Api;
 
 use CraftCms\Cms\Asset\Elements\Asset;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\ElementHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -19,7 +20,8 @@ final class AssetCardThumbnailController
 
         /** @var null|Asset $asset */
         $asset = Asset::find()->id($assetId)->one();
-        if (!$asset) {
+        $user = ElementHelper::currentUserElement();
+        if (!$asset || !$user || !$asset->canView($user)) {
             abort(404, 'Asset not found');
         }
 

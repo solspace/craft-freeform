@@ -8,7 +8,6 @@ use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\SubmitEvent;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
-use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Models\Eloquent\SavedFormRepository;
 use Solspace\Freeform\Records\SavedFormRecord;
 
@@ -52,14 +51,13 @@ class LoadSavedForm extends FeatureBundle
             return;
         }
 
-        $encryptionKey = SaveForm::getEncryptionKey($key);
+        $payload = SaveFormsHelper::decodePayload($record, $key);
+        if (null === $payload) {
+            return;
+        }
 
-        $payload = $record->payload;
-        $decrypted = EncryptionHelper::decryptByKey($encryptionKey, $payload);
-
-        $json = json_decode($decrypted, true);
-        $properties = $json['properties'] ?? [];
-        $attributes = $json['attributes'] ?? [];
+        $properties = $payload['properties'];
+        $attributes = $payload['attributes'];
 
         unset($attributes['method']);
 
@@ -76,11 +74,7 @@ class LoadSavedForm extends FeatureBundle
         $form = $event->getForm();
 
         [$key, $token] = SaveFormsHelper::getTokens($form);
-        if (!$key || !$token) {
-            return;
-        }
-
-        $record = $this->findSavedForm((int) $form->getId(), $token);
+        $record = SaveFormsHelper::getLoadedRecord($form, $key, $token);
         if (!$record) {
             return;
         }

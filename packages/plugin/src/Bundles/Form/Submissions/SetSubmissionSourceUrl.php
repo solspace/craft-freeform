@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Form\Submissions;
 
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
 use Solspace\Freeform\Events\Forms\CreateSubmissionEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
@@ -25,12 +26,8 @@ class SetSubmissionSourceUrl extends FeatureBundle
         $submission = $event->getSubmission();
         $sourceUrl = request()->headers->get('referer') ?: request()->input(Form::SOURCE_URL_KEY);
 
-        if ($sourceUrl) {
-            if (false === filter_var($sourceUrl, \FILTER_VALIDATE_URL)) {
-                $sourceUrl = null;
-            }
-        }
-
-        $submission->sourceUrl = $sourceUrl ?: null;
+        $submission->sourceUrl = \is_string($sourceUrl) && false !== filter_var($sourceUrl, \FILTER_VALIDATE_URL)
+            ? SaveFormsHelper::stripResumeCredentials($sourceUrl)
+            : null;
     }
 }

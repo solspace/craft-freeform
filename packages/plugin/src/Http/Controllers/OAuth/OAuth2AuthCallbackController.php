@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Http\Controllers\OAuth;
 
-use GuzzleHttp\Exception\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Bundles\Integrations\OAuth\Controllers\OAuth2AuthController;
@@ -12,9 +11,12 @@ use Solspace\Freeform\Events\Integrations\OAuth2\AfterAuthorizeTokenEvent;
 use Solspace\Freeform\Events\Integrations\OAuth2\FetchTokenEvent;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\SoftPopUpResponses;
+use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\GuzzleHelper;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
+use Solspace\Freeform\Library\Integrations\OAuth\OAuth2TokenError;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 
 /**
@@ -34,6 +36,8 @@ final class OAuth2AuthCallbackController
 
     public function callback(Request $request): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+
         try {
             return $this->completeAuthorization($request);
         } catch (\Throwable $exception) {
@@ -85,26 +89,23 @@ final class OAuth2AuthCallbackController
         $dispatcher = app(FreeformDispatcher::class);
         $event = $dispatcher->dispatch(new FetchTokenEvent($integration, $payload));
 
-        try {
-            $response = $client->post(
-                $integration->getAccessTokenUrl(),
-                ['form_params' => $event->getPayload()]
-            );
-        } catch (RequestException $exception) {
-            $logger = $this->loggerProvider->getLogger($integration);
-            $logger->error('OAuth2 authorization failed', [
-                'exceptionClass' => $exception::class,
-                'statusCode' => $exception->getResponse()?->getStatusCode(),
-                'integration' => [
-                    'id' => $integration->getId(),
-                    'handle' => $integration->getHandle(),
-                ],
+        $response = $client->post($integration->getAccessTokenUrl(), [
+            'form_params' => $event->getPayload(),
+            'http_errors' => false,
+        ]);
+        $responsePayload = json_decode((string) $response->getBody());
+        $error = OAuth2TokenError::fromResponse($response->getStatusCode(), $responsePayload);
+        if ($error) {
+            $this->loggerProvider->getLogger($integration)->error('OAuth2 authorization failed', [
+                'statusCode' => $response->getStatusCode(),
+                'providerError' => $error->getCode(),
+                'activityIntegrationId' => $integration->getId(),
+                'activityHttpStatus' => $response->getStatusCode(),
+                'activityReason' => ActivityContext::INTEGRATION_OAUTH_FAILED,
             ]);
 
-            return $this->renderPopUpError(Freeform::t('Authorization could not be completed. Check the integration settings and the Freeform integration log, then try again.'));
+            return $this->renderPopUpError($error->getMessage($integration));
         }
-
-        $responsePayload = json_decode((string) $response->getBody());
 
         $dispatcher->dispatch(new AfterAuthorizeTokenEvent($integration, $responsePayload));
 

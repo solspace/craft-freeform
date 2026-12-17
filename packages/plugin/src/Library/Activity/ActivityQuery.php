@@ -9,6 +9,20 @@ use Solspace\Freeform\Freeform;
 /** The feed and downloads share one validated filter contract. */
 class ActivityQuery
 {
+    public static function submissionTimeline(?int $formId, int $submissionId, string $cutoff): array
+    {
+        return DB::table('freeform_activity')
+            ->where('formId', $formId)
+            ->where('submissionId', $submissionId)
+            ->where('dateCreated', '>=', $cutoff)
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get()
+            ->map(static fn (object $row): array => (array) $row)
+            ->all()
+        ;
+    }
+
     public static function filtered(array $filters, string $cutoff): Builder
     {
         $query = DB::table('freeform_activity')->where('dateCreated', '>=', $cutoff);

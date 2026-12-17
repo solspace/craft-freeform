@@ -83,13 +83,8 @@ class SaveForm extends FeatureBundle
             return;
         }
 
-        $isLoaded = SaveFormsHelper::isLoaded($form);
         [$key, $token] = SaveFormsHelper::getTokens($form);
-
-        $record = null;
-        if ($isLoaded && $token && $key) {
-            $record = SavedFormRecord::findOne(['token' => $token]);
-        }
+        $record = SaveFormsHelper::getLoadedRecord($form, $key, $token);
 
         if (!$record) {
             $token = CryptoHelper::getUniqueToken();
@@ -121,6 +116,7 @@ class SaveForm extends FeatureBundle
             $record = new SavedFormRecord();
             $record->formId = $form->getId();
             $record->token = $token;
+            $record->countsTowardSessionLimit = true;
         }
 
         $record->sessionId = $sessionId;
@@ -131,7 +127,7 @@ class SaveForm extends FeatureBundle
                 'sessionId' => $record->sessionId,
                 'formId' => (int) $record->formId,
                 'payload' => $record->payload,
-            ]);
+            ] + ($record->getIsNewRecord() ? ['countsTowardSessionLimit' => true] : []));
             SavedFormRecord::hydrateFromRow($record, $row);
         } else {
             $record->save();

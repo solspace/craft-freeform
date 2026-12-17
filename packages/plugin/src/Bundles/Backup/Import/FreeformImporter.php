@@ -1043,9 +1043,10 @@ class FreeformImporter
         foreach ($collection as $template) {
             $path = $template->path;
             $fileName = $template->fileName;
+            $destination = TemplatePath::resolve($templateDirectory, $fileName);
 
             if (ImportStrategy::TYPE_SKIP === $strategy) {
-                if (file_exists($templateDirectory.'/'.$fileName)) {
+                if (file_exists($destination)) {
                     $this->sse->message('progress', 1);
 
                     continue;
@@ -1053,16 +1054,32 @@ class FreeformImporter
             }
 
             if (preg_match('/\/index\.(twig|html)$/i', $fileName)) {
-                $dir = \dirname($path);
-                $dirName = basename($dir);
-                File::copyDirectory($dir, $templateDirectory.'/'.$dirName);
+                $this->copyTemplateDirectory(\dirname($path), \dirname($destination));
             } else {
-                $newPath = $templateDirectory.'/'.$fileName;
-
-                copy($path, $newPath);
+                File::ensureDirectoryExists(\dirname($destination));
+                if (!File::copy($path, $destination)) {
+                    throw new \RuntimeException('Unable to copy backup template.');
+                }
             }
 
             $this->sse->message('progress', 1);
+        }
+    }
+
+    private function copyTemplateDirectory(string $source, string $target): void
+    {
+        File::ensureDirectoryExists($target);
+        foreach (new \FilesystemIterator($source) as $entry) {
+            $destination = $target.\DIRECTORY_SEPARATOR.$entry->getFilename();
+            if ($entry->isLink() || is_link($destination)) {
+                throw new \RuntimeException('Backup template paths must not traverse symbolic links.');
+            }
+
+            if ($entry->isDir()) {
+                $this->copyTemplateDirectory($entry->getPathname(), $destination);
+            } elseif (!File::copy($entry->getPathname(), $destination)) {
+                throw new \RuntimeException('Unable to copy backup template.');
+            }
         }
     }
 

@@ -4,8 +4,11 @@ namespace Solspace\Freeform\Http\Controllers\Headless;
 
 use CraftCms\Cms\Asset\Elements\Asset;
 use CraftCms\Cms\Support\Facades\Elements;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Solspace\Freeform\Bundles\Form\Security\FormSecret;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -16,6 +19,9 @@ use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\Headless\HeadlessResponseHelper;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+
+use function CraftCms\Cms\craftAuth;
 
 /**
  * Headless drag & drop file uploads — port of Yii `api\headless\FileUploadController`.
@@ -80,21 +86,16 @@ final class FileUploadController extends HeadlessController
                 return $this->json(['success' => false, 'message' => 'Invalid file upload field.']);
             }
 
-            $uploadToken = $this->resolveToken($request);
-            $form->getProperties()->set(FormSecret::KEY, $uploadToken);
+            $uploadToken = FormSecret::getHeadlessUploadToken($request, $request->input('uploadToken'));
+            $uploadSecret = FormSecret::getHeadlessUploadSecret($form, $uploadToken);
+            if (!$uploadSecret) {
+                $uploadToken = FormSecret::issueHeadlessUploadToken($form);
+                $uploadSecret = FormSecret::getHeadlessUploadSecret($form, $uploadToken);
+            }
+            $form->getProperties()->set(FormSecret::KEY, $uploadSecret);
 
             if (!$field->getAssetSourceId()) {
                 return $this->json(['success' => false, 'message' => 'File upload field has no asset source configured.']);
-            }
-
-            $totalUploaded = (int) DB::table('freeform_unfinalized_files')
-                ->where('fieldHandle', $fieldHandle)
-                ->where('formToken', $uploadToken)
-                ->count()
-            ;
-
-            if ($totalUploaded >= $field->getFileCount()) {
-                return $this->json(['success' => false, 'message' => 'Too many files uploaded.']);
             }
 
             if (!$field->isValid()) {
@@ -105,7 +106,39 @@ final class FileUploadController extends HeadlessController
                 ]);
             }
 
-            $asset = $this->files->uploadDragAndDropFile($field, $form);
+            $userId = craftAuth()->id();
+            $requester = $userId ? 'user-'.$userId : 'ip-'.$request->ip();
+            $quotaKey = 'freeform-headless-upload-'.hash('sha256', $form->getUid().'|'.$fieldHandle.'|'.$requester);
+            $tokenKey = 'freeform-headless-file-token-'.hash('sha256', $uploadSecret.'|'.$fieldHandle);
+            $quotaLock = Cache::lock($quotaKey, 60);
+            $tokenLock = Cache::lock($tokenKey, 60);
+
+            try {
+                $quotaLock->block(5);
+                $tokenLock->block(5);
+
+                $totalUploaded = DB::table('freeform_unfinalized_files')
+                    ->useWritePdo()
+                    ->where('fieldHandle', $fieldHandle)
+                    ->where('formToken', $uploadSecret)
+                    ->count()
+                ;
+                if ($totalUploaded >= $field->getFileCount()) {
+                    return $this->json(['success' => false, 'message' => 'Too many files uploaded.'], 400);
+                }
+
+                $limit = max(120, $field->getFileCount() * 20);
+                if (RateLimiter::tooManyAttempts($quotaKey, $limit)) {
+                    throw new TooManyRequestsHttpException(RateLimiter::availableIn($quotaKey), 'Too many file uploads. Please try again later.');
+                }
+                RateLimiter::hit($quotaKey, 600);
+                $asset = $this->files->uploadDragAndDropFile($field, $form);
+            } catch (LockTimeoutException) {
+                throw new TooManyRequestsHttpException(5, 'Another file upload is in progress. Please try again.');
+            } finally {
+                $tokenLock->release();
+                $quotaLock->release();
+            }
             if (!$asset) {
                 return $this->json([
                     'success' => false,
@@ -144,7 +177,11 @@ final class FileUploadController extends HeadlessController
                 return $this->json(['success' => false, 'message' => 'Invalid file upload field.']);
             }
 
-            $uploadToken = $this->resolveToken($request);
+            $uploadToken = FormSecret::getHeadlessUploadToken($request, $request->input('uploadToken'));
+            $uploadSecret = FormSecret::getHeadlessUploadSecret($form, $uploadToken);
+            if (!$uploadSecret) {
+                return $this->json(['success' => false, 'message' => 'File does not exist.'], 404);
+            }
 
             $uid = (string) $request->input('id', '');
             if ('' === $uid) {
@@ -158,7 +195,7 @@ final class FileUploadController extends HeadlessController
 
             $uploadedFileExists = DB::table('freeform_unfinalized_files')
                 ->where('assetId', $asset->id)
-                ->where('formToken', $uploadToken)
+                ->where('formToken', $uploadSecret)
                 ->where('fieldHandle', $fieldHandle)
                 ->exists()
             ;
@@ -176,14 +213,6 @@ final class FileUploadController extends HeadlessController
 
             return $this->json(['success' => true], noStore: true);
         });
-    }
-
-    private function resolveToken(Request $request): string
-    {
-        return self::resolveUploadToken(
-            $request->headers->get('X-Freeform-Upload-Token'),
-            $request->input('uploadToken'),
-        );
     }
 
     private function validateCsrf(Request $request): void

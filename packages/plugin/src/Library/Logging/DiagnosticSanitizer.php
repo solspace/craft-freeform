@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Library\Logging;
 
 use GuzzleHttp\Exception\RequestException;
 use Illuminate\Database\QueryException;
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
 
 /** Best-effort masking, never a guarantee that arbitrary text is anonymous. */
@@ -253,7 +254,7 @@ class DiagnosticSanitizer
 
     private function url(string $url): string
     {
-        $parts = parse_url(rtrim($url, '.,;)'));
+        $parts = parse_url(SaveFormsHelper::stripResumeCredentials(rtrim($url, '.,;)')));
         if (!$parts || empty($parts['host'])) {
             return '[URL omitted]';
         }

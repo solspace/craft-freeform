@@ -24,6 +24,7 @@ use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Stripe\PaymentIntent;
 use Stripe\Service\PaymentIntentService;
 use Stripe\StripeClient;
+use Stripe\StripeObject;
 use yii\base\Security;
 use yii\db\Connection;
 use yii\mutex\Mutex;
@@ -228,6 +229,36 @@ class StripeCallbackServiceTest extends TestCase
         } catch (FreeformException $exception) {
             self::assertSame('Failed to save Stripe payment record.', $exception->getMessage());
             self::assertFalse($this->locked);
+        }
+    }
+
+    #[TestWith(['requires_payment_method'])]
+    #[TestWith(['requires_action'])]
+    #[TestWith(['processing'])]
+    #[TestWith(['canceled'])]
+    public function testAnIntentWithoutAConfirmedOutcomeKeepsTheSavedForm(string $status): void
+    {
+        $this->intent->status = $status;
+        $this->submissions->expects(self::never())->method('handleSubmission');
+        $this->intents->expects(self::never())->method('retrieve');
+
+        self::assertFalse($this->handle($this->form(), SavedFormRecord::findOne(1)));
+        self::assertNotNull(SavedFormRecord::findOne(1));
+    }
+
+    public function testAConfirmedFailureStillCreatesASubmission(): void
+    {
+        $this->intent->status = 'requires_payment_method';
+        $this->intent->last_payment_error = StripeObject::constructFrom(['code' => 'card_declined', 'payment_method' => null]);
+        $this->intents->expects(self::once())->method('retrieve')->willReturn($this->intent);
+        $this->twig->expects(self::once())->method('render')->willThrowException(new StripeMetadataTestException());
+
+        try {
+            $this->handle($this->form(), SavedFormRecord::findOne(1));
+            self::fail('Expected the test metadata handler to run after submission.');
+        } catch (StripeMetadataTestException) {
+            self::assertSame(1, $this->submissionCount);
+            self::assertNull(SavedFormRecord::findOne(1));
         }
     }
 

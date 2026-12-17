@@ -105,7 +105,7 @@ class NavigationBundleTest extends TestCase
             $event = new RegisterCpSubnavItemsEvent(new NavItem(['id' => 'freeform', 'label' => 'Freeform']), []);
             PermissionHelper::asAuthenticatedUser(
                 static fn () => $bundle->registerNavigationItems($event),
-                array_map(strtolower(...), $utility ? [Freeform::PERMISSION_EXPORT_PROFILES_ACCESS, Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS] : [Freeform::PERMISSION_EXPORT_PROFILES_ACCESS]),
+                array_map(strtolower(...), $utility ? [Freeform::PERMISSION_EXPORT_PROFILES_ACCESS, Freeform::PERMISSION_FORMS_ACCESS, Freeform::PERMISSION_DATA_IMPORT, Freeform::PERMISSION_DATA_EXPORT] : [Freeform::PERMISSION_EXPORT_PROFILES_ACCESS]),
             );
             self::assertSame($selected, $event->getSubnavItems()['export']['sel']);
             self::assertSame('freeform/export', $event->getSubnavItems()['export']['url']);

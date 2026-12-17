@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
+use Solspace\Freeform\Bundles\Permissions\FormPermissionCleanup;
 use Solspace\Freeform\Bundles\Translations\TranslationProvider;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\AfterDeleteEvent;
@@ -413,7 +414,12 @@ class FormsService extends BaseService implements FormHandlerInterface
                 });
             }
 
-            return $formQuery->delete();
+            $deleted = $formQuery->delete();
+            if ($deleted) {
+                FormPermissionCleanup::revoke($formId);
+            }
+
+            return $deleted;
         });
 
         if (!$affectedRows) {

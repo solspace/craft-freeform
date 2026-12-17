@@ -3,9 +3,7 @@
 namespace Solspace\Freeform\Integrations\PaymentGateways\PayPal\EventListeners;
 
 use CraftCms\Cms\Element\Events\ElementLifecycleSaved;
-use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as SoftEvent;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
@@ -163,24 +161,7 @@ class FinalizePayment extends FeatureBundle
             return;
         }
 
-        $release = static function () use ($keys): void {
-            foreach ($keys as $lock) {
-                if ($lock instanceof Lock) {
-                    $lock->release();
-                }
-            }
-        };
-        $connection = DB::connection();
-        $transaction = app('db.transactions')->getPendingTransactions()->first(
-            static fn ($transaction) => $transaction->connection === $connection->getName() && 1 === $transaction->level
-        );
-        if ($transaction) {
-            // Craft 6 commits through Laravel, including native element saves.
-            $transaction->addCallback($release);
-            $transaction->addCallbackForRollback($release);
-        } else {
-            $release();
-        }
+        PaymentStorageService::releaseLocksAfterTransaction($keys);
     }
 
     private function buildMetadata(object $order, ?object $capture, PaymentRecord $payment, string $orderId): array

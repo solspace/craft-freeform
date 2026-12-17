@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Integrations\PaymentGateways\Mollie\EventListeners;
 
 use Solspace\Freeform\Events\Submissions\RenderSubmissionFieldEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
+use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
@@ -53,6 +54,7 @@ class RenderTemplates extends FeatureBundle
                 'currency' => $currency,
                 'status' => $status,
                 'method' => $metadata['method'] ?? null,
+                'deliveryHoldReason' => app(MollieSubmissionPayments::class)->getDeliveryHoldReason($event->getSubmission()),
             ])
         );
     }

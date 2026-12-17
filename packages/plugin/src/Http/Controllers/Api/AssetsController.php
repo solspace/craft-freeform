@@ -9,6 +9,7 @@ use Illuminate\Http\Response;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\ParsesIdList;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Library\Helpers\ElementHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 
 /**
@@ -25,7 +26,11 @@ final class AssetsController
         PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
 
         $ids = self::parseIdList($request->query('ids'));
-        $assets = Asset::find()->id($ids)->all();
+        $user = ElementHelper::currentUserElement();
+        $assets = null === $ids || !$user ? [] : array_values(array_filter(
+            Asset::find()->id($ids)->all(),
+            static fn (Asset $asset) => $asset->canView($user),
+        ));
 
         return $this->serializedJson(array_map(
             static fn (Asset $asset) => [

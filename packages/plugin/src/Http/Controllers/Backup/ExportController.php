@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Http\Controllers\Backup;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Solspace\Freeform\Bundles\Backup\BackupExportPermissions;
 use Solspace\Freeform\Bundles\Backup\Export\ExportStreamRunner;
 use Solspace\Freeform\Bundles\Backup\Export\FreeformFormsExporter;
 use Solspace\Freeform\Freeform;
@@ -42,7 +43,7 @@ final class ExportController
 
     public function preview(): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_DATA_EXPORT);
 
         return $this->serializedJson(
             $this->exporter->collectDataPreview(),
@@ -52,7 +53,7 @@ final class ExportController
 
     public function init(Request $request): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_DATA_EXPORT);
 
         if (!self::acceptsJson($request)) {
             throw new NotAcceptableHttpException('Request must accept JSON responses.');
@@ -60,14 +61,16 @@ final class ExportController
 
         $token = CryptoHelper::getUniqueToken(14);
 
-        Cache::put(self::exportKey($token), $this->body($request), self::TOKEN_TTL);
+        $options = $this->body($request);
+        BackupExportPermissions::requireExportAccess($options);
+        Cache::put(self::exportKey($token), $options, self::TOKEN_TTL);
 
         return $this->serializedJson(['token' => $token], 201);
     }
 
     public function download(Request $request): BinaryFileResponse
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_DATA_EXPORT);
 
         $serverToken = (string) $request->query(self::QUERY_PARAM_SERVER_TOKEN);
         $file = '' !== $serverToken ? Cache::get(self::exportFileKey($serverToken)) : null;
@@ -88,7 +91,7 @@ final class ExportController
 
     public function stream(Request $request): StreamedResponse
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        PermissionHelper::requirePermission(Freeform::PERMISSION_DATA_EXPORT);
 
         $serverToken = (string) $request->query(self::QUERY_PARAM_SERVER_TOKEN);
         $post = '' !== $serverToken
@@ -104,18 +107,19 @@ final class ExportController
                 return;
             }
 
+            BackupExportPermissions::requireExportAccess($post);
             app(ExportStreamRunner::class)->run($post, $sse);
         });
     }
 
     public static function exportKey(string $token): string
     {
-        return "freeform-export-{$token}";
+        return ExportStreamRunner::exportKey($token);
     }
 
     public static function exportFileKey(string $token): string
     {
-        return "freeform-export-file-{$token}";
+        return ExportStreamRunner::exportFileKey($token);
     }
 
     /**

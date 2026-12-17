@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
+use Solspace\Freeform\Events\Forms\RegisterContextEvent;
 use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Types\Regular;
@@ -36,13 +37,17 @@ class CaptchasBundleTest extends TestCase
         );
 
         $manualForm = $this->createForm();
-        $manualRender = new RenderTagEvent($manualForm);
-        Event::trigger(Form::class, Form::EVENT_RENDER_CAPTCHAS, $manualRender);
-        self::assertSame([$markup], $manualRender->getChunks());
+        for ($embed = 0; $embed < 2; ++$embed) {
+            Event::trigger(Form::class, Form::EVENT_REGISTER_CONTEXT, new RegisterContextEvent($manualForm));
 
-        $manualFormClosingTag = new RenderTagEvent($manualForm);
-        Event::trigger(Form::class, Form::EVENT_RENDER_BEFORE_CLOSING_TAG, $manualFormClosingTag);
-        self::assertSame([], $manualFormClosingTag->getChunks());
+            $manualRender = new RenderTagEvent($manualForm);
+            Event::trigger(Form::class, Form::EVENT_RENDER_CAPTCHAS, $manualRender);
+            self::assertSame([$markup], $manualRender->getChunks());
+
+            $manualFormClosingTag = new RenderTagEvent($manualForm);
+            Event::trigger(Form::class, Form::EVENT_RENDER_BEFORE_CLOSING_TAG, $manualFormClosingTag);
+            self::assertSame([], $manualFormClosingTag->getChunks());
+        }
 
         $automaticFormClosingTag = new RenderTagEvent($this->createForm());
         Event::trigger(Form::class, Form::EVENT_RENDER_BEFORE_CLOSING_TAG, $automaticFormClosingTag);

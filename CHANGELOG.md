@@ -175,6 +175,17 @@
 ### Changed
 - **New system requirements:** Freeform 5.19 requires **Craft CMS 5.12.x** and **PHP 8.2 or later**. Support for Craft 4, earlier Craft 5 versions, and PHP versions below 8.2 has ended for this release series.
 
+## 5.18.11 - 2026-12-17
+
+### Fixed
+- Fixed an issue where manually rendered CAPTCHAs appeared only in the first copy of a form when the same form appeared more than once on a page. [#2714](https://github.com/solspace/craft-freeform/issues/2714#issuecomment-7773415259)
+- Fixed an error in **Create with AI** when importing dropdown and multi-select options from fillable PDFs with FPDI 2.6.12.
+
+### Security
+- Fixed missing permission checks for A/B testing. Viewing tests requires **Access A/B Testing**, and creating, editing, or deleting tests requires **Manage A/B Tests**.
+- Updated the `semver` build dependencies to 6.3.2 and 7.8.6 to address Dependabot alerts.
+- Updated Vite to 8.2.6 to address a critical vulnerability in network-exposed development servers. [Vite security advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)
+
 ## 5.18.10 - 2026-12-12
 
 ### Fixed

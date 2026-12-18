@@ -21,6 +21,8 @@ class QuickExportController extends BaseController
 {
     public function actionExportDialogue(): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
+
         $formId = \Craft::$app->request->getParam('formId');
         $isSpam = 'true' === \Craft::$app->request->getParam('isSpam');
 
@@ -168,6 +170,7 @@ class QuickExportController extends BaseController
     public function actionIndex(): void
     {
         $this->requirePostRequest();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
         PermissionHelper::requirePermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
 
         $settings = $this->getExportSettings();

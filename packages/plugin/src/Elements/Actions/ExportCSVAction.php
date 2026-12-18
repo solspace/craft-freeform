@@ -11,6 +11,7 @@ use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Resources\Bundles\SubmissionIndexBundle;
 use yii\web\BadRequestHttpException;
 
@@ -54,6 +55,8 @@ class ExportCSVAction extends ElementAction
 
     public function performAction(ElementQueryInterface $query): bool
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
+
         $exportProfilesService = Freeform::getInstance()->exportProfiles;
 
         try {

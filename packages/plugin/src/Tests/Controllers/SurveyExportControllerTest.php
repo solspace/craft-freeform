@@ -2,16 +2,24 @@
 
 namespace Solspace\Freeform\Tests\Controllers;
 
+use craft\config\GeneralConfig;
 use craft\elements\User as UserElement;
+use craft\events\RegisterUrlRulesEvent;
+use craft\services\Config;
 use craft\services\Path;
 use craft\web\Request;
+use craft\web\UrlManager as CraftUrlManager;
 use craft\web\User;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\Controllers\ExportController;
+use Solspace\Freeform\Bundles\Form\Types\Surveys\EventListeners\RegisterControllers;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveysBundle;
 use yii\base\Action;
+use yii\base\Event;
 use yii\base\Module;
 use yii\helpers\FileHelper;
 use yii\web\BadRequestHttpException;
@@ -19,6 +27,8 @@ use yii\web\ForbiddenHttpException;
 use yii\web\HeaderCollection;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\Response;
+use yii\web\UrlManager;
+use yii\web\UrlRule;
 
 #[CoversClass(ExportController::class)]
 class SurveyExportControllerTest extends TestCase
@@ -56,6 +66,53 @@ class SurveyExportControllerTest extends TestCase
 
         $this->expectException(ForbiddenHttpException::class);
         $controller->runAction($action);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testControlPanelOnlyUserReceives403ThroughEitherExportUrl(): void
+    {
+        $bundle = new class extends RegisterControllers {
+            public array $controllers = [];
+
+            protected function registerController(string $key, string $class): void
+            {
+                $this->controllers[$key] = $class;
+            }
+        };
+        $event = new RegisterUrlRulesEvent(['rules' => []]);
+        $generalConfig = new GeneralConfig();
+        $this->controller([], ['accessCp']);
+        \Craft::$app->config = $this->createConfiguredMock(Config::class, ['getGeneral' => $generalConfig]);
+        Event::trigger(CraftUrlManager::class, CraftUrlManager::EVENT_REGISTER_CP_URL_RULES, $event);
+        $urlManager = new UrlManager([
+            'enablePrettyUrl' => true,
+            'cache' => null,
+
+            'enableStrictParsing' => true,
+            'rules' => array_filter($event->rules, static fn ($rule) => $rule instanceof UrlRule),
+        ]);
+
+        // Craft has already stripped the control panel trigger when it reads the request path.
+        foreach (['pdf', 'images'] as $action) {
+            foreach (["freeform/export/surveys/{$action}", "actions/freeform/surveys-export/{$action}"] as $path) {
+                $route = $this->resolveExportRoute($path, $urlManager, $generalConfig);
+                self::assertSame("freeform/surveys-export/{$action}", $route, "/admin/{$path}");
+
+                $controller = $this->controller([], ['accessCp']);
+                self::assertSame($bundle->controllers['surveys-export'], $controller::class);
+                $controller->request->expects(self::never())->method('getBodyParam');
+
+                $controller->module->controllerMap['surveys-export'] = static fn () => $controller;
+
+                try {
+                    $controller->module->runAction(substr($route, \strlen('freeform/')));
+                    self::fail("Expected HTTP 403 for /admin/{$path}.");
+                } catch (ForbiddenHttpException $exception) {
+                    self::assertSame(403, $exception->statusCode, "/admin/{$path}");
+                }
+            }
+        }
     }
 
     public function testExportRequiresControlPanelRequest(): void
@@ -126,6 +183,23 @@ class SurveyExportControllerTest extends TestCase
         $controller->runAction('images');
     }
 
+    public function testImageArchiveRejectsOversizedAggregatePayload(): void
+    {
+        $dataUrl = 'data:image/jpeg;base64,'.base64_encode($this->image('jpeg'));
+        // Base64 permits whitespace, so every entry still decodes to the same valid JPEG.
+        $entry = str_pad($dataUrl, 128 * 1024);
+        $controller = $this->controller(['imageData' => array_fill(0, 129, $entry)]);
+
+        $this->expectExceptionMessage('Invalid survey image or export is too large.');
+        $this->expectException(BadRequestHttpException::class);
+
+        try {
+            $controller->runAction('images');
+        } finally {
+            self::assertSame([], glob($this->tempPath.'/*'));
+        }
+    }
+
     public function testPdfRejectsOversizedInput(): void
     {
         $dataUrl = 'data:image/png;base64,'.str_repeat('A', 16 * 1024 * 1024);
@@ -149,6 +223,32 @@ class SurveyExportControllerTest extends TestCase
         }
     }
 
+    private function resolveExportRoute(string $path, UrlManager $urlManager, GeneralConfig $generalConfig): string
+    {
+        $request = $this->createPartialMock(Request::class, [
+            'getMethod',
+            'getPathInfo',
+            'getSegments',
+            'getToken',
+            'getNormalizedContentType',
+            'getParam',
+        ]);
+        $request->generalConfig = $generalConfig;
+        $request->method('getMethod')->willReturn('POST');
+        $request->method('getPathInfo')->willReturn($path);
+        $request->method('getSegments')->willReturn(explode('/', $path));
+        $request->checkIfActionRequest(checkSpecialPaths: false);
+
+        if ($request->getIsActionRequest()) {
+            return implode('/', $request->getActionSegments());
+        }
+
+        $match = $urlManager->parseRequest($request);
+        self::assertIsArray($match, "/admin/{$path}");
+
+        return $match[0];
+    }
+
     private function controller(
         array $body,
         array $permissions = self::PERMISSIONS,
@@ -169,10 +269,18 @@ class SurveyExportControllerTest extends TestCase
         $path = $this->createConfiguredMock(Path::class, ['getTempPath' => $this->tempPath]);
 
         $app = new class($request, $user, $path) {
+            public Config $config;
+            public ?ExportController $controller = null;
+
             public ?Action $requestedAction = null;
             public ?array $requestedParams = null;
 
             public function __construct(private Request $request, private User $user, private Path $path) {}
+
+            public function getConfig(): Config
+            {
+                return $this->config;
+            }
 
             public function getIsLive(): bool
             {

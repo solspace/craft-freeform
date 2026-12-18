@@ -4,6 +4,7 @@
   --ff-rating-color-selected: #ff7700;
 
   .form-rating-field-wrapper {
+    position: relative;
     display: inline-block;
 
     &:after {
@@ -15,8 +16,13 @@
     &:not(:checked) {
       > input {
         position: absolute;
-        left: -9999px;
-        clip: rect(0, 0, 0, 0);
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        padding: 0;
+        clip-path: inset(50%);
       }
 
       > label {

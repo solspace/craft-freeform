@@ -111,6 +111,7 @@ class SubmissionsController extends BaseController
     public function actionExport(): void
     {
         $this->requirePostRequest();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
         $exportProfilesService = $this->getExportProfileService();
 
         $query = $this->getExportQuery();
@@ -141,6 +142,7 @@ class SubmissionsController extends BaseController
     public function actionValidateExport(): Response
     {
         $this->requirePostRequest();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
 
         try {
             $submission = $this->getExportProfileService()->getSubmissionForExport($this->getExportQuery());

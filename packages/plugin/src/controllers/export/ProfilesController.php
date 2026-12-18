@@ -12,6 +12,7 @@ use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Resources\Bundles\ExportProfileBundle;
 use Solspace\Freeform\Resources\Bundles\SettingsBundle;
+use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
 use yii\web\Response;
 
@@ -182,7 +183,16 @@ class ProfilesController extends BaseController
             throw new HttpException(404, Freeform::t('Profile with ID {id} not found'), ['id' => $profileId]);
         }
 
+        $allowedIds = array_map('intval', $this->getFormsService()->getAllowedReadFormIds());
+        if (!\in_array((int) $profile->formId, $allowedIds, true)) {
+            throw new ForbiddenHttpException('User is not permitted to export submissions for this form.');
+        }
+
         $form = $profile->getForm();
+        if (!$form) {
+            throw new HttpException(404, Freeform::t('The form associated with this export profile was not found.'));
+        }
+
         $exporter = $exportProfilesService->createProfileExporter((string) $type, $profile);
 
         $exportProfilesService->export($exporter, $form);

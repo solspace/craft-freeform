@@ -2,28 +2,45 @@
 
 namespace Solspace\Freeform\Tests\Controllers;
 
+use craft\elements\db\ElementQueryInterface;
 use craft\web\Request;
 use craft\web\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Backup\Controllers\ExportController as BackupExportController;
+use Solspace\Freeform\Bundles\Export\SubmissionExportInterface;
 use Solspace\Freeform\controllers\AbTestsController;
 use Solspace\Freeform\controllers\api\AutosuggestController;
 use Solspace\Freeform\controllers\api\fields\GroupsController;
 use Solspace\Freeform\controllers\api\forms\LayoutController;
 use Solspace\Freeform\controllers\BaseCpApiController;
+use Solspace\Freeform\controllers\export\ProfilesController;
+use Solspace\Freeform\controllers\export\QuickExportController;
+use Solspace\Freeform\controllers\SubmissionsController;
+use Solspace\Freeform\Elements\Actions\ExportCSVAction;
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\Pro\ExportProfilesService;
 use yii\base\Action;
+use yii\caching\ArrayCache;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
+use yii\web\Response;
 
 #[CoversClass(BaseCpApiController::class)]
 #[CoversClass(AbTestsController::class)]
 #[CoversClass(GroupsController::class)]
 #[CoversClass(LayoutController::class)]
+#[CoversClass(BackupExportController::class)]
+#[CoversClass(ProfilesController::class)]
+#[CoversClass(QuickExportController::class)]
+#[CoversClass(SubmissionsController::class)]
+#[CoversClass(ExportCSVAction::class)]
 class ControlPanelApiPermissionsTest extends TestCase
 {
     private mixed $previousApp;
@@ -138,13 +155,135 @@ class ControlPanelApiPermissionsTest extends TestCase
         (new \ReflectionMethod(GroupsController::class, 'post'))->invoke($controller);
     }
 
+    #[TestWith([QuickExportController::class, 'actionExportDialogue'])]
+    #[TestWith([QuickExportController::class, 'actionIndex'])]
+    #[TestWith([SubmissionsController::class, 'actionValidateExport'])]
+    #[TestWith([SubmissionsController::class, 'actionExport'])]
+    public function testReadingSubmissionsDoesNotGrantQuickExport(string $class, string $action): void
+    {
+        $request = $this->configureApp(true, array_map('strtolower', [
+            'accessCp',
+            'accessPlugin-freeform',
+            Freeform::PERMISSION_SUBMISSIONS_ACCESS,
+            Freeform::PERMISSION_SUBMISSIONS_READ,
+        ]));
+        $request->expects(self::never())->method('post');
+        $request->expects(self::never())->method('getParam');
+        $controller = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+        $controller->request = $request;
+
+        $this->expectException(ForbiddenHttpException::class);
+        $controller->{$action}();
+    }
+
+    public function testSelectedCsvElementActionRequiresQuickExportPermission(): void
+    {
+        $this->configureApp(true, ['accessCp', 'accessPlugin-freeform', strtolower(Freeform::PERMISSION_SUBMISSIONS_READ)]);
+
+        $this->expectException(ForbiddenHttpException::class);
+        (new ExportCSVAction())->performAction($this->createStub(ElementQueryInterface::class));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testProfileDownloadRequiresReadAccessToItsForm(bool $canRead): void
+    {
+        $request = $this->configureApp(true, [strtolower(Freeform::PERMISSION_EXPORT_PROFILES_ACCESS)]);
+        $request->method('post')->willReturnMap([['profileId', null, 7], ['type', null, 'csv']]);
+        $form = $this->createStub(Form::class);
+        $profile = $this->createPartialMock(ExportProfileModel::class, ['getForm']);
+        $profile->formId = 42;
+        $profile->method('getForm')->willReturn($form);
+        $forms = $this->createConfiguredMock(FormsService::class, ['getAllowedReadFormIds' => $canRead ? ['42'] : [12]]);
+        $service = $this->createMock(ExportProfilesService::class);
+        $service->method('getProfileById')->with(7)->willReturn($profile);
+        $exporter = $this->createStub(SubmissionExportInterface::class);
+        $service->expects($canRead ? self::once() : self::never())
+            ->method('createProfileExporter')->with('csv', $profile)->willReturn($exporter)
+        ;
+        $service->expects($canRead ? self::once() : self::never())->method('export')->with($exporter, $form);
+        $controller = $this->getMockBuilder(ProfilesController::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getFormsService', 'getExportProfileService'])
+            ->getMock()
+        ;
+        $controller->request = $request;
+        $controller->method('getFormsService')->willReturn($forms);
+        $controller->method('getExportProfileService')->willReturn($service);
+
+        if (!$canRead) {
+            $this->expectException(ForbiddenHttpException::class);
+        }
+
+        $controller->actionExport();
+    }
+
+    #[TestWith(['freeform', false])]
+    #[TestWith(['export-init', false])]
+    #[TestWith(['export', false])]
+    #[TestWith(['download', false])]
+    #[TestWith(['download', true])]
+    public function testDataExportRequiresUtilityPermission(string $action, bool $canExport): void
+    {
+        $permissions = ['accessCp', 'accessPlugin-freeform', strtolower(Freeform::PERMISSION_FORMS_ACCESS)];
+        if ($canExport) {
+            $permissions[] = strtolower(Freeform::PERMISSION_EXPORT_DATA_UTILITY_ACCESS);
+        }
+        $request = $this->configureApp(true, $permissions);
+        $controller = (new \ReflectionClass(BackupExportController::class))->newInstanceWithoutConstructor();
+        $controller->request = $request;
+        $controller->enableCsrfValidation = false;
+
+        if (!$canExport) {
+            $this->expectException(ForbiddenHttpException::class);
+        }
+
+        self::assertTrue($controller->beforeAction(new Action($action, $controller)));
+    }
+
+    #[TestWith([17])]
+    #[TestWith([18])]
+    public function testDataExportDownloadTokenIsBoundToTheUser(int $ownerId): void
+    {
+        $request = $this->configureApp(true, []);
+        $request->method('get')->with('server-token')->willReturn('qa-token');
+        $file = tempnam(sys_get_temp_dir(), 'freeform-export-test-');
+        self::assertNotFalse($file);
+        \Craft::$app->cache->set('freeform-export-file-'.$ownerId.'-qa-token', $file);
+        $controller = $this->getMockBuilder(BackupExportController::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['asFile'])
+            ->getMock()
+        ;
+        $controller->request = $request;
+        $response = new Response(['charset' => 'UTF-8']);
+        $controller->expects(17 === $ownerId ? self::once() : self::never())
+            ->method('asFile')->with($file, 'export.zip')->willReturn($response)
+        ;
+
+        if (17 !== $ownerId) {
+            $this->expectException(NotFoundHttpException::class);
+        }
+
+        try {
+            self::assertSame($response, $controller->actionDownload());
+        } finally {
+            unlink($file);
+        }
+    }
+
     private function configureApp(bool $isCp, array $permissions): Request
     {
-        $request = $this->createConfiguredMock(Request::class, ['getIsCpRequest' => $isCp, 'getIsConsoleRequest' => false]);
-        $user = $this->createConfiguredMock(User::class, ['getIsAdmin' => false]);
+        $request = $this->createConfiguredMock(Request::class, ['getIsCpRequest' => $isCp, 'getIsConsoleRequest' => false, 'getIsPost' => true]);
+        $user = $this->createConfiguredMock(User::class, ['getIsAdmin' => false, 'getId' => 17]);
         $user->method('checkPermission')->willReturnCallback(static fn (string $permission) => \in_array($permission, $permissions, true));
         \Craft::$app = new class($request, $user) {
-            public function __construct(public Request $request, private User $user) {}
+            public ArrayCache $cache;
+
+            public function __construct(public Request $request, private User $user)
+            {
+                $this->cache = new ArrayCache();
+            }
 
             public function getUser(): User
             {

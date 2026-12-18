@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Services;
 
 use craft\behaviors\CustomFieldBehavior;
 use craft\web\Request;
+use craft\web\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -93,6 +94,8 @@ class SubmissionExportSelectionTest extends TestCase
     public function testElementActionReportsMixedFormValidationWithoutExporting(): void
     {
         $previousApp = \Yii::$app;
+        $previousCraftApp = \Craft::$app;
+        \Craft::$app = $this->exportApp($this->createConfiguredMock(Request::class, ['getIsConsoleRequest' => false]));
         $service = $this->getMockBuilder(ExportProfilesService::class)->onlyMethods(['getExportSettings', 'outputFile'])->getMock();
         $service->expects(self::never())->method('getExportSettings');
         $service->expects(self::never())->method('outputFile');
@@ -109,15 +112,16 @@ class SubmissionExportSelectionTest extends TestCase
             self::assertSame('Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.', $action->getMessage());
         } finally {
             \Yii::$app = $previousApp;
+            \Craft::$app = $previousCraftApp;
         }
     }
 
     public function testControllerValidatesAllPostedIdsBeforeExporting(): void
     {
         $previousApp = \Craft::$app;
-        $request = $this->createMock(Request::class);
+        $request = $this->createConfiguredMock(Request::class, ['getIsConsoleRequest' => false]);
         $request->method('post')->with('submissionIds')->willReturn('101,102');
-        \Craft::$app = (object) ['request' => $request];
+        \Craft::$app = $this->exportApp($request);
 
         try {
             $service = $this->createMock(ExportProfilesService::class);
@@ -150,9 +154,9 @@ class SubmissionExportSelectionTest extends TestCase
     public function testValidationEndpointReturnsInlineErrorsWithoutStartingAnExport(bool $mixedForms): void
     {
         $previousApp = \Craft::$app;
-        $request = $this->createMock(Request::class);
+        $request = $this->createConfiguredMock(Request::class, ['getIsConsoleRequest' => false]);
         $request->method('post')->with('submissionIds')->willReturn('101,102');
-        \Craft::$app = (object) ['request' => $request];
+        \Craft::$app = $this->exportApp($request);
 
         try {
             $message = $mixedForms ? 'Select submissions from a single form.' : 'No submissions found';
@@ -174,6 +178,21 @@ class SubmissionExportSelectionTest extends TestCase
         } finally {
             \Craft::$app = $previousApp;
         }
+    }
+
+    private function exportApp(Request $request): object
+    {
+        $user = $this->createConfiguredMock(User::class, ['getIsAdmin' => false]);
+        $user->method('checkPermission')->with(strtolower(Freeform::PERMISSION_ACCESS_QUICK_EXPORT))->willReturn(true);
+
+        return new class($request, $user) {
+            public function __construct(public Request $request, private User $user) {}
+
+            public function getUser(): User
+            {
+                return $this->user;
+            }
+        };
     }
 
     private function queryWithFormIds(array $formIds): SubmissionQuery

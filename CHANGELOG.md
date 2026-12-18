@@ -1,5 +1,13 @@
 # Solspace Freeform Changelog
 
+## 5.18.12 - Unreleased
+
+### Security
+- Survey PDF and image exports now require Freeform access and **Access Surveys & Polls**. Image exports use private temporary storage and clean up the archive after use.
+- Freeform Data export now enforces the existing **Access Import/Export Data Utility** permission and checks access to the selected forms and submissions. Only the user who starts the export can download it.
+- Export Profiles now require permission to read submissions for the profile's form.
+- Quick Export and CSV exports of selected submissions now require **Access Quick Exporting** in addition to the existing submission permissions.
+
 ## 5.18.11 - 2026-12-17
 
 ### Fixed

@@ -1,5 +1,14 @@
 # Solspace Freeform Changelog
 
+## 5.19.11 - Unreleased
+
+### Fixed
+- Fixed rating fields causing horizontal overflow on right-to-left pages. [#2756](https://github.com/solspace/craft-freeform/issues/2756)
+
+### Security
+- Survey PDF and image exports now require Freeform access and **Access Surveys & Polls**. Image exports use private temporary storage and clean up the archive after use.
+- Quick Export and CSV exports of selected submissions now require **Access Quick Exporting** in addition to the existing submission permissions.
+
 ## 5.19.10 - 2026-12-16
 
 > [!IMPORTANT]

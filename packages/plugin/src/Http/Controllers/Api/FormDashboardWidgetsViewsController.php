@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Api;
 
+use CraftCms\Cms\Support\Facades\HtmlStack;
 use CraftCms\Cms\Support\Facades\InputNamespace;
 use CraftCms\Cms\Support\Facades\Template;
 use CraftCms\Cms\View\TemplateMode;
@@ -12,8 +13,10 @@ use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\TranslatesYiiExceptions;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Services\FormDashboardWidgetsService;
 use Solspace\Freeform\Widgets\Pro\ActivityHealthWidget;
+use Solspace\Freeform\Widgets\Pro\IntegrationStatusWidget;
 use Solspace\Freeform\Widgets\QuickFormWidget;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -49,6 +52,7 @@ final class FormDashboardWidgetsViewsController
         'recent' => 'recent',
         'quick-form' => 'quick-form',
         'activity-health' => 'activity-health',
+        'integration-status' => 'integration-status',
     ];
 
     public function __construct(
@@ -62,9 +66,16 @@ final class FormDashboardWidgetsViewsController
         $item = $this->translatingYiiExceptions(fn () => $this->widgets->getItem($siteId, $uid));
         $widget = $this->translatingYiiExceptions(fn () => $this->widgets->createWidget($siteId, $item));
 
+        $body = $widget->getBodyHtml();
+        $interactive = \in_array($item['type'], ['recent', 'quick-form'], true);
+        if ($interactive && ($styles = Craft6CpLegacyAsset::resolveUrl('css/cp/craft6.css'))) {
+            HtmlStack::cssFile($styles);
+        }
+
         return $this->html('freeform/_widgets/form-card/body', [
             'title' => $widget->getTitle(),
-            'html' => $widget->getBodyHtml(),
+            'html' => $body,
+            'interactive' => $interactive,
         ]);
     }
 
@@ -105,14 +116,14 @@ final class FormDashboardWidgetsViewsController
         }
 
         $widget = $this->translatingYiiExceptions(fn () => $this->widgets->createWidget($siteId, $item));
-        if (!$widget instanceof QuickFormWidget && !$widget instanceof ActivityHealthWidget && '*' === ($item['settings']['formIds'] ?? null)) {
+        $usesFormFilters = !$widget instanceof ActivityHealthWidget && !$widget instanceof IntegrationStatusWidget;
+        if ($usesFormFilters && !$widget instanceof QuickFormWidget && '*' === ($item['settings']['formIds'] ?? null)) {
             $widget->formIds = '*';
         }
 
-        $formOptions = $widget instanceof ActivityHealthWidget
-            ? []
-            : array_map(static fn ($form) => $form->getName(), $this->widgets->getForms($siteId, $item['type']));
+        $forms = $usesFormFilters ? $this->widgets->getForms($siteId, $item['type']) : [];
 
+        $formOptions = array_map(static fn ($form) => $form->getName(), $forms);
         $context = [
             'settings' => $widget,
             'formOptions' => $formOptions,
@@ -120,6 +131,12 @@ final class FormDashboardWidgetsViewsController
             'dateRangeOptions' => Freeform::getInstance()->widgets->getDateRanges(),
             'chartTypes' => self::chartTypes($item['type']),
         ];
+        if ($widget instanceof QuickFormWidget) {
+            $context['formList'] = array_map(
+                static fn ($form) => ['value' => $form->getId(), 'label' => $form->getName(), 'color' => $form->getColor()],
+                $forms,
+            );
+        }
         if ($widget instanceof ActivityHealthWidget) {
             $context['eventOptions'] = array_map(static fn ($definition) => Freeform::t($definition[0]), ActivityPolicy::EVENTS);
         }

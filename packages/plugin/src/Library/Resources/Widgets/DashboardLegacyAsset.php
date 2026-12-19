@@ -9,6 +9,8 @@ use Solspace\Freeform\Library\Resources\AbstractFreeformLegacyAsset;
  */
 class DashboardLegacyAsset extends AbstractFreeformLegacyAsset
 {
+    public array $depends = [];
+
     protected function scripts(): array
     {
         return [];

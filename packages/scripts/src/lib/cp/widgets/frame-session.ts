@@ -42,8 +42,9 @@ export function getWidgetFrameHost(frame: Window = window): Window | null {
 /** Embedded widgets use the host's authentication timer and login UI. */
 export function manageWidgetFrameSession(frame: Window = window) {
   const host = getWidgetFrameHost(frame);
-  if (!host || !craftIn(frame)) return;
-  const craft = craftIn(frame)!;
+  if (!host) return;
+  const local = craftIn(frame);
+  const craft = local ?? { remainingSessionTime: 0 };
   let dispose = () => {};
   let connected = false;
   let frameAuth: AuthManager | undefined;
@@ -115,7 +116,8 @@ export function manageWidgetFrameSession(frame: Window = window) {
       frame.document.removeEventListener("focusin", syncTokens);
     };
   };
-  if (craft.cp) connect();
+  if (craft.cp || (!local && frame.document.readyState !== "loading"))
+    connect();
   else
     frame.document.addEventListener("DOMContentLoaded", connect, {
       once: true,

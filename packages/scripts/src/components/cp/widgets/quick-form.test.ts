@@ -163,57 +163,71 @@ describe("Craft Quick Form controls", () => {
     );
     expect(pending.onSuccess).toBe("redirect-return-url");
   });
-  it("loads fresh fields and tokens when submitting another and preserves confirmation on a failed restart", async () => {
-    const root = fixture();
-    const another = root.querySelector<HTMLButtonElement>(
-      "[data-quick-form-another]",
-    )!;
-    const request = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("Offline"))
-      .mockResolvedValueOnce(
-        jsonResponse({
-          html: '<div data-widget-id="9"><div data-quick-form-success hidden></div><div data-quick-form-content><form><input class="freeform-input" name="name" value=""><input type="hidden" name="token" value="new-token"></form></div></div>',
-          headHtml: "",
-          bodyHtml: "",
+  it.each([true, false])(
+    "loads fresh fields and tokens and preserves confirmation if restart fails (Forms frame: %s)",
+    async (frame) => {
+      const root = fixture();
+      const another = root.querySelector<HTMLButtonElement>(
+        "[data-quick-form-another]",
+      )!;
+      const request = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("Offline"))
+        .mockResolvedValueOnce(
+          jsonResponse({
+            html: '<div data-widget-id="9"><div data-quick-form-success hidden></div><div data-quick-form-content><form><input class="freeform-input" name="name" value=""><input type="hidden" name="token" value="new-token"></form></div></div>',
+            headHtml: "",
+            bodyHtml: "",
+          }),
+        );
+      vi.stubGlobal("fetch", request);
+      if (frame) {
+        const container = document.createElement("main");
+        container.dataset.widgetRefreshUrl = "/admin/freeform/widgets/refresh";
+        container.dataset.widgetTokenName = craftRequestFixture.csrfTokenName;
+        container.dataset.widgetToken = craftRequestFixture.csrfTokenValue;
+        document.body.append(container);
+        container.append(root);
+      } else {
+        vi.stubGlobal("Craft", {
+          ...craftRequestFixture,
+          appendHeadHtml: vi.fn().mockResolvedValue(undefined),
+          appendBodyHtml: vi.fn().mockResolvedValue(undefined),
+        });
+      }
+      root.querySelector("form")!.dispatchEvent(
+        Object.assign(new Event("freeform-ajax-success"), {
+          response: { success: true, finished: true },
         }),
       );
-    vi.stubGlobal("fetch", request);
-    vi.stubGlobal("Craft", {
-      ...craftRequestFixture,
-      appendHeadHtml: vi.fn().mockResolvedValue(undefined),
-      appendBodyHtml: vi.fn().mockResolvedValue(undefined),
-    });
-    root.querySelector("form")!.dispatchEvent(
-      Object.assign(new Event("freeform-ajax-success"), {
-        response: { success: true, finished: true },
-      }),
-    );
-    another.click();
-    await vi.waitFor(() =>
+      another.click();
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector("[data-widget-feedback]")!.textContent,
+        ).toContain("Could not load"),
+      );
       expect(
-        root.querySelector("[data-widget-feedback]")!.textContent,
-      ).toContain("Could not load"),
-    );
-    expect(
-      root.querySelector<HTMLElement>("[data-quick-form-success]")!.hidden,
-    ).toBe(false);
-    expect(another.disabled).toBe(false);
-    another.click();
-    await vi.waitFor(() => expect(root.isConnected).toBe(false));
-    expectCpPost(request, 2, "freeform/widgets/refresh", { widgetId: "9" });
-    const next = document.querySelector<HTMLElement>("[data-widget-id='9']")!;
-    expect(next.querySelector<HTMLInputElement>('[name="token"]')!.value).toBe(
-      "new-token",
-    );
-    expect(next.querySelector<HTMLInputElement>('[name="name"]')!.value).toBe(
-      "",
-    );
-    expect(
-      next.querySelector<HTMLElement>("[data-quick-form-success]")!.hidden,
-    ).toBe(true);
-    expect(next.querySelector("input")!.classList.contains("text")).toBe(true);
-  });
+        root.querySelector<HTMLElement>("[data-quick-form-success]")!.hidden,
+      ).toBe(false);
+      expect(another.disabled).toBe(false);
+      another.click();
+      await vi.waitFor(() => expect(root.isConnected).toBe(false));
+      expectCpPost(request, 2, "freeform/widgets/refresh", { widgetId: "9" });
+      const next = document.querySelector<HTMLElement>("[data-widget-id='9']")!;
+      expect(
+        next.querySelector<HTMLInputElement>('[name="token"]')!.value,
+      ).toBe("new-token");
+      expect(next.querySelector<HTMLInputElement>('[name="name"]')!.value).toBe(
+        "",
+      );
+      expect(
+        next.querySelector<HTMLElement>("[data-quick-form-success]")!.hidden,
+      ).toBe(true);
+      expect(next.querySelector("input")!.classList.contains("text")).toBe(
+        true,
+      );
+    },
+  );
 
   it("overrides dark Stripe defaults with a light Craft appearance", () => {
     const root = fixture();

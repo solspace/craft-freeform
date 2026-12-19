@@ -4,20 +4,20 @@
 .ff-health-widget {
   --health-error: var(--ff-status-error-fg);
   --health-warning: var(--ff-status-warning-fg);
-  --health-muted: var(--light-text-color, #677788);
+  --health-muted: var(--c-text-quiet);
   display: flex;
   flex-direction: column;
   gap: 16px;
   height: calc(100vh - 16px);
   padding-block-start: 8px;
   min-height: 0;
-  color: var(--text-color, #3f4d5a);
+  color: var(--c-text-default);
   font-size: 12px;
   line-height: 18px;
   box-sizing: border-box;
   p, h3, dl, dd, ul { margin: 0; }
   a { text-decoration: none; }
-  a:focus-visible { outline: 2px solid var(--focus-outline-medium, #0284c7); outline-offset: 3px; }
+  a:focus-visible { outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline); outline-offset: var(--c-focus-outline-offset); }
   svg { display: block; width: 16px; height: 16px; flex: none; }
   h3 { font-size: 11px; line-height: 18px; font-weight: 600; }
 }
@@ -34,7 +34,7 @@
   color: var(--ff-status-fg) !important;
   transition: border-color .15s, box-shadow .15s;
 }
-a.ff-health-metric:hover { border-color: currentColor; box-shadow: 0 2px 6px #24334a08; }
+a.ff-health-metric:hover { border-color: currentColor; }
 .ff-health-all-clear .ff-widget-status-metric-icon { flex-basis: 36px; width: 36px; height: 40px; }
 .ff-health-all-clear .ff-widget-status-metric-icon > .ff-status-icon { width: 32px; height: 32px; }
 .ff-health-metric-value { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -45,7 +45,7 @@ a.ff-health-metric:hover { border-color: currentColor; box-shadow: 0 2px 6px #24
 .ff-health-total { color: var(--health-muted); font-size: 10px; white-space: nowrap; }
 .ff-health-volume { display: flex; gap: 3px; height: 12px; margin-bottom: 12px; align-items: end; }
 .ff-health-volume-track { display: flex; align-items: end; flex: 1; height: 100%; min-width: 1px;  }
-.ff-health-volume-track > span { display: block; width: 100%; border-radius: 2px 2px 0 0; background: #b6c5d9; }
+.ff-health-volume-track > span { display: block; width: 100%; border-radius: 2px 2px 0 0; background: var(--c-color-neutral-fill-loud); }
 .ff-health-breakdown { display: flex; flex-direction: column; min-height: 0; }
 .ff-health-breakdown .ff-health-section-heading, .ff-health-breakdown .ff-health-volume, .ff-health-retention { flex: none; }
 .ff-health-breakdown dl { display: grid; gap: 5px; }
@@ -55,8 +55,9 @@ a.ff-health-metric:hover { border-color: currentColor; box-shadow: 0 2px 6px #24
 .ff-health-recent ul { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .ff-health-recent li { min-width: 0; }
 .ff-health-recent li[hidden] { display: none; }
-.ff-health-recent li > a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; color: inherit; }
-.ff-health-recent li > a:hover { background: var(--ui-control-hover-bg-color, #e4edf6); }
+.ff-health-recent li > a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--c-radius-md); color: var(--c-text-default); }
+.ff-health-recent li > a:is(:hover, :focus-visible) { background: var(--c-color-neutral-fill-quiet); }
+.ff-health-recent .ff-widget-row-arrow { color: var(--health-muted); }
 .ff-health-issue-icon { display: flex; align-items: center; justify-content: center; width: 22px; height: 26px; flex: none; background: none; color: var(--health-error); }
 .ff-health-recent [data-level=warning] .ff-health-issue-icon { color: var(--health-warning); }
 .ff-health-issue-icon svg { width: 18px; height: 18px; }

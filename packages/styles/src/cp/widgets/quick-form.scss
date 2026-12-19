@@ -125,8 +125,8 @@
     border: 1px solid var(--hairline-color, #d5dce5);
     > p { margin: 0; }
   }
-  .freeform-form-errors { color: light-dark(var(--error-color, #cf1124), var(--fg-error, var(--error-color, #cf1124))); background: light-dark(#fff5f5, var(--bg-error, #fff5f5)); border-color: var(--border-error, #f0caca); }
-  .freeform-form-success { color: light-dark(#176c45, var(--fg-success, #176c45)); background: light-dark(#effaf3, var(--bg-success, #effaf3)); border-color: var(--border-success, #b9ddca); }
+  .freeform-form-errors { color: var(--c-color-danger-on-quiet); background: var(--c-color-danger-fill-quiet); border-color: var(--c-color-danger-border-quiet); }
+  .freeform-form-success { color: var(--c-color-success-on-quiet); background: var(--c-color-success-fill-quiet); border-color: var(--c-color-success-border-quiet); }
   @container (max-width: 400px) { .freeform-row .freeform-column { width: 100%; } }
 }
 

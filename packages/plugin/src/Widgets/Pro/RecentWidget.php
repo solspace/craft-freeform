@@ -137,6 +137,7 @@ class RecentWidget extends AbstractWidget implements ExtraWidgetInterface
 
         $submissions = $formIdList ? Submission::find()
             ->formId($formIdList)
+            ->skipContent(true)
             ->orderBy('dateCreated', 'desc')->orderBy('id', 'desc')
             ->limit($this->showFilters || $this->showPagination ? self::BROWSE_LIMIT : $pageSize)
             ->all() : [];

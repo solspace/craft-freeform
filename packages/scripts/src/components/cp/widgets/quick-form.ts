@@ -111,13 +111,11 @@ export function initQuickForm(root: HTMLElement | null) {
       label.append(text);
     }
     if (root.querySelector("table[data-freeform-table]")) {
-      const translate = (label: string) =>
-        typeof Craft === "undefined" ? label : Craft.t("app", label);
       enhanceQuickFormTables(root, {
-        add: translate("Add"),
-        addRow: translate("Add a row"),
-        removeRow: translate("Remove row"),
-        rowActions: translate("Row actions"),
+        add: root.dataset.tableAdd || "Add",
+        addRow: root.dataset.tableAddRow || "Add a row",
+        removeRow: root.dataset.tableRemoveRow || "Remove row",
+        rowActions: root.dataset.tableRowActions || "Row actions",
       });
     }
     for (const input of root.querySelectorAll<

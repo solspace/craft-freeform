@@ -21,14 +21,19 @@
         errors: settings.errors().get('successMessage'),
     }) }}
 
-    {{ forms.selectField({
-        label: "Form"|t('freeform'),
-        instructions: "Select the form to be displayed."|t('freeform'),
-        id: 'formId',
-        name: 'formId',
-        errors: settings.errors().get('formId'),
-        options: formList,
-        value: settings.formId,
-    }) }}
+    <div class="field">
+        {{ forms.formSelect({
+            label: "Form"|t('freeform'),
+            id: 'formId',
+            name: 'formId',
+            errors: settings.errors().get('formId'),
+            options: formList,
+            value: settings.formId,
+        }) }}
+        <p class="instructions">{{ "Select the form to be displayed."|t('freeform') }}</p>
+        {% for error in settings.errors().get('formId') %}
+            <p class="error">{{ error }}</p>
+        {% endfor %}
+    </div>
 
 </div>

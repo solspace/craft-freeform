@@ -7,6 +7,8 @@ namespace Solspace\Freeform\Library\Resources\Widgets;
  */
 final class ActivityHealthLegacyAsset extends DashboardLegacyAsset
 {
+    public array $depends = [];
+
     protected function stylesheets(): array
     {
         return array_merge(parent::stylesheets(), ['css/cp/widgets/activity-health.css']);

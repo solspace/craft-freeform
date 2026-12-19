@@ -7,7 +7,7 @@
   gap: 10px;
   box-sizing: border-box;
   padding-block: 6px 2px;
-  color: var(--text-color, #3f4d5a);
+  color: var(--c-text-default);
   font-size: 12px;
   line-height: 17px;
 
@@ -39,7 +39,7 @@ a.ff-integration-widget-metric {
   }
 
   &:focus-visible {
-    outline: 2px solid var(--focus-outline-medium, #0284c7);
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
     outline-offset: -2px;
   }
 }
@@ -69,11 +69,11 @@ a.ff-integration-widget-metric {
   }
 
   li > a:hover {
-    background: var(--ui-control-hover-bg-color, #e4edf6);
+    background: var(--c-color-neutral-fill-quiet);
   }
 
   li > a:focus-visible {
-    outline: 2px solid var(--focus-outline-medium, #0284c7);
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
     outline-offset: -2px;
   }
 
@@ -93,7 +93,7 @@ a.ff-integration-widget-metric {
   }
 
   a > .ff-integration-widget-notice-copy > span {
-    color: var(--light-text-color, #677788);
+    color: var(--c-text-quiet);
   }
 }
 

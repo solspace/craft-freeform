@@ -9,6 +9,8 @@ use Solspace\Freeform\Library\Resources\AbstractFreeformLegacyAsset;
  */
 final class QuickFormLegacyAsset extends AbstractFreeformLegacyAsset
 {
+    public array $depends = [];
+
     protected function scripts(): array
     {
         return ['js/scripts/cp/widgets/quick-form.js'];

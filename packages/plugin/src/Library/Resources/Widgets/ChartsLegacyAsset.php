@@ -7,6 +7,8 @@ namespace Solspace\Freeform\Library\Resources\Widgets;
  */
 final class ChartsLegacyAsset extends DashboardLegacyAsset
 {
+    public array $depends = [];
+
     protected function scripts(): array
     {
         return ['js/scripts/cp/widgets/charts.js'];

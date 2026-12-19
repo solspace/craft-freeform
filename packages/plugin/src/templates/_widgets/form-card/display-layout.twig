@@ -1,0 +1,33 @@
+{% set theme = craft.cp.theme %}
+{% set orientation = I18N.getLocale().getOrientation() %}
+{% set a11yDefaults = config('craft.general.cp.accessibilityDefaults') %}
+{% set bodyClass = [
+    'freeform-cp',
+    'cp-legacy-screen',
+    orientation,
+    (currentUser.getPreference('useShapes') ?? a11yDefaults['useShapes'] ?? false) ? 'use-shapes',
+    (currentUser.getPreference('underlineLinks') ?? a11yDefaults['underlineLinks'] ?? false) ? 'underline-links',
+]|filter %}
+{% do craft.freeform.registerSoftAssets(
+    'Solspace\\Freeform\\Library\\Resources\\Widgets\\FrameLegacyAsset'
+) %}
+<!DOCTYPE html>
+<html lang="{{ language }}"{% if theme == 'dark' %} data-theme="dark"{% endif %}>
+<head>
+    {% if theme == 'system' %}
+        <script>if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';</script>
+    {% endif %}
+    {% block head %}
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{{ title }}</title>
+        {{ cpVite(['resources/css/cp.css']) }}
+        {{ head() }}
+    {% endblock %}
+</head>
+<body class="{{ bodyClass|join(' ') }}" dir="{{ orientation }}">
+    {{ beginBody() }}
+    {% block body %}{% endblock %}
+    {{ endBody() }}
+</body>
+</html>

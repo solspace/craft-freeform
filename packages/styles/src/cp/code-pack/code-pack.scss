@@ -217,11 +217,8 @@ ul.section-structure {
     align-items: flex-end;
     gap: 12px;
 
-    .text {
-      min-height: 34px;
-    }
-
     .freeform-demo-actions {
+      display: flex;
       flex: 0 0 auto;
       margin: 0;
     }
@@ -237,7 +234,7 @@ ul.section-structure {
       padding: 12px 18px;
       border-bottom: 1px solid var(--hairline-color, #e3e5e8);
       border-radius: 5px 5px 0 0;
-      background: var(--gray-050, #f8fafc);
+      background: var(--ff-panel-header-bg);
       font-size: 14px;
       line-height: 1.5;
     }
@@ -287,32 +284,7 @@ ul.section-structure {
   }
 
   #demo-install-form .freeform-demo-note {
-    --pane-padding: 12px;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    background: var(--bg-warning, #fff7e0);
-    color: var(--fg-warning, #8f4f00);
-    border-color: var(--border-warning, #f4d58d);
-    margin: 14px 0 0;
-    padding: 12px 14px;
-    font-size: 13px;
-    line-height: 1.5;
-
-    &::before {
-      content: none;
-    }
-
-    .freeform-demo-note-icon {
-      display: block;
-      flex: 0 0 18px;
-      width: 18px;
-      height: 19.5px;
-    }
-
-    p {
-      margin: 0;
-    }
+    margin-block-start: var(--c-spacing-md);
   }
 
   .freeform-demo-actions {

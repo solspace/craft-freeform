@@ -1,4 +1,4 @@
-{% extends "_layouts/cp" %}
+{% extends freeformNativeScreen is defined ? "freeform/_layouts/native-screen" : "_layouts/cp" %}
 
 {% set bodyClass = (bodyClass ?? [])|explodeClass|push('freeform-cp') %}
 {# Soft twin: Craft6CpLegacyAsset Soft-registered on native CP Soft paths / Twig Soft helper. #}

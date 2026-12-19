@@ -57,7 +57,7 @@ debug.log(
   debug.colors.blue,
 );
 
-mountFreeformApp(() => (
+const renderApp = (): React.ReactElement => (
   <ThemedSkeleton>
     <DndProvider backend={HTML5Backend}>
       <BrowserRouter basename={generateUrl("/", false)}>
@@ -147,4 +147,18 @@ mountFreeformApp(() => (
       </BrowserRouter>
     </DndProvider>
   </ThemedSkeleton>
-));
+);
+
+window.addEventListener("freeform:mount-client", (event) => {
+  const { target, setDisposer } = (
+    event as CustomEvent<{
+      target: HTMLElement;
+      setDisposer: (dispose: () => void) => void;
+    }>
+  ).detail;
+  setDisposer(mountFreeformApp(renderApp, target));
+});
+
+if (!document.querySelector("#freeform-client[data-freeform-native]")) {
+  mountFreeformApp(renderApp);
+}

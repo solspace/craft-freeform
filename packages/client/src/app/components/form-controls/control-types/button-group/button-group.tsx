@@ -2,6 +2,7 @@ import { ButtonGroup } from "@components/elements/button-group/button-group";
 import { Control } from "@components/form-controls/control";
 import type { ControlType } from "@components/form-controls/types";
 import type { ButtonGroupProperty } from "@ff-client/types/properties";
+import { builderOptionIcons } from "@ff-client/utils/builder-option-icons";
 import type React from "react";
 
 const DateTimeIcon = ({ value }: { value: string }) => (
@@ -14,23 +15,9 @@ const DateTimeIcon = ({ value }: { value: string }) => (
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    {value === "time" ? (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ) : value === "date" ? (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M7 3v4M17 3v4M3 11h18M7 15h3M7 18h7" />
-      </>
-    ) : (
-      <>
-        <path d="M21 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 1v4M8 1v4M3 9h5" />
-        <circle cx="16" cy="16" r="6" />
-        <path d="M16 13v3l2 1.5" />
-      </>
-    )}
+    {(builderOptionIcons[value] ?? builderOptionIcons.both).map(({ d }) => (
+      <path key={d} d={d} />
+    ))}
   </svg>
 );
 

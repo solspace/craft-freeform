@@ -5,19 +5,24 @@ import type { ModalType } from "./modal.types";
 
 export const useAnimateOverlay = (
   active: boolean,
+  immediate = false,
 ): SpringValues<{ opacity: number }> =>
   useSpring({
     to: {
       opacity: active ? 1 : 0,
     },
+    immediate,
+    config: { duration: active ? 120 : 75 },
   });
 
 export const useAnimateModals = (
   modals: ModalType[],
+  immediate = false,
 ): TransitionFn<ModalType, { y: number; opacity: number }> => {
   return useTransition(modals, {
+    immediate,
     from: {
-      y: 100,
+      y: 8,
       opacity: 0,
     },
     enter: {
@@ -25,12 +30,11 @@ export const useAnimateModals = (
       opacity: 1,
     },
     leave: {
-      y: -100,
+      y: 8,
       opacity: 0,
     },
-    config: {
-      tension: 500,
-      friction: 20,
-    },
+    config: (_modal, _index, phase) => ({
+      duration: phase === "leave" ? 75 : 120,
+    }),
   });
 };

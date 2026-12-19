@@ -75,6 +75,18 @@ export const editorButton = css`
   > svg { flex: none; width: 16px; height: 16px; }
 `;
 
+export const primaryEditorButton = css`
+  ${editorButton}
+
+  border-color: transparent;
+  background: var(--c-color-accent-fill-loud);
+  color: var(--c-color-accent-on-loud);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--c-color-accent-fill-loud), var(--c-color-mix-hover));
+  }
+`;
+
 export const sectionHeading = css`
   color: var(--c-text-default);
   font-size: var(--c-text-lg);

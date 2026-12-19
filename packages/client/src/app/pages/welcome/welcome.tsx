@@ -340,6 +340,14 @@ export const WelcomeContent: React.FC<WelcomeContentProps> = ({
 export const Welcome = ({ setup = false }: { setup?: boolean }) => {
   return (
     <>
+      {setup && (
+        <Breadcrumb
+          id="settings"
+          label={translate("Settings")}
+          url={generateUrl("/settings")}
+          external
+        />
+      )}
       <Breadcrumb
         id={setup ? "setup" : "welcome"}
         label={translate(setup ? "Setup Guide" : "Welcome")}

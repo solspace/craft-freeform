@@ -4,6 +4,7 @@
 
 {% set selectedSubnavItem = 'settings' %}
 {% set fullPageForm = (fullPageForm ?? true) and not (readOnly ?? false) %}
+{% set nativeSaveBar = fullPageForm %}
 {% set mainFormAttributes = mainFormAttributes ?? { action: cpUrl('freeform/settings/save-settings') } %}
 {% set saveShortcutRedirect = saveShortcutRedirect ?? app('request').fullUrl() %}
 {% set retainScrollOnSaveShortcut = true %}
@@ -47,7 +48,7 @@
     {% if item.heading is not defined %}
         {% set settingsCrumbItems = settingsCrumbItems|merge([{
             label: item.title|striptags,
-            url: cpUrl('freeform/settings/'~id),
+            href: cpUrl('freeform/settings/'~id),
             selected: id == segment3~(segment4 ? '/'~segment4),
         }]) %}
     {% endif %}
@@ -57,10 +58,7 @@
 {% set crumbs = (crumbs ?? [
     {label: craft.freeform.name, url: cpUrl('freeform')},
     {label: 'Settings'|t('freeform'), url: cpUrl('freeform/settings')},
-])|filter(crumb => crumb.label != title and ((crumb.url ?? '')|split('?')|first|split('#')|first) != currentSettingsUrl)|merge([{label: title, current: true, menu: {
-    label: 'Select settings page'|t('freeform'),
-    items: settingsCrumbItems,
-}}]) %}
+])|filter(crumb => crumb.label != title and ((crumb.url ?? '')|split('?')|first|split('#')|first) != currentSettingsUrl)|merge([{label: title, current: true, items: settingsCrumbItems}]) %}
 
 {% if not (showSettingsHeading ?? true) %}
     {% set bodyClass = bodyClass|push('freeform-settings-no-heading') %}

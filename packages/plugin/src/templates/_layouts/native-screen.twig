@@ -1,0 +1,38 @@
+{% set nativeHasForm = fullPageForm ?? false %}
+{% set nativeContent = (content ?? block('content') ?? '')|trim %}
+{% set nativeActions = actionButton ?? block('actionButton') ?? '' %}
+{% set fallbackShortcut = (saveShortcutRedirect ?? false) ? saveShortcutRedirect|hash : null %}
+
+{% do freeformNativeScreen.capture({
+    title: title ?? null,
+    docTitle: docTitle ?? null,
+    crumbs: crumbs ?? [],
+    selectedSubnavItem: selectedSubnavItem ?? null,
+    bodyClasses: bodyClass ?? [],
+    form: nativeHasForm,
+    nativeSaveBar: nativeHasForm and (nativeSaveBar ?? false),
+    formAttributes: mainFormAttributes ?? {},
+    formActions: formActions ?? [],
+    saveShortcut: saveShortcut ?? true,
+    saveShortcutRedirect: fallbackShortcut,
+    submitButtonLabel: submitButtonLabel ?? null,
+    csrf: nativeHasForm ? csrfInput() : '',
+    content: nativeContent,
+    notice: contentNotice ?? block('contentNotice') ?? '',
+    toolbar: toolbar ?? block('toolbar') ?? '',
+    toolbarActions: block('toolbarActions') ?? '',
+    actions: nativeActions,
+    primaryAction: primaryAction ?? '',
+    additionalButtons: additionalButtons ?? '',
+    footerMeta: footerMeta ?? '',
+    details: details ?? block('details') ?? '',
+    detailsPanel: detailsPanel ?? null,
+    additionalDetailsPanel: additionalDetailsPanel is defined ? additionalDetailsPanel|merge({
+        content: block('additionalDetailsPanel') ?? '',
+        actions: block('additionalDetailsActions') ?? '',
+    }) : null,
+    sidebar: sidebar ?? block('sidebar') ?? '',
+    footer: footer ?? block('footer') ?? '',
+}) %}
+
+{% block actionButton %}{% endblock %}

@@ -39,9 +39,12 @@ declare namespace Craft {
       sources?: string | string[];
       criteria?: Record<string, unknown>;
       storageKey?: string;
+      triggerElement?: HTMLElement;
+      disabledElementIds?: number[];
+      onClose?: () => void;
       onSelect: (elements: Array<CraftElement>) => void;
     },
-  ): Promise<void>;
+  ): Promise<{ destroy: () => void }>;
 
   function getCpUrl(path: string): string;
   function t(category: string, message: string): string;

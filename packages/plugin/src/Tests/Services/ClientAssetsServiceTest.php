@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\web\View;
 use CraftCms\Cms\View\Enums\Position;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -21,8 +20,8 @@ class ClientAssetsServiceTest extends TestCase
         mkdir($published.'/js/client/assets', 0775, true);
         file_put_contents($published.'/js/client/manifest.json', '{}');
         $manifest = json_decode(file_get_contents($resources.'/js/client/manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
-        $view = $this->getMockBuilder(View::class)->disableOriginalConstructor()->onlyMethods(['registerCssFile', 'registerJsFile', 'registerHtml'])->getMock();
-        $view->method('registerJsFile')->willReturnCallback(static function () use ($manifest, $published): void {
+        $view = $this->createMock(ClientAssetView::class);
+        $view->expects(self::atLeastOnce())->method('registerCssFile')->willReturnCallback(static function () use ($manifest, $published): void {
             foreach ($manifest as $chunk) {
                 foreach (array_merge([$chunk['file']], $chunk['css'] ?? [], $chunk['assets'] ?? []) as $file) {
                     self::assertFileExists($published.'/js/client/'.$file);
@@ -62,7 +61,7 @@ class ClientAssetsServiceTest extends TestCase
         self::assertArrayHasKey('src/index.tsx', $manifest);
         $entry = $manifest['src/index.tsx'];
         $stylesheets = $this->collectStylesheets($manifest, 'src/index.tsx');
-        $view = $this->getMockBuilder(View::class)->disableOriginalConstructor()->onlyMethods(['registerCssFile', 'registerJs', 'registerJsFile', 'registerHtml'])->getMock();
+        $view = $this->createMock(ClientAssetView::class);
         $registeredCss = [];
         $view->expects(self::exactly(\count($stylesheets)))->method('registerCssFile')->willReturnCallback(static function (string $url, array $options, string $key) use (&$registeredCss, $resources): void {
             self::assertStringStartsWith('https://example.test/assets/js/client/', $url);
@@ -103,6 +102,19 @@ class ClientAssetsServiceTest extends TestCase
         }
     }
 
+    public function testNativeScreenRegistersStylesWithoutStartingTheClient(): void
+    {
+        $resources = \dirname(__DIR__, 2).'/Resources';
+        $manifest = json_decode(file_get_contents($resources.'/js/client/manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
+        $view = $this->createMock(ClientAssetView::class);
+        $view->expects(self::atLeastOnce())->method('registerCssFile');
+        $view->expects(self::never())->method('registerJs');
+
+        $entry = (new ClientAssetsService())->prepareAssets($view, 'https://example.test/assets', $resources);
+
+        self::assertSame('https://example.test/assets/js/client/'.$manifest['src/index.tsx']['file'], $entry);
+    }
+
     public function testAllManifestReferencesResolveToCommittedBuildFiles(): void
     {
         $build = \dirname(__DIR__, 2).'/Resources/js/client';
@@ -137,4 +149,15 @@ class ClientAssetsServiceTest extends TestCase
 
         return array_values(array_unique($stylesheets));
     }
+}
+
+interface ClientAssetView
+{
+    public function registerCssFile(string $url, array $options, string $key): void;
+
+    public function registerJs(string $js, int $position, string $key): void;
+
+    public function registerJsFile(string $url, array $options, string $key): void;
+
+    public function registerHtml(string $html, int $position, string $key): void;
 }

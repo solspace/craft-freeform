@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="error" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8 8a1 1 0 0 1 1.4 0l2.6 2.6L14.6 8A1 1 0 0 1 16 9.4L13.4 12l2.6 2.6a1 1 0 0 1-1.4 1.4L12 13.4 9.4 16A1 1 0 0 1 8 14.6l2.6-2.6L8 9.4A1 1 0 0 1 8 8Z"/>
+  </symbol>
+  <symbol id="warning" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0ZM12 7a1.1 1.1 0 0 1 1.1 1.1V13a1.1 1.1 0 0 1-2.2 0V8.1A1.1 1.1 0 0 1 12 7Zm0 8.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/>
+  </symbol>
+  <symbol id="notice" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 3.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4ZM12 10a1.1 1.1 0 0 1 1.1 1.1v5.8a1.1 1.1 0 0 1-2.2 0v-5.8A1.1 1.1 0 0 1 12 10Z"/>
+  </symbol>
+  <symbol id="success" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.5 11.4 5.2-5.2a1.1 1.1 0 0 1 1.6 1.6l-6 6a1.1 1.1 0 0 1-1.6 0l-3-3a1.1 1.1 0 0 1 1.6-1.6l2.2 2.2Z"/>
+  </symbol>
+</svg>

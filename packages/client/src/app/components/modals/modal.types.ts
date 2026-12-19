@@ -9,7 +9,7 @@ export type ModalContainerProps<T = GenericValue> = PropsWithChildren<{
 }>;
 
 export type ModalConfig = {
-  animation?: "default" | "fade";
+  animation?: "default" | "fade" | "instant";
   allowEscape?: boolean;
   requireConfirmation?: boolean;
   confirmationMessage?: string;

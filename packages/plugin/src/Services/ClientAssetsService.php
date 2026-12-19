@@ -25,8 +25,26 @@ class ClientAssetsService extends BaseService
 
     public function registerAssets(object $view, string $resourceBaseUrl, string $resourceSourcePath, ?string $resourcePublishedPath = null): void
     {
-        if ($this->registerDevServerAssets($view)) {
-            return;
+        $url = $this->prepareAssets($view, $resourceBaseUrl, $resourceSourcePath, $resourcePublishedPath);
+
+        // Do not append ?v= — Vite lazy chunks import this file without a query
+        // string. A versioned URL is treated as a different module and re-boots
+        // the entire CP app (skeleton → content blink) when those chunks load.
+        // Craft 6's bridge mounts screen fragments after document parsing.
+        // Ready callbacks wait for those fragments before the module reads its config.
+        $view->registerJs(
+            'import('.json_encode($url).');',
+            Position::Ready->value,
+            'ff-client-entry'
+        );
+    }
+
+    /** Registers dependencies and returns the entry URL for a screen that mounts the client itself. */
+    public function prepareAssets(object $view, string $resourceBaseUrl, string $resourceSourcePath, ?string $resourcePublishedPath = null): string
+    {
+        $devEntry = $this->registerDevServerAssets($view);
+        if (null !== $devEntry) {
+            return $devEntry;
         }
 
         $manifest = $this->getManifest($resourceSourcePath);
@@ -60,16 +78,7 @@ class ClientAssetsService extends BaseService
             );
         }
 
-        // Do not append ?v= — Vite lazy chunks import this file without a query
-        // string. A versioned URL is treated as a different module and re-boots
-        // the entire CP app (skeleton → content blink) when those chunks load.
-        // Craft 6's bridge mounts screen fragments after document parsing.
-        // Ready callbacks wait for those fragments before the module reads its config.
-        $view->registerJs(
-            'import('.json_encode($this->buildAssetUrl($resourceBaseUrl, $entry['file'])).');',
-            Position::Ready->value,
-            'ff-client-entry'
-        );
+        return $this->buildAssetUrl($resourceBaseUrl, $entry['file']);
     }
 
     /** Repair incomplete Craft snapshots, including chunks only used on navigation. */
@@ -114,10 +123,10 @@ class ClientAssetsService extends BaseService
         }
     }
 
-    private function registerDevServerAssets(object $view): bool
+    private function registerDevServerAssets(object $view): ?string
     {
         if (!$this->isDevModeEnabled() || !$this->isDevServerAvailable()) {
-            return false;
+            return null;
         }
 
         $origin = $this->getDevServerUrl();
@@ -146,13 +155,7 @@ class ClientAssetsService extends BaseService
             'ff-vite-client'
         );
 
-        $view->registerJs(
-            'import('.json_encode($origin.'/'.self::ENTRY_FILE).');',
-            Position::Ready->value,
-            'ff-client-entry'
-        );
-
-        return true;
+        return $origin.'/'.self::ENTRY_FILE;
     }
 
     private function isDevModeEnabled(): bool

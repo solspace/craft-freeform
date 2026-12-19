@@ -2,12 +2,15 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp\Concerns;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Template;
 use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\View\TemplateMode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Cp\NativeClientScreen;
+use Solspace\Freeform\Library\Cp\NativeTemplateScreen;
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -23,6 +26,13 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  */
 trait RendersCpTemplates
 {
+    protected function renderCpScreen(string $template, array $variables = []): CpScreenResponse|Response
+    {
+        return NativeClientScreen::isEnabled()
+            ? NativeTemplateScreen::response($template, $variables)
+            : $this->renderCpTemplate($template, $variables);
+    }
+
     /**
      * @param array<string, mixed> $variables
      */

@@ -34,6 +34,7 @@ class NavigationBundle extends FeatureBundle
     public function attachActivityBadgeScript(PageTemplateRendering $event): void
     {
         if (app()->runningInConsole() || !request()->isCpRequest()
+            || request()->routeIs('freeform.api.native.forms.widgets.body')
             || !$this->plugin()->settings->getSettingsModel()->isActivityLoggingEnabled()
             || !(PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS)
                 || PermissionHelper::checkPermission(Freeform::PERMISSION_ACTIVITY_ACCESS))) {

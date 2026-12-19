@@ -1,22 +1,10 @@
 .ff-status-theme {
   --ff-status-error-fg: var(--c-color-danger-on-quiet);
-  --ff-status-error-bg: color-mix(
-    in srgb,
-    var(--c-color-danger-fill-quiet) 35%,
-    var(--c-surface-default)
-  );
-  --ff-status-error-border: color-mix(
-    in srgb,
-    var(--c-color-danger-border-quiet) 65%,
-    var(--c-color-neutral-border-quiet)
-  );
+  --ff-status-error-bg: var(--c-color-danger-fill-quiet);
+  --ff-status-error-border: var(--c-color-danger-border-quiet);
   --ff-status-error-mark: var(--c-color-danger-on-quiet);
   --ff-status-warning-fg: var(--c-color-warning-on-quiet);
-  --ff-status-warning-bg: color-mix(
-    in srgb,
-    var(--c-color-warning-on-quiet) 8%,
-    var(--c-surface-default)
-  );
+  --ff-status-warning-bg: var(--c-color-warning-fill-quiet);
   --ff-status-warning-border: var(--c-color-warning-border-quiet);
   --ff-status-warning-mark: var(--c-color-warning-on-quiet);
   --ff-status-notice-fg: var(--c-color-info-on-quiet);
@@ -28,13 +16,29 @@
   --ff-status-notice-border: var(--c-color-info-border-quiet);
   --ff-status-notice-mark: var(--c-color-info-on-quiet);
   --ff-status-success-fg: var(--c-color-success-on-quiet);
-  --ff-status-success-bg: color-mix(
-    in srgb,
-    var(--c-color-success-on-quiet) 8%,
-    var(--c-surface-default)
-  );
+  --ff-status-success-bg: var(--c-color-success-fill-quiet);
   --ff-status-success-border: var(--c-color-success-border-quiet);
   --ff-status-success-mark: var(--c-color-success-on-quiet);
+}
+:is(.ff-activity, .ff-submission-activity-events) [data-level] {
+  --event-color: var(--c-color-neutral-on-quiet);
+  --event-wash: var(--c-color-neutral-fill-quiet);
+  --event-border: var(--c-color-neutral-border-quiet);
+}
+:is(.ff-activity, .ff-submission-activity-events) [data-level="error"] {
+  --event-color: var(--ff-status-error-fg);
+  --event-wash: var(--ff-status-error-bg);
+  --event-border: var(--ff-status-error-border);
+}
+:is(.ff-activity, .ff-submission-activity-events) [data-level="warning"] {
+  --event-color: var(--ff-status-warning-fg);
+  --event-wash: var(--ff-status-warning-bg);
+  --event-border: var(--ff-status-warning-border);
+}
+:is(.ff-activity, .ff-submission-activity-events) [data-level="success"] {
+  --event-color: var(--ff-status-success-fg);
+  --event-wash: var(--ff-status-success-bg);
+  --event-border: var(--ff-status-success-border);
 }
 .ff-status-surface {
   --ff-status-fg: var(--ff-status-error-fg);
@@ -71,9 +75,9 @@
   --ff-status-border: var(--ff-status-success-border);
 }
 .ff-status-surface[data-empty="true"] {
-  --ff-status-fg: var(--light-text-color, #677788);
-  --ff-status-bg: var(--gray-050, #f7f9fb);
-  --ff-status-border: var(--border-hairline, #e1e7ee);
+  --ff-status-fg: var(--c-text-quiet);
+  --ff-status-bg: var(--c-color-neutral-fill-quiet);
+  --ff-status-border: var(--c-color-neutral-border-quiet);
 }
 .ff-status-icon {
   display: block;
@@ -89,11 +93,6 @@
 .ff-log-alert {
   width: 100%;
   min-height: 54px;
-}
-.ff-status-surface:is([data-status="error"], [data-level="error"]):not(
-  [data-empty="true"]
-) {
-  border-inline-start: 3px solid var(--c-color-danger-border-normal);
 }
 .ff-log-alert__content {
   display: flex;
@@ -113,7 +112,7 @@
 }
 .ff-log-alert__summary > strong {
   font-size: 14px;
-  color: var(--text-color, #3f4d5a);
+  color: var(--c-text-default);
 }
 .ff-log-alert__link {
   display: inline-flex;
@@ -146,7 +145,7 @@
 .ff-log-alert__period {
   margin-inline-start: auto;
   font-size: 12px;
-  color: var(--light-text-color, var(--gray-600));
+  color: var(--c-text-quiet);
 }
 @media (max-width: 768px) {
   .ff-log-alert__period {

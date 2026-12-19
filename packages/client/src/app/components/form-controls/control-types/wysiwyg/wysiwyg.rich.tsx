@@ -3,9 +3,15 @@ import { usePreviewRollback } from "@components/form-controls/preview/use-previe
 import type { WYSIWYGProperty } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
+import { lazy, Suspense } from "react";
 
-import { WysiwygEditor } from "./wysiwyg.editor";
+import { loadTinyMce } from "./load-tinymce";
 import { WysiwygPreview } from "./wysiwyg.preview";
+
+const WysiwygEditor = lazy(async () => {
+  await loadTinyMce();
+  return { default: (await import("./wysiwyg.editor")).WysiwygEditor };
+});
 
 type Props = {
   value: string;
@@ -32,14 +38,16 @@ export const WysiwygRich: React.FC<Props> = ({
       title={translate(property.label)}
       preview={<WysiwygPreview value={value} />}
     >
-      <WysiwygEditor
-        fullHeight
-        menu={property.menu}
-        statusbar={property.statusbar}
-        toolbar={property.toolbar}
-        value={value}
-        updateValue={updateValue}
-      />
+      <Suspense fallback={<p role="status">{translate("Loading editor…")}</p>}>
+        <WysiwygEditor
+          fullHeight
+          menu={property.menu}
+          statusbar={property.statusbar}
+          toolbar={property.toolbar}
+          value={value}
+          updateValue={updateValue}
+        />
+      </Suspense>
     </PreviewSlideout>
   );
 };

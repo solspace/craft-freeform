@@ -1,4 +1,8 @@
-import { sectionHeading } from "@ff-client/styles/craft6";
+import {
+  editorButton,
+  primaryEditorButton,
+  sectionHeading,
+} from "@ff-client/styles/craft6";
 import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
 import { animated } from "@react-spring/web";
 import styled from "styled-components";
@@ -13,7 +17,7 @@ export const ModalOverlay = styled(animated.div)`
   bottom: 0;
   z-index: 1000;
 
-  background-color: var(--c-surface-shade);
+  background-color: var(--ff-modal-backdrop, var(--c-surface-shade));
 
   &.inactive {
     pointer-events: none;
@@ -40,7 +44,7 @@ export const ModalContainer = styled.div`
 
   background-color: light-dark(#fff, var(--modal-bg, #fff));
   border-radius: ${borderRadius.lg};
-  box-shadow: var(--modal-shadow, 0 25px 100px rgba(31, 41, 51, .5));
+  box-shadow: var(--ff-modal-elevation, var(--modal-shadow, 0 25px 100px rgba(31, 41, 51, .5)));
 `;
 
 export const ModalHeader = styled.header`
@@ -65,4 +69,7 @@ export const ModalFooter = styled.footer`
   box-shadow: inset 0 1px 0 ${colors.hairline};
 
   border-radius: 0 0 ${borderRadius.lg} ${borderRadius.lg};
+
+  > button.btn { ${editorButton} }
+  > button.btn.submit { ${primaryEditorButton} }
 `;

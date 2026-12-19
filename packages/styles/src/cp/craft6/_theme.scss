@@ -11,6 +11,7 @@
   --large-border-radius: var(--c-radius-lg);
   --pane-bg: var(--c-surface-default);
   --secondary-pane-bg: var(--c-surface-raised);
+  --ff-panel-header-bg: color-mix(in oklab, var(--c-surface-default), var(--c-text-default) 6%);
   --body-bg: var(--c-surface-sunken);
   --modal-bg: var(--c-modal-fill);
   --input-bg: var(--c-input-fill);
@@ -32,6 +33,8 @@
   --bg-selection-dark: var(--c-color-accent-fill-normal);
   --pane-shadow: var(--c-shadow-sm);
   --modal-shadow: var(--c-modal-shadow);
+  --ff-modal-elevation: var(--c-modal-ring), var(--c-shadow-2xl);
+  --ff-modal-backdrop: light-dark(rgb(123 135 147 / .35), var(--c-surface-shade, rgb(0 0 0 / .25)));
   --menu-shadow: var(--c-shadow-md);
   --freeform-panel-shadow: var(--c-shadow-md);
   --freeform-box-shadow: var(--c-shadow-sm);
@@ -60,4 +63,20 @@
   --fg-warning: var(--c-color-warning-on-quiet);
   --border-warning: var(--c-color-warning-border-normal);
   --ui-control-height: var(--c-size-control-md);
+}
+
+:is(.ff-modal-dialog, .ff-settings-delete-dialog, .ff-delete-confirmation)::part(surface) {
+  box-shadow: var(--ff-modal-elevation);
+}
+
+:is(.ff-modal-dialog, .ff-settings-delete-dialog, .ff-delete-confirmation)::part(dialog)::backdrop {
+  background: var(--ff-modal-backdrop);
+}
+
+:is(#export-modal-wrapper, #notification-modal-wrapper).modal {
+  box-shadow: var(--ff-modal-elevation);
+}
+
+body:has(:is(#export-modal-wrapper, #notification-modal-wrapper).modal) .modal-shade {
+  background: var(--ff-modal-backdrop);
 }

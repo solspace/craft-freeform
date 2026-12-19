@@ -20,7 +20,12 @@ import {
   useLimitedUsersMutation,
   useLimitedUsersSingleQuery,
 } from "./limited-users.queries";
-import { GroupWrapper, List, ProfileFields } from "./limited-users.styles";
+import {
+  GroupWrapper,
+  List,
+  ProfileFields,
+  SettingsPage,
+} from "./limited-users.styles";
 import { ItemBlock } from "./limited-users.sub-components";
 import type { Item, RecursiveUpdate } from "./limited-users.types";
 import { getHiddenPropertyGroups } from "./limited-users.visibility";
@@ -139,7 +144,7 @@ export const LimitedUsersDetail: React.FC = () => {
   }
 
   return (
-    <div>
+    <SettingsPage>
       <Breadcrumb
         id="settings"
         label={translate("Settings")}
@@ -159,7 +164,11 @@ export const LimitedUsersDetail: React.FC = () => {
 
       <SettingsLayout
         activeKey="limited-users"
-        header={<HeaderContainer>{translate("Limited Users")}</HeaderContainer>}
+        header={
+          <HeaderContainer headingClassName="cp-h1">
+            {translate("Limited Users")}
+          </HeaderContainer>
+        }
         footer={
           <button
             type="button"
@@ -250,6 +259,6 @@ export const LimitedUsersDetail: React.FC = () => {
           </GroupWrapper>
         )}
       </SettingsLayout>
-    </div>
+    </SettingsPage>
   );
 };

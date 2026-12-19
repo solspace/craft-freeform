@@ -50,3 +50,30 @@ it("mounts restored screen fragments, cleans up old roots, and ignores unrelated
   expect(document.querySelector("button")?.textContent).toBe("Original");
   expect(document.querySelector("button")).not.toBe(button);
 });
+
+it("lets the native screen own its React root and dispose it on navigation", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  document.body.innerHTML =
+    '<div id="freeform-client" data-freeform-native></div>';
+  const target = document.getElementById("freeform-client")!;
+  const release = vi.fn();
+  const Editor = (): React.ReactElement => {
+    useEffect(() => release, []);
+    return <button type="button">Native builder</button>;
+  };
+
+  await act(() => {
+    dispose = mountFreeformApp(() => <p>Bridged builder</p>);
+  });
+  expect(target.textContent).toBe("");
+
+  let unmount: (() => void) | undefined;
+  await act(() => {
+    unmount = mountFreeformApp(() => <Editor />, target);
+  });
+  expect(target.textContent).toBe("Native builder");
+
+  await act(() => unmount?.());
+  expect(target.textContent).toBe("");
+  expect(release).toHaveBeenCalledOnce();
+});

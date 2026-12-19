@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Flash;
 use CraftCms\Cms\Support\Url;
 use Illuminate\Http\JsonResponse;
@@ -60,21 +61,21 @@ final class StatusesPageController
         private readonly StatusesService $statuses,
     ) {}
 
-    public function index(): Response
+    public function index(): CpScreenResponse|Response
     {
         $this->requireSettingsAccess();
 
         $statuses = $this->statuses->getAllStatuses();
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, StatisticsLegacyAsset::class);
 
-        return $this->renderCpTemplate('freeform/statuses', [
+        return $this->renderCpScreen('freeform/statuses', [
             'statuses' => $statuses,
             'defaultStatusId' => $this->statuses->getDefaultStatusId(),
             'readOnly' => false,
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request): CpScreenResponse|Response
     {
         $this->requireSettingsAccess();
 
@@ -105,7 +106,7 @@ final class StatusesPageController
         return $this->editForm($copy, Freeform::t('Create new status'));
     }
 
-    public function edit(int $id): Response
+    public function edit(int $id): CpScreenResponse|Response
     {
         $this->requireSettingsAccess();
 
@@ -117,7 +118,7 @@ final class StatusesPageController
         return $this->editForm($model, $model->name);
     }
 
-    public function save(Request $request): JsonResponse|RedirectResponse|Response
+    public function save(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $this->requireSettingsAccess();
 
@@ -135,7 +136,7 @@ final class StatusesPageController
             Flash::success(Freeform::t('Status saved.'));
             session()->flash(Freeform::t('Status saved.'));
 
-            return redirect()->to(Url::cpUrl(self::redirectPath($post['redirect'] ?? null)));
+            return redirect()->to(Url::cpUrl(self::redirectPath($post['redirect'] ?? null, $status->id)));
         }
 
         if ($request->ajax()) {
@@ -228,7 +229,7 @@ final class StatusesPageController
      * CP path to redirect to after a successful save: the signed `redirect` input (Craft's `redirectInput()`),
      * falling back to the statuses index when it is missing, unsigned or tampered with.
      */
-    public static function redirectPath(mixed $signed): string
+    public static function redirectPath(mixed $signed, ?int $id = null): string
     {
         if (!\is_string($signed) || '' === $signed) {
             return self::DEFAULT_REDIRECT;
@@ -236,13 +237,17 @@ final class StatusesPageController
 
         $validated = SecurityHelper::validateData($signed);
 
-        return \is_string($validated) && '' !== $validated ? $validated : self::DEFAULT_REDIRECT;
+        if (!\is_string($validated) || '' === $validated) {
+            return self::DEFAULT_REDIRECT;
+        }
+
+        return null === $id ? $validated : str_replace('{id}', (string) $id, $validated);
     }
 
     /**
      * @param array<string, mixed> $errors
      */
-    private function editForm(StatusModel $model, string $title, array $errors = []): Response
+    private function editForm(StatusModel $model, string $title, array $errors = []): CpScreenResponse|Response
     {
         SoftAssetRegistrar::register(
             Craft6CpLegacyAsset::class,
@@ -250,7 +255,7 @@ final class StatusesPageController
             ColorPickerLegacyAsset::class,
         );
 
-        return $this->renderCpTemplate('freeform/statuses/edit', [
+        return $this->renderCpScreen('freeform/statuses/edit', [
             'status' => $model,
             'title' => $title,
             'continueEditingUrl' => 'freeform/settings/statuses/{id}',

@@ -1,68 +1,8 @@
 import { ChoiceCards } from "@components/elements/choice-cards/choice-cards";
+import { builderOptionIcons } from "@ff-client/utils/builder-option-icons";
 import translate from "@ff-client/utils/translations";
-import type { ReactNode } from "react";
 import styled from "styled-components";
 import type { Choice } from "./choice-buttons";
-
-const icons: Record<string, ReactNode> = {
-  reload: (
-    <>
-      <path d="M3 10a9 9 0 1 1 2 9M3 3v7h7" />
-    </>
-  ),
-  "load-success-template": (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 9h18M7 13h10M7 16h6" />
-    </>
-  ),
-  "redirect-return-url": <path d="M4 12h16m-6-6 6 6-6 6" />,
-  "redirect-entry": (
-    <>
-      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Zm0 0v6h6M8 13h8M8 17h5" />
-    </>
-  ),
-  no_limit: (
-    <>
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 7.5-2" />
-    </>
-  ),
-  no_limit_logged_in_users_only: (
-    <>
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </>
-  ),
-  limit_once_per_logged_in_user_only: (
-    <>
-      <circle cx="12" cy="7" r="4" />
-      <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
-    </>
-  ),
-  limit_once_per_email: (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3 7 9 6 9-6" />
-    </>
-  ),
-  limit_once_per_user_or_cookie: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path
-        d="M8 8h.01M16 8h.01M12 13h.01M8 16h.01M17 15h.01"
-        strokeWidth="3"
-      />
-    </>
-  ),
-  limit_once_per_user_or_ip_or_cookie: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <ellipse cx="12" cy="12" rx="4" ry="9" />
-      <path d="M3 12h18" />
-    </>
-  ),
-};
 
 const details: Record<string, { label: string; instructions: string }> = {
   reload: {
@@ -141,7 +81,7 @@ export function FormBehaviorCards({
           instructions: details[option.value]
             ? translate(details[option.value].instructions)
             : undefined,
-          icon: icons[option.value] ? (
+          icon: builderOptionIcons[option.value] ? (
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -151,7 +91,9 @@ export function FormBehaviorCards({
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              {icons[option.value]}
+              {builderOptionIcons[option.value].map(({ d, strokeWidth }) => (
+                <path key={d} d={d} strokeWidth={strokeWidth} />
+              ))}
             </svg>
           ) : undefined,
         }))}

@@ -1,9 +1,6 @@
-import type { ReactNode } from "react";
-
 export type ActionMenuChoice = {
   destructive?: boolean;
-  icon?: ReactNode;
+  icon?: string;
   label: string;
-  className?: string;
   onClick: () => void;
 };

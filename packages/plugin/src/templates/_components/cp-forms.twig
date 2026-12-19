@@ -60,6 +60,27 @@
     {{ forms.selectFieldHtml(config)|raw }}
 {% endmacro %}
 
+{% macro formSelect(config) %}
+    <craft-select-rich {{ attr({
+        id: config.id ?? null,
+        name: config.name ?? null,
+        label: config.label,
+        'label-sr-only': config.labelSrOnly ?? false,
+        invalid: (config.errors ?? []) is not empty,
+    }) }}>
+        {% for option in config.options %}
+            <craft-option {{ attr({value: option.value, selected: (option.value ~ '') == ((config.value ?? '') ~ '')}) }}>
+                {%- if option.value is not same as('') -%}
+                    {% set color = option.color ?? '' %}
+                    <span style="display:inline-flex;align-items:center;gap:var(--c-spacing-md)"><span aria-hidden="true" style="inline-size:8px;block-size:8px;border-radius:50%;flex:none;background-color:{{ color matches '/^#[a-f0-9]{3}([a-f0-9]{3})?$/i' ? color : 'var(--c-color-neutral-fill-loud)' }}"></span>{{ option.label }}</span>
+                {%- else -%}
+                    {{ option.label }}
+                {%- endif -%}
+            </craft-option>
+        {% endfor %}
+    </craft-select-rich>
+{% endmacro %}
+
 {% macro selectize(config) %}
     {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
     {{ forms.selectizeHtml(config)|raw }}

@@ -16,6 +16,11 @@ final class ControlPanelApiLegacyAsset implements LegacyAssetInterface
 
     public function register(HtmlStack $htmlStack): void
     {
+        $this->registerAt($htmlStack, Position::Head);
+    }
+
+    public function registerAt(HtmlStack $htmlStack, Position $position): void
+    {
         // Standalone widget frames do not get the Inertia control panel import map.
         $module = json_encode(Cp::sharedModules()['@craftcms/cp'], \JSON_HEX_TAG | \JSON_THROW_ON_ERROR);
 
@@ -37,7 +42,7 @@ final class ControlPanelApiLegacyAsset implements LegacyAssetInterface
                     };
                 });
                 JS,
-            Position::Head,
+            $position,
             'freeform-cp-api'
         );
     }

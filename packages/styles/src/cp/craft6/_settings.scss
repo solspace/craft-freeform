@@ -7,7 +7,7 @@
     border-block-start: 1px solid var(--c-color-neutral-border-quiet);
   }
 
-  .field > [slot='input']:is(craft-input, craft-select, craft-combobox, craft-autosuggest, .freeform-boolean-menu, .freeform-env-control) {
+  .field > [slot='input']:is(craft-input, craft-select, craft-combobox, craft-autosuggest, .freeform-boolean-menu, .freeform-env-control, :where(#purge-forms)) {
     inline-size: 100%;
     max-inline-size: 40rem;
   }
@@ -18,6 +18,11 @@
   }
 }
 
+// Match the top padding of Craft's native settings field group.
+.freeform-settings:not(.freeform-settings-no-heading) #content > .cp-container > [data-freeform-native-screen] {
+  padding-block-start: var(--c-spacing-lg);
+}
+
 // Keep the native panel gap when a page omits its repeated title.
 .freeform-settings-no-heading #content-main {
   .cp-container:has(> div > h1.cp-h1) { display: none; }
@@ -25,8 +30,15 @@
 
 // Freeform submission metadata is plugin content inside Craft's native details rail.
 .freeform-submission-edit {
-  .freeform-submission-form { display: inline-flex; align-items: center; gap: var(--c-spacing-sm); }
+  .freeform-submission-form { max-inline-size: 100%; }
+  .freeform-submission-form-dot {
+    display: block;
+    inline-size: var(--c-spacing-md);
+    block-size: var(--c-spacing-md);
+    border-radius: 50%;
+  }
   .freeform-submission-note { width: 100%; box-sizing: border-box; }
+  .freeform-submission-details .cp-metadata-list dd { overflow-wrap: anywhere; }
   .meta.read-only .data {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -63,18 +75,10 @@
     border-block-start: 1px solid var(--c-color-neutral-border-quiet);
   }
 
-  // Plain settings sections follow Craft's .cp-h2 typography and 24px field gap.
+  // Section headings use Craft typography and the native field gap.
   // Keep service introductions and their promotional headings in their own layouts.
-  > h2,
-  form > h2,
-  .cp-container > div > h2,
-  .ff-template-manager > h2,
-  .ff-template-manager .pane > h2,
-  .ff-activity-settings > h2 {
-    margin-block: 0 calc(var(--c-spacing-lg) + var(--c-spacing-md));
-    font-size: var(--c-text-lg);
-    font-weight: 700;
-    line-height: 1.25;
+  h2.cp-h2 {
+    margin-block: 0 var(--c-field-group-gap, var(--c-spacing-lg));
 
     &:has(+ p) {
       margin-block-end: var(--c-spacing-sm);
@@ -105,19 +109,61 @@
     border-radius: var(--c-radius-sm);
   }
 
-  .ff-defaults-section > .categories {
-    margin-block-start: calc(var(--c-spacing-lg) + var(--c-spacing-md));
+  .ff-defaults-section {
+    > .categories {
+      margin-block-start: var(--c-spacing-lg);
+      margin-inline-start: calc(18px + var(--c-spacing-md));
+    }
+
+    > .categories:not(.delimited) { gap: var(--c-spacing-sm); }
+
+    > .categories.delimited > li:not(:last-child)::after {
+      margin-inline: 0;
+      border-color: var(--c-color-neutral-border-quiet);
+    }
+
+    .ff-defaults-group-heading {
+      margin-block-end: var(--c-spacing-sm);
+      margin-inline-start: 0;
+    }
+
+    .ff-defaults-select { min-inline-size: 0; inline-size: 100%; }
+
+    .ff-defaults-option {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--c-spacing-md);
+
+      > :is(img, svg, craft-icon) { flex: none; inline-size: 16px; block-size: 16px; }
+    }
+
+    .ff-defaults-option-dot {
+      flex: none;
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: var(--ff-default-status-color);
+    }
+
+    .category-item-list > .ff-defaults-row {
+      padding: calc(var(--c-spacing-sm) / 2) 0;
+
+      > label { padding-inline-start: var(--c-spacing-md); }
+
+      @media (min-width: 701px) {
+        grid-template-columns: minmax(0, min(32%, 18rem)) minmax(0, 40rem) var(--c-size-control-md);
+      }
+    }
+  }
+
+  .cp-container > div > .ff-defaults-section + hr:has(+ .ff-defaults-section) {
+    margin-block: var(--c-spacing-lg);
   }
 
   .ff-digest-settings-group {
     margin-block: var(--c-spacing-xl);
 
-    > .cp-h3 {
-      margin-block: 0 var(--c-spacing-lg);
-      font-size: var(--c-text-base);
-      font-weight: 700;
-      line-height: 1.25;
-    }
+    > .cp-h3 { margin-block-end: var(--c-spacing-lg); }
   }
 
   craft-select-color { inline-size: 14rem; max-inline-size: min(100%, 14rem); }
@@ -168,50 +214,42 @@
     box-shadow: none;
   }
 
+  .ff-toolbar-setting {
+    .ff-toolbar-add-options {
+      inline-size: 13rem;
+      padding: var(--c-spacing-sm);
+      border-color: var(--c-color-neutral-border-quiet);
+      border-radius: var(--c-radius-md);
+      box-shadow: var(--c-shadow-md);
+    }
+
+    .ff-toolbar-add-option {
+      min-block-size: var(--c-size-control-sm);
+      gap: var(--c-spacing-md);
+      padding: var(--c-spacing-sm) var(--c-spacing-md);
+      color: var(--c-text-default);
+
+      &:is(:hover, :focus-visible) { background: var(--c-color-neutral-fill-normal); }
+      &:focus-visible {
+        outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+        outline-offset: calc(-1 * var(--c-focus-outline-width));
+      }
+    }
+
+    .ff-toolbar-choice-icon {
+      flex-basis: 20px;
+      block-size: 20px;
+      border: 0;
+      background: transparent;
+      color: var(--c-text-quiet);
+
+      svg { inline-size: 18px; block-size: 18px; }
+    }
+  }
+
   .ff-service-workflow,
   .ff-service-setup {
     border-color: var(--c-color-neutral-border-quiet);
-  }
-
-  .freeform-queue-ping-promo {
-    display: grid;
-    grid-template-columns: 80px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--c-spacing-lg) var(--c-spacing-xl);
-    padding: var(--c-spacing-xl);
-    border-radius: var(--c-radius-lg);
-    background: var(--c-surface-raised);
-
-    .freeform-queue-ping-icon {
-      width: 80px;
-      height: 80px;
-      background: var(--c-color-accent-fill-quiet);
-      color: var(--c-text-link);
-      svg { width: 64px; height: 64px; }
-    }
-
-    .freeform-queue-ping-copy { max-inline-size: 66ch; }
-    .freeform-queue-ping-heading { margin-block-end: var(--c-spacing-md); }
-    h2 { margin-block: 0 var(--c-spacing-md); }
-    p { line-height: 1.6; }
-    .freeform-queue-ping-details { margin-block-start: var(--c-spacing-md); }
-    > .btn { margin: 0; justify-self: start; }
-
-    @media (max-width: 1100px) {
-      grid-template-columns: 80px minmax(0, 1fr);
-      > .btn { grid-column: 2; }
-    }
-
-    @media (max-width: 600px) {
-      grid-template-columns: minmax(0, 1fr);
-      padding: var(--c-spacing-lg);
-      > .btn { grid-column: 1; }
-    }
-  }
-
-  .freeform-demo-installer .freeform-demo-note {
-    border: 1px solid var(--c-color-warning-border-quiet);
-    border-radius: var(--c-radius-md);
   }
 
   .smart-switch craft-field.field { margin-block: 0; }

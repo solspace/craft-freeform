@@ -2,8 +2,11 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Plugins;
+use CraftCms\Cms\Support\Url;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Freeform;
@@ -11,6 +14,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
 use Solspace\Freeform\Library\Cp\AppShellContext;
+use Solspace\Freeform\Library\Cp\NativeClientScreen;
 
 /**
  * Native Craft 6 CP HTML pages that only host the React client.
@@ -20,9 +24,7 @@ use Solspace\Freeform\Library\Cp\AppShellContext;
  * {@see FormsPageController}. The React client reads the URL itself; the server only checks `FORMS_ACCESS` and
  * picks the highlighted sub-nav item from the route's `segment` default.
  *
- * Same Inertia `X-Redirect` hint as Yii so Craft's Inertia navigation does a full reload into the React app.
- *
- * client + Craft6 layout assets via {@see AppShellContext}.
+ * The bridged fallback uses the Inertia `X-Redirect` hint to load its Twig shell in a full document.
  */
 final class AppShellPageController
 {
@@ -30,13 +32,26 @@ final class AppShellPageController
     use RendersCpTemplates;
     use RespondsWithSerializedJson;
 
-    public function show(Request $request, string $segment = AppShellContext::DEFAULT_SUBNAV_ITEM): Response
+    public function show(Request $request): CpScreenResponse|RedirectResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $segment = $request->route('segment', AppShellContext::DEFAULT_SUBNAV_ITEM);
+        $selectedSubnavItem = AppShellContext::selectedSubnavItem($segment);
+
+        if (NativeClientScreen::isEnabled()) {
+            if ('form-monitor' === $segment) {
+                $id = $request->route('id');
+                $target = $id ? "freeform/forms/{$id}/form-monitor" : 'freeform/settings/form-monitor';
+
+                return redirect()->to(Url::cpUrl($target, $request->query()));
+            }
+
+            return NativeClientScreen::screen($selectedSubnavItem);
+        }
 
         $response = $this->renderCpTemplate(
             'freeform/app',
-            AppShellContext::prepare(selectedSubnavItem: AppShellContext::selectedSubnavItem($segment)),
+            AppShellContext::prepare(selectedSubnavItem: $selectedSubnavItem),
         );
 
         if ($request->header('X-Inertia')) {

@@ -104,6 +104,7 @@ export const LimitedUsers: React.FC = () => {
         activeKey="limited-users"
         header={
           <HeaderContainer
+            headingClassName="cp-h1"
             extra={
               <div className="ff-settings-table-tools">
                 {isPro &&

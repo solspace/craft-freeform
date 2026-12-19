@@ -47,9 +47,9 @@ export const useEscapeStack = (
 };
 
 // Craft handles Escape itself while a native panel owns the UI layer.
-export const useSuspendEscapeStack = (): void => {
+export const useSuspendEscapeStack = (active = true): void => {
   const { suspend } = useContext(EscapeContext);
-  useEffect(() => suspend(), [suspend]);
+  useEffect(() => (active ? suspend() : undefined), [active, suspend]);
 };
 
 export const EscapeStackProvider: React.FC<PropsWithChildren> = ({

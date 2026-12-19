@@ -2,7 +2,16 @@ import type { ReactNode } from "react";
 import ReactDOM from "react-dom/client";
 
 /** Keep the React root attached to the current Craft screen fragment. */
-export const mountFreeformApp = (renderTree: () => ReactNode): (() => void) => {
+export const mountFreeformApp = (
+  renderTree: () => ReactNode,
+  target?: HTMLElement,
+): (() => void) => {
+  if (target) {
+    const root = ReactDOM.createRoot(target);
+    root.render(renderTree());
+    return () => root.unmount();
+  }
+
   let root: ReactDOM.Root | null = null;
   let container: HTMLElement | null = null;
 
@@ -14,7 +23,9 @@ export const mountFreeformApp = (renderTree: () => ReactNode): (() => void) => {
   };
 
   const mount = (): void => {
-    const nextContainer = document.getElementById("freeform-client");
+    const nextContainer = document.querySelector<HTMLElement>(
+      "#freeform-client:not([data-freeform-native])",
+    );
     if (container === nextContainer) return;
 
     // Inertia can replace the fragment on history navigation without evaluating

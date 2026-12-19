@@ -48,76 +48,50 @@ whenCpReady(() => {
   const allowReplies = document
     .getElementById("allowEmailResponses")
     ?.closest("craft-switch");
-  const purgeReplies = document
-    .getElementById("purgeSavedReplies")
-    ?.closest("craft-switch");
-  const retention = document.getElementById(
-    "emailReplyRetentionDays",
-  ) as HTMLSelectElement | null;
-  const retentionOff = document.getElementById(
-    "emailReplyRetentionOff",
-  ) as HTMLInputElement | null;
-  if (
-    !settings ||
-    !allowReplies ||
-    !purgeReplies ||
-    !retention ||
-    !retentionOff
-  )
-    return;
-
-  const updateRetention = () => {
-    retention.disabled = !purgeReplies.hasAttribute("checked");
-    retentionOff.disabled = !retention.disabled;
-  };
-
-  const updateReplies = () => {
-    settings.disabled = !allowReplies.hasAttribute("checked");
-    purgeReplies.toggleAttribute("disabled", settings.disabled);
-  };
+  if (!settings || !allowReplies) return;
 
   // Craft reflects changes from its switch button onto the control.
   const observer = new MutationObserver(() => {
-    updateReplies();
-    updateRetention();
+    settings.disabled = !allowReplies.hasAttribute("checked");
   });
-  const options = { attributes: true, attributeFilter: ["checked"] };
-  observer.observe(allowReplies, options);
-  observer.observe(purgeReplies, options);
-
-  retention.form?.addEventListener(
-    "submit",
-    (event) => {
-      if (!retention.reportValidity()) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    },
-    true,
-  );
-
-  for (const button of settings.querySelectorAll<HTMLElement>(
-    "[data-response-alias]",
-  )) {
-    button.addEventListener("click", () => {
-      const input = document.getElementById(
-        button.getAttribute("aria-controls") ?? "",
-      ) as HTMLTextAreaElement | null;
-      const alias = button.dataset.responseAlias;
-      if (!input || !alias) return;
-
-      const { selectionStart, selectionEnd } = input;
-      input.focus();
-      if (
-        input.value.length - (selectionEnd - selectionStart) + alias.length <=
-        input.maxLength
-      ) {
-        input.setRangeText(alias, selectionStart, selectionEnd, "end");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-    });
-  }
+  observer.observe(allowReplies, {
+    attributes: true,
+    attributeFilter: ["checked"],
+  });
 }, replySelector);
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLElement>("[data-response-alias]");
+  const alias = button?.dataset.responseAlias;
+  if (!button || !alias || button.closest("fieldset:disabled")) return;
+
+  const control = document.getElementById(
+    button.getAttribute("aria-controls") ?? "",
+  );
+  const input =
+    control instanceof HTMLInputElement ||
+    control instanceof HTMLTextAreaElement
+      ? control
+      : (control?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+          "input, textarea",
+        ) ??
+        control?.shadowRoot?.querySelector<
+          HTMLInputElement | HTMLTextAreaElement
+        >("input, textarea"));
+  if (!input || input.disabled || input.readOnly) return;
+
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  if (
+    input.maxLength >= 0 &&
+    input.value.length - (end - start) + alias.length > input.maxLength
+  )
+    return;
+  input.focus();
+  input.setRangeText(alias, start, end, "end");
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+});
 
 let addingSample = false;
 window.addEventListener("freeform:add-template-sample", async (event) => {

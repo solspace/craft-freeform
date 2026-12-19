@@ -10,7 +10,6 @@ import {
   ChildrenViewport,
   Control,
   ControlArea,
-  Heading,
   Label,
   List,
   ListItem,
@@ -215,7 +214,11 @@ export const Group: React.FC<{
   return (
     <Block className="solo">
       <TitleBlock>
-        <Heading>{translate(item.name)}</Heading>
+        {nesting === 0 ? (
+          <h2 className="cp-h2">{translate(item.name)}</h2>
+        ) : (
+          <h3 className="cp-h3">{translate(item.name)}</h3>
+        )}
         {nesting === 0 && (
           <Actions>
             <button type="button" disabled={disabled} onClick={update(true)}>

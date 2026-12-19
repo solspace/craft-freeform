@@ -28,6 +28,17 @@ final class FreeformClientLegacyAsset implements LegacyAssetInterface
 
     public function register(HtmlStack $htmlStack): void
     {
+        Freeform::getInstance()->clientAssets->registerAssets(...$this->clientAssetArguments($htmlStack));
+    }
+
+    public function prepareClient(HtmlStack $htmlStack): string
+    {
+        return Freeform::getInstance()->clientAssets->prepareAssets(...$this->clientAssetArguments($htmlStack));
+    }
+
+    /** @return array{HtmlStackClientView, string, string, string} */
+    private function clientAssetArguments(HtmlStack $htmlStack): array
+    {
         foreach ([
             'css/shared/fonts.css',
             'https://kit.fontawesome.com/0e31cd79e9.css',
@@ -38,15 +49,11 @@ final class FreeformClientLegacyAsset implements LegacyAssetInterface
             }
         }
 
-        $sourcePath = ResourceUrlHelper::alias('@freeform-resources');
-        $publishedPath = public_path(self::PUBLISHED_DIR);
-        $baseUrl = rtrim(Url::siteUrl(self::PUBLISHED_DIR), '/');
-
-        Freeform::getInstance()->clientAssets->registerAssets(
+        return [
             new HtmlStackClientView($htmlStack),
-            $baseUrl,
-            $sourcePath,
-            $publishedPath,
-        );
+            rtrim(Url::siteUrl(self::PUBLISHED_DIR), '/'),
+            ResourceUrlHelper::alias('@freeform-resources'),
+            public_path(self::PUBLISHED_DIR),
+        ];
     }
 }

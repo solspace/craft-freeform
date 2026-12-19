@@ -1,7 +1,9 @@
+import { useSuspendEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import type { GenericValue } from "@ff-client/types/properties";
+import { notifications } from "@ff-client/utils/notifications";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
-import { useCallback } from "react";
+import { createElement, type MouseEvent, useCallback, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import styled from "styled-components";
 
@@ -28,29 +30,53 @@ export const CraftAssetPicker: FC<Props> = ({
 }) => {
   const { data, isFetching } = useAssetPreviewQuery(value);
 
-  const openModal = useCallback((): void => {
-    Craft.createElementSelectorModal("craft\\elements\\Asset", {
-      multiSelect: limit !== 1 || multiSelect,
-      sources,
-      criteria,
-      storageKey: "freeform-asset-selection",
-      onSelect: (elements) => {
-        // Format selected assets
-        const selectedIds = elements
-          .map((element) => element.id)
-          .slice(0, limit);
+  const [selecting, setSelecting] = useState(false);
+  useSuspendEscapeStack(selecting);
 
-        const newIds = selectedIds.filter((id) => !value?.includes(id));
-        const combinedIds = [...(value || []), ...newIds];
+  const openModal = async (event: MouseEvent<HTMLElement>): Promise<void> => {
+    const triggerElement = event.currentTarget;
+    setSelecting(true);
+    let selector: Awaited<ReturnType<typeof Craft.createElementSelectorModal>>;
+    try {
+      selector = await Craft.createElementSelectorModal(
+        "CraftCms\\Cms\\Asset\\Elements\\Asset",
+        {
+          multiSelect: limit !== 1 || multiSelect,
+          sources,
+          criteria,
+          storageKey: "freeform-asset-selection",
+          triggerElement,
+          disabledElementIds: value?.map(Number),
+          onSelect: (elements) => {
+            const existing = value ?? [];
+            const available =
+              limit === undefined ? undefined : limit - existing.length;
+            const selectedIds = elements
+              .map((element) => element.id)
+              .filter(
+                (id) =>
+                  !existing.some((existingId) => Number(existingId) === id),
+              )
+              .slice(0, available);
 
-        onUpdate(combinedIds);
-      },
-    });
-  }, [onUpdate, multiSelect, criteria, limit, sources, value]);
+            onUpdate([...existing, ...selectedIds]);
+          },
+          onClose: () => {
+            setSelecting(false);
+            selector?.destroy();
+          },
+        },
+      );
+    } catch (error) {
+      setSelecting(false);
+      console.error(error);
+      notifications.error(translate("Could not load assets."));
+    }
+  };
 
   const removeAsset = useCallback(
     (assetId: number): void => {
-      onUpdate(value.filter((id: number) => id !== assetId));
+      onUpdate(value.filter((id) => Number(id) !== assetId));
     },
     [onUpdate, value],
   );
@@ -61,64 +87,58 @@ export const CraftAssetPicker: FC<Props> = ({
 
   return (
     <div className="elementselect">
-      <ul className="elements chips chips-small">
+      <AssetChips>
         {showLoading &&
-          value.map((id, idx) => (
-            <li key={`skeleton-${id}`} className="element small">
-              <div className="chip small element">
-                <div className="thumb">
-                  <Skeleton width={30} height={20} />
-                </div>
-
-                <div className="chip-content">
-                  <Skeleton width={getSkeletonWidth(idx)} />
-                </div>
-              </div>
+          value.map((id, index) => (
+            <li key={id}>
+              {createElement(
+                "craft-chip",
+                { size: "small" },
+                <Skeleton width={getSkeletonWidth(index)} />,
+              )}
             </li>
           ))}
 
         {data?.map((asset) => (
-          <li key={asset.id} className="element small removable">
-            <div className="chip small element removable">
-              <div className="thumb">
-                <img
-                  src={asset.thumbUrl}
-                  alt={asset.title}
-                  width={30}
-                  height={20}
-                />
-              </div>
-
-              <div className="chip-content">
-                <div className="element-label">
-                  <a
-                    className="label-link"
-                    href={asset.editUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {asset.title}
-                  </a>
-                </div>
-
-                <div className="chip-actions">
-                  <Button
-                    type="button"
-                    title={translate("Remove")}
-                    onClick={() => removeAsset(asset.id)}
-                  />
-                </div>
-              </div>
-            </div>
+          <li key={asset.id}>
+            {createElement(
+              "craft-chip",
+              { size: "small", showThumb: Boolean(asset.thumbUrl) },
+              asset.thumbUrl && (
+                <span slot="thumbnail">
+                  <img src={asset.thumbUrl} alt="" width={30} height={20} />
+                </span>
+              ),
+              <a href={asset.editUrl} target="_blank" rel="noreferrer">
+                {asset.title}
+              </a>,
+              <span slot="suffix">
+                {createElement("craft-button", {
+                  type: "button",
+                  variant: "plain",
+                  size: "small",
+                  icon: "xmark",
+                  "aria-label": translate("Remove"),
+                  onClick: () => removeAsset(asset.id),
+                })}
+              </span>,
+            )}
           </li>
         ))}
-      </ul>
+      </AssetChips>
 
       {showAddButton && (
         <div className="flex">
-          <button type="button" className="btn add icon" onClick={openModal}>
-            {translate(actionLabel || "Add an asset")}
-          </button>
+          {createElement(
+            "craft-button",
+            {
+              type: "button",
+              icon: "plus",
+              disabled: selecting,
+              onClick: openModal,
+            },
+            translate(actionLabel || "Add an asset"),
+          )}
         </div>
       )}
     </div>
@@ -131,11 +151,16 @@ const getSkeletonWidth = (index: number): number => {
   return widthMap[index] || 100;
 };
 
-const Button = styled.button`
-  font-family: 'Craft';
-  font-size: 14px;
+const AssetChips = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--c-spacing-sm);
+  margin: 0 0 var(--c-spacing-sm);
+  padding: 0;
+  list-style: none;
 
-  &:before {
-    content: 'remove';
+  &:empty {
+    display: none;
   }
 `;

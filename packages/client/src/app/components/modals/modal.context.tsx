@@ -4,7 +4,14 @@ import classes from "@ff-client/utils/classes";
 import cloneDeep from "lodash/cloneDeep";
 import type React from "react";
 import type { PropsWithChildren } from "react";
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { ConfirmationDialog } from "./confirmation/confirmation";
@@ -16,7 +23,6 @@ import { ModalHub, ModalOverlay } from "./modal.styles";
 import type { ModalConfig, ModalType } from "./modal.types";
 
 type ContextType = {
-  hasOpenModals: boolean;
   openModal: (
     modal: ModalType,
     modalData?: GenericValue,
@@ -33,7 +39,6 @@ type ContextType = {
 };
 
 const ModalContext = createContext<ContextType>({
-  hasOpenModals: false,
   openModal: () => void {},
   openSlideout: () => void {},
   confirm: () => void {},
@@ -41,46 +46,44 @@ const ModalContext = createContext<ContextType>({
   closeModal: () => void {},
 });
 
+const ModalStatusContext = createContext(false);
+
+export const useHasOpenModals = (): boolean => useContext(ModalStatusContext);
+
 export const useModal = (): ContextType => useContext(ModalContext);
 
 export const ModalProvider: React.FC<PropsWithChildren> = ({ children }) => {
   const [confirmation, setConfirmation] = useState<ConfirmationOptions>();
-  const confirmDelete = (options: ConfirmationOptions): void => {
-    setConfirmation(options);
-  };
-
   const [slideout, setSlideout] = useState<{
     content: ModalType;
     data?: GenericValue;
     title?: string;
   }>();
-  const openSlideout = (
-    content: ModalType,
-    data?: GenericValue,
-    title?: string,
-  ): void => {
-    setSlideout({ content, data, title });
-  };
-
   const [data, setData] = useState<GenericValue[]>([]);
   const [modals, setModals] = useState<ModalType[]>([]);
   const [configs, setConfigs] = useState<ModalConfig[]>([]);
 
-  const openModal = (
-    modal: ModalType,
-    modalData?: GenericValue,
-    config?: ModalConfig,
-  ): void => {
-    setData([...data, modalData]);
-    setModals([...modals, modal]);
-    setConfigs([...configs, config]);
-  };
+  const closeModal = useCallback((): void => {
+    setData((current) => current.slice(0, -1));
+    setModals((current) => current.slice(0, -1));
+    setConfigs((current) => current.slice(0, -1));
+  }, []);
 
-  const closeModal = (): void => {
-    setData(data.slice(0, -1));
-    setModals(modals.slice(0, -1));
-    setConfigs(configs.slice(0, -1));
-  };
+  const actions = useMemo<ContextType>(
+    () => ({
+      openModal: (modal, modalData, modalConfig) => {
+        setData((current) => [...current, modalData]);
+        setModals((current) => [...current, modal]);
+        setConfigs((current) => [...current, modalConfig]);
+      },
+      openSlideout: (content, data, title) =>
+        setSlideout({ content, data, title }),
+      closeModal,
+      confirm: setConfirmation,
+      confirmDelete: setConfirmation,
+    }),
+    [closeModal],
+  );
 
   useEffect(() => {
     if (!modals.length) return;
@@ -91,21 +94,19 @@ export const ModalProvider: React.FC<PropsWithChildren> = ({ children }) => {
     };
   }, [modals]);
 
-  const overlayAnimation = useAnimateOverlay(modals.length > 0);
-  const transitions = useAnimateModals(modals);
+  const instant =
+    configs.at(-1)?.animation === "instant" ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const overlayAnimation = useAnimateOverlay(modals.length > 0, instant);
+  const transitions = useAnimateModals(modals, instant);
 
   return (
-    <ModalContext.Provider
-      value={{
-        openModal,
-        openSlideout,
-        closeModal,
-        confirm: confirmDelete,
-        confirmDelete,
-        hasOpenModals: modals.length > 0 || !!slideout || !!confirmation,
-      }}
-    >
-      {children}
+    <ModalContext.Provider value={actions}>
+      <ModalStatusContext.Provider
+        value={modals.length > 0 || !!slideout || !!confirmation}
+      >
+        {children}
+      </ModalStatusContext.Provider>
       {createPortal(
         <ModalHub>
           <ModalOverlay

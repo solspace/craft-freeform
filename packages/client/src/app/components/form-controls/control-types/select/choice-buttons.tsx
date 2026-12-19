@@ -49,9 +49,21 @@ const calloutColors: Record<
 > = {
   neutral: { icon: "#475569", active: "#64748b", text: "#ffffff" },
   info: { icon: "#1d4ed8", active: "#2563eb", text: "#ffffff" },
-  success: { icon: "#15803d", active: "#15803d", text: "#ffffff" },
-  warning: { icon: "#854d0e", active: "#facc15", text: "#713f12" },
-  danger: { icon: "#b91c1c", active: "#b91c1c", text: "#ffffff" },
+  success: {
+    icon: "var(--c-color-success-on-quiet)",
+    active: "var(--c-color-success-fill-quiet)",
+    text: "var(--c-color-success-on-quiet)",
+  },
+  warning: {
+    icon: "var(--c-color-warning-on-quiet)",
+    active: "var(--c-color-warning-fill-quiet)",
+    text: "var(--c-color-warning-on-quiet)",
+  },
+  danger: {
+    icon: "var(--c-color-danger-on-quiet)",
+    active: "var(--c-color-danger-fill-quiet)",
+    text: "var(--c-color-danger-on-quiet)",
+  },
 };
 const columnDiagrams: Record<string, number[]> = {
   one: [1],

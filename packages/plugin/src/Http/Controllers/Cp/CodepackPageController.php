@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Path;
 use CraftCms\Cms\Support\Facades\Template;
 use CraftCms\Cms\View\TemplateMode;
@@ -50,19 +51,19 @@ final class CodepackPageController
         private readonly SettingsService $settings,
     ) {}
 
-    public function listContents(): Response
+    public function listContents(): CpScreenResponse|Response
     {
         $this->requireSettingsAccess();
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, CodepackLegacyAsset::class);
 
         $codePack = $this->codePackOrMissing();
-        if ($codePack instanceof Response) {
+        if (!$codePack instanceof CodePack) {
             return $codePack;
         }
 
         $postInstallPrefix = session()->pull(self::FLASH_VAR_KEY);
         if ($postInstallPrefix) {
-            return $this->renderCpTemplate('freeform/codepack/_post_install', [
+            return $this->renderCpScreen('freeform/codepack/_post_install', [
                 'codePack' => $codePack,
                 'prefix' => CodePack::getCleanPrefix($postInstallPrefix),
             ]);
@@ -70,7 +71,7 @@ final class CodepackPageController
 
         $readOnly = !$this->settings->isAllowAdminEdit();
 
-        return $this->renderCpTemplate('freeform/codepack', [
+        return $this->renderCpScreen('freeform/codepack', [
             'codePack' => $codePack,
             'prefix' => 'freeform-demo',
             'readOnly' => $readOnly,
@@ -78,7 +79,7 @@ final class CodepackPageController
         ]);
     }
 
-    public function install(Request $request): JsonResponse|RedirectResponse|Response
+    public function install(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $this->requireSettingsAccess();
 
@@ -89,7 +90,7 @@ final class CodepackPageController
         $post = $this->body($request);
         $prefix = self::postedPrefix($post['prefix'] ?? null);
         $codePack = $this->codePackOrMissing();
-        if ($codePack instanceof Response) {
+        if (!$codePack instanceof CodePack) {
             return $codePack;
         }
 
@@ -103,7 +104,7 @@ final class CodepackPageController
 
             SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, CodepackLegacyAsset::class);
 
-            return $this->renderCpTemplate('freeform/codepack', [
+            return $this->renderCpScreen('freeform/codepack', [
                 'codePack' => $codePack,
                 'prefix' => $prefix,
                 'exceptionMessage' => $message,
@@ -146,14 +147,14 @@ final class CodepackPageController
         return $prefix;
     }
 
-    private function codePackOrMissing(): CodePack|Response
+    private function codePackOrMissing(): CodePack|CpScreenResponse|Response
     {
         try {
             return new CodePack(\dirname(__DIR__, 3).'/codepack');
         } catch (ManifestNotPresentException) {
             SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, CodepackLegacyAsset::class);
 
-            return $this->renderCpTemplate('freeform/codepack/_no_codepacks');
+            return $this->renderCpScreen('freeform/codepack/_no_codepacks');
         }
     }
 

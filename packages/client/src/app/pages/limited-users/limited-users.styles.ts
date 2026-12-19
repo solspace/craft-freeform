@@ -1,18 +1,17 @@
-import { dropdownControl } from "@ff-client/styles/craft6";
+import { textControl } from "@ff-client/styles/craft6";
 import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const SettingsPage = styled.div`
   // Craft's content surface already provides the settings page inset.
-  body.cp-legacy-screen #freeform-client-app & .freeform-settings-layout > #header-container,
-  body.cp-legacy-screen #freeform-client-app & .freeform-settings-layout #content {
+  :is(body.cp-legacy-screen, [data-freeform-native]) #freeform-client-app & .freeform-settings-layout > #header-container,
+  :is(body.cp-legacy-screen, [data-freeform-native]) #freeform-client-app & .freeform-settings-layout #content {
     padding-inline: 0;
   }
 `;
 
 export const GroupWrapper = styled.div`
-  max-width: 1100px;
-  padding-inline: var(--c-spacing-lg);
+  max-inline-size: 1100px;
   color: var(--c-text-default);
 `;
 
@@ -26,7 +25,7 @@ export const ProfileFields = styled.div`
   }
 
   .heading label {
-    font-weight: var(--font-weight-bold, 700);
+    font-weight: 600;
   }
 
   .instructions {
@@ -37,10 +36,9 @@ export const ProfileFields = styled.div`
   }
 
   .cp-form-control {
-    ${dropdownControl}
-    width: 100%;
-    padding: 6px 10px;
-    max-width: 40rem;
+    ${textControl}
+    inline-size: 100%;
+    max-inline-size: 40rem;
   }
 
   textarea.cp-form-control {
@@ -162,15 +160,6 @@ export const Block = styled.div`
 export const Label = styled.label`
   cursor: pointer;
   line-height: 1.5;
-`;
-
-export const Heading = styled.h2`
-  margin: 0 !important;
-  padding: 0;
-  color: var(--c-text-default);
-  font-size: var(--text-lg, 1.125rem);
-  font-weight: var(--font-weight-bold, 700);
-  line-height: var(--text-lg--line-height, 1.55556);
 `;
 
 export const Control = styled.div`
@@ -336,10 +325,6 @@ export const ListItem = styled.li`
 
   &[data-type='group']:not([data-nesting='0']) {
     padding-block-start: 16px;
-
-    > ${Block} ${Heading} {
-      font-size: var(--c-text-base);
-    }
 
     > ${List} { margin-inline-start: 24px; }
   }

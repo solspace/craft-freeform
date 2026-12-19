@@ -32,7 +32,11 @@ export const Modal: React.FC<PropsWithChildren<Props>> = ({
 
   return (
     <ModalWrapper
-      style={animation === "fade" ? { opacity: style?.opacity } : style}
+      style={
+        animation === "fade" || animation === "instant"
+          ? { opacity: style?.opacity }
+          : style
+      }
     >
       {children}
     </ModalWrapper>

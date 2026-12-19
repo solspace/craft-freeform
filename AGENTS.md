@@ -16,6 +16,7 @@
 
 - For Freeform 6, match Craft 6's native UI and styles wherever possible. Prefer native Craft components and established control panel patterns for controls, navigation, dialogs, panels, tables, and actions.
 - Use Craft 6 semantic CSS tokens for colors, surfaces, borders, shadows, spacing, typography, and control sizing. Let Craft own the active color scheme so the UI can follow native dark mode.
+- Use Craft Entries as the light- and dark-mode reference for editing feedback. Match the inline “Saved at” indicator with Craft's success emerald and check icon. Match the “Edited” state with Craft's violet badge, including its themed fill, border, label, and edit icon.
 - Keep custom CSS focused on Freeform-specific behavior and layouts. Avoid duplicating native component styling, hardcoded light palettes, and selectors tied to the Craft 5 Dark Mode plugin.
 - During UI QA, compare affected screens with equivalent native Craft 6 screens. Check icon/text centering, adjacent control heights, spacing, focus and disabled states, and responsive layouts. Verify native dark mode when it is available; report when it cannot yet be checked.
 

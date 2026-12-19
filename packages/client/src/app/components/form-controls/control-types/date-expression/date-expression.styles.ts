@@ -1,31 +1,43 @@
-import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const DateExpressionWrapper = styled.div`
   position: relative;
   width: 100%;
 
-  > input.text { padding-inline-end: 36px; }
+  craft-input {
+    display: block;
+  }
+
+  input {
+    padding-inline-end: var(--c-input-height);
+  }
 `;
 
 export const CalendarButton = styled.button`
   position: absolute;
   inset-inline-end: 1px;
-  top: 1px;
-  bottom: 1px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
+  inset-block: 1px;
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--c-input-height) - 2px);
   padding: 0;
-  color: ${colors.gray500};
+  color: var(--c-color-neutral-on-quiet);
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--c-input-radius);
   background: transparent;
   cursor: pointer;
 
-  &:hover:not(:disabled) { background: ${colors.gray100}; }
-  &:focus-visible { outline: 2px solid ${colors.blue500}; outline-offset: -2px; }
-  &:disabled { opacity: 0.5; cursor: default; }
-  > svg { display: block; width: 16px; height: 16px; }
+  &:hover:not(:disabled) {
+    background: var(--c-color-neutral-fill-quiet);
+  }
+
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    opacity: .5;
+    cursor: default;
+  }
 `;

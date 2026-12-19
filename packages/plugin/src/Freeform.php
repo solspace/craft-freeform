@@ -38,6 +38,7 @@ use CraftCms\Cms\Twig\Variables\CraftVariable as SoftCraftVariable;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\MigrationRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as SoftEvent;
 use Illuminate\Support\Facades\Schema;
@@ -120,6 +121,7 @@ use Solspace\Freeform\Library\Compatibility\Craft6PluginTrait;
 use Solspace\Freeform\Library\Compatibility\FreeformMigrator;
 use Solspace\Freeform\Library\Compatibility\YiiComponentPluginTrait;
 use Solspace\Freeform\Library\Cp\ControlPanelIconSet;
+use Solspace\Freeform\Library\Cp\NativeClientScreen;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Library\Helpers\SearchHelper;
@@ -443,6 +445,8 @@ class Freeform extends Plugin
     public function boot(): void
     {
         $this->bootFreeformApplication();
+        SoftEvent::listen(RouteMatched::class, [NativeClientScreen::class, 'registerPage']);
+
         $permissionPath = \CraftCms\Cms\ProjectConfig\ProjectConfig::PATH_USER_GROUPS.'.{uid}.permissions';
         ProjectConfig::onAdd($permissionPath, [DataUtilityPermissionUpgrade::class, 'applyGroupConfig']);
         ProjectConfig::onUpdate($permissionPath, [DataUtilityPermissionUpgrade::class, 'applyGroupConfig']);

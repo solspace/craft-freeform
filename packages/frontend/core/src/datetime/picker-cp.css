@@ -1,0 +1,22 @@
+.ff-datetime-picker[data-appearance="control-panel"] {
+  --ff-picker-bg: var(--c-surface-overlay);
+  --ff-picker-header: var(--c-surface-overlay);
+  --ff-picker-text: var(--c-color-neutral-on-quiet);
+  --ff-picker-muted: var(--c-color-neutral-on-normal);
+  --ff-picker-border: var(--c-color-neutral-border-normal);
+  --ff-picker-hover: var(--c-color-accent-fill-quiet);
+  --ff-picker-selected: var(--c-color-accent-fill-loud);
+  --ff-picker-focus: var(--c-color-focus-outline);
+  color-scheme: inherit;
+  border-radius: var(--c-radius-md);
+  box-shadow: var(--c-shadow-overlay);
+}
+
+.ff-datetime-picker[data-appearance="control-panel"] .ff-datetime-menu {
+  box-shadow: var(--c-shadow-overlay);
+}
+
+.ff-datetime-picker[data-appearance="control-panel"]
+  :is(.ff-datetime-day, .ff-datetime-time-option)[aria-selected="true"] {
+  color: var(--c-color-accent-on-loud);
+}

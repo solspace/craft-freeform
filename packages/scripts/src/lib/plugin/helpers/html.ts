@@ -5,14 +5,14 @@ const linkCache = new Map<string, HTMLLinkElement>();
 
 type ScriptCreator = (
   src: string,
-  options: {
+  options?: {
     cacheKey?: string;
     async?: boolean;
     defer?: boolean;
     onLoad?: (script: HTMLScriptElement) => void;
     parent?: HTMLElement;
   },
-) => void;
+) => HTMLScriptElement;
 
 export const createScript: ScriptCreator = (src, options = {}) => {
   const { cacheKey, async, defer, onLoad, parent } = options;

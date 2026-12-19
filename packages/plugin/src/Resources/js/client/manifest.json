@@ -1,6 +1,6 @@
 {
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js": {
-    "file": "assets/de-CilR_UCH.js",
+    "file": "assets/de-BZoLiOt1.js",
     "name": "de",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js": {
-    "file": "assets/fr-DRVrfAtu.js",
+    "file": "assets/fr-_b9vuT73.js",
     "name": "fr",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
     "isDynamicEntry": true,
@@ -18,7 +18,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js": {
-    "file": "assets/it-Cm0jb0KI.js",
+    "file": "assets/it-B2csxc_Y.js",
     "name": "it",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
     "isDynamicEntry": true,
@@ -27,7 +27,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js": {
-    "file": "assets/nl-CZOd8-q6.js",
+    "file": "assets/nl-Bg0-Ifkw.js",
     "name": "nl",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
     "isDynamicEntry": true,
@@ -36,61 +36,102 @@
     ]
   },
   "../plugin/src/Resources/icons/status.svg": {
-    "file": "assets/status-DQ2TQNLb.svg",
+    "file": "assets/status-DWN4dOXw.svg",
     "src": "../plugin/src/Resources/icons/status.svg"
   },
-  "_confirm-submissions.modal-DOUWuS6k.js": {
-    "file": "assets/confirm-submissions.modal-DOUWuS6k.js",
+  "_confirm-submissions.modal-DS07UsJp.js": {
+    "file": "assets/confirm-submissions.modal-DS07UsJp.js",
     "name": "confirm-submissions.modal",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-_RUNW7n4.js"
+      "_variables-B8pl6cf7.js",
+      "_mixins-DEMI0V0u.js",
+      "_react-redux-B9lCe9OQ.js"
     ]
   },
-  "_react-redux-_RUNW7n4.js": {
-    "file": "assets/react-redux-_RUNW7n4.js",
-    "name": "react-redux",
+  "_defineProperty-BJJQlIgd.js": {
+    "file": "assets/defineProperty-BJJQlIgd.js",
+    "name": "defineProperty",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js"
+    ]
+  },
+  "_mixins-DEMI0V0u.js": {
+    "file": "assets/mixins-DEMI0V0u.js",
+    "name": "mixins",
+    "imports": [
+      "_rolldown-runtime-BWaJ3C7D.js",
+      "_variables-B8pl6cf7.js"
+    ]
+  },
+  "_react-redux-B9lCe9OQ.js": {
+    "file": "assets/react-redux-B9lCe9OQ.js",
+    "name": "react-redux",
+    "imports": [
+      "_rolldown-runtime-BWaJ3C7D.js",
+      "_variables-B8pl6cf7.js",
+      "_defineProperty-BJJQlIgd.js"
     ]
   },
   "_rolldown-runtime-BWaJ3C7D.js": {
     "file": "assets/rolldown-runtime-BWaJ3C7D.js",
     "name": "rolldown-runtime"
   },
+  "_variables-B8pl6cf7.js": {
+    "file": "assets/variables-B8pl6cf7.js",
+    "name": "variables",
+    "imports": [
+      "_rolldown-runtime-BWaJ3C7D.js"
+    ]
+  },
+  "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx": {
+    "file": "assets/wysiwyg.editor-i35nMtmN.js",
+    "name": "wysiwyg.editor",
+    "src": "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/index.tsx",
+      "_mixins-DEMI0V0u.js",
+      "_variables-B8pl6cf7.js"
+    ]
+  },
   "src/app/pages/ai/ai.usage-chart.tsx": {
-    "file": "assets/ai.usage-chart-CpOFpORu.js",
+    "file": "assets/ai.usage-chart-CY6xfqjj.js",
     "name": "ai.usage-chart",
     "src": "src/app/pages/ai/ai.usage-chart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-_RUNW7n4.js",
+      "_variables-B8pl6cf7.js",
       "src/index.tsx"
     ]
   },
   "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx": {
-    "file": "assets/settings.usage-BWRxDTpH.js",
+    "file": "assets/settings.usage-P3y1AfOp.js",
     "name": "settings.usage",
     "src": "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "src/index.tsx",
-      "_confirm-submissions.modal-DOUWuS6k.js",
-      "_react-redux-_RUNW7n4.js"
+      "_mixins-DEMI0V0u.js",
+      "_confirm-submissions.modal-DS07UsJp.js",
+      "_variables-B8pl6cf7.js",
+      "_defineProperty-BJJQlIgd.js"
     ]
   },
   "src/app/pages/forms/list/modals/wizard/wizard.tsx": {
-    "file": "assets/wizard-Da56476y.js",
+    "file": "assets/wizard-TCVIZmOD.js",
     "name": "wizard",
     "src": "src/app/pages/forms/list/modals/wizard/wizard.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "src/index.tsx",
-      "_confirm-submissions.modal-DOUWuS6k.js",
-      "_react-redux-_RUNW7n4.js"
+      "_mixins-DEMI0V0u.js",
+      "_confirm-submissions.modal-DS07UsJp.js",
+      "_variables-B8pl6cf7.js",
+      "_react-redux-B9lCe9OQ.js"
     ]
   },
   "src/assets/icons/formatting-templates/daisyui.svg": {
@@ -98,14 +139,17 @@
     "src": "src/assets/icons/formatting-templates/daisyui.svg"
   },
   "src/index.tsx": {
-    "file": "assets/index-DyAMt0iJ.js",
+    "file": "assets/index-CKlH8q5j.js",
     "name": "index",
     "src": "src/index.tsx",
     "isEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
-      "_react-redux-_RUNW7n4.js",
-      "_confirm-submissions.modal-DOUWuS6k.js"
+      "_variables-B8pl6cf7.js",
+      "_confirm-submissions.modal-DS07UsJp.js",
+      "_mixins-DEMI0V0u.js",
+      "_react-redux-B9lCe9OQ.js",
+      "_defineProperty-BJJQlIgd.js"
     ],
     "dynamicImports": [
       "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
@@ -113,15 +157,17 @@
       "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
       "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
       "src/app/pages/ai/ai.usage-chart.tsx",
+      "src/index.tsx",
+      "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx",
       "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",
       "src/app/pages/forms/list/modals/wizard/wizard.tsx"
     ],
     "css": [
-      "assets/index-CpPO773u.css"
+      "assets/index-B9o1U_fE.css"
     ],
     "assets": [
       "assets/daisyui-Bb46CV6P.svg",
-      "assets/status-DQ2TQNLb.svg"
+      "assets/status-DWN4dOXw.svg"
     ]
   }
 }

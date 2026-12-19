@@ -7,7 +7,6 @@ import { editorColorMap } from "@ff-client/utils/color-palette";
 import { Editor } from "@tinymce/tinymce-react";
 import type { FC } from "react";
 
-import "tinymce/tinymce";
 import "tinymce/models/dom/model";
 import "tinymce/themes/silver";
 import "tinymce/icons/default";

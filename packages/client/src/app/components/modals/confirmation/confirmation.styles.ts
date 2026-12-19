@@ -7,7 +7,6 @@ export const DialogStyles = createGlobalStyle`
     color: var(--c-modal-text);
     border-radius: var(--c-modal-radius);
     border: var(--c-modal-border-width) var(--c-modal-border-style) var(--c-modal-border-color);
-    box-shadow: var(--c-modal-shadow);
   }
 
   craft-dialog.ff-delete-confirmation::part(header),
@@ -20,9 +19,6 @@ export const DialogStyles = createGlobalStyle`
     padding: var(--c-modal-padding);
   }
 
-  craft-dialog.ff-delete-confirmation::part(dialog)::backdrop {
-    background: rgb(0 0 0 / 0.5);
-  }
 `;
 
 export const Message = styled.p`

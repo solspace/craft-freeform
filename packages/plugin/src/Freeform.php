@@ -129,6 +129,7 @@ use Solspace\Freeform\Library\Resources\PaymentsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
 use Solspace\Freeform\Models\Settings;
+use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Notifications\Types\Conditional\NotificationRuleTransformer;
 use Solspace\Freeform\Records\FieldTypeGroupRecord;
 use Solspace\Freeform\Records\SoftFieldTypeGroupRecord;
@@ -544,14 +545,14 @@ class Freeform extends Plugin
     {
         $softStatus = StatusRecord::softAvailable();
         foreach ([
-            ['Pending', 'pending', 'orange', 1],
-            ['Open', 'open', 'teal', 2],
-            ['Closed', 'closed', 'red', 3],
-        ] as [$name, $handle, $color, $sortOrder]) {
+            ['Pending', 'pending', 1],
+            ['Open', 'open', 2],
+            ['Closed', 'closed', 3],
+        ] as [$name, $handle, $sortOrder]) {
             $status = $softStatus ? SoftStatusRecord::create() : StatusRecord::create();
             $status->name = $name;
             $status->handle = $handle;
-            $status->color = $color;
+            $status->color = StatusModel::DEFAULT_COLORS[$handle];
             $status->sortOrder = $sortOrder;
             $status->save();
         }

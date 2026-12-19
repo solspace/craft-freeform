@@ -41,7 +41,8 @@ class QueueJobNativeTest extends TestCase
         $decoded = json_decode($converted, true, flags: \JSON_THROW_ON_ERROR);
         self::assertSame($payload['uuid'], $decoded['uuid']);
         self::assertSame($payload['timeout'], $decoded['timeout']);
-        self::assertSame(PurgeActivityJob::class, $decoded['displayName']);
+        self::assertSame(PurgeActivityJob::DESCRIPTION, $decoded['displayName']);
+        self::assertSame(PurgeActivityJob::DESCRIPTION, $job->displayName());
         self::assertSame(PurgeActivityJob::class, $decoded['data']['commandName']);
         $restored = unserialize($decoded['data']['command'], ['allowed_classes' => [PurgeActivityJob::class]]);
         self::assertInstanceOf(PurgeActivityJob::class, $restored);

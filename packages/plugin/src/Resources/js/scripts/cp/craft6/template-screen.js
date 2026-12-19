@@ -106,6 +106,16 @@ const TemplatePage = defineComponent({
           const original = snapshot();
           let submitting = false;
           const dirty = () => !submitting && snapshot() !== original;
+          const editedIndicator = form.querySelector("[data-freeform-edited-indicator]");
+          if (editedIndicator) {
+            const startedEdited = !editedIndicator.hidden;
+            const updateEdited = () => queueMicrotask(() => {
+              if (!signal.aborted) editedIndicator.hidden = !startedEdited && !dirty();
+            });
+            form.addEventListener("input", updateEdited, { signal });
+            form.addEventListener("change", updateEdited, { signal });
+            form.addEventListener("reset", updateEdited, { signal });
+          }
 
           form.addEventListener("submit", (event) => {
             submitting = true;
@@ -199,6 +209,11 @@ const TemplatePage = defineComponent({
             "header-actions": () => h("div", { innerHTML: regions.additionalDetailsPanel.actions }),
           },
         ),
+        ...(regions.extraDetailsPanels ?? []).map((panel) => h(
+          cp.ScreenPanel,
+          { key: panel.id, id: panel.id, label: panel.label, icon: panel.icon },
+          { default: () => h("div", { innerHTML: panel.content }) },
+        )),
         slot("content-actions", regions.form ? null : regions.actions),
         slot("additional-buttons", regions.additionalButtons),
         slot("footer-meta", regions.footerMeta),

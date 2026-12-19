@@ -15,6 +15,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Helpers\FormCardHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Models\StatusModel;
 use Solspace\Freeform\Records\StatusRecord;
 use Solspace\Freeform\Services\FormCardAnalyticsService;
 use Solspace\Freeform\Services\FormsService;
@@ -121,7 +122,7 @@ final class FormCardsController
         [$start, $end] = self::activityWindow($days, Carbon::now('UTC'));
 
         $rows = DB::table(Submission::TABLE_STD.' as s')
-            ->select(['s.id', 's.dateCreated', 'status.name as statusName', 'status.color as statusColor'])
+            ->select(['s.id', 's.dateCreated', 'status.name as statusName', 'status.color as statusColor', 'status.handle as statusHandle'])
             ->selectRaw(
                 'COALESCE(MAX(CASE WHEN es.siteId = ? THEN es.title END), MAX(es.title)) as title',
                 [$siteId],
@@ -132,7 +133,7 @@ final class FormCardsController
             ->where(['s.formId' => $id, 's.isHidden' => false, 's.isSpam' => false])
             ->whereNull('e.dateDeleted')
             ->whereBetween('s.dateCreated', [$start->toDateTimeString(), $end->toDateTimeString()])
-            ->groupBy(['s.id', 's.dateCreated', 'status.name', 'status.color'])
+            ->groupBy(['s.id', 's.dateCreated', 'status.name', 'status.color', 'status.handle'])
             ->orderByDesc('s.dateCreated')
             ->orderByDesc('s.id')
             ->limit(3)
@@ -166,22 +167,30 @@ final class FormCardsController
      * @param callable(int): string      $submissionUrl
      * @param list<string>               $allowedColors
      *
-     * @return array{submissions: list<array{id: int, title: string, createdAt: string, url: string, status: array{name: string, color: string}}>}
+     * @return array{submissions: list<array{id: int, title: string, createdAt: string, url: string, status: array{name: string, color: string, fill: string}}>}
      */
     public static function activityPayload(array $rows, callable $submissionUrl, array $allowedColors): array
     {
         return [
             'submissions' => array_map(
-                static fn (array $row): array => [
-                    'id' => (int) $row['id'],
-                    'title' => $row['title'] ?: Freeform::t('Submission #{id}', ['id' => $row['id']]),
-                    'createdAt' => Carbon::parse($row['dateCreated'], 'UTC')->toIso8601String(),
-                    'url' => $submissionUrl((int) $row['id']),
-                    'status' => [
-                        'name' => $row['statusName'] ?: Freeform::t('Unknown status'),
+                static function (array $row) use ($submissionUrl, $allowedColors): array {
+                    $status = new StatusModel([
+                        'handle' => $row['statusHandle'] ?? '',
                         'color' => \in_array($row['statusColor'], $allowedColors, true) ? $row['statusColor'] : 'gray',
-                    ],
-                ],
+                    ]);
+
+                    return [
+                        'id' => (int) $row['id'],
+                        'title' => $row['title'] ?: Freeform::t('Submission #{id}', ['id' => $row['id']]),
+                        'createdAt' => Carbon::parse($row['dateCreated'], 'UTC')->toIso8601String(),
+                        'url' => $submissionUrl((int) $row['id']),
+                        'status' => [
+                            'name' => $row['statusName'] ?: Freeform::t('Unknown status'),
+                            'color' => $status->color,
+                            'fill' => $status->getIndicatorFill(),
+                        ],
+                    ];
+                },
                 $rows,
             ),
         ];

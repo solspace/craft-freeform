@@ -107,7 +107,7 @@ export const ProviderUpdatesTable = styled.table`
 
   thead th {
     padding-block: 7px;
-    background: ${colors.secondarySurface};
+    background: var(--ff-panel-header-bg, var(--c-surface-default));
     color: ${colors.text};
     font-size: 12px;
     font-weight: 600;

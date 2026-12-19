@@ -60,7 +60,7 @@ export const Status = styled.div<StatusProps>`
   border-radius: 100%;
 
   background-color: ${({ $enabled }): string =>
-    $enabled ? colors.teal550 : "transparent"};
+    $enabled ? colors.enabled : "transparent"};
 
   transition: all 0.3s ease-out;
 `;

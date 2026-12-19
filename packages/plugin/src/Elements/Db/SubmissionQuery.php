@@ -41,6 +41,7 @@ class SubmissionQuery extends ElementQuery
     protected string $table = Submission::TABLE_STD;
     private mixed $freeformStatus = null;
     private bool $skipContentExplicit = false;
+    private bool $includeReplyStatus = false;
     private bool $loadIndexReplyRecipients = false;
     private bool $submissionQueryPrepared = false;
 
@@ -158,6 +159,11 @@ class SubmissionQuery extends ElementQuery
         return $this;
     }
 
+    public function withReplyStatus(): void
+    {
+        $this->includeReplyStatus = true;
+    }
+
     /**
      * Craft 6 types {@see PopulateElementEvent::$content} as array.
      * Freeform stores field values in per-form tables, so the element row has no `content` key
@@ -265,10 +271,6 @@ class SubmissionQuery extends ElementQuery
         $isSubmissionElementType = (!$isConsoleRequest) && (Submission::class === request()->post('elementType'));
         $isOrderElementType = $commerceAvailable && (!$isConsoleRequest) && ($orderClass === request()->post('elementType'));
         $isCpSubmissionIndexRequest = $isCpRequest && $isElementIndexAction && $isSubmissionElementType;
-        $loadsSubmissionIndexRows = $isCpSubmissionIndexRequest
-            && Freeform::getInstance()->isPro()
-            && Schema::hasTable(SubmissionReplyRecord::TABLE)
-            && \in_array(basename($normalizedPath), ['get-elements', 'get-more-elements'], true);
         $isCpOrderIndexRequest = $isCpRequest && $isElementIndexAction && $isOrderElementType;
         $isCpOrderDetailRequest = $commerceAvailable && $isCpRequest && (bool) preg_match('#^commerce/orders/\d+$#', $normalizedPath);
 
@@ -418,10 +420,13 @@ class SubmissionQuery extends ElementQuery
             $table.'.[[hasPurgedReplies]]',
         ];
 
-        $replies = app(SubmissionReplyService::class);
-        $loadReplyRecipients = $loadsSubmissionIndexRows && !$this->skipContentExplicit
-            && (!$requestedLookup || isset($requestedLookup['replyStatus']))
-            && $replies->expectsReplies() && $replies->canSend();
+        $hasReplyTable = $this->usesCraft6ElementQuery() && Schema::hasTable(SubmissionReplyRecord::TABLE);
+        $loadReplyStatus = $hasReplyTable && $this->includeReplyStatus;
+        $loadReplyRecipients = false;
+        if ($loadReplyStatus && !$this->skipContentExplicit) {
+            $replies = app(SubmissionReplyService::class);
+            $loadReplyRecipients = $replies->canSend();
+        }
         $this->loadIndexReplyRecipients = $loadReplyRecipients && $this->skipContent;
         $joinedForms = [];
         if (!$this->skipContent) {
@@ -546,7 +551,7 @@ class SubmissionQuery extends ElementQuery
             }
         }
 
-        if ($this->usesCraft6ElementQuery() && Schema::hasTable(SubmissionReplyRecord::TABLE)) {
+        if ($hasReplyTable) {
             $this->query->addSelect([
                 $table.'.duplicateCheckIdentity as duplicateCheckIdentity',
                 $table.'.replyDismissed as replyDismissed',
@@ -554,7 +559,7 @@ class SubmissionQuery extends ElementQuery
             ]);
         }
 
-        if ($loadsSubmissionIndexRows && $this->usesCraft6ElementQuery()) {
+        if ($loadReplyStatus) {
             $latestReply = SubmissionReplyRecord::sentReplies()
                 ->select('sentAt')
                 ->whereColumn('submissionId', $table.'.id')

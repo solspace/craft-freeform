@@ -25,6 +25,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Services\FilesService;
 use Twig\Markup;
 
 class PageButtons
@@ -526,7 +527,7 @@ class PageButtons
 
         $assetId = reset($assetArray);
 
-        return Assets::getAssetById($assetId)?->getUrl($this->getIconTransform());
+        return FilesService::getAssetUrl(Assets::getAssetById($assetId), $this->getIconTransform());
     }
 
     private function renderButton(

@@ -194,7 +194,7 @@
     font-size: 11px;
     line-height: 20px;
     color: var(--light-text-color, #596673);
-    .status { flex-shrink: 0; margin: 0; }
+    craft-indicator { flex-shrink: 0; }
   }
   .freeform-recent-meta {
     display: flex;

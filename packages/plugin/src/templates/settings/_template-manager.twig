@@ -12,6 +12,10 @@
 
 {% set title = "Template Manager"|t("freeform") %}
 
+{% macro fileCount(files) %}
+    <span class="ff-template-file-count">{{ '{count, plural, one{# file} other{# files}}'|t('freeform', {count: files|length}) }}</span>
+{% endmacro %}
+
 {% macro listFiles(files) %}
     {% if files|length %}
         <ul class="ff-template-file-list">
@@ -73,7 +77,7 @@
                 <div class="ff-template-directory-title">
                     <span class="ff-template-icon" aria-hidden="true">{{ craft.freeform.formIcon('folder') }}</span>
                     <strong>{{ settings.formTemplateDirectory }}</strong>
-                    <span class="ff-template-file-count">{{ formattingFiles|length }} {{ "files"|t('freeform') }}</span>
+                    {{ _self.fileCount(formattingFiles) }}
                 </div>
                 {% if not readOnly and solspaceTemplates|length %}
                     {% include 'freeform/settings/_clone-formatting-template' with {samples: solspaceTemplates} only %}
@@ -121,7 +125,7 @@
                 <div class="ff-template-directory-title">
                     <span class="ff-template-icon" aria-hidden="true">{{ craft.freeform.formIcon('folder') }}</span>
                     <strong>{{ settings.successTemplateDirectory }}</strong>
-                    <span class="ff-template-file-count">{{ successFiles|length }} {{ "files"|t('freeform') }}</span>
+                    {{ _self.fileCount(successFiles) }}
                 </div>
                 {% if not readOnly %}
                     {% include 'freeform/settings/_template-sample-menu' with {
@@ -261,7 +265,7 @@
                         <div class="ff-template-directory-title">
                     <span class="ff-template-icon" aria-hidden="true">{{ craft.freeform.formIcon('folder') }}</span>
                             <strong>{{ settings.emailTemplateDirectory }}</strong>
-                            <span class="ff-template-file-count">{{ emailFiles|length }} {{ "files"|t('freeform') }}</span>
+                            {{ _self.fileCount(emailFiles) }}
                         </div>
                         {% if not readOnly %}
                             {% include 'freeform/settings/_template-sample-menu' with {

@@ -68,7 +68,7 @@
         {% for status in statuses %}
             {% set statusLabel %}
                 <span class="ff-export-option-label">
-                    <span class="ff-export-status-dot" style="--ff-export-status-color: {{ status.colorHex }};" aria-hidden="true"></span>
+                    <craft-indicator fill="{{ status.indicatorFill }}" aria-hidden="true"></craft-indicator>
                     <span>{{ status.name|t('freeform') }}</span>
                 </span>
             {% endset %}

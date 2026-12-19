@@ -184,7 +184,10 @@
                                                 {%- if asset.kind == 'image' -%}
                                                     {%- for size in thumbSizes -%}
                                                         {% set thumbTransform = { width: size, height: size } %}
-                                                        {% set srcset = srcset ~ ", " ~ asset.getUrl(thumbTransform) ~ " " ~ size ~ "w" %}
+                                                        {% set thumbUrl = app('Solspace\\Freeform\\Services\\FilesService').getThumbnailUrl(asset, thumbTransform) %}
+                                                        {% if thumbUrl %}
+                                                            {% set srcset = srcset ~ ", " ~ thumbUrl ~ " " ~ size ~ "w" %}
+                                                        {% endif %}
                                                     {%- endfor -%}
                                                     {% set srcset = srcset|trim(", ") %}
                                                 {%- else -%}

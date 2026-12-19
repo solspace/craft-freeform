@@ -1,49 +1,24 @@
 {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 {% set anotherReplyLabel = 'Send another reply'|t('freeform') %}
+{% set replyAgainLabel = 'Reply again'|t('freeform') %}
 {% set replyLabel = 'Reply to submission'|t('freeform') %}
 {% set replyAnywayLabel = 'Reply anyway'|t('freeform') %}
 {% set markReplyUnneededLabel = 'No reply needed'|t('freeform') %}
-{% set restoreReplyFlagLabel = 'Mark as needing a reply'|t('freeform') %}
-{% set replied = replyState == 'replied' %}
+{% set restoreReplyFlagLabel = 'Require reply'|t('freeform') %}
 {% set showRepliesPanel = history or submission.hasPurgedReplies or (canSend and (recipients or expectsReplies)) %}
 {% set showReplyTracking = expectsReplies and (replyState != 'pending' or recipients) %}
 
 {% if showRepliesPanel %}
-  {% set composeAction %}
-    {% if canSend and recipients %}
-      <button type="button" class="btn ff-submission-replies__compose" data-compose-reply>
-        <span class="ff-submission-replies__icon" aria-hidden="true">{{ iconSvg('envelope') }}</span>
-        <span data-compose-label>{{ replied ? anotherReplyLabel : (replyState == 'dismissed' ? replyAnywayLabel : replyLabel) }}</span>
-      </button>
-    {% endif %}
-  {% endset %}
   <section class="ff-submission-replies" id="freeform-submission-replies" aria-label="{{ 'Email replies'|t('freeform') }}"
            data-submission-id="{{ submission.id }}" data-reply-state="{{ replyState }}"
-           {% if showReplyTracking %}data-reply-tracking{% endif %}>
-    <div class="ff-submission-replies__header">
-      <div class="ff-submission-replies__summary" data-reply-summary>
-        {% include 'freeform/submissions/_reply-summary' with {submittedAt: submission.dateCreated, hasPurgedReplies: submission.hasPurgedReplies} %}
-      </div>
-      {% if canSend and recipients %}
-        <div class="ff-submission-replies__actions">
-          {% if replyState == 'pending' %}{{ composeAction }}{% endif %}
-          <button type="button" class="btn ff-submission-replies__tracking-action" data-reply-needed
-                  {% if not allowsReplyDismissal or replyState == 'replied' %}hidden{% endif %}>
-            <span class="ff-submission-replies__icon ff-submission-replies__tracking-icon" aria-hidden="true">{{ iconSvg('arrow-rotate-left') }}</span>
-            <span data-reply-needed-label>{{ replyState == 'dismissed' ? restoreReplyFlagLabel : markReplyUnneededLabel }}</span>
-          </button>
-          {% if replyState == 'dismissed' %}{{ composeAction }}{% endif %}
-        </div>
-      {% endif %}
-    </div>
-    {% if canSend and not recipients %}
-      <p class="ff-submission-replies__empty">{{ 'This submission has no valid email address in an Email field.'|t('freeform') }}</p>
-    {% endif %}
+           {% if showReplyTracking %}data-reply-tracking{% endif %}{% if replyHistoryInRail %} data-reply-history-in-rail{% endif %}>
+    {% include 'freeform/submissions/_reply-card' with {showReplyHistoryAction: replyHistoryInRail} %}
     <p class="ff-submission-replies__feedback" data-reply-status role="status"></p>
-    <div class="ff-submission-replies__history" data-reply-history>
-      {% include 'freeform/submissions/_reply-history' %}
-    </div>
-    {% if replied %}{{ composeAction }}{% endif %}
+    {% if not replyHistoryInRail %}
+      <div class="ff-submission-replies__history" data-reply-history>
+        {% include 'freeform/submissions/_reply-history' %}
+      </div>
+    {% endif %}
   </section>
 {% endif %}
 
@@ -72,12 +47,12 @@
         </dl>
         {% set copyActions %}
           <div class="ff-submission-reply-composer__copy-actions">
-            <button type="button" class="btn small prevent-autofocus ff-submission-reply-composer__action" data-show-reply-copy aria-controls="freeform-reply-cc-field" aria-expanded="false">
+            <craft-button type="button" variant="outline" size="small" data-show-reply-copy aria-controls="freeform-reply-cc-field" aria-expanded="false">
               {{ 'Cc'|t('freeform') }}
-            </button>
-            <button type="button" class="btn small prevent-autofocus ff-submission-reply-composer__action" data-show-reply-copy aria-controls="freeform-reply-bcc-field" aria-expanded="false">
+            </craft-button>
+            <craft-button type="button" variant="outline" size="small" data-show-reply-copy aria-controls="freeform-reply-bcc-field" aria-expanded="false">
               {{ 'Bcc'|t('freeform') }}
-            </button>
+            </craft-button>
           </div>
         {% endset %}
         {% set recipientOptions = defaultRecipient ? [] : [{value: '', label: recipientPlaceholder}] %}
@@ -121,12 +96,11 @@
             {% set listId = 'freeform-reply-values-' ~ key %}
             {% set insertAction %}
               {% if insertableValues %}
-                <button type="button" class="btn small prevent-autofocus ff-submission-reply-composer__action" data-insert-value
+                <craft-button type="button" variant="outline" size="small" icon="at" data-insert-value
                         aria-label="{{ 'Insert a submission value into {field}'|t('freeform', {field: label}) }}"
                         aria-controls="{{ listId }}" aria-haspopup="listbox" aria-expanded="false">
-                  <span class="ff-submission-reply-recipient__icon" aria-hidden="true">{{ iconSvg('at') }}</span>
-                  <span>{{ 'Insert'|t('freeform') }}</span>
-                </button>
+                  {{ 'Insert'|t('freeform') }}
+                </craft-button>
               {% endif %}
             {% endset %}
             {% set field = {label: label, id: 'freeform-reply-' ~ key, name: key, required: true, actions: insertableValues ? insertAction : null} %}
@@ -177,10 +151,8 @@
       </div>
     </div>
     <footer class="so-footer">
-      <div class="buttons rightalign">
-        <button type="button" class="btn" data-close-reply>{{ 'Cancel'|t('app') }}</button>
-        <button type="submit" class="btn submit">{{ 'Send reply'|t('freeform') }}</button>
-      </div>
+      <craft-button type="button" variant="outline" data-close-reply>{{ 'Cancel'|t('app') }}</craft-button>
+      <craft-button type="submit" variant="primary">{{ 'Send reply'|t('freeform') }}</craft-button>
     </footer>
   </template>
 {% endif %}
@@ -190,7 +162,22 @@
     (() => {
       const panel = document.querySelector('#freeform-submission-replies');
       if (!panel) return;
-      const history = panel.querySelector('[data-reply-history]');
+      const railHistory = document.getElementById('freeform-reply-history');
+      const history = railHistory || panel.querySelector('[data-reply-history]');
+      if (!history) return;
+      const historyButton = panel.querySelector('craft-button[data-open-reply-history]');
+      const rail = railHistory?.parentElement;
+      const railCard = rail?.querySelector('[data-reply-empty-card]');
+      const railActions = rail?.querySelector('[data-reply-rail-actions]');
+      const railComposeButton = railActions?.querySelector('[data-rail-compose-reply]');
+      panel.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-open-reply-history]')) return;
+        const railTab = document.getElementById('details-panel-replies');
+        if (!railTab) return;
+        event.preventDefault();
+        if (railTab.getAttribute('aria-expanded') !== 'true') railTab.click();
+        railTab.focus({preventScroll: true});
+      });
       const previewObserver = new ResizeObserver((entries) => {
         for (const {target} of entries) {
           updatePreviewToggle(target.parentElement);
@@ -205,6 +192,7 @@
       }
 
       function mountReplyPreviews() {
+        if (railHistory) return;
         previewObserver.disconnect();
         for (const preview of history.querySelectorAll('[data-reply-preview]')) {
           preview.setAttribute('data-preview-limited', '');
@@ -231,36 +219,70 @@
       const template = document.querySelector('#freeform-submission-reply-composer');
       if (!template) return;
 
-      const status = panel.querySelector('[data-reply-status]');
-      const summary = panel.querySelector('[data-reply-summary]');
-      const composeButton = panel.querySelector('[data-compose-reply]');
-      const trackingButton = panel.querySelector('[data-reply-needed]');
+      const detailsStatus = panel.querySelector('[data-reply-status]');
+      const railStatus = rail?.querySelector('[data-rail-reply-status]');
+      const cards = [panel, railCard].filter(Boolean).map((element) => ({
+        element,
+        summary: element.querySelector('[data-reply-summary]'),
+        compose: element.querySelector('[data-compose-reply]'),
+        tracking: element.querySelector('[data-reply-needed]'),
+      }));
+      const detailsCompose = cards[0].compose;
       let slideout;
       let composer;
       let positionReplyBody;
       let sending = false;
+      let composerOpener;
 
       function updateReplyPanel({historyHtml, summaryHtml, replyState, showReplyTracking, showReplyNeededAction}) {
+        const collapsedReplies = new Set();
+        if (railHistory) {
+          for (const reply of history.querySelectorAll('details[data-reply]:not([open])')) {
+            collapsedReplies.add(reply.dataset.reply);
+          }
+        }
         history.innerHTML = historyHtml;
+        if (railHistory) {
+          for (const reply of history.querySelectorAll('details[data-reply]')) {
+            reply.open = !collapsedReplies.has(reply.dataset.reply);
+          }
+        }
+        const hasHistory = Boolean(history.querySelector('[data-reply]'));
+        if (railCard) railCard.hidden = hasHistory;
+        if (railActions) railActions.hidden = !hasHistory;
         mountReplyPreviews();
-        summary.innerHTML = summaryHtml;
-        panel.dataset.replyState = replyState;
-        panel.toggleAttribute('data-reply-tracking', showReplyTracking);
-        trackingButton.hidden = !showReplyNeededAction;
-        trackingButton.querySelector('[data-reply-needed-label]').textContent = replyState === 'dismissed'
+        const trackingLabel = replyState === 'dismissed'
           ? {{ restoreReplyFlagLabel|json_encode|raw }}
           : {{ markReplyUnneededLabel|json_encode|raw }};
-        composeButton.querySelector('[data-compose-label]').textContent = {
+        const composeLabel = {
           pending: {{ replyLabel|json_encode|raw }},
           dismissed: {{ replyAnywayLabel|json_encode|raw }},
-          replied: {{ anotherReplyLabel|json_encode|raw }},
+          replied: showReplyTracking ? {{ anotherReplyLabel|json_encode|raw }} : {{ replyAgainLabel|json_encode|raw }},
         }[replyState];
-        if (replyState === 'replied') {
-          panel.append(composeButton);
-        } else if (replyState === 'dismissed') {
-          trackingButton.after(composeButton);
-        } else {
-          trackingButton.before(composeButton);
+        if (railComposeButton) railComposeButton.textContent = composeLabel;
+        const compactActions = Boolean(railHistory);
+        const initialReplyVariant = replyState === 'pending' && !showReplyTracking ? 'primary' : 'solid';
+        const composeVariant = compactActions && replyState === 'replied' ? 'outline' : initialReplyVariant;
+        for (const {element, summary, compose, tracking} of cards) {
+          summary.innerHTML = summaryHtml;
+          element.dataset.replyState = replyState;
+          element.toggleAttribute('data-reply-tracking', showReplyTracking);
+          if (!compose || !tracking) continue;
+          tracking.hidden = !showReplyNeededAction;
+          if (replyState === 'dismissed') tracking.setAttribute('icon', 'arrow-rotate-left');
+          else tracking.removeAttribute('icon');
+          tracking.querySelector('[data-reply-needed-label]').textContent = trackingLabel;
+          compose.querySelector('[data-compose-label]').textContent = composeLabel;
+          compose.setAttribute('variant', composeVariant);
+          for (const button of [compose, tracking]) {
+            if (compactActions) button.setAttribute('size', 'small');
+            else button.removeAttribute('size');
+          }
+        }
+        if (historyButton) {
+          historyButton.hidden = !hasHistory || Boolean(panel.querySelector('a[data-open-reply-history]'));
+          const repliedVariant = showReplyTracking ? 'solid' : 'primary';
+          historyButton.setAttribute('variant', replyState === 'replied' ? repliedVariant : 'outline');
         }
       }
 
@@ -285,34 +307,37 @@
         return {data: result};
       }
 
-      trackingButton.addEventListener('click', async () => {
-        if (sending) return;
+      for (const {element, summary, compose, tracking} of cards) {
+        tracking?.addEventListener('click', async () => {
+          if (sending) return;
 
-        sending = true;
-        trackingButton.disabled = true;
-        trackingButton.classList.add('loading');
-        status.textContent = '';
-        const needed = panel.dataset.replyState === 'dismissed';
+          const status = element === railCard ? railStatus : detailsStatus;
+          sending = true;
+          tracking.disabled = true;
+          tracking.setAttribute('loading', '');
+          status.textContent = '';
+          const needed = panel.dataset.replyState === 'dismissed';
 
-        try {
-          const {data} = await postReply('set-reply-needed', {
-            submissionId: panel.dataset.submissionId,
-            needed: needed ? '1' : '0',
-          });
-          updateReplyPanel(data);
-          status.classList.add('visually-hidden');
-          status.textContent = summary.innerText;
-        } catch (exception) {
-          status.dataset.state = 'failed';
-          status.classList.remove('visually-hidden');
-          status.textContent = exception.response?.data?.message || {{ 'Could not update whether a reply is needed.'|t('freeform')|json_encode|raw }};
-        } finally {
-          sending = false;
-          trackingButton.disabled = false;
-          trackingButton.classList.remove('loading');
-          (trackingButton.hidden ? composeButton : trackingButton).focus();
-        }
-      });
+          try {
+            const {data} = await postReply('set-reply-needed', {
+              submissionId: panel.dataset.submissionId,
+              needed: needed ? '1' : '0',
+            });
+            updateReplyPanel(data);
+            status.classList.add('visually-hidden');
+            status.textContent = summary.innerText;
+          } catch {
+            status.dataset.state = 'failed';
+            status.classList.remove('visually-hidden');
+            status.textContent = {{ 'Could not update whether a reply is needed.'|t('freeform')|json_encode|raw }};
+          } finally {
+            sending = false;
+            tracking.disabled = false;
+            tracking.removeAttribute('loading');
+            (tracking.hidden ? compose : tracking).focus();
+          }
+        });
+      }
 
       function clearFieldError(input) {
         const errorId = input.dataset.replyErrorId;
@@ -464,9 +489,11 @@
 
       async function send(data, button, composer) {
         if (sending) return;
+        const status = rail?.contains(composer ? composerOpener : button) ? railStatus : detailsStatus;
         sending = true;
         button.disabled = true;
-        button.classList.add('loading');
+        if (composer) button.setAttribute('loading', '');
+        else button.classList.add('loading');
         status.textContent = '';
         delete status.dataset.state;
         status.classList.remove('visually-hidden');
@@ -508,11 +535,13 @@
         } finally {
           sending = false;
           button.disabled = false;
-          button.classList.remove('loading');
+          if (composer) button.removeAttribute('loading');
+          else button.classList.remove('loading');
         }
       }
 
-      composeButton.addEventListener('click', () => {
+      function openComposer(event) {
+        composerOpener = event.currentTarget;
         if (!slideout) {
           slideout = document.createElement('dialog');
           slideout.className = 'ff-submission-reply-composer';
@@ -522,7 +551,10 @@
           composer.append(template.content.cloneNode(true));
           slideout.append(composer);
           document.body.append(slideout);
-          slideout.addEventListener('close', () => composeButton.focus());
+          slideout.addEventListener('close', () => {
+            const focusTarget = railCard?.contains(composerOpener) && railCard.hidden ? railComposeButton : composerOpener;
+            focusTarget?.focus();
+          });
           const body = composer.elements.body;
           const greeting = body.dataset.replyGreeting;
           const signature = body.dataset.replySignature;
@@ -566,7 +598,10 @@
         }
         slideout.showModal();
         positionReplyBody();
-      });
+      }
+
+      for (const {compose} of cards) compose?.addEventListener('click', openComposer);
+      railComposeButton?.addEventListener('click', openComposer);
 
       history.addEventListener('click', (event) => {
         const button = event.target.closest('[data-reply-id]');
@@ -579,7 +614,7 @@
 
       const url = new URL(window.location.href);
       if (url.searchParams.get('composeReply') === '1') {
-        composeButton.click();
+        detailsCompose?.click();
         url.searchParams.delete('composeReply');
         window.history.replaceState(window.history.state, '', url);
       }

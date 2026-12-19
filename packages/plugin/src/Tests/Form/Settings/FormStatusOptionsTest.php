@@ -75,6 +75,24 @@ class FormStatusOptionsTest extends TestCase
         }
     }
 
+    public function testBuiltInStatusesUseCraftIndicatorsOnlyForTheirDefaultColors(): void
+    {
+        foreach ([
+            ['open', 'emerald', 'enabled'],
+            ['pending', 'blue', 'pending'],
+            ['closed', 'red', 'expired'],
+            ['open', 'teal', 'teal'],
+            ['pending', 'orange', 'orange'],
+            ['closed', 'violet', 'violet'],
+            ['reviewed', 'emerald', 'emerald'],
+            ['reviewed', '', 'gray'],
+        ] as [$handle, $color, $fill]) {
+            $status = new StatusModel(['handle' => $handle, 'color' => $color]);
+            self::assertSame($fill, $status->getIndicatorFill());
+            self::assertSame($color, $status->jsonSerialize()['color']);
+        }
+    }
+
     private function assertPalette(array $palette): void
     {
         self::assertSame(array_keys($palette), StatusRecord::getAllowedColors());

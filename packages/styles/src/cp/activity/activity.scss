@@ -62,8 +62,10 @@
 .ff-activity-detail { overflow: hidden; }
 .ff-activity-detail-header { padding: 20px 24px; background: linear-gradient(125deg, var(--event-wash), var(--activity-surface) 90%); border-block-end: 1px solid var(--activity-border); }
 .ff-activity-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 18px; font-size: 11px; color: var(--activity-muted); }
-.ff-activity-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--event-border); border-radius: 5px; background: var(--event-wash); color: var(--event-color); line-height: 16px; font-weight: 600; }
-.ff-activity-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.ff-activity-status,
+.ff-activity-settings .ff-settings-example-outcome { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--event-border); border-radius: 5px; background: var(--event-wash); color: var(--event-color); line-height: 16px; font-weight: 600; }
+.ff-activity-status::before,
+.ff-activity-settings .ff-settings-example-outcome::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; }
 .ff-activity-detail-title { display: flex; align-items: center; gap: 12px; }
 .ff-activity-detail-title .ff-activity-glyph { width: 42px; height: 42px; flex-basis: 42px; border-radius: 11px; }
 .ff-activity-detail-title .ff-activity-glyph svg { width: 24px; height: 24px; }
@@ -183,15 +185,14 @@
   .ff-settings-helper-icon-symbol { inset-block-start: 2px; width: 26px; height: 26px; border-radius: var(--c-radius-md); }
   .ff-settings-helper-icon svg { width: 18px; height: 18px; }
   .ff-settings-helper-copy > .instructions { margin: 0; }
-  .ff-settings-helper-details { margin: 0; }
-  .ff-settings-helper-details:has(> .ff-activity-event-disclosure[open]) { grid-column: 1 / -1; }
+  .ff-settings-helper-details { display: contents; }
+  .ff-activity-event-disclosure { grid-column: 3; grid-row: 1; justify-self: end; }
 
   @container (max-width: 800px) {
     .ff-settings-helper-copy { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
     .ff-settings-helper-heading { grid-column: 1; grid-row: 1; }
     .ff-settings-helper-copy > .instructions { grid-column: 1; grid-row: 2; }
-    .ff-settings-helper-details { grid-column: 2; grid-row: 1; }
-    .ff-settings-helper-details:has(> .ff-activity-event-disclosure[open]) { grid-column: 1 / -1; grid-row: 3; }
+    .ff-activity-event-disclosure { grid-column: 2; }
   }
 }
 .ff-activity-data-disclosure {
@@ -220,10 +221,11 @@
 }
 .ff-activity-event-disclosure-content {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: var(--c-spacing-xl);
-  margin-block-start: var(--c-spacing-lg);
+  margin-block-start: var(--c-spacing-sm);
 
   > dl { margin: 0; padding-block-start: 0; border-block-start: 0; }
   > div { min-width: 0; }
@@ -232,6 +234,35 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--c-spacing-lg);
   }
+}
+.ff-activity-event-disclosure:not([open]) + .ff-activity-event-disclosure-content { display: none; }
+.ff-activity-settings .ff-settings-example-entry {
+  --event-color: var(--ff-status-notice-fg);
+  --event-wash: var(--ff-status-notice-bg);
+  --event-border: var(--ff-status-notice-border);
+  border-inline-start: 1px solid var(--activity-border);
+  background: linear-gradient(125deg, var(--event-wash), var(--activity-surface) 90%);
+
+  &[data-level=error] {
+    --event-color: var(--ff-status-error-fg);
+    --event-wash: var(--ff-status-error-bg);
+    --event-border: var(--ff-status-error-border);
+  }
+
+  &[data-level=warning] {
+    --event-color: var(--ff-status-warning-fg);
+    --event-wash: var(--ff-status-warning-bg);
+    --event-border: var(--ff-status-warning-border);
+  }
+
+  &[data-level=success] {
+    --event-color: var(--ff-status-success-fg);
+    --event-wash: var(--ff-status-success-bg);
+    --event-border: var(--ff-status-success-border);
+  }
+
+  .ff-settings-example-heading { align-items: start; }
+  .ff-settings-example-heading strong { color: var(--event-color); }
 }
 .ff-activity-data-content {
   box-sizing: border-box;

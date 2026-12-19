@@ -238,8 +238,8 @@
   border: 1px solid transparent;
 
   &.diag-enabled {
-    background: var(--c-color-static-success-fill);
-    border-color: var(--c-color-static-success-border);
+    background: var(--c-status-enabled-fill);
+    border-color: var(--c-status-enabled-border);
   }
 
   &.diag-disabled {
@@ -496,7 +496,8 @@
     margin: 0;
     vertical-align: middle;
 
-    &.diag-enabled,
+    &.diag-enabled { background: var(--c-status-enabled-fill); }
+
     &.is-pass {
       background: var(--ff-status-success-fg);
     }

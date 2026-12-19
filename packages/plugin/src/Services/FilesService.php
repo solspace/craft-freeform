@@ -77,11 +77,17 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
      */
     public const EVENT_AFTER_UPLOAD = 'afterUpload';
 
-    /**
-     * Resolve a transformed thumbnail URL without triggering Craft 6's deprecated Asset::getUrl($transform) path.
-     */
     public static function getThumbnailUrl(Asset $asset, array $transform = ['width' => 150, 'height' => 150]): ?string
     {
+        return self::getAssetUrl($asset, $transform);
+    }
+
+    public static function getAssetUrl(?Asset $asset, mixed $transform = null): ?string
+    {
+        if (!$asset || null === $transform || '' === $transform) {
+            return $asset?->getUrl();
+        }
+
         try {
             $url = $asset->transform($transform)->url;
         } catch (NotSupportedException) {

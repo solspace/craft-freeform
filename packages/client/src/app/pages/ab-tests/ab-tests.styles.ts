@@ -217,7 +217,7 @@ export const Dot = styled.span<{ $status?: ABStatus }>`
   background: ${({ $status }) => {
     switch ($status) {
       case "active":
-        return "var(--c-color-success-fill-loud)";
+        return colors.enabled;
       case "scheduled":
         return "var(--c-color-warning-fill-loud)";
       default:

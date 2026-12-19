@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
+use Solspace\Freeform\Library\Cp\NativeClientScreen;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Submissions\ReplyValidationException;
 use Solspace\Freeform\Records\SubmissionReplyRecord;
@@ -90,7 +91,9 @@ final class SubmissionRepliesController
         }
 
         if ('replied' !== $service->getReplyState($submission, (bool) $service->getLatestSent($submission->id))) {
-            $service->setReplyNeeded($submission, '1' === $needed);
+            $author = currentUserElement();
+            $authorName = $author?->getFriendlyName() ?: ($author->username ?? $author->email ?? null);
+            $service->setReplyNeeded($submission, '1' === $needed, $authorName, $author?->id);
             ElementCaches::invalidateForElement($submission);
         }
 
@@ -117,6 +120,7 @@ final class SubmissionRepliesController
     {
         $history = $service->getHistory($submission->id);
         $responseSummary = $service->getResponseSummary($history);
+        $senderProfileUrls = $service->getSenderProfileUrls($history);
         $recipients = $service->getRecipients($submission);
         $replyState = $service->getReplyState($submission, $responseSummary['sentCount'] > 0);
         $showReplyTracking = $service->expectsReplies() && ('pending' !== $replyState || $recipients);
@@ -127,14 +131,17 @@ final class SubmissionRepliesController
             'showReplyNeededAction' => $service->allowsReplyDismissal() && 'replied' !== $replyState && (bool) $recipients,
             'summaryHtml' => template('freeform/submissions/_reply-summary', [
                 'responseSummary' => $responseSummary,
+                'senderProfileUrls' => $senderProfileUrls,
                 'showReplyTracking' => $showReplyTracking,
                 'replyState' => $replyState,
+                'linkTestReplies' => NativeClientScreen::isEnabled(),
                 'hasPurgedReplies' => $submission->hasPurgedReplies,
                 'submittedAt' => $submission->dateCreated,
+                'replyDismissal' => 'dismissed' === $replyState && !$history ? $service->getReplyDismissal($submission, currentUserElement()) : null,
             ], TemplateMode::Cp),
             'historyHtml' => template('freeform/submissions/_reply-history', [
                 'history' => $history,
-                'senderProfileUrls' => $service->getSenderProfileUrls($history),
+                'senderProfileUrls' => $senderProfileUrls,
                 'recipients' => $recipients,
                 'canSend' => true,
             ], TemplateMode::Cp),

@@ -1,8 +1,7 @@
 import type { GenericValue } from "@ff-client/types/properties";
-import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
-import { useCallback } from "react";
+import { createElement, useCallback } from "react";
 import Skeleton from "react-loading-skeleton";
 import styled from "styled-components";
 import { useEntryQuery } from "./craft-entry-picker.queries";
@@ -81,16 +80,12 @@ export const CraftEntryPicker: FC<Props> = ({
           <li key={entry.id} className="element small removable">
             <div className="chip small element removable">
               <div className="chip-content">
-                <span
-                  className={classes(
-                    "status",
-                    entry.status === "live" ? "open teal" : "disabled",
-                  )}
-                  role="img"
-                  aria-label={translate("Status: {status}", {
+                {createElement("craft-indicator", {
+                  fill: entry.status === "live" ? "live" : "disabled",
+                  label: translate("Status: {status}", {
                     status: entry.status,
-                  })}
-                />
+                  }),
+                })}
                 <div className="element-label">
                   <a
                     className="label-link"

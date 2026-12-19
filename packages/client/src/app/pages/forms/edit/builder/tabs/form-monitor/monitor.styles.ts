@@ -75,11 +75,16 @@ export const StatusIndicator = styled.div<{
   text-transform: uppercase;
   border-radius: 999px;
   ${({ $size = "sm" }) => sizeStyles[$size]}
+  ${({ $status }) =>
+    ($status === "success" || $status === "active") &&
+    css`
+      --ff-monitor-status-dot: ${colors.enabled};
+    `}
   background-color: ${({ $status }) => {
     switch ($status) {
       case "success":
       case "active":
-        return "light-dark(rgba(34, 197, 94, 0.2), var(--bg-success))";
+        return "var(--c-color-success-fill-quiet)";
       case "failed":
         return "light-dark(rgba(239, 68, 68, 0.2), var(--bg-error))";
       case "pending":
@@ -94,7 +99,7 @@ export const StatusIndicator = styled.div<{
     switch ($status) {
       case "success":
       case "active":
-        return `light-dark(${colors.green600}, var(--fg-success))`;
+        return "var(--c-color-success-on-quiet)";
       case "failed":
         return colors.error;
       case "pending":
@@ -120,7 +125,7 @@ export const StatusDot = styled.span<{
   display: inline-block;
   flex-shrink: 0;
   border-radius: 50%;
-  background-color: currentColor;
+  background-color: var(--ff-monitor-status-dot, currentColor);
   position: relative;
   ${({ $size = "sm" }) => dotSizeStyles[$size]}
 

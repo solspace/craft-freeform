@@ -316,18 +316,18 @@ class Slice8ControllersTest extends TestCase
     {
         $payload = FormCardsController::activityPayload(
             [
-                ['id' => '12', 'dateCreated' => '2026-11-30 10:00:00', 'title' => 'Jane', 'statusName' => 'Pending', 'statusColor' => 'orange'],
+                ['id' => '12', 'dateCreated' => '2026-11-30 10:00:00', 'title' => 'Jane', 'statusName' => 'Pending', 'statusColor' => 'blue', 'statusHandle' => 'pending'],
                 ['id' => '13', 'dateCreated' => '2026-11-29 09:00:00', 'title' => 'John', 'statusName' => 'Weird', 'statusColor' => 'not-a-colour'],
             ],
             static fn (int $id): string => '/admin/freeform/submissions/'.$id,
-            ['gray', 'orange'],
+            ['gray', 'blue'],
         );
 
         $this->assertSame(12, $payload['submissions'][0]['id']);
         $this->assertSame('Jane', $payload['submissions'][0]['title']);
         $this->assertSame('2026-11-30T10:00:00+00:00', $payload['submissions'][0]['createdAt']);
         $this->assertSame('/admin/freeform/submissions/12', $payload['submissions'][0]['url']);
-        $this->assertSame(['name' => 'Pending', 'color' => 'orange'], $payload['submissions'][0]['status']);
+        $this->assertSame(['name' => 'Pending', 'color' => 'blue', 'fill' => 'pending'], $payload['submissions'][0]['status']);
         $this->assertSame('gray', $payload['submissions'][1]['status']['color']);
         $this->assertSame(['submissions' => []], FormCardsController::activityPayload([], static fn (): string => '', []));
     }

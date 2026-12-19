@@ -330,7 +330,7 @@ export const StatusTableFrame = styled.div`
   }
 
   thead th {
-    background: var(--c-color-neutral-fill-quiet);
+    background: var(--ff-panel-header-bg, var(--c-surface-default));
     color: var(--c-text-default);
     font-size: 12px;
 

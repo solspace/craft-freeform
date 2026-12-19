@@ -1,19 +1,59 @@
+{% macro profileName(name, url) %}
+  {%- if url -%}<a class="ff-submission-replies__summary-link" href="{{ url }}">{{ name }}</a>{%- else -%}{{ name }}{%- endif -%}
+{% endmacro %}
+
+{% macro replyAttribution(responseSummary, senderProfileUrls, namedLabel, dateLabel) %}
+  {% set sentDate = responseSummary.firstSentDate %}
+  {% set date = sentDate|date('short') ~ ' ' ~ sentDate|time('short') %}
+  {% set firstReply = responseSummary.firstSentReply %}
+  <time class="ff-submission-replies__summary-date" datetime="{{ sentDate|date('c') }}">
+    {% if firstReply.sentByName %}
+      {% set author = _self.profileName(firstReply.sentByName, senderProfileUrls[firstReply.id] ?? null) %}
+      {{ namedLabel|t('freeform', {author, date: date|e})|raw }}
+    {% else %}
+      {{ dateLabel|t('freeform', {date}) }}
+    {% endif %}
+  </time>
+{% endmacro %}
+
+{% set showReplyAttribution = replyState == 'replied' and not hasPurgedReplies and responseSummary.firstSentDate %}
+
 {% if not showReplyTracking %}
-  <h2 class="ff-submission-replies__summary-heading ff-submission-replies__summary-heading--history">{{ 'Email replies'|t('freeform') }}</h2>
+  <h2 class="ff-submission-replies__summary-status">
+    <span class="ff-submission-replies__summary-icon" aria-hidden="true">{{ iconSvg('envelope') }}</span>
+    <span>{{ 'Email replies'|t('freeform') }}</span>
+  </h2>
+  {% if showReplyAttribution %}
+    {{ _self.replyAttribution(responseSummary, senderProfileUrls, 'Replied by {author} on {date}', 'Replied on {date}') }}
+  {% endif %}
 {% elseif replyState == 'dismissed' %}
-  <h2 class="ff-submission-replies__summary-heading">{{ 'No reply needed'|t('freeform') }}</h2>
+  <h2 class="ff-submission-replies__summary-status">
+    <span class="ff-submission-replies__summary-icon" aria-hidden="true">{{ iconSvg('minus') }}</span>
+    <span>{{ 'No reply needed'|t('freeform') }}</span>
+  </h2>
+  {% if replyDismissal ?? null %}
+    {% set date = replyDismissal.date|date('short') ~ ' ' ~ replyDismissal.date|time('short') %}
+    <time class="ff-submission-replies__summary-date" datetime="{{ replyDismissal.date|date('c') }}">
+      {% if replyDismissal.author %}
+        {{ 'Marked by {author} on {date}'|t('freeform', {author: _self.profileName(replyDismissal.author, replyDismissal.authorUrl), date: date|e})|raw }}
+      {% else %}
+        {{ 'Marked on {date}'|t('freeform', {date}) }}
+      {% endif %}
+    </time>
+  {% endif %}
 {% else %}
   {% set replied = replyState == 'replied' %}
   <h2 class="ff-submission-replies__summary-status">
     <span class="ff-submission-replies__summary-icon" aria-hidden="true">{{ iconSvg(replied ? 'check' : 'clock') }}</span>
     <span>{{ (replied ? 'Replied' : 'No reply yet')|t('freeform') }}</span>
   </h2>
-  {% if replied and not hasPurgedReplies and responseSummary.firstSentDate %}
-    {% set sentDate = responseSummary.firstSentDate %}
-    {% set formattedDate = sentDate|date('short') ~ ' ' ~ sentDate|time('short') %}
-    <time class="ff-submission-replies__summary-date" datetime="{{ sentDate|date('c') }}">
-      {{ (responseSummary.sentCount > 1 ? 'First response on {date}' : 'on {date}')|t('freeform', {date: formattedDate}) }}
-    </time>
+  {% if showReplyAttribution %}
+    {{ _self.replyAttribution(
+      responseSummary,
+      senderProfileUrls,
+      responseSummary.sentCount > 1 ? 'First response by {author} on {date}' : 'by {author} on {date}',
+      responseSummary.sentCount > 1 ? 'First response on {date}' : 'on {date}',
+    ) }}
   {% elseif not replied and submittedAt %}
     {% set elapsedMinutes = (date().timestamp - submittedAt.timestamp) // 60 %}
     <time class="ff-submission-replies__summary-date" datetime="{{ submittedAt|date('c') }}"
@@ -36,4 +76,16 @@
       {% endif %}
     </time>
   {% endif %}
+{% endif %}
+
+{% if replyState == 'pending' and responseSummary.testCount > 0 %}
+  {% set testRepliesLabel = 'Test replies'|t('freeform') %}
+  {% set testReplies %}
+    {%- if linkTestReplies ?? false -%}
+      <a class="ff-submission-replies__summary-link" href="#freeform-reply-history" data-open-reply-history>{{ testRepliesLabel }}</a>
+    {%- else -%}
+      {{ testRepliesLabel }}
+    {%- endif -%}
+  {% endset %}
+  <p class="ff-submission-replies__summary-date">{{ '{testReplies} are excluded from reply tracking.'|t('freeform', {testReplies})|raw }}</p>
 {% endif %}

@@ -1,0 +1,38 @@
+{% set replied = replyState == 'replied' %}
+{% set anotherReplyLabel = showReplyTracking ? 'Send another reply' : 'Reply again' %}
+{% set initialReplyVariant = replyState == 'pending' and not showReplyTracking ? 'primary' : 'solid' %}
+{% set composeVariant = replied and replyHistoryInRail ? 'outline' : initialReplyVariant %}
+{% set compactReplyActions = replyHistoryInRail %}
+{% set preferTestReplyLink = showReplyHistoryAction and replyState == 'pending' and responseSummary.testCount > 0 %}
+{% set composeAction %}
+  {% if canSend and recipients %}
+    <craft-button type="button" variant="{{ composeVariant }}"{% if compactReplyActions %} size="small"{% endif %} inherit icon="envelope" class="ff-submission-replies__compose" data-compose-reply>
+      <span data-compose-label>{{ (replied ? anotherReplyLabel : (replyState == 'dismissed' ? 'Reply anyway' : 'Reply to submission'))|t('freeform') }}</span>
+    </craft-button>
+  {% endif %}
+{% endset %}
+<div class="ff-submission-replies__header">
+  <div class="ff-submission-replies__summary" data-reply-summary>
+    {% include 'freeform/submissions/_reply-summary' with {submittedAt: submission.dateCreated, hasPurgedReplies: submission.hasPurgedReplies, linkTestReplies: preferTestReplyLink} %}
+  </div>
+  {% if showReplyHistoryAction or (canSend and recipients) %}
+    <div class="ff-submission-replies__actions">
+      {% if showReplyHistoryAction %}
+        <craft-button type="button" variant="{{ replied ? (showReplyTracking ? 'solid' : 'primary') : 'outline' }}" inherit size="small" data-open-reply-history {% if not history or preferTestReplyLink %}hidden{% endif %}>
+          {{ 'View replies'|t('freeform') }}
+        </craft-button>
+      {% endif %}
+      {% if canSend and recipients %}
+        {{ composeAction }}
+        <craft-button type="button" variant="outline"{% if compactReplyActions %} size="small"{% endif %} inherit data-reply-needed
+                {% if replyState == 'dismissed' %}icon="arrow-rotate-left"{% endif %}
+                {% if not allowsReplyDismissal or replied %}hidden{% endif %}>
+          <span data-reply-needed-label>{{ (replyState == 'dismissed' ? 'Require reply' : 'No reply needed')|t('freeform') }}</span>
+        </craft-button>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% if canSend and not recipients %}
+  <p class="ff-submission-replies__empty">{{ 'This submission has no valid email address in an Email field.'|t('freeform') }}</p>
+{% endif %}

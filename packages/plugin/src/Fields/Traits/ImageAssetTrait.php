@@ -19,6 +19,7 @@ use Solspace\Freeform\Attributes\Property\Implementations\Attributes\ArrayOfNumb
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Bundles\Fields\Implementations\CardsField\ImageTransformOptionsGenerator;
+use Solspace\Freeform\Services\FilesService;
 
 trait ImageAssetTrait
 {
@@ -55,7 +56,7 @@ trait ImageAssetTrait
 
     public function getSrc(?Asset $asset): ?string
     {
-        return $asset?->getUrl($this->transform);
+        return FilesService::getAssetUrl($asset, $this->getTransform());
     }
 
     public function getSrcsetSizes(): array

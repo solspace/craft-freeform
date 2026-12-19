@@ -6,6 +6,7 @@ use Composer\InstalledVersions;
 use CraftCms\Cms\Cms;
 use CraftCms\Cms\Support\Facades\Plugins;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Cp\ControlPanelIconSet;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\FormIconService;
@@ -141,7 +142,7 @@ class ExternalIntegrations
 
     public function getDefaultIconSvg(): string
     {
-        return str_replace('fill="#fff"', 'fill="currentColor"', file_get_contents(\dirname(__DIR__, 2).'/icon-mask.svg'));
+        return ControlPanelIconSet::logoSvg();
     }
 
     protected function craftVersion(): string

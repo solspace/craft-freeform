@@ -59,7 +59,7 @@
                     <tr data-id="{{ notification.id }}" data-name="{{ notification.name|t('freeform') }}">
                         <th scope="row" class="ff-export-name-cell">
                             <div class="ff-export-heading">
-                            <span class="status {{ notification.enabled ? 'enabled' : 'disabled' }}" role="img" aria-label="{{ (notification.enabled ? 'Enabled' : 'Disabled')|t('app') }}" title="{{ (notification.enabled ? 'Enabled' : 'Disabled')|t('app') }}"></span>
+                            <craft-indicator fill="{{ notification.enabled ? 'enabled' : 'disabled' }}" label="{{ (notification.enabled ? 'Enabled' : 'Disabled')|t('app') }}"></craft-indicator>
                             {% if currentUser.can("freeform-pro-exportNotificationsManage") %}
                                 <a href="{{ url('freeform/export/notifications/' ~ notification.id) }}">
                                     {{ notification.name }}

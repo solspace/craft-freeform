@@ -21,7 +21,10 @@ const Header = styled.button`
   padding: 14px 16px;
   border: 0;
   border-radius: 7px;
-  background: var(--c-surface-raised, var(--gray-050, #f3f7fc));
+  background: var(
+    --ff-panel-header-bg,
+    color-mix(in oklab, var(--c-surface-default, var(--pane-bg, #fff)), var(--c-text-default, var(--text-color, #3f4d5a)) 6%)
+  );
   color: light-dark(var(--gray-600, #515f6c), var(--text-color, #515f6c));
   text-align: start;
   font: inherit;

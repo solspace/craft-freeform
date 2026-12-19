@@ -57,16 +57,16 @@ whenCpReady(() => {
       dot?.setAttribute("fill", indicator.color);
       dot?.setAttribute("label", indicator.label);
       picker.style.setProperty(
-        "--c-input-fill",
-        `var(--c-color-${indicator.color}-fill-quiet)`,
+        "--freeform-status-fill",
+        `var(--c-color-${indicator.tint}-fill-quiet)`,
       );
       picker.style.setProperty(
-        "--c-input-border-color",
-        `var(--c-color-${indicator.color}-border-quiet)`,
+        "--freeform-status-border",
+        `var(--c-color-${indicator.tint}-border-quiet)`,
       );
       picker.style.setProperty(
-        "--c-input-text",
-        `var(--c-color-${indicator.color}-on-quiet)`,
+        "--freeform-status-text",
+        `var(--c-color-${indicator.tint}-on-quiet)`,
       );
     },
     true,

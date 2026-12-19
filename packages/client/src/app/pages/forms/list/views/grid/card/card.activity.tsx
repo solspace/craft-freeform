@@ -4,7 +4,7 @@ import type { FormCardDays } from "@ff-client/types/forms";
 import translate from "@ff-client/utils/translations";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import type { CardStats } from "./card.queries";
 import { Activity } from "./card.styles";
 
@@ -13,7 +13,7 @@ export type CardSubmission = {
   title: string;
   createdAt: string;
   url: string;
-  status?: { name: string; color: string };
+  status?: { name: string; color: string; fill?: string };
 };
 export const relativeTime = (date: string, now: number, locale?: string) => {
   const seconds = (new Date(date).getTime() - now) / 1000;
@@ -104,16 +104,15 @@ export const CardActivity = ({
         <ul>
           {data.submissions.slice(0, compact ? 1 : 3).map((item) => (
             <li key={item.id}>
-              {item.status && (
-                <span
-                  className={`status ${item.status.color} submission-status`}
-                  title={item.status.name}
-                  aria-label={translate("Status: {name}", {
+              {item.status &&
+                createElement("craft-indicator", {
+                  className: "submission-status",
+                  fill: item.status.fill ?? item.status.color,
+                  title: item.status.name,
+                  label: translate("Status: {name}", {
                     name: item.status.name,
-                  })}
-                  role="img"
-                />
-              )}
+                  }),
+                })}
               <a href={item.url} title={item.title}>
                 {item.title}
               </a>

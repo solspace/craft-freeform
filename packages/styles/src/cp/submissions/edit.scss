@@ -7,6 +7,13 @@
 @use "../../shared/status.css";
 @use "../../front-end/fields/repeater";
 
+[data-submission-status-indicators] > craft-select-invoker {
+  --c-input-radius: var(--c-radius-full);
+  --c-input-fill: var(--freeform-status-fill);
+  --c-input-border-color: var(--freeform-status-border);
+  --c-input-text: var(--freeform-status-text);
+}
+
 .ff-spam-approve {
   --c-color-fill-loud: var(--c-color-success-fill-loud);
   --c-color-on-loud: var(--c-color-success-on-loud);
@@ -14,14 +21,19 @@
 }
 
 .freeform-submission-activity-warning #details-panel-activity {
-  --ff-activity-attention: var(--c-color-warning-fill-loud);
+  --ff-panel-attention: var(--c-color-warning-fill-loud);
 }
 
 .freeform-submission-activity-error #details-panel-activity {
-  --ff-activity-attention: var(--c-color-danger-fill-loud);
+  --ff-panel-attention: var(--c-color-danger-fill-loud);
 }
 
-:is(.freeform-submission-activity-warning, .freeform-submission-activity-error) #details-panel-activity {
+.freeform-submission-edit:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) #details-panel-replies {
+  --ff-panel-attention: var(--c-color-warning-fill-loud);
+}
+
+:is(.freeform-submission-activity-warning, .freeform-submission-activity-error) #details-panel-activity,
+.freeform-submission-edit:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) #details-panel-replies {
   position: relative;
 
   &::after {
@@ -32,7 +44,7 @@
     inline-size: var(--c-spacing-md);
     block-size: var(--c-spacing-md);
     border-radius: var(--c-radius-full);
-    background: var(--ff-activity-attention);
+    background: var(--ff-panel-attention);
     box-shadow: 0 0 0 1px var(--c-surface-page);
     pointer-events: none;
   }
@@ -351,6 +363,7 @@ label.required:after {
 .ff-submission-replies {
   --ff-reply-summary-icon-size: 30px;
   --ff-reply-summary-gap: 8px;
+  --ff-reply-summary-indent: calc(var(--ff-reply-summary-icon-size) + var(--ff-reply-summary-gap));
   --ff-reply-panel-accent: var(--fg-subtle);
   --ff-reply-panel-border: var(--gray-200, var(--hairline-color));
   --ff-reply-panel-bg: var(--pane-bg);
@@ -376,6 +389,24 @@ label.required:after {
     --ff-reply-panel-bg: var(--c-color-warning-fill-quiet);
   }
 
+  &[data-reply-tracking][data-reply-state="dismissed"] {
+    --ff-reply-panel-accent: var(--c-color-neutral-on-quiet);
+    --ff-reply-panel-border: var(--c-color-neutral-border-quiet);
+    --ff-reply-panel-bg: var(--c-color-neutral-fill-quiet);
+    --ff-dismissed-action-color: light-dark(var(--c-color-neutral-on-quiet), var(--color-white));
+
+    [data-compose-reply] {
+      --c-color-fill-loud: var(--ff-dismissed-action-color);
+      --c-color-on-loud: light-dark(var(--color-white), var(--c-surface-sunken));
+      --c-color-border-loud: var(--ff-dismissed-action-color);
+    }
+
+    [data-reply-needed] {
+      --c-color-on-quiet: var(--ff-reply-panel-accent);
+      --c-color-border-loud: var(--c-color-neutral-border-normal);
+    }
+  }
+
   &__header {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -383,99 +414,77 @@ label.required:after {
   }
 
   &__actions {
-    display: contents;
-
-    [data-reply-state="pending"] &:has(> [data-reply-needed]:not([hidden])) {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-
-      > [data-compose-reply] {
-        flex: 1 1 11rem;
-        min-inline-size: 0;
-      }
-
-      > .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        max-inline-size: 100%;
-        min-height: var(--ui-control-height, 34px);
-        height: auto;
-        margin: 0;
-        padding: 5px 10px;
-        border-radius: var(--radius-md, 6px);
-        font-size: 14px;
-        font-weight: 600;
-        line-height: 18px;
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-
-      > [data-reply-needed] {
-        background: color-mix(in srgb, var(--fg-subtle) 17%, var(--pane-bg));
-
-        &:hover,
-        &:active { background: color-mix(in srgb, var(--fg-subtle) 25%, var(--pane-bg)); }
-      }
-    }
-
-    [data-reply-state="dismissed"] & {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-
-      > .btn:not([hidden]) {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        min-height: 26px;
-        height: auto;
-        max-inline-size: 100%;
-        margin: 0;
-        padding: 4px 8px;
-        font-size: 12px;
-        line-height: 16px;
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-    }
-  }
-
-  &__compose.btn {
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-self: start;
-    justify-content: center;
-    gap: 7px;
-    max-inline-size: 100%;
-    height: auto;
-    min-height: var(--ui-control-height, 34px);
-    margin: 0;
-    padding-block: 5px;
-    line-height: 18px;
-    text-align: start;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    gap: var(--c-spacing-sm);
+  }
 
-    [data-reply-tracking] & { justify-self: stretch; }
+  &__compose { justify-self: start; }
 
-    [data-reply-tracking][data-reply-state="pending"] & {
-      background: var(--c-color-warning-fill-loud);
-      color: var(--c-color-warning-on-loud);
-      font-weight: 600;
+  &[data-reply-empty-card] { margin: 0; }
+  &[data-reply-empty-card][hidden],
+  &__rail-actions[hidden] { display: none; }
+  &__rail-actions { margin-block-end: var(--c-spacing-md); }
 
-      &:hover,
-      &:active { background: color-mix(in oklab, var(--c-color-warning-fill-loud), var(--c-color-warning-on-loud) 7%); }
+  &[data-reply-history-in-rail] {
+    --ff-reply-summary-icon-size: var(--c-size-control-sm);
+    gap: var(--c-spacing-sm);
+    padding: var(--c-spacing-lg);
+
+    .ff-submission-replies__header { gap: var(--c-spacing-md); }
+    .ff-submission-replies__actions {
+      margin-inline-start: var(--ff-reply-summary-indent);
+      column-gap: var(--c-spacing-md);
+    }
+    .ff-submission-replies__actions > craft-button { padding-inline: var(--c-spacing-md); }
+    .ff-submission-replies__summary-status { font-size: 1rem; }
+    .ff-submission-replies__summary-icon svg { inline-size: 14px; block-size: 14px; }
+  }
+
+  &[data-reply-history-in-rail]:not([data-reply-tracking]) {
+    --ff-reply-panel-accent: var(--c-color-neutral-on-quiet);
+    --ff-reply-panel-border: var(--c-color-neutral-border-quiet);
+    --ff-reply-panel-bg: color-mix(in srgb, var(--c-color-neutral-fill-quiet) 45%, transparent);
+
+    &[data-reply-state="replied"] [data-compose-reply] {
+      --c-color-on-quiet: var(--ff-reply-panel-accent);
+      --c-color-border-loud: var(--c-color-neutral-border-normal);
     }
   }
 
-  &__tracking-action.btn {
-    justify-self: start;
+  &[data-reply-history-in-rail][data-reply-tracking][data-reply-state="replied"] {
+    --ff-replied-action-color: light-dark(var(--c-color-emerald-on-quiet), var(--color-white));
 
-    &[hidden] { display: none; }
+    [data-open-reply-history] {
+      --c-color-fill-loud: var(--ff-replied-action-color);
+      --c-color-on-loud: light-dark(var(--color-white), var(--c-color-emerald-fill-quiet));
+      --c-color-border-loud: var(--ff-replied-action-color);
+    }
+
+    [data-compose-reply] {
+      --c-color-on-quiet: var(--ff-reply-panel-accent);
+      --c-color-border-loud: var(--ff-reply-panel-accent);
+    }
   }
+
+  &[data-reply-tracking][data-reply-state="pending"] {
+    --ff-reply-action-color: light-dark(var(--c-color-amber-on-quiet), var(--color-white));
+
+    [data-compose-reply] {
+      --c-color-fill-loud: var(--ff-reply-action-color);
+      --c-color-on-loud: light-dark(var(--color-white), var(--c-color-amber-fill-quiet));
+      --c-color-border-loud: var(--ff-reply-action-color);
+    }
+
+    [data-reply-needed] {
+      --c-color-on-quiet: var(--ff-reply-panel-accent);
+      --c-color-border-loud: var(--ff-reply-panel-accent);
+    }
+  }
+
+  :is([data-reply-needed], [data-open-reply-history])[hidden],
+  &__actions:not(:has(> :not([hidden]))) { display: none; }
 
   &__icon {
     display: inline-flex;
@@ -493,12 +502,6 @@ label.required:after {
     }
   }
 
-  &__tracking-icon {
-    display: none;
-
-    [data-reply-state="dismissed"] & { display: inline-flex; }
-  }
-
   &__history {
     display: grid;
     gap: 12px;
@@ -511,24 +514,20 @@ label.required:after {
     gap: 2px;
   }
 
-  &__summary-heading {
-    margin: 0;
-    font-size: 14px;
-    line-height: 20px;
-
-    &--history {
-      font-size: 18px;
-      line-height: 24px;
-    }
-  }
-
   &__summary-date {
-    margin-inline-start: calc(var(--ff-reply-summary-icon-size) + var(--ff-reply-summary-gap));
+    margin-inline-start: var(--ff-reply-summary-indent);
     color: var(--ff-reply-panel-accent);
     font-size: 12px;
     line-height: 18px;
     overflow-wrap: anywhere;
     text-wrap: pretty;
+  }
+
+  &__summary-link {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   &__summary-status {
@@ -584,41 +583,53 @@ label.required:after {
 }
 
 .ff-submission-reply {
+  --ff-reply-card-surface: var(--c-surface-default);
+  --ff-reply-card-header: color-mix(in oklab, var(--ff-reply-card-surface), var(--c-text-default) 5%);
+  --ff-reply-card-border: var(--c-color-neutral-border-quiet);
+  --ff-reply-card-padding: var(--c-spacing-lg);
+
   min-width: 0;
   overflow: clip;
-  border: 1px solid color-mix(in srgb, var(--fg-subtle) 22%, var(--pane-bg));
-  border-radius: var(--radius-lg, 7px);
-  background: var(--pane-bg);
+  border: 1px solid var(--ff-reply-card-border);
+  border-radius: var(--c-radius-lg);
+  background: var(--ff-reply-card-surface);
 
   &__summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 5px 10px;
-    padding: 10px 12px;
-    background: color-mix(in srgb, var(--fg-subtle) 7%, var(--pane-bg));
+    gap: var(--c-spacing-sm);
+    padding: var(--c-spacing-md) var(--ff-reply-card-padding);
+    background: var(--ff-reply-card-header);
     cursor: pointer;
 
     &::-webkit-details-marker { display: none; }
-    &:hover { background: color-mix(in srgb, var(--fg-subtle) 12%, var(--pane-bg)); }
+    &:hover { background: color-mix(in oklab, var(--ff-reply-card-header), var(--c-text-default) 4%); }
 
     &:focus-visible {
-      outline: 2px solid var(--focus-ring-color, Highlight);
+      outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
       outline-offset: -2px;
     }
   }
 
-  &__subject {
-    font-weight: 600;
-    line-height: 19px;
+  &__routing {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 18px;
     overflow-wrap: anywhere;
+
+    strong {
+      color: var(--c-text-quiet);
+      font-weight: 600;
+    }
   }
 
   &__chevron { color: var(--fg-subtle); }
   &[open] &__chevron { transform: rotate(180deg); }
 
   &__summary-meta {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -626,7 +637,7 @@ label.required:after {
   }
 
   &__sent {
-    color: var(--fg-subtle);
+    color: var(--c-text-quiet);
     font-size: 12px;
     line-height: 18px;
     overflow-wrap: anywhere;
@@ -637,28 +648,6 @@ label.required:after {
       text-decoration: underline;
       text-underline-offset: 2px;
     }
-  }
-
-  &__status {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
-    border-radius: var(--radius-sm, 4px);
-    color: var(--fg-subtle);
-    background: color-mix(in srgb, currentColor 10%, transparent);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
-  }
-
-  &__status-icon {
-    display: inline-flex;
-    align-items: center;
-    width: 10px;
-    height: 10px;
-
-    svg { width: 100%; height: 100%; fill: currentColor; }
   }
 
   &__content {
@@ -697,6 +686,28 @@ label.required:after {
     gap: 8px;
     min-width: 0;
     width: 100%;
+  }
+
+  #freeform-reply-history &__content {
+    gap: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  #freeform-reply-history &__meta {
+    padding: var(--c-spacing-xs) var(--ff-reply-card-padding) var(--c-spacing-md);
+    border-radius: 0;
+    background: var(--ff-reply-card-header);
+  }
+
+  #freeform-reply-history &__body {
+    box-sizing: border-box;
+    padding: var(--ff-reply-card-padding);
+    border-block-start: 1px solid var(--ff-reply-card-border);
+  }
+
+  #freeform-reply-history &__content > [data-reply-id] {
+    margin: 0 var(--ff-reply-card-padding) var(--ff-reply-card-padding);
   }
 
   &__preview {
@@ -742,34 +753,14 @@ label.required:after {
   }
 }
 
-.ff-submission-replies__feedback,
-.ff-submission-reply__status {
+.ff-submission-replies__feedback {
   &[data-state="sent"] { color: var(--fg-success); }
+  &[data-state="test"] { color: var(--c-color-info-on-quiet); }
   &[data-state="failed"] { color: var(--fg-error); }
   &[data-state="unknown"] { color: var(--fg-warning); }
 }
 
-.ff-submission-reply-recipient__icon {
-  display: inline-grid;
-  flex: none;
-  width: 12px;
-  height: 12px;
-  place-items: center;
-
-  svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    fill: currentColor;
-  }
-}
-
 dialog.ff-submission-reply-composer {
-  --ff-reply-blue: var(--c-text-link, #3b82f6);
-  --ff-reply-tint: color-mix(in srgb, var(--ff-reply-blue) 7%, var(--c-surface-form, Canvas));
-  --ff-reply-highlight: color-mix(in srgb, var(--ff-reply-blue) 15%, var(--c-surface-form, Canvas));
-  --ff-reply-border: color-mix(in srgb, var(--ff-reply-blue) 18%, var(--c-color-border-quiet));
-
   inset: 0 0 0 auto;
   margin: 0;
   width: min(100%, 42rem);
@@ -777,8 +768,9 @@ dialog.ff-submission-reply-composer {
   height: 100%;
   max-height: none;
   padding: 0;
+  overflow: hidden;
   color: var(--c-text-default);
-  background: var(--c-surface-form, Canvas);
+  background: var(--c-modal-fill, var(--c-surface-default));
   border: 0;
   border-inline-start: 1px solid var(--c-color-border-quiet);
   box-shadow: var(--ff-modal-elevation, 0 0 2rem rgb(0 0 0 / .2));
@@ -788,21 +780,27 @@ dialog.ff-submission-reply-composer {
   > form {
     display: flex;
     flex-direction: column;
-    min-height: 100%;
+    block-size: 100%;
   }
 
-  .pane-header, .so-content, .so-footer { padding: 1rem; }
-  .so-body { flex: 1; }
-  .so-footer .buttons { display: flex; gap: .5rem; justify-content: flex-end; }
+  .pane-header, .so-content, .so-footer { padding: var(--c-spacing-lg); }
+  .pane-header, .so-footer { flex: none; background: var(--c-surface-raised); }
+  .pane-header { border-block-end: 1px solid var(--c-color-neutral-border-quiet); }
+  .so-body { flex: 1; min-block-size: 0; overflow: auto; }
+  .so-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--c-spacing-sm);
+    border-block-start: 1px solid var(--c-color-neutral-border-quiet);
+  }
 
   .ff-submission-reply-composer__toolbar {
-    min-height: 34px;
-
     h2 { margin: 0; }
   }
 
   .ff-submission-reply-composer__fields {
-    --ff-reply-field-spacing: 24px;
+    --ff-reply-field-spacing: var(--c-spacing-lg);
 
     .field { margin-block: 0 var(--ff-reply-field-spacing); }
     .field > .heading { margin-block-start: 0; }
@@ -848,23 +846,7 @@ dialog.ff-submission-reply-composer {
 
   .ff-submission-reply-composer__copy-actions {
     display: flex;
-    gap: 5px;
-  }
-
-  .ff-submission-reply-composer__action.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 24px;
-    margin: 0;
-    padding-inline: 8px;
-    border: 1px solid var(--ff-reply-border);
-    background: var(--ff-reply-tint);
-    box-shadow: none;
-
-    &:hover,
-    &[aria-expanded="true"] { background: var(--ff-reply-highlight); }
+    gap: var(--c-spacing-xs);
   }
 
   [data-reply-insert]:has([role="listbox"]:not([hidden])) > .field { margin-block-end: 6px; }
@@ -874,9 +856,9 @@ dialog.ff-submission-reply-composer {
     margin-block-end: var(--ff-reply-field-spacing);
     padding: 4px;
     overflow-y: auto;
-    border: 1px solid var(--ff-reply-border);
-    border-radius: var(--radius-md, 5px);
-    background: var(--pane-bg);
+    border: 1px solid var(--c-color-neutral-border-quiet);
+    border-radius: var(--c-radius-md);
+    background: var(--c-surface-raised);
 
     &:has(+ .ff-submission-reply-composer__value-count:not([hidden])) {
       margin-block-end: 0;
@@ -890,16 +872,26 @@ dialog.ff-submission-reply-composer {
       justify-content: space-between;
       gap: 4px 12px;
       width: 100%;
-      min-height: 30px;
+      min-height: var(--c-size-control-sm);
       padding: 5px 8px;
-      border-radius: var(--radius-sm, 4px);
+      appearance: none;
+      border: 0;
+      border-radius: var(--c-radius-sm);
+      background: transparent;
+      color: var(--c-text-default);
+      font: inherit;
       text-align: start;
       overflow-wrap: anywhere;
       cursor: pointer;
 
       &[hidden] { display: none; }
-      &:hover,
-      &[aria-selected="true"] { background: var(--ff-reply-highlight); }
+      &:hover { background: var(--c-color-neutral-fill-normal); }
+      &[aria-selected="true"] {
+        background: var(--c-color-neutral-fill-loud);
+        color: var(--c-color-neutral-on-loud);
+
+        .ff-submission-reply-composer__value-handle { color: inherit; }
+      }
     }
 
     .ff-submission-reply-composer__value-label {
@@ -916,8 +908,8 @@ dialog.ff-submission-reply-composer {
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--ff-reply-blue) 22%, var(--pane-bg));
-      color: color-mix(in srgb, var(--ff-reply-blue) 74%, var(--fg));
+      background: var(--c-color-info-fill-quiet);
+      color: var(--c-color-info-on-quiet);
       place-items: center;
 
       svg {
@@ -932,12 +924,12 @@ dialog.ff-submission-reply-composer {
   .ff-submission-reply-composer__value-count {
     margin: 0 0 var(--ff-reply-field-spacing);
     padding: 4px 12px;
-    border: 1px solid var(--ff-reply-border);
+    border: 1px solid var(--c-color-neutral-border-quiet);
     border-block-start: 0;
     border-end-start-radius: var(--radius-md, 5px);
     border-end-end-radius: var(--radius-md, 5px);
     color: var(--fg-subtle);
-    background: var(--ff-reply-tint);
+    background: var(--c-surface-raised);
     font-size: 12px;
     line-height: 18px;
   }
@@ -957,7 +949,6 @@ dialog.ff-submission-reply-composer {
     &:not(:has([data-reply-copy-field]:not([hidden]))) { display: none; }
   }
 
-  .so-footer .btn { min-height: var(--ui-control-height, 34px); }
 }
 
 [data-freeform] .freeform-phone-country {

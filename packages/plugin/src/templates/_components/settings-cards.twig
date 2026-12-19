@@ -81,9 +81,9 @@
     {% endif %}
     <div class="ff-settings-example" aria-label="{{ 'Illustrative example'|t('freeform') }}">
         <span class="ff-settings-example-caption">{{ config.caption ?? 'Example'|t('freeform') }}</span>
-        <div class="ff-settings-example-entry">
+        <div class="ff-settings-example-entry"{% if config.level ?? null %} data-level="{{ config.level }}"{% endif %}>
             <div class="ff-settings-example-content">
-                <div class="ff-settings-example-heading"><span class="status {{ config.status ?? 'blue' }}" aria-hidden="true"></span><strong>{{ config.title }}</strong>{% if config.statusLabel ?? null %}<span class="ff-settings-example-outcome">{{ config.statusLabel }}</span>{% endif %}</div>
+                <div class="ff-settings-example-heading">{% if not (config.level ?? null) %}<span class="status {{ config.status ?? 'blue' }}" aria-hidden="true"></span>{% endif %}<strong>{{ config.title }}</strong>{% if config.statusLabel ?? null %}<span class="ff-settings-example-outcome">{{ config.statusLabel }}</span>{% endif %}</div>
                 {% if config.description ?? null %}<p>{{ config.description }}</p>{% endif %}
                 <div class="ff-settings-example-footer">
                     {% if config.facts ?? null %}<div class="ff-settings-example-facts">{% for fact in config.facts %}<span>{{ fact }}</span>{% endfor %}</div>{% endif %}

@@ -14,6 +14,7 @@
 namespace Solspace\Freeform\Models;
 
 use CraftCms\Cms\Cms;
+use CraftCms\Cms\Cp\Html\StatusHtml;
 use Solspace\Freeform\Library\Models\SoftModelBag;
 use Solspace\Freeform\Records\StatusRecord;
 
@@ -32,6 +33,8 @@ class StatusModel implements \Stringable, \JsonSerializable
     use SoftModelBag {
         setAttributes as private softSetAttributes;
     }
+
+    public const DEFAULT_COLORS = ['pending' => 'blue', 'open' => 'emerald', 'closed' => 'red'];
 
     public ?int $id = null;
     public string $name = '';
@@ -96,11 +99,29 @@ class StatusModel implements \Stringable, \JsonSerializable
 
     public function getColorHex(): string
     {
+        if ('' === $this->color) {
+            return self::$craft5HexMap['gray'];
+        }
+
         if (version_compare(Cms::version(), '5', '>=')) {
             return self::$craft5HexMap[$this->color] ?? self::$hexMap[$this->color] ?? '#FFFFFF';
         }
 
         return self::$hexMap[$this->color] ?? '#FFFFFF';
+    }
+
+    public function getIndicatorFill(): string
+    {
+        $statusHtml = app(StatusHtml::class);
+        if ($this->color === (self::DEFAULT_COLORS[$this->handle] ?? null)) {
+            return $statusHtml->indicatorFill(match ($this->handle) {
+                'open' => 'active',
+                'closed' => 'suspended',
+                default => $this->handle,
+            });
+        }
+
+        return $statusHtml->indicatorFill($this->color);
     }
 
     /** @return array<string, string> */
@@ -117,6 +138,9 @@ class StatusModel implements \Stringable, \JsonSerializable
     public function setAttributes($values, $safeOnly = true): void
     {
         if (\is_array($values)) {
+            if ('__blank__' === ($values['color'] ?? null)) {
+                $values['color'] = '';
+            }
             foreach (['name', 'handle', 'color'] as $stringAttr) {
                 if (\array_key_exists($stringAttr, $values) && null === $values[$stringAttr]) {
                     $values[$stringAttr] = '';

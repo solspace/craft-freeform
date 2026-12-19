@@ -11,6 +11,7 @@ use CraftCms\Cms\Element\Actions\Restore;
 use CraftCms\Cms\Element\Contracts\ElementInterface;
 use CraftCms\Cms\Element\Element;
 use CraftCms\Cms\Element\Events\ElementActionsResolving;
+use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
 use CraftCms\Cms\Support\Facades\Assets;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\Sites;
@@ -49,7 +50,6 @@ use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
-use Solspace\Freeform\Library\Helpers\ColorHelper;
 use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\HashHelper;
@@ -324,7 +324,7 @@ class Submission extends Element
         foreach (Freeform::getInstance()->statuses->getAllStatuses() as $status) {
             $statuses[$status->handle] = [
                 'label' => $status->name,
-                'color' => ColorHelper::getCraftColor($status->color),
+                'color' => $status->getIndicatorFill(),
             ];
         }
 
@@ -871,6 +871,16 @@ class Submission extends Element
         return Freeform::getInstance()->isPro();
     }
 
+    #[\Override]
+    protected static function prepElementQueryForTableAttribute(ElementQueryInterface $elementQuery, string $attribute): void
+    {
+        parent::prepElementQueryForTableAttribute($elementQuery, $attribute);
+
+        if ('replyStatus' === $attribute && $elementQuery instanceof SubmissionQuery && static::supportsReplyStatusColumn()) {
+            $elementQuery->withReplyStatus();
+        }
+    }
+
     protected static function defineSearchableAttributes(): array
     {
         $searchable = parent::defineSearchableAttributes();
@@ -967,13 +977,15 @@ class Submission extends Element
             $replyState = $replies->getReplyState($this, (bool) $this->latestReplySentAt);
             $replyUrl = null;
             if ('pending' === $replyState) {
-                if (!$expectsReplies || !$replies->canSend() || !$replies->canView($this) || !$replies->getRecipients($this)) {
+                if (!$replies->canSend() || !$replies->canView($this) || !$replies->getRecipients($this)) {
                     return '';
                 }
 
                 $editUrl = $this->getCpEditUrl();
                 if ($editUrl) {
                     $replyUrl = Url::urlWithParams($editUrl, ['composeReply' => 1]).'#freeform-submission-replies';
+                } elseif (!$expectsReplies) {
+                    return '';
                 }
             }
 

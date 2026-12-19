@@ -20,7 +20,7 @@
 {% block content %}
 {% set jsonOptions = constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') %}
 {{ parent() }}
-<div class="ff-activity-settings" data-activity-settings {{ readOnly ? 'data-readonly' }}>
+<div class="ff-activity-settings ff-status-theme" data-activity-settings {{ readOnly ? 'data-readonly' }}>
     {{ hiddenInput('settings[activityMode]', settings.activityMode, {data:{'activity-previous-mode':true}}) }}
     {% set selectedMode = loggingStyle == 'none' ? 'off' : settings.activityMode %}
     {% set modeInput %}
@@ -94,10 +94,10 @@
             {% set exampleTime = exampleMinutes[key] is defined
                 ? formatter.asRelativeTime(exampleNow|date_modify('-' ~ exampleMinutes[key] ~ ' minutes'), exampleNow)
                 : null %}
-            {% set control %}{{ forms.lightswitch({id:'activity-event-' ~ key, name:'settings[activityEvents][' ~ key ~ ']', on:options[key], disabled:readOnly, labelledBy:'activity-event-' ~ key ~ '-label', describedBy:'activity-event-' ~ key ~ '-description', containerAttributes:{data:{'event-option':key}}}) }}{% endset %}
+            {% set control %}{{ forms.lightswitch({id:'activity-event-' ~ key, name:'settings[activityEvents][' ~ key ~ ']', on:options[key], disabled:readOnly or settings.activityMode != 'custom', labelledBy:'activity-event-' ~ key ~ '-label', describedBy:'activity-event-' ~ key ~ '-description', containerAttributes:{data:{'event-option':key}}}) }}{% endset %}
             {% set icon %}{% include 'freeform/_components/activity-event-icon' with {key:key} only %}{% endset %}
             {% set example %}
-                {{ cards.example({caption:'Example summary'|t('freeform'), title:examples[key].title, description:examples[key].description, facts:examples[key].previewFacts, status:eventColors[definition[3]], statusLabel:eventLevels[definition[3]]|t('freeform'), time:exampleTime}) }}
+                {{ cards.example({caption:'Example summary'|t('freeform'), title:examples[key].title, description:examples[key].description, facts:examples[key].previewFacts, level:definition[3], statusLabel:eventLevels[definition[3]]|t('freeform'), time:exampleTime}) }}
                 {% if examples[key].metadata.diagnostics is defined %}
                     <details class="ff-activity-data-disclosure ff-activity-example-details">
                         {% include 'freeform/settings/_activity-disclosure-summary' with {label:'Technical details'|t('freeform')} only %}
@@ -107,15 +107,15 @@
             {% endset %}
             {% set recordingDetails %}
                 <details class="ff-activity-data-disclosure ff-activity-event-disclosure">
-                    <summary aria-label="{{ 'Recorded data and example for {event}'|t('freeform', {event:definition[0]|t('freeform')}) }}">
+                    <summary aria-controls="activity-event-{{ key }}-details" aria-label="{{ 'Recorded data and example for {event}'|t('freeform', {event:definition[0]|t('freeform')}) }}">
                         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 4 4 4-4 4"/></svg>
                         <span>{{ 'Details'|t('freeform') }}</span>
                     </summary>
-                    <div class="ff-activity-event-disclosure-content">
-                        <dl><dt>{{ 'Recorded'|t('freeform') }}</dt><dd>{{ eventGuidance[key][1]|t('freeform') }}</dd><dt>{{ 'Excluded'|t('freeform') }}</dt><dd>{{ eventGuidance[key][2]|t('freeform') }}</dd></dl>
-                        <div>{{ example }}</div>
-                    </div>
                 </details>
+                <div class="ff-activity-event-disclosure-content" id="activity-event-{{ key }}-details">
+                    <dl><dt>{{ 'Recorded'|t('freeform') }}</dt><dd>{{ eventGuidance[key][1]|t('freeform') }}</dd><dt>{{ 'Excluded'|t('freeform') }}</dt><dd>{{ eventGuidance[key][2]|t('freeform') }}</dd></dl>
+                    <div>{{ example }}</div>
+                </div>
             {% endset %}
             {{ cards.helper({id:'activity-event-' ~ key, label:definition[0]|t('freeform'), description:eventGuidance[key][0]|t('freeform'), icon:icon, control:control, controlHidden:settings.activityMode != 'custom', details:recordingDetails, tone:eventColors[definition[3]], attributes:{hidden:settings.activityMode != 'custom' and not options[key], data:{'event-row':true}}}) }}
         {% endfor %}

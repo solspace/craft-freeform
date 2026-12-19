@@ -302,7 +302,7 @@ export const Activity = styled.section`
   button { text-decoration: underline; color: var(--link-color); }
   ul { list-style: none; padding: 0; margin: 0; }
   li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 6px; padding: 2px 0; font-size: 12px; line-height: 18px; }
-  .status.submission-status { flex: 0 0 6px; width: 6px; height: 6px; min-width: 6px; min-height: 6px; align-self: center; margin: 0; border-radius: 50%; }
+  .submission-status { flex: none; align-self: center; }
   .activity-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .activity-heading h3 { margin: 0; }
   li a, .field-option { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

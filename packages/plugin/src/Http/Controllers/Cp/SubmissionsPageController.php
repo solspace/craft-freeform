@@ -10,6 +10,7 @@ use CraftCms\Cms\Http\ViewModels\ContentIndexViewModel;
 use CraftCms\Cms\Support\Facades\Assets;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\HtmlStack;
+use CraftCms\Cms\Support\Facades\I18N;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\Support\Flash;
 use CraftCms\Cms\Support\Url;
@@ -528,7 +529,7 @@ final class SubmissionsPageController
         ];
     }
 
-    private function renderSubmissionEditor(Submission $submission, bool $spam): CpScreenResponse|Response
+    private function renderSubmissionEditor(Submission $submission, bool $spam, bool $hasUnsavedChanges = false): CpScreenResponse|Response
     {
         $id = $submission->id;
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SubmissionEditLegacyAsset::class);
@@ -566,6 +567,10 @@ final class SubmissionsPageController
         $variables = [
             'form' => $submission->getForm(),
             'submission' => $submission,
+            'submissionUpdatedTimestamp' => $submission->dateUpdated
+                ? I18N::getFormatter()->asTimestamp($submission->dateUpdated, 'short', true)
+                : null,
+            'submissionHasUnsavedChanges' => $hasUnsavedChanges,
             'layout' => $layout,
             'title' => $submission->title,
             'statuses' => $statuses,
@@ -588,11 +593,13 @@ final class SubmissionsPageController
             $insertableValues = $recipients ? $replies->getInsertableValues($submission) : [];
             $history = $replies->getHistory($submission->id);
             $responseSummary = $replies->getResponseSummary($history);
+            $replyState = $replies->getReplyState($submission, $responseSummary['sentCount'] > 0);
             $variables['submissionReplies'] = [
                 'history' => $history,
                 'senderProfileUrls' => $replies->getSenderProfileUrls($history),
                 'responseSummary' => $responseSummary,
-                'replyState' => $replies->getReplyState($submission, $responseSummary['sentCount'] > 0),
+                'replyState' => $replyState,
+                'replyDismissal' => 'dismissed' === $replyState && !$history ? $replies->getReplyDismissal($submission, currentUserElement()) : null,
                 'allowsReplyDismissal' => $replies->allowsReplyDismissal(),
                 'expectsReplies' => $replies->expectsReplies(),
                 'canSend' => $canSend,
@@ -678,7 +685,7 @@ final class SubmissionsPageController
         $site = ($submission->siteId ? Sites::getSiteById($submission->siteId) : null) ?? Sites::getCurrentSite();
         Sites::setCurrentSite($site);
 
-        return $this->renderSubmissionEditor($submission, $spam);
+        return $this->renderSubmissionEditor($submission, $spam, hasUnsavedChanges: true);
     }
 
     private function finalizeSubmissionUploads(array $assetIds): void

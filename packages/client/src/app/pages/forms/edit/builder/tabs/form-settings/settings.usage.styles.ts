@@ -176,6 +176,12 @@ export const DiagnosticsGrid = styled.div`
   .configuration-status-toggle:focus-visible { outline: 2px solid ${colors.link}; outline-offset: 2px; }
   .configuration-status-list, .field-type-list { display: flex; flex-wrap: wrap; gap: 4px; }
   .configuration-status-dot.status { flex: 0 0 6px; width: 6px; height: 6px; margin: 0; }
+  .configuration-status-dot.enabled {
+    display: inline-block;
+    border-radius: 50%;
+    background-color: ${colors.enabled};
+    border-color: transparent;
+  }
   .configuration-status-chip { max-width: 100%; }
   .configuration-status-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 14px; height: 16px; padding: 0 4px; border-radius: 3px; background: light-dark(${colors.gray100}, var(--ui-control-bg-color, ${colors.gray100})); color: ${colors.text}; box-shadow: inset 0 0 0 1px var(--c-color-neutral-border-quiet); font-size: 10px; line-height: 16px; }
   .configuration-status-name { min-width: 0; overflow-wrap: anywhere; }

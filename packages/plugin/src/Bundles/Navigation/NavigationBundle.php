@@ -2,8 +2,10 @@
 
 namespace Solspace\Freeform\Bundles\Navigation;
 
+use CraftCms\Cms\Support\Facades\HtmlStack;
 use CraftCms\Cms\Support\Facades\Plugins;
 use CraftCms\Cms\View\Events\PageTemplateRendering;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Event;
 use Solspace\Freeform\Events\Freeform\RegisterCpSubnavItemsEvent;
 use Solspace\Freeform\Freeform;
@@ -21,6 +23,7 @@ class NavigationBundle extends FeatureBundle
     public function __construct(?FreeformDispatcher $dispatcher = null)
     {
         Event::listen(PageTemplateRendering::class, [$this, 'attachActivityBadgeScript']);
+        Event::listen(RouteMatched::class, [$this, 'constrainQueueIndicator']);
 
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(RegisterCpSubnavItemsEvent::class, [$this, 'registerNavigationItems'])
@@ -29,6 +32,18 @@ class NavigationBundle extends FeatureBundle
         ($dispatcher ?? app(FreeformDispatcher::class))
             ->listen(RegisterCpSubnavItemsEvent::class, [$this, 'attachBadgeCount'])
         ;
+    }
+
+    public function constrainQueueIndicator(RouteMatched $event): void
+    {
+        if (!$event->request->isCpRequest() || $event->request->inertia() || $event->request->wantsJson()) {
+            return;
+        }
+
+        HtmlStack::css(
+            'cp-queue-indicator[visible]{display:block;contain:inline-size;min-inline-size:0;overflow:hidden}',
+            key: 'freeform-queue-indicator-width',
+        );
     }
 
     public function attachActivityBadgeScript(PageTemplateRendering $event): void

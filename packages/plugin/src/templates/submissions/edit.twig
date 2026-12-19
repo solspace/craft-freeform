@@ -13,6 +13,34 @@
 {% set actionUrl = actionUrl|default('freeform/submissions/save') %}
 {% set mainFormAttributes = mainFormAttributes|default({ action: cpUrl(actionUrl) }) %}
 {% set detailsPanel = { id: 'details', label: 'Details'|t('app'), icon: 'circle-info' } %}
+{% set replyHistoryInRail = freeformNativeScreen is defined and submissionReplies is defined and (
+  submissionReplies.history or submission.hasPurgedReplies or (submissionReplies.canSend and submissionReplies.recipients)
+) %}
+{% if replyHistoryInRail %}
+  {% set showRailReplyTracking = submissionReplies.expectsReplies and (submissionReplies.replyState != 'pending' or submissionReplies.recipients) %}
+  {% set replyRailContent %}
+    <div class="py-lg px-(--cp-container-padding)">
+      <section class="ff-submission-replies" data-reply-empty-card data-reply-history-in-rail
+               data-reply-state="{{ submissionReplies.replyState }}"
+               {% if showRailReplyTracking %}data-reply-tracking{% endif %}
+               {% if submissionReplies.history %}hidden{% endif %}>
+        {% include 'freeform/submissions/_reply-card' with submissionReplies|merge({showReplyHistoryAction: false, showReplyTracking: showRailReplyTracking}) %}
+      </section>
+      {% if submissionReplies.canSend and submissionReplies.recipients %}
+        <div class="ff-submission-replies__rail-actions" data-reply-rail-actions {% if not submissionReplies.history %}hidden{% endif %}>
+          <craft-button type="button" variant="primary" icon="envelope" data-rail-compose-reply>
+            {{ (submissionReplies.replyState == 'replied' ? (showRailReplyTracking ? 'Send another reply' : 'Reply again') : (submissionReplies.replyState == 'dismissed' ? 'Reply anyway' : 'Reply to submission'))|t('freeform') }}
+          </craft-button>
+        </div>
+      {% endif %}
+      <p class="ff-submission-replies__feedback" data-rail-reply-status role="status"></p>
+      <div id="freeform-reply-history" class="ff-submission-replies__history" data-reply-history>
+        {% include 'freeform/submissions/_reply-history' with submissionReplies|merge({expandReplies: true}) only %}
+      </div>
+    </div>
+  {% endset %}
+  {% set extraDetailsPanels = [{id: 'replies', label: 'Replies'|t('freeform'), icon: 'envelope', content: replyRailContent}] %}
+{% endif %}
 {% if submissionActivity is defined and submissionActivity is not null %}
   {% set additionalDetailsPanel = { id: 'activity', label: 'Activity'|t('app'), icon: 'wave-pulse' } %}
   {% set attention = submissionActivity.attention ?? null %}
@@ -35,7 +63,7 @@
 
 {% if freeformNativeScreen is defined %}
   {% set status = statuses[submission.statusId] ?? statuses|first %}
-  {% set indicatorColor = app('CraftCms\\Cms\\Cp\\Html\\StatusHtml').indicatorFill(status.color) %}
+  {% set indicatorColor = status.indicatorFill %}
   {% set currentCrumb %}
     <craft-chip appearance="plain" class="small" show-status>
       <div slot="status">
@@ -48,6 +76,13 @@
 {% endif %}
 
 {% set retainScrollOnSaveShortcut = true %}
+{% if freeformNativeScreen is defined and submissionUpdatedTimestamp is defined and submissionUpdatedTimestamp %}
+  {% set footerMeta %}
+    <craft-callout role="status" inline padding="none" appearance="plain" variant="success" size="small">
+      {{ 'Updated {timestamp}'|t('freeform', {timestamp: submissionUpdatedTimestamp}) }}
+    </craft-callout>
+  {% endset %}
+{% endif %}
 {% set formActions = formActions ?? [{
   label: 'Save and continue editing'|t('app'),
   redirect: saveShortcutRedirect|hash,
@@ -71,6 +106,7 @@
   {% set options = [] %}
   {% set indicators = {} %}
   {% set statusHtml = app('CraftCms\\Cms\\Cp\\Html\\StatusHtml') %}
+  {% set statusTints = {live: 'success', enabled: 'success', pending: 'info', expired: 'danger', disabled: 'gray', warning: 'warning'} %}
   {% for status in statuses %}
     {% set color = statusHtml.indicatorFill(status.color) %}
     {% set label = status.name|t('freeform')|title %}
@@ -80,10 +116,11 @@
       icon: 'circle',
       iconColor: color,
     }]) %}
-    {% set indicators = indicators|merge({('status-' ~ status.id): {color, label}}) %}
+    {% set fill = status.indicatorFill %}
+    {% set indicators = indicators|merge({('status-' ~ status.id): {color: fill, tint: statusTints[fill] ?? fill, label}}) %}
   {% endfor %}
   {% set statusId = (statuses[submission.statusId] ?? statuses|first).id %}
-  {% set color = indicators['status-' ~ statusId].color %}
+  {% set tint = indicators['status-' ~ statusId].tint %}
   {{ ui('select-rich', {
     id: 'statusId',
     name: 'statusId',
@@ -95,17 +132,23 @@
     attributes: compact ? {
       'data-submission-status-indicators': indicators|json_encode,
       style: {
-        '--c-input-radius': 'var(--c-radius-full)',
-        '--c-input-fill': 'var(--c-color-' ~ color ~ '-fill-quiet)',
-        '--c-input-border-color': 'var(--c-color-' ~ color ~ '-border-quiet)',
-        '--c-input-text': 'var(--c-color-' ~ color ~ '-on-quiet)',
+        '--freeform-status-fill': 'var(--c-color-' ~ tint ~ '-fill-quiet)',
+        '--freeform-status-border': 'var(--c-color-' ~ tint ~ '-border-quiet)',
+        '--freeform-status-text': 'var(--c-color-' ~ tint ~ '-on-quiet)',
       },
     } : {},
   }) }}
 {% endmacro %}
 
 {% block toolbar %}
-  {{ _self.statusPicker(statuses, submission, true) }}
+  <div class="flex flex-wrap items-center gap-sm">
+    {{ _self.statusPicker(statuses, submission, true) }}
+    {% if freeformNativeScreen is defined %}
+      <span data-freeform-edited-indicator {{ submissionHasUnsavedChanges|default(false) ? '' : 'hidden' }}>
+        {{ app('CraftCms\\Cms\\Cp\\Html\\StatusHtml').editedStatusLabelHtml()|raw }}
+      </span>
+    {% endif %}
+  </div>
 {% endblock %}
 
 {% block toolbarActions %}

@@ -8,7 +8,7 @@
 {% endif %}
 {% set statusOptions = [] %}
 {% for status in statuses %}
-    {% set statusOptions = statusOptions|merge([{id: status.id, name: status.name, color: status.color}]) %}
+    {% set statusOptions = statusOptions|merge([{id: status.id, name: status.name, color: status.indicatorFill}]) %}
 {% endfor %}
 <div class="ff-native-index-tools" data-freeform-native-index data-spam="{{ isSpam ? 'true' : 'false' }}" data-statuses="{{ statusOptions|json_encode|e('html_attr') }}">
     {% if isSpam %}

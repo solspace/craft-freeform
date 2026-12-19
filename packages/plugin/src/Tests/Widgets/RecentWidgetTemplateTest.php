@@ -20,7 +20,7 @@ class RecentWidgetTemplateTest extends TestCase
                 public int $formId = 10;
                 public int $statusId = 1;
                 public string $title = 'Customer <request>';
-                public array $statusModel = ['name' => 'Pending', 'color' => 'blue'];
+                public array $statusModel = ['name' => 'Pending', 'color' => 'blue', 'indicatorFill' => 'pending'];
                 public \DateTimeImmutable $dateCreated;
 
                 public function __construct(public int $id)
@@ -41,6 +41,7 @@ class RecentWidgetTemplateTest extends TestCase
         self::assertStringContainsString('href="/admin/freeform/submissions/7"', $html);
         self::assertStringContainsString('href="/admin/freeform/submissions/1"', $html);
         self::assertStringContainsString('Customer &lt;request&gt;', $html);
+        self::assertStringContainsString('<craft-indicator fill="pending"', $html);
         self::assertStringContainsString('Contact &amp; support', $html);
         self::assertStringNotContainsString('No submissions yet.', $html);
     }

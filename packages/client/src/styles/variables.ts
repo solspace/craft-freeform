@@ -73,7 +73,7 @@ export const colors = {
   warning: "var(--warning-color)",
   success: "var(--success-color)",
   notice: "var(--notice-color)",
-  enabled: "var(--enabled-color)",
+  enabled: "var(--c-status-enabled-fill)",
   pending: "var(--pending-color)",
   disabled: "var(--disabled-color)",
 

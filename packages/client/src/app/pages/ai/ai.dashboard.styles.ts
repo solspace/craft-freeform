@@ -60,12 +60,13 @@ export const CreditStatus = styled.span`
     flex: 0 0 7px;
     height: 7px;
     border-radius: 50%;
-    background: currentColor;
+    background: var(--status-dot, currentColor);
   }
 
   &[data-tone="success"] {
     --status-fill: var(--c-color-success-fill-quiet);
     --status-text: var(--c-color-success-on-quiet);
+    --status-dot: ${colors.enabled};
   }
 
   &[data-tone="warning"] {

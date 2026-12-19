@@ -103,8 +103,8 @@ export const StatusIndicator = styled.span`
 
   &.active {
     border-color: transparent;
-    background: var(--c-color-success-fill-loud);
-    color: var(--c-color-success-on-loud);
+    background: var(--c-status-enabled-fill);
+    color: var(--c-surface-default);
   }
 
   &.unsupported {

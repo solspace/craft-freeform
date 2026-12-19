@@ -72,8 +72,8 @@
         {% set paletteStyles = paletteStyles|merge(['--c-color-' ~ color ~ '-fill-loud:' ~ hex]) %}
     {% endfor %}
     {% set colorField %}
-        <craft-select-color id="color" name="color" value="{{ status.color }}" slot="input"
-            required
+        <craft-select-color id="color" name="color" value="{{ status.color ?: '__blank__' }}" slot="input"
+            allow-transparent blank-label="{{ 'No color'|t('app') }}"
             style="{{ paletteStyles|join(';') }}"
             colors="{{ palette|keys|json_encode }}"></craft-select-color>
     {% endset %}

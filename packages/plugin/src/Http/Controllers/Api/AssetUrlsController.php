@@ -10,6 +10,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\ParsesIdList;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Helpers\ElementHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\FilesService;
 
 /**
  * Native Craft 6 CP endpoint — asset id => title/src map.
@@ -41,7 +42,7 @@ final class AssetUrlsController
 
             $urls[$asset->id] = [
                 'title' => $asset->title,
-                'src' => $asset->getUrl($transform),
+                'src' => FilesService::getAssetUrl($asset, $transform),
             ];
         }
 

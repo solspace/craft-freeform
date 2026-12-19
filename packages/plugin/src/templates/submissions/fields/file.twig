@@ -24,9 +24,13 @@
                     {% set thumbSizes = [30, 60, 100, 200] %}
                     {% set srcset = "" %}
                     {%- if asset.kind == 'image' -%}
+                        {% set files = app('Solspace\\Freeform\\Services\\FilesService') %}
                         {%- for size in thumbSizes -%}
                             {% set thumbTransform = { width: size, height: size } %}
-                            {% set srcset = srcset ~ ", " ~ asset.getUrl(thumbTransform) ~ " " ~ size ~ "w" %}
+                            {% set thumbUrl = files.getThumbnailUrl(asset, thumbTransform) %}
+                            {% if thumbUrl %}
+                                {% set srcset = srcset ~ ", " ~ thumbUrl ~ " " ~ size ~ "w" %}
+                            {% endif %}
                         {%- endfor -%}
                         {% set srcset = srcset|trim(", ") %}
                     {%- else -%}

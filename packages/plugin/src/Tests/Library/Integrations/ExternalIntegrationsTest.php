@@ -61,7 +61,7 @@ class ExternalIntegrationsTest extends TestCase
         self::assertStringContainsString('fill="currentColor"', $logo);
         self::assertStringNotContainsString('fill="#fff"', $logo);
         self::assertSame(
-            str_replace('fill="#fff"', 'fill="currentColor"', file_get_contents(__DIR__.'/../../../icon-mask.svg')),
+            file_get_contents(__DIR__.'/../../../icon-mask.svg'),
             $logo,
         );
         $settings->externalIntegrationIcon = 'rectangle-list';

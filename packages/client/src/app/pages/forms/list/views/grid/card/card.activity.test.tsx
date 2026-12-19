@@ -68,7 +68,7 @@ it("does not show another form's activity while its request is delayed or after 
           title: "Anna — Website enquiry",
           createdAt: "2026-10-19T12:00:00+00:00",
           url: "/admin/freeform/submissions/12",
-          status: { name: "Reviewed", color: "green" },
+          status: { name: "Open", color: "emerald", fill: "enabled" },
         },
       ],
     },
@@ -80,11 +80,11 @@ it("does not show another form's activity while its request is delayed or after 
   );
   expect(host.querySelector("a").textContent).toBe("Anna — Website enquiry");
   expect(host.querySelector(".submission-status").getAttribute("title")).toBe(
-    "Reviewed",
+    "Open",
   );
-  expect(
-    host.querySelector(".submission-status").classList.contains("green"),
-  ).toBe(true);
+  expect(host.querySelector(".submission-status").getAttribute("fill")).toBe(
+    "enabled",
+  );
   let reject: (error: Error) => void;
   fixture.get.mockImplementationOnce(
     () =>

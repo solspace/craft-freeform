@@ -18,7 +18,7 @@
                 <li class="freeform-recent-row" data-recent-row data-form-id="{{ submission.formId }}" data-form-name="{{ formName }}" data-status-id="{{ submission.statusId }}" data-status-name="{{ status.name }}" data-status-color="{{ status.color }}" {{ loop.index > pageSize ? 'hidden' }}>
                     <div class="freeform-recent-main">
                         <a href="{{ submission.getCpEditUrl() }}" class="freeform-recent-title" title="{{ submission.title }}">{{ submission.title }}</a>
-                        <span class="freeform-recent-status" title="{{ status.name }}"><span class="status {{ status.color }}" aria-hidden="true"></span>{{ status.name }}</span>
+                        <span class="freeform-recent-status" title="{{ status.name }}"><craft-indicator fill="{{ status.indicatorFill }}" aria-hidden="true"></craft-indicator>{{ status.name }}</span>
                     </div>
                     <div class="freeform-recent-meta"><span title="{{ formName }}">{{ formName }}</span><span class="freeform-recent-id">#{{ submission.id }}</span><time datetime="{{ submission.dateCreated|date('c') }}" title="{{ submission.dateCreated|datetime('long') }}">{{ submission.dateCreated|date('short') }}</time></div>
                 </li>

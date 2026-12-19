@@ -80,10 +80,41 @@ class SubmissionReplyService
         return $this->isReplyDismissed($submission) ? 'dismissed' : 'pending';
     }
 
-    public function setReplyNeeded(Submission $submission, bool $needed): void
+    public function setReplyNeeded(Submission $submission, bool $needed, ?string $author = null, ?int $authorId = null): void
     {
-        DB::table(Submission::TABLE_STD)->where('id', $submission->id)->update(['replyDismissed' => !$needed]);
+        DB::table(Submission::TABLE_STD)
+            ->where('id', $submission->id)
+            ->where('replyDismissed', $needed)
+            ->update([
+                'replyDismissed' => !$needed,
+                'replyDismissedBy' => !$needed && $author ? mb_substr($author, 0, 255) : null,
+                'replyDismissedByUserId' => $needed ? null : $authorId,
+                'replyDismissedAt' => $needed ? null : gmdate('Y-m-d H:i:s'),
+            ])
+        ;
         $submission->replyDismissed = !$needed;
+    }
+
+    /** @return null|array{author: ?string, authorUrl: ?string, date: \DateTimeImmutable} */
+    public function getReplyDismissal(Submission $submission, ?User $viewer = null): ?array
+    {
+        $record = DB::table(Submission::TABLE_STD)
+            ->where('id', $submission->id)
+            ->where('replyDismissed', true)
+            ->first(['replyDismissedBy', 'replyDismissedByUserId', 'replyDismissedAt'])
+        ;
+
+        if (!$record?->replyDismissedAt) {
+            return null;
+        }
+
+        $author = $viewer && $record->replyDismissedByUserId ? Users::getUserById((int) $record->replyDismissedByUserId) : null;
+
+        return [
+            'author' => $record->replyDismissedBy,
+            'authorUrl' => $this->viewableProfileUrl($author, $viewer),
+            'date' => new \DateTimeImmutable($record->replyDismissedAt, new \DateTimeZone('UTC')),
+        ];
     }
 
     /** @return array{subject: string, greeting: string, signature: string} */
@@ -218,24 +249,32 @@ class SubmissionReplyService
     /**
      * @param SubmissionReplyRecord[] $history
      *
-     * @return array{sentCount: int, firstSentDate: ?\DateTimeImmutable}
+     * @return array{sentCount: int, firstSentDate: ?\DateTimeImmutable, testCount: int, firstSentReply: ?SubmissionReplyRecord}
      */
     public function getResponseSummary(array $history): array
     {
         $sentCount = 0;
+        $testCount = 0;
         $firstSentDate = null;
+        $firstSentReply = null;
         foreach ($history as $reply) {
+            if (SubmissionReplyRecord::TEST === $reply->status) {
+                ++$testCount;
+
+                continue;
+            }
             if (SubmissionReplyRecord::SENT !== $reply->status || !($sentDate = $reply->getSentDate())) {
                 continue;
             }
 
             ++$sentCount;
-            if (null === $firstSentDate || $sentDate < $firstSentDate) {
+            if (null === $firstSentDate || $sentDate < $firstSentDate || ($sentDate == $firstSentDate && $reply->id < $firstSentReply->id)) {
                 $firstSentDate = $sentDate;
+                $firstSentReply = $reply;
             }
         }
 
-        return ['sentCount' => $sentCount, 'firstSentDate' => $firstSentDate];
+        return ['sentCount' => $sentCount, 'firstSentDate' => $firstSentDate, 'testCount' => $testCount, 'firstSentReply' => $firstSentReply];
     }
 
     /**
@@ -289,7 +328,7 @@ class SubmissionReplyService
             }
         }
 
-        return $sender?->canView($viewer) ? $sender->getCpEditUrl() : null;
+        return $this->viewableProfileUrl($sender, $viewer);
     }
 
     public function send(
@@ -385,6 +424,11 @@ class SubmissionReplyService
         $reply->refresh();
 
         return $claimed ? $this->deliver($submission, $reply, $senderName, $senderId) : $reply;
+    }
+
+    private function viewableProfileUrl(?User $author, ?User $viewer): ?string
+    {
+        return $viewer && $author?->canView($viewer) ? $author->getCpEditUrl() : null;
     }
 
     private function getSentRepliesQuery(?int $formId): Builder

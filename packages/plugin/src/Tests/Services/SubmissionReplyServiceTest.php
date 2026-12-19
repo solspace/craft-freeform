@@ -45,6 +45,9 @@ class SubmissionReplyServiceTest extends TestCase
             $table->increments('id');
             $table->integer('formId')->default(11);
             $table->boolean('replyDismissed')->default(false);
+            $table->string('replyDismissedBy')->nullable();
+            $table->integer('replyDismissedByUserId')->nullable();
+            $table->dateTime('replyDismissedAt')->nullable();
             $table->boolean('hasPurgedReplies')->default(false);
         });
         Schema::create(SubmissionReplyRecord::TABLE, static function (Blueprint $table): void {
@@ -255,8 +258,14 @@ class SubmissionReplyServiceTest extends TestCase
         $this->settings->allowEmailResponses = true;
         $this->settings->emailResponseWorkflow = Settings::EMAIL_RESPONSE_WORKFLOW_EXPECTED;
 
-        $this->service->setReplyNeeded($this->submission, false);
-        $this->service->setReplyNeeded($this->submission, false);
+        $this->service->setReplyNeeded($this->submission, false, 'First administrator', 42);
+        $dismissal = $this->service->getReplyDismissal($this->submission);
+        self::assertSame('First administrator', $dismissal['author']);
+        self::assertInstanceOf(\DateTimeImmutable::class, $dismissal['date']);
+        self::assertNull($dismissal['authorUrl']);
+        self::assertEquals(42, DB::table(Submission::TABLE_STD)->where('id', 1)->value('replyDismissedByUserId'));
+        $this->service->setReplyNeeded($this->submission, false, 'Second administrator');
+        self::assertEquals($dismissal, $this->service->getReplyDismissal($this->submission));
         self::assertSame('dismissed', $this->service->getReplyState($this->submission, false));
         self::assertSame('replied', $this->service->getReplyState($this->submission, true));
         self::assertEquals(1, DB::table(Submission::TABLE_STD)->where('id', 1)->value('replyDismissed'));
@@ -269,6 +278,9 @@ class SubmissionReplyServiceTest extends TestCase
         $this->service->setReplyNeeded($this->submission, true);
         self::assertSame('pending', $this->service->getReplyState($this->submission, false));
         self::assertEquals(0, DB::table(Submission::TABLE_STD)->where('id', 1)->value('replyDismissed'));
+        self::assertNull($this->service->getReplyDismissal($this->submission));
+        self::assertNull(DB::table(Submission::TABLE_STD)->where('id', 1)->value('replyDismissedAt'));
+        self::assertNull(DB::table(Submission::TABLE_STD)->where('id', 1)->value('replyDismissedByUserId'));
     }
 
     public function testResponseSummaryUsesFirstSuccessfulSendDate(): void
@@ -278,11 +290,13 @@ class SubmissionReplyServiceTest extends TestCase
         $firstSent = new SubmissionReplyRecord(['status' => SubmissionReplyRecord::SENT, 'sentAt' => '2026-12-01 15:00:00']);
         $laterRetry = new SubmissionReplyRecord(['status' => SubmissionReplyRecord::SENT, 'sentAt' => '2026-12-01 16:00:00']);
 
-        self::assertSame(['sentCount' => 0, 'firstSentDate' => null], $this->service->getResponseSummary([$failed, $test]));
+        self::assertSame(['sentCount' => 0, 'firstSentDate' => null, 'testCount' => 1, 'firstSentReply' => null], $this->service->getResponseSummary([$failed, $test]));
 
         $summary = $this->service->getResponseSummary([$firstSent, $test, $laterRetry, $failed]);
         self::assertSame(2, $summary['sentCount']);
+        self::assertSame(1, $summary['testCount']);
         self::assertEquals($firstSent->getSentDate(), $summary['firstSentDate']);
+        self::assertSame($firstSent, $summary['firstSentReply']);
     }
 
     public function testRetentionDeletesOnlyExpiredSentRepliesAndPreservesRepliedStatus(): void

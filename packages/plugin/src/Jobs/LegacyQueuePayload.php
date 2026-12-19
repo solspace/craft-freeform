@@ -34,7 +34,7 @@ final class LegacyQueuePayload
         }
 
         if (($payload['displayName'] ?? null) === self::WRAPPER) {
-            $payload['displayName'] = $jobClass;
+            $payload['displayName'] = PurgeActivityJob::class === $jobClass ? PurgeActivityJob::DESCRIPTION : $jobClass;
         }
         $payload['data']['commandName'] = $jobClass;
         $payload['data']['command'] = serialize($job);

@@ -6,7 +6,14 @@ use Solspace\Freeform\Freeform;
 
 class PurgeActivityJob extends FreeformJob
 {
+    public const DESCRIPTION = 'Freeform: Purging Activity';
+
     public ?int $throughId = null;
+
+    public function displayName(): string
+    {
+        return $this->getDescription();
+    }
 
     public function execute($queue): void
     {
@@ -38,6 +45,6 @@ class PurgeActivityJob extends FreeformJob
 
     protected function defaultDescription(): string
     {
-        return Freeform::t('Freeform: Purging Activity');
+        return Freeform::t(self::DESCRIPTION);
     }
 }

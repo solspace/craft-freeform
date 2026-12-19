@@ -38,6 +38,10 @@ document.addEventListener("freeform:cp-screen-ready", initToolbars);
 whenCpReady(alignDefaultSelectMenus, ".ff-defaults-select");
 document.addEventListener("freeform:cp-screen-ready", alignDefaultSelectMenus);
 
+const initSchedules = () => initDigestSchedules();
+whenCpReady(initSchedules, "[data-digest-schedule]");
+document.addEventListener("freeform:cp-screen-ready", initSchedules);
+
 let firstColorPicker;
 let colorPickers = [];
 const initSettingsColorPickers = () => {
@@ -57,7 +61,6 @@ document.addEventListener("freeform:cp-screen-ready", initSettingsColorPickers);
 whenCpReady(() => {
   initializeSettingsControls();
   initializeFormBuilderSettings();
-  initDigestSchedules();
 
   const templateDefault = document.getElementById("template-default");
   templateDefault?.addEventListener("change", () => {

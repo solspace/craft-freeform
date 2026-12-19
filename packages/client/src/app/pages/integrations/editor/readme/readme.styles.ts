@@ -333,7 +333,7 @@ export const Content = styled.div`
       padding: 11px 14px;
       box-sizing: border-box;
       border-radius: 7px;
-      background: transparent;
+      background: color-mix(in oklab, var(--c-text-default) 5%, transparent);
       color: var(--c-text-default);
       font-weight: 600;
       line-height: 20px;
@@ -358,7 +358,7 @@ export const Content = styled.div`
       }
 
       &:hover {
-        background: color-mix(in oklab, var(--c-text-default) 5%, transparent);
+        background: color-mix(in oklab, var(--c-text-default) 9%, transparent);
       }
 
       &:focus-visible {
@@ -375,7 +375,6 @@ export const Content = styled.div`
       border-bottom: 1px solid var(--c-color-neutral-border-quiet);
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
-      background: color-mix(in oklab, var(--c-text-default) 5%, transparent);
 
       &::before {
         transform: rotate(45deg);

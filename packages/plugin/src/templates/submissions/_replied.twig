@@ -1,12 +1,14 @@
 {% set pending = replyState == 'pending' %}
+{% set optional = pending and not expectsReplies %}
 {% set dismissed = replyState == 'dismissed' %}
-{% tag (pending ? 'a' : 'span') with {
-  class: [
-    'ff-submission-replied',
-    pending ? 'ff-submission-replied--pending' : (dismissed or not expectsReplies ? 'ff-submission-replied--neutral' : null),
-  ]|filter,
-  href: replyUrl,
-} %}
-  <span class="ff-submission-replied__icon" aria-hidden="true">{{ iconSvg(pending ? 'clock' : (dismissed ? 'minus' : 'check')) }}</span>
-  {{ (pending ? 'Needs reply' : (dismissed ? 'No reply needed' : 'Replied'))|t('freeform') }}
-{% endtag %}
+{% set statusHtml = app('CraftCms\\Cms\\Cp\\Html\\StatusHtml') %}
+{% set badge = statusHtml.statusLabelHtml({
+  color: optional ? 'gray' : (pending ? 'amber' : (dismissed ? 'disabled' : 'emerald')),
+  icon: optional ? 'envelope' : (pending ? 'clock' : (dismissed ? 'minus' : 'check')),
+  label: (optional ? 'Reply' : (pending ? 'Needs reply' : (dismissed ? 'No reply needed' : 'Replied')))|t('freeform'),
+}) %}
+{% if pending and replyUrl %}
+  <a class="ff-submission-replied" href="{{ replyUrl }}">{{ badge|raw }}</a>
+{% else %}
+  {{ badge|raw }}
+{% endif %}

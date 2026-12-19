@@ -18,8 +18,7 @@
 
     {{ parent() }}
 
-    <p>{{ "Process AI tasks, email notifications, and integrations in the background so visitors don’t have to wait for them to finish."|t('freeform') }}</p>
-
+    <craft-field-group>
     {% set queueUsesMultipleEnvVars = settings.useQueue is iterable %}
     {{ booleanMenu.field({
         includeEnvVars: true,
@@ -43,6 +42,7 @@
         disabled: readOnly,
         placeholder: "Leave empty to use the Craft default of 1024."|t('freeform'),
     }) }}
+    </craft-field-group>
 
     <hr>{{ redirectInput('freeform/settings/queue-processing') }}
     {{ csrfInput() }}
@@ -61,8 +61,14 @@
             <h2 id="queue-ping-title">{{ 'Keep background tasks moving'|t('freeform') }}</h2>
             <p>{{ 'Form Monitor pings your site on a schedule to trigger Craft’s queue, even when your site is quiet. No cron setup required.'|t('freeform') }}</p>
             <p class="freeform-queue-ping-details">{{ 'Use it for queued email notifications, integrations, and AI processing when you don’t have a server-side queue runner. Connect Form Monitor, then choose a ping interval from 5 minutes to 6 hours. Your site must be publicly accessible.'|t('freeform') }}</p>
+            {% if not fmReady %}
+                {{ ui('button', {
+                    variant: 'primary',
+                    label: 'Set up Form Monitor'|t('freeform'),
+                    href: cpUrl('freeform/integrations/single/FormMonitor'),
+                }) }}
+            {% endif %}
         </div>
-        {% if not fmReady %}<a class="btn submit" href="{{ cpUrl('freeform/integrations/single/FormMonitor') }}">{{ 'Set up Form Monitor'|t('freeform') }}</a>{% endif %}
     </section>
     {% if fmReady %}
         <p class="instructions">{{ "When enabled, the Form Monitor service will automatically ping the following URL:"|t('freeform') }} <code>{{ pingUrl|split('ping')[0] ~ 'ping' }}</code></p>
@@ -70,6 +76,7 @@
 
     {% if fmReady %}
 
+    <craft-field-group>
     {{ forms.lightswitchField({
         label: "Use Queue Pinging Service"|t('freeform'),
         instructions: "Allow Freeform to routinely ping your site through the free 'Form Monitor' service to keep Craft's queue running automatically."|t('freeform'),
@@ -95,11 +102,12 @@
         errors: settings.getErrors("queuePingMinIntervalMinutes"),
         disabled: readOnly,
     }) }}
+    </craft-field-group>
 
     {% set disabled = not config('craft.general.allowAdminChanges') ? 'disabled' : '' %}
 
     {% if settings.managedPingerEnabled %}
-        <h3>{{ heading.label('Manage Queue Pinging Service'|t('freeform'), 'clock-rotate-left') }}</h3>
+        <h3 class="cp-h3">{{ heading.label('Manage Queue Pinging Service'|t('freeform'), 'clock-rotate-left') }}</h3>
         <div class="buttons">
             <button type="button" class="btn {{ disabled }}" id="disable-pinger-btn" {{ disabled }}
                 data-freeform-pinger-action="{{ cpUrl('freeform/settings/disable-pinger') }}"

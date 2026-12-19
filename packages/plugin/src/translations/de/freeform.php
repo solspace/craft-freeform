@@ -5092,7 +5092,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Submission not found for this form.' => 'Übermittlung für dieses Formular nicht gefunden.',
     'Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.' => 'Übermittlungen aus mehreren Formularen können nicht gemeinsam exportiert werden. Wählen Sie Übermittlungen aus einem einzigen Formular und versuchen Sie es erneut.',
     'Submit Time' => 'Absendezeit',
-    'Template \'{name}\' already exists' => 'Vorlage „{name}“ existiert bereits',
+    'Template {name} already exists' => 'Vorlage „{name}“ existiert bereits',
     'Template settings' => 'Vorlageneinstellungen',
     'Test complete' => 'Test abgeschlossen',
     'Test email failed:' => 'Test-E-Mail fehlgeschlagen:',

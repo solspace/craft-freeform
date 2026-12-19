@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Flash;
 use Illuminate\Http\Request;
 use Mcp\Exception\ToolCallException;
@@ -43,28 +44,32 @@ final class McpFieldRemovalController
                 Flash::notice(Freeform::t('Notification delivery updated.'));
                 $response = $this->redirectToCp('freeform/forms/'.$impact['formId']);
             } else {
-                $response = $this->renderCpTemplate('freeform/forms/mcp-notification', compact('impact', 'token'));
+                $response = $this->renderCpScreen('freeform/forms/mcp-notification', compact('impact', 'token'));
             }
         } catch (ToolCallException $exception) {
-            $response = $this->renderCpTemplate('freeform/forms/mcp-notification', ['error' => $exception->getMessage()]);
+            $response = $this->renderCpScreen('freeform/forms/mcp-notification', ['error' => $exception->getMessage()]);
         }
 
-        $response->headers->set('Cache-Control', 'no-store, private');
-        $response->headers->set('Referrer-Policy', 'no-referrer');
-
-        return $response;
+        return $this->protect($request, $response);
     }
 
     private function protectedReview(Request $request, bool $fieldChange): Response
     {
-        $response = $this->renderReview($request, $fieldChange);
+        return $this->protect($request, $this->renderReview($request, $fieldChange));
+    }
+
+    private function protect(Request $request, CpScreenResponse|Response $response): Response
+    {
+        if ($response instanceof CpScreenResponse) {
+            $response = $response->toResponse($request);
+        }
         $response->headers->set('Cache-Control', 'no-store, private');
         $response->headers->set('Referrer-Policy', 'no-referrer');
 
         return $response;
     }
 
-    private function renderReview(Request $request, bool $fieldChange): Response
+    private function renderReview(Request $request, bool $fieldChange): CpScreenResponse|Response
     {
         $confirm = $request->isMethod('POST');
         $body = $this->body($request);
@@ -76,7 +81,7 @@ final class McpFieldRemovalController
             }
             $impact = $fieldChange ? FieldChange::review($token, $confirm) : FieldRemoval::review($token, $confirm);
         } catch (ToolCallException $exception) {
-            return $this->renderCpTemplate('freeform/forms/mcp-field-removal', ['error' => $exception->getMessage(), 'fieldChange' => $fieldChange]);
+            return $this->renderCpScreen('freeform/forms/mcp-field-removal', ['error' => $exception->getMessage(), 'fieldChange' => $fieldChange]);
         }
 
         if ($confirm) {
@@ -85,6 +90,6 @@ final class McpFieldRemovalController
             return $this->redirectToCp('freeform/forms/'.$impact['formId']);
         }
 
-        return $this->renderCpTemplate('freeform/forms/mcp-field-removal', compact('impact', 'token', 'fieldChange'));
+        return $this->renderCpScreen('freeform/forms/mcp-field-removal', compact('impact', 'token', 'fieldChange'));
     }
 }

@@ -17,6 +17,7 @@
 	{{ parent() }}{{ redirectInput('freeform/settings/general') }}
 	{{ csrfInput() }}
 
+    <craft-field-group>
 	{% if craft.freeform.pro %}
 
 		{{ forms.textField({
@@ -89,7 +90,9 @@
     {% endif %}
 
     {% if craft.freeformServices.settings.showMcpSettings() %}
-        <h2>{{ heading.label('MCP'|t('freeform'), 'robot') }}</h2>
+        <section>
+        <h2 class="cp-h2">{{ heading.label('MCP'|t('freeform'), 'robot') }}</h2>
+        <craft-field-group>
         {% set mcpConfig = app('config').get('craft.freeform', {}) %}
         {{ forms.lightswitchField({
             label: 'Require confirmation for destructive MCP actions'|t('freeform'),
@@ -109,7 +112,9 @@
             disabled: readOnly or mcpConfig.allowMcpSubmissionValues is defined,
             errors: settings.errors().get('allowMcpSubmissionValues'),
         }) }}
-        <hr>
+        </craft-field-group>
+
+        </section>
     {% endif %}
 
     {% set badgeOptions = {
@@ -170,13 +175,13 @@
         }) }}
 
 	{% endif %}
-
-
+    </craft-field-group>
 
 	<hr>
 
-	<h2>{{ heading.label('Submission Data'|t('freeform'), 'database') }}</h2>
+	<h2 class="cp-h2">{{ heading.label('Submission Data'|t('freeform'), 'database') }}</h2>
 
+    <craft-field-group>
 	{{ booleanMenu.field({
         includeEnvVars: true,
         label: "Update Submission Search Indexes"|t('freeform'),
@@ -189,7 +194,7 @@
 
 	{% if craft.freeform.pro %}
 
-        <div data-freeform-retention-setting>
+        <craft-field-group data-freeform-retention-setting>
 			{{ forms.selectField({
                 label: "Automatically Delete Old Submissions"|t('freeform'),
                 instructions: "Keep submissions for this many days. Cleanup is checked hourly when Freeform is accessed on the website or in the control panel."|t('freeform'),
@@ -218,6 +223,7 @@
             }) }}
 
             <div data-freeform-retention-details {{ not settings.purgableSubmissionAgeInDays ? 'hidden' }}>
+                <craft-field-group>
                 <div data-freeform-retention-warning role="status" hidden>
                     {{ ui('callout', {variant: 'warning', content: "Saving this setting enables automatic deletion. Deleted submissions and their uploaded files cannot be recovered."|t('freeform')}) }}
                 </div>
@@ -225,15 +231,17 @@
 			{{ forms.checkboxSelectField({
                 id: "purge-forms",
                 label: "Apply to Forms"|t('freeform'),
-                instructions: "Choose which forms automatic submission deletion applies to."|t('freeform'),
+                instructions: "Choose which forms automatic submission deletion applies to."|t('freeform')
+                    ~ (forms|length > 7 ? ' ' ~ 'Scroll within the list to see more forms.'|t('freeform') : ''),
                 name: "settings[purgableFormIds]",
                 values: settings.purgableFormIds is null ? '*' : settings.purgableFormIds,
                 showAllOption: true,
                 options: forms|sort((a, b) => a <=> b),
                 errors: settings.errors().get("purgableFormIds"),
             }) }}
+                </craft-field-group>
             </div>
-		</div>
+		</craft-field-group>
 
 	{% endif %}
 
@@ -260,5 +268,6 @@
                 20160: "2 weeks"|t("freeform"),
             }
         }) }}
+    </craft-field-group>
 
 {% endblock %}

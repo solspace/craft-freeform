@@ -11,6 +11,7 @@ use CraftCms\Cms\Support\Flash;
 use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\Ui\Nodes\TemplateContent;
 use CraftCms\Cms\Ui\Ui;
+use CraftCms\Cms\View\HtmlStack;
 use CraftCms\Cms\View\TemplateMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,10 +28,12 @@ use Solspace\Freeform\Jobs\ManagedPingerDeleteJob;
 use Solspace\Freeform\Jobs\ManagedPingerDeregisterJob;
 use Solspace\Freeform\Jobs\ManagedPingerRegisterJob;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
+use Solspace\Freeform\Library\Cp\NativeClientScreen;
 use Solspace\Freeform\Library\Cp\SettingsPageContext;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\OverviewCardHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper as FreeformStringHelper;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
@@ -126,7 +129,7 @@ final class SettingsPageController
         return $this->redirectToCp(SettingsPageContext::defaultViewPath($this->settings));
     }
 
-    public function formMonitor(): RedirectResponse|Response
+    public function formMonitor(): CpScreenResponse|RedirectResponse|Response
     {
         $this->requireSettingsAccess();
 
@@ -134,12 +137,45 @@ final class SettingsPageController
             return $this->redirectToCp('freeform/integrations/single/FormMonitor');
         }
 
+        if (NativeClientScreen::isEnabled()) {
+            $title = Freeform::t('Form Monitor');
+            $items = [];
+            foreach ($this->settings->getSettingsNavigation() as $handle => $item) {
+                if (!isset($item['heading'])) {
+                    $items[] = new ActionItem()
+                        ->label(strip_tags($item['title']))
+                        ->href(Url::cpUrl('freeform/settings/'.$handle))
+                        ->selected('form-monitor' === $handle)
+                    ;
+                }
+            }
+
+            $stylesheet = ResourceUrlHelper::publishedUrl('@freeform-resources/css/cp/service-introduction/service-introduction.css');
+            if ($stylesheet) {
+                app(HtmlStack::class)->cssFile($stylesheet);
+            }
+            $content = template('freeform/settings/_form-monitor-intro', templateMode: TemplateMode::Cp);
+
+            return new CpScreenResponse()
+                ->title($title)
+                ->selectedSubnavItem('settings')
+                ->crumbs([
+                    new ActionItem()->label(Freeform::getInstance()->name)->href(Url::cpUrl('freeform')),
+                    new ActionItem()->label(Freeform::t('Settings'))->href(Url::cpUrl('freeform/settings')),
+                    new ActionItem()->label($title)->items($items),
+                ])
+                ->ui(Ui::make([
+                    TemplateContent::make('freeform-form-monitor-intro', $content)->trusted(),
+                ]))
+            ;
+        }
+
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SettingsLegacyAsset::class);
 
         return $this->renderCpTemplate('freeform/settings/form-monitor', ['readOnly' => false]);
     }
 
-    public function section(string $section): RedirectResponse|Response
+    public function section(string $section): CpScreenResponse|RedirectResponse|Response
     {
         $this->requireSettingsAccess();
 
@@ -155,7 +191,7 @@ final class SettingsPageController
         return $this->page($section);
     }
 
-    public function saveSettings(Request $request): JsonResponse|RedirectResponse|Response
+    public function saveSettings(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $this->requireSettingsAccess();
         $section = $request->route('section');
@@ -294,7 +330,7 @@ final class SettingsPageController
             $templateName = FreeformStringHelper::toSnakeCase((string) $templateName);
             $templatePath = $templateDirectory.'/'.$templateName.$extension;
             if (file_exists($templatePath)) {
-                $errors[] = Freeform::t("Template '{name}' already exists", ['name' => $templateName.$extension]);
+                $errors[] = Freeform::t('Template {name} already exists', ['name' => $templateName.$extension]);
             } else {
                 try {
                     if ('email' === $kind) {
@@ -344,11 +380,11 @@ final class SettingsPageController
         }
     }
 
-    private function page(?string $section): Response
+    private function page(?string $section): CpScreenResponse|Response
     {
         $this->requireSettingsAccess();
 
-        return $this->renderCpTemplate(
+        return $this->renderCpScreen(
             SettingsPageContext::template($section),
             SettingsPageContext::variables($section),
         );

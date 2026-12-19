@@ -21,6 +21,7 @@
         {{ redirectInput('freeform/settings/spam') }}
         {{ csrfInput() }}
 
+        <craft-field-group>
         {% set spamBehaviors = {
             simulate_success: {label:'Simulate Success', description:'Show the usual success response without revealing that spam was detected.', path:'M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6ZM8 12l3 3 5-6'},
             display_errors: {label:'Display Errors', description:'Show spam errors to help troubleshoot protection settings. Use temporarily.', path:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM10 6v5M10 14h.01'},
@@ -50,11 +51,13 @@
             errors: settings.errors().get("bypassSpamCheckOnLoggedInUsers"),
             disabled: readOnly,
         }) }}
+        </craft-field-group>
 
         <hr>
 
-        <h2>{{ heading.label("Spam Folder"|t('freeform'), 'folder') }}</h2>
+        <h2 class="cp-h2">{{ heading.label("Spam Folder"|t('freeform'), 'folder') }}</h2>
 
+        <craft-field-group>
         {{ booleanMenu.field({
             includeEnvVars: true,
             label: "Use Spam Folder"|t('freeform'),
@@ -97,10 +100,11 @@
                 </div>
             </div>
         </div>
+        </craft-field-group>
 
         <hr>
 
-        <h2>{{ heading.label('Submission Limits'|t('freeform'), 'gauge') }}</h2>
+        <h2 class="cp-h2">{{ heading.label('Submission Limits'|t('freeform'), 'gauge') }}</h2>
 
         {% set input %}
             <div class="freeform-throttling-inputs">
@@ -136,8 +140,9 @@
         }, input) }}
 
         <hr>
-        <h2>{{ heading.label('Submission Timing'|t('freeform'), 'clock') }}</h2>
+        <h2 class="cp-h2">{{ heading.label('Submission Timing'|t('freeform'), 'clock') }}</h2>
 
+        <craft-field-group>
         {{ measurement.field({
             label: "Minimum Submission Time"|t('freeform'),
             fieldClass: "freeform-submission-timing",
@@ -159,6 +164,7 @@
             errors: settings.errors().get("formSubmitExpiration"),
             disabled: readOnly,
         }) }}
+        </craft-field-group>
 
     </div>
 

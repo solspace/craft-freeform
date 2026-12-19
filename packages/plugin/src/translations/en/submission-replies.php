@@ -5,7 +5,7 @@ return [
     'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.' => 'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.',
     'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.' => 'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.',
     'Days After Reply Was Sent to Purge' => 'Days After Reply Was Sent to Purge',
-    'Choose how many days to keep each reply after it was sent.' => 'Choose how many days to keep each reply after it was sent.',
+    'Choose how many days to keep each reply after it was sent. The submission will still be marked as replied.' => 'Choose how many days to keep each reply after it was sent. The submission will still be marked as replied.',
     'Freeform: Purging Old Submission Replies' => 'Freeform: Purging Old Submission Replies',
     '{count, number} days' => '{count, number} days',
     'All workflows keep a history of sent replies.' => 'All workflows keep a history of sent replies.',

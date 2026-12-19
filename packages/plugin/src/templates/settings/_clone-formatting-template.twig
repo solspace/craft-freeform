@@ -1,0 +1,35 @@
+{% set actions = [] %}
+{% for sample in samples %}
+    {% set actions = actions|merge([{
+        type: 'button',
+        label: sample.name,
+        action: {
+            type: 'event',
+            name: 'freeform:choose-formatting-sample',
+            detail: {template: sample.fileName, name: sample.name},
+        },
+    }]) %}
+{% endfor %}
+{% set title = 'Clone a Sample Template'|t('freeform') %}
+{% set invoker = app('CraftCms\\Cms\\Cp\\Components\\Button')
+    .type('button').variant('outline').icon('copy').size('small').label(title).slot('invoker') %}
+{{ app('CraftCms\\Cms\\Cp\\Components\\ActionMenu').items(actions).invoker(invoker).toHtml()|raw }}
+<dialog id="ff-clone-template" class="ff-confirmation-dialog" aria-labelledby="ff-clone-template-title"
+    data-endpoint="{{ cpUrl('freeform/api/native/templates/demo') }}"
+    data-token-name="{{ config('session.csrf_token_name', '_token') }}"
+    data-token="{{ csrf_token() }}"
+    data-error="{{ 'Could not clone the sample template.'|t('freeform') }}"
+    data-name-error="{{ 'Use letters, numbers, spaces, hyphens, or underscores.'|t('freeform') }}"
+    data-name-pattern="{{ '{name} Copy'|t('freeform') }}">
+    <header><h2 id="ff-clone-template-title">{{ title }}</h2></header>
+    <div class="ff-clone-template-body">
+            <p>{{ 'Sample'|t('freeform') }} <strong data-formatting-sample-name></strong></p>
+            <craft-callout variant="info" appearance="plain" inline>{{ 'Framework libraries are not cloned. Load the framework in your site layout if this sample uses one.'|t('freeform') }}</craft-callout>
+            <craft-input label="{{ 'New template name'|t('freeform') }}" data-formatting-template-name maxlength="80"></craft-input>
+            <craft-callout variant="danger" appearance="plain" inline role="alert" data-formatting-clone-error hidden></craft-callout>
+    </div>
+    <footer>
+        <craft-button type="button" variant="outline" data-formatting-clone-cancel>{{ 'Cancel'|t('freeform') }}</craft-button>
+        <craft-button type="button" variant="primary" data-formatting-clone-submit>{{ 'Clone Template'|t('freeform') }}</craft-button>
+    </footer>
+</dialog>

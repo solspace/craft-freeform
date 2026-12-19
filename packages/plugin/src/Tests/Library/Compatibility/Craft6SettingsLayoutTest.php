@@ -13,6 +13,36 @@ use Twig\TwigFunction;
 #[CoversNothing]
 class Craft6SettingsLayoutTest extends TestCase
 {
+    public function testNativeLayoutKeepsTheFormModelAndCapturesThePostAction(): void
+    {
+        $screen = new class {
+            public array $props = [];
+
+            public function capture(array $props): void
+            {
+                $this->props = $props;
+            }
+        };
+        $twig = new Environment(new ArrayLoader([
+            'editor' => '{% extends "screen" %}{% block content %}<div data-form="{{ form.anchor }}"></div>{% endblock %}',
+            'screen' => file_get_contents(__DIR__.'/../../../templates/_layouts/native-screen.twig'),
+        ]), ['strict_variables' => true]);
+        $twig->addFilter(new TwigFilter('hash', static fn ($text) => $text));
+        $twig->addFunction(new TwigFunction('csrfInput', static fn () => '<input name="token">'));
+
+        $twig->render('editor', [
+            'freeformNativeScreen' => $screen,
+            'form' => ['anchor' => 'test-form'],
+            'fullPageForm' => true,
+            'mainFormAttributes' => ['action' => '/admin/freeform/submissions/save'],
+        ]);
+
+        self::assertTrue($screen->props['form']);
+        self::assertSame('/admin/freeform/submissions/save', $screen->props['formAttributes']['action']);
+        self::assertSame('<div data-form="test-form"></div>', $screen->props['content']);
+        self::assertSame('<input name="token">', $screen->props['csrf']);
+    }
+
     public function testReadOnlySettingsDoNotExposeANativeSaveAction(): void
     {
         $html = $this->render(true);
@@ -38,7 +68,11 @@ class Craft6SettingsLayoutTest extends TestCase
 
             self::assertSame(['Freeform', 'Settings', $title], array_column($crumbs, 'label'));
             self::assertTrue($crumbs[2]['current']);
-            self::assertSame('Select settings page', $crumbs[2]['menu']['label']);
+            self::assertContains([
+                'label' => $title,
+                'href' => 'freeform/settings/'.$section,
+                'selected' => true,
+            ], $crumbs[2]['items']);
         }
     }
 
@@ -111,7 +145,7 @@ class Craft6SettingsLayoutTest extends TestCase
             'title' => $title,
             'crumbs' => $crumbs,
             'readOnly' => $readOnly,
-            'craft' => ['freeform' => ['name' => 'Freeform', 'settingsNavigation' => []]],
+            'craft' => ['freeform' => ['name' => 'Freeform', 'settingsNavigation' => [$section => ['title' => $title], 'general' => ['title' => 'General Settings']]]],
         ]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Surveys;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Plugins;
 use CraftCms\Cms\Support\Flash;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +17,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 
@@ -34,7 +36,7 @@ final class SurveySettingsController
         private readonly FieldTypesProvider $fieldTypesProvider,
     ) {}
 
-    public function index(Request $request): JsonResponse|Response
+    public function index(Request $request): CpScreenResponse|JsonResponse|Response
     {
         $freeformSettings = Freeform::getInstance()->getSettings();
         $settings = SurveySettings::fromSettings($freeformSettings->surveys ?? []);
@@ -50,9 +52,9 @@ final class SurveySettingsController
 
         $fieldTypes = array_filter($fieldTypes);
 
-        SoftAssetRegistrar::register(SettingsLegacyAsset::class);
+        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SettingsLegacyAsset::class);
 
-        return $this->renderCpTemplate(
+        return $this->renderCpScreen(
             'freeform-surveys/settings',
             [
                 'settings' => $settings,

@@ -128,6 +128,20 @@ final class SettingsPageContext
         );
 
         $integrationIconUrls = $isContentIntegrations ? self::softIntegrationIconUrls() : [];
+        $formattingTemplateIcons = [];
+        $builderOptionIcons = [];
+        if ('form-builder' === $section) {
+            $builderOptionIcons = json_decode(
+                file_get_contents(__DIR__.'/../Helpers/builder-option-icons.json'),
+                true,
+                flags: \JSON_THROW_ON_ERROR,
+            );
+            foreach (['freeform', 'bootstrap', 'tailwind', 'daisyui'] as $family) {
+                $formattingTemplateIcons[$family] = ResourceUrlHelper::publishedUrl(
+                    "@freeform/codepack/assets/images/formatting-templates/{$family}.svg"
+                );
+            }
+        }
 
         $headlessConfigOverride = null;
         $warnOnHeadlessEnable = false;
@@ -148,6 +162,8 @@ final class SettingsPageContext
             'settings' => $settingsService->getSettingsModel(),
             'solspaceTemplates' => $settingsService->getSolspaceFormTemplates(),
             'formattingTemplateList' => $formattingTemplateList,
+            'formattingTemplateIcons' => $formattingTemplateIcons,
+            'builderOptionIcons' => $builderOptionIcons,
             'successTemplateSamples' => MessageTemplateSamples::options('success'),
             'emailTemplateSamples' => MessageTemplateSamples::options('email'),
             'aiIntegrations' => 'form-builder' === $section && $freeform->isPro() ? $freeform->integrations->getEnabledAiIntegrationOptions() : [],

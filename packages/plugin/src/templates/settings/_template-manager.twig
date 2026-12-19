@@ -37,7 +37,7 @@
 
     <div class="ff-template-manager">
 
-    <h2 class="first">{{ heading.label("Formatting Templates"|t('freeform'), 'file-code') }}</h2>
+    <h2 class="cp-h2">{{ heading.label("Formatting Templates"|t('freeform'), 'file-code') }}</h2>
 
     {% set suggestionsData = [] %}
     {% for directory in craft.freeform.getAllSiteTemplatesDirectories() %}
@@ -75,22 +75,9 @@
                     <strong>{{ settings.formTemplateDirectory }}</strong>
                     <span class="ff-template-file-count">{{ formattingFiles|length }} {{ "files"|t('freeform') }}</span>
                 </div>
-                <div class="btn-group">
-                    {% if not readOnly %}
-                        <button type="button" class="btn small icon add menubtn" id="add-formatting-template">
-                            {{ "Clone a Sample Template"|t('freeform') }}
-                        </button>
-                    {% endif %}
-                    <div class="menu" id="demo-template-list">
-                        <ul>
-                            {% for template in solspaceTemplates %}
-                                <li>
-                                    <a data-template="{{ template.fileName }}">{{ template.name }}</a>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                </div>
+                {% if not readOnly and solspaceTemplates|length %}
+                    {% include 'freeform/settings/_clone-formatting-template' with {samples: solspaceTemplates} only %}
+                {% endif %}
             </div>
             {{ _self.listFiles(formattingFiles) }}
         </div>
@@ -98,7 +85,7 @@
 
     <hr />
 
-    <h2>{{ heading.label("Success Templates"|t('freeform'), 'circle-check') }}</h2>
+    <h2 class="cp-h2">{{ heading.label("Success Templates"|t('freeform'), 'circle-check') }}</h2>
 
     {% set suggestionsData = [] %}
     {% for directory in craft.freeform.getAllSiteTemplatesDirectories() %}
@@ -149,7 +136,7 @@
 
     <hr />
 
-    <h2>{{ heading.label("Email Notification Templates"|t('freeform'), 'envelope') }}</h2>
+    <h2 class="cp-h2">{{ heading.label("Email Notification Templates"|t('freeform'), 'envelope') }}</h2>
 
     {% set templateMethods = {
         form: {label: 'Form-specific only', description: 'Create email templates for individual forms.', path: 'M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6M9 16h4'},
@@ -172,7 +159,9 @@
         errors: settings.errors().get("emailTemplateMethod"),
     }, templateMethodInput) }}
 
-    <div id="global-email-block" class="{{ settings.emailTemplateMethod == 'form' ? 'hidden' }}">
+    <craft-field-group class="ff-template-notification-fields">
+    <div id="global-email-block" {{ settings.emailTemplateMethod == 'form' ? 'hidden' }}>
+        <craft-field-group>
         {% set storageTypes = {
             files: {label:'File', description:'Store Twig templates in your project files.', path:'M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6M9 16h4'},
             database: {label:'Database', description:'Store templates in Craft and edit them in the control panel.', path:'M20 6c0 2-16 2-16 0s16-2 16 0ZM4 6v12c0 2 16 2 16 0V6M4 12c0 2 16 2 16 0'},
@@ -227,6 +216,7 @@
 
         <div id="files-directory" class="field {{ settings.emailTemplateStorageType not in ["files", "files_database"] ? "hidden" }}">
 
+            <craft-field-group>
             {{ forms.lightswitchField({
                 label: "Edit File Templates in the Control Panel"|t('freeform'),
                 instructions: "Allows users to create and edit file-based email templates from the Notifications area and form builder."|t('freeform'),
@@ -285,7 +275,9 @@
 
             {% endif %}
 
+            </craft-field-group>
         </div>
+        </craft-field-group>
     </div>
 
     {{ envFields.autosuggestField({
@@ -316,6 +308,8 @@
         instructions: "Populates the 'From Name' field in new notification templates."|t('freeform'),
     }) }}
 
+    </craft-field-group>
+
     {% if
         not readOnly
         and settings.allowFileTemplateEdit
@@ -327,9 +321,14 @@
 
         <div class="pane">
 
-            <h2>{{ heading.label("Template Conversion Utility"|t('freeform'), 'arrows-rotate') }}</h2>
+            <h2 class="cp-h2">{{ heading.label("Template Conversion Utility"|t('freeform'), 'arrows-rotate') }}</h2>
 
-            <div class="field" id="notifications-migrator">
+            <div class="field" id="notifications-migrator"
+                data-endpoint="{{ cpUrl('freeform/migrate/notifications/db-to-file') }}"
+                data-token-name="{{ config('session.csrf_token_name', '_token') }}"
+                data-token="{{ csrf_token() }}"
+                data-confirm="{{ 'Are you sure you want to migrate database notifications to file based ones?'|t('freeform') }}"
+                data-error="{{ 'Could not convert notification templates.'|t('freeform') }}">
                 <div class="heading">
                     <label>
                         {{ 'Convert Database Email Templates to File-based Templates'|t('freeform') }}
@@ -341,23 +340,14 @@
                     </p>
                 </div>
                 <div class="input">
-                    <div style="margin-bottom: 10px;">
-                        <input
-                                type="checkbox"
-                                class="checkbox"
-                                name="removeFiles"
-                                value="1"
-                                id="remove-files"
-                                checked
-                        />
-                        <label for="remove-files">
+                    <craft-field-group>
+                        <craft-checkbox id="remove-files" checked>
                             {{ "Remove original database email templates after conversion, except those used as notification defaults"|t('freeform') }}
-                        </label>
-                    </div>
-
-                    <button class="btn" id="migrate">
-                        {{ "Convert Templates"|t('freeform') }}
-                    </button>
+                        </craft-checkbox>
+                        <craft-button type="button" variant="outline" icon="arrows-rotate" id="migrate">
+                            {{ "Convert Templates"|t('freeform') }}
+                        </craft-button>
+                    </craft-field-group>
                 </div>
             </div>
 
@@ -371,7 +361,17 @@
 
 {% css %}
     .ff-template-manager { padding-block-start: var(--c-spacing-lg); }
+    .ff-template-notification-fields { margin-block-start: var(--c-field-group-gap, var(--c-spacing-lg)); }
     .ff-template-manager > hr { margin-inline: calc(var(--padding, var(--pane-padding, 24px)) * -1); }
+    .ff-clone-template-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--c-spacing-lg);
+        padding: var(--c-spacing-lg) var(--c-spacing-xl);
+    }
+    .ff-clone-template-body > p { margin: 0; }
+    .ff-clone-template-body > [hidden] { display: none; }
+    .ff-clone-template-body > craft-callout { overflow-wrap: anywhere; }
 
     .ff-template-manager #formTemplateDirectory,
     .ff-template-manager #successTemplateDirectory,
@@ -393,7 +393,7 @@
         padding: 10px 14px;
         border-bottom: 1px solid var(--hairline-color, #dce3eb);
         border-radius: 8px 8px 0 0;
-        background: var(--gray-050, #f7f9fc);
+        background: var(--ff-panel-header-bg);
     }
     .ff-template-directory-title {
         display: flex;
@@ -423,8 +423,7 @@
         font-weight: 600;
         white-space: nowrap;
     }
-    .ff-template-directory-header .btn-group { flex: 0 0 auto; }
-    .ff-template-directory-header .btn { display: inline-flex; align-items: center; justify-content: center; }
+    .ff-template-directory-header craft-action-menu { flex: 0 0 auto; }
     .ff-template-file-list { margin: 0; padding: 4px 0; list-style: none; }
     .ff-template-file-list li {
         display: flex;

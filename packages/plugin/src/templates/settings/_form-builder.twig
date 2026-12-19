@@ -5,6 +5,7 @@
 {% import "freeform/_components/settings-cards" as cards %}
 {% import "freeform/_components/measurement" as measurement %}
 {% import "freeform/_components/settings-heading" as heading %}
+{% import "freeform/settings/_default-select" as defaultsUi %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -18,6 +19,7 @@
     {{ parent() }}{{ redirectInput('freeform/settings/form-builder') }}
     {{ csrfInput() }}
 
+    <craft-field-group>
     <div class="field smart-switch first">
         <div>
             {{ forms.lightswitch({
@@ -139,15 +141,16 @@
         disabled: readOnly,
     }) }}
 
-    <details class="ff-settings-details ff-upload-volume-details">
-        <summary>{{ "About upload volume access"|t('freeform') }}</summary>
-        <p>{{ "Applies to File Upload fields and File Upload columns in Table fields. Users also need permission to view the selected volume. Select All to allow current and future volumes, or clear every option to allow none. Existing forms keep their saved destinations; saving a form requires an allowed destination."|t('freeform') }}</p>
-    </details>
+    <craft-callout variant="info" appearance="plain" inline>
+        {{ "Applies to File Upload fields and File Upload columns in Table fields. Users also need permission to view the selected volume. Select All to allow current and future volumes, or clear every option to allow none. Existing forms keep their saved destinations; saving a form requires an allowed destination."|t('freeform') }}
+    </craft-callout>
+    </craft-field-group>
 
     <hr>
 
-    <h2>{{ heading.label('Form Creation'|t('freeform'), 'square-plus') }}</h2>
+    <h2 class="cp-h2">{{ heading.label('Form Creation'|t('freeform'), 'square-plus') }}</h2>
 
+    <craft-field-group>
     <div data-form-creation-methods>
     {{ forms.checkboxSelectField({
         label: "Creation Methods"|t('freeform'),
@@ -177,6 +180,7 @@
             {% set aiOptions = aiOptions|merge([{
                 value: integration.uid,
                 label: integration.name ~ (integration.model ? ' — ' ~ integration.model : ''),
+                icon: 'sparkles',
             }]) %}
             {% if integration.uid == settings.defaultAiIntegration %}
                 {% set defaultAiAvailable = true %}
@@ -186,21 +190,31 @@
             {% set aiOptions = aiOptions|merge([{
                 value: settings.defaultAiIntegration,
                 label: "Unavailable integration — choose another default"|t('freeform'),
+                icon: 'triangle-exclamation',
+                iconColor: 'amber',
             }]) %}
         {% endif %}
         <div data-form-creation-ai {{ 'ai' not in settings.formCreationOptions ? 'hidden' }}>
-        {{ forms.selectField({
+        {% set aiErrors = settings.errors().get("defaultAiIntegration") %}
+        {{ forms.field({
             label: "Default AI Integration"|t('freeform'),
             instructions: "Preselect an integration for Create with AI. If no default is available, users choose one when creating a form."|t('freeform'),
             id: "defaultAiIntegration",
             name: "settings[defaultAiIntegration]",
+            errors: aiErrors,
+        }, ui('select-rich', {
+            id: "defaultAiIntegration",
+            label: "Default AI Integration"|t('freeform'),
+            labelSrOnly: true,
+            name: "settings[defaultAiIntegration]",
             value: settings.defaultAiIntegration,
             options: aiOptions,
-            errors: settings.errors().get("defaultAiIntegration"),
+            invalid: aiErrors is not empty,
             disabled: readOnly,
-        }) }}
+        })) }}
         </div>
     {% endif %}
+    </craft-field-group>
 
     {% set categoryIcons = {settings: 'gear', notifications: 'envelope', props: 'table-list'} %}
     {% set defaultDescriptions = {
@@ -223,7 +237,6 @@
             </h2>
         </summary>
         <ul class="categories {{ category.delimited ? 'delimited' }}">
-            {% set defaultsRowIndex = 0 %}
             {% for subName, subCategory in category %}
                 <li>
                     <h3 class="ff-defaults-group-heading" id="defaults-{{ catName }}-{{ subName }}-heading">{{ subCategory.label|t('freeform') }}</h3>
@@ -231,7 +244,7 @@
                         {% for itemName, item in subCategory %}
                             {% set path = "settings[defaults]["~catName~"]["~subName~"]["~itemName~"]" %}
 
-                            <li class="ff-defaults-row {{ defaultsRowIndex is odd ? 'is-striped' }}">
+                            <li class="ff-defaults-row">
                                 <label>
                                     {{ item.label|t('freeform') }}
                                 </label>
@@ -247,14 +260,7 @@
                                             disabled: readOnly,
                                         }) }}
                                     {% elseif item|implementsClass('Solspace\\Freeform\\Library\\DataObjects\\Form\\Defaults\\ConfigItems\\SelectItem') %}
-                                        {{ forms.select({
-                                            name: path~"[value]",
-                                            value: item.value,
-                                            options: item.options.toTwigArray(),
-                                            class: 'fullwidth',
-                                            disabled: readOnly,
-                                            columns: 2
-                                        }) }}
+                                        {{ defaultsUi.select(itemName, item, path~"[value]", readOnly, formattingTemplateIcons, builderOptionIcons, subCategory.label) }}
                                     {% elseif item|implementsClass('Solspace\\Freeform\\Library\\DataObjects\\Form\\Defaults\\ConfigItems\\BoolItem') %}
                                         {{ forms.lightswitch({
                                             name: path~"[value]",
@@ -298,7 +304,6 @@
                                     </button>
                                 {% endif %}
                             </li>
-                            {% set defaultsRowIndex = defaultsRowIndex + 1 %}
                         {% endfor %}
                     </ul>
                 </li>

@@ -21,7 +21,7 @@ describe("template method cards", () => {
     "initializes visibility and preserves the %s submission value",
     (method) => {
       const block = mount(method);
-      expect(block.classList.contains("hidden")).toBe(method === "form");
+      expect(block.hasAttribute("hidden")).toBe(method === "form");
       expect(
         new FormData(document.querySelector("form")!).get(
           "settings[emailTemplateMethod]",
@@ -38,7 +38,7 @@ describe("template method cards", () => {
       )!;
       input.checked = true;
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      expect(block.classList.contains("hidden")).toBe(method === "form");
+      expect(block.hasAttribute("hidden")).toBe(method === "form");
       expect(
         new FormData(document.querySelector("form")!).get(
           "settings[emailTemplateDirectory]",
@@ -49,7 +49,7 @@ describe("template method cards", () => {
 
   it("preserves the read-only selection and does not submit disabled controls", () => {
     const block = mount("global", true);
-    expect(block.classList.contains("hidden")).toBe(false);
+    expect(block.hasAttribute("hidden")).toBe(false);
     expect(
       document.querySelectorAll("input[type=radio]:disabled"),
     ).toHaveLength(3);

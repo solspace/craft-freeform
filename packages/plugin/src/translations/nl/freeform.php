@@ -5096,7 +5096,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Submission not found for this form.' => 'Inzending niet gevonden voor dit formulier.',
     'Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.' => 'Inzendingen uit meerdere formulieren kunnen niet samen worden geëxporteerd. Selecteer inzendingen uit één formulier en probeer het opnieuw.',
     'Submit Time' => 'Verzendtijd',
-    'Template \'{name}\' already exists' => 'Sjabloon ‘{name}’ bestaat al',
+    'Template {name} already exists' => 'Sjabloon ‘{name}’ bestaat al',
     'Template settings' => 'Sjablooninstellingen',
     'Test complete' => 'Test voltooid',
     'Test email failed:' => 'Testmail mislukt:',

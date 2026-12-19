@@ -23,7 +23,7 @@
 
     {% if freeform.edition.isAtLeast('lite') %}
 
-        <h2 class="first">{{ heading.label('Email Alerts'|t('freeform'), 'envelope') }}</h2>
+        <h2 class="cp-h2">{{ heading.label('Email Alerts'|t('freeform'), 'envelope') }}</h2>
 
         {{ forms.textField({
             class: "code",
@@ -38,7 +38,7 @@
 
         <hr>
 
-        <h2>{{ heading.label('Digests'|t('freeform'), 'envelopes-bulk') }}</h2>
+        <h2 class="cp-h2">{{ heading.label('Digests'|t('freeform'), 'envelopes-bulk') }}</h2>
 
         <p>{{ "Digests cover the preceding day or week. Sending depends on site activity and Craft’s queue."|t('freeform') }}</p>
 
@@ -63,6 +63,7 @@
         {% for digest in digestGroups %}
             <section class="ff-digest-settings-group" role="group" aria-labelledby="{{ digest.id }}-heading">
                 <h3 class="cp-h3" id="{{ digest.id }}-heading">{{ digest.label }}</h3>
+                <craft-field-group>
                 {{ forms.textField({
                     id:digest.id ~ '-recipients',
                     class:'code',
@@ -81,6 +82,8 @@
                     name:'settings[' ~ digest.frequencyName ~ ']', value:digest.frequencyValue,
                     errors:settings.errors().get(digest.frequencyName), readOnly:readOnly, instructions:'',
                 } only %}
+                </craft-field-group>
+
             </section>
         {% endfor %}
 

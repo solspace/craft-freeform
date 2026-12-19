@@ -5,7 +5,7 @@ return [
     'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.' => 'Activez cette option pour supprimer automatiquement les réponses envoyées et enregistrées dans Freeform. L’envoi restera marqué comme ayant reçu une réponse.',
     'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.' => 'Si vous enregistrez cette option activée, les réponses enregistrées seront supprimées définitivement à l’expiration du délai choisi, y compris celles pour lesquelles ce délai est déjà écoulé.',
     'Days After Reply Was Sent to Purge' => 'Délai de suppression après l’envoi de la réponse',
-    'Choose how many days to keep each reply after it was sent.' => 'Choisissez combien de jours conserver chaque réponse après son envoi.',
+    'Choose how many days to keep each reply after it was sent. The submission will still be marked as replied.' => 'Choisissez combien de jours conserver chaque réponse après son envoi. L’envoi restera marqué comme ayant reçu une réponse.',
     'Freeform: Purging Old Submission Replies' => 'Freeform : suppression des anciennes réponses aux envois',
     '{count, number} days' => '{count, number} jours',
     'All workflows keep a history of sent replies.' => 'Tous les modes conservent l’historique des réponses envoyées.',

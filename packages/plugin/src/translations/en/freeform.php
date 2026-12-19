@@ -5096,7 +5096,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Submission not found for this form.' => 'Submission not found for this form.',
     'Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.' => 'Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.',
     'Submit Time' => 'Submit Time',
-    'Template \'{name}\' already exists' => 'Template \'{name}\' already exists',
+    'Template {name} already exists' => 'Template {name} already exists',
     'Template settings' => 'Template settings',
     'Test complete' => 'Test complete',
     'Test email failed:' => 'Test email failed:',

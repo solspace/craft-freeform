@@ -25,6 +25,7 @@
     }) }}
 
     <fieldset id="email-response-defaults" data-freeform-reply-settings{% if readOnly or not settings.allowEmailResponses %} disabled{% endif %}>
+        <craft-field-group>
         {% set replyWorkflows = {
             optional: {
                 label: 'Replies are optional',
@@ -68,15 +69,17 @@
         }, replyWorkflowInput) }}
         {% set subjectActions %}
             {% if not readOnly %}
-                <button type="button" class="btn small" data-response-alias="@subject" aria-controls="emailResponseSubject">
-                    {{ 'Insert Submission Title'|t('freeform') }}
-                </button>
+                <div class="ff-response-alias-actions">
+                    <craft-button type="button" size="small" variant="outline" data-response-alias="@subject" aria-controls="emailResponseSubject">
+                        {{ 'Insert Submission Title'|t('freeform') }}
+                    </craft-button>
+                </div>
             {% endif %}
         {% endset %}
         {{ forms.textField({
             label: 'Default Subject'|t('freeform'),
             actions: subjectActions,
-            instructions: 'Use @subject to insert the submission title.'|t('freeform'),
+            instructions: 'Use @subject to insert the submission title.'|t('freeform')|replace({'@subject': '`@subject`'}),
             instructionsPosition: 'after',
             placeholder: 'Re: @subject'|t('freeform'),
             id: 'emailResponseSubject',
@@ -88,16 +91,16 @@
         }) }}
         {% set greetingActions %}
             {% if not readOnly %}
-                <div class="flex flex-wrap gap-xs">
-                    <button type="button" class="btn small" data-response-alias="@name" aria-controls="emailResponseGreeting">{{ 'Insert Name'|t('freeform') }}</button>
-                    <button type="button" class="btn small" data-response-alias="@firstName" aria-controls="emailResponseGreeting">{{ 'Insert First Name'|t('freeform') }}</button>
+                <div class="ff-response-alias-actions">
+                    <craft-button type="button" size="small" variant="outline" data-response-alias="@firstName" aria-controls="emailResponseGreeting">{{ 'Insert First Name'|t('freeform') }}</craft-button>
+                    <craft-button type="button" size="small" variant="outline" data-response-alias="@name" aria-controls="emailResponseGreeting">{{ 'Insert Name'|t('freeform') }}</craft-button>
                 </div>
             {% endif %}
         {% endset %}
         {{ forms.textareaField({
             label: 'Default Opening Greeting'|t('freeform'),
             actions: greetingActions,
-            instructions: 'Use @name or @firstName to personalize the greeting. Freeform skips a personalized greeting when the name is unavailable.'|t('freeform'),
+            instructions: 'Use @name or @firstName to personalize the greeting. Freeform skips a personalized greeting when the name is unavailable.'|t('freeform')|replace({'@name': '`@name`', '@firstName': '`@firstName`'}),
             instructionsPosition: 'after',
             id: 'emailResponseGreeting',
             name: 'settings[emailResponseGreeting]',
@@ -119,13 +122,12 @@
         }) }}
 
         {% set retentionDays = settings.getEmailReplyRetentionDays() %}
-        {% set retentionEnabled = retentionDays or settings.errors().has('emailReplyRetentionDays') %}
         {% set retentionChoices = [1, 2, 3, 4, 5, 6, 7, 14, 30, 60, 90, 120, 180, 365] %}
         {% set customRetentionDays = retentionDays and retentionDays not in retentionChoices ? retentionDays : null %}
         {% if customRetentionDays %}
             {% set retentionChoices = retentionChoices|merge([retentionDays])|sort((a, b) => a <=> b) %}
         {% endif %}
-        {% set retentionOptions = [{value: '', label: 'Please select'|t('freeform')}] %}
+        {% set retentionOptions = [{value: '', label: 'Never'|t('freeform')}] %}
         {% for days in retentionChoices %}
             {% set retentionOptions = retentionOptions|merge([{
                 value: days,
@@ -135,40 +137,30 @@
             }]) %}
         {% endfor %}
 
-        {{ forms.lightswitchField({
-            label: 'Automatically Purge Saved Replies'|t('freeform'),
-            instructions: 'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.'|t('freeform'),
-            warning: 'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.'|t('freeform'),
-            id: 'purgeSavedReplies',
-            on: retentionEnabled,
-            toggle: 'reply-retention-period',
-            containerAttributes: {aria: {controls: 'reply-retention-period'}},
-            disabled: readOnly or not settings.allowEmailResponses,
-        }) }}
-        {{ hiddenInput('settings[emailReplyRetentionDays]', '', {
-            id: 'emailReplyRetentionOff',
-            disabled: readOnly or retentionEnabled,
-        }) }}
-        <div id="reply-retention-period" class="{{ retentionEnabled ? '' : 'hidden' }}">
+        <div class="ff-reply-retention">
             {{ forms.selectField({
-                label: 'Days After Reply Was Sent to Purge'|t('freeform'),
-                instructions: 'Choose how many days to keep each reply after it was sent.'|t('freeform'),
+                label: 'Automatically Purge Saved Replies'|t('freeform'),
+                instructions: 'Choose how many days to keep each reply after it was sent. The submission will still be marked as replied.'|t('freeform'),
                 id: 'emailReplyRetentionDays',
                 name: 'settings[emailReplyRetentionDays]',
                 options: retentionOptions,
                 value: retentionDays ?? '',
                 errors: settings.getErrors('emailReplyRetentionDays'),
-                inputAttributes: {required: true, disabled: readOnly or not retentionEnabled},
                 disabled: readOnly,
             }) }}
+            <craft-callout variant="warning" appearance="plain" inline>
+                {{ 'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.'|t('freeform') }}
+            </craft-callout>
         </div>
+        </craft-field-group>
+
     </fieldset>
 {% endblock %}
 
 {% css %}
     #email-response-defaults {
         min-inline-size: 0;
-        margin: var(--m) 0 0;
+        margin: var(--c-spacing-lg) 0 0;
         padding: 0;
         border: 0;
     }
@@ -184,10 +176,12 @@
         filter: grayscale(1);
     }
 
-    #purgeSavedReplies:disabled {
-        cursor: not-allowed;
-        filter: grayscale(1);
-        opacity: 0.6;
+    .ff-reply-retention > craft-callout {
+        margin-block-start: var(--c-spacing-xs);
+    }
+
+    .ff-reply-retention:has(option[value=""]:checked) > craft-callout {
+        display: none;
     }
 
     #email-response-defaults:disabled [data-response-alias] {
@@ -198,10 +192,11 @@
         align-items: center;
     }
 
-    #email-response-defaults [data-response-alias] {
-        display: inline-flex;
+    .ff-response-alias-actions {
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        min-height: 24px;
-        margin: 0;
+        gap: var(--c-spacing-md);
+        margin-inline-start: var(--c-spacing-md);
     }
 {% endcss %}

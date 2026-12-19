@@ -5092,7 +5092,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Submission not found for this form.' => 'Invio non trovato per questo modulo.',
     'Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.' => 'Gli invii di più moduli non possono essere esportati insieme. Seleziona gli invii di un solo modulo e riprova.',
     'Submit Time' => 'Ora di invio',
-    'Template \'{name}\' already exists' => 'Il modello «{name}» esiste già',
+    'Template {name} already exists' => 'Il modello «{name}» esiste già',
     'Template settings' => 'Impostazioni modelli',
     'Test complete' => 'Test completato',
     'Test email failed:' => 'Email di prova non riuscita:',

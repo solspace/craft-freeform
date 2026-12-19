@@ -1,9 +1,11 @@
 import { initColorPickers } from "../../../lib/color-picker";
 import { whenCpReady } from "../../../lib/cp/ready";
 import { initializeSettingsControls } from "./controls";
+import { alignDefaultSelectMenus } from "./default-select-position";
 import { initDigestSchedules } from "./digest-schedule";
 import { initializeFormBuilderSettings } from "./form-builder-settings";
 import { initScriptInsertLocation } from "./script.location";
+import { loadTemplateConversionScript } from "./templates.conversion";
 import { loadFormattingTemplatesScript } from "./templates.formatting";
 import {
   loadTemplateStorageScript,
@@ -11,16 +13,51 @@ import {
 } from "./templates.mode";
 import { initToolbarEditors } from "./toolbar";
 
+const initializedTemplateManagers = new WeakSet();
+const initTemplateManager = () => {
+  const manager = document.querySelector(".ff-template-manager");
+  if (!manager || initializedTemplateManagers.has(manager)) return;
+  initializedTemplateManagers.add(manager);
+  loadFormattingTemplatesScript(manager);
+  loadTemplateConversionScript(manager);
+  loadTemplatesModeScript(manager);
+  loadTemplateStorageScript(manager);
+};
+
+whenCpReady(initTemplateManager, ".ff-template-manager");
+document.addEventListener("freeform:cp-screen-ready", initTemplateManager);
+
+const initScriptPlacement = () => initScriptInsertLocation();
+whenCpReady(initScriptPlacement, "#script-insert-location-field");
+document.addEventListener("freeform:cp-screen-ready", initScriptPlacement);
+
+const initToolbars = () => initToolbarEditors();
+whenCpReady(initToolbars, "[data-toolbar-editor]");
+document.addEventListener("freeform:cp-screen-ready", initToolbars);
+
+whenCpReady(alignDefaultSelectMenus, ".ff-defaults-select");
+document.addEventListener("freeform:cp-screen-ready", alignDefaultSelectMenus);
+
+let firstColorPicker;
+let colorPickers = [];
+const initSettingsColorPickers = () => {
+  const first = document.querySelector("[data-ff-color-picker]");
+  if (first === firstColorPicker) return;
+  colorPickers.forEach((picker) => {
+    picker.destroy();
+  });
+  colorPickers = first ? initColorPickers() : [];
+  firstColorPicker = first;
+};
+
+whenCpReady(initSettingsColorPickers, "[data-ff-color-picker]");
+document.addEventListener("freeform:cp-screen-ready", initSettingsColorPickers);
+
 // eslint-disable no-undef
 whenCpReady(() => {
-  initColorPickers();
-  loadTemplatesModeScript();
   initializeSettingsControls();
   initializeFormBuilderSettings();
-  initToolbarEditors();
   initDigestSchedules();
-  initScriptInsertLocation();
-  loadTemplateStorageScript();
 
   const templateDefault = document.getElementById("template-default");
   templateDefault?.addEventListener("change", () => {
@@ -29,65 +66,4 @@ whenCpReady(() => {
       templateDefault.classList.contains("builder-templates");
     templateDefault.classList.toggle("hidden", !isBoth);
   });
-
-  if (typeof $ !== "function") return;
-
-  if (
-    document.getElementById("add-formatting-template") &&
-    typeof Garnish !== "undefined"
-  ) {
-    loadFormattingTemplatesScript();
-  }
-
-  const notificationsMigrator = $("#notifications-migrator");
-  if (notificationsMigrator.length) {
-    const button = $("#migrate", notificationsMigrator);
-
-    button.on({
-      click: (event) => {
-        if (
-          !confirm(
-            "Are you sure you want to migrate database notifications to file based ones?",
-          )
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          return false;
-        }
-
-        const removeDbNotifications = $(
-          "#remove-files",
-          notificationsMigrator,
-        ).is(":checked");
-
-        $.ajax({
-          url: Craft.getCpUrl("freeform/migrate/notifications/db-to-file"),
-          type: "post",
-          dataType: "json",
-          contentType: "application/json",
-          data: JSON.stringify({
-            removeDbNotifications,
-            [Craft.csrfTokenName]: Craft.csrfTokenValue,
-          }),
-          success: (response) => {
-            if (response.success) {
-              notificationsMigrator.html(
-                $(`<div class="pane">
-                  <p>
-                    <span class="checkmark-icon"></span>
-                    Migrated successfully
-                  </p>
-                </div>
-                `),
-              );
-            }
-          },
-        });
-
-        event.preventDefault();
-        event.stopPropagation();
-        return false;
-      },
-    });
-  }
 });

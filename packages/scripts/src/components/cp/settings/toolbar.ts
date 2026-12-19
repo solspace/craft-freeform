@@ -157,12 +157,20 @@ export function initToolbarEditors(root: ParentNode = document): void {
       items.addEventListener("pointerleave", resumePreview);
       items.addEventListener("focusin", resumePreview);
       const menuWrapper = element("div", "ff-toolbar-add-menu");
-      const add = button(tr("Add"), "btn small menubtn");
+      const add = combobox
+        ? document.createElement("craft-button")
+        : button(tr("Add"), "btn small menubtn");
+      if (combobox) {
+        add.textContent = tr("Add");
+        add.setAttribute("type", "button");
+        add.setAttribute("size", "small");
+        add.setAttribute("variant", "outline");
+      }
       add.setAttribute("aria-label", tr("Add toolbar button"));
       add.setAttribute("aria-haspopup", "menu");
       add.setAttribute("aria-expanded", "false");
       add.dataset.toolbarAdd = "true";
-      add.disabled = readonly;
+      add.toggleAttribute("disabled", Boolean(readonly));
       const choices = element("div", "menu ff-toolbar-add-options");
       choices.id = `ff-toolbar-add-menu-${++toolbarMenuId}`;
       choices.setAttribute("role", "menu");
@@ -175,8 +183,8 @@ export function initToolbarEditors(root: ParentNode = document): void {
         add.setAttribute("aria-expanded", "false");
         if (restoreFocus) add.focus();
       };
-      const openChoices = (focusLast = false) => {
-        if (add.disabled) return;
+      const openChoices = (focus: "first" | "last" | null = null) => {
+        if (readonly) return;
         choices.hidden = false;
         add.setAttribute("aria-expanded", "true");
         const rect = add.getBoundingClientRect();
@@ -186,9 +194,11 @@ export function initToolbarEditors(root: ParentNode = document): void {
           below < Math.min(320, choices.scrollHeight) + 12 && above > below;
         choices.classList.toggle("opens-up", opensUp);
         choices.style.maxHeight = `${Math.max(100, Math.min(320, (opensUp ? above : below) - 12))}px`;
-        const options =
-          choices.querySelectorAll<HTMLButtonElement>("[role=menuitem]");
-        options[focusLast ? options.length - 1 : 0]?.focus();
+        if (focus) {
+          const options =
+            choices.querySelectorAll<HTMLButtonElement>("[role=menuitem]");
+          options[focus === "last" ? options.length - 1 : 0]?.focus();
+        }
       };
       const toolbarRow = element("div", "ff-toolbar-row");
       toolbarRow.append(items, menuWrapper);
@@ -234,7 +244,6 @@ export function initToolbarEditors(root: ParentNode = document): void {
           { value: "|", label: "Divider", symbol: "│" },
           ...buttons.filter((choice) => !tokens?.includes(choice.value)),
         ];
-        add.disabled = readonly;
         available.forEach((choice) => {
           const label = tr(choice.label);
           const option = button("", "ff-toolbar-add-option");
@@ -452,14 +461,14 @@ export function initToolbarEditors(root: ParentNode = document): void {
         render();
         if (rawMode) input.focus();
       });
-      add.addEventListener("click", () => {
-        if (choices.hidden) openChoices();
+      add.addEventListener("click", (event) => {
+        if (choices.hidden) openChoices(event.detail === 0 ? "first" : null);
         else closeChoices();
       });
       add.addEventListener("keydown", (event) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
-          openChoices(event.key === "ArrowUp");
+          openChoices(event.key === "ArrowUp" ? "last" : "first");
         }
       });
       choices.addEventListener("keydown", (event) => {

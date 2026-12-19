@@ -5,7 +5,7 @@ return [
     'Enable this to automatically delete sent replies saved in Freeform. The submission will still be marked as replied.' => 'Schakel dit in om verzonden antwoorden die in Freeform zijn opgeslagen automatisch te verwijderen. De inzending blijft gemarkeerd als beantwoord.',
     'Saving with this enabled permanently deletes saved replies once they reach the selected age, including replies that are already old enough.' => 'Als u deze instelling opslaat, worden opgeslagen antwoorden definitief verwijderd zodra de gekozen bewaartermijn is verstreken. Dat geldt ook voor antwoorden die die termijn al hebben bereikt.',
     'Days After Reply Was Sent to Purge' => 'Verwijderen na dit aantal dagen sinds verzending',
-    'Choose how many days to keep each reply after it was sent.' => 'Kies hoeveel dagen u elk antwoord na verzending wilt bewaren.',
+    'Choose how many days to keep each reply after it was sent. The submission will still be marked as replied.' => 'Kies hoeveel dagen u elk antwoord na verzending wilt bewaren. De inzending blijft gemarkeerd als beantwoord.',
     'Freeform: Purging Old Submission Replies' => 'Freeform: Oude antwoorden op inzendingen verwijderen',
     '{count, number} days' => '{count, number} dagen',
     'All workflows keep a history of sent replies.' => 'Alle workflows bewaren de geschiedenis van verzonden antwoorden.',

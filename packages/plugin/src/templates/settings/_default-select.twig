@@ -1,0 +1,61 @@
+{% macro select(handle, item, name, readOnly, templateIcons, builderIcons, groupLabel) %}
+    {% set icons = {
+        processingDisplay: {button: 'rectangle', overlay: 'layer-group', both: 'clone'},
+        picker: {freeform: 'calendar-days', browser: 'globe', none: 'circle-minus'},
+        theme: {light: 'sun', dark: 'moon'},
+        limitRows: {'': 'infinity', min: 'arrow-up', max: 'arrow-down', range: 'arrows-up-down', exact: 'equals'},
+    } %}
+    <craft-select-rich class="ff-defaults-select" {{ attr({
+        name: name,
+        label: groupLabel|t('freeform') ~ ' — ' ~ item.label|t('freeform'),
+        'label-sr-only': true,
+        disabled: readOnly,
+    }) }}>
+        {% for group in item.options.toArray() %}
+            {% for option in group.children ?? [group] %}
+                {% set icon = icons[handle][option.value] ?? null %}
+                {% set image = null %}
+                {% if handle == 'formattingTemplate' %}
+                    {% set family = option.value|split('-')|first %}
+                    {% set image = group.label == 'Solspace' ? templateIcons[family] ?? null : null %}
+                    {% set icon = group.label == 'Solspace' and option.value starts with 'grid/' ? 'table-cells' : 'file-code' %}
+                {% elseif handle == 'formType' %}
+                    {% set icon = option.value ends with '\\Regular' ? 'rectangle-list' : 'list-check' %}
+                {% elseif handle in ['template', 'successTemplate'] and option.value != '' %}
+                    {% set icon = handle == 'template' ? 'envelope' : 'file-lines' %}
+                {% elseif handle in ['source', 'transform'] and option.value != '' %}
+                    {% set icon = handle == 'source' ? 'folder' : 'image' %}
+                {% elseif handle == 'max' %}
+                    {% set icon = 'star' %}
+                {% endif %}
+                <craft-option {{ attr({value: option.value, selected: option.value is same as(item.value), hint: group.children is defined and group.label == 'Custom' ? 'Custom'|t('freeform') : null}) }}>
+                    <span class="ff-defaults-option">
+                        {%- if image -%}
+                            <img src="{{ image }}" alt="" width="16" height="16">
+                        {%- elseif handle in ['successBehavior', 'duplicateCheck', 'type', 'inputType'] and builderIcons[option.value] is defined -%}
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                {% for path in builderIcons[option.value] %}
+                                    <path {{ attr({d: path.d, 'stroke-width': path.strokeWidth ?? null}) }}/>
+                                {% endfor %}
+                            </svg>
+                        {%- elseif handle == 'bannerStyle' -%}
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                                {% if option.value == 'bold' %}
+                                    <path fill="currentColor" fill-rule="evenodd" stroke="none" d="M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Zm1 5v2h10V9H7Zm0 4v2h7v-2H7Z"/>
+                                {% else %}
+                                    <rect x="3" y="4" width="18" height="16" rx="3" stroke-dasharray="2 2"/>
+                                    <path d="M7 10h10M7 14h7"/>
+                                {% endif %}
+                            </svg>
+                        {%- elseif icon -%}
+                            <craft-icon name="{{ icon }}" aria-hidden="true"></craft-icon>
+                        {%- elseif (option.color ?? '') matches '/^#[a-f0-9]{3}([a-f0-9]{3})?$/i' -%}
+                            <span class="ff-defaults-option-dot" aria-hidden="true" style="--ff-default-status-color: {{ option.color }}"></span>
+                        {%- endif -%}
+                        <span>{{ option.value == '' and option.label == '' ? 'No default set'|t('freeform') : option.label }}</span>
+                    </span>
+                </craft-option>
+            {% endfor %}
+        {% endfor %}
+    </craft-select-rich>
+{% endmacro %}

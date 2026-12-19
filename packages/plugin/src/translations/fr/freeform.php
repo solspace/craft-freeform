@@ -5093,7 +5093,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Submission not found for this form.' => 'Soumission introuvable pour ce formulaire.',
     'Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.' => 'Les soumissions de plusieurs formulaires ne peuvent pas être exportées ensemble. Sélectionnez les soumissions d’un seul formulaire et réessayez.',
     'Submit Time' => 'Heure d’envoi',
-    'Template \'{name}\' already exists' => 'Le modèle « {name} » existe déjà',
+    'Template {name} already exists' => 'Le modèle « {name} » existe déjà',
     'Template settings' => 'Paramètres des modèles',
     'Test complete' => 'Test terminé',
     'Test email failed:' => 'Échec de l’e-mail de test :',

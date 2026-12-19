@@ -7,7 +7,7 @@ export const loadTemplatesModeScript = (root: ParentNode = document): void => {
     const selected = field.querySelector<HTMLInputElement>(
       'input[name="settings[emailTemplateMethod]"]:checked',
     );
-    globalBlock.classList.toggle("hidden", selected?.value === "form");
+    globalBlock.toggleAttribute("hidden", selected?.value === "form");
   };
   field.addEventListener("change", update);
   update();

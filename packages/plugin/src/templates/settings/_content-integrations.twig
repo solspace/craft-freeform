@@ -35,7 +35,14 @@
             <div class="ff-external-columns">
                 <span class="ff-external-column-name" aria-hidden="true">{{ 'Integration'|t('freeform') }}</span>
                 <div class="ff-content-metadata" aria-hidden="true"><span>{{ 'Supported'|t('freeform') }}</span><span>{{ 'Installed'|t('freeform') }}</span></div>
-                <button type="button" class="btn small" id="content-integrations-toggle-all" aria-controls="content-integrations-list"{{ readOnly ? ' disabled' : '' }}>{{ 'Disable all'|t('freeform') }}</button>
+                {{ ui('button', {
+                    id: 'content-integrations-toggle-all',
+                    variant: 'fill',
+                    size: 'small',
+                    label: 'Disable all'|t('freeform'),
+                    disabled: readOnly,
+                    attributes: {'aria-controls': 'content-integrations-list'},
+                }) }}
             </div>
             {% set statuses = {'available': 'Available'|t('freeform'), 'not-installed': 'Not installed'|t('freeform'), 'plugin-disabled': 'Plugin disabled'|t('freeform'), 'unsupported': 'Unsupported version'|t('freeform')} %}
             {% set alphabeticalIntegrations = externalIntegrations|sort((a, b) => a.name <=> b.name) %}
@@ -156,7 +163,7 @@
         .ff-external-column-name { grid-column: 1 / span 2; }
         .ff-external-columns .ff-content-metadata { grid-column: 3; }
         #content-integrations-toggle-all, .ff-external-row > [role="switch"] { justify-self: end; }
-        #content-integrations-toggle-all { font-weight: 400; }
+        #content-integrations-toggle-all { white-space: nowrap; }
         .ff-content-plugin-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: 0 0 36px; }
         .ff-content-plugin-icon img { width: 36px; height: 36px; display: block; object-fit: contain; }
         .ff-external-info { flex: 1; min-width: 0; }

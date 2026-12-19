@@ -19,6 +19,7 @@
     {{ csrfInput() }}
 
 
+    <craft-field-group>
     {{ booleanMenu.field({
         includeEnvVars: true,
         label: "Allow URL Prefilling"|t('freeform'),
@@ -56,25 +57,29 @@
         manual: {label: 'None (add manually)', description: 'Disables automatic insertion. Load Freeform’s scripts and styles in your templates.', path: 'm9 9-3 3 3 3m6-6 3 3-3 3'},
     } %}
     {% set scriptLocationInput %}
-        <div class="ff-choice-cards">
-            {% for location, option in scriptLocations %}
-                {% set icon %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="{{ option.path }}"/></svg>{% endset %}
-                {{ cards.compactChoice({
-                    id: 'script-location-' ~ location,
-                    name: 'settings[scriptInsertLocation]',
-                    value: location,
-                    selected: settings.scriptInsertLocation == location,
-                    recommended: location == 'footer',
-                    disabled: readOnly,
-                    label: option.label|t('freeform'),
-                    description: option.description|t('freeform'),
-                    icon: icon,
-                }) }}
-            {% endfor %}
+        <div>
+            <div class="ff-choice-cards">
+                {% for location, option in scriptLocations %}
+                    {% set icon %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="{{ option.path }}"/></svg>{% endset %}
+                    {{ cards.compactChoice({
+                        id: 'script-location-' ~ location,
+                        name: 'settings[scriptInsertLocation]',
+                        value: location,
+                        selected: settings.scriptInsertLocation == location,
+                        recommended: location == 'footer',
+                        disabled: readOnly,
+                        label: option.label|t('freeform'),
+                        description: option.description|t('freeform'),
+                        icon: icon,
+                    }) }}
+                {% endfor %}
+            </div>
+            <div data-script-insert-warning role="status" {{ settings.scriptInsertLocation != 'manual' ? 'hidden' }}>
+                <craft-callout variant="warning" appearance="plain" inline>
+                    {{ "Please ensure that you manually load Freeform's JS and CSS using the 'freeform.loadScripts()' function in your template(s)."|t('freeform') }}
+                </craft-callout>
+            </div>
         </div>
-        <p class="warning with-icon" data-script-insert-warning role="status" {{ settings.scriptInsertLocation != 'manual' ? 'hidden' }}>
-            {{ "Please ensure that you manually load Freeform's JS and CSS using the 'freeform.loadScripts()' function in your template(s)."|t('freeform') }}
-        </p>
     {% endset %}
     {{ forms.field({
         id: 'script-insert-location',
@@ -83,13 +88,15 @@
         instructions: "Choose where Freeform inserts the scripts used by forms and fields."|t('freeform'),
         errors: settings.errors().get("scriptInsertLocation"),
     }, scriptLocationInput) }}
+    </craft-field-group>
 
     {% if craft.freeform.pro %}
 
         <hr>
 
-        <h2>{{ heading.label('Save & Continue Later'|t('freeform'), 'floppy-disk') }}</h2>
+        <h2 class="cp-h2">{{ heading.label('Save & Continue Later'|t('freeform'), 'floppy-disk') }}</h2>
 
+        <craft-field-group>
         {{ forms.selectField({
             label: "Keep Saved Progress For"|t('freeform'),
             instructions: "How long to keep saved progress after it was last updated."|t('freeform'),
@@ -127,6 +134,7 @@
             disabled: readOnly,
             placeholder: "0 for unlimited"|t('freeform'),
         }) }}
+        </craft-field-group>
 
     {% endif %}
 

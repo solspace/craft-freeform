@@ -19,7 +19,7 @@ class ContentIntegrationsSettingsTemplateTest extends TestCase
             'settings' => file_get_contents(__DIR__.'/../../../templates/settings/_content-integrations.twig'),
         ]));
         $twig->addFilter(new TwigFilter('t', static fn ($text) => $text));
-        foreach (['url', 'redirectInput', 'csrfInput', 'hiddenInput'] as $name) {
+        foreach (['url', 'redirectInput', 'csrfInput', 'hiddenInput', 'ui'] as $name) {
             $twig->addFunction(new TwigFunction($name, static fn () => ''));
         }
         foreach (['css', 'js'] as $tag) {

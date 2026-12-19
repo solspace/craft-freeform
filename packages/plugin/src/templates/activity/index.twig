@@ -5,23 +5,31 @@
 {% set fullPageForm = false %}
 {% set crumbs = [{label:craft.freeform.name, url:cpUrl('freeform')}, {label:'Activity Log'|t('freeform'), url:cpUrl('freeform/activity')}] %}
 {% set categoryIcons = {system:'gear', submissions:'inbox', spam:'shield', email:'envelope', integrations:'link', forms:'sliders'} %}
-{% set outcomeColors = {error:'red', warning:'orange', notice:'sky', success:'green', info:'blue'} %}
+{% set outcomeColors = {error:'red', warning:'amber', notice:'sky', success:'green', info:'blue'} %}
 {% set outcomeFilters = activityView == 'submissions' ? {error:'Contains errors', warning:'Contains warnings', notice:'Contains notices', success:'Contains successful events', info:'Contains informational events'} : levels %}
 
 
 
-{% block actionButton %}
-    <div class="buttons ff-activity-actions">
-        {% if canConfigure %}<a class="btn" href="{{ cpUrl('freeform/settings/activity') }}"><span class="inline-flex"><span class="cp-icon" data-icon="settings" aria-hidden="true"></span><span class="label">{{ 'Configure Activity'|t('freeform') }}</span></span></a>{% endif %}
-        <a class="btn" href="{{ app('request').getRequestUri() }}"><span class="inline-flex"><span class="cp-icon" data-icon="refresh" aria-hidden="true"></span><span class="label">{{ 'Refresh'|t('freeform') }}</span></span></a>
-        {% if canManage and throughId and not unavailable %}<form method="post" action="{{ cpUrl('freeform/activity/clear') }}" class="ff-activity-clear">{{ csrfInput() }}{{ hiddenInput('throughId', throughId) }}<button class="btn" type="submit" aria-haspopup="dialog" aria-controls="activity-clear-confirmation"><span class="inline-flex"><span class="cp-icon" data-icon="trash" aria-hidden="true"></span><span class="label">{{ 'Clear activity history'|t('freeform') }}</span></span></button></form>{% endif %}
+{% set footerMeta %}
+    {% if canManage and throughId and not unavailable %}
+        <form method="post" action="{{ cpUrl('freeform/activity/clear') }}" class="ff-activity-clear">
+            {{ csrfInput() }}{{ hiddenInput('throughId', throughId) }}
+            {{ ui('button', {type:'submit', variant:'danger', icon:'trash-can', label:'Clear activity history'|t('freeform'), attributes:{'aria-haspopup':'dialog', 'aria-controls':'activity-clear-confirmation'}}) }}
+        </form>
+    {% endif %}
+{% endset %}
+
+{% set additionalButtons %}
+    <div class="flex flex-wrap items-center gap-sm">
+        {% if canConfigure %}{{ ui('button', {label:'Configure Activity'|t('freeform'), variant:'outline', icon:'gear', href:cpUrl('freeform/settings/activity')}) }}{% endif %}
+        {{ ui('button', {label:'Refresh'|t('freeform'), variant:'outline', icon:'arrows-rotate', href:app('request').getRequestUri()}) }}
     </div>
-{% endblock %}
+{% endset %}
 
 {% block content %}
 <div class="ff-activity ff-status-theme" data-activity-log>
     {% if not unavailable %}{% include 'freeform/_components/log-alert' with {counts:alertCounts, retentionDays:alertRetentionDays} only %}{% endif %}
-    {% if not activityEnabled %}<p class="warning with-icon">{{ 'Activity recording is paused. Existing events remain available until they expire or are cleared.'|t('freeform') }}</p>{% endif %}
+    {% if not activityEnabled %}<craft-callout variant="warning" appearance="plain" inline>{{ 'Activity recording is paused. Existing events remain available until they expire or are cleared.'|t('freeform') }}</craft-callout>{% endif %}
     {% if unavailable %}
         <p class="error">{{ 'Activity could not be loaded. Make sure Freeform database migrations have completed, then refresh.'|t('freeform') }}</p>
     {% else %}
@@ -38,32 +46,38 @@
         <p class="ff-activity-recording-summary"><span class="ff-activity-recording-dot {{ not activityEnabled ? 'is-paused' }}" aria-hidden="true"></span><span>{{ activityEnabled ? '{mode} recording'|t('freeform', {mode:settings.activityMode|capitalize|t('freeform')}) : 'Recording paused'|t('freeform') }}</span><span class="ff-activity-retention">{{ 'Kept for {days} days'|t('freeform', {days:settings.activityRetentionDays}) }}</span><span class="ff-activity-privacy-summary" title="{{ 'Diagnostic context excludes form answers and message bodies. Email addresses and recognized keys are masked. Sanitization is best effort.'|t('freeform') }}"><span class="cp-icon" data-icon="secure" aria-hidden="true"></span><span>{{ 'Form answers aren’t recorded'|t('freeform') }}</span></span></p>
     </div>
     <form method="get" action="{{ cpUrl('freeform/activity') }}" class="toolbar ff-activity-filters">
-        <div class="ff-activity-search texticon search icon"><input class="text fullwidth" type="search" name="q" value="{{ filters.q }}" aria-label="{{ 'Search activity'|t('freeform') }}" placeholder="{{ 'Search event type or submission ID…'|t('freeform') }}"></div>
-        <div class="ff-activity-filter ff-activity-filter-form">{{ formsUi.selectize({
-            id:'activity-filter-form', name:'formId', value:filters.formId,
-            options:[{label:'All forms'|t('freeform'), value:0, data:{status:'all'}}]|merge(forms|map((name,id) => {label:name, value:id, data:{color:formColors[id] ?? '#64748b'}})),
-            inputAttributes:{aria:{label:'Filter by form'|t('freeform')}}, selectizeOptions:{extraPlugins:false, maxOptions:100, create:false, dropdownClass:'selectize-dropdown ff-activity-filter-menu'}
+        {{ ui('input', {
+            type:'search', name:'q', value:filters.q, width:'full',
+            inputAttributes:{'aria-label':'Search activity'|t('freeform')},
+            placeholder:'Search event type or submission ID…'|t('freeform'), attributes:{class:'ff-activity-search'}
+        }) }}
+        <div class="ff-activity-filter ff-activity-filter-form">{{ formsUi.formSelect({
+            id:'activity-filter-form', name:'formId', label:'Filter by form'|t('freeform'), labelSrOnly:true, value:filters.formId ?: '',
+            options:[{label:'All forms'|t('freeform'), value:''}]|merge(forms|map((name,id) => {label:name, value:id, color:formColors[id] ?? ''})),
         }) }}</div>
-        <div class="ff-activity-filter ff-activity-filter-category">{{ formsUi.selectize({
-            id:'activity-filter-category', name:'category', value:filters.category ?: 'all',
-            options:[{label:'All activity'|t('freeform'), value:'all', data:{icon:'list'}}]|merge(names|map((name,id) => {label:name|t('freeform'), value:id, data:{icon:categoryIcons[id]}})),
-            inputAttributes:{aria:{label:'Filter by category'|t('freeform')}}, selectizeOptions:{extraPlugins:false, allowEmptyOption:false, create:false, dropdownClass:'selectize-dropdown ff-activity-filter-menu'}
+        <div class="ff-activity-filter ff-activity-filter-category">{{ ui('select-rich', {
+            id:'activity-filter-category', name:'category', label:'Filter by category'|t('freeform'), labelSrOnly:true, value:filters.category ?: 'all',
+            options:[{label:'All activity'|t('freeform'), value:'all', icon:'list'}]|merge(names|map((name,id) => {label:name|t('freeform'), value:id, icon:categoryIcons[id]})),
         }) }}</div>
-        <div class="ff-activity-filter ff-activity-filter-outcome">{{ formsUi.selectize({
-            id:'activity-filter-outcome', name:'level', value:filters.level ?: 'all',
-            options:[{label:'All outcomes'|t('freeform'), value:'all', data:{status:'all'}}]|merge(outcomeFilters|map((name,id) => {label:name|t('freeform'), value:id, data:{status:outcomeColors[id]}})),
-            inputAttributes:{aria:{label:'Filter by outcome'|t('freeform')}}, selectizeOptions:{extraPlugins:false, allowEmptyOption:false, create:false, dropdownClass:'selectize-dropdown ff-activity-filter-menu'}
+        <div class="ff-activity-filter ff-activity-filter-outcome">{{ ui('select-rich', {
+            id:'activity-filter-outcome', name:'level', label:'Filter by outcome'|t('freeform'), labelSrOnly:true, value:filters.level ?: 'all',
+            options:[{label:'All outcomes'|t('freeform'), value:'all', icon:'circle', iconColor:'gray'}]|merge(outcomeFilters|map((name,id) => {label:name|t('freeform'), value:id, icon:'circle', iconColor:outcomeColors[id]})),
         }) }}</div>
-        <div class="ff-activity-filter ff-activity-filter-resolution">{{ formsUi.selectize({
-            id:'activity-filter-resolution', name:'resolution', value:filters.resolution ?: 'all',
+        <div class="ff-activity-filter ff-activity-filter-resolution">{{ ui('select-rich', {
+            id:'activity-filter-resolution', name:'resolution', label:'Filter by resolution'|t('freeform'), labelSrOnly:true, value:filters.resolution ?: 'all',
             options:[{label:'All resolutions'|t('freeform'), value:'all'}, {label:'Unresolved'|t('freeform'), value:'open'}, {label:'Resolved'|t('freeform'), value:'resolved'}],
-            inputAttributes:{aria:{label:'Filter by resolution'|t('freeform')}}, selectizeOptions:{extraPlugins:false, allowEmptyOption:false, create:false, dropdownClass:'selectize-dropdown ff-activity-filter-menu'}
         }) }}</div>
         {{ hiddenInput('days', filters.days ?: '', {disabled:not filters.days}) }}
         {{ hiddenInput('view', activityView) }}
         {% if filters.submissionId %}{{ hiddenInput('submissionId', filters.submissionId) }}{% endif %}
-        <div class="ff-activity-filter-actions"><button type="submit" class="btn" data-activity-apply>{{ 'Apply'|t('freeform') }}</button>
-        <a href="{{ cpUrl('freeform/activity', {view:activityView}) }}" data-activity-reset class="btn {{ not (filters.q or filters.category or filters.level or filters.resolution or filters.days or filters.formId or filters.submissionId) ? 'disabled' }}" aria-disabled="{{ (filters.q or filters.category or filters.level or filters.resolution or filters.days or filters.formId or filters.submissionId) ? 'false' : 'true' }}" tabindex="{{ (filters.q or filters.category or filters.level or filters.resolution or filters.days or filters.formId or filters.submissionId) ? '0' : '-1' }}">{{ 'Reset'|t('freeform') }}</a></div>
+        <div class="ff-activity-filter-actions">
+            {{ ui('button', {type:'submit', label:'Apply'|t('freeform'), attributes:{'data-activity-apply':true}}) }}
+            {{ ui('button', {
+                href:cpUrl('freeform/activity', {view:activityView}), variant:'plain', label:'Reset'|t('freeform'),
+                disabled:not (filters.q or filters.category or filters.level or filters.resolution or filters.days or filters.formId or filters.submissionId),
+                attributes:{'data-activity-reset':true},
+            }) }}
+        </div>
     </form>
     <p class="visually-hidden" data-activity-filter-status role="status" data-loading="{{ 'Updating activity…'|t('freeform') }}" data-complete="{{ 'Activity updated.'|t('freeform') }}" data-error="{{ 'The log could not be updated. Try again using Apply.'|t('freeform') }}"></p>
     {% include 'freeform/activity/_results' %}
@@ -79,9 +93,12 @@
             <div class="ff-confirmation-message">
                 <p id="activity-export-description">{{ 'Download individual events that match your current filters, up to the latest {limit} events. Dates use UTC. Form answers and message content are excluded.'|t('freeform', {limit:exportLimit|number}) }}</p>
                 <div data-export-filters></div>
-                {{ formsUi.selectField({label:'File format'|t('freeform'), id:'activity-export-format', name:'exportFormat', value:'csv', options:[{label:'CSV', value:'csv'}, {label:'JSON', value:'json'}]}) }}
+                {{ ui('select-rich', {label:'File format'|t('freeform'), id:'activity-export-format', name:'exportFormat', value:'csv', options:[{label:'CSV', value:'csv'}, {label:'JSON', value:'json'}]}) }}
             </div>
-            <footer><button type="button" class="btn cancel" data-export-cancel autofocus>{{ 'Cancel'|t('freeform') }}</button><button type="submit" class="btn submit">{{ 'Download'|t('freeform') }}</button></footer>
+            <footer>
+                {{ ui('button', {label:'Cancel'|t('freeform'), attributes:{'data-export-cancel':true, autofocus:true}}) }}
+                {{ ui('button', {type:'submit', variant:'primary', label:'Download'|t('freeform')}) }}
+            </footer>
         </form>
     </dialog>
 

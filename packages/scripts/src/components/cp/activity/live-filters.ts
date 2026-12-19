@@ -6,6 +6,17 @@ type SearchableSelect = HTMLSelectElement & {
 };
 
 type FilterWindow = Window & { jQuery?: JQueryStatic };
+type RichSelect = HTMLElement & { value: string };
+
+export function activityFilterData(form: HTMLFormElement): FormData {
+  const data = new FormData(form);
+  for (const select of form.querySelectorAll<RichSelect>(
+    "craft-select-rich[name]",
+  )) {
+    data.set(select.getAttribute("name")!, select.value);
+  }
+  return data;
+}
 
 /** Keep the filter controls mounted while replacing only the server-rendered results. */
 export function initializeActivityFilters(
@@ -21,7 +32,9 @@ export function initializeActivityFilters(
     "[data-activity-filter-status]",
   );
   const apply = form.querySelector<HTMLButtonElement>("[data-activity-apply]");
-  const reset = form.querySelector<HTMLAnchorElement>("[data-activity-reset]");
+  const reset = form.querySelector<HTMLElement & { disabled: boolean }>(
+    "[data-activity-reset]",
+  );
   const spinner = root.querySelector<HTMLElement>("[data-activity-loading]");
   const $ = (window as FilterWindow).jQuery;
   const viewForm = root.querySelector<HTMLFormElement>(
@@ -33,7 +46,7 @@ export function initializeActivityFilters(
 
   const urlForForm = (): URL => {
     const url = new URL(form.action, window.location.href);
-    new FormData(form).forEach((value, name) => {
+    activityFilterData(form).forEach((value, name) => {
       if (
         typeof value === "string" &&
         value !== "" &&
@@ -65,7 +78,7 @@ export function initializeActivityFilters(
       .forEach((input) => {
         input.remove();
       });
-    new FormData(form).forEach((value, name) => {
+    activityFilterData(form).forEach((value, name) => {
       if (name === "view" || typeof value !== "string") return;
       const input = document.createElement("input");
       input.type = "hidden";
@@ -77,15 +90,20 @@ export function initializeActivityFilters(
   };
   const updateReset = (): void => {
     syncViewForm();
-    const data = new FormData(form);
+    const data = activityFilterData(form);
     const filtered =
       ["q", "category", "level", "resolution", "submissionId", "days"].some(
         (name) =>
           !!data.get(name) && !(name !== "q" && data.get(name) === "all"),
       ) || !!Number(data.get("formId"));
-    reset?.classList.toggle("disabled", !filtered);
-    reset?.setAttribute("aria-disabled", String(!filtered));
-    if (reset) reset.tabIndex = filtered ? 0 : -1;
+    if (reset) {
+      if (reset.matches("craft-button")) reset.disabled = !filtered;
+      else {
+        reset.classList.toggle("disabled", !filtered);
+        reset.tabIndex = filtered ? 0 : -1;
+      }
+      reset.setAttribute("aria-disabled", String(!filtered));
+    }
   };
   const cancel = (): void => {
     clearTimeout(timer);
@@ -151,7 +169,14 @@ export function initializeActivityFilters(
     else timer = setTimeout(() => void load(url, true), 350);
   };
   const onInput = (): void => changed(false);
-  const onChange = (): void => {
+  const onNativeChange = (event: Event): void => {
+    if (
+      event.target instanceof Element &&
+      event.target.matches("craft-select-rich")
+    )
+      changed(true);
+  };
+  const onLegacyChange = (): void => {
     form.querySelectorAll<SearchableSelect>("select").forEach((select) => {
       if (select.value !== "") return;
       const value = select.name === "formId" ? "0" : "all";
@@ -173,6 +198,13 @@ export function initializeActivityFilters(
       if (select.selectize) select.selectize.setValue(value, true);
       else select.value = value;
     });
+    form
+      .querySelectorAll<RichSelect>("craft-select-rich[name]")
+      .forEach((select) => {
+        const name = select.getAttribute("name")!;
+        select.value =
+          url.searchParams.get(name) || (name === "formId" ? "" : "all");
+      });
     const submission = form.querySelector<HTMLInputElement>(
       'input[name="submissionId"]',
     );
@@ -195,7 +227,10 @@ export function initializeActivityFilters(
   const onReset = (event: Event): void => {
     event.preventDefault();
     if (reset?.getAttribute("aria-disabled") === "true") return;
-    const url = new URL(reset?.href || form.action, window.location.href);
+    const url = new URL(
+      reset?.getAttribute("href") || form.action,
+      window.location.href,
+    );
     restore(url);
     void load(urlForForm(), true);
   };
@@ -221,11 +256,14 @@ export function initializeActivityFilters(
   const onResultNavigation = (event: Event): void => {
     const link =
       event.target instanceof Element
-        ? event.target.closest<HTMLAnchorElement>(".pagination a.page-link")
+        ? event.target.closest<HTMLElement>(
+            ".pagination a.page-link, [data-activity-page]",
+          )
         : null;
-    if (!link || !root.contains(link)) return;
+    const href = link?.getAttribute("href");
+    if (!link || !href || !root.contains(link)) return;
     event.preventDefault();
-    void load(new URL(link.href, window.location.href), true, true);
+    void load(new URL(href, window.location.href), true, true);
   };
   root.addEventListener("click", onResultNavigation);
   viewForm?.addEventListener("click", onViewClick);
@@ -249,9 +287,13 @@ export function initializeActivityFilters(
   });
   search?.addEventListener("input", onInput);
   form.addEventListener("submit", onSubmit);
+  form.addEventListener("change", onNativeChange);
   reset?.addEventListener("click", onReset);
-  if ($) $(form).on("change.freeformActivity", "select", onChange);
-  else form.addEventListener("change", onChange);
+  const onSelectChange = (event: Event): void => {
+    if (event.target instanceof HTMLSelectElement) onLegacyChange();
+  };
+  if ($) $(form).on("change.freeformActivity", "select", onLegacyChange);
+  else form.addEventListener("change", onSelectChange);
   window.addEventListener("popstate", onPopState);
   window.addEventListener("pagehide", cancel);
   if (apply) apply.hidden = true;
@@ -261,9 +303,10 @@ export function initializeActivityFilters(
     cancel();
     search?.removeEventListener("input", onInput);
     form.removeEventListener("submit", onSubmit);
+    form.removeEventListener("change", onNativeChange);
     reset?.removeEventListener("click", onReset);
     if ($) $(form).off(".freeformActivity");
-    else form.removeEventListener("change", onChange);
+    else form.removeEventListener("change", onSelectChange);
     window.removeEventListener("popstate", onPopState);
     window.removeEventListener("pagehide", cancel);
     viewForm?.removeEventListener("click", onViewClick);

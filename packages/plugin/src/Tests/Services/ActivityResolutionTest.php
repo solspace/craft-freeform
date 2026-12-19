@@ -160,6 +160,11 @@ class ActivityResolutionTest extends TestCase
         DB::table('freeform_activity')->insert($rows);
 
         self::assertSame(range(40, 11), array_map('intval', array_column(ActivityQuery::submissionTimeline(1, 10, $cutoff), 'id')));
+        self::assertSame('error', ActivityQuery::submissionAttention(1, 10, $cutoff));
+        DB::table('freeform_activity')->whereIn('id', [1, 7])->update(['resolvedAt' => $now]);
+        self::assertSame('warning', ActivityQuery::submissionAttention(1, 10, $cutoff));
+        DB::table('freeform_activity')->whereIn('id', [2, 3, 4])->update(['resolvedAt' => $now]);
+        self::assertNull(ActivityQuery::submissionAttention(1, 10, $cutoff));
     }
 
     public function testResolvingRequiresActivityManagementPermission(): void

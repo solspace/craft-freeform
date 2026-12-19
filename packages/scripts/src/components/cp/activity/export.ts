@@ -1,3 +1,5 @@
+import { activityFilterData } from "./live-filters";
+
 /** Export controls remain outside the replaceable results so filters stay current. */
 export function initializeActivityExport(root: HTMLElement): void {
   const dialog = root.querySelector<HTMLDialogElement>(
@@ -20,7 +22,7 @@ export function initializeActivityExport(root: HTMLElement): void {
     if (!button || button.disabled || dialog.open) return;
     opener = button;
     holder.replaceChildren();
-    new FormData(filters).forEach((value, name) => {
+    activityFilterData(filters).forEach((value, name) => {
       if (
         typeof value !== "string" ||
         !["q", "category", "level", "formId", "submissionId"].includes(name)

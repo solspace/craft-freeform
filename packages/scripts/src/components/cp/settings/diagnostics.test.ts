@@ -2,19 +2,21 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const source = readFileSync(
-  path.resolve("src/components/cp/settings/diagnostics.js"),
-  "utf8",
-);
 const built = readFileSync(
   path.resolve("../plugin/src/Resources/js/scripts/cp/settings/diagnostics.js"),
   "utf8",
 );
 
-for (const [name, script] of [
-  ["source", source],
-  ["built asset", built],
-]) {
+for (const name of ["source", "built asset"]) {
+  const initialize = async () => {
+    if (name === "source") {
+      vi.resetModules();
+      await import("./diagnostics.js");
+    } else {
+      new Function(built)();
+    }
+  };
+
   describe(`diagnostics copy button (${name})`, () => {
     let button: HTMLButtonElement;
     let report: HTMLTextAreaElement;
@@ -22,13 +24,13 @@ for (const [name, script] of [
     let status: HTMLElement;
     let writeText: ReturnType<typeof vi.fn>;
 
-    beforeEach(() => {
+    beforeEach(async () => {
       vi.useFakeTimers();
       document.body.innerHTML = `
-        <button id="freeform-copy-diagnostics" data-copied-label="Copied!">Copy Support Report</button>
+        <button id="freeform-copy-diagnostics">Copy Support Report</button>
+        <span id="freeform-diagnostic-copy-status" role="status"></span>
         <div id="freeform-diagnostics" data-copy-success="Report copied." data-copy-fallback="Copy using your keyboard.">
           <details class="ff-diag-report"><textarea id="freeform-diagnostic-report" readonly>Freeform Diagnostics\nWarning: check settings</textarea></details>
-          <p id="freeform-diagnostic-copy-status" role="status"></p>
         </div>`;
       button = document.querySelector("button")!;
       report = document.querySelector("textarea")!;
@@ -39,7 +41,7 @@ for (const [name, script] of [
         configurable: true,
         value: { writeText },
       });
-      new Function(script)();
+      await initialize();
     });
 
     afterEach(() => {
@@ -48,17 +50,17 @@ for (const [name, script] of [
       document.body.innerHTML = "";
     });
 
-    it("copies the full report and restores the button after three seconds", async () => {
+    it("copies the full report and shows confirmation for three seconds", async () => {
       button.click();
       await Promise.resolve();
       expect(writeText).toHaveBeenCalledWith(report.value);
-      expect(button.textContent).toBe("Copied!");
+      expect(button.textContent).toBe("Copy Support Report");
       expect(status.textContent).toBe("Report copied.");
       expect(disclosure.open).toBe(false);
       vi.advanceTimersByTime(2999);
-      expect(button.textContent).toBe("Copied!");
+      expect(status.textContent).toBe("Report copied.");
       vi.advanceTimersByTime(1);
-      expect(button.textContent).toBe("Copy Support Report");
+      expect(status.textContent).toBe("");
     });
 
     it("restarts the feedback timer when copying again", async () => {
@@ -68,9 +70,9 @@ for (const [name, script] of [
       button.click();
       await Promise.resolve();
       vi.advanceTimersByTime(2000);
-      expect(button.textContent).toBe("Copied!");
+      expect(status.textContent).toBe("Report copied.");
       vi.advanceTimersByTime(1000);
-      expect(button.textContent).toBe("Copy Support Report");
+      expect(status.textContent).toBe("");
     });
 
     it.each(["rejected", "unavailable"])(
@@ -94,9 +96,9 @@ for (const [name, script] of [
       },
     );
 
-    it("safely skips pages without the diagnostics report", () => {
+    it("safely skips pages without the diagnostics report", async () => {
       document.body.innerHTML = "";
-      expect(() => new Function(script)()).not.toThrow();
+      await expect(initialize()).resolves.toBeUndefined();
     });
   });
 }

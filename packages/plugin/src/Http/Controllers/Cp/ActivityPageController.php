@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\I18N;
 use CraftCms\Cms\Support\Flash;
 use CraftCms\Cms\Support\Url;
@@ -10,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
@@ -83,7 +85,7 @@ final class ActivityPageController
         ]);
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request): CpScreenResponse|Response
     {
         $this->requireActivityAccess();
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, ActivityLegacyAsset::class);
@@ -178,6 +180,18 @@ final class ActivityPageController
                 || PermissionHelper::checkPermission(PermissionHelper::prepareNestedPermission(Freeform::PERMISSION_FORMS_MANAGE, $selected['formId']));
         }
 
+        $submissionUrl = null;
+        if ($canReadSubmission && $selected['submissionId']) {
+            $isSpam = DB::table(Submission::TABLE_STD)
+                ->where('id', $selected['submissionId'])
+                ->where('formId', $selected['formId'])
+                ->value('isSpam')
+            ;
+            if (null !== $isSpam) {
+                $submissionUrl = Url::cpUrl('freeform/'.($isSpam ? 'spam' : 'submissions').'/'.$selected['submissionId']);
+            }
+        }
+
         $formColors = [];
         if ($resultsOnly) {
             $formIds = array_values(array_unique(array_filter(array_column($rows, 'formId'))));
@@ -222,7 +236,7 @@ final class ActivityPageController
             $alertCounts = ['error' => $activity->getErrorCount(), 'warning' => $activity->getOperationalWarningCount()];
         }
 
-        $html = $this->renderCpTemplate($resultsOnly ? 'freeform/activity/_results' : 'freeform/activity/index', [
+        $variables = [
             'alertCounts' => $alertCounts,
             'alertRetentionDays' => max(1, min(365, $settings->activityRetentionDays)),
             'names' => ActivityPolicy::CATEGORY_LABELS,
@@ -248,19 +262,19 @@ final class ActivityPageController
             'formColors' => $formColors,
             'canConfigure' => $this->settings->isAllowAdminEdit() && PermissionHelper::checkPermission(Freeform::PERMISSION_SETTINGS_ACCESS),
             'canManage' => PermissionHelper::checkPermission(Freeform::PERMISSION_ACTIVITY_MANAGE),
-            'canReadSubmission' => $canReadSubmission,
+            'submissionUrl' => $submissionUrl,
             'canManageForm' => $canManageForm,
             'canAccessIntegrations' => PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_ACCESS),
-        ]);
+        ];
 
-        if (200 !== $status) {
-            $html->setStatusCode($status);
+        if (!$resultsOnly) {
+            return $this->renderCpScreen('freeform/activity/index', $variables);
         }
 
-        return $html;
+        return $this->renderCpTemplate('freeform/activity/_results', $variables)->setStatusCode($status);
     }
 
-    public function settings(): Response
+    public function settings(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_SETTINGS_ACCESS);
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, ActivityLegacyAsset::class);
@@ -268,7 +282,7 @@ final class ActivityPageController
         return $this->renderSettings($this->settings->getSettingsModel());
     }
 
-    public function saveSettings(Request $request): RedirectResponse|Response
+    public function saveSettings(Request $request): CpScreenResponse|RedirectResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_SETTINGS_ACCESS);
         if (!$this->settings->isAllowAdminEdit()) {
@@ -462,11 +476,11 @@ final class ActivityPageController
         }
     }
 
-    private function renderSettings(object $settings): Response
+    private function renderSettings(object $settings): CpScreenResponse|Response
     {
         SoftAssetRegistrar::register(SettingsCardsLegacyAsset::class);
 
-        return $this->renderCpTemplate('freeform/settings/activity', [
+        return $this->renderCpScreen('freeform/settings/activity', [
             'settings' => $settings,
             'loggingStyle' => $settings->getEffectiveLoggingStyle(),
             'readOnly' => !$this->settings->isAllowAdminEdit(),

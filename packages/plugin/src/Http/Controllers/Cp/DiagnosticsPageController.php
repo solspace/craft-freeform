@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Template;
 use CraftCms\Cms\View\TemplateMode;
 use Illuminate\Http\JsonResponse;
@@ -49,23 +50,23 @@ final class DiagnosticsPageController
         private readonly PreflightService $preflight,
     ) {}
 
-    public function index(): Response
+    public function index(): CpScreenResponse|Response
     {
         $this->requireSettingsAccess();
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, DiagnosticsLegacyAsset::class);
 
-        return $this->renderCpTemplate(
+        return $this->renderCpScreen(
             'freeform/settings/_diagnostics',
             DiagnosticsPageContext::index($this->diagnostics),
         );
     }
 
-    public function craftPreflight(): Response
+    public function craftPreflight(): CpScreenResponse|Response
     {
         $this->requireSettingsAccess();
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, DiagnosticsLegacyAsset::class);
 
-        return $this->renderCpTemplate(
+        return $this->renderCpScreen(
             'freeform/settings/_craft-preflight',
             DiagnosticsPageContext::preflight($this->preflight),
         );

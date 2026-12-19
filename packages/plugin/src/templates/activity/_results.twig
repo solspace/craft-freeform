@@ -30,7 +30,12 @@
                                 {% set resolved = scope == 'submission' ? selected.isResolved : selected.resolvedAt is not empty %}
                                 <form method="post" action="{{ cpUrl('freeform/activity/resolve') }}" class="ff-activity-resolution">
                                     {{ csrfInput() }}{{ hiddenInput('eventId', selected.id) }}{{ hiddenInput('throughId', throughId) }}{{ hiddenInput('scope', scope) }}{{ hiddenInput('resolved', resolved ? '0' : '1') }}{{ hiddenInput('redirect', app('request').getRequestUri()|hash) }}
-                                    <button type="submit" class="btn ff-activity-related {{ not resolved and scope == 'event' ? 'ff-activity-resolve-button' }}">{% if not resolved and scope == 'event' %}<span data-icon="check" aria-hidden="true"></span>{% endif %}<span>{{ (scope == 'submission' ? (resolved ? 'Reopen submission issues' : 'Resolve submission issues') : (resolved ? 'Reopen event' : 'Mark resolved'))|t('freeform') }}</span></button>
+                                    {{ ui('button', {
+                                        type:'submit',
+                                        icon:resolved ? 'rotate-left' : 'check',
+                                        variant:not resolved and scope == 'event' ? 'primary' : 'fill',
+                                        label:(scope == 'submission' ? (resolved ? 'Reopen submission issues' : 'Resolve submission issues') : (resolved ? 'Reopen event' : 'Mark resolved'))|t('freeform'),
+                                    }) }}
                                 </form>
                             {% endfor %}
                         </div>
@@ -41,18 +46,49 @@
                     {% if selected.context %}<section class="ff-activity-context-panel"><h3 class="ff-activity-section-label">{{ 'Event context'|t('freeform') }}</h3><dl class="ff-activity-facts ff-activity-context">{% for label,value in selected.context %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></section>{% endif %}
                     {% if selected.changes %}<section class="ff-activity-context-panel"><h3 class="ff-activity-section-label">{{ 'Changes recorded'|t('freeform') }}</h3><dl class="ff-activity-facts ff-activity-changes">{% for label,count in selected.changes %}<dt>{{ label }}</dt><dd>{{ count }}</dd>{% endfor %}</dl></section>{% endif %}
                     {% if selected.event == 'form-change' and selected.metadata.summaryIncomplete is defined %}<p class="light">{{ 'This summary may be missing some changes. It covers fields, pages, form settings, notifications, and integrations.'|t('freeform') }}</p>{% endif %}
-                    <dl class="ff-activity-facts ff-activity-record-facts"><dt>{{ 'Event'|t('freeform') }}</dt><dd>#{{ selected.id }}</dd>{% if selected.metadata.failedSince is defined %}<dt>{{ 'Identified'|t('freeform') }}</dt><dd>{{ selected.metadata.failedSince|datetime('short') }}</dd>{% endif %}<dt>{{ (selected.event == 'integration-recovered' ? 'Recovered' : 'Recorded')|t('freeform') }}</dt><dd>{{ selected.dateCreated|datetime('short') }}</dd><dt>{{ 'Category'|t('freeform') }}</dt><dd>{{ (names[selected.category] ?? selected.category)|t('freeform') }}</dd>{% if selected.formId %}<dt>{{ 'Form'|t('freeform') }}</dt><dd>{{ forms[selected.formId] ?? 'Deleted form'|t('freeform') }} <span class="light">#{{ selected.formId }}</span></dd>{% endif %}{% if selected.submissionId %}<dt>{{ 'Submission'|t('freeform') }}</dt><dd>{% if canReadSubmission %}<a href="{{ cpUrl('freeform/submissions/' ~ selected.submissionId) }}">#{{ selected.submissionId }}</a>{% else %}#{{ selected.submissionId }}{% endif %}</dd>{% endif %}</dl>
+                    <dl class="ff-activity-facts ff-activity-record-facts"><dt>{{ 'Event'|t('freeform') }}</dt><dd>#{{ selected.id }}</dd>{% if selected.metadata.failedSince is defined %}<dt>{{ 'Identified'|t('freeform') }}</dt><dd>{{ selected.metadata.failedSince|datetime('short') }}</dd>{% endif %}<dt>{{ (selected.event == 'integration-recovered' ? 'Recovered' : 'Recorded')|t('freeform') }}</dt><dd>{{ selected.dateCreated|datetime('short') }}</dd><dt>{{ 'Category'|t('freeform') }}</dt><dd>{{ (names[selected.category] ?? selected.category)|t('freeform') }}</dd>{% if selected.formId %}<dt>{{ 'Form'|t('freeform') }}</dt><dd>{{ forms[selected.formId] ?? 'Deleted form'|t('freeform') }} <span class="light">#{{ selected.formId }}</span></dd>{% endif %}{% if selected.submissionId %}<dt>{{ 'Submission'|t('freeform') }}</dt><dd>{% if submissionUrl %}<a href="{{ submissionUrl }}">#{{ selected.submissionId }}</a>{% else %}#{{ selected.submissionId }}{% endif %}</dd>{% endif %}</dl>
                     <div class="ff-activity-detail-actions">
-                        {% if selected.submissionId %}<a class="btn ff-activity-related" href="{{ cpUrl('freeform/activity', {submissionId:selected.submissionId, formId:selected.formId}) }}">{{ 'View submission activity'|t('freeform') }} <span aria-hidden="true">→</span></a>{% endif %}
-                        {% if selected.category == 'integrations' and canAccessIntegrations %}<a class="btn" href="{{ cpUrl('freeform/integrations') }}">{{ 'Review integrations'|t('freeform') }}</a>{% endif %}
-                        {% if selected.category == 'email' and canManageForm and forms[selected.formId] is defined %}<a class="btn" href="{{ cpUrl('freeform/forms/' ~ selected.formId ~ '/notifications') }}">{{ 'Review notifications'|t('freeform') }}</a>{% endif %}
+                        {% if selected.submissionId %}{{ ui('button', {label:'View submission activity'|t('freeform'), href:cpUrl('freeform/activity', {submissionId:selected.submissionId, formId:selected.formId}), icon:'arrow-right', iconPosition:'suffix'}) }}{% endif %}
+                        {% if selected.category == 'integrations' and canAccessIntegrations %}{{ ui('button', {label:'Review integrations'|t('freeform'), href:cpUrl('freeform/integrations')}) }}{% endif %}
+                        {% if selected.category == 'email' and canManageForm and forms[selected.formId] is defined %}{{ ui('button', {label:'Review notifications'|t('freeform'), href:cpUrl('freeform/forms/' ~ selected.formId ~ '/notifications')}) }}{% endif %}
                     </div>
                     {% if timeline %}<section class="ff-activity-timeline"><div class="ff-activity-timeline-heading"><h3>{{ 'Submission timeline'|t('freeform') }}</h3><span class="ff-activity-count">{{ timeline|length }}</span></div><p class="light">{{ 'Latest 30 recorded events'|t('freeform') }}</p><ol>{% for step in timeline %}<li><a data-level="{{ step.level }}" class="ff-activity-timeline-step {{ step.isResolved ? 'is-resolved' }} {{ selected.id == step.id ? 'is-current' }}" href="{{ cpUrl('freeform/activity', filters|merge(activityView == 'events' ? {before:0, view:'submissions', submissionId:step.submissionId, formId:step.formId, eventId:step.id} : {before:before, after:after, page:pageNumber, eventId:step.id})) }}" {{ selected.id == step.id ? 'aria-current="true"' }}>{{ activityIcons.glyph(step.event, step.level) }}<span><strong>{{ step.title }}{% if step.isResolved %} <span class="ff-activity-resolved">{{ 'Resolved'|t('freeform') }}</span>{% endif %}</strong><time datetime="{{ step.dateCreated|date('c', 'UTC') }}">{{ step.dateCreated|datetime('short') }}</time></span></a></li>{% endfor %}</ol></section>{% endif %}
-                    <details class="ff-activity-technical"><summary>{{ 'Technical details'|t('freeform') }}</summary><pre><code class="language-json" data-activity-json>{{ {eventId:selected.id, type:selected.event, recordedAt:selected.recordedAt, resolvedAt:selected.resolvedAt, formId:selected.formId, submissionId:selected.submissionId, metadata:selected.metadata}|json_encode(jsonOptions) }}</code></pre><p>{{ 'Technical details may include sanitized messages, masked email addresses or key fragments, and stack locations. Sanitization is best effort. Review details before sharing.'|t('freeform') }}</p></details>
-                    <button class="btn ff-activity-copy" type="button" data-activity-copy="{{ {eventId:selected.id, type:selected.event, recordedAt:selected.recordedAt, resolvedAt:selected.resolvedAt, formId:selected.formId, submissionId:selected.submissionId, metadata:selected.metadata}|json_encode(jsonOptions) }}"><span data-icon="clipboard" aria-hidden="true"></span>{{ 'Copy support summary'|t('freeform') }}</button><p class="ff-activity-copy-status" data-copy-status role="status" data-success="{{ 'Support summary copied.'|t('freeform') }}" data-failure="{{ 'Copy unavailable. Select the text in Technical details to copy it.'|t('freeform') }}"></p>
+                    <details class="ff-activity-technical"><summary><craft-icon name="chevron-right" aria-hidden="true"></craft-icon>{{ 'Technical details'|t('freeform') }}</summary><pre><code class="language-json" data-activity-json>{{ {eventId:selected.id, type:selected.event, recordedAt:selected.recordedAt, resolvedAt:selected.resolvedAt, formId:selected.formId, submissionId:selected.submissionId, metadata:selected.metadata}|json_encode(jsonOptions) }}</code></pre><p>{{ 'Technical details may include sanitized messages, masked email addresses or key fragments, and stack locations. Sanitization is best effort. Review details before sharing.'|t('freeform') }}</p></details>
+                    {{ ui('button', {
+                        label:'Copy support summary'|t('freeform'), icon:'clipboard',
+                        attributes:{
+                            class:'ff-activity-copy',
+                            'data-activity-copy':{eventId:selected.id, type:selected.event, recordedAt:selected.recordedAt, resolvedAt:selected.resolvedAt, formId:selected.formId, submissionId:selected.submissionId, metadata:selected.metadata}|json_encode(jsonOptions),
+                        },
+                    }) }}<p class="ff-activity-copy-status" data-copy-status role="status" data-success="{{ 'Support summary copied.'|t('freeform') }}" data-failure="{{ 'Copy unavailable. Select the text in Technical details to copy it.'|t('freeform') }}"></p>
                 </div>
             {% else %}<div class="ff-activity-detail-placeholder">{{ activityIcons.glyph('integration-response', 'info') }}<h3>{{ 'Event details'|t('freeform') }}</h3><p>{{ 'Select an event to inspect its outcome and related submission timeline.'|t('freeform') }}</p></div>{% endif %}
         </aside>
     </div>
-    <div class="ff-activity-bottom">{% include '_includes/pagination' with {pageInfo:pageInfo, itemLabel:activityView == 'events' ? 'event'|t('freeform') : 'activity'|t('freeform'), itemsLabel:activityView == 'events' ? 'events'|t('freeform') : 'activities'|t('freeform')} only %}<button class="btn" type="button" data-activity-export aria-haspopup="dialog" aria-controls="activity-export-dialog" {{ not total ? 'disabled' }}>{{ 'Export…'|t('freeform') }}</button></div>
+    <div class="ff-activity-bottom">
+        {% set item = activityView == 'events' ? 'event'|t('freeform') : 'activity'|t('freeform') %}
+        {% set items = activityView == 'events' ? 'events'|t('freeform') : 'activities'|t('freeform') %}
+        <div class="flex items-center gap-sm">
+            <nav aria-label="{{ 'Pagination'|t('app') }}">
+                <craft-button-group>
+                    {% for page in [
+                        {url:pageInfo.prevUrl, icon:'chevron-left', label:'Previous Page'|t('app')},
+                        {url:pageInfo.nextUrl, icon:'chevron-right', label:'Next Page'|t('app')},
+                    ] %}
+                        {{ ui('button', {
+                            href:page.url, disabled:not page.url, icon:page.icon, accessibleName:page.label,
+                            attributes:{title:page.label, 'data-activity-page':page.url ? true : null},
+                        }) }}
+                    {% endfor %}
+                </craft-button-group>
+            </nav>
+            <span>{{ pageInfo.total
+                ? '{first, number}-{last, number} of {total, number} {total, plural, =1{{item}} other{{items}}}'|t('app', {first:pageInfo.first, last:pageInfo.last, total:pageInfo.total, item, items})
+                : 'No results'|t('app') }}</span>
+        </div>
+        {{ ui('button', {
+            label:'Export…'|t('freeform'), icon:'arrow-down-to-line', disabled:not total,
+            attributes:{'data-activity-export':true, 'aria-haspopup':'dialog', 'aria-controls':'activity-export-dialog'},
+        }) }}
+    </div>
     </div>

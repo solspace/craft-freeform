@@ -9,17 +9,26 @@ use Solspace\Freeform\Freeform;
 /** The feed and downloads share one validated filter contract. */
 class ActivityQuery
 {
+    public const SUBMISSION_TIMELINE_LIMIT = 30;
+
     public static function submissionTimeline(?int $formId, int $submissionId, string $cutoff): array
     {
-        return DB::table('freeform_activity')
-            ->where('formId', $formId)
-            ->where('submissionId', $submissionId)
-            ->where('dateCreated', '>=', $cutoff)
+        return self::forSubmission($formId, $submissionId, $cutoff)
             ->orderByDesc('id')
-            ->limit(30)
+            ->limit(self::SUBMISSION_TIMELINE_LIMIT)
             ->get()
             ->map(static fn (object $row): array => (array) $row)
             ->all()
+        ;
+    }
+
+    public static function submissionAttention(?int $formId, int $submissionId, string $cutoff): ?string
+    {
+        return self::forSubmission($formId, $submissionId, $cutoff)
+            ->whereNull('resolvedAt')
+            ->whereIn('level', ['error', 'warning'])
+            ->orderByRaw("CASE WHEN level = 'error' THEN 0 ELSE 1 END")
+            ->value('level')
         ;
     }
 
@@ -60,5 +69,14 @@ class ActivityQuery
         }
 
         return $query;
+    }
+
+    private static function forSubmission(?int $formId, int $submissionId, string $cutoff): Builder
+    {
+        return DB::table('freeform_activity')
+            ->where('formId', $formId)
+            ->where('submissionId', $submissionId)
+            ->where('dateCreated', '>=', $cutoff)
+        ;
     }
 }

@@ -324,6 +324,17 @@
   }
 }
 
+.ff-diag-copy-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--c-spacing-sm) var(--c-spacing-md);
+
+  > craft-button { flex: none; }
+  > [data-state="success"] { color: var(--c-color-success-on-quiet); }
+}
+
 // Keep legacy styles above for Craft Preflight, which shares this asset bundle.
 #freeform-diagnostics {
   // Scope legacy diagnostic variables to Craft 6's current theme palette.
@@ -345,6 +356,7 @@
   --warning-color: var(--c-color-warning-on-normal);
   --notice-color: var(--c-color-info-on-normal);
   --link-color: var(--c-color-accent-on-quiet);
+  --ff-diag-danger-text: var(--c-status-expired-text, var(--ff-status-error-fg));
 
   code {
     padding: 1px 5px;
@@ -459,13 +471,13 @@
 
     &.item-suggestions .diag-check {
       display: inline-block;
-      background: light-dark(var(--yellow-500, #eab308), var(--ff-status-warning-mark));
+      background: var(--ff-status-warning-mark);
       box-shadow: none;
     }
 
     &.item-warnings .diag-check {
       display: inline-block;
-      background: light-dark(var(--error-color), var(--ff-status-error-fg));
+      background: var(--ff-diag-danger-text);
       box-shadow: none;
     }
   }
@@ -486,7 +498,7 @@
 
     &.diag-enabled,
     &.is-pass {
-      background: light-dark(var(--enabled-color), var(--ff-status-success-fg));
+      background: var(--ff-status-success-fg);
     }
 
     &.diag-disabled,
@@ -502,7 +514,7 @@
 
     &.diag-warning,
     &.is-error {
-      background: light-dark(var(--error-color), var(--ff-status-error-fg));
+      background: var(--ff-diag-danger-text);
     }
 
     &.diag-spacer {
@@ -517,14 +529,14 @@
     line-height: 1.5;
 
     .suggestionvalidator {
-      color: light-dark(var(--yellow-700, #a16207), var(--ff-status-warning-fg));
+      color: var(--ff-status-warning-fg);
     }
 
     .noticevalidator,
     .warningnoticevalidator { color: var(--ff-status-notice-fg); }
 
     .warningvalidator {
-      color: var(--ff-status-error-fg);
+      color: var(--ff-diag-danger-text);
     }
 
     a {
@@ -558,9 +570,18 @@
     }
   }
 
-  .ff-diag-report textarea {
-    font-family: monospace;
-    resize: vertical;
+  .ff-diag-report {
+    craft-textarea {
+      display: block;
+      inline-size: 100%;
+    }
+
+    textarea {
+      box-sizing: border-box;
+      inline-size: 100%;
+      font-family: monospace;
+      resize: vertical;
+    }
   }
 
   .ff-diag-health-intro {
@@ -580,6 +601,7 @@
     flex-wrap: wrap;
     gap: 12px 20px;
     padding: 16px;
+    background: var(--ff-panel-header-bg);
   }
 
   .ff-diag-health-title {
@@ -641,15 +663,15 @@
     }
 
     &.is-success::before {
-      background: light-dark(var(--enabled-color), var(--ff-status-success-fg));
+      background: var(--ff-status-success-fg);
     }
 
     &.is-warning::before {
-      background: light-dark(var(--yellow-500, #eab308), var(--ff-status-warning-mark));
+      background: var(--ff-status-warning-mark);
     }
 
     &.is-error::before {
-      background: light-dark(var(--error-color), var(--ff-status-error-fg));
+      background: var(--ff-diag-danger-text);
     }
 
     &.is-info::before,
@@ -685,19 +707,47 @@
     }
   }
 
+  #freeform-database-scan-results {
+    > .ff-diag-items {
+      margin-block-start: var(--c-spacing-lg);
+    }
+
+    .ff-diag-item.item-warnings .diag-check {
+      background: var(--ff-status-warning-mark);
+    }
+
+    .ff-diag-notes {
+      margin-block-start: var(--c-spacing-sm);
+      padding-inline-start: calc(0.6rem + 7px);
+      font-size: var(--c-text-sm);
+
+      .warningvalidator {
+        color: var(--c-text-default);
+      }
+
+      ul {
+        margin-block: var(--c-spacing-sm);
+        padding-inline-start: var(--c-spacing-lg);
+        list-style: disc;
+      }
+
+      p {
+        margin-block: var(--c-spacing-sm) 0;
+      }
+
+      a {
+        color: var(--c-text-link);
+      }
+    }
+  }
+
   .ff-diag-scan-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
-
-    > .spinner {
-      --size: 20px;
-      flex: 0 0 20px;
-      width: 20px;
-      height: 20px;
-      margin: 0;
-      padding: 0;
-    }
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-inline-start: auto;
   }
 
   .ff-diag-scan-feedback {
@@ -824,11 +874,11 @@
     }
 
     .is-warning {
-      color: light-dark(var(--yellow-700, #a16207), var(--ff-status-warning-fg));
+      color: var(--ff-status-warning-fg);
     }
 
     .is-error {
-      color: light-dark(var(--error-color), var(--ff-status-error-fg));
+      color: var(--ff-diag-danger-text);
     }
   }
 

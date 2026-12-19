@@ -9,7 +9,10 @@
 {% set title = "Diagnostics"|t("freeform") %}
 
 {% block actionButton %}
-    <button type="button" class="btn" id="freeform-copy-diagnostics" data-copied-label="{{ 'Copied!'|t('freeform')|e('html_attr') }}">{{ 'Copy Support Report'|t('freeform') }}</button>
+    <div class="ff-diag-copy-actions">
+        <span id="freeform-diagnostic-copy-status" role="status" aria-live="polite"></span>
+        <craft-button type="button" variant="outline" icon="copy" id="freeform-copy-diagnostics">{{ 'Copy Support Report'|t('freeform') }}</craft-button>
+    </div>
 {% endblock %}
 
 {% macro status(status, label) %}
@@ -174,10 +177,9 @@
                             <h2 id="{{ scan.id }}-heading"><button type="button" class="ff-diag-health-toggle" aria-expanded="false" aria-controls="{{ scan.id }}-body">{{ heading.label(scan.title, scan.icon) }}</button></h2>
                             <p>{{ scan.summary }}</p>
                         </div>
-                        <span class="ff-diag-health-status" id="{{ scan.id }}-badge" role="status" aria-live="polite">{{ 'Not checked'|t('freeform') }}</span>
                         <div class="ff-diag-scan-actions">
-                            <button type="button" class="btn" id="{{ scan.id }}-button" aria-describedby="{{ scan.id }}-heading">{{ 'Run Check'|t('freeform') }}</button>
-                            <span class="spinner hidden" id="{{ scan.id }}-spinner" aria-hidden="true"></span>
+                            <span class="ff-diag-health-status" id="{{ scan.id }}-badge" role="status" aria-live="polite">{{ 'Not checked'|t('freeform') }}</span>
+                            <craft-button type="button" variant="fill" id="{{ scan.id }}-button" aria-describedby="{{ scan.id }}-heading">{{ 'Run Check'|t('freeform') }}</craft-button>
                         </div>
                     </div>
                     <div class="ff-diag-health-body hidden" id="{{ scan.id }}-body">
@@ -199,9 +201,10 @@
             <summary>{{ 'Support Report'|t('freeform') }}</summary>
             <p class="light">{{ 'Copy this report when contacting Solspace support.'|t('freeform') }}</p>
             <label class="visually-hidden" for="freeform-diagnostic-report">{{ 'Freeform Diagnostics'|t('freeform') }}</label>
-            <textarea id="freeform-diagnostic-report" class="text fullwidth" readonly rows="16">{{ report }}{{ "\n\n" }}{{ 'Database Integrity'|t('freeform') }}{{ "\n" }}{{ 'Not checked'|t('freeform') }}</textarea>
+            <craft-textarea readonly rows="16" max-rows="16">
+                <textarea slot="input" id="freeform-diagnostic-report" readonly rows="16">{{ report }}{{ "\n\n" }}{{ 'Database Integrity'|t('freeform') }}{{ "\n" }}{{ 'Not checked'|t('freeform') }}</textarea>
+            </craft-textarea>
         </details>
-        <p id="freeform-diagnostic-copy-status" role="status" aria-live="polite"></p>
     </div>
 
     {% js %}
@@ -288,7 +291,6 @@
                 const id = 'freeform-database-scan';
                 const section = document.getElementById(id);
                 const button = document.getElementById(id + '-button');
-                const spinner = document.getElementById(id + '-spinner');
                 const results = document.getElementById(id + '-results');
                 const updateFeedback = createFeedback(id);
                 const report = document.getElementById('freeform-diagnostic-report');
@@ -305,7 +307,6 @@
                 const updateReport = (text) => { report.value = overviewReport + '\n\n' + messages.heading + '\n' + text; };
                 button.addEventListener('click', async () => {
                     button.disabled = true;
-                    spinner.classList.remove('hidden');
                     section.setAttribute('aria-busy', 'true');
                     results.replaceChildren();
                     updateFeedback('running', messages.starting);
@@ -322,7 +323,6 @@
                         updateReport(messages.failed);
                     } finally {
                         button.disabled = false;
-                        spinner.classList.add('hidden');
                         section.setAttribute('aria-busy', 'false');
                     }
                 });
@@ -331,7 +331,6 @@
             {
                 const section = document.getElementById('freeform-orphan-scan');
                 const button = document.getElementById('freeform-orphan-scan-button');
-                const spinner = document.getElementById('freeform-orphan-scan-spinner');
                 const updateFeedback = createFeedback('freeform-orphan-scan');
                 const messages = {{ {
                     starting: "Scanning submissions…"|t('freeform'),
@@ -343,7 +342,6 @@
 
                 button.addEventListener('click', async () => {
                     button.disabled = true;
-                    spinner.classList.remove('hidden');
                     section.setAttribute('aria-busy', 'true');
                     updateFeedback('running', messages.starting);
                     let cursor = 0;
@@ -374,7 +372,6 @@
                         updateFeedback('error', format(messages.failed));
                     } finally {
                         button.disabled = false;
-                        spinner.classList.add('hidden');
                         section.setAttribute('aria-busy', 'false');
                     }
                 });
@@ -383,7 +380,6 @@
             {
                 const section = document.getElementById('freeform-related-scan');
                 const button = document.getElementById('freeform-related-scan-button');
-                const spinner = document.getElementById('freeform-related-scan-spinner');
                 const updateFeedback = createFeedback('freeform-related-scan');
                 const results = document.getElementById('freeform-related-scan-results');
                 const messages = {{ {
@@ -400,7 +396,6 @@
 
                 button.addEventListener('click', async () => {
                     button.disabled = true;
-                    spinner.classList.remove('hidden');
                     section.setAttribute('aria-busy', 'true');
                     results.replaceChildren();
                     updateFeedback('running', messages.starting, 0);
@@ -443,7 +438,6 @@
                         updateFeedback('error', messages.failed);
                     } finally {
                         button.disabled = false;
-                        spinner.classList.add('hidden');
                         section.setAttribute('aria-busy', 'false');
                     }
                 });
@@ -451,7 +445,6 @@
             for (const scan of {{ readinessScans|json_encode|raw }}) {
                 const section = document.getElementById(scan.id);
                 const button = document.getElementById(scan.id + '-button');
-                const spinner = document.getElementById(scan.id + '-spinner');
                 const results = document.getElementById(scan.id + '-results');
                 const updateFeedback = createFeedback(scan.id);
                 const messages = {{ {
@@ -468,7 +461,6 @@
                 const format = (message, values) => Object.entries(values).reduce((text, [key, value]) => text.replace('{' + key + '}', value.toLocaleString()), message);
                 button.addEventListener('click', async () => {
                     button.disabled = true;
-                    spinner.classList.remove('hidden');
                     section.setAttribute('aria-busy', 'true');
                     results.replaceChildren();
                     updateFeedback('running', scan.starting, 0);
@@ -542,7 +534,6 @@
                         updateFeedback('error', messages.failed);
                     } finally {
                         button.disabled = false;
-                        spinner.classList.add('hidden');
                         section.setAttribute('aria-busy', 'false');
                     }
                 });

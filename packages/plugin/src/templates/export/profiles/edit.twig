@@ -6,12 +6,14 @@
 
 {% set saveShortcutRedirect = 'freeform/export/profiles/{id}' %}
 {% set fullPageForm = true %}
+{% set nativeSaveBar = true %}
 {% set mainFormAttributes = { action: cpUrl('freeform/export/profiles/save') } %}
 
 {% set crumbs = [
-    { label: craft.freeform.name, url: url("freeform") },
-    { label: "Export"|t("freeform"), url: url("freeform/export/profiles") },
-    { label: "Profiles"|t("freeform"), url: url("freeform/export/profiles") },
+    { label: craft.freeform.name, url: cpUrl("freeform") },
+    { label: "Import / Export"|t("freeform"), url: cpUrl("freeform/export") },
+    { label: "Export Profiles"|t("freeform"), url: cpUrl("freeform/export/profiles") },
+    { label: title },
 ] %}
 
 {% set retainScrollOnSaveShortcut = true %}
@@ -19,7 +21,7 @@
 
 {% block content %}
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
-
+    <div class="ff-export-editor">
         <input type="hidden" name="formId" value="{{ profile.formId }}">
         {{ redirectInput('freeform/export/profiles') }}
         {% if profile.id %}<input type="hidden" name="profileId" value="{{ profile.id }}">{% endif %}
@@ -66,7 +68,7 @@
         {% for status in statuses %}
             {% set statusLabel %}
                 <span class="ff-export-option-label">
-                    <span class="status {{ status.color }}" style="background-color: {{ status.colorHex }};" aria-hidden="true"></span>
+                    <span class="ff-export-status-dot" style="--ff-export-status-color: {{ status.colorHex }};" aria-hidden="true"></span>
                     <span>{{ status.name|t('freeform') }}</span>
                 </span>
             {% endset %}
@@ -109,7 +111,17 @@
             errors: profile.getErrors('dateRange'),
         })|raw }}
 
-        <div id="date-range" class="field {{ profile.dateRange != 'custom' ? 'hidden' }}">
+        <div id="date-range" class="field {{ profile.dateRange != 'custom' ? 'hidden' }}" data-picker-labels="{{ {
+            previous: 'Previous month'|t('freeform'),
+            next: 'Next month'|t('freeform'),
+            month: 'Month'|t('freeform'),
+            year: 'Year'|t('freeform'),
+            searchMonths: 'Search months…'|t('freeform'),
+            searchYears: 'Search years…'|t('freeform'),
+            today: 'Today'|t('freeform'),
+            clear: 'Clear'|t('freeform'),
+            noResults: 'No matches found.'|t('freeform'),
+        }|json_encode|e('html_attr') }}">
             {{ forms.textFieldHtml({
                 label: "Range Start"|t('freeform'),
                 instructions: "Enter the beginning of the time period. Specify an exact date (e.g. '2025-09-01') or use something relative like '15 days ago'. Default is 'today'."|t('freeform'),
@@ -221,58 +233,7 @@
             </section>
 
         </div>
-
-    <style>
-        #date-range .field > .input {
-            position: relative;
-            width: 50%;
-        }
-
-        .ff-export-date-control > input.text {
-            padding-inline-end: 38px;
-        }
-
-        .ff-export-date-picker,
-        .ff-export-date-icon {
-            position: absolute;
-            inset-inline-end: 0;
-            bottom: 0;
-            width: 34px;
-            height: 34px;
-        }
-
-        .ff-export-date-picker {
-            opacity: 0;
-            cursor: pointer;
-        }
-
-        .ff-export-date-picker::-webkit-calendar-picker-indicator {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            cursor: pointer;
-        }
-
-        .ff-export-date-icon {
-            box-sizing: border-box;
-            padding: 9px;
-            fill: none;
-            stroke: var(--light-text-color, #596673);
-            stroke-width: 1.8;
-            pointer-events: none;
-        }
-
-        .ff-export-date-control:has(.ff-export-date-picker:focus-visible) > input.text {
-            box-shadow: var(--focus-ring);
-        }
-
-        @media (max-width: 768px) {
-            #date-range .field > .input { width: 100%; }
-        }
-    </style>
+    </div>
 {% endblock %}
 
 {% js %}

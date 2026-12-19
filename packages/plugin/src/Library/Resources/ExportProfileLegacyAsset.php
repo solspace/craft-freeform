@@ -16,6 +16,6 @@ final class ExportProfileLegacyAsset extends AbstractFreeformLegacyAsset
 
     protected function stylesheets(): array
     {
-        return [];
+        return ['css/cp/export/date-picker.css'];
     }
 }

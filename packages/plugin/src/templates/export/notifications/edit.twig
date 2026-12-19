@@ -3,12 +3,14 @@
 
 {% set saveShortcutRedirect = 'freeform/export/notifications/{id}' %}
 {% set fullPageForm = true %}
+{% set nativeSaveBar = craft.freeform.pro %}
 {% set mainFormAttributes = { action: cpUrl('freeform/export/notifications/save') } %}
 
 {% set crumbs = [
-    { label: craft.freeform.name, url: url("freeform") },
-    { label: "Export"|t("freeform"), url: url("freeform/export/notifications") },
-    { label: "Notifications"|t("freeform"), url: url("freeform/export/notifications") },
+    { label: craft.freeform.name, url: cpUrl("freeform") },
+    { label: "Import / Export"|t("freeform"), url: cpUrl("freeform/export") },
+    { label: "Export Notifications"|t("freeform"), url: cpUrl("freeform/export/notifications") },
+    { label: title },
 ] %}
 
 {% set retainScrollOnSaveShortcut = true %}
@@ -22,6 +24,7 @@
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
 
     {% if craft.freeform.pro %}
+        <div class="ff-export-editor">
 
         {{ redirectInput('freeform/export/notifications') }}
         {% if notification.getAttribute('id') %}<input type="hidden" name="notificationId" value="{{ notification.getAttribute('id') }}">{% endif %}
@@ -60,7 +63,24 @@
         })|raw }}
 
         <div data-export-profile-formats="{{ profileExporterTypes|json_encode }}" data-export-format-placeholder="{{ 'Choose a file type'|t('freeform')|raw }}">
-        {{ forms.selectFieldHtml({
+        {% set fileTypeInput %}
+            <craft-select-rich id="fileType" name="fileType" label="{{ 'File Type'|t('freeform') }}" label-sr-only required value="{{ notification.getAttribute('fileType') ?? '' }}">
+                {% for value, label in fileTypeOptions %}
+                    <craft-option value="{{ value }}" {{ value == (notification.getAttribute('fileType') ?? '') ? 'selected' }}>
+                        <span class="ff-export-option-label">
+                            {% if value is not same as('') %}{% include 'freeform/export/_file-type-icon' with {type: value} only %}{% endif %}
+                            <span>{{ label }}</span>
+                        </span>
+                    </craft-option>
+                {% endfor %}
+            </craft-select-rich>
+        {% endset %}
+        {% for value in craft.freeformServices.exportProfiles.exporterTypes|keys %}
+            <template data-export-file-icon="{{ value }}">
+                {% include 'freeform/export/_file-type-icon' with {type: value} only %}
+            </template>
+        {% endfor %}
+        {{ forms.fieldHtml(fileTypeInput, {
             label: "File Type"|t('freeform'),
             instructions: "Choose the export file type to use for this notification."|t('freeform'),
             id: 'fileType',
@@ -68,7 +88,6 @@
             value: notification.getAttribute('fileType'),
             errors: notification.getErrors("fileType"),
             required: true,
-            options: fileTypeOptions,
         })|raw }}
         </div>
 
@@ -146,6 +165,7 @@
             rows: 4,
         })|raw }}
 
+        </div>
     {% else %}
         {{ "Upgrade to the Pro edition of Freeform to get access to Export Notifications."|t('freeform')|raw }}
     {% endif %}

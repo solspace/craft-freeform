@@ -118,7 +118,7 @@
                         <code class="ff-merge-handle smalltext">{{ item.form.handle }}</code>
                     </div>
                 {% endfor %}
-                <a class="btn ff-merge-change-forms" href="{{ mergeUrl }}">{{ 'Change Forms'|t('freeform') }}</a>
+                <craft-button class="ff-merge-change-forms" variant="outline" href="{{ mergeUrl }}">{{ 'Change Forms'|t('freeform') }}</craft-button>
             </div>
 
             <form action="{{ mergeUrl }}" method="post"{% if step == 'map' %} data-merge-mapping{% endif %}>
@@ -490,7 +490,7 @@
 .ff-merge-action-map { --merge-action-color: var(--c-color-info-on-quiet); }
 .ff-merge-action-split, .ff-merge-action-combine { --merge-action-color: var(--c-color-accent-on-quiet); }
 .ff-merge-action-add, .ff-merge-action-options { --merge-action-color: var(--c-color-success-on-quiet); }
-.ff-merge-action-skip { --merge-action-color: var(--c-color-danger-on-quiet); }
+.ff-merge-action-skip { --merge-action-color: var(--c-status-expired-text, var(--c-color-danger-on-quiet)); }
 .ff-merge-picker-option .ff-merge-picker-dot { --merge-accent: var(--secondary-text-color, #596979); flex-basis: 12px; height: 12px; }
 .ff-merge-selected {
     position: relative;
@@ -501,8 +501,8 @@
     margin-block-end: var(--c-spacing-xl);
     border: 1px solid var(--c-color-neutral-border-quiet);
     border-radius: var(--c-radius-md);
-    background: var(--c-color-neutral-fill-quiet);
-    color: var(--c-color-neutral-on-quiet);
+    background: var(--ff-panel-header-bg);
+    color: var(--c-text-default);
 }
 .ff-merge-selected .ff-merge-direction {
     position: absolute;
@@ -530,7 +530,14 @@
 .ff-merge-table table { table-layout: fixed; }
 .ff-merge-table > table > :is(thead, tbody) > tr > th:first-child { width: var(--merge-field-column); overflow-wrap: anywhere; }
 .ff-merge-table table th, .ff-merge-table table td { vertical-align: middle; }
-.ff-merge-field-table > table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: var(--merge-field-cell-padding); }
+.ff-merge-field-table:not(.ff-merge-review-table) { max-inline-size: 48rem; }
+.ff-merge-field-table > table { inline-size: 100%; }
+.ff-merge-field-table > table > :is(thead, tbody) > tr > :is(th, td) {
+    padding: var(--c-spacing-md) var(--merge-field-cell-padding);
+    text-align: start;
+}
+.ff-merge-field-table > table > thead > tr > th { background: var(--ff-panel-header-bg); }
+.ff-merge-review-table { margin-block-end: var(--c-spacing-xl); }
 .ff-merge-review-submissions {
     margin-block: 0 var(--c-spacing-lg);
     padding: var(--c-spacing-lg);
@@ -613,8 +620,33 @@
 .ff-merge-submission-label { display: flex; align-items: center; min-block-size: 22px; font-weight: 600; }
 .ff-merge-submission-option p { margin: .25rem 0 0; }
 .ff-merge-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--c-spacing-md); margin-block-start: var(--c-spacing-xl); }
-.ff-merge-actions > .btn { display: inline-flex; align-items: center; justify-content: center; }
-.ff-merge-actions > .btn:disabled { opacity: .5; }
+.ff-merge-actions > .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--c-size-control-md);
+    padding-inline: var(--c-spacing-md);
+    border: 1px solid var(--c-color-neutral-border-normal);
+    border-radius: var(--c-form-control-radius);
+    background: transparent;
+    color: var(--c-text-default);
+    font: inherit;
+}
+.ff-merge-actions > .btn:not(:disabled):hover { background: var(--c-color-neutral-fill-quiet); }
+.ff-merge-actions > .btn.submit {
+    border-color: transparent;
+    background: var(--c-color-accent-fill-loud);
+    color: var(--c-color-accent-on-loud);
+}
+.ff-merge-actions > .btn.submit:not(:disabled):hover {
+    background: color-mix(in oklab, var(--c-color-accent-fill-loud), var(--c-color-mix-hover));
+}
+.ff-merge-actions > .btn[value="apply"],
+.ff-merge-actions > .btn[value="apply"]:not(:disabled):hover {
+    background: var(--c-color-danger-fill-loud);
+    color: var(--c-color-danger-on-loud);
+}
+.ff-merge-actions > .btn:disabled { opacity: .5; cursor: not-allowed; }
 .ff-merge-review-actions { column-gap: .75rem; }
 .ff-merge-review-actions p { margin: 0; }
 @container (max-width: 34rem) {

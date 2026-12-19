@@ -31,7 +31,9 @@ export const ImportExport: FC = () => {
 
   return (
     <div>
-      <HeaderContainer>{translate(title)}</HeaderContainer>
+      <HeaderContainer headingClassName="cp-h1">
+        {translate(title)}
+      </HeaderContainer>
       <ImportExportWrapper>
         <Outlet />
       </ImportExportWrapper>

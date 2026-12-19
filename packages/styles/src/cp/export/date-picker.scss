@@ -1,0 +1,14 @@
+@use "../../../../frontend/core/src/datetime/picker.css";
+@use "../../../../frontend/core/src/datetime/picker-cp.css";
+
+.ff-export-date-control {
+  display: flex;
+  align-items: center;
+  gap: var(--c-spacing-sm);
+  max-inline-size: 24rem;
+
+  > craft-input {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}

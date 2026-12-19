@@ -6,8 +6,8 @@ import { LoadingText } from "@components/loaders/loading-text/loading-text";
 import { Preview } from "@ff-client/app/pages/import-export/common/preview/preview";
 import { Progress } from "@ff-client/app/pages/import-export/common/progress/progress";
 import { useProgressEvent } from "@ff-client/app/pages/import-export/common/progress/progress.hooks";
+import { TransferButton } from "@ff-client/app/pages/import-export/index.styles";
 import { PropertyType } from "@ff-client/types/properties";
-import classes from "@ff-client/utils/classes";
 import { downloadFile } from "@ff-client/utils/files";
 import translate from "@ff-client/utils/translations";
 import { generateUrl } from "@ff-client/utils/urls";
@@ -107,16 +107,10 @@ export const ExportFreeform: React.FC = () => {
       />
 
       <div className="field">
-        <button
+        <TransferButton
           type="button"
-          disabled={isCurrentlyActive}
+          disabled={isCurrentlyActive || isAllOptionsEmpty(options)}
           onClick={onClick}
-          className={classes(
-            "btn",
-            "submit",
-            isCurrentlyActive && "disabled",
-            isAllOptionsEmpty(options) && "disabled",
-          )}
         >
           <LoadingText
             loadingText={translate("Exporting...")}
@@ -125,7 +119,7 @@ export const ExportFreeform: React.FC = () => {
           >
             {translate("Begin Export")}
           </LoadingText>
-        </button>
+        </TransferButton>
       </div>
 
       <Progress

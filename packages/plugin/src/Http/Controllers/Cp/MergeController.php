@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Flash;
 use CraftCms\Cms\Support\Url;
 use Illuminate\Http\Request;
@@ -33,12 +34,15 @@ final class MergeController
     public function __invoke(Request $request): Response
     {
         $response = $this->index($request);
+        if ($response instanceof CpScreenResponse) {
+            $response = $response->toResponse($request);
+        }
         $response->headers->set('Cache-Control', 'no-store, private');
 
         return $response;
     }
 
-    private function index(Request $request): Response
+    private function index(Request $request): CpScreenResponse|Response
     {
         if (!FormMergeService::canAccess()) {
             throw new AccessDeniedHttpException();
@@ -90,7 +94,7 @@ final class MergeController
             'trashedForms' => !$isPost && $service->canDelete() && BackgroundFormMergeService::isAvailable() ? $trash->listForms(mergeOnly: true) : [],
         ];
         if (!$isPost) {
-            return $this->renderCpTemplate('freeform/export/merge/index', $variables);
+            return $this->renderCpScreen('freeform/export/merge/index', $variables);
         }
 
         $step = ($data['step'] ?? null);
@@ -108,7 +112,7 @@ final class MergeController
             $variables['error'] = Freeform::t('Choose two different forms to merge.');
             $variables['sourceId'] = $sourceId;
 
-            return $this->renderCpTemplate('freeform/export/merge/index', $variables);
+            return $this->renderCpScreen('freeform/export/merge/index', $variables);
         }
 
         $source = $forms[$sourceId];
@@ -206,10 +210,10 @@ final class MergeController
             $variables['error'] = Freeform::t('The merge could not be completed. Check the forms before trying again.');
         }
 
-        return $this->renderCpTemplate('freeform/export/merge/index', $variables);
+        return $this->renderCpScreen('freeform/export/merge/index', $variables);
     }
 
-    private function backgroundStatus(BackgroundFormMergeService $service, int $id, int $userId, bool $isPost, array $data): Response
+    private function backgroundStatus(BackgroundFormMergeService $service, int $id, int $userId, bool $isPost, array $data): CpScreenResponse|Response
     {
         $isAdmin = PermissionHelper::isAdmin();
         $job = $service->forUser($id, $userId, $isAdmin);
@@ -274,7 +278,7 @@ final class MergeController
             $canStartNewMerge = $source && $target && $merge->canMove($source, $target);
         }
 
-        return $this->renderCpTemplate('freeform/export/merge/background', array_filter([
+        return $this->renderCpScreen('freeform/export/merge/background', array_filter([
             'job' => $job,
             'ownsJob' => (int) $job['userId'] === $userId,
             'canPreviewTextRules' => $service->canPreviewTextRules($job),

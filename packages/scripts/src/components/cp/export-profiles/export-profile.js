@@ -13,8 +13,10 @@ whenCpReady(() => {
   document
     .querySelectorAll("[data-export-profile-formats]")
     .forEach(attachProfileFormats);
-  document.querySelectorAll("[data-export-range-picker]").forEach((input) => {
-    attachDateRangePicker(input, input.dataset.exportRangePicker);
+  const range = document.querySelector("#date-range");
+  const pickerLabels = JSON.parse(range?.dataset.pickerLabels || "{}");
+  range?.querySelectorAll("[data-export-range-picker]").forEach((input) => {
+    attachDateRangePicker(input, input.dataset.exportRangePicker, pickerLabels);
   });
 
   const fields = document.querySelector("#field-settings tbody");

@@ -17,6 +17,7 @@ import { Progress } from "../../common/progress/progress";
 import { useProgressEvent } from "../../common/progress/progress.hooks";
 import { Strategy } from "../../common/strategy/strategy";
 import { isAllOptionsEmpty } from "../../export/export.operations";
+import { TransferButton } from "../../index.styles";
 import {
   createImportOptions,
   type FormImportData,
@@ -107,15 +108,23 @@ export const ImportFreeformData: React.FC = () => {
       <Breadcrumb id="import-forms" label="Freeform Data" url="import/forms" />
 
       <FileWrapper>
-        <Label>{translate("Upload a Freeform Export zip file")}</Label>
+        <Label htmlFor="freeform-import-zip">
+          {translate("Upload a Freeform Export zip file")}
+        </Label>
         <FileInput
+          id="freeform-import-zip"
+          aria-describedby="freeform-import-zip-help"
           type="file"
           onChange={onChange}
           accept=".zip"
           disabled={active}
         />
-        <Instructions>
-          {translate("Accepts `.zip` files. Only upload files that you trust.")}
+        <Instructions id="freeform-import-zip-help">
+          {translate("Accepts `.zip` files. Only upload files that you trust.")
+            .split("`.zip`")
+            .flatMap((text, index) =>
+              index ? [<code key={index}>.zip</code>, text] : [text],
+            )}
         </Instructions>
         <FormErrorList errors={errors} />
       </FileWrapper>
@@ -149,8 +158,7 @@ export const ImportFreeformData: React.FC = () => {
           />
 
           <Field>
-            <button
-              className="btn submit"
+            <TransferButton
               type="button"
               onClick={onImport}
               disabled={!fileToken || active || isAllOptionsEmpty(options)}
@@ -162,7 +170,7 @@ export const ImportFreeformData: React.FC = () => {
               >
                 {translate("Begin Import")}
               </LoadingText>
-            </button>
+            </TransferButton>
           </Field>
 
           <Progress

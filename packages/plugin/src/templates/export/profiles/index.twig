@@ -3,6 +3,12 @@
 
 {% set title = "Export Profiles"|t('freeform') %}
 
+{% set crumbs = [
+    { label: craft.freeform.name, url: cpUrl("freeform") },
+    { label: "Import / Export"|t("freeform"), url: cpUrl("freeform/export") },
+    { label: title },
+] %}
+
 {% block contextMenu %}{% endblock %}
 
 {% block actionButton %}
@@ -84,7 +90,7 @@
                             {{ csrfInput() }}
                             <input type="hidden" name="profileId" value="{{ profile.id }}">
                             {% for type, exporter in craft.freeformServices.exportProfiles.getAllowedExporterTypes(profile) %}
-                                <button type="submit" name="type" value="{{ type }}" class="btn">
+                                <button type="submit" name="type" value="{{ type }}" class="ff-export-download">
                                     {% include 'freeform/export/_file-type-icon' with {type: type} only %}{{ exporter }}
                                 </button>
                             {% endfor %}

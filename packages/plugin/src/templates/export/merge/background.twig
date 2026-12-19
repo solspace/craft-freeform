@@ -227,13 +227,13 @@
     gap: .625rem;
     margin-top: 1rem;
     padding: .75rem;
-    border-inline-start: 3px solid #c58117;
+    border-inline-start: 3px solid var(--c-color-warning-border-quiet);
     border-radius: 4px;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
-    background: color-mix(in srgb, #c58117 11%, var(--pane-bg, #fff));
+    background: var(--c-color-warning-fill-quiet);
 }
-.ff-merge-detail-notice > span { display: grid; place-items: center; flex: 0 0 1.125rem; height: 1.125rem; border-radius: 50%; background: #8b4b0c; color: #fff; font-weight: 700; line-height: 1; }
+.ff-merge-detail-notice > span { display: grid; place-items: center; flex: 0 0 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--c-color-warning-fill-loud); color: var(--c-color-warning-on-loud); font-weight: 700; line-height: 1; }
 .ff-merge-detail-notice p { margin: 0; line-height: 1.125rem; }
 .ff-merge-detail-table { overflow-x: auto; }
 .ff-merge-detail-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 1.5rem; margin-top: 1.25rem; padding-top: 1.25rem; border-block-start: 1px solid var(--hairline-color, #dbe2eb); }
@@ -242,16 +242,18 @@
 .ff-merge-detail-actions > .btn { display: inline-flex; justify-content: center; align-items: center; gap: .375rem; }
 .ff-merge-detail-actions .btn .icon { display: inline-grid; place-items: center; width: 1rem; height: 1rem; margin: 0; line-height: 1; }
 .ff-merge-detail .btn.ff-merge-stop {
-    --merge-stop-color: var(--fg-error, #a5272e);
-    color: var(--merge-stop-color);
-    background-color: color-mix(in srgb, var(--merge-stop-color) 13%, var(--pane-bg, #fff));
+    color: var(--c-color-danger-on-quiet);
+    background-color: var(--c-color-danger-fill-quiet);
+    border-color: var(--c-color-danger-border-quiet);
 }
-:root[data-dark-mode="dark"] .ff-merge-detail .btn.ff-merge-stop { --merge-stop-color: var(--fg-error, #f47780); }
-.ff-merge-detail .btn.ff-merge-stop:hover {
-    background-color: color-mix(in srgb, var(--merge-stop-color) 20%, var(--pane-bg, #fff));
+.ff-merge-detail .btn.ff-merge-resume {
+    color: var(--c-color-success-on-quiet);
+    background-color: var(--c-color-success-fill-quiet);
+    border-color: var(--c-color-success-border-quiet);
 }
-.ff-merge-detail .btn.ff-merge-resume { color: #fff; background-color: #197747; }
-.ff-merge-detail .btn.ff-merge-resume:hover { background-color: #14643c; }
+.ff-merge-detail .btn:is(.ff-merge-stop, .ff-merge-resume):hover {
+    border-color: currentColor;
+}
 .ff-merge-detail-stop { max-width: 22rem; }
 .ff-merge-detail-stop p { margin: .375rem 0 0; font-size: .8125rem; }
 @container (max-width: 30rem) {

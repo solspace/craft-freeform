@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
-use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\Cp\SiteSwitcher;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Flash;
-use CraftCms\Cms\Support\Url;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +15,6 @@ use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
-use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
@@ -57,7 +56,7 @@ final class ExportPagesController
     use RendersCpTemplates;
     use RespondsWithSerializedJson;
 
-    public function profiles(): Response
+    public function profiles(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_PROFILES_ACCESS);
         SoftAssetRegistrar::register(
@@ -68,7 +67,6 @@ final class ExportPagesController
 
         $freeform = Freeform::getInstance();
         $site = SitesHelper::getCurrentCpSite();
-        $sites = SitesHelper::getEditableSites();
         $formIds = $freeform->forms->getAllowedReadFormIds();
 
         $forms = array_filter(
@@ -81,36 +79,18 @@ final class ExportPagesController
             static fn (ExportProfileModel $profile) => \in_array($profile->formId, $formIds),
         );
 
-        $crumbs = [
-            ['label' => $freeform->name, 'url' => Url::cpUrl('freeform')],
-            ['label' => Freeform::t('Export'), 'url' => Url::cpUrl('freeform/export/profiles')],
-            ['label' => Freeform::t('Profiles'), 'url' => Url::cpUrl('freeform/export/profiles')],
-        ];
-
-        if ($site && Sites::isMultiSite()) {
-            array_unshift($crumbs, [
-                'id' => 'site-crumb',
-                'icon' => Cp::earthIcon(),
-                'label' => \CraftCms\Cms\t($site->name, [], 'site'),
-                'menu' => [
-                    'label' => \CraftCms\Cms\t('Select site', [], 'site'),
-                    'items' => Cp::siteMenuItems($sites, $site),
-                ],
-            ]);
+        if ($site) {
+            app(SiteSwitcher::class)->scopeToSite();
         }
 
-        return $this->renderCpTemplate('freeform/export/profiles', [
+        return $this->renderCpScreen('freeform/export/profiles', [
             'exportProfiles' => $exportProfiles,
             'exporters' => $freeform->exportProfiles->getExporterTypes(),
-            'selectedSite' => $site,
-            'selectableSites' => $sites,
             'forms' => $forms,
-            'crumbs' => $crumbs,
-            'showSiteMenu' => true,
         ]);
     }
 
-    public function createProfile(string $formHandle): Response
+    public function createProfile(string $formHandle): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
 
@@ -122,7 +102,7 @@ final class ExportPagesController
         return $this->profileForm(ExportProfileModel::create($form), Freeform::t('Create a new Export Profile'));
     }
 
-    public function editProfile(int $id): Response
+    public function editProfile(int $id): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
 
@@ -134,7 +114,7 @@ final class ExportPagesController
         return $this->profileForm($profile, $profile->name);
     }
 
-    public function notifications(): Response
+    public function notifications(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_ACCESS);
         SoftAssetRegistrar::register(
@@ -143,19 +123,19 @@ final class ExportPagesController
             ExportIndexLegacyAsset::class,
         );
 
-        return $this->renderCpTemplate('freeform/export/notifications', [
+        return $this->renderCpScreen('freeform/export/notifications', [
             'exportNotifications' => Freeform::getInstance()->exportNotifications->getAll(),
         ]);
     }
 
-    public function createNotification(): Response
+    public function createNotification(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
         return $this->notificationForm(new ExportNotificationRecord(), Freeform::t('Create a new Export Notification'));
     }
 
-    public function editNotification(int $id): Response
+    public function editNotification(int $id): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
@@ -167,7 +147,7 @@ final class ExportPagesController
         return $this->notificationForm($notification, $notification->name);
     }
 
-    public function saveProfile(Request $request): JsonResponse|RedirectResponse|Response
+    public function saveProfile(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
 
@@ -273,7 +253,7 @@ final class ExportPagesController
         return $exportProfilesService->export($exporter, $form);
     }
 
-    public function saveNotification(Request $request): JsonResponse|RedirectResponse|Response
+    public function saveNotification(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
@@ -316,7 +296,7 @@ final class ExportPagesController
         return $this->jsonPayload(['success' => true]);
     }
 
-    private function profileForm(ExportProfileModel $model, string $title): Response
+    private function profileForm(ExportProfileModel $model, string $title): CpScreenResponse|Response
     {
         SoftAssetRegistrar::register(
             Craft6CpLegacyAsset::class,
@@ -327,25 +307,18 @@ final class ExportPagesController
         $freeform = Freeform::getInstance();
         $title .= " ({$model->getForm()->getName()})";
 
-        return $this->renderCpTemplate('freeform/export/profiles/edit', [
+        return $this->renderCpScreen('freeform/export/profiles/edit', [
             'profile' => $model,
             'title' => $title,
             'formOptionList' => $freeform->forms->getAllFormNames(),
             'statuses' => $freeform->statuses->getAllStatuses(),
             'continueEditingUrl' => 'freeform/export/profiles/{id}',
-            'crumbs' => [
-                ['label' => 'Freeform', 'url' => Url::cpUrl('freeform')],
-                [
-                    'label' => Freeform::t('Export Profiles'),
-                    'url' => Url::cpUrl('freeform/export/profiles'),
-                ],
-            ],
         ]);
     }
 
-    private function notificationForm(ExportNotificationRecord $record, string $title): Response
+    private function notificationForm(ExportNotificationRecord $record, string $title): CpScreenResponse|Response
     {
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, ExportProfileLegacyAsset::class);
+        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, ExportProfileLegacyAsset::class, ExportIndexLegacyAsset::class);
 
         $service = Freeform::getInstance()->exportProfiles;
         $profiles = $service->getAllProfiles();
@@ -358,19 +331,12 @@ final class ExportPagesController
         $fileTypeOptions = ['' => Freeform::t('Choose a file type')]
             + ($selectedProfile ? $service->getAllowedExporterTypes($selectedProfile) : []);
 
-        return $this->renderCpTemplate('freeform/export/notifications/edit', [
+        return $this->renderCpScreen('freeform/export/notifications/edit', [
             'notification' => $record,
             'profileExporterTypes' => $profileExporterTypes,
             'fileTypeOptions' => $fileTypeOptions,
             'title' => $title,
             'continueEditingUrl' => 'freeform/export/notifications/{id}',
-            'crumbs' => [
-                ['label' => 'Freeform', 'url' => Url::cpUrl('freeform')],
-                [
-                    'label' => Freeform::t('Export Notifications'),
-                    'url' => Url::cpUrl('freeform/export/notifications'),
-                ],
-            ],
         ]);
     }
 }

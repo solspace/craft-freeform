@@ -30,6 +30,20 @@
     display: flex;
     flex-wrap: nowrap;
     gap: var(--c-spacing-sm);
+    .ff-export-download {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--c-spacing-sm);
+      min-block-size: var(--c-size-control-md);
+      padding-inline: var(--c-spacing-md);
+      border: 1px solid var(--c-color-neutral-border-normal);
+      border-radius: var(--c-form-control-radius);
+      background: transparent;
+      color: var(--c-text-default);
+      font: inherit;
+      cursor: pointer;
+      &:hover { background: var(--c-color-neutral-fill-quiet); }
+    }
     craft-button { flex: 0 0 auto; }
     .ff-export-file-icon {
       flex-basis: 14px;
@@ -152,7 +166,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  .status { flex-shrink: 0; margin: 0; }
+  .ff-export-status-dot {
+    flex: 0 0 0.625rem;
+    block-size: 0.625rem;
+    border-radius: 50%;
+    background: var(--ff-export-status-color, var(--c-color-neutral-fill-loud));
+  }
 }
 .ff-export-recipients { color: var(--light-text-color, #667789); }
 @media (max-width: 1350px) {
@@ -177,6 +196,16 @@
     .ff-export-download-cell, .ff-export-recipients { padding-bottom: 16px; }
     .file-download-list { flex-wrap: wrap; }
   }
+}
+
+.ff-export-editor {
+  display: grid;
+  gap: var(--c-spacing-lg);
+  min-inline-size: 0;
+
+  .field { margin-block: 0; }
+  [data-export-profile-formats] craft-select-rich { max-inline-size: 40rem; }
+  > hr { margin-block: var(--c-spacing-md); }
 }
 
 .ff-export-profile-columns {

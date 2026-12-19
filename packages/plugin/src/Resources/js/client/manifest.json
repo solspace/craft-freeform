@@ -1,6 +1,6 @@
 {
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js": {
-    "file": "assets/de-BZyc4K-f.js",
+    "file": "assets/de-C9-pypgK.js",
     "name": "de",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js": {
-    "file": "assets/fr-Dw2hHz0t.js",
+    "file": "assets/fr-D0HBTWGq.js",
     "name": "fr",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
     "isDynamicEntry": true,
@@ -18,7 +18,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js": {
-    "file": "assets/it-BCW45B86.js",
+    "file": "assets/it-C4yc5DVz.js",
     "name": "it",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
     "isDynamicEntry": true,
@@ -27,7 +27,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js": {
-    "file": "assets/nl-DprUehHX.js",
+    "file": "assets/nl-CskgNAgd.js",
     "name": "nl",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
     "isDynamicEntry": true,
@@ -87,8 +87,12 @@
     "file": "assets/rolldown-runtime-BWaJ3C7D.js",
     "name": "rolldown-runtime"
   },
-  "_table-B-E-FfkB.js": {
-    "file": "assets/table-B-E-FfkB.js",
+  "_table-CQ6Xw5tY.css": {
+    "file": "assets/table-CQ6Xw5tY.css",
+    "src": "_table-CQ6Xw5tY.css"
+  },
+  "_table-CaYp_kOg.js": {
+    "file": "assets/table-CaYp_kOg.js",
     "name": "table",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
@@ -100,10 +104,6 @@
       "assets/table-CQ6Xw5tY.css"
     ]
   },
-  "_table-CQ6Xw5tY.css": {
-    "file": "assets/table-CQ6Xw5tY.css",
-    "src": "_table-CQ6Xw5tY.css"
-  },
   "_variables-B8pl6cf7.js": {
     "file": "assets/variables-B8pl6cf7.js",
     "name": "variables",
@@ -112,12 +112,12 @@
     ]
   },
   "src/app/components/form-controls/control-types/namespaced/notifications/notification-template/modal/inputs/html-body/html-body.tsx": {
-    "file": "assets/html-body-E1rxhPpB.js",
+    "file": "assets/html-body-CQjsOD2t.js",
     "name": "html-body",
     "src": "src/app/components/form-controls/control-types/namespaced/notifications/notification-template/modal/inputs/html-body/html-body.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_table-B-E-FfkB.js",
+      "_table-CaYp_kOg.js",
       "src/index.tsx",
       "_react-spring_web.modern-Cgn_YpUr.js",
       "_control.styles-N0aXA_VY.js",
@@ -125,19 +125,19 @@
     ]
   },
   "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx": {
-    "file": "assets/wysiwyg.editor-noI26ix5.js",
+    "file": "assets/wysiwyg.editor-YYgQFf6d.js",
     "name": "wysiwyg.editor",
     "src": "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/index.tsx",
       "_react-spring_web.modern-Cgn_YpUr.js",
-      "_table-B-E-FfkB.js",
+      "_table-CaYp_kOg.js",
       "_variables-B8pl6cf7.js"
     ]
   },
   "src/app/pages/ai/ai.usage-chart.tsx": {
-    "file": "assets/ai.usage-chart-BfBKbzZm.js",
+    "file": "assets/ai.usage-chart-CuqTZgyh.js",
     "name": "ai.usage-chart",
     "src": "src/app/pages/ai/ai.usage-chart.tsx",
     "isDynamicEntry": true,
@@ -148,7 +148,7 @@
     ]
   },
   "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx": {
-    "file": "assets/settings.usage-DqST6Fka.js",
+    "file": "assets/settings.usage-DNSJtj6A.js",
     "name": "settings.usage",
     "src": "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",
     "isDynamicEntry": true,
@@ -162,7 +162,7 @@
     ]
   },
   "src/app/pages/forms/list/modals/wizard/wizard.tsx": {
-    "file": "assets/wizard-K8EvT-5i.js",
+    "file": "assets/wizard-IbCL8QPl.js",
     "name": "wizard",
     "src": "src/app/pages/forms/list/modals/wizard/wizard.tsx",
     "isDynamicEntry": true,
@@ -180,7 +180,7 @@
     "src": "src/assets/icons/formatting-templates/daisyui.svg"
   },
   "src/index.tsx": {
-    "file": "assets/index-DtysaJ_b.js",
+    "file": "assets/index-D7IKZmaT.js",
     "name": "index",
     "src": "src/index.tsx",
     "isEntry": true,

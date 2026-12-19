@@ -1,13 +1,8 @@
-import {
-  ModalContainer,
-  ModalFooter,
-  ModalHeader,
-} from "@components/modals/modal.styles";
-import type { ModalContainerProps } from "@components/modals/modal.types";
 import config from "@config/freeform/freeform.config";
-import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
+import { useSuspendEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import translate from "@ff-client/utils/translations";
 import React from "react";
+import { createPortal } from "react-dom";
 import Skeleton from "react-loading-skeleton";
 import styled from "styled-components";
 
@@ -17,6 +12,7 @@ import {
   MetricsTableHead,
   MetricsTableHeaderCell,
   MetricsTableRow,
+  MetricsTableScroll,
   SectionDescription,
   SectionTitle,
 } from "./ai.dashboard.styles";
@@ -30,133 +26,72 @@ import { formatAiDate } from "./ai.utils";
 
 const PlansCardsGrid = styled.div`
   display: grid;
-  width: 100%;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: ${spacings.lg};
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--c-spacing-lg);
 `;
 
-const PlanCard = styled.div`
-  border: 1px solid light-dark(${colors.gray100}, var(--input-border-color));
-  border-radius: ${borderRadius.md};
-  padding: calc(${spacings.xl} + ${spacings.xs}) ${spacings.lg};
+const PlanCard = styled.section`
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  border-radius: var(--c-radius-md);
+  background: var(--c-surface-default);
+  padding: var(--c-spacing-lg);
   display: flex;
   flex-direction: column;
-  gap: ${spacings.md};
-  align-items: center;
+  gap: var(--c-spacing-md);
 `;
 
-const SectionContent = styled.div`
-  margin-top: ${spacings.sm};
-`;
-
-const PlansModalContainer = styled(ModalContainer)`
-  width: min(1320px, calc(100vw - ${spacings.xl}));
-  max-width: min(1320px, calc(100vw - ${spacings.xl}));
-`;
-
-const PlansBody = styled.div`
-  padding: ${spacings.lg} ${spacings.xl};
-`;
-
-const PlanName = styled.strong`
-  display: inline-flex;
-  align-self: center;
-  justify-content: center;
-  padding: ${spacings.xs} ${spacings.sm};
-  border: 1px solid ${colors.gray300};
-  border-radius: ${borderRadius.md};
-  background: light-dark(${colors.white}, ${colors.surface});
-  font-size: 18px;
-  font-weight: 300;
-  letter-spacing: 0.02em;
-  text-align: center;
+const PlanName = styled.h2`
+  margin: 0;
+  font-size: var(--c-text-lg);
+  font-weight: 600;
 `;
 
 const PlanDescription = styled.p`
-  margin: ${spacings.xs} 0 ${spacings.sm};
-  min-height: 40px;
-  color: ${colors.gray500};
-  font-size: 14px;
+  margin: 0 0 var(--c-spacing-md);
+  color: var(--c-text-quiet);
   line-height: 1.5;
-  text-align: center;
-  max-width: 160px;
 `;
 
 const PlanMeta = styled.div`
   margin-top: auto;
   display: grid;
-  gap: ${spacings.md};
-  justify-items: center;
-  padding-top: ${spacings.xs};
+  gap: var(--c-spacing-xs);
 `;
 
 const PlanPrice = styled.div`
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.1;
-  text-align: center;
+  font-size: var(--c-text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 `;
 
 const PlanCredits = styled.div`
-  font-size: 17px;
-  color: ${colors.gray500};
-  text-align: center;
-`;
-
-const PlanCreditsValue = styled.span`
-  font-size: 19px;
-  font-weight: 700;
+  color: var(--c-text-quiet);
 `;
 
 const PlanButtonRow = styled.div`
-  display: flex;
-  justify-content: stretch;
-  width: 100%;
-  margin-top: ${spacings.md};
+  margin-top: var(--c-spacing-md);
 `;
 
-const BuyNowButton = styled.button`
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: ${spacings.sm} ${spacings.md};
-  background: ${colors.blue500};
-  border: 1px solid ${colors.blue600};
-  color: ${colors.white};
-  border-radius: ${borderRadius.md};
-  font-weight: 600;
-  max-width: 160px;
-  margin: 0 auto;
-
-  &:hover:not(:disabled) {
-    background: ${colors.blue600};
-  }
-`;
-
-const HeaderActions = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: ${spacings.md};
-
-  h1 {
-    margin: 0;
-    line-height: 1.2;
-  }
-`;
-
-const PaymentHistorySection = styled.div`
-  margin-top: ${spacings.xl};
-  padding-top: ${spacings.lg};
-  border-top: 1px solid ${colors.gray100};
+const PaymentHistorySection = styled.section`
+  margin-top: var(--c-spacing-xl);
+  padding-top: var(--c-spacing-lg);
+  border-top: 1px solid var(--c-color-neutral-border-quiet);
 `;
 
 const PaymentHistoryEmpty = styled.p`
-  margin: ${spacings.sm} 0 0;
-  color: ${colors.gray500};
-  font-size: 14px;
+  margin: var(--c-spacing-sm) 0 0;
+  color: var(--c-text-quiet);
 `;
+
+type CraftDialogElement = HTMLElement & {
+  open: boolean;
+  dialogElement: HTMLDialogElement | null;
+};
+
+const dialogWidth = {
+  "--c-dialog-inline-size": "min(74rem, calc(100vw - 2rem))",
+  "--c-dialog-max-inline-size": "calc(100vw - 2rem)",
+} as React.CSSProperties;
 
 function formatBundlePrice(
   price: number,
@@ -216,7 +151,30 @@ function paymentCreditsLabel(entry: PaymentHistory): string {
   return Number.isInteger(n) ? String(n) : n.toLocaleString();
 }
 
-export const AiPlansModal: React.FC<ModalContainerProps> = ({ closeModal }) => {
+export const AiPlansModal: React.FC<{ closeModal: () => void }> = ({
+  closeModal,
+}) => {
+  const dialog = React.useRef<CraftDialogElement>(null);
+  useSuspendEscapeStack();
+
+  React.useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+
+    let active = true;
+    element.addEventListener("craft-before-hide", closeModal);
+    void customElements.whenDefined("craft-dialog").then(() => {
+      if (active) element.open = true;
+    });
+
+    return () => {
+      active = false;
+      element.removeEventListener("craft-before-hide", closeModal);
+      element.open = false;
+      element.dialogElement?.close();
+    };
+  }, [closeModal]);
+
   const { data: plans, isFetching: isPlansFetching } = useAiPlansQuery();
   const {
     data: usage,
@@ -242,71 +200,72 @@ export const AiPlansModal: React.FC<ModalContainerProps> = ({ closeModal }) => {
   >(null);
   const currencyToUse = plans?.currency ?? "usd";
 
-  return (
-    <PlansModalContainer>
-      <ModalHeader>
-        <HeaderActions>
-          <h1>{translate("Purchase SolspaceAI Credits")}</h1>
-        </HeaderActions>
-      </ModalHeader>
-
-      <PlansBody>
+  return createPortal(
+    React.createElement(
+      "craft-dialog",
+      {
+        ref: dialog,
+        className: "ff-modal-dialog",
+        label: translate("Purchase SolspaceAI Credits"),
+        style: dialogWidth,
+      },
+      <>
         {showPlansSkeleton ? (
-          <SectionContent>
-            <PlansCardsGrid>
-              {Array.from({ length: 5 }).map((_, idx) => (
-                <PlanCard key={idx}>
-                  <strong>
-                    <Skeleton width={110} height={14} />
-                  </strong>
-                  <p>
-                    <Skeleton count={2} />
-                  </p>
-                  <div>
-                    <Skeleton width={90} height={12} />
-                  </div>
-                  <div>
-                    <Skeleton width={120} height={12} />
-                  </div>
-                  <div>
-                    <Skeleton width={110} height={32} />
-                  </div>
-                </PlanCard>
-              ))}
-            </PlansCardsGrid>
-          </SectionContent>
+          <PlansCardsGrid>
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <PlanCard key={idx}>
+                <strong>
+                  <Skeleton width={110} height={14} />
+                </strong>
+                <p>
+                  <Skeleton count={2} />
+                </p>
+                <div>
+                  <Skeleton width={90} height={12} />
+                </div>
+                <div>
+                  <Skeleton width={120} height={12} />
+                </div>
+                <div>
+                  <Skeleton width={110} height={32} />
+                </div>
+              </PlanCard>
+            ))}
+          </PlansCardsGrid>
         ) : (
-          <SectionContent>
-            <PlansCardsGrid>
-              {(plans?.bundles ?? []).map((bundle) => (
-                <PlanCard key={bundle.key}>
-                  <PlanName>
-                    {(bundle.name || "").trim() || translate("Credit plan")}
-                  </PlanName>
-                  <PlanDescription>
-                    {(bundle.description || "").trim() ||
-                      translate("Credit package for SolspaceAI usage.")}
-                  </PlanDescription>
-                  <PlanMeta>
-                    <PlanPrice>
-                      {formatBundlePrice(
-                        bundle.price,
-                        bundle.currency,
-                        plans?.currency,
-                      )}
-                    </PlanPrice>
-                    <PlanCredits>
-                      <PlanCreditsValue>
-                        {bundle.credits.toLocaleString()}
-                      </PlanCreditsValue>{" "}
-                      {translate("credits")}
-                    </PlanCredits>
-                  </PlanMeta>
-                  <PlanButtonRow>
-                    <BuyNowButton
-                      type="button"
-                      disabled={checkoutBundleKey === bundle.key}
-                      onClick={async () => {
+          <PlansCardsGrid>
+            {(plans?.bundles ?? []).map((bundle) => (
+              <PlanCard key={bundle.key}>
+                <PlanName>
+                  {(bundle.name || "").trim() || translate("Credit plan")}
+                </PlanName>
+                <PlanDescription>
+                  {(bundle.description || "").trim() ||
+                    translate("Credit package for SolspaceAI usage.")}
+                </PlanDescription>
+                <PlanMeta>
+                  <PlanPrice>
+                    {formatBundlePrice(
+                      bundle.price,
+                      bundle.currency,
+                      plans?.currency,
+                    )}
+                  </PlanPrice>
+                  <PlanCredits>
+                    <strong>{bundle.credits.toLocaleString()}</strong>{" "}
+                    {translate("credits")}
+                  </PlanCredits>
+                </PlanMeta>
+                <PlanButtonRow>
+                  {React.createElement(
+                    "craft-button",
+                    {
+                      type: "button",
+                      variant: bundle.suggested ? "primary" : "outline",
+                      disabled: checkoutBundleKey !== null,
+                      loading: checkoutBundleKey === bundle.key,
+                      onClick: async () => {
+                        if (checkoutBundleKey !== null) return;
                         try {
                           setCheckoutBundleKey(bundle.key);
                           const currentUrl = window.location.href;
@@ -322,25 +281,22 @@ export const AiPlansModal: React.FC<ModalContainerProps> = ({ closeModal }) => {
                         } finally {
                           setCheckoutBundleKey(null);
                         }
-                      }}
-                    >
-                      {checkoutBundleKey === bundle.key
-                        ? translate("Loading...")
-                        : translate("Buy now")}
-                    </BuyNowButton>
-                  </PlanButtonRow>
-                </PlanCard>
-              ))}
-            </PlansCardsGrid>
-          </SectionContent>
+                      },
+                    },
+                    translate("Buy now"),
+                  )}
+                </PlanButtonRow>
+              </PlanCard>
+            ))}
+          </PlansCardsGrid>
         )}
-        <SectionContent>
-          <PaymentHistorySection>
-            <SectionTitle>{translate("Recent Payments")}</SectionTitle>
-            <SectionDescription>
-              {translate("Your recent SolspaceAI credit purchase history.")}
-            </SectionDescription>
-            {showPaymentsSkeleton ? (
+        <PaymentHistorySection>
+          <SectionTitle>{translate("Recent Payments")}</SectionTitle>
+          <SectionDescription>
+            {translate("Your recent SolspaceAI credit purchase history.")}
+          </SectionDescription>
+          {showPaymentsSkeleton ? (
+            <MetricsTableScroll>
               <MetricsTable>
                 <MetricsTableHead>
                   <tr>
@@ -373,15 +329,17 @@ export const AiPlansModal: React.FC<ModalContainerProps> = ({ closeModal }) => {
                   )}
                 </tbody>
               </MetricsTable>
-            ) : isUsageError ? (
-              <PaymentHistoryEmpty>
-                {translate("Unable to load payment history.")}
-              </PaymentHistoryEmpty>
-            ) : recentPayments.length === 0 ? (
-              <PaymentHistoryEmpty>
-                {translate("No purchases yet.")}
-              </PaymentHistoryEmpty>
-            ) : (
+            </MetricsTableScroll>
+          ) : isUsageError ? (
+            <PaymentHistoryEmpty>
+              {translate("Unable to load payment history.")}
+            </PaymentHistoryEmpty>
+          ) : recentPayments.length === 0 ? (
+            <PaymentHistoryEmpty>
+              {translate("No purchases yet.")}
+            </PaymentHistoryEmpty>
+          ) : (
+            <MetricsTableScroll>
               <MetricsTable>
                 <MetricsTableHead>
                   <tr>
@@ -418,16 +376,21 @@ export const AiPlansModal: React.FC<ModalContainerProps> = ({ closeModal }) => {
                   ))}
                 </tbody>
               </MetricsTable>
-            )}
-          </PaymentHistorySection>
-        </SectionContent>
-      </PlansBody>
-
-      <ModalFooter>
-        <button type="button" className="btn cancel" onClick={closeModal}>
-          {translate("Close")}
-        </button>
-      </ModalFooter>
-    </PlansModalContainer>
+            </MetricsTableScroll>
+          )}
+        </PaymentHistorySection>
+      </>,
+      React.createElement(
+        "craft-button",
+        {
+          type: "button",
+          variant: "outline",
+          slot: "footer",
+          onClick: closeModal,
+        },
+        translate("Close"),
+      ),
+    ),
+    document.body,
   );
 };

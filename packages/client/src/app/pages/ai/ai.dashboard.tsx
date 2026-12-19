@@ -1,7 +1,6 @@
 import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
 import { EmptyBlock } from "@components/empty-block/empty-block";
 import { HeaderContainer } from "@components/layout/blocks/header-container";
-import { useModal } from "@components/modals/modal.context";
 import config, { Edition } from "@config/freeform/freeform.config";
 import EmptyIcon from "@ff-client/app/pages/forms/edit/builder/tabs/integrations/property-editor/empty.icon";
 import translate from "@ff-client/utils/translations";
@@ -15,26 +14,27 @@ import { SettingsLayout } from "../settings/settings.layout";
 import {
   AiEmptyStatePanel,
   AiEmptyStateWrap,
-  Card,
-  CardActions,
   CardLabel,
-  CardsGrid,
-  CardValue,
+  CreditIcon,
+  CreditMeter,
+  CreditStatus,
+  CreditSummaryActions,
+  CreditSummaryBalance,
   CreditSummaryCard,
+  CreditSummaryMain,
   CreditSummaryValue,
   DashboardWrapper,
   MetricsTable,
   MetricsTableCell,
+  MetricsTableEmpty,
   MetricsTableHead,
   MetricsTableHeaderCell,
   MetricsTableRow,
+  MetricsTableScroll,
   Section,
   SectionDescription,
   SectionTitle,
-  StatusDisplay,
-  StatusDot,
   StatusMeta,
-  StatusValue,
   UsageChart,
 } from "./ai.dashboard.styles";
 import { AiIntroduction } from "./ai.introduction";
@@ -45,6 +45,12 @@ import { formatAiDate, formatAiDateTime } from "./ai.utils";
 const AiUsageChart = React.lazy(() => import("./ai.usage-chart"));
 
 const AI_INTEGRATION_PATH = "/integrations/ai/SolspaceAIV1";
+const creditStatusTones: Record<string, string> = {
+  "Free trial": "success",
+  Active: "success",
+  "Low credits": "warning",
+  "Out of credits": "danger",
+};
 
 type AiSettingsEmptyProps = {
   title: string;
@@ -74,7 +80,8 @@ const AiSettingsEmpty: React.FC<AiSettingsEmptyProps> = ({
 );
 
 export const AiDashboard: React.FC = () => {
-  const { openModal } = useModal();
+  const [showPlans, setShowPlans] = React.useState(false);
+  const closePlans = React.useCallback(() => setShowPlans(false), []);
 
   const isProEdition = config.editions.is(Edition.Pro);
   const { data, isFetching, error, isError } = useAiUsageQuery({
@@ -89,7 +96,17 @@ export const AiDashboard: React.FC = () => {
   const isHandledHttpError = isNotFound || isForbidden;
 
   const summary = data ?? undefined;
-  const hasAnyData = summary != null;
+  const requests = summary?.request_logs ?? [];
+  const creditsRemaining = summary?.credits_remaining;
+  const totalCredits = summary?.credits_total;
+  const hasCreditMeter =
+    creditsRemaining != null &&
+    totalCredits != null &&
+    Number.isFinite(creditsRemaining) &&
+    Number.isFinite(totalCredits) &&
+    totalCredits > 0 &&
+    creditsRemaining >= 0 &&
+    creditsRemaining <= totalCredits;
   const latestPurchaseDate = React.useMemo(() => {
     const history = summary?.payment_history ?? [];
     const dates = history
@@ -143,7 +160,11 @@ export const AiDashboard: React.FC = () => {
       />
       <SettingsLayout
         activeKey="ai"
-        header={<HeaderContainer>{translate("SolspaceAI")}</HeaderContainer>}
+        header={
+          <HeaderContainer headingClassName="cp-h1">
+            {translate("SolspaceAI")}
+          </HeaderContainer>
+        }
       >
         {body}
       </SettingsLayout>
@@ -198,32 +219,19 @@ export const AiDashboard: React.FC = () => {
 
       {showLoading && (
         <DashboardWrapper>
-          <CardsGrid>
-            <Card>
-              <CardLabel>
-                <Skeleton width={80} height={10} />
-              </CardLabel>
-              <CardValue>
-                <Skeleton width={100} height={24} />
-              </CardValue>
-            </Card>
-            <Card>
-              <CardLabel>
-                <Skeleton width={80} height={10} />
-              </CardLabel>
-              <CardValue>
-                <Skeleton width={140} height={18} />
-              </CardValue>
-            </Card>
-            <Card>
-              <CardLabel>
-                <Skeleton width={80} height={10} />
-              </CardLabel>
-              <CardValue>
-                <Skeleton width={120} height={18} />
-              </CardValue>
-            </Card>
-          </CardsGrid>
+          <CreditSummaryCard>
+            <CreditSummaryMain>
+              <div>
+                <CardLabel>
+                  <Skeleton width={106} height={12} />
+                </CardLabel>
+                <CreditSummaryValue>
+                  <Skeleton width={85} height={36} />
+                </CreditSummaryValue>
+              </div>
+              <Skeleton width={122} height={32} />
+            </CreditSummaryMain>
+          </CreditSummaryCard>
 
           <Section>
             <SectionTitle>
@@ -238,61 +246,75 @@ export const AiDashboard: React.FC = () => {
 
       {showMain && (
         <DashboardWrapper>
-          <CardsGrid>
-            {summary && (
-              <>
-                {(summary.credits_remaining != null ||
-                  summary.credits_total != null) && (
-                  <CreditSummaryCard>
-                    <CreditSummaryValue>
-                      {summary.credits_remaining != null
-                        ? summary.credits_remaining.toLocaleString()
-                        : "—"}
-                    </CreditSummaryValue>
-                    <CardLabel>{translate("Credits remaining")}</CardLabel>
-                  </CreditSummaryCard>
-                )}
-
-                <Card>
-                  <StatusDisplay>
-                    <StatusDot $color={summary.credit_status_color ?? null} />
-                    <StatusValue $color={summary.credit_status_color ?? null}>
-                      {creditStatusDisplayText}
-                    </StatusValue>
-                  </StatusDisplay>
-                  {summary.credit_status === "Active" && latestPurchaseDate && (
-                    <StatusMeta>
-                      {translate("Since")} {formatAiDate(latestPurchaseDate)}
-                    </StatusMeta>
+          {summary && (
+            <CreditSummaryCard>
+              <CreditSummaryMain>
+                <CreditSummaryBalance>
+                  <CreditIcon aria-hidden="true">
+                    {React.createElement("craft-icon", { name: "sparkles" })}
+                  </CreditIcon>
+                  {(creditsRemaining != null || totalCredits != null) && (
+                    <div>
+                      <CardLabel>{translate("Credits remaining")}</CardLabel>
+                      <CreditSummaryValue>
+                        {creditsRemaining?.toLocaleString() ?? "—"}
+                        {hasCreditMeter && (
+                          <small>/ {totalCredits.toLocaleString()}</small>
+                        )}
+                      </CreditSummaryValue>
+                    </div>
                   )}
-                  <CardActions>
-                    <button
-                      type="button"
-                      className="btn submit"
-                      onClick={() => openModal(AiPlansModal)}
+                </CreditSummaryBalance>
+                <CreditSummaryActions>
+                  <div>
+                    <CreditStatus
+                      data-tone={creditStatusTones[summary.credit_status ?? ""]}
                     >
-                      {translate("Add credits")}
-                    </button>
-                  </CardActions>
-                </Card>
-              </>
-            )}
-          </CardsGrid>
-
-          {summary?.daily_metrics && summary.daily_metrics.length > 0 && (
-            <React.Suspense fallback={null}>
-              <AiUsageChart metrics={summary.daily_metrics} />
-            </React.Suspense>
+                      {creditStatusDisplayText}
+                    </CreditStatus>
+                    {summary.credit_status === "Active" &&
+                      latestPurchaseDate && (
+                        <StatusMeta>
+                          {translate("Since")}{" "}
+                          {formatAiDate(latestPurchaseDate)}
+                        </StatusMeta>
+                      )}
+                  </div>
+                  {React.createElement(
+                    "craft-button",
+                    {
+                      type: "button",
+                      variant: "primary",
+                      icon: "plus",
+                      onClick: () => setShowPlans(true),
+                    },
+                    translate("Add credits"),
+                  )}
+                </CreditSummaryActions>
+              </CreditSummaryMain>
+              {hasCreditMeter && (
+                <CreditMeter
+                  aria-label={translate("Credits remaining")}
+                  min={0}
+                  max={totalCredits}
+                  value={creditsRemaining}
+                />
+              )}
+            </CreditSummaryCard>
           )}
 
-          {summary?.request_logs && summary.request_logs.length > 0 && (
-            <Section>
-              <SectionTitle>{translate("Request Log")}</SectionTitle>
-              <SectionDescription>
-                {translate(
-                  "A list of recent AI requests and their credit usage.",
-                )}
-              </SectionDescription>
+          <React.Suspense fallback={null}>
+            <AiUsageChart metrics={summary?.daily_metrics ?? []} />
+          </React.Suspense>
+
+          <Section>
+            <SectionTitle>{translate("Request Log")}</SectionTitle>
+            <SectionDescription>
+              {translate(
+                "A list of recent AI requests and their credit usage.",
+              )}
+            </SectionDescription>
+            <MetricsTableScroll>
               <MetricsTable>
                 <MetricsTableHead>
                   <tr>
@@ -314,7 +336,14 @@ export const AiDashboard: React.FC = () => {
                   </tr>
                 </MetricsTableHead>
                 <tbody>
-                  {summary.request_logs.map((log, idx) => (
+                  {requests.length === 0 && (
+                    <MetricsTableRow>
+                      <MetricsTableEmpty colSpan={5}>
+                        {translate("No results found")}
+                      </MetricsTableEmpty>
+                    </MetricsTableRow>
+                  )}
+                  {requests.map((log, idx) => (
                     <MetricsTableRow key={log.request_id ?? idx}>
                       <MetricsTableCell>
                         {log.requested_at
@@ -345,23 +374,11 @@ export const AiDashboard: React.FC = () => {
                   ))}
                 </tbody>
               </MetricsTable>
-            </Section>
-          )}
-
-          {!hasAnyData && (
-            <AiEmptyStateWrap>
-              <EmptyBlock
-                title={translate("No usage data yet")}
-                subtitle={translate(
-                  "Usage will appear here once you start using SolspaceAI.",
-                )}
-                icon={<EmptyIcon />}
-                iconFade
-              />
-            </AiEmptyStateWrap>
-          )}
+            </MetricsTableScroll>
+          </Section>
         </DashboardWrapper>
       )}
+      {showPlans && <AiPlansModal closeModal={closePlans} />}
     </>,
   );
 };

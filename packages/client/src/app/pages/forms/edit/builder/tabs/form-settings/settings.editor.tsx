@@ -1,10 +1,17 @@
 import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
-import { useQueryFormSettings } from "@ff-client/queries/forms";
+import { useAppSelector } from "@editor/store";
+import {
+  type FormStatsDays,
+  useQueryFormSettings,
+  useQueryFormStats,
+  useQueryFormUsage,
+} from "@ff-client/queries/forms";
+import { useQueryNotificationTypes } from "@ff-client/queries/notifications";
 import type { FormSettingNamespace } from "@ff-client/types/forms";
 import type { Section } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useParams, useResolvedPath } from "react-router-dom";
 
 import { FieldComponent } from "./field-component";
@@ -19,6 +26,33 @@ import { FormEmbed } from "./settings.embed";
 const FormUsage = lazy(() =>
   import("./settings.usage").then((module) => ({ default: module.FormUsage })),
 );
+
+const UsageSettings = () => {
+  const formId = useAppSelector((state) => state.form.id);
+  const [chartDays, setChartDays] = useState<FormStatsDays>(90);
+  const stats = useQueryFormStats(formId, chartDays);
+  const usage = useQueryFormUsage();
+  const { data: notificationTypes } = useQueryNotificationTypes();
+
+  return (
+    <Suspense
+      fallback={
+        <FormSettingsContainer>
+          <SectionHeader>{translate("Usage & Stats")}</SectionHeader>
+          <p role="status">{translate("Loading statistics…")}</p>
+        </FormSettingsContainer>
+      }
+    >
+      <FormUsage
+        chartDays={chartDays}
+        setChartDays={setChartDays}
+        stats={stats}
+        usage={usage}
+        notificationTypes={notificationTypes}
+      />
+    </Suspense>
+  );
+};
 
 export const SettingsEditor: React.FC = () => {
   const { sectionHandle } = useParams();
@@ -46,13 +80,7 @@ export const SettingsEditor: React.FC = () => {
     }
 
     if (sectionHandle === TAB_USAGE) {
-      return (
-        <Suspense
-          fallback={<p role="status">{translate("Loading statistics…")}</p>}
-        >
-          <FormUsage />
-        </Suspense>
-      );
+      return <UsageSettings />;
     }
 
     return null;
@@ -77,7 +105,7 @@ export const SettingsEditor: React.FC = () => {
           .map((property) => (
             <FieldComponent
               key={property.handle}
-              namespace={selectedNamespace.handle}
+              definition={selectedNamespace}
               property={property}
             />
           ))}

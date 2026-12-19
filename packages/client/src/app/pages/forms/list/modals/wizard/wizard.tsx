@@ -1235,6 +1235,23 @@ function WizardContent({
   );
 }
 
+export function LoadedFormWizard({
+  options,
+  placeholder,
+  closeModal,
+}: ModalContainerProps & {
+  options?: WizardOptions;
+  placeholder: React.ReactNode;
+}) {
+  if (!options) return placeholder;
+
+  return (
+    <PortalProvider>
+      <WizardContent options={options} closeModal={closeModal} />
+    </PortalProvider>
+  );
+}
+
 export function FormWizardModal({ closeModal }: ModalContainerProps) {
   const { data, isLoading, isError, refetch } = useQuery<WizardOptions>({
     queryKey: ["form-wizard-options"],
@@ -1251,8 +1268,10 @@ export function FormWizardModal({ closeModal }: ModalContainerProps) {
       />
     );
   return (
-    <PortalProvider>
-      <WizardContent options={data} closeModal={closeModal} />
-    </PortalProvider>
+    <LoadedFormWizard
+      options={data}
+      closeModal={closeModal}
+      placeholder={null}
+    />
   );
 }

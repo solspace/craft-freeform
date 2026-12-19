@@ -578,6 +578,10 @@ Route::prefix('freeform/api/native')->middleware('can:accessPlugin-freeform')->g
         ->name('freeform.api.native.forms.wizard.create')
     ;
 
+    Route::post('forms/wizard/create-starting-point', [FormWizardController::class, 'createStartingPoint'])
+        ->name('freeform.api.native.forms.wizard.create-starting-point')
+    ;
+
     Route::get('forms/ai-options', [FormAiGenerationController::class, 'options'])
         ->name('freeform.api.native.forms.ai-options')
     ;

@@ -22,8 +22,9 @@ use function CraftCms\Cms\craftAuth;
  *  `GET freeform/api/native/forms/wizard` → {@see self::options()} wizard options
  *  `POST freeform/api/native/forms/wizard/preview` → {@see self::preview()} rendered preview of the draft form
  *  `POST freeform/api/native/forms/wizard/create` → {@see self::create()} 200 `{id, handle}`
+ *  `POST freeform/api/native/forms/wizard/create-starting-point` → {@see self::createStartingPoint()}
  *
- * Mirror Yii {@see WizardController}: all three need `PERMISSION_FORMS_CREATE`; `InvalidArgumentException`
+ * All endpoints require `PERMISSION_FORMS_CREATE`; `InvalidArgumentException`
  * from the wizard service is a 400 `{message}`; `create` requires a UUID-shaped `requestToken` (400 otherwise),
  * serialises retries through a per-user/token mutex (409 while another request holds it) and caches the created
  * form id for an hour so a retry after a lost response returns the same form instead of creating a second one.
@@ -70,6 +71,29 @@ final class FormWizardController
 
     public function create(Request $request): Response
     {
+        return $this->persistDraft($request);
+    }
+
+    public function createStartingPoint(Request $request): Response
+    {
+        return $this->persistDraft($request, quickSetup: true);
+    }
+
+    public static function isValidRequestToken(mixed $token): bool
+    {
+        return \is_string($token) && 1 === preg_match(self::TOKEN_PATTERN, $token);
+    }
+
+    /**
+     * Same cache/mutex key as the Yii controller, so a Yii and a native request for one token share the lock.
+     */
+    public static function idempotencyKey(int $userId, string $token): string
+    {
+        return 'freeform-wizard:'.$userId.':'.$token;
+    }
+
+    private function persistDraft(Request $request, bool $quickSetup = false): Response
+    {
         $this->requireFreeformPermission(Freeform::PERMISSION_FORMS_CREATE);
 
         $body = $this->body($request);
@@ -88,6 +112,10 @@ final class FormWizardController
         try {
             $id = Cache::get($key);
             if (!$id) {
+                if ($quickSetup && !$this->wizard->canUseQuickSetupStartingPoints()) {
+                    throw new \InvalidArgumentException(Freeform::t('Starting points are disabled in Quick Setup. Create a blank form.'));
+                }
+
                 $id = $this->translatingYiiExceptions(fn () => $this->wizard->create($body))->getId();
                 Cache::put($key, $id, self::CACHE_TTL);
             }
@@ -98,18 +126,5 @@ final class FormWizardController
         } finally {
             $lock->release();
         }
-    }
-
-    public static function isValidRequestToken(mixed $token): bool
-    {
-        return \is_string($token) && 1 === preg_match(self::TOKEN_PATTERN, $token);
-    }
-
-    /**
-     * Same cache/mutex key as the Yii controller, so a Yii and a native request for one token share the lock.
-     */
-    public static function idempotencyKey(int $userId, string $token): string
-    {
-        return 'freeform-wizard:'.$userId.':'.$token;
     }
 }

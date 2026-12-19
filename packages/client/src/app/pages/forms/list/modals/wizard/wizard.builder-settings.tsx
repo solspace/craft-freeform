@@ -80,10 +80,7 @@ export function WizardBuilderSettings({
               style={{ width: "100%" }}
               data-builder-setting={property.handle}
             >
-              <FieldComponent
-                namespace={namespace.handle}
-                property={property}
-              />
+              <FieldComponent definition={namespace} property={property} />
             </div>
           ))}
       </SectionContainer>

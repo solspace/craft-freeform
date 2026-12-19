@@ -5,7 +5,7 @@ import { contextActions } from "@editor/store/slices/context";
 import { contextSelectors } from "@editor/store/slices/context/context.selectors";
 import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import { useClickOutside } from "@ff-client/hooks/use-click-outside";
-import { useTransition } from "@react-spring/web";
+import { easings, useTransition } from "@react-spring/web";
 import type React from "react";
 import { useSelector } from "react-redux";
 
@@ -58,13 +58,11 @@ export const PropertyEditor: React.FC = () => {
   });
 
   const transitions = useTransition(active ? [context] : null, {
-    from: { transform: "translate3d(100%, 0, 0)", opacity: 1 },
-    enter: { transform: "translate3d(0%, 0, 0)", opacity: 1, zIndex: 2 },
-    leave: { transform: "translate3d(-100%, 0, 0)" },
-    config: {
-      tension: 500,
-      friction: 50,
-    },
+    from: { transform: "translate3d(20px, 0, 0)", opacity: 0 },
+    enter: { transform: "translate3d(0px, 0, 0)", opacity: 1, zIndex: 2 },
+    leave: { transform: "translate3d(-12px, 0, 0)", opacity: 0 },
+    config: { duration: 150, easing: easings.easeOutCubic },
+    immediate: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
   });
 
   return (

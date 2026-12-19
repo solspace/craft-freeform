@@ -59,6 +59,6 @@ export function solveCaptchaEu(
     }
   });
 
-  pending = request.catch(() => undefined);
+  pending = request.catch((): undefined => undefined);
   return request;
 }

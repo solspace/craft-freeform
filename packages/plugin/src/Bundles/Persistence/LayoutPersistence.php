@@ -349,7 +349,7 @@ class LayoutPersistence extends FeatureBundle
             $record->rowId = $this->getRecordId($form, FormRowRecord::class, $item->rowUid);
             $record->order = $item->order ?? 0;
             $record->type = $item->typeClass;
-            $record->metadata = $this->getValidatedMetadata($item, $event);
+            $record->metadata = FieldMetadata::validate($this->propertyProvider, $item, $event);
             $record->setLayoutHandles($handles);
 
             if (!$record->validate()) {

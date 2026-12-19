@@ -1,6 +1,6 @@
 import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
-import { LoadingText } from "@components/loaders/loading-text/loading-text";
-import { useModal } from "@components/modals/modal.context";
+import SpinnerIcon from "@components/loaders/spinner";
+import { useHasOpenModals } from "@components/modals/modal.context";
 import config, { Edition } from "@config/freeform/freeform.config";
 import { useAppDispatch, useAppSelector } from "@editor/store";
 import { save } from "@editor/store/actions/form";
@@ -14,7 +14,6 @@ import { notificationSelectors } from "@editor/store/slices/notifications/notifi
 import { useTranslations } from "@editor/store/slices/translations/translations.hooks";
 import { useSaveShortcut } from "@ff-client/hooks/use-save-shortcut";
 import { useQueryFormSettings } from "@ff-client/queries/forms";
-import classes from "@ff-client/utils/classes";
 import { hasErrors } from "@ff-client/utils/errors";
 import translate from "@ff-client/utils/translations";
 import { generateUrl } from "@ff-client/utils/urls";
@@ -42,7 +41,7 @@ export const Tabs: React.FC = () => {
   const dispatch = useAppDispatch();
   const form = useSelector(formSelectors.current);
   const state = useSelector(contextSelectors.state);
-  const { hasOpenModals } = useModal();
+  const hasOpenModals = useHasOpenModals();
   const confirmLeaveBuilder = useConfirmLeaveBuilder();
   const { undoCount, redoCount } = useAppSelector((state) => state.history);
 
@@ -60,6 +59,7 @@ export const Tabs: React.FC = () => {
   const formName = getTranslation("name", form.settings.general?.name);
 
   const { data: formSettingsData } = useQueryFormSettings();
+  const saving = state === State.Processing;
 
   const triggerSave = (): void => void dispatch(save());
   useSaveShortcut(triggerSave);
@@ -199,7 +199,6 @@ export const Tabs: React.FC = () => {
               onClick={onSubmissionsClick}
               title={translate("View submissions")}
               aria-label={`${submissionCount} ${translate("submissions")}`}
-              className="go"
             >
               {submissionCount} <span>{translate("submissions")}</span>
             </SubmissionsShortcut>
@@ -232,16 +231,18 @@ export const Tabs: React.FC = () => {
           <SaveButton
             type="button"
             onClick={triggerSave}
-            disabled={state === State.Processing}
-            className={classes("btn", "submit", "save-button")}
+            disabled={saving}
+            aria-busy={saving}
+            aria-label={translate(saving ? "Saving" : "Save")}
+            className="save-button"
           >
-            <LoadingText
-              loadingText={translate("Saving")}
-              loading={state === State.Processing}
-              spinner
-            >
+            <span aria-hidden="true" data-save-state="idle">
               {translate("Save")}
-            </LoadingText>
+            </span>
+            <span aria-hidden="true" data-save-state="busy">
+              <span className="save-spinner">{saving && <SpinnerIcon />}</span>
+              {translate("Saving")}
+            </span>
           </SaveButton>
         </SaveButtonWrapper>
       </HeaderRow>

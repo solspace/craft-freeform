@@ -54,7 +54,8 @@ final class FormPreviewController
             throw new NotFoundHttpException('Form not found');
         }
 
-        $params = self::parseParams($this->body($request));
+        $body = $this->body($request);
+        $params = self::parseParams($body);
 
         try {
             $data = $this->previewService->render(
@@ -63,6 +64,7 @@ final class FormPreviewController
                 PreviewState::validateValues($params['values']),
                 $params['advance'],
                 $params['templateOverride'],
+                true === ($body['includeTemplates'] ?? false),
             );
         } catch (\InvalidArgumentException $exception) {
             throw new BadRequestHttpException($exception->getMessage(), $exception);

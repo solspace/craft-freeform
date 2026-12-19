@@ -1,3 +1,4 @@
+import { editorButton, primaryEditorButton } from "@ff-client/styles/craft6";
 import {
   borderRadius,
   colors,
@@ -25,6 +26,14 @@ export const HeaderRow = styled.div`
   justify-content: space-between;
   align-items: center;
   gap: ${spacings.md};
+`;
+
+export const TestButton = styled.button`
+  ${editorButton}
+`;
+
+export const PrimaryTestButton = styled.button`
+  ${primaryEditorButton}
 `;
 
 export const Cards = styled.div`
@@ -208,11 +217,11 @@ export const Dot = styled.span<{ $status?: ABStatus }>`
   background: ${({ $status }) => {
     switch ($status) {
       case "active":
-        return colors.green600;
+        return "var(--c-color-success-fill-loud)";
       case "scheduled":
-        return colors.yellow500;
+        return "var(--c-color-warning-fill-loud)";
       default:
-        return colors.gray400;
+        return "var(--c-color-neutral-fill-loud)";
     }
   }};
 `;
@@ -473,28 +482,37 @@ export const VariantFooter = styled.footer`
 `;
 
 export const ModalBody = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${spacings.md};
-
-  max-height: 70vh;
-  min-height: 40vh;
   padding: ${spacings.lg} ${spacings.xl};
-
-  overflow: auto;
-
-  td.weight, td.action {
-    vertical-align: middle;
-  }
 `;
 
 export const DateRow = styled.div`
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: ${spacings.md};
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--c-spacing-lg);
+`;
 
-  .react-datepicker-wrapper {
-    width: 100%;
+export const VariantsTable = styled.table`
+  &.cp-table--editable {
+    margin-block-end: 0;
+    table-layout: fixed;
+  }
+
+  td:has(craft-select-rich) {
+    padding: 0;
+  }
+
+  craft-select-rich {
+    display: block;
+    --c-input-border-width: 0px;
+    --c-input-radius: 0px;
+    --c-input-shadow: none;
+    --c-focus-outline-offset: -2px;
+  }
+
+  td.thin {
+    padding: 0 var(--c-spacing-xs);
+    text-align: center;
+    vertical-align: middle;
   }
 `;
 
@@ -519,26 +537,4 @@ export const VariantEditorList = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${spacings.sm};
-`;
-
-export const VariantDeleteButton = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--c-size-control-md, 32px);
-  height: var(--c-size-control-md, 32px);
-  padding: 0;
-  border: 0;
-  border-radius: var(--c-radius-md, 4px);
-  background: transparent;
-  color: var(--c-text-default);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--c-color-danger-fill-quiet);
-    color: var(--c-color-danger-on-quiet);
-  }
-
-  &:focus-visible { outline: var(--focus-ring); }
-  svg { display: block; width: 16px; height: 16px; }
 `;

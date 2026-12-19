@@ -106,7 +106,7 @@ export const LabelTable = styled.table.attrs({
   .utility-label { white-space: pre-wrap; }
   mark { padding: 1px 2px; border-radius: 2px; color: inherit; font-weight: 600; box-decoration-break: clone; }
   .utility-label-current mark { background: light-dark(#fce8e6, color-mix(in srgb, var(--error-color) 22%, var(--pane-bg))); color: light-dark(var(--fg-error, var(--error-color, #a32920)), var(--gray-800)); }
-  .utility-label-updated mark { background: light-dark(#e1f3ec, color-mix(in srgb, var(--enabled-color) 28%, var(--pane-bg))); color: light-dark(var(--fg-success, var(--success-color, #176248)), var(--gray-800)); }
+  .utility-label-updated mark { background: var(--c-color-success-fill-quiet); color: var(--c-color-success-on-quiet); }
 `;
 export const PreviewHeading = styled.div`
   display: flex;

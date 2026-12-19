@@ -4,10 +4,8 @@ import { addSelectOptionIcons } from "@components/form-controls/control-types/se
 import config from "@config/freeform/freeform.config";
 import { formSelectors } from "@editor/store/slices/form/form.selectors";
 import { useSiteContext } from "@ff-client/contexts/site/site.context";
-import {
-  useQueryFormSettings,
-  useQueryPreviewTemplates,
-} from "@ff-client/queries/forms";
+import { useQueryFormSettings } from "@ff-client/queries/forms";
+import type { Option } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import axios from "axios";
 import type React from "react";
@@ -32,6 +30,7 @@ type PreviewData = {
   page: number;
   channel: string;
   complete: boolean;
+  sampleTemplates?: Option[];
 };
 
 export const FormPreview: React.FC = () =>
@@ -48,9 +47,7 @@ const PreviewContent: React.FC = () => {
   const formErrors = useSelector(formSelectors.errors);
   const { current } = useSiteContext();
   const { data: settings } = useQueryFormSettings();
-  const { data: samples, isLoading: samplesLoading } = useQueryPreviewTemplates(
-    form.id,
-  );
+  const [samples, setSamples] = useState<Option[]>([]);
   const path = useResolvedPath("");
   const [width, setWidth] = useState("100%");
   const [availableWidth, setAvailableWidth] = useState(0);
@@ -70,6 +67,7 @@ const PreviewContent: React.FC = () => {
   const history = useRef<number[]>([]);
   const active = useRef({ channel: "", page: 0, loading: false });
   const identity = useRef("");
+  const haveSamples = useRef(false);
   const [complete, setComplete] = useState(false);
   const [preview, setPreview] = useState<PreviewData>();
   const [loading, setLoading] = useState(false);
@@ -114,6 +112,8 @@ const PreviewContent: React.FC = () => {
     const changed = identity.current !== nextIdentity;
     if (changed) {
       setTemplate("");
+      setSamples([]);
+      haveSamples.current = false;
       setRequest((previous) =>
         previous.page || previous.advance
           ? { page: 0, advance: false, revision: previous.revision + 1 }
@@ -139,6 +139,7 @@ const PreviewContent: React.FC = () => {
           advance: !changed && request.advance,
           values: values.current,
           templateOverride: changed ? null : template || null,
+          ...(!haveSamples.current ? { includeTemplates: true } : {}),
         },
         {
           params: { site: current?.handle, revision: request.revision },
@@ -148,6 +149,10 @@ const PreviewContent: React.FC = () => {
       )
       .then(({ data }) => {
         if (controller.signal.aborted) return;
+        if (data.sampleTemplates) {
+          haveSamples.current = true;
+          setSamples(data.sampleTemplates);
+        }
         if (data.complete) {
           setComplete(true);
           return;
@@ -161,6 +166,20 @@ const PreviewContent: React.FC = () => {
       .catch(() => {
         if (controller.signal.aborted) return;
         setPreview(undefined);
+        if (!haveSamples.current) {
+          // A broken saved template can still be previewed with a built-in sample.
+          void axios
+            .get<Option[]>(`/api/forms/${form.id}/preview-templates`, {
+              params: { site: current?.handle },
+              signal: controller.signal,
+            })
+            .then(({ data }) => {
+              if (controller.signal.aborted) return;
+              haveSamples.current = true;
+              setSamples(data);
+            })
+            .catch(() => {});
+        }
         setError(
           translate(
             "Could not load the preview. Check the formatting template and preview asset URLs, then save and refresh.",
@@ -176,9 +195,7 @@ const PreviewContent: React.FC = () => {
     return () => controller.abort();
   }, [form.id, hasSavedForm, current?.handle, request, template]);
 
-  const properties = settings?.find(
-    (item) => item.handle === "general",
-  )?.properties;
+  const general = settings?.find((item) => item.handle === "general");
   const assetErrors = Boolean(
     formErrors?.general?.previewCssUrls?.length ||
       formErrors?.general?.previewJsUrls?.length,
@@ -208,7 +225,7 @@ const PreviewContent: React.FC = () => {
             </p>
             <Dropdown
               value={template}
-              loading={loading || samplesLoading}
+              loading={loading}
               showSelectedIcon
               onChange={(value) => {
                 history.current = [];
@@ -221,7 +238,7 @@ const PreviewContent: React.FC = () => {
               }}
               options={addSelectOptionIcons("formattingTemplate", [
                 { value: "", label: translate("Use Saved Template") },
-                { label: "Solspace", children: samples ?? [] },
+                { label: "Solspace", children: samples },
               ])}
             />
           </label>
@@ -332,7 +349,7 @@ const PreviewContent: React.FC = () => {
             )}
           </p>
         )}
-        {config.metadata.freeform.canManageHtmlEmbeds && properties && (
+        {config.metadata.freeform.canManageHtmlEmbeds && general && (
           <details open={assetErrors ? true : undefined}>
             <summary>{translate("Additional Preview Assets")}</summary>
             <p>
@@ -345,14 +362,14 @@ const PreviewContent: React.FC = () => {
                 "Use direct file URLs, not a webpage URL. These assets affect only Preview. Save the form, then refresh to apply changes.",
               )}
             </p>
-            {properties
+            {general.properties
               .filter((property) =>
                 ["previewCssUrls", "previewJsUrls"].includes(property.handle),
               )
               .map((property) => (
                 <FieldComponent
                   key={property.handle}
-                  namespace="general"
+                  definition={general}
                   property={property}
                 />
               ))}

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
 use Solspace\Freeform\Library\Cp\AppShellContext;
+use Solspace\Freeform\Library\Cp\NativeClientScreen;
 use Solspace\Freeform\Services\SettingsService;
 
 /**
@@ -21,8 +23,7 @@ use Solspace\Freeform\Services\SettingsService;
  * Port of Yii `AppController::actionIndex()` for `freeform/forms` / `freeform/forms/<id>`, plus the former
  * Yii `FormsController::actionResetSpamCounter()`.
  *
- *  {@see self::index()} — renders the unchanged `freeform/app` template (React client mounts into it) with the
- *    same `FORMS_ACCESS` gate, client bundle + translations (`AppShellContext`) and Inertia `X-Redirect` hint
+ *  {@see self::index()} — renders the Forms index and builder with the `FORMS_ACCESS` gate
  *  {@see self::setup()} — the Setup Guide (`freeform/settings/setup`): `SETTINGS_ACCESS`, redirects to
  *    `freeform/settings` when the guide is unavailable
  *  {@see self::resetSpamCounter()} — `POST …/forms/reset-spam-counter {formId}` → `{success: true}`
@@ -41,7 +42,7 @@ final class FormsPageController
         private readonly SettingsService $settings,
     ) {}
 
-    public function setup(Request $request): RedirectResponse|Response
+    public function setup(Request $request): CpScreenResponse|RedirectResponse|Response
     {
         $this->requireSettingsAccess();
 
@@ -49,12 +50,20 @@ final class FormsPageController
             return $this->redirectToCp('freeform/settings');
         }
 
+        if (NativeClientScreen::isEnabled()) {
+            return NativeClientScreen::screen('settings');
+        }
+
         return $this->shell($request, AppShellContext::selectedSubnavItem('settings'));
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_FORMS_ACCESS);
+
+        if (NativeClientScreen::isEnabled()) {
+            return NativeClientScreen::screen(AppShellContext::DEFAULT_SUBNAV_ITEM);
+        }
 
         return $this->shell($request, AppShellContext::DEFAULT_SUBNAV_ITEM);
     }

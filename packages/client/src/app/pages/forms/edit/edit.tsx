@@ -3,6 +3,11 @@ import { formActions } from "@editor/store/slices/form";
 import { fieldActions } from "@editor/store/slices/layout/fields";
 import { layoutActions } from "@editor/store/slices/layout/layouts";
 import {
+  fetchFieldPropertySections,
+  fetchFieldTypes,
+  QKFieldTypes,
+} from "@ff-client/queries/field-types";
+import {
   type FormBuilderData,
   useQueryFormBuilder,
   useQueryFormSettings,
@@ -19,7 +24,7 @@ import { QKRules, useRulesQueryReset } from "@ff-client/queries/rules";
 import { useQueryClient } from "@tanstack/react-query";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useMatch, useParams } from "react-router-dom";
 import { Builder } from "./builder/builder";
 import { LoaderBuilder } from "./builder/builder.loader";
 import { useAppDispatch } from "./store";
@@ -42,6 +47,8 @@ type RouteParams = {
 export const Edit: React.FC = () => {
   const { formId } = useParams<RouteParams>();
   const numericFormId = formId ? Number(formId) : undefined;
+  const isLayout = !!useMatch("/forms/:formId");
+  const isRules = !!useMatch("/forms/:formId/rules/*");
 
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
@@ -53,6 +60,23 @@ export const Edit: React.FC = () => {
   useQueryFormSettings();
   const { data, isFetching, isError, error } =
     useQueryFormBuilder(numericFormId);
+
+  useEffect(() => {
+    if (!numericFormId || (!isLayout && !isRules)) return;
+
+    void queryClient.prefetchQuery({
+      queryKey: QKFieldTypes.all,
+      queryFn: fetchFieldTypes,
+      staleTime: Infinity,
+    });
+    if (isLayout) {
+      void queryClient.prefetchQuery({
+        queryKey: QKFieldTypes.propertySections(),
+        queryFn: fetchFieldPropertySections,
+        staleTime: Infinity,
+      });
+    }
+  }, [numericFormId, isLayout, isRules, queryClient]);
 
   useEffect(() => {
     if (formId === undefined || !data || isFetching || isError) return;

@@ -132,6 +132,8 @@ class FormPersistence extends FeatureBundle
             return;
         }
 
+        // The update request can already have read the previous form settings.
+        $this->formsService->clearFormCache();
         $form = $this->formsService->getFormById($record->id);
         $event->setForm($form);
     }

@@ -48,23 +48,14 @@ export const List: React.FC = () => {
       return;
     }
 
-    if (!uid && !lastTab && notificationTypes && notifications) {
+    if (!uid && !lastTab && notifications) {
       const first = notifications.find(Boolean);
       if (first) {
         setLastTab(first.uid);
         navigate(`${first.uid}${tourSearch}`);
       }
     }
-  }, [
-    uid,
-    notificationTypes,
-    notifications,
-    lastTab,
-    navigate,
-    pathname,
-    setLastTab,
-    tourSearch,
-  ]);
+  }, [uid, notifications, lastTab, navigate, pathname, setLastTab, tourSearch]);
 
   if (!notificationTypes && isFetching) {
     return (

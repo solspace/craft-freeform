@@ -3,6 +3,7 @@ import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import { useClickOutside } from "@ff-client/hooks/use-click-outside";
 import { useFieldType } from "@ff-client/queries/field-types";
 import classes from "@ff-client/utils/classes";
+import translate from "@ff-client/utils/translations";
 import HeartFullIcon from "@ff-icons/heart-check";
 import HeartEmptyIcon from "@ff-icons/heart-empty";
 import { useSpring } from "@react-spring/web";
@@ -29,6 +30,7 @@ export const FavoriteButton: React.FC<Props> = ({ field }) => {
   const mutation = useFavoritesMutation();
 
   const [active, setActive] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
   const [hover, setHover] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: We only want to reset the state when the field changes, not when the mutation changes
@@ -80,19 +82,27 @@ export const FavoriteButton: React.FC<Props> = ({ field }) => {
     <FavoriteButtonWrapper className={classes(active && "active")} ref={ref}>
       <Button
         style={iconStyle}
-        onClick={() => setActive(!active)}
+        type="button"
+        aria-label={translate("Create a favorite")}
+        aria-expanded={active}
+        onClick={() => {
+          setHasOpened(true);
+          setActive(!active);
+        }}
         onMouseOver={() => setHover(true)}
         onMouseOut={() => setHover(false)}
       >
         {mutation.isSuccess && <HeartFullIcon />}
         {!mutation.isSuccess && <HeartEmptyIcon />}
       </Button>
-      <PopUpWrapper style={style}>
-        <IconBox />
-        <InfoBlock>
-          <FavoriteForm field={field} type={type} mutation={mutation} />
-        </InfoBlock>
-      </PopUpWrapper>
+      {hasOpened && (
+        <PopUpWrapper style={style} inert={!active}>
+          <IconBox />
+          <InfoBlock>
+            <FavoriteForm field={field} type={type} mutation={mutation} />
+          </InfoBlock>
+        </PopUpWrapper>
+      )}
     </FavoriteButtonWrapper>
   );
 };

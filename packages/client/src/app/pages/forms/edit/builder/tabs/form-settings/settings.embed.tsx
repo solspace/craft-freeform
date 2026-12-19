@@ -30,9 +30,12 @@ const escapeAttribute = (value: string) =>
 export const FormEmbed: React.FC = () => {
   const { handle, name, isNew, settings } = useSelector(formSelectors.current);
   const { data: formSettings } = useQueryFormSettings();
-  const embedSetting = formSettings
-    ?.find((namespace) => namespace.handle === "general")
-    ?.properties.find((property) => property.handle === "allowHtmlEmbeds");
+  const general = formSettings?.find(
+    (namespace) => namespace.handle === "general",
+  );
+  const embedSetting = general?.properties.find(
+    (property) => property.handle === "allowHtmlEmbeds",
+  );
   const { current: site } = useSiteContext();
   const currentPath = useResolvedPath("");
   const [copyStatus, setCopyStatus] = useState<Record<string, CopyStatus>>({});
@@ -101,7 +104,7 @@ export const FormEmbed: React.FC = () => {
         {config.metadata.freeform.canManageHtmlEmbeds &&
           embedSetting?.visible && (
             <EmbedSetting>
-              <FieldComponent namespace="general" property={embedSetting} />
+              <FieldComponent definition={general} property={embedSetting} />
             </EmbedSetting>
           )}
         {isNew ? (

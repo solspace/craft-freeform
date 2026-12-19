@@ -5,8 +5,10 @@ import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-genera
 import { formActions } from "@editor/store/slices/form";
 import { formSelectors } from "@editor/store/slices/form/form.selectors";
 import { useTranslations } from "@editor/store/slices/translations/translations.hooks";
-import { useQueryFormSettings } from "@ff-client/queries/forms";
-import type { SettingsNamespace } from "@ff-client/types/forms";
+import type {
+  FormSettingNamespace,
+  SettingsNamespace,
+} from "@ff-client/types/forms";
 import type { Property } from "@ff-client/types/properties";
 import type React from "react";
 import { useSelector } from "react-redux";
@@ -14,17 +16,13 @@ import { useSelector } from "react-redux";
 import { ConfiguredHeadlessAccess } from "./configured-headless-access";
 
 type Props = {
-  namespace: string;
+  definition: FormSettingNamespace;
   property: Property;
 };
 
-export const FieldComponent: React.FC<Props> = ({ namespace, property }) => {
+export const FieldComponent: React.FC<Props> = ({ definition, property }) => {
   const dispatch = useAppDispatch();
-  const { data } = useQueryFormSettings();
-
-  const properties = data.find(
-    (setting) => setting.handle === namespace,
-  ).properties;
+  const { handle: namespace, properties } = definition;
 
   const formErrors = useSelector(formSelectors.errors);
   const form = useSelector(formSelectors.current);

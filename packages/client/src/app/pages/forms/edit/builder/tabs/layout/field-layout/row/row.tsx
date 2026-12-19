@@ -1,11 +1,12 @@
 import type { Row as RowType } from "@editor/builder/types/layout";
+import { useAppSelector } from "@editor/store";
 import type { Field as FieldType } from "@editor/store/slices/layout/fields";
 import { fieldSelectors } from "@editor/store/slices/layout/fields/fields.selectors";
 import { useDimensionsObserver } from "@ff-client/hooks/use-height-animation";
 import type React from "react";
 import type { RefObject } from "react";
-import { memo, useMemo } from "react";
-import { shallowEqual, useSelector } from "react-redux";
+import { memo } from "react";
+import { shallowEqual } from "react-redux";
 
 import { Field } from "../field/field";
 import { FieldDragPlaceholder } from "../field/field.placeholder";
@@ -25,8 +26,10 @@ type Props = {
 };
 
 const Row: React.FC<Props> = memo(({ row }) => {
-  const selectFields = useMemo(() => fieldSelectors.inRow(row), [row]);
-  const fields: FieldType[] = useSelector(selectFields, shallowEqual);
+  const fields: FieldType[] = useAppSelector(
+    (state) => fieldSelectors.inRow(state, row.uid),
+    shallowEqual,
+  );
 
   const { ref: wrapperRef, dimensions } =
     useDimensionsObserver<HTMLDivElement>();

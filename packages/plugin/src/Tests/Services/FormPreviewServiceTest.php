@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Services;
 
 use craft\web\View;
 use CraftCms\Cms\View\HtmlStack;
+use CraftCms\Cms\View\PageLifecycle;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -170,28 +171,34 @@ class FormPreviewServiceTest extends TestCase
     public function testPreviewExcludesControlPanelAssetsAndRestoresThemAfterRendering(bool $fail): void
     {
         $cpStack = app(HtmlStack::class);
-        $cpStack->icons(['arrow-down']);
+        $cpStack->cssFile('/cpresources/control-panel.css');
+        $page = new PageLifecycle($cpStack);
 
         $method = new \ReflectionMethod(FormPreviewService::class, 'withIsolatedAssets');
 
         try {
-            $result = $method->invoke(new FormPreviewService(), static function () use ($fail, $cpStack) {
-                self::assertNotSame($cpStack, app(HtmlStack::class));
-                app(HtmlStack::class)->js('window.formPreviewReady = true;', key: 'form-ready');
+            $result = $method->invoke(new FormPreviewService(), static fn () => $page->wrap(static function () use ($fail, $page) {
+                app(HtmlStack::class)->cssFile('/cpresources/preview.css');
                 if ($fail) {
                     throw new \RuntimeException('Template failed');
                 }
 
+                $page->head();
+
                 return 'Rendered preview';
-            });
+            }));
             self::assertFalse($fail);
-            self::assertSame('Rendered preview', $result);
+            self::assertStringContainsString('/cpresources/preview.css', $result);
+            self::assertStringNotContainsString('/cpresources/control-panel.css', $result);
         } catch (\RuntimeException $exception) {
             self::assertTrue($fail);
             self::assertSame('Template failed', $exception->getMessage());
         }
 
         self::assertSame($cpStack, app(HtmlStack::class));
+        $restoredHead = $cpStack->headHtml();
+        self::assertStringContainsString('/cpresources/control-panel.css', $restoredHead);
+        self::assertStringNotContainsString('/cpresources/preview.css', $restoredHead);
     }
 
     public function testKnownBundledTemplateAssetsAreInlinedAndHashed(): void

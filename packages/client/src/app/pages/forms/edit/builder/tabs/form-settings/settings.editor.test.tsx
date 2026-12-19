@@ -3,12 +3,23 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { SettingsEditor } from "./settings.editor";
 
-const fixture = vi.hoisted(() => ({ section: "general", usageLoaded: false }));
+const fixture = vi.hoisted(() => ({
+  section: "general",
+  usageLoaded: false,
+  stats: vi.fn(),
+  usage: vi.fn(),
+}));
 vi.mock("react-router-dom", () => ({
   useParams: () => ({ sectionHandle: fixture.section }),
   useResolvedPath: () => ({ pathname: "/settings" }),
 }));
+vi.mock("@editor/store", () => ({ useAppSelector: () => 12 }));
+vi.mock("@ff-client/queries/notifications", () => ({
+  useQueryNotificationTypes: () => ({}),
+}));
 vi.mock("@ff-client/queries/forms", () => ({
+  useQueryFormStats: fixture.stats,
+  useQueryFormUsage: fixture.usage,
   useQueryFormSettings: () => ({
     data: [
       {
@@ -37,6 +48,8 @@ it("does not import or mount Usage & Stats until its tab opens", async () => {
     await act(async () => root.render(<SettingsEditor />));
     expect(container.textContent).toBe("General");
     expect(fixture.usageLoaded).toBe(false);
+    expect(fixture.stats).not.toHaveBeenCalled();
+    expect(fixture.usage).not.toHaveBeenCalled();
     fixture.section = "usage";
     await act(async () => root.render(<SettingsEditor />));
     expect(fixture.usageLoaded).toBe(true);

@@ -31,8 +31,10 @@ import {
   PageLayout,
   PageWrapper,
   PreviewStats,
+  PrimaryTestButton,
   Results,
   Summary,
+  TestButton,
   Variants,
 } from "./ab-tests.styles";
 import type {
@@ -67,14 +69,18 @@ export const AbTests: React.FC = () => {
   const [tabState, setTabState] = useState<Record<number, MetricTab>>({});
   const [expandedTestId, setExpandedTestId] = useState<number | null>(null);
   const autoOpenRef = useRef<string | null>(null);
+  const [editor, setEditor] = useState<{
+    test?: ReturnType<typeof toEditorPayload>;
+  }>();
+  const closeEditor = useCallback(() => setEditor(undefined), []);
 
   const openEditor = useCallback(
     (test?: ABTestDashboardItem): void => {
       if (canManage) {
-        openModal(ABTestModal, test ? { test: toEditorPayload(test) } : {});
+        setEditor({ test: test ? toEditorPayload(test) : undefined });
       }
     },
-    [canManage, openModal],
+    [canManage],
   );
 
   useEffect(() => {
@@ -94,17 +100,16 @@ export const AbTests: React.FC = () => {
 
   return (
     <PageLayout>
+      {editor && canManage && (
+        <ABTestModal test={editor.test} closeModal={closeEditor} />
+      )}
       <Breadcrumb id="ab-tests-list" label="A/B Tests" url="/ab-tests" />
       <HeaderRow>
         <HeaderContainer>{translate("A/B Tests")}</HeaderContainer>
         {canManage && (
-          <button
-            type="button"
-            className="btn submit add icon"
-            onClick={() => openEditor()}
-          >
+          <PrimaryTestButton type="button" onClick={() => openEditor()}>
             {translate("Add Test")}
-          </button>
+          </PrimaryTestButton>
         )}
       </HeaderRow>
 
@@ -123,13 +128,9 @@ export const AbTests: React.FC = () => {
             )}
             icon={<TestVariantsIcon />}
           >
-            <button
-              type="button"
-              className="btn"
-              onClick={() => void refetch()}
-            >
+            <TestButton type="button" onClick={() => void refetch()}>
               {translate("Try again")}
-            </button>
+            </TestButton>
           </EmptyState>
         )}
         {!isPending && !isError && data?.length === 0 && (
@@ -144,13 +145,9 @@ export const AbTests: React.FC = () => {
             icon={<TestVariantsIcon />}
           >
             {canManage && (
-              <button
-                type="button"
-                className="btn submit"
-                onClick={() => openEditor()}
-              >
+              <PrimaryTestButton type="button" onClick={() => openEditor()}>
                 {translate("Create A/B test")}
-              </button>
+              </PrimaryTestButton>
             )}
             <a
               href="https://docs.solspace.com/craft/freeform/v5/forms/ab-testing/"
@@ -207,7 +204,7 @@ export const AbTests: React.FC = () => {
                         <span className="test-title">{test.name}</span>
                         <Meta as="span">
                           <span>
-                            <Dot $status={status} />
+                            <Dot aria-hidden="true" $status={status} />
                             {statusLabel}
                           </span>
                           {!isInFuture && (

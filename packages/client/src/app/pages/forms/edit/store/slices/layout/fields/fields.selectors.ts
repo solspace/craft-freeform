@@ -1,6 +1,27 @@
-import type { Row } from "@editor/builder/types/layout";
 import type { RootState } from "@editor/store";
 import { createSelector } from "@reduxjs/toolkit";
+import type { Field } from ".";
+
+const emptyRow: Field[] = [];
+
+const byRow = createSelector(
+  (state: RootState) => state.layout.fields,
+  (fields) => {
+    const rows = new Map<string | undefined, Field[]>();
+    for (const field of fields) {
+      const row = rows.get(field.rowUid);
+      if (row) {
+        row.push(field);
+      } else {
+        rows.set(field.rowUid, [field]);
+      }
+    }
+    for (const row of rows.values()) {
+      row.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    }
+    return rows;
+  },
+);
 
 export const fieldSelectors = {
   all: createSelector(
@@ -24,12 +45,6 @@ export const fieldSelectors = {
     (fields) => fields.some((field) => field.errors !== undefined),
   ),
 
-  inRow: (row: Row) =>
-    createSelector(
-      (state: RootState) => state.layout.fields,
-      (fields) =>
-        fields
-          .filter((field) => field.rowUid === row.uid)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    ),
+  inRow: (state: RootState, rowUid: string) =>
+    byRow(state).get(rowUid) ?? emptyRow,
 } as const;

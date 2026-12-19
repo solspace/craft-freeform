@@ -12,7 +12,7 @@ export const Item = styled.li`
   list-style: none;
 
   & + & { border-top: 1px solid ${colors.hairline}; }
-  &:hover { background: light-dark(#fbfcfe, color-mix(in srgb, var(--ui-control-hover-bg-color) 40%, var(--pane-bg))); }
+  &:hover { background: var(--c-table-row-hover); }
   &.disabled { opacity: .6; }
 
   @container archived-forms (max-width: 640px) {
@@ -33,7 +33,7 @@ export const ItemTitle = styled.span`
   white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
-  color: var(--gray-800, #33404d);
+  color: var(--c-text-default);
 `;
 
 export const ItemTitleLink = styled.button`
@@ -45,7 +45,7 @@ export const ItemTitleLink = styled.button`
   padding: 0;
   border: 0;
   background: none;
-  color: var(--link-color, #1f5fea);
+  color: var(--c-text-link);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -53,7 +53,7 @@ export const ItemTitleLink = styled.button`
   cursor: pointer;
 
   &:hover { text-decoration: underline; }
-  &:focus-visible { outline: 2px solid var(--link-color, #1f5fea); outline-offset: 2px; }
+  &:focus-visible { outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline); outline-offset: var(--c-focus-outline-offset); }
 `;
 
 export const ItemMeta = styled.div`
@@ -63,7 +63,7 @@ export const ItemMeta = styled.div`
   gap: 4px 12px;
   margin-top: 3px;
   font-size: 12px;
-  color: #7b8793;
+  color: var(--c-text-quiet);
 
   code {
     overflow: hidden;
@@ -76,14 +76,14 @@ export const ItemMeta = styled.div`
     font-size: 11px;
   }
   a { color: inherit; }
-  a:hover { color: var(--link-color, #1f5fea); }
+  a:hover { color: var(--c-text-link); }
 `;
 
 export const ItemDate = styled.div`
-  color: #697986;
+  color: var(--c-text-quiet);
   font-size: 12px;
 
-  > span { display: block; font-size: 11px; color: #8a96a2; }
+  > span { display: block; font-size: 11px; }
   @container archived-forms (max-width: 640px) {
     grid-column: 1;
     grid-row: 2;

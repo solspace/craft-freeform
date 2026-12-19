@@ -11,6 +11,7 @@ vi.mock("react-redux", () => ({
   useSelector: () => ({ active: true, type: "field", uid: "test" }),
 }));
 vi.mock("@react-spring/web", () => ({
+  easings: { easeOutCubic: (value: number) => value },
   useTransition:
     (items: unknown[]) =>
     (render: (style: object, item: unknown) => ReactNode) =>

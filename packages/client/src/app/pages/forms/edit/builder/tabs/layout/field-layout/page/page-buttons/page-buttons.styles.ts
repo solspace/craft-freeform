@@ -1,4 +1,4 @@
-import { editorButton } from "@ff-client/styles/craft6";
+import { editorButton, primaryEditorButton } from "@ff-client/styles/craft6";
 import { borderRadius, spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
@@ -38,14 +38,11 @@ export const ButtonGroup = styled.div`
 export const Button = styled.button.attrs({ type: "button" })`
   ${editorButton}
   background: transparent;
-  border-style: dashed;
-  color: var(--c-text-quiet);
 
-  &:hover {
-    color: var(--c-text-default);
-    background: var(--c-color-neutral-fill-quiet);
+  &.ff-page-button-submit {
+    ${primaryEditorButton}
   }
 
   img, svg { width: 16px; height: 16px; }
-  .button-edit-cue { width: 12px; height: 12px; opacity: .7; margin-inline-start: var(--c-spacing-sm); }
+  .button-edit-cue { width: 12px; height: 12px; margin-inline-start: var(--c-spacing-sm); }
 `;

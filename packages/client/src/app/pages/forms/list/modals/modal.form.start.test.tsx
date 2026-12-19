@@ -38,6 +38,7 @@ vi.mock("./modal.form.create-with-ai.queries", () => ({
 }));
 vi.mock("./modal.form.queries", () => ({
   useFormCreationAvailability: () => fixture.availability,
+  useFormStartingPoints: () => ({ data: {} }),
 }));
 vi.mock("./modal.form.ai-setup", () => ({
   AiSetupModal: ({
@@ -78,7 +79,7 @@ vi.mock("./modal.form.create-with-ai", () => ({
   ),
 }));
 vi.mock("./wizard/wizard", () => ({
-  FormWizardModal: ({ closeModal }: { closeModal: () => void }) => (
+  LoadedFormWizard: ({ closeModal }: { closeModal: () => void }) => (
     <button onClick={closeModal} type="button">
       Wizard setup
     </button>
@@ -92,7 +93,14 @@ const card = (name: string) =>
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
-  vi.useFakeTimers();
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+    ],
+  });
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   fixture.config.permissions.integrations = "manage";
   fixture.config.editions.edition = "pro";
@@ -125,10 +133,7 @@ it.each([
   ["Quick setup", "Blank setup"],
 ])("opens %s directly in place of the chooser", async (method, result) => {
   expect(host.querySelectorAll(".form-start-card")).toHaveLength(3);
-  act(() => card(method).click());
-  expect(host.querySelector('[data-leaving="true"]')).not.toBeNull();
-  expect(card("Guided setup").disabled).toBe(true);
-  await act(async () => vi.advanceTimersByTimeAsync(180));
+  await act(async () => card(method).click());
   expect(host.querySelector(".form-start-options")).toBeNull();
   expect(host.textContent).toBe(result);
   expect(fixture.close).not.toHaveBeenCalled();
@@ -137,6 +142,7 @@ it.each([
 });
 
 it("keeps keyboard focus in the chooser and closes with Escape", () => {
+  act(() => vi.advanceTimersByTime(50));
   expect(document.activeElement).toBe(card("Guided setup"));
   const last = card("Quick setup");
   last.focus();
@@ -169,7 +175,14 @@ it("keeps keyboard focus in the chooser and closes with Escape", () => {
   expect(fixture.close).toHaveBeenCalledOnce();
 });
 
-it("directs unconfigured AI to integration setup", async () => {
+it("preserves focus when a user moves it before the chooser has painted", () => {
+  const quickSetup = card("Quick setup");
+  quickSetup.focus();
+  act(() => vi.advanceTimersByTime(50));
+  expect(document.activeElement).toBe(quickSetup);
+});
+
+it("directs unconfigured AI to integration setup", () => {
   fixture.integrations.data = [];
   act(() =>
     root.render(
@@ -183,7 +196,6 @@ it("directs unconfigured AI to integration setup", async () => {
   );
   act(() => card("Create with AI").click());
   expect(fixture.navigate).not.toHaveBeenCalled();
-  await act(async () => vi.advanceTimersByTimeAsync(180));
   expect(fixture.close).not.toHaveBeenCalled();
   expect(card("Choose SolspaceAI")).not.toBeNull();
   act(() => card("Choose SolspaceAI").click());
@@ -215,19 +227,6 @@ it("opens immediately with reduced motion", () => {
   act(() => card("Quick setup").click());
   expect(host.querySelector(".form-start-options")).toBeNull();
   expect(host.textContent).toBe("Blank setup");
-});
-
-it("cancels a pending selection if the chooser is dismissed", async () => {
-  act(() => card("Guided setup").click());
-  act(() =>
-    document.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-    ),
-  );
-  expect(fixture.close).toHaveBeenCalledOnce();
-  await act(async () => vi.advanceTimersByTimeAsync(500));
-  expect(host.querySelector(".form-start-options")).not.toBeNull();
-  expect(host.textContent).not.toContain("Wizard setup");
 });
 
 it("only shows the creation methods enabled in General settings", () => {

@@ -7,13 +7,10 @@ import { SampleDataOptions } from "@editor/builder/sample-data/sample-data-optio
 import { useAppDispatch } from "@editor/store";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
 import { type Field, fieldActions } from "@editor/store/slices/layout/fields";
-import { fieldSelectors } from "@editor/store/slices/layout/fields/fields.selectors";
 import { useTranslations } from "@editor/store/slices/translations/translations.hooks";
-import { useFieldType } from "@ff-client/queries/field-types";
-import { Implementation } from "@ff-client/types/fields";
+import { type FieldType, Implementation } from "@ff-client/types/fields";
 import { type Property, PropertyType } from "@ff-client/types/properties";
 import type React from "react";
-import { useSelector } from "react-redux";
 
 import {
   LocationIntegration,
@@ -26,6 +23,7 @@ type Props = {
   control?: React.ComponentProps<typeof FormComponent>["control"];
   property: Property;
   field: Field;
+  type: FieldType;
   autoFocus?: boolean;
 };
 
@@ -33,17 +31,16 @@ export const FieldComponent: React.FC<Props> = ({
   property,
   control,
   field,
+  type,
   autoFocus,
 }) => {
   const dispatch = useAppDispatch();
-  const type = useFieldType(field.typeClass);
   const { getTranslation, updateTranslation, canUseTranslationValue } =
     useTranslations(field);
 
-  const fieldState = useSelector(fieldSelectors.one(field.uid));
   const context = {
-    id: fieldState.id,
-    ...(fieldState?.properties || {}),
+    id: field.id,
+    ...field.properties,
   };
 
   const generateUpdateHandler = useValueUpdateGenerator(

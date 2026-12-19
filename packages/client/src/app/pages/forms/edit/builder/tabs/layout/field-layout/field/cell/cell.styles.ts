@@ -197,6 +197,7 @@ export const FieldCellWrapper = styled.div`
       background: var(--c-surface-default);
       box-shadow: none;
       opacity: 1;
+      box-sizing: border-box;
 
       &:checked {
         border-color: var(--c-color-accent-fill-loud);
@@ -207,19 +208,19 @@ export const FieldCellWrapper = styled.div`
       border-radius: 50%;
       &:checked { box-shadow: inset 0 0 0 4px var(--c-surface-default); }
     }
-    > input[type='checkbox']:checked {
-      position: relative;
+    > input[type='checkbox'] {
+      display: inline-grid;
+      place-content: center;
       color: var(--c-color-accent-on-loud);
-      &::after {
+
+      &:checked::after {
         content: '';
-        position: absolute;
-        top: 3px;
-        left: 3px;
+        position: static;
         width: 7px;
         height: 4px;
         border: solid currentColor;
         border-width: 0 0 2px 2px;
-        transform: rotate(-45deg);
+        transform: translateY(-1px) rotate(-45deg);
       }
     }
     &::before, &::after { display: none; }

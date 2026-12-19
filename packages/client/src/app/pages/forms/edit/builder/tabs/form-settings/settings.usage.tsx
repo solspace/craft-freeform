@@ -4,12 +4,12 @@ import { useConfirmLeaveBuilder } from "@editor/builder/tabs/modals/confirm-subm
 import { useAppSelector } from "@editor/store";
 import { useSiteContext } from "@ff-client/contexts/site/site.context";
 import { useFetchFieldTypes } from "@ff-client/queries/field-types";
-import {
-  type FormStatsDays,
+import type {
+  FormStatsDays,
   useQueryFormStats,
   useQueryFormUsage,
 } from "@ff-client/queries/forms";
-import { useQueryNotificationTypes } from "@ff-client/queries/notifications";
+import type { useQueryNotificationTypes } from "@ff-client/queries/notifications";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import { generateUrl } from "@ff-client/utils/urls";
@@ -41,7 +41,21 @@ const submitBehaviorLabels: Record<string, string> = {
   "redirect-entry": "Redirect to an entry",
 };
 
-export const FormUsage = () => {
+type UsageProps = {
+  chartDays: FormStatsDays;
+  setChartDays: (days: FormStatsDays) => void;
+  stats: ReturnType<typeof useQueryFormStats>;
+  usage: ReturnType<typeof useQueryFormUsage>;
+  notificationTypes: ReturnType<typeof useQueryNotificationTypes>["data"];
+};
+
+export const FormUsage = ({
+  chartDays,
+  setChartDays,
+  stats,
+  usage,
+  notificationTypes,
+}: UsageProps) => {
   const form = useAppSelector((state) => state.form);
   const fields = useAppSelector((state) => state.layout.fields);
   const pages = useAppSelector((state) => state.layout.pages);
@@ -61,10 +75,6 @@ export const FormUsage = () => {
   const { current } = useSiteContext();
   const confirmLeaveBuilder = useConfirmLeaveBuilder();
   const { data: fieldTypes } = useFetchFieldTypes();
-  const { data: notificationTypes } = useQueryNotificationTypes();
-  const [chartDays, setChartDays] = useState<FormStatsDays>(90);
-  const stats = useQueryFormStats(form.id, chartDays);
-  const usage = useQueryFormUsage();
   const [showAllElements, setShowAllElements] = useState(false);
   const elements = usage.data?.pages.flatMap((page) => page.items) ?? [];
   const elementTotal = usage.data?.pages[0]?.total ?? 0;

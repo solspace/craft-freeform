@@ -6,6 +6,7 @@ import {
 import type { ModalContainerProps } from "@components/modals/modal.types";
 import config, { Edition } from "@config/freeform/freeform.config";
 import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
+import { useFocusAfterPaint } from "@ff-client/hooks/use-focus-after-paint";
 import translate from "@ff-client/utils/translations";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -14,7 +15,10 @@ import { AiSetupModal } from "./modal.form.ai-setup";
 import { CreateFormModal } from "./modal.form.create";
 import { CreateWithAiFormModal } from "./modal.form.create-with-ai";
 import { useAiIntegrations } from "./modal.form.create-with-ai.queries";
-import { useFormCreationAvailability } from "./modal.form.queries";
+import {
+  useFormCreationAvailability,
+  useFormStartingPoints,
+} from "./modal.form.queries";
 import {
   type FormCreationMethod,
   formCreationMethods,
@@ -25,10 +29,31 @@ import { WizardIcon } from "./wizard/wizard.icon";
 import { WizardLoading } from "./wizard/wizard.loading";
 
 const Wizard = lazy(() =>
-  import("./wizard/wizard").then(({ FormWizardModal }) => ({
-    default: FormWizardModal,
+  import("./wizard/wizard").then(({ LoadedFormWizard }) => ({
+    default: LoadedFormWizard,
   })),
 );
+
+function GuidedSetup({ closeModal }: ModalContainerProps) {
+  const { data, isError, refetch } = useFormStartingPoints();
+  const placeholder = (
+    <WizardLoading
+      closeModal={closeModal}
+      isError={isError}
+      onRetry={() => void refetch()}
+    />
+  );
+
+  return (
+    <Suspense fallback={placeholder}>
+      <Wizard
+        options={isError ? undefined : data}
+        closeModal={closeModal}
+        placeholder={placeholder}
+      />
+    </Suspense>
+  );
+}
 
 export function StartFormModal({ closeModal }: ModalContainerProps) {
   const { data, isFetching, isError, refetch } = useFormCreationAvailability();
@@ -216,9 +241,6 @@ function FormCreationChooser({ closeModal }: ModalContainerProps) {
   const [method, setMethod] = useState<FormCreationMethod | "ai-setup">(
     onlyMethod === "ai" ? undefined : onlyMethod,
   );
-  const [nextMethod, setNextMethod] = useState<
-    FormCreationMethod | "ai-setup"
-  >();
   const automaticAiStarted = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -227,10 +249,7 @@ function FormCreationChooser({ closeModal }: ModalContainerProps) {
   const { data: integrations, isLoading } = useAiIntegrations();
   const canUseAi = config.permissions.integrations !== "none";
   const needsAiSetup = integrations?.length === 0;
-  const dismiss = () => {
-    setNextMethod(undefined);
-    closeModal();
-  };
+  const dismiss = closeModal;
   useEscapeStack(dismiss, method !== "wizard");
 
   useEffect(() => {
@@ -241,65 +260,25 @@ function FormCreationChooser({ closeModal }: ModalContainerProps) {
       !automaticAiStarted.current
     ) {
       automaticAiStarted.current = true;
-      setNextMethod(needsAiSetup ? "ai-setup" : "ai");
+      setMethod(needsAiSetup ? "ai-setup" : "ai");
     }
   }, [onlyMethod, canUseAi, isLoading, needsAiSetup]);
 
-  useEffect(() => {
-    if (!nextMethod) return;
-    dialog.current?.focus();
-    const proceed = () => {
-      setNextMethod(undefined);
-      setMethod(nextMethod);
-    };
-    if (
-      onlyMethod ||
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      proceed();
-      return;
-    }
-    const timer = window.setTimeout(proceed, 180);
-    return () => window.clearTimeout(timer);
-  }, [nextMethod, onlyMethod]);
+  useFocusAfterPaint(dialog, !method, ".form-start-card:not(:disabled)");
 
-  useEffect(() => {
-    if (!method)
-      dialog.current
-        ?.querySelector<HTMLButtonElement>(".form-start-card")
-        ?.focus();
-  }, [method]);
-
-  if (method === "wizard")
-    return (
-      <Suspense fallback={<WizardLoading closeModal={closeModal} />}>
-        <Wizard closeModal={closeModal} />
-      </Suspense>
-    );
-  if (method === "ai")
-    return (
-      <FlowEntrance>
-        <CreateWithAiFormModal closeModal={closeModal} />
-      </FlowEntrance>
-    );
-  if (method === "blank")
-    return (
-      <FlowEntrance>
-        <CreateFormModal closeModal={closeModal} />
-      </FlowEntrance>
-    );
+  if (method === "wizard") return <GuidedSetup closeModal={closeModal} />;
+  if (method === "ai") return <CreateWithAiFormModal closeModal={closeModal} />;
+  if (method === "blank") return <CreateFormModal closeModal={closeModal} />;
   if (method === "ai-setup")
     return (
-      <FlowEntrance>
-        <AiSetupModal
-          onClose={dismiss}
-          onBack={onlyMethod ? undefined : () => setMethod(undefined)}
-          onChoose={(path) => {
-            dismiss();
-            navigate(path);
-          }}
-        />
-      </FlowEntrance>
+      <AiSetupModal
+        onClose={dismiss}
+        onBack={onlyMethod ? undefined : () => setMethod(undefined)}
+        onChoose={(path) => {
+          dismiss();
+          navigate(path);
+        }}
+      />
     );
   if (onlyMethod === "ai")
     return (
@@ -378,17 +357,11 @@ function FormCreationChooser({ closeModal }: ModalContainerProps) {
       ref={dialog}
       role="dialog"
       tabIndex={-1}
-      data-leaving={!!nextMethod}
-      aria-busy={!!nextMethod}
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
-        if (nextMethod) {
-          event.preventDefault();
-          return;
-        }
         const buttons = Array.from(
           dialog.current?.querySelectorAll<HTMLButtonElement>(
             "button:not(:disabled)",
@@ -419,7 +392,6 @@ function FormCreationChooser({ closeModal }: ModalContainerProps) {
           className="form-start-close"
           aria-label={translate("Close")}
           onClick={dismiss}
-          disabled={!!nextMethod}
         >
           ×
         </button>
@@ -442,17 +414,13 @@ function FormCreationChooser({ closeModal }: ModalContainerProps) {
               type="button"
               className="form-start-card"
               data-method={card.method}
-              data-selected={
-                nextMethod === card.method ||
-                (card.method === "ai" && nextMethod === "ai-setup")
-              }
               data-unavailable={!!card.unavailable}
               data-setup={card.method === "ai" && needsAiSetup}
               aria-label={card.title}
               aria-describedby={`${descriptionId}-${card.method}${card.note ? ` ${descriptionId}-${card.method}-note` : ""}`}
-              disabled={card.unavailable || !!nextMethod}
+              disabled={card.unavailable}
               onClick={() =>
-                setNextMethod(
+                setMethod(
                   card.method === "ai" && needsAiSetup
                     ? "ai-setup"
                     : card.method,
@@ -486,18 +454,9 @@ function FormCreationChooser({ closeModal }: ModalContainerProps) {
   );
 }
 
-const FlowEntrance = styled.div`
-  display: contents;
-  > * { animation: form-flow-enter .28s cubic-bezier(.22, 1, .36, 1) both; }
-  @keyframes form-flow-enter { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { > * { animation: none; } }
-`;
-
 const Chooser = styled(ModalContainer)<{ $optionCount: number }>`
   box-sizing: border-box; max-width: ${({ $optionCount }) => ($optionCount === 2 ? "720px" : "1020px")}; width: calc(100% - 48px); margin: 24px;
   max-height: calc(100dvh - 48px); overflow-y: auto;
-  transition: opacity .18s ease, transform .18s ease;
-  &[data-leaving=true] { opacity: 0; transform: translateY(-4px) scale(.985); pointer-events: none; }
   > header { display: flex; align-items: flex-start; gap: 20px; padding: 26px 28px; background: var(--gray-100, #e9eff6); border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   h1 { margin: 0; font-size: 22px; line-height: 1.3; }
   header p { margin: 7px 0 0; color: light-dark(#65788b, var(--text-color)); font-size: 13px; line-height: 1.5; }
@@ -512,7 +471,6 @@ const Chooser = styled(ModalContainer)<{ $optionCount: number }>`
   [data-method=blank] { --method-color: light-dark(#2e8b81, #64c9bc);  --method-border: var(--hairline-color); }
   .form-start-card:hover:not(:disabled) { border-color: var(--method-color); transform: translateY(-3px); box-shadow: 0 8px 24px #3f6b9a15; }
   .form-start-card[data-setup=true] .form-start-action { border-top-style: dashed; }
-  .form-start-card[data-selected=true] { border-color: var(--method-color); background: var(--ff-card-selected-bg); }
   button:focus-visible { outline: 2px solid var(--method-color, #387ebf); outline-offset: 3px; }
   .form-start-art { position: relative; display: grid; place-items: center; width: 100%; height: 100px; flex: none; border: 1px solid var(--method-border); border-radius: 8px; color: var(--method-color);
     background: radial-gradient(circle at 1px 1px, var(--method-border) .6px, transparent .9px) 0 0 / 9px 9px, var(--method-wash); overflow: hidden; }

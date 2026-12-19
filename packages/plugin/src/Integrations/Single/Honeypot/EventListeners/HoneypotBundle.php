@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\Single\Honeypot\EventListeners;
 
+use Illuminate\Http\Request;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Events\Forms\BeforeValidateEvent;
@@ -87,7 +88,8 @@ class HoneypotBundle extends FeatureBundle
             return;
         }
 
-        $postedValue = request()->post($honeypotName);
+        $request = request();
+        $postedValue = $request->post($honeypotName);
 
         if ($form->isGraphQLPosted()) {
             $arguments = $form->getGraphQLArguments();
@@ -122,7 +124,7 @@ class HoneypotBundle extends FeatureBundle
                 return;
             }
         } else {
-            if ('' === $postedValue) {
+            if (self::isBlankFormField($request, $honeypotName)) {
                 $logger->debug('Honeypot check passed successfully for POST request');
 
                 return;
@@ -177,6 +179,19 @@ class HoneypotBundle extends FeatureBundle
         }
 
         $event->add('honeypot', $this->getIntegrationAttributes($integration));
+    }
+
+    private static function isBlankFormField(Request $request, string $name): bool
+    {
+        $value = $request->post($name);
+
+        // Laravel converts empty strings to null. Only a field actually present
+        // in a form-encoded body can use that normalized value.
+        return '' === $value || (
+            null === $value
+            && 'form' === $request->getContentTypeFormat()
+            && $request->request->has($name)
+        );
     }
 
     private function getHoneypotIntegration(Form $form): ?Honeypot

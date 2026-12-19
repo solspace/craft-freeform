@@ -8,6 +8,7 @@ import { hasErrors } from "@ff-client/utils/errors";
 import translate from "@ff-client/utils/translations";
 import DOMPurify from "dompurify";
 import type React from "react";
+import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -30,7 +31,17 @@ export const SettingsSidebar: React.FC = () => {
   const formErrors = useSelector(formSelectors.errors);
 
   const { data } = useQueryFormSettings();
-  if (!data) {
+  const sections = useMemo(
+    () =>
+      data?.flatMap((namespace) =>
+        namespace.sections.map((section) => ({
+          ...section,
+          iconMarkup: { __html: DOMPurify.sanitize(section.icon) },
+        })),
+      ),
+    [data],
+  );
+  if (!sections) {
     return null;
   }
 
@@ -49,32 +60,26 @@ export const SettingsSidebar: React.FC = () => {
   return (
     <Sidebar $lean data-wizard-tour="settings">
       <SectionWrapper>
-        {data.map((namespace) =>
-          namespace.sections
-            .filter((section) =>
-              limitations.can(`settings.tab.${section.handle}`),
-            )
-            .map((section) => (
-              <SectionLink
-                key={section.handle}
-                onClick={() => {
-                  setLastTab(section.handle);
-                  navigate(`${section.handle}`);
-                }}
-                className={classes(
-                  sectionHandle === section.handle && "active",
-                  sectionsWithErrors.includes(section.handle) && "errors",
-                )}
-              >
-                <SectionIcon
-                  dangerouslySetInnerHTML={{
-                    __html: DOMPurify.sanitize(section.icon),
-                  }}
-                />
-                {translate(section.label)}
-              </SectionLink>
-            )),
-        )}
+        {sections
+          .filter((section) =>
+            limitations.can(`settings.tab.${section.handle}`),
+          )
+          .map((section) => (
+            <SectionLink
+              key={section.handle}
+              onClick={() => {
+                setLastTab(section.handle);
+                navigate(`${section.handle}`);
+              }}
+              className={classes(
+                sectionHandle === section.handle && "active",
+                sectionsWithErrors.includes(section.handle) && "errors",
+              )}
+            >
+              <SectionIcon dangerouslySetInnerHTML={section.iconMarkup} />
+              {translate(section.label)}
+            </SectionLink>
+          ))}
 
         <SectionLink
           onClick={() => {

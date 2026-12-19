@@ -8,7 +8,6 @@ import type {
 } from "@ff-client/types/forms";
 import type { Integration } from "@ff-client/types/integrations";
 import type { Notification } from "@ff-client/types/notifications";
-import type { Option } from "@ff-client/types/properties";
 import type { NotificationRule } from "@ff-client/types/rules";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -23,8 +22,6 @@ export const QKForms = {
   single: (id: number) => [...QKForms.base, id] as const,
   builder: (id: number) => [...QKForms.single(id), "builder"] as const,
   settings: () => [...QKForms.base, "settings"] as const,
-  previewTemplates: (id: number, site?: string) =>
-    [...QKForms.single(id), "preview-templates", site] as const,
   stats: (id: number, days: number = 90) =>
     [...QKForms.single(id), "stats", days] as const,
   usage: (id: number, siteId: number) =>
@@ -107,22 +104,6 @@ export const useQueryFormSettings = (): UseQueryResult<
         }),
     staleTime: Infinity,
     gcTime: Infinity,
-  });
-};
-
-export const useQueryPreviewTemplates = (
-  id?: number,
-): UseQueryResult<Option[], AxiosError> => {
-  const { current } = useSiteContext();
-  return useQuery<Option[], AxiosError>({
-    queryKey: QKForms.previewTemplates(id ?? 0, current?.handle),
-    queryFn: () =>
-      axios
-        .get<Option[]>(`/api/forms/${id}/preview-templates`, {
-          params: { site: current?.handle },
-        })
-        .then((res) => res.data),
-    enabled: !!id,
   });
 };
 

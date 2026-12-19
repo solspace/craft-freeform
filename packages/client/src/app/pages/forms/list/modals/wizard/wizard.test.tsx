@@ -71,7 +71,8 @@ vi.mock("@ff-client/queries/forms", () => ({
 vi.mock("@ff-client/queries/form-groups", () => ({
   QKGroups: { all: (site: string) => ["groups", site] },
 }));
-vi.mock("@tanstack/react-query", () => ({
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQuery: () => ({
     data: fixture.options,
     isError: fixture.loadError,

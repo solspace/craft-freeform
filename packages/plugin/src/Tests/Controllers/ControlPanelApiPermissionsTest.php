@@ -3,8 +3,10 @@
 namespace Solspace\Freeform\Tests\Controllers;
 
 use CraftCms\Cms\User\Elements\User;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -12,14 +14,18 @@ use Solspace\Freeform\Bundles\Fields\Types\FieldTypesProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Api\Fields\FieldTypeGroupsController;
 use Solspace\Freeform\Http\Controllers\Api\FormLayoutController;
+use Solspace\Freeform\Http\Controllers\Api\Forms\FormWizardController;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Services\FormPreviewService;
 use Solspace\Freeform\Services\FormsService;
+use Solspace\Freeform\Services\FormWizardService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 #[CoversClass(FieldTypeGroupsController::class)]
 #[CoversClass(FormLayoutController::class)]
+#[CoversClass(FormWizardController::class)]
 class ControlPanelApiPermissionsTest extends TestCase
 {
     use UsesCraft6Container;
@@ -64,6 +70,50 @@ class ControlPanelApiPermissionsTest extends TestCase
 
         $this->expectException(AccessDeniedHttpException::class);
         PermissionHelper::asAuthenticatedUser(static fn () => $controller->store($request), $permissions);
+    }
+
+    public function testQuickSetupStartingPointUsesItsOwnNativeEndpoint(): void
+    {
+        $request = Request::create('/admin/freeform/api/native/forms/wizard/create-starting-point', 'POST');
+        $route = $this->registerRoutes()->getRoutes()->match($request);
+
+        self::assertSame(FormWizardController::class.'@createStartingPoint', $route->getActionName());
+        self::assertContains('can:accessPlugin-freeform', $route->gatherMiddleware());
+    }
+
+    public function testQuickSetupStartingPointRespectsTheSettingBeforeCreatingAForm(): void
+    {
+        $permissions = [Freeform::PERMISSION_FORMS_CREATE];
+        $this->authenticate($permissions);
+        $wizard = $this->createMock(FormWizardService::class);
+        $wizard->expects(self::once())->method('canUseQuickSetupStartingPoints')->willReturn(false);
+        $wizard->expects(self::never())->method('create');
+
+        $token = '123e4567-e89b-12d3-a456-426614174000';
+        $lock = $this->createMock(Lock::class);
+        $lock->expects(self::once())->method('get')->willReturn(true);
+        $lock->expects(self::once())->method('release')->willReturn(true);
+        $key = FormWizardController::idempotencyKey((int) \CraftCms\Cms\craftAuth()->id(), $token);
+        Cache::shouldReceive('lock')->with($key, 10)->once()->andReturn($lock);
+        Cache::shouldReceive('get')->with($key)->once()->andReturn(null);
+
+        $request = Request::create(
+            '/admin/freeform/api/native/forms/wizard/create-starting-point',
+            'POST',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['requestToken' => $token]),
+        );
+        $controller = new FormWizardController(
+            $wizard,
+            $this->createStub(FormPreviewService::class),
+            $this->createStub(FormsService::class),
+        );
+        $response = PermissionHelper::asAuthenticatedUser(
+            static fn () => $controller->createStartingPoint($request),
+            $permissions,
+        );
+
+        self::assertSame(400, $response->getStatusCode());
     }
 
     private function authenticate(array $permissions): void

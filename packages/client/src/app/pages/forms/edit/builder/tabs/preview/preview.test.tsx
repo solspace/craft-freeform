@@ -9,9 +9,9 @@ const fixture = vi.hoisted(() => ({
   canPreview: true,
   redirect: vi.fn(),
   post: vi.fn(),
-  templates: vi.fn(),
+  get: vi.fn(),
 }));
-vi.mock("axios", () => ({ default: { post: fixture.post } }));
+vi.mock("axios", () => ({ default: { post: fixture.post, get: fixture.get } }));
 vi.mock("react-redux", () => ({ useSelector: () => fixture.form }));
 vi.mock("react-router-dom", () => ({
   useResolvedPath: () => ({ pathname: "/forms/42/preview" }),
@@ -54,16 +54,6 @@ vi.mock("@ff-client/utils/translations", () => ({
   default: (value: string) => value,
 }));
 vi.mock("@ff-client/queries/forms", () => ({
-  useQueryPreviewTemplates: (id?: number) => {
-    fixture.templates(id);
-    return {
-      data: [
-        { value: "tailwind-4-dark/index.twig", label: "Tailwind 4 Dark" },
-        { value: "freeform-light/index.twig", label: "Freeform Light" },
-      ],
-      isLoading: false,
-    };
-  },
   useQueryFormSettings: () => ({
     data: [
       {
@@ -89,7 +79,7 @@ beforeEach(() => {
   fixture.canPreview = true;
   fixture.redirect.mockClear();
   fixture.post.mockReset();
-  fixture.templates.mockClear();
+  fixture.get.mockReset();
   fixture.post.mockResolvedValue({
     data: {
       html: "<p>Saved form</p>",
@@ -98,6 +88,10 @@ beforeEach(() => {
       page: 0,
       channel: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       complete: false,
+      sampleTemplates: [
+        { value: "tailwind-4-dark/index.twig", label: "Tailwind 4 Dark" },
+        { value: "freeform-light/index.twig", label: "Freeform Light" },
+      ],
     },
   });
   host = document.createElement("div");
@@ -119,7 +113,7 @@ it("redirects a restricted user without fetching templates or rendering a previe
     replace: true,
   });
   expect(fixture.post).not.toHaveBeenCalled();
-  expect(fixture.templates).not.toHaveBeenCalled();
+  expect(fixture.get).not.toHaveBeenCalled();
   expect(host.querySelector("iframe")).toBeNull();
 });
 
@@ -127,7 +121,13 @@ it("renders an opaque sandbox and posts only a page selector to the protected ro
   await act(async () => root.render(<FormPreview />));
   expect(fixture.post).toHaveBeenCalledWith(
     "/api/forms/42/preview",
-    { page: 0, advance: false, values: {}, templateOverride: null },
+    {
+      page: 0,
+      advance: false,
+      values: {},
+      templateOverride: null,
+      includeTemplates: true,
+    },
     expect.objectContaining({
       params: { site: "default", revision: 0 },
       headers: { "X-Requested-With": "XMLHttpRequest" },
@@ -190,7 +190,6 @@ it("does not request a preview before the form has been saved", async () => {
   await act(async () => root.render(<FormPreview />));
   expect(fixture.post).not.toHaveBeenCalled();
   expect(host.textContent).toContain("Save this form before previewing it.");
-  expect(fixture.templates).toHaveBeenCalledWith(undefined);
   expect(host.querySelector("button")!.disabled).toBe(true);
 });
 
@@ -202,7 +201,6 @@ it("previews a saved form created within the last hour and loads its template op
     expect.anything(),
     expect.anything(),
   );
-  expect(fixture.templates).toHaveBeenCalledWith(42);
   expect(host.querySelector("iframe")).not.toBeNull();
   expect(host.querySelector("button")!.disabled).toBe(false);
   expect(host.textContent).not.toContain(
@@ -216,6 +214,24 @@ it("clears stale preview content when rendering fails", async () => {
   await act(async () => host.querySelector("button")!.click());
   expect(host.querySelector("iframe")).toBeNull();
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
+});
+
+it("keeps the sample picker available when the saved template cannot render", async () => {
+  fixture.post.mockRejectedValueOnce(new Error("Template unavailable"));
+  fixture.get.mockResolvedValueOnce({
+    data: [{ value: "freeform-light/index.twig", label: "Freeform Light" }],
+  });
+  await act(async () => root.render(<FormPreview />));
+  expect(fixture.get).toHaveBeenCalledWith(
+    "/api/forms/42/preview-templates",
+    expect.objectContaining({ params: { site: "default" } }),
+  );
+  await act(async () =>
+    (host.querySelector("label > div") as HTMLElement).click(),
+  );
+  expect(
+    host.querySelector('[data-value="freeform-light/index.twig"]'),
+  ).not.toBeNull();
 });
 
 it("retains page answers and accepts navigation only from the current sandboxed frame", async () => {

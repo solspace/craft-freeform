@@ -6,7 +6,7 @@ export function useAddFormModal(): () => void {
   return () =>
     openModal((props) => <StartFormModal {...props} />, undefined, {
       allowEscape: false,
-      animation: "fade",
+      animation: "instant",
     });
 }
 

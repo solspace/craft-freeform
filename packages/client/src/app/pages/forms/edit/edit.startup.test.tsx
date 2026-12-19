@@ -158,7 +158,15 @@ beforeEach(() => {
   fixture.post.mockReset();
   fixture.renders.mockClear();
   fixture.get.mockImplementation(async (url: string) => {
-    if (url === "/api/forms/settings") return { data: [] };
+    if (
+      [
+        "/api/forms/settings",
+        "/api/fields/types",
+        "/api/fields/types/sections",
+      ].includes(url)
+    ) {
+      return { data: [] };
+    }
     const id = Number(url.match(/forms\/(\d+)\/builder/)?.[1]);
     if (id) return { data: payload(id) };
     throw new Error(`Unexpected request: ${url}`);
@@ -183,12 +191,12 @@ afterEach(async () => {
   onlineManager.setOnline(true);
   vi.unstubAllGlobals();
 });
-const mount = async () => {
+const mount = async (initialPath = "/forms/2") => {
   await act(async () =>
     root.render(
       <Provider store={editorStore}>
         <QueryClientProvider client={client}>
-          <MemoryRouter initialEntries={["/forms/2"]}>
+          <MemoryRouter initialEntries={[initialPath]}>
             <Navigation />
             <Routes>
               <Route
@@ -204,10 +212,29 @@ const mount = async () => {
   );
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 };
+
+it("loads field types for a Rules deep link while the builder request is pending", async () => {
+  const originalGet = fixture.get.getMockImplementation()!;
+  const builder = Promise.withResolvers<{ data: ReturnType<typeof payload> }>();
+  fixture.get.mockImplementation((url: string) =>
+    url === "/api/forms/2/builder" ? builder.promise : originalGet(url),
+  );
+
+  await mount("/forms/2/rules/field/field-2");
+  expect(host.textContent).toContain("Loading form");
+  expect(fixture.get).toHaveBeenCalledWith("/api/fields/types");
+  expect(fixture.get).not.toHaveBeenCalledWith("/api/fields/types/sections");
+
+  await act(async () => builder.resolve({ data: payload(2) }));
+  await vi.waitFor(() => expect(host.textContent).toContain("Ready 2"));
+});
+
 it("hydrates all saved editor data before showing the builder and reuses it in tab queries and saving", async () => {
   await mount();
   expect(host.textContent).toContain("Ready 2");
   expect(fixture.get.mock.calls.map(([url]) => url).sort()).toEqual([
+    "/api/fields/types",
+    "/api/fields/types/sections",
     "/api/forms/2/builder",
     "/api/forms/settings",
   ]);
@@ -257,7 +284,15 @@ const saveMaxLength = async (value: number) => {
     const saved = payload(2);
     saved.form.layout.fields = structuredClone(data.layout.fields);
     fixture.get.mockImplementation(async (url: string) => {
-      if (url === "/api/forms/settings") return { data: [] };
+      if (
+        [
+          "/api/forms/settings",
+          "/api/fields/types",
+          "/api/fields/types/sections",
+        ].includes(url)
+      ) {
+        return { data: [] };
+      }
       if (url === "/api/forms/2/builder") return { data: saved };
       return { data: payload(3) };
     });
@@ -311,7 +346,15 @@ it.each([
     fixture.post.mockImplementation(async (_url, data) => {
       saved.form.settings = structuredClone(data.form.settings);
       fixture.get.mockImplementation(async (url: string) => {
-        if (url === "/api/forms/settings") return { data: [] };
+        if (
+          [
+            "/api/forms/settings",
+            "/api/fields/types",
+            "/api/fields/types/sections",
+          ].includes(url)
+        ) {
+          return { data: [] };
+        }
         if (url === "/api/forms/2/builder") return { data: saved };
         return { data: payload(3) };
       });
@@ -422,7 +465,15 @@ it("waits for fresh data before hydrating a cached form, even when the response 
 
 it("cancels an unfinished builder request when navigating away", async () => {
   fixture.get.mockImplementation(async (url: string) => {
-    if (url === "/api/forms/settings") return { data: [] };
+    if (
+      [
+        "/api/forms/settings",
+        "/api/fields/types",
+        "/api/fields/types/sections",
+      ].includes(url)
+    ) {
+      return { data: [] };
+    }
     return new Promise(() => {});
   });
   await mount();
@@ -470,6 +521,8 @@ it("replaces cached and Redux data when switching to another form", async () => 
     expect(cached.rules).toEqual(payload(3).rules);
   }
   expect(fixture.get.mock.calls.map(([url]) => url).sort()).toEqual([
+    "/api/fields/types",
+    "/api/fields/types/sections",
     "/api/forms/2/builder",
     "/api/forms/3/builder",
     "/api/forms/settings",
@@ -477,7 +530,15 @@ it("replaces cached and Redux data when switching to another form", async () => 
 });
 it("keeps the editor unavailable when the combined request fails", async () => {
   fixture.get.mockImplementation(async (url: string) => {
-    if (url === "/api/forms/settings") return { data: [] };
+    if (
+      [
+        "/api/forms/settings",
+        "/api/fields/types",
+        "/api/fields/types/sections",
+      ].includes(url)
+    ) {
+      return { data: [] };
+    }
     throw new Error("Unable to load form");
   });
   await mount();

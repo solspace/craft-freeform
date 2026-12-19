@@ -1,3 +1,4 @@
+import { primaryEditorButton } from "@ff-client/styles/craft6";
 import { errorAlert } from "@ff-client/styles/mixins";
 import { borderRadius, spacings } from "@ff-client/styles/variables";
 import styled, { css } from "styled-components";
@@ -200,6 +201,7 @@ export const SaveButtonWrapper = styled.div`
 
 export const SaveButton = styled.button`
   && {
+    ${primaryEditorButton}
     box-sizing: border-box;
     height: var(--freeform-builder-action-height, 36px);
     min-height: var(--freeform-builder-action-height, 36px);
@@ -209,11 +211,21 @@ export const SaveButton = styled.button`
     font-size: var(--c-text-base);
     font-weight: 600;
     line-height: var(--c-leading-normal);
-  }
+    display: inline-grid;
+    place-items: center;
 
-  &:focus-visible {
-    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
-    outline-offset: var(--c-focus-outline-offset);
+    > [data-save-state] { grid-area: 1 / 1; }
+    > [data-save-state="busy"] {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--c-spacing-sm);
+      visibility: hidden;
+    }
+    &[aria-busy="true"] > [data-save-state="idle"] { visibility: hidden; }
+    &[aria-busy="true"] > [data-save-state="busy"] { visibility: visible; }
+
+    .save-spinner { display: inline-flex; inline-size: 1em; block-size: 1em; }
+    .save-spinner svg { inline-size: 100%; block-size: 100%; }
   }
 `;
 
@@ -304,6 +316,13 @@ export const SubmissionsShortcut = styled.a`
   border-radius: var(--c-form-control-radius);
   background: var(--c-color-neutral-fill-quiet);
   color: var(--link-color);
+
+  &::after {
+    content: '→' / '';
+    padding-inline-start: var(--c-spacing-xs);
+  }
+
+  &:dir(rtl)::after { content: '←' / ''; }
 
   &:hover {
     text-decoration: none;

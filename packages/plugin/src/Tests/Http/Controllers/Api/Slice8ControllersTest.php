@@ -350,6 +350,7 @@ class Slice8ControllersTest extends TestCase
         $this->assertSame('radial-charts', FormDashboardWidgetsViewsController::settingsTemplate('radial'));
         $this->assertSame('quick-form', FormDashboardWidgetsViewsController::settingsTemplate('quick-form'));
         $this->assertSame('activity-health', FormDashboardWidgetsViewsController::settingsTemplate('activity-health'));
+        $this->assertSame('integration-status', FormDashboardWidgetsViewsController::settingsTemplate('integration-status'));
 
         $this->expectException(BadRequestHttpException::class);
         FormDashboardWidgetsViewsController::settingsTemplate('nope');

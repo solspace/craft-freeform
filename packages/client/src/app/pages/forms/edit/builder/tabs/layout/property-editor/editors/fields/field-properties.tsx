@@ -50,43 +50,43 @@ export const FieldProperties: React.FC<{ uid: string }> = ({ uid }) => {
       type?.type === "opinion-scale" && sampleProperty ? (
         <FieldComponent
           field={field}
+          type={type}
           property={sampleProperty}
           control={SampleDataOptions}
         />
       ) : undefined;
-    sections
-      ?.sort((a, b) => a.order - b.order)
-      ?.forEach(({ handle, label, icon }, sectionIndex) => {
-        const properties = type?.properties
-          .filter(sectionFilter(handle))
-          .filter((property) => property.visible);
+    sections?.forEach(({ handle, label, icon }, sectionIndex) => {
+      const properties = type?.properties
+        .filter(sectionFilter(handle))
+        .filter((property) => property.visible);
 
-        if (!properties?.length) {
-          return;
-        }
+      if (!properties?.length) {
+        return;
+      }
 
-        blocks.push(
-          <SectionBlock label={translate(label)} icon={icon} key={handle}>
-            {properties.map((property, propertyIndex) => (
-              <OpinionScaleProperty
-                key={property.handle}
-                typeClass={field.typeClass}
-                property={property}
-                properties={properties}
-                labelAction={sampleAction}
-                renderProperty={(item, control) => (
-                  <FieldComponent
-                    autoFocus={sectionIndex === 0 && propertyIndex === 0}
-                    field={field}
-                    property={item}
-                    control={control}
-                  />
-                )}
-              />
-            ))}
-          </SectionBlock>,
-        );
-      });
+      blocks.push(
+        <SectionBlock label={translate(label)} icon={icon} key={handle}>
+          {properties.map((property, propertyIndex) => (
+            <OpinionScaleProperty
+              key={property.handle}
+              typeClass={field.typeClass}
+              property={property}
+              properties={properties}
+              labelAction={sampleAction}
+              renderProperty={(item, control) => (
+                <FieldComponent
+                  autoFocus={sectionIndex === 0 && propertyIndex === 0}
+                  field={field}
+                  type={type}
+                  property={item}
+                  control={control}
+                />
+              )}
+            />
+          ))}
+        </SectionBlock>,
+      );
+    });
 
     return blocks;
   }, [sections, type, field]);

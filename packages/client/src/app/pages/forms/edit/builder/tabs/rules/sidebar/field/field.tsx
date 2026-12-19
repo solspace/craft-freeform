@@ -13,6 +13,7 @@ import { operatorTypes } from "@ff-client/types/rules";
 import classes from "@ff-client/utils/classes";
 import DOMPurify from "dompurify";
 import type React from "react";
+import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
@@ -38,11 +39,17 @@ export const Field: React.FC<Props> = ({ field }) => {
   const { setLastTab } = useLastTab("rules");
 
   const { current: currentSite } = useSiteContext();
-  const fieldTranslations = useSelector(
-    (state: RootState) => state.translations?.[currentSite?.id]?.fields,
+  const translatedLabel = useSelector(
+    (state: RootState) =>
+      state.translations?.[currentSite?.id]?.fields?.[field.uid]?.label as
+        | string
+        | undefined,
   );
 
   const type = useFieldType(field?.typeClass);
+  const label = translatedLabel ?? field.properties?.label ?? type?.name;
+  const safeLabel = useMemo(() => DOMPurify.sanitize(label), [label]);
+  const safeIcon = useMemo(() => DOMPurify.sanitize(type?.icon), [type?.icon]);
   const currentField = activeFieldUid === field.uid;
 
   const activeRule = useSelector(fieldRuleSelectors.one(activeFieldUid));
@@ -99,18 +106,8 @@ export const Field: React.FC<Props> = ({ field }) => {
       )}
     >
       <FieldInfo>
-        <Icon
-          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(type?.icon) }}
-        />
-        <Label
-          dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(
-              (fieldTranslations?.[field.uid]?.label as string | undefined) ??
-                field.properties.label ??
-                type?.name,
-            ),
-          }}
-        />
+        <Icon dangerouslySetInnerHTML={{ __html: safeIcon }} />
+        <Label dangerouslySetInnerHTML={{ __html: safeLabel }} />
       </FieldInfo>
 
       {type?.type === "group" && (

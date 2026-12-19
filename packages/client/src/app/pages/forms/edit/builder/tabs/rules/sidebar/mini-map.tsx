@@ -4,7 +4,7 @@ import { useQueryFormRules } from "@ff-client/queries/rules";
 import type React from "react";
 import { useEffect } from "react";
 import { useSelector } from "react-redux";
-import { useNavigate, useParams } from "react-router-dom";
+import { useMatch, useNavigate, useParams } from "react-router-dom";
 
 import { useLastTab } from "../../tabs.hooks";
 import { LoaderMiniMap } from "./mini-map.loader";
@@ -14,6 +14,7 @@ import { SubmitForm } from "./submit/submit";
 
 export const MiniMap: React.FC = () => {
   const { formId } = useParams();
+  const isIndex = !!useMatch("/forms/:formId/rules");
 
   const { isFetching } = useQueryFormRules(Number(formId || 0));
   const pages = useSelector(pageSelecors.all);
@@ -22,10 +23,10 @@ export const MiniMap: React.FC = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (lastTab) {
-      navigate(lastTab);
+    if (isIndex && lastTab) {
+      navigate(lastTab, { replace: true });
     }
-  }, [lastTab, navigate]);
+  }, [isIndex, lastTab, navigate]);
 
   return (
     <Sidebar>

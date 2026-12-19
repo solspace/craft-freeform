@@ -3,7 +3,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AbTests } from ".";
-import { ABTestModal } from "./ab-tests.modal";
 
 const state = vi.hoisted(() => ({
   query: {
@@ -42,7 +41,9 @@ vi.mock("react-router-dom", () => ({
 vi.mock("./ab-tests.queries", () => ({
   useAbTestsDashboard: () => state.query,
 }));
-vi.mock("./ab-tests.modal", () => ({ ABTestModal: (): null => null }));
+vi.mock("./ab-tests.modal", () => ({
+  ABTestModal: () => <div role="dialog" aria-label="Create A/B test" />,
+}));
 vi.mock("./ab-tests.modal.delete", () => ({
   ABTestDeleteModal: (): null => null,
 }));
@@ -89,7 +90,9 @@ it("shows the shared empty state and opens the existing test creation modal", ()
   )!;
   expect(create.type).toBe("button");
   act(() => create.click());
-  expect(state.openModal).toHaveBeenCalledWith(ABTestModal, {});
+  expect(
+    host.querySelector('[role="dialog"]')?.getAttribute("aria-label"),
+  ).toBe("Create A/B test");
   const docs = host.querySelector<HTMLAnchorElement>(".ff-empty-state a")!;
   expect(docs.href).toBe(
     "https://docs.solspace.com/craft/freeform/v5/forms/ab-testing/",

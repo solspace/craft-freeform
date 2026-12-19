@@ -1,17 +1,11 @@
 import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
 import config, { Edition } from "@config/freeform/freeform.config";
 import { useLocalStorage } from "@ff-client/hooks/ts-hooks/use-local-storage";
-import {
-  fetchFieldPropertySections,
-  fetchFieldTypes,
-  QKFieldTypes,
-} from "@ff-client/queries/field-types";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import EditIcon from "@ff-icons/actions/edit";
-import { useQueryClient } from "@tanstack/react-query";
 import type React from "react";
-import { createElement, useEffect, useState } from "react";
+import { createElement, useState } from "react";
 import { FormSearch } from "./form-search";
 import {
   Button,
@@ -38,7 +32,6 @@ enum View {
 }
 
 export const ListProvider: React.FC = () => {
-  const queryClient = useQueryClient();
   const openEditGroupModal = useEditGroupModal();
   const openAddForm = useAddFormModal();
 
@@ -47,19 +40,6 @@ export const ListProvider: React.FC = () => {
   const [view, setView] = useLocalStorage("forms-list-view", View.Grid);
   const { canCreate } = config.metadata.freeform;
   useWelcomeFormStart(canCreate, openAddForm);
-
-  useEffect(() => {
-    void queryClient.prefetchQuery({
-      queryKey: QKFieldTypes.all,
-      queryFn: fetchFieldTypes,
-      staleTime: Infinity,
-    });
-    void queryClient.prefetchQuery({
-      queryKey: QKFieldTypes.propertySections(),
-      queryFn: fetchFieldPropertySections,
-      staleTime: Infinity,
-    });
-  }, [queryClient]);
 
   return (
     <PageLayout>

@@ -17,19 +17,16 @@ class FormPreviewService
 {
     public function getSampleTemplateOptions(): array
     {
-        return array_map(static fn ($template) => [
-            'value' => $template->getFileName(),
-            'label' => $template->getName(),
-        ], Freeform::getInstance()->settings->getSolspaceFormTemplates());
+        return $this->sampleOptions(Freeform::getInstance()->settings->getSolspaceFormTemplates());
     }
 
-    public function render(Form $form, int $page = 0, array $values = [], bool $advance = false, mixed $templateOverride = null): array
+    public function render(Form $form, int $page = 0, array $values = [], bool $advance = false, mixed $templateOverride = null, bool $includeTemplates = false): array
     {
         $settings = $form->getSettings()->getGeneral();
-        $sample = PreviewState::resolveTemplateOverride($templateOverride, Freeform::getInstance()->settings->getSolspaceFormTemplates());
+        $bundledTemplates = Freeform::getInstance()->settings->getSolspaceFormTemplates();
+        $sample = PreviewState::resolveTemplateOverride($templateOverride, $bundledTemplates);
         $formattingTemplate = $sample?->getFileName() ?? $settings->formattingTemplate;
-        $templates = $this->getTemplates();
-        $template = $sample ? false : ($templates[$formattingTemplate] ?? null);
+        $template = $sample ? false : $this->isCustomTemplate($formattingTemplate, $bundledTemplates);
         if (null === $template) {
             throw new \InvalidArgumentException('Select an existing formatting template and save the form before previewing.');
         }
@@ -59,16 +56,13 @@ class FormPreviewService
 
         $channel = bin2hex(random_bytes(16));
 
-        [$html, $bundledAssets] = $this->withIsolatedAssets(function () use ($form, $sample, $formattingTemplate, $template, $settings, $channel, $handles, $pages, $page) {
+        $html = $this->withIsolatedAssets(static function () use ($form, $sample, $formattingTemplate, $template, $settings, $channel, $handles, $pages, $page) {
             // Only a server-resolved bundled path may override the saved template.
             // Its full path also prevents custom templates with matching names from
             // shadowing the requested sample. The form's saved settings stay intact.
             $markup = $form->render(['disable' => true, 'formattingTemplate' => $sample?->getFilePath() ?? $formattingTemplate]);
-            // Sample formatting LegacyAssets (+ any leftover Yii bundles) are
-            // captured after rendering the form and before the outer page template.
-            $bundledAssets = $this->getBundledAssets($formattingTemplate);
 
-            $html = Template::renderPageTemplate('freeform-embed/preview', [
+            return Template::renderPageTemplate('freeform-embed/preview', [
                 'form' => $form,
                 'formMarkup' => $markup,
                 'formattingTemplate' => $formattingTemplate,
@@ -84,8 +78,6 @@ class FormPreviewService
                 ], \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_HEX_APOS | \JSON_HEX_QUOT),
                 'previewScript' => file_get_contents(__DIR__.'/../Resources/js/external/preview.js'),
             ], TemplateMode::Site);
-
-            return [$html, $bundledAssets];
         });
 
         // Custom templates remain trusted server-side Twig. Never expose the CP
@@ -98,12 +90,13 @@ class FormPreviewService
         $csrfTokenName = (string) (Cms::config()->csrfTokenName ?: config('session.csrf_token_name', '_token'));
 
         return [
-            'html' => $this->isolate($html, $csrfTokenName, $bundledAssets),
+            'html' => $this->isolate($html, $csrfTokenName, $template ? [] : FormattingTemplateAssets::bundledContents($formattingTemplate)),
             'pages' => array_map(static fn ($item) => $item->getLabel(), iterator_to_array($pages)),
             'available' => $available,
             'page' => $page,
             'channel' => $channel,
             'complete' => false,
+            ...($includeTemplates ? ['sampleTemplates' => $this->sampleOptions($bundledTemplates)] : []),
         ];
     }
 
@@ -215,38 +208,35 @@ class FormPreviewService
         return $document->saveHTML();
     }
 
-    private function withIsolatedAssets(callable $render): mixed
+    private function withIsolatedAssets(callable $render): string
     {
-        // HtmlStack isolation — CP assets stay on the CP stack; preview drains its own.
-        $cpStack = app(HtmlStack::class);
-        $previewStack = clone $cpStack;
-        $previewStack->clear();
-        app()->instance(HtmlStack::class, $previewStack);
-
-        try {
-            return $render();
-        } finally {
-            app()->instance(HtmlStack::class, $cpStack);
-        }
+        // Craft's page lifecycle and asset registry both retain the original stack.
+        // Buffer that same instance so preview assets drain into the preview document.
+        return app(HtmlStack::class)->capture($render)->html;
     }
 
-    private function getTemplates(): array
+    private function isCustomTemplate(?string $name, array $bundledTemplates): ?bool
     {
-        $service = Freeform::getInstance()->settings;
-        $templates = [];
-        foreach ($service->getSolspaceFormTemplates() as $template) {
-            $templates[$template->getFileName()] = false;
-        }
-        foreach ($service->getCustomFormTemplates() as $template) {
-            $templates[$template->getFileName()] = true;
+        foreach (Freeform::getInstance()->settings->getCustomFormTemplates() as $template) {
+            if ($template->getFileName() === $name) {
+                return true;
+            }
         }
 
-        return $templates;
+        foreach ($bundledTemplates as $template) {
+            if ($template->getFileName() === $name) {
+                return false;
+            }
+        }
+
+        return null;
     }
 
-    private function getBundledAssets(string $formattingTemplate): array
+    private function sampleOptions(array $templates): array
     {
-        // Solspace sample formatting LegacyAssets (Yii assetManager capture cut).
-        return FormattingTemplateAssets::bundledContents($formattingTemplate);
+        return array_map(static fn ($template) => [
+            'value' => $template->getFileName(),
+            'label' => $template->getName(),
+        ], $templates);
     }
 }

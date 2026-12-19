@@ -1,11 +1,10 @@
 import { Sidebar } from "@ff-client/app/components/layout/sidebar/sidebar";
-import { useForceUpdate } from "@ff-client/hooks/use-force-update";
 import { useQueryFormIntegrations } from "@ff-client/queries/integrations";
 import type { IntegrationCategory } from "@ff-client/types/integrations";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
 import { useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useMatch, useNavigate, useParams } from "react-router-dom";
 
 import { useLastTab } from "../../tabs.hooks";
 
@@ -14,33 +13,27 @@ import { CategorySkeleton } from "./category/category.skeleton";
 import { Wrapper } from "./list.styles";
 
 export const List: React.FC = () => {
-  const { formId, id } = useParams();
+  const { formId } = useParams();
+  const isIndex = !!useMatch("/forms/:formId/integrations");
   const navigate = useNavigate();
 
   const { data, isFetching } = useQueryFormIntegrations(
     formId && Number(formId),
   );
 
-  // Due to issues with react-query race conditions, we need to force a re-render
-  useForceUpdate();
-
-  const { lastTab, setLastTab } = useLastTab("integrations");
+  const { lastTab } = useLastTab("integrations");
 
   useEffect(() => {
-    if (lastTab) {
-      navigate(lastTab);
-    }
-  }, [navigate, lastTab]);
+    if (!isIndex || !data) return;
 
-  useEffect(() => {
-    if (!id && !lastTab && data) {
-      const first = data.find(Boolean);
-      if (first) {
-        setLastTab(`${first.id}/${first.handle}`);
-        navigate(`${first.id}/${first.handle}`);
-      }
+    const remembered = data.find(
+      ({ id, handle }) => `${id}/${handle}` === lastTab,
+    );
+    const selected = remembered ?? data.find(Boolean);
+    if (selected) {
+      navigate(`${selected.id}/${selected.handle}`, { replace: true });
     }
-  }, [id, data, lastTab, navigate, setLastTab]);
+  }, [isIndex, data, lastTab, navigate]);
 
   if (!data && isFetching) {
     return (

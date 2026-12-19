@@ -11,6 +11,68 @@ function showError(message) {
   showCpError(message);
 }
 
+function useNativeAuthorMenuIcons(author) {
+  const actions = new Map([
+    [author.dataset.authorReplaceLabel, { icon: "arrow-right-arrow-left" }],
+    [author.dataset.authorRemoveLabel, { icon: "remove", variant: "danger" }],
+  ]);
+
+  const update = () => {
+    for (const item of author.querySelectorAll(
+      "craft-action-item[data-page-action]",
+    )) {
+      const svg = item.querySelector(':scope > svg[slot="icon"]');
+      const action = actions.get(item.textContent.trim());
+      if (!svg || !action) continue;
+      item.setAttribute("icon", action.icon);
+      if (action.variant) item.setAttribute("variant", action.variant);
+      svg.remove();
+    }
+  };
+
+  // Craft's HTML element selector adds these actions when it initializes a chip.
+  new MutationObserver(update).observe(author, {
+    childList: true,
+    subtree: true,
+  });
+  update();
+}
+
+whenCpReady(() => {
+  const author = document.querySelector("[data-author-replace-label]");
+  if (author) useNativeAuthorMenuIcons(author);
+}, "[data-author-replace-label]");
+
+whenCpReady(() => {
+  document.addEventListener(
+    "change",
+    ({ target }) => {
+      if (!(target instanceof Element)) return;
+      const picker = target.closest("[data-submission-status-indicators]");
+      if (!picker) return;
+      const indicators = JSON.parse(picker.dataset.submissionStatusIndicators);
+      const indicator = indicators[`status-${picker.value}`];
+      if (!indicator) return;
+      const dot = document.getElementById("freeform-submission-crumb-status");
+      dot?.setAttribute("fill", indicator.color);
+      dot?.setAttribute("label", indicator.label);
+      picker.style.setProperty(
+        "--c-input-fill",
+        `var(--c-color-${indicator.color}-fill-quiet)`,
+      );
+      picker.style.setProperty(
+        "--c-input-border-color",
+        `var(--c-color-${indicator.color}-border-quiet)`,
+      );
+      picker.style.setProperty(
+        "--c-input-text",
+        `var(--c-color-${indicator.color}-on-quiet)`,
+      );
+    },
+    true,
+  );
+}, "[data-submission-status-indicators]");
+
 async function postSubmissionAction(fields, form, url, params) {
   const body = new FormData();
   body.set("id", form.elements.namedItem("submissionId").value);

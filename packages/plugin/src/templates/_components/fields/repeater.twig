@@ -17,32 +17,8 @@
             {% if visibleFields %}
             <div data-repeater-layout-row>
                 {% for child in visibleFields %}
-                    {% if controlPanel and child.type == 'dropdown' %}
-                        {{ child.renderContainerOpeningTag({attributes: {label: {'+class': child.required ? 'required' : ''}}}) }}
-                        {% set instructionsBelow = child.parameters.instructions|default('')|lower == 'below' %}
-                        {{ child.renderLabel }}
-                        {% if not instructionsBelow %}{{ child.renderInstructions }}{% endif %}
-                        <div class="select fullwidth">{{ child.renderInput }}</div>
-                        {% if instructionsBelow %}{{ child.renderInstructions }}{% endif %}
-                        {{ child.renderErrors }}
-                        {{ child.renderContainerClosingTag }}
-                    {% elseif controlPanel and child.type == 'location' %}
-                        {{ child.render({
-                            locationLabelPosition: 'before',
-                            locationSearchLabel: false,
-                            attributes: { label: { '+class': child.required ? 'required' : '' } },
-                            locationAttributes: {
-                                searchInput: { '+class': 'text fullwidth' },
-                                componentInput: { '+class': 'text fullwidth' },
-                            },
-                        }) }}
-                    {% elseif controlPanel %}
-                        {{ child.render({
-                            attributes: {
-                                label: { '+class': child.required ? 'required' : '' },
-                                input: { '+class': child.type in ['text', 'textarea', 'number', 'email', 'website', 'regex', 'datetime', 'phone', 'confirm', 'password'] ? 'text fullwidth' : '' }
-                            }
-                        }) }}
+                    {% if controlPanel %}
+                        {% include 'freeform/submissions/fields/_repeater-child' with {child} only %}
                     {% elseif opinionScaleTemplate and child.type == 'opinion-scale' %}
                         {{ include(opinionScaleTemplate, { field: child }, false, true) ?: child.render() }}
                     {% elseif (floatingTemplate and child.type in ['text', 'textarea', 'email', 'website', 'regex', 'datetime', 'number', 'phone', 'confirm', 'password']) or (floatingTemplate == 'bootstrap-5-floating-labels' and child.type in ['dropdown', 'multiple-select']) %}

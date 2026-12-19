@@ -4,7 +4,39 @@
 @use "../../shared/cp-editable-table";
 @use "../../shared/cp-summary";
 @use "../../shared/submission-replied";
+@use "../../shared/status.css";
 @use "../../front-end/fields/repeater";
+
+.ff-spam-approve {
+  --c-color-fill-loud: var(--c-color-success-fill-loud);
+  --c-color-on-loud: var(--c-color-success-on-loud);
+  --c-color-border-loud: var(--c-color-success-border-loud);
+}
+
+.freeform-submission-activity-warning #details-panel-activity {
+  --ff-activity-attention: var(--c-color-warning-fill-loud);
+}
+
+.freeform-submission-activity-error #details-panel-activity {
+  --ff-activity-attention: var(--c-color-danger-fill-loud);
+}
+
+:is(.freeform-submission-activity-warning, .freeform-submission-activity-error) #details-panel-activity {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block-start: var(--c-spacing-sm);
+    inset-inline-end: var(--c-spacing-sm);
+    inline-size: var(--c-spacing-md);
+    block-size: var(--c-spacing-md);
+    border-radius: var(--c-radius-full);
+    background: var(--ff-activity-attention);
+    box-shadow: 0 0 0 1px var(--c-surface-page);
+    pointer-events: none;
+  }
+}
 
 $spacing: 10px;
 $gutter: 10px;
@@ -202,21 +234,9 @@ $gutter: 10px;
   align-items: center;
   gap: 8px;
   width: 100%;
-  box-sizing: border-box;
-  margin: 4px 0;
-  padding: 8px 10px;
-  border-radius: 5px;
-  color: var(--yellow-800, #854d0e);
-  background-color: var(--yellow-100, #fef3c7);
-  font-size: 13px;
-  line-height: 20px;
+  margin-block: var(--c-spacing-sm);
 
-  > svg {
-    flex: 0 0 16px;
-    margin: 0;
-  }
-
-  > span {
+  > craft-callout {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
@@ -345,18 +365,15 @@ label.required:after {
   background: var(--ff-reply-panel-bg);
 
   &[data-reply-tracking][data-reply-state="replied"] {
-    --ff-reply-panel-accent: var(--fg-success);
-    --ff-reply-panel-border: color-mix(in srgb, var(--ff-reply-panel-accent) 32%, var(--pane-bg));
-    --ff-reply-panel-bg: color-mix(in srgb, var(--ff-reply-panel-accent) 10%, var(--pane-bg));
+    --ff-reply-panel-accent: var(--c-color-success-on-quiet);
+    --ff-reply-panel-border: var(--c-color-success-border-quiet);
+    --ff-reply-panel-bg: var(--c-color-success-fill-quiet);
   }
 
   &[data-reply-tracking][data-reply-state="pending"]:has([data-compose-reply]) {
-    --ff-reply-panel-accent: light-dark(#755c00, var(--yellow-300, #fde047));
-    --ff-reply-panel-border: color-mix(in srgb, var(--yellow-500, #eab308) 42%, var(--pane-bg));
-    --ff-reply-panel-bg: light-dark(
-      color-mix(in srgb, var(--yellow-200, #fef08a) 32%, var(--pane-bg)),
-      color-mix(in srgb, var(--yellow-400, #facc15) 10%, var(--pane-bg))
-    );
+    --ff-reply-panel-accent: var(--c-color-warning-on-quiet);
+    --ff-reply-panel-border: var(--c-color-warning-border-quiet);
+    --ff-reply-panel-bg: var(--c-color-warning-fill-quiet);
   }
 
   &__header {
@@ -445,12 +462,12 @@ label.required:after {
     [data-reply-tracking] & { justify-self: stretch; }
 
     [data-reply-tracking][data-reply-state="pending"] & {
-      background: var(--amber-300, #fcd34d);
-      color: var(--amber-950, #451a03);
+      background: var(--c-color-warning-fill-loud);
+      color: var(--c-color-warning-on-loud);
       font-weight: 600;
 
       &:hover,
-      &:active { background: var(--amber-400, #fbbf24); }
+      &:active { background: color-mix(in oklab, var(--c-color-warning-fill-loud), var(--c-color-warning-on-loud) 7%); }
     }
   }
 
@@ -764,9 +781,9 @@ dialog.ff-submission-reply-composer {
   background: var(--c-surface-form, Canvas);
   border: 0;
   border-inline-start: 1px solid var(--c-color-border-quiet);
-  box-shadow: 0 0 2rem rgb(0 0 0 / .2);
+  box-shadow: var(--ff-modal-elevation, 0 0 2rem rgb(0 0 0 / .2));
 
-  &::backdrop { background: var(--c-surface-shade, rgb(0 0 0 / .35)); }
+  &::backdrop { background: var(--ff-modal-backdrop, rgb(0 0 0 / .25)); }
 
   > form {
     display: flex;
@@ -956,12 +973,17 @@ dialog.ff-submission-reply-composer {
 }
 
 .freeform-cp-repeater {
-  --ff-cp-choice-bg: light-dark(#f8f9fb, #1d232a);
-  --ff-cp-choice-border: light-dark(#adbbcb, #737f8c);
-  --ff-cp-choice-accent: var(--link-color, #5088cc);
+  --ff-cp-choice-bg: var(--c-surface-form);
+  --ff-cp-choice-border: var(--c-color-neutral-border-normal);
+  --ff-cp-choice-accent: var(--c-color-accent-fill-loud);
+
+  :is(craft-input, craft-textarea, craft-select) {
+    display: block;
+    inline-size: 100%;
+  }
 
   .freeform-location {
-    --ff-location-input-height: var(--ui-control-height, 34px);
+    --ff-location-input-height: var(--c-size-control-md);
 
     .freeform-location-component {
       display: flex;
@@ -971,14 +993,14 @@ dialog.ff-submission-reply-composer {
     }
   }
 
-  select[multiple]:not(.ff-searchable-native) {
+  select[multiple]:not(.ff-searchable-native, [slot="input"]) {
     display: block;
     inline-size: 100%;
     padding: .375rem .5rem;
-    border: var(--input-border, 1px solid var(--ff-cp-choice-border));
-    border-radius: var(--input-border-radius, 4px);
+    border: 1px solid var(--ff-cp-choice-border);
+    border-radius: var(--c-radius-sm);
     background: var(--ff-cp-choice-bg);
-    color: var(--input-color, inherit);
+    color: var(--c-color-neutral-on-quiet);
 
     option { padding: .125rem .25rem; }
 
@@ -989,7 +1011,7 @@ dialog.ff-submission-reply-composer {
   }
 
   @media (forced-colors: none) {
-    input[type="checkbox"] {
+    input[type="checkbox"]:not(.ff-cards__card__input) {
       appearance: none;
       inline-size: 1rem;
       block-size: 1rem;
@@ -1002,6 +1024,10 @@ dialog.ff-submission-reply-composer {
         border-color: var(--ff-cp-choice-accent);
         background: var(--ff-cp-choice-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 8 2.5 2.5L12 5' stroke='%2315202b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
       }
+    }
+
+    input[type="radio"] {
+      accent-color: var(--ff-cp-choice-accent);
     }
 
     .ff-range input.ff-range-input[type="range"] {

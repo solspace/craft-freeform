@@ -12,9 +12,11 @@
         <div class="ff-export-source-fields">
             {% set formOptions = [] %}
             {% for form in forms %}
-                {% set formOptions = formOptions|merge([{value: form.id, label: form.name}]) %}
+                {% set formOptions = formOptions|merge([{value: form.id, label: form.name, color: form.color}]) %}
             {% endfor %}
-            {{ formFields.selectField({id: 'quick-export-form', name: 'form_id', label: 'Form'|t('freeform'), options: formOptions, value: selectedFormId}) }}
+            <div class="field">
+                {{ formFields.formSelect({id: 'quick-export-form', name: 'form_id', label: 'Form'|t('freeform'), options: formOptions, value: selectedFormId}) }}
+            </div>
             {{ formFields.selectField({id: 'quick-export-type', name: 'export_type', label: 'File Format'|t('freeform'), options: exporters}) }}
         </div>
 

@@ -1,10 +1,12 @@
 {% set logFilters = { formId: submission.formId, submissionId: submission.id } %}
 
-<section class="content-pane content-grid__main ff-submission-activity ff-status-theme" aria-labelledby="ff-submission-activity-title">
+<section class="ff-submission-activity ff-status-theme {{ sidebar ?? false ? 'ff-submission-activity--sidebar py-lg px-(--cp-container-padding)' : 'content-pane content-grid__main' }}" aria-label="{{ 'Submission activity'|t('freeform') }}">
+  {% if not (sidebar ?? false) %}
   <div class="ff-submission-activity-heading">
     <h2 id="ff-submission-activity-title">{{ 'Submission activity'|t('freeform') }}</h2>
     <a class="btn" href="{{ cpUrl('freeform/activity', logFilters|merge({ view: 'events' })) }}">{{ 'Open Activity Log'|t('freeform') }}</a>
   </div>
+  {% endif %}
 
   {% if activity.unavailable %}
     <p class="light">{{ 'Activity could not be loaded. Refresh to try again.'|t('freeform') }}</p>
@@ -36,7 +38,7 @@
 </section>
 
 {% css %}
-.ff-submission-activity {
+.ff-submission-activity:not(.ff-submission-activity--sidebar) {
   margin-block-start: 16px;
 }
 
@@ -69,7 +71,15 @@
 }
 
 .ff-submission-activity-events li + li {
-  border-block-start: 1px solid var(--hairline-color, #dbe2eb);
+  border-block-start: 1px solid var(--c-color-neutral-border-quiet);
+}
+
+.ff-submission-activity--sidebar .ff-submission-activity-events li {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+.ff-submission-activity--sidebar time {
+  grid-column: 2;
 }
 
 .ff-submission-activity-icon {
@@ -78,30 +88,27 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--activity-icon-bg, var(--ui-control-bg, rgb(128 128 128 / 12%)));
-  color: var(--activity-icon-color, var(--light-text-color, #596979));
+  box-sizing: border-box;
+  background: var(--event-wash);
+  color: var(--event-color);
+  border: 1px solid var(--event-border);
 }
 
-.ff-submission-activity-events [data-level="success"] {
-  --activity-icon-color: var(--ff-status-success-fg);
-  --activity-icon-bg: var(--ff-status-success-bg);
-}
-
-.ff-submission-activity-events [data-level="error"] {
-  --activity-icon-color: var(--ff-status-error-fg);
-  --activity-icon-bg: var(--ff-status-error-bg);
-  --activity-row-bg: color-mix(in srgb, var(--ff-status-error-fg) 8%, transparent);
-}
-
+.ff-submission-activity-events [data-level="error"],
 .ff-submission-activity-events [data-level="warning"] {
-  --activity-icon-color: var(--ff-status-warning-fg);
-  --activity-icon-bg: var(--ff-status-warning-bg);
-  --activity-row-bg: color-mix(in srgb, var(--ff-status-warning-bg) 58%, transparent);
+  --activity-row-bg: color-mix(in oklab, var(--event-wash) 50%, transparent);
 }
 
-.ff-submission-activity-events [data-level="notice"] {
-  --activity-icon-color: var(--ff-status-notice-fg);
-  --activity-icon-bg: var(--ff-status-notice-bg);
+.ff-submission-activity-event a {
+  color: var(--event-color);
+}
+
+.ff-submission-activity-events [data-level="error"] .ff-submission-activity-event a {
+  color: var(--c-status-expired-text);
+}
+
+.ff-submission-activity-event a:hover {
+  text-decoration: underline;
 }
 
 .ff-submission-activity-icon svg {
@@ -116,6 +123,10 @@
 .ff-submission-activity-events time {
   font-size: .875em;
   text-align: end;
+}
+
+.ff-submission-activity--sidebar .ff-submission-activity-events time {
+  text-align: start;
 }
 
 @media (max-width: 600px) {

@@ -1,4 +1,4 @@
-import { expect, type Mock } from "vitest";
+import { expect, type MockInstance } from "vitest";
 
 export const craftRequestFixture = {
   getCpUrl: (path: string) => `/admin/${path}`,
@@ -11,7 +11,7 @@ export function jsonResponse(payload: unknown, ok = true) {
 }
 
 export function expectCpPost(
-  request: Mock,
+  request: MockInstance,
   call: number,
   route: string,
   fields: Record<string, string>,

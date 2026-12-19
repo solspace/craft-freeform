@@ -2,18 +2,25 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
-use CraftCms\Cms\Site\Data\Site;
+use CraftCms\Cms\Cp\Icons;
+use CraftCms\Cms\Cp\SiteSwitcher;
+use CraftCms\Cms\Http\Requests\ElementIndexRequest;
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
+use CraftCms\Cms\Http\ViewModels\ContentIndexViewModel;
 use CraftCms\Cms\Support\Facades\Assets;
 use CraftCms\Cms\Support\Facades\Elements;
 use CraftCms\Cms\Support\Facades\HtmlStack;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\Support\Flash;
+use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\View\Enums\Position;
+use CraftCms\Cms\View\TemplateMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
@@ -40,11 +47,11 @@ use Solspace\Freeform\Integrations\AI\Fields\AiField;
 use Solspace\Freeform\Integrations\SpamBlocking\IpAddresses\BlockIpAddresses;
 use Solspace\Freeform\Library\Activity\ActivityPresentation;
 use Solspace\Freeform\Library\Activity\ActivityQuery;
+use Solspace\Freeform\Library\Cp\NativeClientScreen;
 use Solspace\Freeform\Library\DataObjects\SpamReason;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
-use Solspace\Freeform\Library\Helpers\Cp;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
@@ -68,6 +75,7 @@ use Solspace\Freeform\Services\StatusesService;
 use Solspace\Freeform\Services\SubmissionReplyService;
 use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Services\SubmissionUndoService;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -80,6 +88,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Yii `controllers/SubmissionsController` + `SpamSubmissionsController` deleted when NativeCpRoutes on.
  */
 use function CraftCms\Cms\currentUserElement;
+use function CraftCms\Cms\template;
 
 final class SubmissionsPageController
 {
@@ -102,18 +111,22 @@ final class SubmissionsPageController
         private readonly IntegrationsService $integrations,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): HttpResponse
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
 
         $formHandle = $request->route('formHandle');
         $spam = (bool) $request->route('spam', false);
+        if (Submission::isLocalized()) {
+            app(SiteSwitcher::class)->scopeToSite();
+        }
 
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SubmissionIndexLegacyAsset::class);
 
+        $statuses = $this->statuses->getAllStatuses();
         HtmlStack::jsWithVars(
             static fn ($statuses, $history) => "window.freeformSubmissionStatuses={$statuses};window.freeformSubmissionUndoHistory={$history};",
-            [array_values($this->statuses->getAllStatuses()), $this->undo->getHistory()],
+            [array_values($statuses), $this->undo->getHistory()],
             Position::Head,
             'freeform-submission-index-vars',
         );
@@ -124,11 +137,40 @@ final class SubmissionsPageController
             SoftAssetRegistrar::register(ExportButtonLegacyAsset::class);
         }
 
+        if (NativeClientScreen::isEnabled()) {
+            $elementType = $spam ? SpamSubmission::class : Submission::class;
+            $viewModel = new class($elementType, ElementIndexRequest::createFrom($request)) extends ContentIndexViewModel {
+                protected function indexUrl(): ?string
+                {
+                    return $this->request->url();
+                }
+            };
+
+            $toolbar = template('freeform/submissions/_native-toolbar', [
+                'elementType' => $elementType,
+                'statuses' => $statuses,
+                'spamReasons' => SpamReason::getReasons(),
+            ], TemplateMode::Cp);
+
+            return Inertia::render('cp/ElementIndex', [$viewModel])
+                ->with([
+                    'indexUrl' => $request->url(),
+                    'toolbarHtml' => $toolbar,
+                    'bodyClass' => ['freeform-cp', 'freeform-element-index'],
+                    'subnav' => $viewModel->sourceNavItems(),
+                    'elementType' => $elementType,
+                    'page' => $viewModel->page(),
+                    'sourceKey' => $viewModel->source()['key'] ?? null,
+                ])
+                ->toResponse($request)
+            ;
+        }
+
         return $this->renderCpTemplate(
             $spam ? self::SPAM_TEMPLATE_BASE_PATH : self::TEMPLATE_BASE_PATH,
             [
                 'forms' => $this->forms->getAllForms(),
-                'statuses' => $this->statuses->getAllStatuses(),
+                'statuses' => $statuses,
                 'formHandle' => $formHandle,
                 'spamReasons' => SpamReason::getReasons(),
             ]
@@ -177,7 +219,7 @@ final class SubmissionsPageController
         ]);
     }
 
-    public function edit(Request $request, int $id, bool $spam = false): Response
+    public function edit(Request $request, int $id, bool $spam = false): CpScreenResponse|Response
     {
         $selectedSite = Sites::getSiteByHandle(
             (string) ($request->query('site') ?? '')
@@ -191,10 +233,10 @@ final class SubmissionsPageController
 
         $this->requireSubmissionManagePermission($submission);
 
-        return $this->renderSubmissionEditor($submission, $selectedSite, $spam);
+        return $this->renderSubmissionEditor($submission, $spam);
     }
 
-    public function save(Request $request): JsonResponse|RedirectResponse|Response
+    public function save(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $post = $this->bodyOrAll($request);
 
@@ -351,7 +393,7 @@ final class SubmissionsPageController
         return $this->jsonPayload(['success' => true]);
     }
 
-    public function allow(Request $request): JsonResponse|RedirectResponse|Response
+    public function allow(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $post = $this->bodyOrAll($request);
         $submissionId = $post['submissionId'] ?? null;
@@ -454,7 +496,39 @@ final class SubmissionsPageController
         ]);
     }
 
-    private function renderSubmissionEditor(Submission $submission, Site $selectedSite, bool $spam): Response
+    private function submissionSiteCrumb(Submission $submission, bool $spam): ?array
+    {
+        if (!$submission::isLocalized()) {
+            return null;
+        }
+
+        $sites = app(SiteSwitcher::class)->sites();
+        $currentSite = $sites->firstWhere('id', $submission->siteId);
+        if ($sites->count() < 2 || !$currentSite) {
+            return null;
+        }
+
+        $indexPath = $spam ? self::SPAM_TEMPLATE_BASE_PATH : self::TEMPLATE_BASE_PATH;
+
+        // Submission records belong to one site. Other sites open their own list.
+        return [
+            'id' => 'site-crumb',
+            'icon' => Icons::earth(),
+            'label' => \CraftCms\Cms\t($currentSite->name, category: 'site'),
+            'items' => $sites->map(static function ($site) use ($currentSite, $indexPath, $submission): array {
+                $selected = $site->id === $currentSite->id;
+
+                return [
+                    'type' => 'link',
+                    'label' => \CraftCms\Cms\t($site->name, category: 'site'),
+                    'href' => Url::cpUrl($selected ? $indexPath.'/'.$submission->id : $indexPath, ['site' => $site->handle]),
+                    'selected' => $selected,
+                ];
+            })->all(),
+        ];
+    }
+
+    private function renderSubmissionEditor(Submission $submission, bool $spam): CpScreenResponse|Response
     {
         $id = $submission->id;
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SubmissionEditLegacyAsset::class);
@@ -497,11 +571,9 @@ final class SubmissionsPageController
             'statuses' => $statuses,
             'note' => $noteRecord?->note,
             'continueEditingUrl' => $spam ? 'freeform/spam/{id}' : 'freeform/submissions/{id}',
+            'submissionSiteCrumb' => $this->submissionSiteCrumb($submission, $spam),
             'tabs' => $tabs,
             'sidebarHtml' => $submission->getSidebarHtml(true),
-            'selectedSite' => $selectedSite,
-            'selectableSites' => $submission::isLocalized() ? Cp::siteMenuItems(selectedSite: $selectedSite) : [],
-            'earthIcon' => Cp::earthIcon(),
             'submissionActivity' => $this->submissionActivity($submission),
         ];
 
@@ -532,7 +604,7 @@ final class SubmissionsPageController
             ];
         }
 
-        return $this->renderCpTemplate(
+        return $this->renderCpScreen(
             ($spam ? self::SPAM_TEMPLATE_BASE_PATH : self::TEMPLATE_BASE_PATH).'/edit',
             $variables
         );
@@ -595,7 +667,7 @@ final class SubmissionsPageController
         return [$values, $errors, $uploaded];
     }
 
-    private function submissionValueErrors(Request $request, Submission $submission, array $post, array $errors, bool $spam = false): JsonResponse|Response
+    private function submissionValueErrors(Request $request, Submission $submission, array $post, array $errors, bool $spam = false): CpScreenResponse|JsonResponse|Response
     {
         if ($request->ajax()) {
             return $this->jsonPayload(['success' => false, 'errors' => $errors], 422);
@@ -606,7 +678,7 @@ final class SubmissionsPageController
         $site = ($submission->siteId ? Sites::getSiteById($submission->siteId) : null) ?? Sites::getCurrentSite();
         Sites::setCurrentSite($site);
 
-        return $this->renderSubmissionEditor($submission, $site, $spam);
+        return $this->renderSubmissionEditor($submission, $spam);
     }
 
     private function finalizeSubmissionUploads(array $assetIds): void
@@ -808,8 +880,14 @@ final class SubmissionsPageController
         try {
             $cutoff = ActivityService::cutoff(Freeform::getInstance()->getSettings());
             $rows = ActivityQuery::submissionTimeline((int) $submission->formId, (int) $submission->id, $cutoff);
+            $events = array_map(ActivityPresentation::present(...), $rows);
+            $levels = array_column(array_filter($events, static fn (array $event): bool => !$event['isResolved']), 'level');
+            $attention = \in_array('error', $levels, true) ? 'error' : (\in_array('warning', $levels, true) ? 'warning' : null);
+            if ('error' !== $attention && ActivityQuery::SUBMISSION_TIMELINE_LIMIT === \count($rows)) {
+                $attention = ActivityQuery::submissionAttention((int) $submission->formId, (int) $submission->id, $cutoff);
+            }
 
-            return ['events' => array_map(ActivityPresentation::present(...), $rows), 'unavailable' => false];
+            return ['events' => $events, 'unavailable' => false, 'attention' => $attention];
         } catch (\Throwable) {
             return ['events' => [], 'unavailable' => true];
         }

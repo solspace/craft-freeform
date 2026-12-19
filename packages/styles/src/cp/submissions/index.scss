@@ -770,8 +770,8 @@ craft-button:has(+ div > [data-freeform-native-index]) {
   border-radius: var(--c-radius-lg);
   background: var(--c-surface-default);
   color: var(--c-text-default);
-  box-shadow: var(--c-modal-shadow);
-  &::backdrop { background: var(--c-modal-backdrop-fill, #0008); }
+  box-shadow: var(--ff-modal-elevation, var(--c-modal-shadow));
+  &::backdrop { background: var(--ff-modal-backdrop, rgb(0 0 0 / .25)); }
 
 }
 

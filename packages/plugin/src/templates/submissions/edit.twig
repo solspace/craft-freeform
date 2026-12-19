@@ -9,48 +9,116 @@
 {% set selectedSubnavItem = selectedSubnavItem|default("submissions") %}
 {% set saveShortcutRedirect = saveShortcutRedirect|default('freeform/submissions/{id}') %}
 {% set fullPageForm = fullPageForm|default(true) %}
+{% set nativeSaveBar = true %}
 {% set actionUrl = actionUrl|default('freeform/submissions/save') %}
 {% set mainFormAttributes = mainFormAttributes|default({ action: cpUrl(actionUrl) }) %}
-
-{% if selectableSites is defined and selectableSites|length %}
-  {% set rootCrumb = {
-    label: selectedSite.name,
-    url: url('freeform'),
-    icon: earthIcon,
-    menu: {
-      label: 'Select site',
-      items: selectableSites,
-    }
-  } %}
-{% else %}
-  {% set rootCrumb = { label: craft.freeform.name, url: url('freeform') } %}
+{% set detailsPanel = { id: 'details', label: 'Details'|t('app'), icon: 'circle-info' } %}
+{% if submissionActivity is defined and submissionActivity is not null %}
+  {% set additionalDetailsPanel = { id: 'activity', label: 'Activity'|t('app'), icon: 'wave-pulse' } %}
+  {% set attention = submissionActivity.attention ?? null %}
+  {% if attention %}
+    {% set bodyClass = bodyClass|push('freeform-submission-activity-' ~ attention) %}
+  {% endif %}
 {% endif %}
 
 {% if crumbs is not defined %}
   {% set crumbs = [
-    rootCrumb,
+    { label: craft.freeform.name, url: cpUrl('freeform') },
     { label: "Submissions"|t('freeform'), url: url('freeform/submissions') },
-    { label: form.name, url: url('freeform/submissions', { source: 'form:' ~ form.id }) }
+    { label: form.name, url: url('freeform/submissions', { source: 'form:' ~ form.id }) },
+    { label: title }
   ] %}
+  {% if submissionSiteCrumb ?? null %}
+    {% set crumbs = [submissionSiteCrumb]|merge(crumbs) %}
+  {% endif %}
+{% endif %}
+
+{% if freeformNativeScreen is defined %}
+  {% set status = statuses[submission.statusId] ?? statuses|first %}
+  {% set indicatorColor = app('CraftCms\\Cms\\Cp\\Html\\StatusHtml').indicatorFill(status.color) %}
+  {% set currentCrumb %}
+    <craft-chip appearance="plain" class="small" show-status>
+      <div slot="status">
+        <craft-indicator id="freeform-submission-crumb-status" fill="{{ indicatorColor }}" shape="circle" label="{{ status.name|t('freeform')|title }}"></craft-indicator>
+      </div>
+      <craft-truncate class="label" placement="top"><span class="label-link">{{ title }}</span></craft-truncate>
+    </craft-chip>
+  {% endset %}
+  {% set crumbs = crumbs|slice(0, -1)|merge([crumbs|last|merge({html: currentCrumb})]) %}
 {% endif %}
 
 {% set retainScrollOnSaveShortcut = true %}
-{% set formActions = [{
+{% set formActions = formActions ?? [{
   label: 'Save and continue editing'|t('app'),
   redirect: saveShortcutRedirect|hash,
   shortcut: true,
   retainScroll: true,
 }] %}
 
-{% set additionalButtons %}
-{{ ui('button', {
-  id: 'freeform-delete-submission',
-  label: 'Delete'|t('app'),
-  icon: 'trash-can',
-  variant: 'danger-plain',
-  type: 'button',
-}) }}
-{% endset %}
+{% if freeformNativeScreen is not defined and additionalButtons is not defined %}
+  {% set additionalButtons %}
+    {{ ui('button', {
+      id: 'freeform-delete-submission',
+      label: 'Delete'|t('app'),
+      icon: 'trash-can',
+      variant: 'danger-plain',
+      type: 'button',
+    }) }}
+  {% endset %}
+{% endif %}
+
+{% macro statusPicker(statuses, submission, compact) %}
+  {% set options = [] %}
+  {% set indicators = {} %}
+  {% set statusHtml = app('CraftCms\\Cms\\Cp\\Html\\StatusHtml') %}
+  {% for status in statuses %}
+    {% set color = statusHtml.indicatorFill(status.color) %}
+    {% set label = status.name|t('freeform')|title %}
+    {% set options = options|merge([{
+      value: status.id,
+      label,
+      icon: 'circle',
+      iconColor: color,
+    }]) %}
+    {% set indicators = indicators|merge({('status-' ~ status.id): {color, label}}) %}
+  {% endfor %}
+  {% set statusId = (statuses[submission.statusId] ?? statuses|first).id %}
+  {% set color = indicators['status-' ~ statusId].color %}
+  {{ ui('select-rich', {
+    id: 'statusId',
+    name: 'statusId',
+    label: compact ? 'Status'|t('app') : null,
+    labelSrOnly: compact,
+    small: compact,
+    value: statusId,
+    options: options,
+    attributes: compact ? {
+      'data-submission-status-indicators': indicators|json_encode,
+      style: {
+        '--c-input-radius': 'var(--c-radius-full)',
+        '--c-input-fill': 'var(--c-color-' ~ color ~ '-fill-quiet)',
+        '--c-input-border-color': 'var(--c-color-' ~ color ~ '-border-quiet)',
+        '--c-input-text': 'var(--c-color-' ~ color ~ '-on-quiet)',
+      },
+    } : {},
+  }) }}
+{% endmacro %}
+
+{% block toolbar %}
+  {{ _self.statusPicker(statuses, submission, true) }}
+{% endblock %}
+
+{% block toolbarActions %}
+  {{ ui('action-menu', {
+    label: 'Actions'|t('app'),
+    items: [{
+      id: 'freeform-delete-submission',
+      label: 'Delete submission'|t('freeform'),
+      icon: 'trash-can',
+      variant: 'danger',
+    }],
+  }) }}
+{% endblock %}
 
 {% block content %}
   <template id="freeform-submission-download">
@@ -94,15 +162,28 @@
 
   {{ form.renderClosingTag(false) }}
 
-  {% if submissionActivity is defined and submissionActivity is not null %}
+  {% if freeformNativeScreen is not defined and additionalDetailsPanel is defined %}
     {% include 'freeform/submissions/_activity.twig' with { activity: submissionActivity, submission: submission } only %}
   {% endif %}
 
 {% endblock %}
 
-{% block details %}
+{% block additionalDetailsPanel %}
+  {% if additionalDetailsPanel is defined %}
+    {% include 'freeform/submissions/_activity.twig' with { activity: submissionActivity, submission: submission, sidebar: true } only %}
+  {% endif %}
+{% endblock %}
 
-  <div id="settings" class="meta">
+{% block additionalDetailsActions %}
+  <a class="cp-link flex items-center gap-sm text-sm" href="{{ cpUrl('freeform/activity', {view: 'events', formId: submission.formId, submissionId: submission.id}) }}">
+    <span>{{ 'Open Activity Log'|t('freeform') }}</span>
+    <craft-icon name="circle-arrow-right" aria-hidden="true"></craft-icon>
+  </a>
+{% endblock %}
+
+{% block details %}
+  <div class="freeform-submission-details py-lg px-(--cp-container-padding)">
+  <craft-field-group id="settings">
 
     {{ forms.textFieldHtml({
       label: "Title"|t('app'),
@@ -120,44 +201,41 @@
       selectionLabel: 'Choose'|t('app'),
       limit: 1,
       elements: submission.author ? [submission.author] : [],
+      attributes: {
+        'data-author-replace-label': 'Replace'|t('app'),
+        'data-author-remove-label': 'Remove'|t('app'),
+      },
     }), {
       label: 'Author'|t('app'),
       id: 'author',
       status: submission.getAttributeStatus('userId'),
     })|raw }}
 
-    {% set statusOptions = [] %}
-    {% for status in statuses %}
-      {% set statusOptions = statusOptions|merge([{
-        value: status.id,
-        label: status.name|t('freeform')|title,
-        icon: 'circle',
-        iconColor: status.color,
-      }]) %}
-    {% endfor %}
-    {{ forms.fieldHtml(ui('select-rich', {
-      id: 'statusId',
-      name: 'statusId',
-      value: (statuses[submission.statusId] ?? statuses|first).id,
-      options: statusOptions,
-    }), {id: 'statusId', label: 'Status'|t('app')})|raw }}
+    {% if freeformNativeScreen is not defined %}
+      {{ forms.fieldHtml(_self.statusPicker(statuses, submission, false), {id: 'statusId', label: 'Status'|t('app')})|raw }}
+    {% endif %}
 
     {% set formField %}
-      <a class="freeform-submission-form" href="{{ url('freeform/forms/' ~ form.id) }}">
-        <span class="status" style="background: {{ form.color }};"></span>{{ form.name }}
-      </a>
+      <craft-chip size="small" class="small freeform-submission-form" show-status>
+        <div slot="status" aria-hidden="true">
+          <span class="freeform-submission-form-dot" style="background-color: {{ form.color }};"></span>
+        </div>
+        <craft-truncate class="label" placement="top">
+          <a class="label-link" href="{{ cpUrl('freeform/forms/' ~ form.id) }}">{{ form.name }}</a>
+        </craft-truncate>
+      </craft-chip>
     {% endset %}
     {{ forms.fieldHtml(formField, {label: 'Form'|t('freeform')})|raw }}
-  </div>
 
-  {{ forms.textareaFieldHtml({
-    label: 'Notes about your changes'|t('app'),
-    id: 'freeform-submission-note',
-    name: 'freeform-submission-note',
-    value: note|default(''),
-    rows: 1,
-    class: 'freeform-submission-note',
-  })|raw }}
+    {{ forms.textareaFieldHtml({
+      label: 'Notes about your changes'|t('app'),
+      id: 'freeform-submission-note',
+      name: 'freeform-submission-note',
+      value: note|default(''),
+      rows: 1,
+      class: 'freeform-submission-note',
+    })|raw }}
+  </craft-field-group>
 
   {% if submissionReplies is defined %}
     {% include 'freeform/submissions/_replies' with submissionReplies %}
@@ -169,8 +247,8 @@
 
   {% if submission.isSpam and submission.spamReasons %}
 
-    <fieldset>
-      <legend class="h6">
+    <fieldset class="mt-lg">
+      <legend class="font-bold text-xs">
         {{ 'Spam Reasons'|t('freeform') }} ({{ submission.spamReasons|length }})
       </legend>
       <ul class="spam-reasons">
@@ -184,7 +262,6 @@
         {% endfor %}
       </ul>
     </fieldset>
-    <hr>
 
   {% endif %}
 
@@ -192,48 +269,50 @@
 
   {% if submission.id %}
 
-    <div class="meta read-only">
-      <div class="data">
-        <h5 class="heading">{{ "ID"|t('freeform') }}</h5>
-        <div class="value">{{ submission.id }}</div>
+    <hr class="my-lg">
+    <dl class="cp-metadata-list">
+      <div class="cp-metadata-list__item">
+        <dt class="font-bold text-xs">{{ "ID"|t('freeform') }}</dt>
+        <dd>{{ submission.id }}</dd>
       </div>
-      <div class="data">
-        <h5 class="heading">{{ "Site"|t('freeform') }}</h5>
-        <div class="value">{{ submission.site.name }}</div>
+      <div class="cp-metadata-list__item">
+        <dt class="font-bold text-xs">{{ "Site"|t('freeform') }}</dt>
+        <dd>{{ submission.site.name }}</dd>
       </div>
-      <div class="data">
-        <h5 class="heading">{{ "Freeform ID"|t('freeform') }}</h5>
-        <div class="value">{{ submission.incrementalId }}</div>
+      <div class="cp-metadata-list__item">
+        <dt class="font-bold text-xs">{{ "Freeform ID"|t('freeform') }}</dt>
+        <dd>{{ submission.incrementalId }}</dd>
       </div>
-      <div class="data">
-        <h5 class="heading">{{ "Created at"|t('app') }}</h5>
-        <div class="value">{{ submission.dateCreated|date('short') }} {{ submission.dateCreated|time('short') }}</div>
+      <div class="cp-metadata-list__item">
+        <dt class="font-bold text-xs">{{ "Created at"|t('app') }}</dt>
+        <dd>{{ submission.dateCreated|date('short') }} {{ submission.dateCreated|time('short') }}</dd>
       </div>
-      <div class="data">
-        <h5 class="heading">{{ "Updated at"|t('app') }}</h5>
-        <div class="value">{{ submission.dateUpdated|date('short') }} {{ submission.dateUpdated|time('short') }}</div>
+      <div class="cp-metadata-list__item">
+        <dt class="font-bold text-xs">{{ "Updated at"|t('app') }}</dt>
+        <dd>{{ submission.dateUpdated|date('short') }} {{ submission.dateUpdated|time('short') }}</dd>
       </div>
       {% if submission.sourceUrl %}
-        <div class="data">
-          <h5 class="heading">{{ "Source URL"|t('freeform') }}</h5>
-          <div class="value">
+        <div class="cp-metadata-list__item">
+          <dt class="font-bold text-xs">{{ "Source URL"|t('freeform') }}</dt>
+          <dd>
             <a href="{{ submission.sourceUrl }}" target="_blank" rel="noopener noreferrer">{{ submission.sourceUrl }}</a>
-          </div>
+          </dd>
         </div>
       {% endif %}
       {% if submission.isSpam %}
-        <div class="data">
-          <h5 class="heading">{{ "IP Address"|t('freeform') }}</h5>
-          <div class="value">
+        <div class="cp-metadata-list__item">
+          <dt class="font-bold text-xs">{{ "IP Address"|t('freeform') }}</dt>
+          <dd>
             <a href="https://ipinfo.io/{{ submission.ip }}" target="_blank" rel="noopener noreferrer">{{ submission.ip }}</a>
             {% if isSubmissionIpAddressBlocked %}&nbsp;({{ "Blocked"|t('freeform') }}){% endif %}
-          </div>
+          </dd>
         </div>
       {% endif %}
-    </div>
+    </dl>
 
     {% hook 'freeform.submissions.edit.meta' %}
 
   {% endif %}
 
+  </div>
 {% endblock %}

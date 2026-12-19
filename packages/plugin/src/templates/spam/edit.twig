@@ -2,45 +2,41 @@
 
 {% set title = "{title}"|t('freeform', {title: title}) %}
 {% set selectedSubnavItem = "spam" %}
-{% set saveShortcutRedirect = 'freeform/spam/{id}' %}
+{% set saveShortcut = false %}
+{% set formActions = [] %}
 {% set fullPageForm = true %}
-{% set submitButtonLabel = 'Allow'|t('freeform') %}
+{% set submitButtonLabel = 'Approve'|t('freeform') %}
 {% set actionUrl = 'freeform/spam/allow' %}
 {% set redirectUrl = 'freeform/spam' %}
 
-{% if selectableSites is defined and selectableSites|length %}
-  {% set rootCrumb = {
-    label: selectedSite.name,
-    url: url('freeform'),
-    icon: earthIcon,
-    menu: {
-      label: 'Select site',
-      items: selectableSites,
-    }
-  } %}
-{% else %}
-  {% set rootCrumb = { label: craft.freeform.name, url: url('freeform') } %}
-{% endif %}
-
 {% if crumbs is not defined %}
   {% set crumbs = [
-    rootCrumb,
     { label: craft.freeform.name, url: url('freeform') },
     { label: "Submissions"|t('freeform'), url: url('freeform/submissions') },
     { label: "Spam"|t('freeform'), url: url('freeform/spam') },
-    { label: form.name, url: url('freeform/spam', { source: 'form:' ~ form.id }) }
+    { label: form.name, url: url('freeform/spam', { source: 'form:' ~ form.id }) },
+    { label: title }
   ] %}
+  {% if submissionSiteCrumb ?? null %}
+    {% set crumbs = [submissionSiteCrumb]|merge(crumbs) %}
+  {% endif %}
 {% endif %}
 
-{% set additionalButtons %}
+{% block toolbarActions %}
     {% if submission.ip and not isSubmissionIpAddressBlocked %}
-        {{ ui('button', {
-            id: 'block-ip-address-button',
-            label: 'Block IP Address'|t('freeform'),
-            type: 'button',
-            attributes: {'data-ip': submission.ip},
+        {{ ui('action-menu', {
+            label: 'Actions'|t('app'),
+            items: [{
+                id: 'block-ip-address-button',
+                label: 'Block IP Address'|t('freeform'),
+                icon: 'shield',
+                attributes: {'data-ip': submission.ip},
+            }],
         }) }}
     {% endif %}
+{% endblock %}
+
+{% set deleteButton %}
     {{ ui('button', {
         id: 'freeform-delete-submission',
         label: 'Delete'|t('freeform'),
@@ -48,4 +44,21 @@
         variant: 'danger-plain',
         type: 'button',
     }) }}
+{% endset %}
+{% set primaryAction %}
+    <div class="flex flex-wrap items-center gap-sm">
+        {{ ui('button', {
+            label:submitButtonLabel,
+            icon:'check',
+            variant:'solid',
+            inherit:true,
+            type:'submit',
+            attributes:{class:'ff-spam-approve'},
+        }) }}
+        {{ deleteButton }}
+    </div>
+{% endset %}
+
+{% set additionalButtons %}
+    {% if freeformNativeScreen is not defined %}{{ deleteButton }}{% endif %}
 {% endset %}

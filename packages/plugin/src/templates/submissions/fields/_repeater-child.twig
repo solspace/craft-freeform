@@ -1,0 +1,40 @@
+{% set parameters = {attributes: {label: {'+class': child.required ? 'required' : ''}}} %}
+{% set nativeInputs = {
+    text: 'craft-input',
+    textarea: 'craft-textarea',
+    number: 'craft-input',
+    email: 'craft-input',
+    website: 'craft-input',
+    regex: 'craft-input',
+    datetime: 'craft-input',
+    phone: child.international ?? false ? null : 'craft-input',
+    confirm: 'craft-input',
+    password: 'craft-input',
+    dropdown: child.enableSearch ?? false ? null : 'craft-select',
+    'multiple-select': child.enableSearch ?? false ? null : 'craft-select',
+} %}
+{% set control = nativeInputs[child.type] ?? null %}
+
+{% if control %}
+    {{ child.renderContainerOpeningTag(parameters) }}
+    {% set instructionsBelow = child.parameters.instructions|default('')|lower == 'below' %}
+    {{ child.renderLabel }}
+    {% if not instructionsBelow %}{{ child.renderInstructions }}{% endif %}
+    <{{ control }} width="full">
+        {{ child.renderInput({attributes: {input: {slot: 'input'}}}) }}
+    </{{ control }}>
+    {% if instructionsBelow %}{{ child.renderInstructions }}{% endif %}
+    {{ child.renderErrors }}
+    {{ child.renderContainerClosingTag }}
+{% elseif child.type == 'location' %}
+    {{ child.render(parameters|merge({
+        locationLabelPosition: 'before',
+        locationSearchLabel: false,
+        locationAttributes: {
+            searchInput: {'+class': 'text fullwidth'},
+            componentInput: {'+class': 'text fullwidth'},
+        },
+    })) }}
+{% else %}
+    {{ child.render(parameters) }}
+{% endif %}

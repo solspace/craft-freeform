@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Library\Helpers;
 
-use craft\models\Volume;
 use CraftCms\Cms\Asset\Assets;
+use CraftCms\Cms\Asset\Data\Volume;
 use CraftCms\Cms\Asset\Elements\Asset;
 use Illuminate\Filesystem\FilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -111,6 +111,7 @@ class FileUploadPreviewHelperTest extends TestCase
         foreach (['file', 'file-dnd'] as $template) {
             $html = $this->render($template, $previews);
             $this->assertSame(2, substr_count($html, 'ff-submission-upload-warning'));
+            $this->assertSame(2, substr_count($html, '<craft-callout variant="warning" appearance="plain" inline>'));
             $this->assertStringContainsString('name="attachment[]" value="42"', $html);
             $this->assertStringContainsString('name="attachment[]" value="43"', $html);
             $this->assertStringContainsString('&lt;img', $html);

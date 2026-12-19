@@ -282,7 +282,7 @@ export async function openNativeQuickExport(api, trigger, isSpam) {
     form.action = api.getCpUrl("freeform/export/quick-export");
     const actionInput = form.querySelector('[name="action"]');
     actionInput?.remove();
-    const selector = form.querySelector('select[name="form_id"]');
+    const selector = form.querySelector('[name="form_id"]');
     bindQuickExportFields(form);
     let panel;
     for (const input of host.querySelectorAll(".footer input.btn")) {
@@ -323,7 +323,7 @@ export async function openNativeQuickExport(api, trigger, isSpam) {
       setTimeout(() => panel.close(), 0);
     });
     panel.open();
-    selector.focus();
+    selector?.focus();
   } finally {
     trigger.disabled = false;
   }

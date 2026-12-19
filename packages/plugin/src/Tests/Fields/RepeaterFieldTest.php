@@ -331,7 +331,7 @@ class RepeaterFieldTest extends TestCase
         $validator = new ConfirmationFieldValidation();
 
         $repeater->acceptPost(['complete' => '1', 'rows' => [
-            2 => ['_present' => '1', 'password' => 'First123!', 'confirm' => 'First123!', 'hidden' => 'reference', 'invisible' => 'spoofed', 'location' => ['city' => 'Winnipeg']],
+            2 => ['_present' => '1', 'password' => 'First123!', 'confirm' => 'First123!', 'hidden' => 'reference', 'invisible' => 'spoofed', 'location' => ['city' => 'Winnipeg', 'line2' => null]],
             5 => ['_present' => '1', 'password' => 'Second123!', 'confirm' => 'First123!', 'location' => ['city' => 'Calgary']],
         ]]);
         $repeater->validate($form);

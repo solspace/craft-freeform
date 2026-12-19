@@ -14,11 +14,9 @@
                 {% if preview.warning %}
                     <div class="element ff-submission-upload-warning" role="status">
                         <input type="hidden" name="{{ field.handle }}[]" value="{{ preview.id }}">
-                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M10.3 3.8 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"></path>
-                            <path d="M12 9v4m0 4h.01"></path>
-                        </svg>
-                        <span>{{ preview.warning|t('freeform', preview.parameters) }}</span>
+                        <craft-callout variant="warning" appearance="plain" inline>
+                            {{ preview.warning|t('freeform', preview.parameters) }}
+                        </craft-callout>
                         <button type="button" class="icon delete" data-upload-remove title="{{ 'Remove file reference'|t('freeform') }}" aria-label="{{ 'Remove file reference'|t('freeform') }}"></button>
                     </div>
                 {% else %}

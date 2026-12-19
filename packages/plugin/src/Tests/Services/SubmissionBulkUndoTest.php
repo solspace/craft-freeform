@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\services\Elements;
+use CraftCms\Cms\Element\Elements;
 use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;

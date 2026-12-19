@@ -235,7 +235,12 @@ class RepeaterField extends AbstractField implements ExtraFieldInterface, Nested
                 }
 
                 if ($field instanceof MultiValueInterface) {
-                    if (null !== $raw && (!\is_array($raw) || array_filter($raw, static fn ($item) => !\is_string($item)))) {
+                    // Laravel converts blank address inputs to null. Location drops those components when normalizing its value.
+                    $allowsNullComponents = $field instanceof LocationField;
+                    if (null !== $raw && (!\is_array($raw) || array_filter(
+                        $raw,
+                        static fn ($item) => !\is_string($item) && !($allowsNullComponents && null === $item),
+                    ))) {
                         $this->requestError = Freeform::t('A field in this section has an invalid value.');
 
                         return;

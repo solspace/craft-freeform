@@ -3,8 +3,8 @@ const boundForms = new WeakSet<HTMLFormElement>();
 /** Keep form-specific fields out of the POST while retaining their selections. */
 export function bindQuickExportFields(form: HTMLFormElement): void {
   if (boundForms.has(form)) return;
-  const selector = form.querySelector<HTMLSelectElement>(
-    'select[name="form_id"]',
+  const selector = form.querySelector<HTMLElement & { value: string }>(
+    '[name="form_id"]',
   );
   if (!selector) return;
   boundForms.add(form);
@@ -56,4 +56,8 @@ export function bindQuickExportFields(form: HTMLFormElement): void {
     update();
   });
   update();
+  if (selector.localName === "craft-select-rich") {
+    // The export slideout binds its detached markup before Craft reads the options.
+    requestAnimationFrame(update);
+  }
 }

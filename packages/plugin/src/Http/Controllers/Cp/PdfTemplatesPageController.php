@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\Support\Flash;
 use CraftCms\Cms\Support\Url;
@@ -56,7 +57,7 @@ final class PdfTemplatesPageController
     use RendersCpTemplates;
     use RespondsWithSerializedJson;
 
-    public function index(): Response
+    public function index(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_ACCESS);
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationIndexLegacyAsset::class);
@@ -79,14 +80,14 @@ final class PdfTemplatesPageController
             ;
         }
 
-        return $this->renderCpTemplate('freeform/pdf-templates', [
+        return $this->renderCpScreen('freeform/pdf-templates', [
             'title' => Freeform::t('PDF Templates'),
             'templates' => $templates,
             'readOnly' => false,
         ]);
     }
 
-    public function create(): Response
+    public function create(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_MANAGE);
 
@@ -96,7 +97,7 @@ final class PdfTemplatesPageController
         return $this->editForm($record);
     }
 
-    public function edit(int $id): Response
+    public function edit(int $id): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_MANAGE);
 
@@ -131,7 +132,7 @@ final class PdfTemplatesPageController
         ));
     }
 
-    public function save(Request $request): JsonResponse|RedirectResponse|Response
+    public function save(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_MANAGE);
 
@@ -297,7 +298,7 @@ final class PdfTemplatesPageController
         }
     }
 
-    private function editForm(PdfTemplateRecord $record): Response
+    private function editForm(PdfTemplateRecord $record): CpScreenResponse|Response
     {
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, PdfTemplateEditorLegacyAsset::class);
 
@@ -307,12 +308,12 @@ final class PdfTemplatesPageController
             $allowedIds = array_map('intval', $forms->getAllowedReadFormIds());
             foreach ($forms->getAllForms(true) as $form) {
                 if (\in_array($form->getId(), $allowedIds, true)) {
-                    $previewForms[] = ['value' => $form->getId(), 'label' => $form->getName()];
+                    $previewForms[] = ['value' => $form->getId(), 'label' => $form->getName(), 'color' => $form->getColor()];
                 }
             }
         }
 
-        return $this->renderCpTemplate('freeform/pdf-templates/edit', [
+        return $this->renderCpScreen('freeform/pdf-templates/edit', [
             'template' => $record,
             'continueEditingUrl' => 'freeform/notifications/pdf-templates/{id}',
             'title' => $record->name ?: 'New PDF Template',

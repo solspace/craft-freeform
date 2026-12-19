@@ -30,15 +30,11 @@
     <div class="pdf-preview-controls">
         <div class="pdf-preview-fields">
             <div class="field">
-                <div class="heading"><label for="pdf-preview-form">{{ 'Form'|t('freeform') }}</label></div>
-                <craft-select>
-                    <select id="pdf-preview-form" slot="input" class="form-control">
-                        <option value="">{{ 'Choose a form'|t('freeform') }}</option>
-                        {% for form in previewForms %}
-                            <option value="{{ form.value }}">{{ form.label }}</option>
-                        {% endfor %}
-                    </select>
-                </craft-select>
+                {% import 'freeform/_components/cp-forms' as formFields %}
+                {{ formFields.formSelect({
+                    id: 'pdf-preview-form', label: 'Form'|t('freeform'),
+                    options: [{value: '', label: 'Choose a form'|t('freeform')}]|merge(previewForms),
+                }) }}
             </div>
             <div class="field">
                 <div class="heading"><label for="pdf-preview-search">{{ 'Search submissions'|t('freeform') }}</label></div>
@@ -83,10 +79,10 @@
         border-radius: 8px;
         background: var(--pane-bg, #fff);
         color: var(--text-color, #3f4d5a);
-        box-shadow: 0 20px 70px #0005;
+        box-shadow: var(--ff-modal-elevation, 0 20px 70px #0005);
         overflow: auto;
     }
-    #pdf-preview-dialog::backdrop { background: #0008; }
+    #pdf-preview-dialog::backdrop { background: var(--ff-modal-backdrop, rgb(0 0 0 / .25)); }
     #pdf-preview-dialog [hidden] { display: none !important; }
     .pdf-preview-header, .pdf-preview-result {
         display: flex;
@@ -103,7 +99,7 @@
     .pdf-preview-controls .heading { margin-bottom: var(--c-spacing-xs); font-weight: 600; }
     .pdf-preview-controls .instructions { margin-top: var(--c-spacing-xs); color: var(--c-text-quiet); }
     .pdf-preview-fields .field { margin: 0; min-width: 0; }
-    .pdf-preview-fields craft-select, .pdf-preview-fields craft-input, .pdf-preview-submission-row craft-select { width: 100%; min-width: 0; }
+    .pdf-preview-fields craft-select-rich, .pdf-preview-fields craft-input, .pdf-preview-submission-row craft-select { width: 100%; min-width: 0; }
     .pdf-preview-submission-row, .pdf-preview-actions { display: flex; gap: 12px; align-items: center; }
     .pdf-preview-submission-row craft-select { flex: 1; min-width: 0; }
     #pdf-preview-dialog .btn { flex-shrink: 0; white-space: nowrap; }

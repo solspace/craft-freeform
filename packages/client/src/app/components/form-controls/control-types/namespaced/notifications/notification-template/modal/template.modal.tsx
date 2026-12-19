@@ -10,7 +10,7 @@ import { objectHasAnyKey } from "@ff-client/utils/comparison";
 import translate from "@ff-client/utils/translations";
 import { useQueryClient } from "@tanstack/react-query";
 import type React from "react";
-import { createElement, useEffect, useId, useState } from "react";
+import { createElement, useEffect, useId, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { TemplatePreview } from "./inputs/preview/preview";
@@ -60,15 +60,35 @@ export const EditNotificationModal: React.FC<
   );
   const mutation = useNotificationTemplateMutation(formId, currentSite?.handle);
 
-  const [activeTab, setActiveTab] = useState<NotificationTabs>(firstTab);
+  const [{ activeTab, visitedTabs }, setTabs] = useState(() => ({
+    activeTab: firstTab,
+    visitedTabs: new Set<NotificationTabs>([firstTab]),
+  }));
   const tabId = useId();
-  const [state, setState] = useState<PushState>();
+  const defaults = useMemo<PushState | undefined>(() => {
+    if (!template) return undefined;
+    const { samples: _samples, ...values } = template;
+    return values;
+  }, [template]);
+  const [draft, setDraft] = useState<PushState>();
+  const state = draft ?? defaults;
   const [errors, setErrors] = useState<Record<string, string[]>>({});
+
+  const selectTab = (name: NotificationTabs): void => {
+    setTabs((previous) =>
+      previous.activeTab === name
+        ? previous
+        : {
+            activeTab: name,
+            visitedTabs: previous.visitedTabs.has(name)
+              ? previous.visitedTabs
+              : new Set([...previous.visitedTabs, name]),
+          },
+    );
+  };
 
   useEffect(() => {
     return () => {
-      setState(undefined);
-      setErrors({});
       queryClient.removeQueries({ queryKey: QKPreview.preview });
     };
   }, [queryClient.removeQueries]);
@@ -76,11 +96,6 @@ export const EditNotificationModal: React.FC<
   const handleSave = async (): Promise<void> => {
     await mutation.mutate(state, {
       onSuccess: (response: { id: string | number }) => {
-        setState((prev) => ({
-          ...prev,
-          id: response.id,
-        }));
-
         queryClient.invalidateQueries({
           queryKey: QKNotificationTemplates.one(
             formId,
@@ -109,13 +124,6 @@ export const EditNotificationModal: React.FC<
     });
   };
 
-  useEffect(() => {
-    if (template) {
-      const { samples: _samples, ...values } = template;
-      setState(values);
-    }
-  }, [template]);
-
   return (
     <Container>
       <ModalHeader>
@@ -143,7 +151,7 @@ export const EditNotificationModal: React.FC<
               const index = (
                 event.currentTarget as HTMLElement & { selectedIndex: number }
               ).selectedIndex;
-              if (configuration[index]) setActiveTab(configuration[index].name);
+              if (configuration[index]) selectTab(configuration[index].name);
             },
           },
           configuration.map((tab, index) =>
@@ -159,7 +167,7 @@ export const EditNotificationModal: React.FC<
                 )
                   ? "errors"
                   : undefined,
-                onClick: () => setActiveTab(tab.name),
+                onClick: () => selectTab(tab.name),
               },
               tab.name,
             ),
@@ -174,7 +182,11 @@ export const EditNotificationModal: React.FC<
               defaults={template}
               value={state}
               onChange={(fields) => {
-                setState((previous) => ({ ...previous, ...fields }));
+                setDraft((previous) => ({
+                  ...defaults,
+                  ...previous,
+                  ...fields,
+                }));
                 setErrors({});
               }}
             />
@@ -187,7 +199,8 @@ export const EditNotificationModal: React.FC<
             hidden={tab.name !== activeTab}
           >
             {!isLoading &&
-              template !== undefined &&
+              state !== undefined &&
+              visitedTabs.has(tab.name) &&
               tab.rows.map((row, index) => (
                 <Row key={index}>
                   {row.map((field) => {
@@ -219,14 +232,16 @@ export const EditNotificationModal: React.FC<
                             value = field.onChange(value);
                           }
 
-                          setState((prev) => ({
-                            ...prev,
-                            [field.handle]: value,
-                          }));
-
-                          if ("updateState" in field && field.updateState) {
-                            setState((prev) => field.updateState(value, prev));
-                          }
+                          setDraft((previous) => {
+                            const next = {
+                              ...defaults,
+                              ...previous,
+                              [field.handle]: value,
+                            };
+                            return "updateState" in field && field.updateState
+                              ? field.updateState(value, next)
+                              : next;
+                          });
                         }}
                       />
                     );

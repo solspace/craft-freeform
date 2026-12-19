@@ -1,4 +1,41 @@
 /* Editor chrome follows Craft; document contents are never rewritten. */
+.ff-notification-editor {
+  display: grid;
+  gap: var(--c-spacing-xl);
+  min-inline-size: 0;
+
+  .field, hr { margin-block: 0; }
+  craft-textarea[hidden], textarea[hidden], #editor[hidden] { display: none; }
+
+  craft-field [slot="help-text"] code {
+    padding: 0.1em 0.3em;
+    border-radius: var(--c-radius-sm);
+    background: var(--c-color-neutral-fill-quiet);
+  }
+}
+
+.ff-notification-field-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  gap: var(--c-spacing-lg) var(--c-spacing-xl);
+}
+
+.content-footer:has(#pdf-preview-open) > .flex > .flex-1 { display: none; }
+
+#editor[data-freeform-template-editor] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 25rem;
+  border: 1px solid var(--c-input-border-color);
+  border-radius: var(--c-radius-md);
+  font-size: var(--c-text-sm);
+
+  &:focus-within {
+    outline: 2px solid var(--c-color-accent-border-normal);
+    outline-offset: 2px;
+  }
+}
+
 #editor.ace_editor { border-color: var(--input-border-color, #e0e5ea); background: var(--code-editor-bg, var(--input-bg, #fff)); color: var(--text-color, #33404d); }
 #editor .ace_gutter { background: var(--secondary-pane-bg, #f3f7fc); color: var(--light-text-color, #667789); }
 #editor .ace_cursor { color: var(--text-color, #33404d); }

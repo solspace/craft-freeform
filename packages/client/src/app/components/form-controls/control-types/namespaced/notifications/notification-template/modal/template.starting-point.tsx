@@ -3,7 +3,7 @@ import { dropdownControl } from "@ff-client/styles/craft6";
 import translate from "@ff-client/utils/translations";
 import { useId, useState } from "react";
 import styled from "styled-components";
-import tinymce from "tinymce/tinymce";
+import type { TinyMCE } from "tinymce";
 
 import type { PushState } from "./template.modal";
 import type {
@@ -46,7 +46,8 @@ export function TemplateStartingPoint({ defaults, value, onChange }: Props) {
       setSelected(sampleId);
     };
     const comparable = (field: (typeof fields)[number], content: string) => {
-      const editor = tinymce.activeEditor;
+      const editor = (window as Window & { tinymce?: TinyMCE }).tinymce
+        ?.activeEditor;
       return field === "body" && editor?.initialized
         ? editor.serializer.serialize(editor.dom.create("div", {}, content), {
             getInner: true,

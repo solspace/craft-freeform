@@ -9,28 +9,27 @@
         {% set sortOptions = sortOptions|merge([{
             label: '{field} ({direction})'|t('freeform', {field: fieldLabel, direction: directionLabel}),
             value: field ~ ':' ~ direction,
+            icon: direction == 'asc' ? 'arrow-down-a-z' : 'arrow-down-z-a',
         }]) %}
     {% endfor %}
 {% endfor %}
 
 <div id="ff-template-tools">
     <div class="ff-template-search">
-        <input id="ff-template-search"
-               type="search"
-               class="text fullwidth"
-               aria-label="{{ 'Search templates'|t('freeform') }}"
+        <craft-input-search id="ff-template-search"
+               label="{{ 'Search templates'|t('freeform') }}"
                aria-controls="templates"
                placeholder="{{ 'Search templates…'|t('freeform') }}"
-               data-no-results="{{ 'No results found.'|t('freeform') }}">
+               data-no-results="{{ 'No results found.'|t('freeform') }}"></craft-input-search>
     </div>
     <div class="ff-template-sort">
-        {{ app('CraftCms\\Cms\\Cp\\FormFields').selectHtml({
-        id: 'ff-template-sort',
-        name: 'templateSort',
-        options: sortOptions,
-        value: 'name:asc',
-        inputAttributes: {'aria-label': 'Sort templates'|t('freeform')},
-        })|raw }}
+        <craft-select-rich id="ff-template-sort" label="{{ 'Sort templates'|t('freeform') }}" label-sr-only>
+            {% for option in sortOptions %}
+                <craft-option value="{{ option.value }}" {{ option.value == 'name:asc' ? 'selected' }}>
+                    <span class="ff-template-sort-option"><craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>{{ option.label }}</span>
+                </craft-option>
+            {% endfor %}
+        </craft-select-rich>
     </div>
 </div>
 
@@ -42,7 +41,7 @@
 #ff-template-tools {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--c-spacing-md);
     inline-size: clamp(18rem, 42vw, 42rem);
     max-inline-size: 100%;
     min-inline-size: 0;
@@ -54,13 +53,19 @@
     min-inline-size: 0;
 }
 
-.ff-template-search input, .ff-template-sort craft-select {
+.ff-template-search craft-input-search, .ff-template-sort craft-select-rich {
     inline-size: 100%;
 }
 
 .ff-template-sort {
-    flex: 0 1 12rem;
+    flex: 0 1 13rem;
     min-inline-size: 0;
+}
+
+.ff-template-sort-option {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-spacing-sm);
 }
 
 @media (max-width: 60.8125rem) {

@@ -80,7 +80,7 @@ class NotificationFilesService extends BaseService implements NotificationsServi
         $templatePath = $this->getTemplatePath($templateDirectory, $templateName.$extension);
         if (null === $templatePath || file_exists($templatePath)) {
             throw new NotificationException(
-                Freeform::t("Template '{name}' already exists", ['name' => $templateName.$extension]),
+                Freeform::t('Template {name} already exists', ['name' => $templateName.$extension]),
                 NotificationException::EXISTS,
             );
         }

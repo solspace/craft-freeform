@@ -65,7 +65,7 @@ it("keeps failed deletions visible and restores the action button", async () => 
 
 it("ignores another action while a request is pending", async () => {
   const f = fixture();
-  let complete!: (value: { data: { success: boolean } }) => void;
+  let complete!: (value: ReturnType<typeof jsonResponse>) => void;
   f.request.mockImplementation(
     () =>
       new Promise((resolve) => {

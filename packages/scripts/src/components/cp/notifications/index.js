@@ -129,7 +129,8 @@ function updateTemplates() {
     );
   if (sorted.some((row, index) => row !== rows[index])) body.append(...sorted);
 
-  const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+  const query = input.querySelector("input")?.value ?? input.value ?? "";
+  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
   let matches = 0;
   for (const row of rows) {
     const text = normalize(`${row.cells[0].textContent} ${identifier(row)}`);
@@ -142,10 +143,12 @@ function updateTemplates() {
 
 // Craft can replace the toolbar independently from the table during page setup.
 document.addEventListener("input", (event) => {
-  if (event.target.id === "ff-template-search") updateTemplates();
+  if (event.target.closest?.("#ff-template-search")) updateTemplates();
 });
 document.addEventListener("change", (event) => {
-  if (event.target.id === "ff-template-sort") updateTemplates();
+  if (event.target.closest?.("#ff-template-search, #ff-template-sort")) {
+    updateTemplates();
+  }
 });
 window.addEventListener("pageshow", updateTemplates);
 whenCpReady(

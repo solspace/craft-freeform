@@ -7,9 +7,7 @@ import { useAppStore } from "@editor/store";
 import { useQueryClient } from "@tanstack/react-query";
 import { Editor } from "@tinymce/tinymce-react";
 import type { FC } from "react";
-import tinymce from "tinymce/tinymce";
 
-import "tinymce/tinymce";
 import "tinymce/models/dom/model";
 import "tinymce/themes/silver";
 import "tinymce/icons/default";
@@ -26,12 +24,11 @@ import "tinymce/plugins/media";
 import "tinymce/plugins/searchreplace";
 import "tinymce/plugins/table";
 
+import contentStyles from "@ff-shared-styles/tinymce-content.css?inline";
+
 import type { InputControl } from "../../template.modal.types";
 
 import { setupNotificationEditorAppearance } from "./editor-appearance";
-import { registerFormTokens } from "./tokens/tokens.plugin";
-
-registerFormTokens(tinymce);
 
 export const HtmlBodyInput: FC<InputControl> = (props) => {
   const { value, onChange } = props;
@@ -41,7 +38,7 @@ export const HtmlBodyInput: FC<InputControl> = (props) => {
   const {
     templates: { toolbar },
     metadata: {
-      tinymce: { stylesPath, ...localization },
+      tinymce: { stylesPath: _stylesPath, ...localization },
     },
   } = config;
 
@@ -57,7 +54,8 @@ export const HtmlBodyInput: FC<InputControl> = (props) => {
             statusbar: true,
             promotion: false,
             convert_urls: false,
-            content_css: stylesPath,
+            content_css: false,
+            content_style: contentStyles,
             setup: setupNotificationEditorAppearance,
             store,
             queryClient,

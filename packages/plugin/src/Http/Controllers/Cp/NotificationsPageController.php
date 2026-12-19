@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Flash;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -88,7 +89,7 @@ final class NotificationsPageController
         ));
     }
 
-    public function databaseIndex(): Response
+    public function databaseIndex(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
         $this->registerIndexAssets();
@@ -99,7 +100,7 @@ final class NotificationsPageController
             ->all()
         ;
 
-        return $this->renderCpTemplate('freeform/notifications/database', [
+        return $this->renderCpScreen('freeform/notifications/database', [
             'notifications' => $notifications,
             'settings' => Freeform::getInstance()->settings->getSettingsModel(),
             'isFiles' => false,
@@ -107,7 +108,7 @@ final class NotificationsPageController
         ]);
     }
 
-    public function databaseCreate(): Response
+    public function databaseCreate(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
@@ -121,7 +122,7 @@ final class NotificationsPageController
         return $this->editForm($record, Freeform::t('Create a new email notification template'), self::TYPE_DATABASE);
     }
 
-    public function databaseEdit(string $id): Response
+    public function databaseEdit(string $id): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
@@ -133,12 +134,12 @@ final class NotificationsPageController
         return $this->editForm($record, $record->name, self::TYPE_DATABASE);
     }
 
-    public function filesIndex(): Response
+    public function filesIndex(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
         $this->registerIndexAssets();
 
-        return $this->renderCpTemplate('freeform/notifications/files', [
+        return $this->renderCpScreen('freeform/notifications/files', [
             'notifications' => $this->filesService()->getAll(true),
             'settings' => Freeform::getInstance()->settings->getSettingsModel(),
             'isFiles' => true,
@@ -146,7 +147,7 @@ final class NotificationsPageController
         ]);
     }
 
-    public function filesCreate(): RedirectResponse|Response
+    public function filesCreate(): CpScreenResponse|RedirectResponse|Response
     {
         if (!$this->filesAreEditable()) {
             throw new AccessDeniedHttpException(Freeform::t('Creating file based notification templates is prohibited'));
@@ -171,7 +172,7 @@ final class NotificationsPageController
         return $this->editForm($record, Freeform::t('Create a new email notification template'), self::TYPE_FILES);
     }
 
-    public function filesEdit(string $id): Response
+    public function filesEdit(string $id): CpScreenResponse|Response
     {
         if (!$this->filesAreEditable()) {
             throw new AccessDeniedHttpException(Freeform::t('Editing file based notifications is prohibited'));
@@ -187,17 +188,17 @@ final class NotificationsPageController
         return $this->editForm($record, $record->name, self::TYPE_FILES);
     }
 
-    public function wrappersIndex(): Response
+    public function wrappersIndex(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
         $this->registerIndexAssets();
 
-        return $this->renderCpTemplate('freeform/notifications/wrappers', [
+        return $this->renderCpScreen('freeform/notifications/wrappers', [
             'list' => NotificationWrapperRecord::find()->all(),
         ]);
     }
 
-    public function wrappersCreate(): Response
+    public function wrappersCreate(): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
@@ -214,7 +215,7 @@ final class NotificationsPageController
         return $this->wrapperForm($record, Freeform::t('New Wrapper'));
     }
 
-    public function wrappersEdit(int $id): Response
+    public function wrappersEdit(int $id): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
@@ -226,12 +227,12 @@ final class NotificationsPageController
         return $this->wrapperForm($record, $record->name);
     }
 
-    public function databaseSave(Request $request): JsonResponse|RedirectResponse|Response
+    public function databaseSave(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         return $this->saveTemplate($request, $this->databaseService(), self::TYPE_DATABASE);
     }
 
-    public function filesSave(Request $request): JsonResponse|RedirectResponse|Response
+    public function filesSave(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         if (!$this->filesAreEditable()) {
             throw new AccessDeniedHttpException(Freeform::t('Editing file based notifications is prohibited'));
@@ -306,7 +307,7 @@ final class NotificationsPageController
         return $this->jsonPayload(['success' => $this->filesService()->duplicate($notification)]);
     }
 
-    public function wrappersSave(Request $request): JsonResponse|RedirectResponse|Response
+    public function wrappersSave(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
@@ -385,7 +386,7 @@ final class NotificationsPageController
         Request $request,
         NotificationsServiceInterface $service,
         string $type,
-    ): JsonResponse|RedirectResponse|Response {
+    ): CpScreenResponse|JsonResponse|RedirectResponse|Response {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
         $post = $this->body($request);
@@ -446,21 +447,21 @@ final class NotificationsPageController
         return $this->jsonPayload(['success' => $service->delete($id)]);
     }
 
-    private function editForm(NotificationTemplateRecord $record, string $title, string $type): Response
+    private function editForm(NotificationTemplateRecord $record, string $title, string $type): CpScreenResponse|Response
     {
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class);
 
-        return $this->renderCpTemplate(
+        return $this->renderCpScreen(
             'freeform/notifications/edit',
             NotificationEditPageContext::variables($record, $title, $type),
         );
     }
 
-    private function wrapperForm(NotificationWrapperRecord $record, string $title): Response
+    private function wrapperForm(NotificationWrapperRecord $record, string $title): CpScreenResponse|Response
     {
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class);
 
-        return $this->renderCpTemplate('freeform/notifications/wrappers/edit', [
+        return $this->renderCpScreen('freeform/notifications/wrappers/edit', [
             'wrapper' => $record,
             'title' => $title,
         ]);

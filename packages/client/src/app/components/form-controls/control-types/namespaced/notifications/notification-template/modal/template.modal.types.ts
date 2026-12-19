@@ -16,7 +16,7 @@ import { AssetsInput } from "./inputs/assets";
 import { BooleanInput } from "./inputs/boolean";
 import { CheckboxesInput } from "./inputs/checkboxes";
 import { DropdownInput } from "./inputs/dropdown";
-import { HtmlBodyInput } from "./inputs/html-body/html-body";
+import { HtmlBodyInput } from "./inputs/html-body/html-body.loader";
 import { TemplatePreview } from "./inputs/preview/preview";
 import { TextInput } from "./inputs/text";
 import { TextTokens } from "./inputs/text-tokens/text-tokens";

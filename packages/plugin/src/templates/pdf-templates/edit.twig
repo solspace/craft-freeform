@@ -1,4 +1,5 @@
 {% extends "freeform/notifications/_layout" %}
+{% import "freeform/_components/env-fields" as envFields %}
 {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set selectedSubnavItem = "notifications" %}
@@ -6,11 +7,13 @@
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
-    { label: "PDF Templates"|t("freeform"), url: url("freeform/notifications/pdf-templates") },
-    { label: title, url: url("freeform/notifications/pdf-templates/" ~ (template.getAttribute('id') ?: 'new') ) },
+    { label: "Email Notifications"|t("freeform"), url: cpUrl("freeform/notifications") },
+    { label: "PDFs"|t("freeform"), url: cpUrl("freeform/notifications/pdf-templates") },
+    { label: title },
 ] %}
 
 {% set fullPageForm = true %}
+{% set nativeSaveBar = true %}
 {% set mainFormAttributes = { action: cpUrl('freeform/notifications/pdf-templates/save') } %}
 
 {% set additionalButtons %}
@@ -44,103 +47,63 @@
     {{ redirectInput('freeform/notifications/pdf-templates') }}
     {{ csrfInput() }}
 
-    {{ forms.textFieldHtml({
-        first: true,
-        label: "Name"|t('freeform'),
-        instructions: "What this template will be called in the control panel."|t('freeform'),
-        id: 'name',
-        name: 'name',
-        value: template.getAttribute('name'),
-        errors: template.getErrors('name'),
-        autofocus: true,
-        required: true
-    })|raw }}
+    <div class="ff-notification-editor">
 
-    {{ forms.textareaFieldHtml({
-        label: "Description"|t('freeform'),
-        instructions: "Description of this template."|t('freeform'),
-        id: 'description',
-        name: 'description',
-        value: template.getAttribute('description'),
-        errors: template.getErrors('description'),
-        required: false
-    })|raw }}
+        {{ forms.textFieldHtml({
+            first: true,
+            label: "Name"|t('freeform'),
+            instructions: "What this template will be called in the control panel."|t('freeform'),
+            id: 'name',
+            name: 'name',
+            value: template.getAttribute('name'),
+            errors: template.getErrors('name'),
+            autofocus: true,
+            required: true
+        })|raw }}
 
-    <hr>
+        {{ forms.textareaFieldHtml({
+            label: "Description"|t('freeform'),
+            instructions: "Description of this template."|t('freeform'),
+            id: 'description',
+            name: 'description',
+            value: template.getAttribute('description'),
+            errors: template.getErrors('description'),
+            required: false
+        })|raw }}
 
-    {{ forms.autosuggestFieldHtml({
-        first: true,
-        label: "File Name"|t('freeform'),
-        instructions: "The name of the PDF file when it's generated. Can use Twig variables."|t('freeform'),
-        id: 'fileName',
-        name: 'fileName',
-        placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
-        value: template.getAttribute('fileName'),
-        errors: template.getErrors('fileName'),
-        required: true
-    })|raw }}
+        <hr>
 
-    {{ forms.textareaFieldHtml({
-        label: "PDF Body (HTML)"|t('freeform'),
-        instructions: "The HTML content of the PDF file. See documentation for availability of variables."|t('freeform'),
-        id: "body",
-        name: "body",
-        value: template.getAttribute('body'),
-        errors: template.getErrors("body"),
-        required: false,
-    })|raw }}
+        {{ envFields.autosuggestField({
+            first: true,
+            label: "File Name"|t('freeform'),
+            instructions: "The name of the PDF file when it's generated. Can use Twig variables."|t('freeform'),
+            id: 'fileName',
+            name: 'fileName',
+            suggestEnvVars: true,
+            placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
+            value: template.getAttribute('fileName'),
+            errors: template.getErrors('fileName'),
+            required: true
+        }) }}
 
-    <style>
-        .content-footer:has(#pdf-preview-open) > .flex > .flex-1 {
-            display: none;
-        }
+        {{ forms.textareaFieldHtml({
+            label: "PDF Body (HTML)"|t('freeform'),
+            instructions: "The HTML content of the PDF file. See documentation for availability of variables."|t('freeform'),
+            id: "body",
+            class: "code",
+            rows: 14,
+            name: "body",
+            value: template.getAttribute('body'),
+            errors: template.getErrors("body"),
+            required: false,
+        })|raw }}
 
-        #editor {
-            display: none;
-            overflow: hidden;
+        <div id="editor" data-freeform-template-editor data-input="body" data-ace-mode="html" data-ace-theme="github" data-label="{{ "PDF Body (HTML)"|t('freeform') }}" hidden></div>
 
-            width: 100%;
-            height: 400px;
-            margin-top: -20px;
-
-            border-radius: 3px;
-            border: 1px solid #e0e5ea;
-        }
-
-        .ace_gutter-layer, .ace_gutter-cell {
-            background: var(--secondary-pane-bg, #f4f7fc);
-        }
-
-        #editor:not(.ace_focus) .ace_active-line {
-            background: var(--ui-control-bg-color, #f4f7fc) !important;
-        }
-
-    </style>
-    <div id="editor">{{ template.getAttribute('body') }}</div>
+    </div>
 
     {% if previewForms|length %}
         {% include 'freeform/pdf-templates/_preview' %}
     {% endif %}
 
 {% endblock %}
-
-{% js %}
-(() => {
-    const textarea = document.querySelector('textarea[name="body"]');
-    if (!textarea || !window.ace) return;
-    const field = textarea.closest('craft-field');
-    if (field) field.hidden = true;
-    const editor = window.ace.edit('editor');
-    editor.setTheme("ace/theme/github");
-
-    editor.getSession().setValue(textarea.value);
-    editor.getSession().on('change', function() {
-        textarea.value = editor.getSession().getValue();
-    });
-
-    editor.getSession().setUseWorker(false);
-    editor.getSession().setMode("ace/mode/html");
-
-    document.getElementById("editor").style.display = "block";
-})();
-{% endjs %}

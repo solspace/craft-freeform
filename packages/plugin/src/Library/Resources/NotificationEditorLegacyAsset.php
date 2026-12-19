@@ -15,6 +15,7 @@ final class NotificationEditorLegacyAsset extends AbstractFreeformLegacyAsset
             'js/external/ace@1.41.0/ace.min.js',
             'js/external/ace@1.41.0/mode-twig.min.js',
             'js/external/ace@1.41.0/theme-textmate.min.js',
+            'js/scripts/cp/notifications/editor.js',
         ];
     }
 

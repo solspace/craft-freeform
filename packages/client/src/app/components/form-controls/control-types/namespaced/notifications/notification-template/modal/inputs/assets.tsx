@@ -10,10 +10,9 @@ export const AssetsInput: FC<InputControl> = (props) => {
   return (
     <ControlBlock {...props}>
       <CraftAssetPicker
-        criteria={{ kind: [] }}
         multiSelect={true}
         onUpdate={onChange}
-        value={value}
+        value={Array.isArray(value) ? value : []}
       />
     </ControlBlock>
   );

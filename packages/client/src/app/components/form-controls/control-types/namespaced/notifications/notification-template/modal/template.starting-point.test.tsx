@@ -14,7 +14,6 @@ vi.mock("@components/modals/modal.context", () => ({
 vi.mock("@ff-client/utils/translations", () => ({
   default: (text: string) => text,
 }));
-vi.mock("tinymce/tinymce", () => ({ default: { activeEditor: null } }));
 
 const defaults = {
   name: "Notification",

@@ -8,7 +8,7 @@ import type {
   TemplateType,
 } from "@ff-client/types/notifications";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import axios from "axios";
 import { useCallback } from "react";
@@ -106,36 +106,41 @@ type NotificationTemplatePayload = {
   templates: NotificationTemplate[];
 };
 
-export const useQueryNotificationTemplates = (): UseQueryResult<
+export const notificationTemplatesQuery = queryOptions<
   NotificationTemplatePayload,
   AxiosError
-> => {
-  return useQuery<NotificationTemplatePayload, AxiosError>({
-    queryKey: QKNotifications.templates(),
-    queryFn: () =>
-      axios
-        .get<NotificationTemplatePayload>("/api/notifications/templates")
-        .then((res) => res.data),
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
-};
+>({
+  queryKey: QKNotifications.templates(),
+  queryFn: () =>
+    axios
+      .get<NotificationTemplatePayload>("/api/notifications/templates")
+      .then((res) => res.data),
+  staleTime: Infinity,
+  gcTime: Infinity,
+});
 
-export const useQueryFormNotificationTemplates = (
-  formId?: number,
-): UseQueryResult<NotificationTemplate[], AxiosError> => {
-  const {
-    templates: { method },
-  } = config;
-
-  return useQuery({
+export const formNotificationTemplatesQuery = (formId?: number) =>
+  queryOptions<NotificationTemplate[], AxiosError>({
     queryKey: QKNotifications.formTemplates(formId),
     queryFn: () =>
       axios
-        .get(`/api/forms/${formId}/notifications/templates`)
+        .get<NotificationTemplate[]>(
+          `/api/forms/${formId}/notifications/templates`,
+        )
         .then((res) => res.data),
     staleTime: Infinity,
     gcTime: Infinity,
-    enabled: method !== TemplateMethod.Global,
   });
-};
+
+export const useQueryNotificationTemplates = (): UseQueryResult<
+  NotificationTemplatePayload,
+  AxiosError
+> => useQuery(notificationTemplatesQuery);
+
+export const useQueryFormNotificationTemplates = (
+  formId?: number,
+): UseQueryResult<NotificationTemplate[], AxiosError> =>
+  useQuery({
+    ...formNotificationTemplatesQuery(formId),
+    enabled: config.templates.method !== TemplateMethod.Global,
+  });

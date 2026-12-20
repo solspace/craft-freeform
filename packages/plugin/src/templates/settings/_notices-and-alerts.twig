@@ -1,6 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
 
-{% import "freeform/_components/cp-forms" as forms %}
 {% import "freeform/_components/boolean-menu" as booleanMenu %}
 {% import "freeform/_components/settings-heading" as heading %}
 
@@ -25,16 +24,13 @@
 
         <h2 class="cp-h2">{{ heading.label('Email Alerts'|t('freeform'), 'envelope') }}</h2>
 
-        {{ forms.textField({
-            class: "code",
-            label: "Error Alert Recipients"|t('freeform'),
-            instructions: "Send alerts for failed email notifications, integration failures, and other Freeform errors to these comma-separated email addresses. Repeated errors are limited to one alert per hour."|t('freeform'),
-            placeholder: "e.g john@smith.com, bethany@corporation.com",
-            name: "settings[errorNotificationRecipients]",
-            value: settings.errorNotificationRecipients,
-            errors: settings.getErrors("errorNotificationRecipients"),
-            disabled: readOnly,
-        }) }}
+        {% include 'freeform/_components/email-recipients' with {
+            id:'error-alert-recipients', name:'settings[errorNotificationRecipients]',
+            label:'Error Alert Recipients'|t('freeform'),
+            description:'Send alerts for failed email notifications, integration failures, and other Freeform errors. Repeated errors are limited to one alert per hour.'|t('freeform'),
+            recipients:(settings.errorNotificationRecipients ?? '')|split(',')|map(value => value|trim)|filter(value => value != ''),
+            errors:settings.getErrors('errorNotificationRecipients'), disabled:readOnly,
+        } only %}
 
         <hr>
 
@@ -46,7 +42,7 @@
             {
                 id:'developer-digest', label:'Developer Digest'|t('freeform'),
                 recipientsName:'digestRecipients', recipientsValue:settings.digestRecipients,
-                recipientsDescription:'Comma-separated email addresses for performance summaries and recorded errors and warnings.'|t('freeform'),
+                recipientsDescription:'Receive performance summaries and recorded errors and warnings.'|t('freeform'),
                 recipientsLabel:'Developer Digest Recipients'|t('freeform'),
                 frequencyName:'digestFrequency', frequencyValue:settings.digestFrequency,
                 scheduleLabel:'Developer Digest Schedule'|t('freeform'),
@@ -54,7 +50,7 @@
             {
                 id:'stats-digest', label:'Stats Digest'|t('freeform'),
                 recipientsName:'clientDigestRecipients', recipientsValue:settings.clientDigestRecipients,
-                recipientsDescription:'Comma-separated email addresses for performance summaries.'|t('freeform'),
+                recipientsDescription:'Receive performance summaries.'|t('freeform'),
                 recipientsLabel:'Stats Digest Recipients'|t('freeform'),
                 frequencyName:'clientDigestFrequency', frequencyValue:settings.clientDigestFrequency,
                 scheduleLabel:'Stats Digest Schedule'|t('freeform'),
@@ -64,18 +60,13 @@
             <section class="ff-digest-settings-group" role="group" aria-labelledby="{{ digest.id }}-heading">
                 <h3 class="cp-h3" id="{{ digest.id }}-heading">{{ digest.label }}</h3>
                 <craft-field-group>
-                {{ forms.textField({
-                    id:digest.id ~ '-recipients',
-                    class:'code',
-                    label:'Recipients'|t('freeform'),
-                    inputAttributes:{aria:{label:digest.recipientsLabel}},
-                    instructions:digest.recipientsDescription,
-                    placeholder:'e.g john@smith.com, bethany@corporation.com',
-                    name:'settings[' ~ digest.recipientsName ~ ']',
-                    value:digest.recipientsValue,
-                    errors:settings.getErrors(digest.recipientsName),
-                    disabled:readOnly,
-                }) }}
+                {% include 'freeform/_components/email-recipients' with {
+                    id:digest.id ~ '-recipients', name:'settings[' ~ digest.recipientsName ~ ']',
+                    label:'Recipients'|t('freeform'), accessibleLabel:digest.recipientsLabel,
+                    description:digest.recipientsDescription,
+                    recipients:(digest.recipientsValue ?? '')|split(',')|map(value => value|trim)|filter(value => value != ''),
+                    errors:settings.getErrors(digest.recipientsName), disabled:readOnly,
+                } only %}
                 {% include 'freeform/_components/digest-frequency' with {
                     id:digest.id ~ '-frequency', label:'Schedule'|t('freeform'),
                     accessibleLabel:digest.scheduleLabel, contextLabel:digest.label,
@@ -99,4 +90,5 @@
 
     {% endif %}
 
+    {% include 'freeform/_components/email-recipients-script' %}
 {% endblock %}

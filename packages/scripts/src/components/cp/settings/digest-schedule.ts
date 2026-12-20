@@ -18,7 +18,7 @@ export function initDigestSchedules(root: ParentNode = document): void {
         !legacy ||
         !weekly ||
         !summary ||
-        !/^(?:-1|[0-6])$/.test(select.value)
+        !/^(?:-1|[0-6]|custom)$/.test(select.value)
       )
         return;
       holder.dataset.digestReady = "true";
@@ -26,14 +26,16 @@ export function initDigestSchedules(root: ParentNode = document): void {
         holder.querySelectorAll<HTMLButtonElement>("[data-digest-mode]");
       const days =
         holder.querySelectorAll<HTMLButtonElement>("[data-digest-day]");
-      let weeklyDay = select.value === "-1" ? "1" : select.value;
+      let weeklyDay = "1";
       const update = () => {
         const daily = select.value === "-1";
-        if (!daily) weeklyDay = select.value;
-        weekly.hidden = daily;
+        const custom = select.value === "custom";
+        const mode = daily ? "daily" : custom ? "custom" : "weekly";
+        if (mode === "weekly") weeklyDay = select.value;
+        weekly.hidden = mode !== "weekly";
+        summary.hidden = custom;
         modes.forEach((button) => {
-          const selected =
-            button.dataset.digestMode === (daily ? "daily" : "weekly");
+          const selected = button.dataset.digestMode === mode;
           button.setAttribute("aria-pressed", String(selected));
           if (button.localName === "craft-button")
             button.toggleAttribute("active", selected);
@@ -60,9 +62,12 @@ export function initDigestSchedules(root: ParentNode = document): void {
         select.dispatchEvent(new Event("change", { bubbles: true }));
       };
       modes.forEach((button) => {
-        button.addEventListener("click", () =>
-          choose(button.dataset.digestMode === "daily" ? "-1" : weeklyDay),
-        );
+        button.addEventListener("click", () => {
+          const mode = button.dataset.digestMode;
+          choose(
+            mode === "daily" ? "-1" : mode === "custom" ? "custom" : weeklyDay,
+          );
+        });
       });
       days.forEach((button) => {
         button.addEventListener("click", () =>

@@ -1,3 +1,5 @@
+@use "../digest-schedule";
+@use "../email-recipients";
 @use "../main";
 @use "../service-introduction/service-introduction.css";
 
@@ -186,17 +188,6 @@
   @media (prefers-reduced-motion: reduce) { .ff-toolbar-example, .ff-toolbar-remove { transition: none; } }
 
   [hidden] { display: none !important; }
-}
-
-.ff-digest-schedule {
-  [hidden] { display: none !important; }
-  .ff-digest-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-  .ff-digest-frequency { flex-shrink: 0; }
-  .ff-digest-weekly { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .ff-digest-weekly > .light { font-size: 12px; }
-  .ff-digest-weekdays { display: inline-flex; flex-shrink: 0; }
-  .ff-digest-weekdays > .btn { min-width: 44px; justify-content: center; }
-  .ff-digest-summary { margin: 10px 0 0; font-size: 12px; }
 }
 
 .freeform-queue-ping-promo {

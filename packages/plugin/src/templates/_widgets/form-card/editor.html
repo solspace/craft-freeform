@@ -6,21 +6,54 @@
     {{ hiddenInput('siteId', siteId) }}
     {{ hiddenInput('uid', uid) }}
     {{ hiddenInput('type', type) }}
-    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-    {{ forms.selectField({label: 'Group'|t('freeform'), name: 'groupUid', options: groups, value: groupUid}) }}
-    {{ settingsHtml|raw }}
-    <div class="buttons">{{ ui('button', {
-        type: 'submit',
-        variant: 'primary',
-        label: (uid ? 'Save' : 'Insert widget')|t('freeform'),
-    }) }}</div>
+    <div class="widget-editor__body">
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        {{ forms.selectField({label: 'Group'|t('freeform'), name: 'groupUid', options: groups, value: groupUid}) }}
+        {{ settingsHtml|raw }}
+    </div>
+    <footer class="widget-editor__footer">
+        <craft-button type="button" variant="fill" data-widget-cancel>{{ 'Cancel'|t('app') }}</craft-button>
+        {{ ui('button', {
+            type: 'submit',
+            variant: 'primary',
+            label: (uid ? 'Save' : 'Insert widget')|t('freeform'),
+        }) }}
+    </footer>
 </form>
 {% endblock %}
+{% js %}
+document.querySelector('[data-widget-cancel]').addEventListener('click', () => {
+    window.parent.postMessage({type: 'freeform-widget-cancelled'}, window.location.origin);
+});
+{% endjs %}
 {% css %}
 html, body { height: auto; min-height: 0; background: var(--c-modal-fill); color: var(--c-text-default); }
 body { margin: 0; }
-.widget-editor { padding: var(--c-spacing-lg); }
-.widget-editor .field { margin-block-end: var(--c-spacing-lg); }
+.widget-editor {
+    display: flex;
+    flex-direction: column;
+    block-size: 100dvh;
+}
+.widget-editor__body {
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+    padding: var(--c-spacing-lg);
+}
+.widget-editor__body > :is(.field, craft-field) {
+    max-inline-size: 40rem;
+    margin-block: 0 var(--c-spacing-lg);
+}
+.widget-editor__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--c-spacing-sm);
+    padding: var(--c-spacing-md) var(--c-spacing-lg);
+    border-block-start: 1px solid var(--c-color-neutral-border-quiet);
+    background: var(--c-modal-fill);
+}
 /* Card size controls the chart footprint inside the Forms grid. */
 #settings-chartSize-field { display: none; }
 {% endcss %}

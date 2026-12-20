@@ -81,12 +81,16 @@
     </form>
     <p class="visually-hidden" data-activity-filter-status role="status" data-loading="{{ 'Updating activity…'|t('freeform') }}" data-complete="{{ 'Activity updated.'|t('freeform') }}" data-error="{{ 'The log could not be updated. Try again using Apply.'|t('freeform') }}"></p>
     {% include 'freeform/activity/_results' %}
-    {% if canManage and throughId %}{% include 'freeform/_components/confirmation-dialog' with {
-        id:'activity-clear-confirmation',
-        title:'Clear activity history?'|t('freeform'),
-        message:'All recorded activity will be cleared in the background, including events hidden by your filters. Submissions, technical log files, and new events will be kept.'|t('freeform'),
-        confirmLabel:'Clear history'|t('freeform')
-    } only %}{% endif %}
+    {% if canManage and throughId %}
+        <dialog id="activity-clear-confirmation" class="ff-confirmation-dialog ff-activity-clear-dialog" aria-labelledby="activity-clear-title" aria-describedby="activity-clear-message">
+            <header><h2 id="activity-clear-title">{{ 'Clear activity history?'|t('freeform') }}</h2></header>
+            <p id="activity-clear-message" class="ff-confirmation-message">{{ 'All recorded activity will be cleared in the background, including events hidden by your filters. Submissions, technical log files, and new events will be kept.'|t('freeform') }}</p>
+            <footer>
+                {{ ui('button', {variant:'outline', label:'Cancel'|t('freeform'), attributes:{'data-confirmation-cancel':true, autofocus:true}}) }}
+                {{ ui('button', {variant:'danger', icon:'trash-can', label:'Clear history'|t('freeform'), attributes:{'data-confirmation-accept':true}}) }}
+            </footer>
+        </dialog>
+    {% endif %}
     <dialog id="activity-export-dialog" class="ff-confirmation-dialog ff-activity-export-dialog" aria-modal="true" aria-labelledby="activity-export-title" aria-describedby="activity-export-description">
         <header><h2 id="activity-export-title">{{ 'Export activity'|t('freeform') }}</h2></header>
         <form method="get" action="{{ cpUrl('freeform/activity/export') }}">

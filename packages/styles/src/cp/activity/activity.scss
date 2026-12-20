@@ -466,6 +466,38 @@ html:has([data-activity-log]) { scrollbar-gutter: stable; }
 .ff-activity-view-form > [data-activity-loading] { position: absolute; inset-inline-start: calc(100% + 10px); top: 50%; transform: translateY(-50%); }
 
 .ff-activity-bottom { margin-block-start: 20px; padding: 8px 16px; border: 1px solid var(--activity-border); border-radius: var(--radius-md, 5px); background: var(--activity-bg); font-size: 14px; }
+.ff-activity-clear-dialog {
+  border-radius: var(--c-modal-radius);
+  background: var(--c-modal-fill);
+  color: var(--c-modal-text);
+
+  &::backdrop {
+    background: color-mix(in srgb, var(--c-surface-shade) 75%, black);
+  }
+
+  > header,
+  > footer {
+    padding: var(--c-spacing-lg) var(--c-modal-padding);
+    background: var(--c-surface-raised);
+    box-shadow: none;
+  }
+
+  > header {
+    border-block-end: 1px solid var(--c-color-neutral-border-quiet);
+  }
+
+  > footer {
+    flex-wrap: wrap;
+    gap: var(--c-spacing-md);
+    border-block-start: 1px solid var(--c-color-neutral-border-quiet);
+  }
+
+  .ff-confirmation-message {
+    margin: 0;
+    padding: var(--c-modal-padding);
+  }
+}
+
 .ff-activity-export-dialog .ff-confirmation-message { white-space: normal; }
 .ff-activity-export-dialog .ff-confirmation-message > p { margin: 0 0 20px; }
 .ff-activity-export-dialog .field { margin: 0; }

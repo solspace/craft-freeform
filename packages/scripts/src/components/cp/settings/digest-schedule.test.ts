@@ -64,6 +64,37 @@ describe("legacy digest schedule values", () => {
     ).toBe("true");
   });
 
+  it("submits a custom export schedule and remembers the last weekday", () => {
+    document.body.innerHTML = `<form>${markup("settings[digestFrequency]", "4")}</form>`;
+    document.querySelector("select")!.add(new Option("Custom", "custom"));
+    document
+      .querySelector('[data-digest-mode="weekly"]')!
+      .insertAdjacentHTML(
+        "afterend",
+        '<button type="button" data-digest-mode="custom">Custom</button>',
+      );
+    initDigestSchedules();
+
+    document
+      .querySelector<HTMLButtonElement>('[data-digest-mode="custom"]')!
+      .click();
+    expect(submitted()).toEqual(["custom"]);
+    expect(
+      document.querySelector<HTMLElement>("[data-digest-weekly]")!.hidden,
+    ).toBe(true);
+    expect(
+      document.querySelector<HTMLElement>("[data-digest-summary]")!.hidden,
+    ).toBe(true);
+
+    document
+      .querySelector<HTMLButtonElement>('[data-digest-mode="weekly"]')!
+      .click();
+    expect(submitted()).toEqual(["4"]);
+    expect(document.querySelector("[data-digest-summary]")!.textContent).toBe(
+      "Every Thursday",
+    );
+  });
+
   it("keeps developer and stats schedules independent", () => {
     document.body.innerHTML = `<form>${markup("settings[digestFrequency]", "1")}${markup("settings[clientDigestFrequency]", "5")}</form>`;
     initDigestSchedules();

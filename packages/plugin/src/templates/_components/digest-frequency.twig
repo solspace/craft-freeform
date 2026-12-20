@@ -11,13 +11,27 @@
 {% set native = craft.version() starts with '6.' %}
 {% set groupTag = native ? 'craft-button-group' : 'div' %}
 {% set buttonTag = native ? 'craft-button' : 'button' %}
+{% set allowCustom = allowCustom ?? false %}
+{% set scheduleOptions = {
+    '-1':'Daily'|t('freeform'), 0:'Weekly on Sundays'|t('freeform'), 1:'Weekly on Mondays'|t('freeform'),
+    2:'Weekly on Tuesdays'|t('freeform'), 3:'Weekly on Wednesdays'|t('freeform'), 4:'Weekly on Thursdays'|t('freeform'),
+    5:'Weekly on Fridays'|t('freeform'), 6:'Weekly on Saturdays'|t('freeform'),
+} %}
+{% if allowCustom %}
+    {% set scheduleOptions = scheduleOptions + {custom:'Custom Cron Schedule'|t('freeform')} %}
+{% endif %}
+{% set modes = {daily:'Daily'|t('freeform'), weekly:'Weekly'|t('freeform')} %}
+{% if allowCustom %}
+    {% set modes = modes + {custom:'Custom'|t('freeform')} %}
+{% endif %}
 {% set input %}
     <div class="ff-digest-schedule" role="group" aria-label="{{ accessibleLabel }}" data-digest-schedule data-summary-daily="{{ 'Daily'|t('freeform') }}" data-summary-weekly="{{ 'Every {day}'|t('freeform') }}">
         <div data-digest-controls hidden>
             <div class="ff-digest-row">
                 <{{ groupTag }} class="{{ native ? '' : 'btngroup btngroup--exclusive ' }}ff-digest-frequency{{ readOnly ? ' disabled' }}" role="group" aria-label="{{ frequencyLabel }}">
-                    <{{ buttonTag }} type="button" class="{{ native ? '' : 'btn' }}" data-digest-mode="daily" {{ readOnly ? 'disabled' }}>{{ 'Daily'|t('freeform') }}</{{ buttonTag }}>
-                    <{{ buttonTag }} type="button" class="{{ native ? '' : 'btn' }}" data-digest-mode="weekly" {{ readOnly ? 'disabled' }}>{{ 'Weekly'|t('freeform') }}</{{ buttonTag }}>
+                    {% for mode, modeLabel in modes %}
+                        <{{ buttonTag }} type="button" class="{{ native ? '' : 'btn' }}" data-digest-mode="{{ mode }}"{% if native and modeIcons[mode] is defined %} icon="{{ modeIcons[mode] }}"{% endif %} {{ readOnly ? 'disabled' }}>{{ modeLabel }}</{{ buttonTag }}>
+                    {% endfor %}
                 </{{ groupTag }}>
                 <div class="ff-digest-weekly" data-digest-weekly>
                     <span class="light">{{ 'Send on'|t('freeform') }}</span>
@@ -31,11 +45,7 @@
             <p class="light ff-digest-summary" data-digest-summary aria-live="polite"></p>
         </div>
         <div data-digest-legacy>
-            {{ forms.select({id:id ~ '-value', name:name, value:value, disabled:readOnly, inputAttributes:{aria:{label:accessibleLabel}}, options:{
-                '-1':'Daily'|t('freeform'), 0:'Weekly on Sundays'|t('freeform'), 1:'Weekly on Mondays'|t('freeform'),
-                2:'Weekly on Tuesdays'|t('freeform'), 3:'Weekly on Wednesdays'|t('freeform'), 4:'Weekly on Thursdays'|t('freeform'),
-                5:'Weekly on Fridays'|t('freeform'), 6:'Weekly on Saturdays'|t('freeform'),
-            }}) }}
+            {{ forms.select({id:id ~ '-value', name:name, value:value, disabled:readOnly, inputAttributes:{aria:{label:accessibleLabel}}, options:scheduleOptions}) }}
         </div>
     </div>
 {% endset %}

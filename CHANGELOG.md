@@ -1,10 +1,34 @@
 # Solspace Freeform Changelog
 
-## 6.0.0-beta.10 - Unreleased
+## 6.0.0-beta.10 - 2026-12-20
+
+### Added
+- Added a read-only **Form Templates** page with live search and filters for form, notification type, and builder usage. It shows the owning form, wrapper, PDFs, attachment setting, and the notifications that reference each template.
+- Added a **Builder usage** slideout for shared templates with linked forms and notifications, type badges, and enabled or disabled status.
+- Added **Used by** slideouts for wrappers and PDFs. They distinguish form-specific and shared templates, show which forms reference them in the builder, and offer links where permissions allow. Longer form lists can expand in place.
+- Added Markdown as a message format for scheduled export notifications. Existing messages continue to use HTML.
+- Added a **None** option to **Processing Display** to hide the spinner and processing message during submission.
+
+### Changed
+- Renamed **Global Templates** to **Shared Templates** and combined file and database templates in one list with live storage filtering. Choose the storage type on the **New Template** page when both are available. Existing editor links redirect to the new location.
+- Updated notification, wrapper, and PDF lists and editors to match Craft 6. Template lists show wrapper and PDF assignments with permission-aware links, and the Wrappers and PDFs lists now show IDs in a separate column.
+- Improved notification editing in the form builder with a more compact template picker, inline recipient controls, and an editable table for conditional rules with multi-value selections.
+- Updated **Template Manager** with clearer template directory previews, a sample-cloning dialog, and a conversion utility that lets you select which database notification templates to copy to Twig files.
+- Refined form creation, the builder’s field editors and settings, and A/B test management with native Craft 6 controls. Select the **Opt-in Checkbox** directly in form settings to configure submission storage consent.
+- Adopted native Craft 6 screens and controls across Settings, Statuses, Limited Users, and the Code Pack, with improved dialogs and light and dark mode styling.
+- Updated Submissions and Spam with native list actions and editor slideouts, including controls for repeated fields. Reply history now separates test messages and shows who dismissed a reply and when.
+- Improved Quick Export field selection and formatting controls, and updated the Export Profiles, Export Notifications, Import & Export, and Merge Forms screens.
+- Refined the Activity Log and Diagnostics, with quicker access to related submissions and clearer health feedback. Updated alert recipient and digest scheduling controls.
+- Updated dashboard widget settings and refreshed the SolspaceAI usage dashboard, request log, and credit purchase dialog.
+- Updated notification template and builder translations in German, French, Italian, and Dutch, including the Shared Templates terminology.
 
 ### Fixed
 - Fixed a JavaScript error when opening Submission Replies settings directly in Craft 6.
 - Resolved deprecation warnings in General Settings, Form Builder settings, and Submission Replies.
+- Fixed loading and retry behavior in Guided Setup and restored Quick Setup starting-point creation on Craft 6.
+- Fixed form previews so bundled formatting assets load inside the preview without affecting the rest of the control panel.
+- Fixed saving from native submission and spam editor slideouts, including validation feedback and reply status refreshes.
+- Fixed scheduled export notifications that used the legacy Sunday value.
 
 ## 6.0.0-beta.9 - 2026-12-10
 

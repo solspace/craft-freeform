@@ -97,6 +97,7 @@ export const Item: React.FC<Props> = ({
             <i className="fa-solid fa-pencil"></i>
           </Button>
           <Button
+            data-danger
             title={translate("Delete")}
             onClick={(e) => {
               e.preventDefault();

@@ -11,7 +11,10 @@ import type React from "react";
 import { Category } from "./category/category";
 import { useNotificationEditModal } from "./modal/template.modal.hooks";
 import { useNotificationTemplates } from "./notification-template.hooks";
-import { NotificationTemplateSelector } from "./notification-template.styles";
+import {
+  NotificationTemplateControl,
+  NotificationTemplateSelector,
+} from "./notification-template.styles";
 
 export type NotificationSelectHandler = (
   template: NotificationTemplateType,
@@ -54,7 +57,11 @@ const NotificationTemplate: React.FC<
   };
 
   return (
-    <Control property={property} errors={errors} context={context}>
+    <NotificationTemplateControl
+      property={property}
+      errors={errors}
+      context={context}
+    >
       {size === "small" && (
         <Dropdown
           emptyOption="Select a template"
@@ -77,7 +84,7 @@ const NotificationTemplate: React.FC<
 
           <Category
             value={value}
-            title={translate("Global Templates")}
+            title={translate("Shared Templates")}
             templates={templates.global}
             canEditGlobalTemplates={canManageGlobalTemplates}
             canEditGlobalFileTemplates={canEditGlobalFileTemplates}
@@ -85,7 +92,7 @@ const NotificationTemplate: React.FC<
           />
         </NotificationTemplateSelector>
       )}
-    </Control>
+    </NotificationTemplateControl>
   );
 };
 

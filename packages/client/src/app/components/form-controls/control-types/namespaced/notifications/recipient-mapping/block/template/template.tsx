@@ -1,5 +1,6 @@
 import { Dropdown } from "@components/elements/custom-dropdown/dropdown";
 import type { OptionCollection } from "@ff-client/types/properties";
+import translate from "@ff-client/utils/translations";
 import type React from "react";
 
 import { useNotificationTemplates } from "../../../notification-template/notification-template.hooks";
@@ -23,7 +24,7 @@ export const Template: React.FC<Props> = ({ id, onChange }) => {
 
   if (templates?.form) {
     options.push({
-      label: "Form",
+      label: translate("Form Templates"),
       icon: <i className="fa-regular fa-clipboard-list-check"></i>,
       children: templates.form.map((template) => ({
         label: template.name,
@@ -34,7 +35,7 @@ export const Template: React.FC<Props> = ({ id, onChange }) => {
 
   if (templates?.global) {
     options.push({
-      label: "Global",
+      label: translate("Shared Templates"),
       icon: <i className="fa-solid fa-earth-americas" />,
       children: templates.global.map((template) => ({
         label: template.name,

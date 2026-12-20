@@ -23,40 +23,12 @@ export const GeneratedOptionsRuleValue: React.FC<Props> = ({
   const [options, loading] = useFieldOptions(field, fieldType);
 
   if (multiple) {
-    let inputValue: string;
-    if (value) {
-      try {
-        inputValue = JSON.parse(value);
-      } catch {
-        inputValue = value;
-      }
-    } else {
-      inputValue = "";
-    }
-
-    return (
-      <>
-        {!loading && (
-          <TokenInput
-            value={inputValue}
-            options={options
-              .map((option) => {
-                if ("value" in option) {
-                  return {
-                    value: option.value,
-                    name: option.label,
-                    editable: false,
-                  };
-                }
-
-                return null;
-              })
-              .filter(Boolean)}
-            allowCustom={false}
-            onChange={(value) => onChange(JSON.stringify(value))}
-          />
-        )}
-      </>
+    return loading ? null : (
+      <TokenInput
+        value={value}
+        options={options}
+        onChange={(values) => onChange?.(JSON.stringify(values))}
+      />
     );
   }
 

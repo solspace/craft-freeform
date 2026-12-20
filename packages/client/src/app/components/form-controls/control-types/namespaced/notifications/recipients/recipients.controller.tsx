@@ -2,6 +2,7 @@ import { useCellNavigation } from "@components/form-controls/hooks/use-cell-navi
 import CrossIcon from "@ff-client/assets/icons/delete";
 import type { Recipient } from "@ff-client/types/notifications";
 import classes from "@ff-client/utils/classes";
+import translate from "@ff-client/utils/translations";
 import React from "react";
 
 import MailIcon from "./mail-icon";
@@ -15,6 +16,7 @@ import {
   Button,
   EmailInput,
   Icon,
+  InlineAddRecipientButton,
   RecipientItem,
   RecipientList,
   RecipientWrapper,
@@ -23,10 +25,11 @@ import {
 type Props = {
   value: Recipient[];
   onChange: (value: Recipient[]) => void;
+  inlineAdd?: boolean;
 };
 
 const RecipientsController: React.FC<Props> = React.memo(
-  ({ value, onChange }) => {
+  ({ value, onChange, inlineAdd = false }) => {
     const { activeCell, setActiveCell, setCellRef, keyPressHandler } =
       useCellNavigation(value.length, 1);
 
@@ -34,6 +37,20 @@ const RecipientsController: React.FC<Props> = React.memo(
       setActiveCell(value.length, 0);
       onChange(addRecipient(value));
     };
+
+    const addButton = inlineAdd && (
+      <InlineAddRecipientButton
+        type="button"
+        onClick={addCell}
+        aria-label={translate("Add a recipient")}
+      >
+        {React.createElement("craft-icon", {
+          name: "plus",
+          "aria-hidden": true,
+        })}
+        {translate("Add")}
+      </InlineAddRecipientButton>
+    );
 
     return (
       <RecipientList>
@@ -47,9 +64,9 @@ const RecipientsController: React.FC<Props> = React.memo(
                 type="text"
                 className={classes("fullwidth", "code")}
                 placeholder="john.doe@example.com"
-                onClick={() => addCell()}
-                onFocus={() => addCell()}
+                onFocus={addCell}
               />
+              {addButton}
             </RecipientItem>
           )}
           {value?.map((recipient, index) => (
@@ -89,7 +106,8 @@ const RecipientsController: React.FC<Props> = React.memo(
               />
 
               <Button
-                tabIndex={-1}
+                type="button"
+                aria-label={translate("Remove")}
                 onClick={() => {
                   onChange(removeRecipient(value, index));
                   setActiveCell(Math.max(index - 1, 0), 0);
@@ -97,10 +115,11 @@ const RecipientsController: React.FC<Props> = React.memo(
               >
                 <CrossIcon />
               </Button>
+              {index === value.length - 1 && addButton}
             </RecipientItem>
           ))}
         </RecipientWrapper>
-        {value.length > 0 && (
+        {!inlineAdd && value.length > 0 && (
           <AddRecipientButton label="Add a recipient" onClick={addCell} />
         )}
       </RecipientList>

@@ -18,7 +18,7 @@ class NotificationsMigrator
         private NotificationFilesService $filesService,
     ) {}
 
-    public function migrate(bool $removeDbNotifications = false): bool
+    public function migrate(bool $removeDbNotifications = false, ?array $templateIds = null): bool
     {
         $settings = $this->settings->getSettingsModel();
         if (!$settings->getAbsoluteEmailTemplateDirectory()) {
@@ -31,7 +31,14 @@ class NotificationsMigrator
         }
 
         $idToFilenameMap = [];
-        $dbNotifications = NotificationTemplateRecord::find()->where(['formId' => null])->all();
+        $query = NotificationTemplateRecord::find()->where(['formId' => null]);
+        if (null !== $templateIds) {
+            $query->andWhere(['id' => $templateIds]);
+        }
+        $dbNotifications = $query->all();
+        if (null !== $templateIds && (!$templateIds || \count($dbNotifications) !== \count($templateIds))) {
+            return false;
+        }
         foreach ($dbNotifications as $notification) {
             $attributes = $notification->getAttributes();
             unset($attributes['id']);

@@ -1,4 +1,4 @@
-import styled, { css } from "styled-components";
+import { css } from "styled-components";
 
 export const TokenPillStyles = css`
   .tagify + input, .tagify + textarea { display: none !important; }
@@ -53,27 +53,5 @@ export const TokenPillStyles = css`
     outline: 2px solid #3476b8;
     outline-offset: 1px;
     border-radius: 12px;
-  }
-`;
-
-export const TokenInputWrapper = styled.div`
-  ${TokenPillStyles}
-  .tagify {
-    width: 100%;
-    min-height: 2.125rem;
-    padding: 5px 5px;
-
-    box-sizing: border-box;
-    gap: 5px;
-
-    &__tag {
-      margin-inline: 0;
-      margin-block: 0;
-    }
-
-    &__input {
-      margin: 0;
-      min-width: 1px !important;
-    }
   }
 `;

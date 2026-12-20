@@ -1,0 +1,22 @@
+<ul class="ff-form-template-usage" role="list">
+    {% for notification in notifications %}
+        {% set status = (notification.enabled ? 'Enabled' : 'Disabled')|t('freeform') %}
+        <li>
+            <span class="ff-form-template-notification-name">
+                {{ statusIndicator(notification.enabled ? 'live' : 'disabled', {label: status}) }}
+                {% if builderPath|default and notification.uid|default %}
+                    <a href="{{ cpUrl(builderPath ~ '/' ~ notification.uid|url_encode) }}">{{ notification.name }}</a>
+                {% elseif notification.name != notification.typeName|default %}
+                    <span>{{ notification.name }}</span>
+                {% endif %}
+            </span>
+            {% if notification.typeName is defined %}
+                {% set badge = typeBadges[notification.type] ?? {icon: 'bell'} %}
+                <craft-badge{% if badge.fill is defined %} fill="{{ badge.fill }}"{% endif %}>
+                    <craft-icon slot="prefix" name="{{ badge.icon }}" aria-hidden="true"></craft-icon>
+                    {{ notification.typeName }}
+                </craft-badge>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>

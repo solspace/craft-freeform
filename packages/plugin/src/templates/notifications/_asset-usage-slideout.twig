@@ -1,0 +1,81 @@
+{% macro formList(forms, builderUsage) %}
+    <ul class="ff-asset-usage-forms" role="list"{% if builderUsage %} aria-label="{{ 'Builder usage'|t('freeform') }}"{% endif %}>
+        {% for form in forms %}
+            <li>
+                {% include 'freeform/notifications/_usage-form' with {
+                    name: form.name,
+                    color: form.color,
+                    href: form.canOpenBuilder ? cpUrl('freeform/forms/' ~ form.id ~ '/notifications/manager') : null,
+                } only %}
+            </li>
+        {% endfor %}
+    </ul>
+{% endmacro %}
+
+{% if usage %}
+    <template id="{{ panelId }}">
+        <header class="ff-template-usage-header">
+            <h2>{{ 'Used by'|t('freeform') }}</h2>
+            <craft-button type="button" variant="plain" icon="xmark" aria-label="{{ 'Close'|t('app') }}" data-template-usage-close></craft-button>
+        </header>
+        <div class="ff-template-usage-body">
+            <div class="ff-template-usage-summary"><h3>{{ name }}</h3></div>
+            <table class="cp-table cp-table--aligned ff-template-usage-table ff-asset-usage-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ 'Template'|t('freeform') }}</th>
+                        <th scope="col" class="ff-asset-usage-type-column">{{ 'Type'|t('freeform') }}</th>
+                        <th scope="col">{{ 'Form'|t('freeform') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for reference in usage %}
+                        <tr>
+                            <th scope="row">
+                                {% if reference.editId %}
+                                    <a href="{{ cpUrl('freeform/notifications/shared/' ~ reference.storage ~ '/' ~ reference.editId) }}">{{ reference.name }}</a>
+                                {% else %}
+                                    {{ reference.name }}
+                                {% endif %}
+                            </th>
+                            <td>
+                                <div class="ff-asset-usage-types">
+                                    {% if reference.formId %}
+                                        <craft-badge fill="teal">
+                                            <craft-icon slot="prefix" name="rectangle-list" aria-hidden="true"></craft-icon>
+                                            {{ 'Form'|t('freeform') }}
+                                        </craft-badge>
+                                    {% else %}
+                                        <craft-badge fill="violet">
+                                            <craft-icon slot="prefix" name="layer-group" aria-hidden="true"></craft-icon>
+                                            {{ 'Shared'|t('freeform') }}
+                                        </craft-badge>
+                                        {% include 'freeform/notifications/_storage-chip' with {type: reference.storage} only %}
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                {% if reference.forms %}
+                                    {% set remaining = reference.forms|slice(3) %}
+                                    {{ _self.formList(reference.forms|slice(0, 3), not reference.formId) }}
+                                    {% if remaining %}
+                                        <details class="ff-asset-usage-form-details">
+                                            <summary>
+                                                <craft-icon name="chevron-right" aria-hidden="true"></craft-icon>
+                                                <span class="ff-asset-usage-form-more">{{ 'and {count} more'|t('freeform', {count: remaining|length}) }}</span>
+                                                <span class="ff-asset-usage-form-fewer">{{ 'Show fewer'|t('freeform') }}</span>
+                                            </summary>
+                                            {{ _self.formList(remaining, true) }}
+                                        </details>
+                                    {% endif %}
+                                {% else %}
+                                    <em class="ff-asset-usage-no-forms">{{ 'No builder references'|t('freeform') }}</em>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </template>
+{% endif %}

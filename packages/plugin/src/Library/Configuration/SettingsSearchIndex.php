@@ -147,7 +147,7 @@ class SettingsSearchIndex
         'Success Templates' => 'Set the folder for Twig templates that render success messages.',
         'Directory Path' => 'Choose an existing directory inside Craft’s templates folder.',
         'Email Notification Templates' => 'Configure which email templates are available and how they are stored.',
-        'Template Method' => 'Choose whether you want to use form-specific templates, global templates, or both.',
+        'Template Method' => 'Choose whether you want to use form-specific templates, shared templates, or both.',
         'Template Storage Type' => 'Choose whether email templates are stored as files, in Craft, or both.',
         'Allow New Templates to be created inside the Form Builder' => 'Choose whether to allow admins to create new email notification templates inside the form builder.',
         'New Template Type for Form Builder' => 'Choose whether new notification templates are stored as files or in the database.',

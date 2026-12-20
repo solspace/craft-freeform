@@ -1,23 +1,27 @@
 {% extends "freeform/_layouts/main" %}
 {% import "freeform/_components/env-fields" as envFields %}
+{% import "freeform/_components/settings-cards" as cards %}
 {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set selectedSubnavItem = "notifications" %}
-{% set saveShortcutRedirect = 'freeform/notifications/'~type~'/{id}' %}
+{% set createTypes = createTypes ?? [] %}
+{% set isNew = createTypes|length > 0 %}
+{% set saveShortcutRedirect = 'freeform/notifications/shared/' ~ (isNew ? '{storage}' : type) ~ '/{id}' %}
+{% set newTemplateUrl = 'freeform/notifications/shared/new' %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
     { label: "Email Notifications"|t("freeform"), url: url("freeform/notifications") },
-    { label: (type == 'files' ? 'Files' : 'Database')|t('freeform'), url: url('freeform/notifications/' ~ type) },
+    { label: 'Shared Templates'|t('freeform'), url: cpUrl('freeform/notifications/shared') },
     { label: title },
 ] %}
 
 {% set fullPageForm = true %}
 {% set nativeSaveBar = true %}
-{% set mainFormAttributes = { action: cpUrl('freeform/notifications/'~type~'/save') } %}
+{% set mainFormAttributes = { action: cpUrl('freeform/notifications/' ~ (isNew ? 'shared' : type) ~ '/save') } %}
 {% set formActions = [
     { label: 'Save and continue editing'|t('freeform'), redirect: saveShortcutRedirect|hash, shortcut: true },
-    { label: 'Save and add another'|t('freeform'), redirect: cpUrl('freeform/notifications/'~type~'/new')|hash },
+    { label: 'Save and add another'|t('freeform'), redirect: newTemplateUrl|hash },
 ] %}
 
 {% block actionButton %}
@@ -30,13 +34,13 @@
             <div class="menu">
                 <ul>
                     <li>
-                        <a class="formsubmit" data-redirect="{{ ('freeform/notifications/'~type~'/{id}')|hash }}">
+                        <a class="formsubmit" data-redirect="{{ saveShortcutRedirect|hash }}">
                             {{ "Save and continue editing"|t('freeform') }}
                             <span class="shortcut">⌘S</span>
                         </a>
                     </li>
                     <li>
-                        <a class="formsubmit" data-redirect="{{ url('freeform/notifications/'~type~'/new')|hash }}">
+                        <a class="formsubmit" data-redirect="{{ newTemplateUrl|hash }}">
                             {{ "Save and add another"|t('freeform') }}
                         </a>
                     </li>
@@ -53,10 +57,36 @@
 
     <div class="ff-notification-editor ff-notification-editor--template">
 
-        {{ redirectInput('freeform/notifications/'~type) }}
-        {% if notification.id %}<input type="hidden" name="notificationId" value="{{ notification.id }}">{% endif %}
-        {% if notification.filepath %}<input type="hidden" name="notificationId" value="{{ notification.filepath }}">{% endif %}
+        {{ redirectInput('freeform/notifications/shared') }}
+        {% if notification.filepath or notification.id %}{{ hiddenInput('notificationId', notification.filepath ?? notification.id) }}{% endif %}
         {{ csrfInput() }}
+
+        {% if createTypes|length == 2 %}
+            {% set storageCards %}
+                <div class="ff-choice-cards">
+                    {% set options = {
+                        database: {label: 'Database', description: 'Store this template in the database.', icon: 'database'},
+                        files: {label: 'File', description: 'Store this template as a Twig file.', icon: 'file'},
+                    } %}
+                    {% for value in createTypes %}
+                        {% set option = options[value] %}
+                        {% set icon %}<craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>{% endset %}
+                        {{ cards.compactChoice({
+                            id: 'template-storage-' ~ value,
+                            name: 'storage',
+                            value: value,
+                            selected: type == value,
+                            label: option.label|t('freeform'),
+                            description: option.description|t('freeform'),
+                            icon,
+                        }) }}
+                    {% endfor %}
+                </div>
+            {% endset %}
+            {{ forms.fieldHtml(storageCards, {label: 'Storage'|t('freeform'), id: 'template-storage', fieldset: true})|raw }}
+        {% elseif not isNew %}
+            <p><strong>{{ 'Storage'|t('freeform') }}</strong> {{ (type == 'files' ? 'File' : 'Database')|t('freeform') }}</p>
+        {% endif %}
 
         <div class="ff-notification-field-pairs">
             {{ forms.textFieldHtml({
@@ -72,8 +102,8 @@
             })|raw }}
 
             {{ forms.textFieldHtml({
-                label: (type == 'files' ? "File Name" : "Handle")|t('freeform'),
-                instructions: (type == 'files'
+                label: "Handle"|t('freeform'),
+                instructions: (type == 'files' and createTypes|length < 2
                     ? "File name of the template without the extension."
                     : "How you’ll refer to this notification template in the templates.")|t('freeform'),
                 id: 'handle',

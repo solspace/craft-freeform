@@ -108,45 +108,15 @@ class NotificationTemplateRecord extends Record
 
     public static function createFromTemplate(string $filePath, bool $failOnError = true): self
     {
-        $template = NotificationTemplate::fromFile($filePath, $failOnError);
-
-        if (\is_string($template->isIncludeAttachments())) {
-            $includeAttachments = 'true' === strtolower($template->isIncludeAttachments()) || '1' === $template->isIncludeAttachments();
-        } else {
-            $includeAttachments = $template->isIncludeAttachments();
-        }
-
-        $wrapperId = $template->getWrapperId();
-        if (\is_string($wrapperId)) {
-            $wrapperRecord = Freeform::getInstance()->notificationWrappers->getById((int) $wrapperId);
-            if ($wrapperRecord) {
-                $wrapperId = $wrapperRecord->id;
-            } else {
-                $wrapperId = null;
-            }
-        }
-
-        $record = new self();
+        $record = self::fromParsedTemplate(NotificationTemplate::fromFile($filePath, $failOnError));
         $record->filepath = pathinfo($filePath, \PATHINFO_BASENAME);
-        $record->wrapperId = $wrapperId;
-        $record->pdfTemplateIds = $template->getPdfTemplateIds();
-        $record->name = $template->getName();
-        $record->handle = $template->getHandle();
-        $record->description = $template->getDescription();
-        $record->fromEmail = $template->getFromEmail();
-        $record->fromName = $template->getFromName();
-        $record->cc = $template->getCc();
-        $record->bcc = $template->getBcc();
-        $record->subject = $template->getSubject();
-        $record->replyToName = $template->getReplyToName();
-        $record->replyToEmail = $template->getReplyToEmail();
-        $record->bodyHtml = $template->getBody();
-        $record->bodyText = $template->getTextBody();
-        $record->includeAttachments = (bool) $includeAttachments;
-        $record->presetAssets = $template->getPresetAssets();
-        $record->autoText = $template->isAutoText();
 
         return $record;
+    }
+
+    public static function fromTemplateContent(string $content): self
+    {
+        return self::fromParsedTemplate(NotificationTemplate::fromContent($content, ''));
     }
 
     public function rules(): array
@@ -303,5 +273,45 @@ class NotificationTemplateRecord extends Record
         }
 
         return [];
+    }
+
+    private static function fromParsedTemplate(NotificationTemplate $template): self
+    {
+        if (\is_string($template->isIncludeAttachments())) {
+            $includeAttachments = 'true' === strtolower($template->isIncludeAttachments()) || '1' === $template->isIncludeAttachments();
+        } else {
+            $includeAttachments = $template->isIncludeAttachments();
+        }
+
+        $wrapperId = $template->getWrapperId();
+        if (\is_string($wrapperId)) {
+            $wrapperRecord = Freeform::getInstance()->notificationWrappers->getById((int) $wrapperId);
+            if ($wrapperRecord) {
+                $wrapperId = $wrapperRecord->id;
+            } else {
+                $wrapperId = null;
+            }
+        }
+
+        $record = new self();
+        $record->wrapperId = $wrapperId;
+        $record->pdfTemplateIds = $template->getPdfTemplateIds();
+        $record->name = $template->getName();
+        $record->handle = $template->getHandle();
+        $record->description = $template->getDescription();
+        $record->fromEmail = $template->getFromEmail();
+        $record->fromName = $template->getFromName();
+        $record->cc = $template->getCc();
+        $record->bcc = $template->getBcc();
+        $record->subject = $template->getSubject();
+        $record->replyToName = $template->getReplyToName();
+        $record->replyToEmail = $template->getReplyToEmail();
+        $record->bodyHtml = $template->getBody();
+        $record->bodyText = $template->getTextBody();
+        $record->includeAttachments = (bool) $includeAttachments;
+        $record->presetAssets = $template->getPresetAssets();
+        $record->autoText = $template->isAutoText();
+
+        return $record;
     }
 }

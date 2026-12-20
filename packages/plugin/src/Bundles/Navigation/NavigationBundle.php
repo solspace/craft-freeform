@@ -107,12 +107,10 @@ class NavigationBundle extends FeatureBundle
             $subnav = [];
             if ($canAccessNotifications) {
                 if (Settings::EMAIL_TEMPLATE_METHOD_FORM !== $settings->emailTemplateMethod) {
-                    if (\in_array($settings->emailTemplateStorageType, [Settings::EMAIL_TEMPLATE_STORAGE_TYPE_BOTH, Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES], true)) {
-                        $subnav['files'] = ['label' => Freeform::t('Files'), 'url' => 'freeform/notifications/files'];
-                    }
-                    if (\in_array($settings->emailTemplateStorageType, [Settings::EMAIL_TEMPLATE_STORAGE_TYPE_BOTH, Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE], true)) {
-                        $subnav['database'] = ['label' => Freeform::t('Database'), 'url' => 'freeform/notifications/database'];
-                    }
+                    $subnav['shared'] = ['label' => Freeform::t('Shared Templates'), 'url' => 'freeform/notifications/shared'];
+                }
+                if (Settings::EMAIL_TEMPLATE_METHOD_GLOBAL !== $settings->emailTemplateMethod) {
+                    $subnav['form-templates'] = ['label' => Freeform::t('Form Templates'), 'url' => 'freeform/notifications/form-templates'];
                 }
                 $subnav['wrappers'] = ['label' => Freeform::t('Wrappers'), 'url' => 'freeform/notifications/wrappers'];
             }

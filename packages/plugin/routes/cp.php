@@ -1150,20 +1150,32 @@ $registerCpPages = static function (string $namePrefix): void {
         ->name($namePrefix.'notifications.sender.send')
     ;
     Route::get('notifications', [NotificationsPageController::class, 'redirectToNav'])->name($namePrefix.'notifications');
-    Route::get('notifications/database', [NotificationsPageController::class, 'databaseIndex'])->name($namePrefix.'notifications.database');
-    Route::get('notifications/database/new', [NotificationsPageController::class, 'databaseCreate'])->name($namePrefix.'notifications.database.new');
-    Route::get('notifications/database/{id}', [NotificationsPageController::class, 'databaseEdit'])
+    Route::get('notifications/shared', [NotificationsPageController::class, 'sharedIndex'])->name($namePrefix.'notifications.shared');
+    Route::get('notifications/shared/new', [NotificationsPageController::class, 'sharedCreate'])->name($namePrefix.'notifications.shared.new');
+    Route::post('notifications/shared/save', [NotificationsPageController::class, 'sharedSave'])->name($namePrefix.'notifications.shared.save');
+    Route::get('notifications/form-templates', [NotificationsPageController::class, 'formTemplatesIndex'])->name($namePrefix.'notifications.form-templates');
+    Route::get('notifications/database', [NotificationsPageController::class, 'redirectToShared'])->name($namePrefix.'notifications.database');
+    Route::get('notifications/database/new', [NotificationsPageController::class, 'redirectToCreate'])->name($namePrefix.'notifications.database.new');
+    Route::get('notifications/shared/database/{id}', [NotificationsPageController::class, 'databaseEdit'])
         ->whereNumber('id')
         ->name($namePrefix.'notifications.database.edit')
+    ;
+    Route::get('notifications/database/{id}', [NotificationsPageController::class, 'redirectToSharedEditor'])
+        ->whereNumber('id')
+        ->defaults('type', 'database')
     ;
     Route::post('notifications/database/save', [NotificationsPageController::class, 'databaseSave'])->name($namePrefix.'notifications.database.save');
     Route::post('notifications/database/delete', [NotificationsPageController::class, 'databaseDelete'])->name($namePrefix.'notifications.database.delete');
     Route::post('notifications/database/duplicate', [NotificationsPageController::class, 'databaseDuplicate'])->name($namePrefix.'notifications.database.duplicate');
-    Route::get('notifications/files', [NotificationsPageController::class, 'filesIndex'])->name($namePrefix.'notifications.files');
-    Route::get('notifications/files/new', [NotificationsPageController::class, 'filesCreate'])->name($namePrefix.'notifications.files.new');
-    Route::get('notifications/files/{id}', [NotificationsPageController::class, 'filesEdit'])
+    Route::get('notifications/files', [NotificationsPageController::class, 'redirectToShared'])->name($namePrefix.'notifications.files');
+    Route::get('notifications/files/new', [NotificationsPageController::class, 'redirectToCreate'])->name($namePrefix.'notifications.files.new');
+    Route::get('notifications/shared/files/{id}', [NotificationsPageController::class, 'filesEdit'])
         ->where('id', NativeCpRoutes::NOTIFICATION_FILE_PATTERN)
         ->name($namePrefix.'notifications.files.edit')
+    ;
+    Route::get('notifications/files/{id}', [NotificationsPageController::class, 'redirectToSharedEditor'])
+        ->where('id', NativeCpRoutes::NOTIFICATION_FILE_PATTERN)
+        ->defaults('type', 'files')
     ;
     Route::post('notifications/files/save', [NotificationsPageController::class, 'filesSave'])->name($namePrefix.'notifications.files.save');
     Route::post('notifications/files/delete', [NotificationsPageController::class, 'filesDelete'])->name($namePrefix.'notifications.files.delete');

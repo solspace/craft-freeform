@@ -693,8 +693,8 @@ class DiagnosticsService extends BaseService
                     Freeform::t(
                         match ($settingsModel->emailTemplateMethod) {
                             Settings::EMAIL_TEMPLATE_METHOD_FORM => Freeform::t('Form-specific only'),
-                            Settings::EMAIL_TEMPLATE_METHOD_GLOBAL => Freeform::t('Global only'),
-                            Settings::EMAIL_TEMPLATE_METHOD_ALL => Freeform::t('Form-specific & Global'),
+                            Settings::EMAIL_TEMPLATE_METHOD_GLOBAL => Freeform::t('Shared only'),
+                            Settings::EMAIL_TEMPLATE_METHOD_ALL => Freeform::t('Form-specific & Shared'),
                         }
                     ),
                 ),

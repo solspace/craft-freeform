@@ -15,8 +15,269 @@
 
 {% block toolbar %}
     {% if freeformNativeScreen is not defined and showTemplateSearch|default(false) %}
-        {% include 'freeform/notifications/_search' with {sortByHandle: sortByHandle ?? false} only %}
+        {% include 'freeform/notifications/_search' with {sortByHandle: sortByHandle ?? false, showStorageFilter: showStorageFilter ?? false} only %}
     {% endif %}
 {% endblock %}
 
 {% block sidebar %}{% endblock %}
+
+{% css %}
+.ff-template-usage-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--c-spacing-md);
+    padding: var(--c-spacing-md) var(--c-spacing-xl);
+    border-block-end: 1px solid var(--c-color-border-quiet);
+}
+.ff-template-usage-header > h2 {
+    margin: 0;
+}
+.ff-template-usage-body {
+    overflow: auto;
+    padding: var(--c-spacing-lg) var(--c-spacing-xl);
+}
+.ff-template-usage-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--c-spacing-sm) var(--c-spacing-md);
+    margin-block: 0 var(--c-spacing-md);
+}
+.ff-template-usage-summary > h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.ff-template-usage-table {
+    table-layout: fixed;
+}
+.ff-template-usage-table thead th:first-child {
+    width: 35%;
+}
+.ff-template-usage-table thead th:last-child {
+    width: auto;
+}
+.ff-template-usage-table tbody :is(th, td) {
+    padding-block: calc(var(--c-spacing-md) + var(--c-spacing-sm));
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.ff-template-usage-table tbody th,
+.ff-asset-usage-table tbody td {
+    padding-inline-end: var(--c-spacing-lg);
+    line-height: max(1.4em, 1.5rem);
+}
+.ff-template-usage-table.ff-asset-usage-table thead th:first-child {
+    width: 40%;
+}
+.ff-asset-usage-table .ff-asset-usage-type-column {
+    width: 12rem;
+}
+.ff-asset-usage-table td:nth-child(2) {
+    padding-inline-end: var(--c-spacing-md);
+}
+.ff-template-usage-form {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--c-spacing-md);
+}
+.ff-template-usage-form .ff-merge-chip-dot {
+    flex: 0 0 .5rem;
+    block-size: .5rem;
+    margin-block-start: calc((1lh - .5rem) / 2);
+    border-radius: 50%;
+    background-color: var(--merge-accent, var(--c-text-quiet));
+}
+.ff-asset-usage-types {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--c-spacing-xs) var(--c-spacing-sm);
+}
+.ff-asset-usage-forms {
+    display: grid;
+    gap: var(--c-spacing-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.ff-asset-usage-form-details > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--c-spacing-md);
+    cursor: pointer;
+    color: var(--c-text-default);
+    font-weight: 600;
+    inline-size: fit-content;
+    margin-block-start: var(--c-spacing-xs);
+}
+.ff-asset-usage-form-details > summary > craft-icon {
+    --c-icon-size: .625rem;
+    inline-size: .5rem;
+    flex-shrink: 0;
+}
+.ff-asset-usage-form-details[open] > summary > craft-icon {
+    rotate: 90deg;
+}
+.ff-asset-usage-form-details > summary:hover {
+    text-decoration: underline;
+}
+.ff-asset-usage-form-details:not([open]) .ff-asset-usage-form-fewer,
+.ff-asset-usage-form-details[open] .ff-asset-usage-form-more {
+    display: none;
+}
+.ff-asset-usage-form-details > .ff-asset-usage-forms {
+    padding-block-start: var(--c-spacing-xs);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ff-asset-usage-form-details > summary > craft-icon {
+        transition: rotate 180ms ease;
+    }
+    @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+        .ff-asset-usage-form-details::details-content {
+            interpolate-size: allow-keywords;
+            block-size: 0;
+            overflow: clip;
+            transition: block-size 360ms cubic-bezier(.24, 1.35, .44, 1), content-visibility 360ms allow-discrete;
+        }
+        .ff-asset-usage-form-details[open]::details-content {
+            block-size: auto;
+        }
+    }
+}
+.ff-asset-usage-no-forms {
+    color: var(--c-text-quiet);
+}
+@container (width < 560px) {
+    .ff-template-usage-table.ff-asset-usage-table thead th:first-child {
+        width: 36%;
+    }
+    .ff-asset-usage-table .ff-asset-usage-type-column {
+        width: 6.75rem;
+    }
+}
+.ff-notification-table-with-ids .ff-notification-id-column {
+    width: 5.5rem;
+}
+.ff-notification-table-with-ids .ff-notification-heading > :is(a, span) {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ff-template-asset-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ff-template-asset-name:focus-visible {
+    outline-offset: -2px;
+}
+.ff-template-asset-empty {
+    color: var(--c-text-quiet);
+    opacity: 0.5;
+}
+.ff-template-pdfs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--c-spacing-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.ff-template-attachments-check {
+    color: var(--c-color-success-on-quiet);
+}
+.ff-template-attachments-empty {
+    color: var(--c-text-quiet);
+    opacity: 0.5;
+}
+.ff-form-template-option,
+.ff-form-template-form-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-spacing-sm);
+    max-inline-size: 100%;
+    min-inline-size: 0;
+}
+.ff-form-template-form-chip {
+    padding: var(--c-spacing-xs) var(--c-spacing-md);
+    border: 1px solid color-mix(in srgb, var(--ff-form-accent, var(--c-text-quiet)) 40%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ff-form-accent, var(--c-text-quiet)) 13%, var(--c-surface-default));
+    color: var(--c-text-default);
+    line-height: 1.3;
+}
+a.ff-form-template-form-chip:hover {
+    background: color-mix(in srgb, var(--ff-form-accent, var(--c-text-quiet)) 23%, var(--c-surface-default));
+    color: var(--c-text-default);
+}
+.ff-form-template-form-icon {
+    display: inline-grid;
+    flex: 0 0 1em;
+    inline-size: 1em;
+    place-items: center;
+    color: var(--ff-form-accent, currentColor);
+}
+.ff-form-template-form-icon svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 1em;
+    fill: currentColor;
+}
+.ff-form-template-usage {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.ff-form-template-usage > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--c-spacing-xs) var(--c-spacing-md);
+}
+.ff-form-template-notification-name {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--c-spacing-sm) + 2px);
+}
+.ff-form-template-notification-name > craft-indicator {
+    flex-shrink: 0;
+}
+.ff-form-template-usage > li + li {
+    margin-block-start: calc(var(--c-spacing-xs) + 2px);
+}
+.ff-template-filter-icon {
+    display: inline-grid;
+    flex: 0 0 1.25rem;
+    block-size: 1.25rem;
+    place-items: center;
+    border-radius: var(--c-radius-sm);
+}
+.ff-template-filter-icon--tile {
+    background: var(--c-color-fill-loud);
+    color: var(--c-color-on-loud);
+}
+.ff-notification-table .ff-notification-used-by-column {
+    width: 9rem;
+}
+.ff-notification-table:has(.ff-notification-used-by-column) .ff-notification-description-column {
+    width: auto;
+}
+.ff-notification-table:has(.ff-notification-used-by-column) .ff-notification-actions-column {
+    width: 5rem;
+}
+.ff-notification-table:has(.ff-notification-used-by-column) .ff-notification-actions-cell {
+    overflow: visible;
+    text-overflow: clip;
+}
+@media (max-width: 900px) {
+    .ff-notification-table tbody > tr > :is(.ff-notification-used-by-cell, .ff-notification-id-cell) {
+        grid-column: 1 / -1;
+        padding-block-start: 0;
+    }
+}
+{% endcss %}

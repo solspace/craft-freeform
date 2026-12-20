@@ -26,7 +26,7 @@ export const Recipients: React.FC<Props> = ({
 
   return (
     <RecipientsWrapper className={classes(spanMultiple && "multiple")}>
-      <RecipientsController value={value} onChange={onChange} />
+      <RecipientsController value={value} onChange={onChange} inlineAdd />
     </RecipientsWrapper>
   );
 };

@@ -3,7 +3,9 @@
 namespace Solspace\Freeform\Library\Cp;
 
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Eloquent\PdfTemplateRepository;
+use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
 
@@ -52,6 +54,34 @@ final class NotificationEditPageContext
             'pdfTemplateOptions' => $pdfTemplates,
             'wrappers' => $wrappers,
         ];
+    }
+
+    public static function sharedStorageTypes(Settings $settings): array
+    {
+        if (Settings::EMAIL_TEMPLATE_METHOD_FORM === $settings->emailTemplateMethod) {
+            return [];
+        }
+
+        return match ($settings->emailTemplateStorageType) {
+            Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE => [Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE],
+            Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES => [Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES],
+            Settings::EMAIL_TEMPLATE_STORAGE_TYPE_BOTH => [Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE, Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES],
+            default => [],
+        };
+    }
+
+    public static function editableStorageTypes(Settings $settings): array
+    {
+        if (!PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE)) {
+            return [];
+        }
+
+        $types = self::sharedStorageTypes($settings);
+        if (!$settings->allowFileTemplateEdit || !$settings->getAbsoluteEmailTemplateDirectory()) {
+            $types = array_values(array_diff($types, [Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES]));
+        }
+
+        return $types;
     }
 
     /**

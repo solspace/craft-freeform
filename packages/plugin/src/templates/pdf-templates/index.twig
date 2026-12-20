@@ -20,12 +20,14 @@
         <div id="pdf-template-list" data-freeform-record-list data-record-empty="notemplates"{% if not templates|length %} hidden{% endif %}>
             <div class="tablepane ff-settings-table ff-notification-tablepane">
                 <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
-                <table id="templates" class="cp-table cp-table--spacious cp-table--flush ff-notification-table ff-pdf-templates">
+                <table id="templates" class="cp-table cp-table--spacious cp-table--flush ff-notification-table ff-notification-table-with-ids ff-pdf-templates">
                     <thead>
                         <tr>
+                            <th scope="col" class="ff-notification-id-column">{{ 'ID'|t('freeform') }}</th>
                             <th scope="col" class="ff-notification-name-column">{{ 'Template'|t('freeform') }}</th>
                             <th scope="col" class="ff-notification-filename-column">{{ 'File name'|t('freeform') }}</th>
                             <th scope="col" class="ff-notification-description-column">{{ 'Description'|t('freeform') }}</th>
+                            <th scope="col" class="ff-notification-used-by-column">{{ 'Used by'|t('freeform') }}</th>
                             {% if canManageTemplates %}
                                 <th scope="col" class="ff-notification-actions-column"><span class="visually-hidden">{{ 'Actions'|t('freeform') }}</span></th>
                             {% endif %}
@@ -34,14 +36,14 @@
                     <tbody>
                         {% for id, template in templates %}
                             <tr data-id="{{ id }}" data-name="{{ template.name }}">
+                                <td class="ff-notification-id-cell">{{ id }}</td>
                                 <th scope="row" class="ff-notification-name-cell">
                                     <div class="ff-notification-heading">
                                         {% if canManageTemplates %}
-                                            <a href="{{ url('freeform/notifications/pdf-templates/' ~ id) }}">{{ template.name }}</a>
+                                            <a href="{{ url('freeform/notifications/pdf-templates/' ~ id) }}" title="{{ template.name }}">{{ template.name }}</a>
                                         {% else %}
-                                            <span>{{ template.name }}</span>
+                                            <span title="{{ template.name }}">{{ template.name }}</span>
                                         {% endif %}
-                                        <span class="ff-notification-id" title="{{ 'ID {id}'|t('freeform', {id: template.id}) }}">#{{ template.id }}</span>
                                     </div>
                                 </th>
                                 <td class="ff-notification-filename-cell">
@@ -51,6 +53,7 @@
                                     </div>
                                 </td>
                                 <td class="ff-notification-description-cell">{{ template.getAttribute('description') }}</td>
+                                {% include 'freeform/notifications/_used-by-count' with {usage: templateUsage[id] ?? [], panelId: 'ff-pdf-usage-' ~ id} only %}
                                 {% if canManageTemplates %}
                                     <td class="ff-notification-actions-cell">
                                         {% include 'freeform/notifications/_actions' with {
@@ -66,6 +69,9 @@
                 </table>
             </div>
         </div>
+        {% for id, template in templates %}
+            {% include 'freeform/notifications/_asset-usage-slideout' with {name: template.name, usage: templateUsage[id] ?? [], panelId: 'ff-pdf-usage-' ~ id} only %}
+        {% endfor %}
         {% include 'freeform/pdf-templates/_empty' with {isEmpty: not templates|length} %}
     {% else %}
         <div class="zilch">{{ 'Upgrade to Freeform Pro to access PDF Templates.'|t('freeform') }}</div>

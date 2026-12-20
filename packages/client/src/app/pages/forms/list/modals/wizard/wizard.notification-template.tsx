@@ -34,7 +34,7 @@ export function WizardNotificationTemplate({
               ? translate(
                   options.notificationTemplateScope === "form"
                     ? "A new form-specific template will be created with this form."
-                    : "A new global template will be created with this form.",
+                    : "A new shared template will be created with this form.",
                 )
               : undefined
           }
@@ -45,7 +45,7 @@ export function WizardNotificationTemplate({
           {translate(
             options.notificationTemplateScope === "form"
               ? "A new form-specific template will be created with this form."
-              : "A new global template will be created with this form.",
+              : "A new shared template will be created with this form.",
           )}
         </p>
       )}

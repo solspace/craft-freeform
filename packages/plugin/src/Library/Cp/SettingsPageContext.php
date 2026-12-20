@@ -25,6 +25,7 @@ use Solspace\Freeform\Library\Resources\SettingsCardsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Services\Headless\HeadlessAccessService;
+use Solspace\Freeform\Services\Notifications\NotificationDatabaseService;
 use Solspace\Freeform\Services\SettingsService;
 
 /**
@@ -166,6 +167,8 @@ final class SettingsPageContext
             'builderOptionIcons' => $builderOptionIcons,
             'successTemplateSamples' => MessageTemplateSamples::options('success'),
             'emailTemplateSamples' => MessageTemplateSamples::options('email'),
+            'databaseEmailTemplates' => 'template-manager' === $section && !$readOnly && PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE)
+                ? app(NotificationDatabaseService::class)->getAll(false) : [],
             'aiIntegrations' => 'form-builder' === $section && $freeform->isPro() ? $freeform->integrations->getEnabledAiIntegrationOptions() : [],
             'readOnly' => $readOnly,
             'externalIntegrations' => $isContentIntegrations ? (new ExternalIntegrations())->getCatalog() : [],

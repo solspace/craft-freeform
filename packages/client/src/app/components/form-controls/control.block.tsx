@@ -22,6 +22,7 @@ import { FormErrorList } from "./error-list";
 import { FormMessageList } from "./message-list";
 
 export type ControlProps = {
+  className?: string;
   edition?: Edition;
   label?: string;
   handle?: string;
@@ -42,6 +43,7 @@ export type ControlProps = {
 };
 
 export const ControlBlock: React.FC<PropsWithChildren<ControlProps>> = ({
+  className,
   edition,
   label,
   handle,
@@ -87,6 +89,7 @@ export const ControlBlock: React.FC<PropsWithChildren<ControlProps>> = ({
   return (
     <ControlWrapper
       className={classes(
+        className,
         !!errors && "errors",
         disabled && "disabled",
         size && `size-${size}`,

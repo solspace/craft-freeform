@@ -1,7 +1,9 @@
 import { FormComponent } from "@components/form-controls";
-import { Control } from "@components/form-controls/control";
 import { Category } from "@components/form-controls/control-types/namespaced/notifications/notification-template/category/category";
-import { NotificationTemplateSelector } from "@components/form-controls/control-types/namespaced/notifications/notification-template/notification-template.styles";
+import {
+  NotificationTemplateControl,
+  NotificationTemplateSelector,
+} from "@components/form-controls/control-types/namespaced/notifications/notification-template/notification-template.styles";
 import { Sidebar } from "@components/layout/sidebar/sidebar";
 import config from "@config/freeform/freeform.config";
 import { EmptyEditor } from "@editor/builder/tabs/notifications/property-editor/property-editor.empty";
@@ -179,7 +181,10 @@ export function WizardBuilderNotifications({
               data-builder-notification-property={property.handle}
             >
               {property.handle === "template" ? (
-                <Control property={property} context={notification}>
+                <NotificationTemplateControl
+                  property={property}
+                  context={notification}
+                >
                   <NotificationTemplateSelector>
                     <Category
                       value={value}
@@ -189,7 +194,7 @@ export function WizardBuilderNotifications({
                     />
                     <Category
                       value={value}
-                      title={translate("Global Templates")}
+                      title={translate("Shared Templates")}
                       templates={
                         isNew && !formTemplate
                           ? [...templates, newTemplate]
@@ -205,7 +210,7 @@ export function WizardBuilderNotifications({
                       onClick={() => {}}
                     />
                   </NotificationTemplateSelector>
-                </Control>
+                </NotificationTemplateControl>
               ) : (
                 <FormComponent
                   property={property}

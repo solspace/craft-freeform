@@ -1,4 +1,3 @@
-import classes from "@ff-client/utils/classes";
 import type React from "react";
 
 import { Input, ValueWrapper } from "./value.styles";
@@ -13,7 +12,7 @@ export const Value: React.FC<Props> = ({ predefined, value, onChange }) => {
   return (
     <ValueWrapper>
       <Input
-        className={classes("text", "fullwidth", predefined && "disabled")}
+        className="text fullwidth"
         readOnly={predefined}
         disabled={predefined}
         type="text"

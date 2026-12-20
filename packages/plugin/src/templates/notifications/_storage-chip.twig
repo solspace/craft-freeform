@@ -1,0 +1,5 @@
+{% set isFile = type == 'files' %}
+<craft-badge{% if not isFile %} fill="blue"{% endif %}>
+    <craft-icon slot="prefix" name="{{ isFile ? 'file' : 'database' }}" aria-hidden="true"></craft-icon>
+    {{ (isFile ? 'File' : 'Database')|t('freeform') }}
+</craft-badge>

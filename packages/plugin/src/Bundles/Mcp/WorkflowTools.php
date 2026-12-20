@@ -313,7 +313,7 @@ final class WorkflowTools
             throw new ToolCallException('This site defaults to file templates. Pass a templateId from freeform.notifications.templates instead of subject and body.');
         }
         if (!$policy['canCreateNotificationTemplates']) {
-            throw new ToolCallException('Inline drafts require builder template creation and, for global templates, Manage Notifications permission.');
+            throw new ToolCallException('Inline drafts require builder template creation and, for shared templates, Manage Notifications permission.');
         }
 
         $subject = self::notificationText($target, $subject, 200, false);

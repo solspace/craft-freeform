@@ -22,24 +22,27 @@
         {% endif %}
         <div class="tablepane ff-settings-table ff-notification-tablepane" data-freeform-record-list data-record-empty="ff-notification-empty">
             <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
-            <table id="templates" data-file-templates class="cp-table cp-table--spacious cp-table--flush ff-notification-table">
+            <table id="templates" data-file-templates class="cp-table cp-table--spacious cp-table--flush ff-notification-table ff-notification-table-with-ids">
                 <thead><tr>
+                    <th scope="col" class="ff-notification-id-column">{{ 'ID'|t('freeform') }}</th>
                     <th scope="col" class="ff-notification-name-column">{{ 'Template'|t('freeform') }}</th>
                     <th scope="col" class="ff-notification-filename-column">{{ 'Handle'|t('freeform') }}</th>
                     <th scope="col" class="ff-notification-description-column">{{ 'Description'|t('freeform') }}</th>
+                    <th scope="col" class="ff-notification-used-by-column">{{ 'Used by'|t('freeform') }}</th>
                     {% if canManageTemplates %}<th scope="col" class="ff-notification-actions-column"><span class="visually-hidden">{{ 'Actions'|t('freeform') }}</span></th>{% endif %}
                 </tr></thead>
                 <tbody>
                     {% for wrapper in list %}
                         <tr data-id="{{ wrapper.id }}" data-name="{{ wrapper.name }}">
+                            <td class="ff-notification-id-cell">{{ wrapper.id }}</td>
                             <th scope="row" class="ff-notification-name-cell">
                                 <div class="ff-notification-heading">
-                                    {% if canManageTemplates %}<a href="{{ url('freeform/notifications/wrappers/' ~ wrapper.id) }}">{{ wrapper.name }}</a>{% else %}<span>{{ wrapper.name }}</span>{% endif %}
-                                    <span class="ff-notification-id" title="{{ 'ID {id}'|t('freeform', {id: wrapper.id}) }}">#{{ wrapper.id }}</span>
+                                    {% if canManageTemplates %}<a href="{{ url('freeform/notifications/wrappers/' ~ wrapper.id) }}" title="{{ wrapper.name }}">{{ wrapper.name }}</a>{% else %}<span title="{{ wrapper.name }}">{{ wrapper.name }}</span>{% endif %}
                                 </div>
                             </th>
                             <td class="ff-notification-filename-cell"><code class="ff-notification-filename" title="{{ wrapper.handle }}">{{ wrapper.handle }}</code></td>
                             <td class="ff-notification-description-cell">{{ wrapper.getAttribute('description') }}</td>
+                            {% include 'freeform/notifications/_used-by-count' with {usage: templateUsage[wrapper.id] ?? [], panelId: 'ff-wrapper-usage-' ~ wrapper.id} only %}
                             {% if canManageTemplates %}
                                 <td class="ff-notification-actions-cell">{% include 'freeform/notifications/_actions' with {notificationType: 'wrappers', templateId: wrapper.id, templateName: wrapper.name} only %}</td>
                             {% endif %}
@@ -48,6 +51,9 @@
                 </tbody>
             </table>
         </div>
+        {% for wrapper in list %}
+            {% include 'freeform/notifications/_asset-usage-slideout' with {name: wrapper.name, usage: templateUsage[wrapper.id] ?? [], panelId: 'ff-wrapper-usage-' ~ wrapper.id} only %}
+        {% endfor %}
     {% endif %}
     <div id="ff-notification-empty" data-notification-empty{% if list|length %} hidden{% endif %}>
         {% include 'freeform/notifications/_empty' with {kind: 'wrappers'} %}

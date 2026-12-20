@@ -1,0 +1,230 @@
+{% extends "freeform/notifications/_layout" %}
+
+{% set title = 'Shared Templates'|t('freeform') %}
+{% set showTemplateSearch = templates|length %}
+{% set sortByHandle = true %}
+{% set showStorageFilter = settings.emailTemplateStorageType == 'files_database' %}
+{% set templateCreateUrl = editableTypes ? cpUrl('freeform/notifications/shared/new') : null %}
+{% set templateCreateLabel = 'New Template'|t('freeform') %}
+{% set canConfigure = currentUser.can('freeform-settingsAccess') and config('craft.general.allowAdminChanges') %}
+{% set canManageWrappers = currentUser.can('freeform-notificationsManage') %}
+{% set canManagePdfs = currentUser.can('freeform-pdfTemplatesManage') %}
+{% set crumbs = [
+    { label: craft.freeform.name, url: cpUrl('freeform') },
+    { label: 'Email Notifications'|t('freeform'), url: cpUrl('freeform/notifications') },
+    { label: title },
+] %}
+
+{% set content %}
+    {% if showTemplateSearch %}
+        {% if freeformNativeScreen is defined %}
+            {% include 'freeform/notifications/_search' with {sortByHandle, showStorageFilter, templateCreateUrl, templateCreateLabel, wideSearch: true} only %}
+        {% endif %}
+        <div class="tablepane ff-settings-table ff-notification-tablepane" data-freeform-record-list data-record-empty="ff-notification-empty">
+            <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
+            <table id="templates" class="cp-table cp-table--spacious cp-table--flush ff-notification-table ff-shared-template-table">
+                <thead><tr>
+                    <th scope="col" class="ff-notification-name-column">{{ 'Template'|t('freeform') }}</th>
+                    <th scope="col" class="ff-notification-filename-column">{{ 'Handle'|t('freeform') }}</th>
+                    <th scope="col" class="ff-template-storage-column">{{ 'Storage'|t('freeform') }}</th>
+                    <th scope="col" class="ff-shared-template-description-column">{{ 'Description'|t('freeform') }}</th>
+                    <th scope="col" class="ff-shared-template-wrapper-column">{{ 'Wrapper'|t('freeform') }}</th>
+                    <th scope="col" class="ff-shared-template-pdfs-column">{{ 'PDFs'|t('freeform') }}</th>
+                    <th scope="col" class="ff-shared-template-attachments-column">{{ 'Include Attachments'|t('freeform') }}</th>
+                    <th scope="col" class="ff-shared-template-usage-column">{{ 'Builder usage'|t('freeform') }}</th>
+                    {% if editableTypes %}<th scope="col" class="ff-notification-actions-column"><span class="visually-hidden">{{ 'Actions'|t('freeform') }}</span></th>{% endif %}
+                </tr></thead>
+                <tbody>
+                    {% for template in templates %}
+                        {% set record = template.record %}
+                        <tr data-id="{{ template.id }}" data-name="{{ record.name }}" data-storage="{{ template.type }}">
+                            <th scope="row" class="ff-notification-name-cell">
+                                <div class="ff-notification-heading">
+                                    {% if template.editable %}
+                                        <a href="{{ cpUrl('freeform/notifications/shared/' ~ template.type ~ '/' ~ template.editId) }}">{{ record.name }}</a>
+                                    {% else %}
+                                        <span>{{ record.name }}</span>
+                                    {% endif %}
+                                    {% if record.id %}<span class="ff-notification-id" title="{{ 'ID {id}'|t('freeform', {id: record.id}) }}">#{{ record.id }}</span>{% endif %}
+                                </div>
+                            </th>
+                            <td class="ff-notification-filename-cell"><code class="ff-notification-filename" title="{{ record.filepath ?? record.handle }}">{{ record.handle }}</code></td>
+                            <td class="ff-template-storage-cell">
+                                {% include 'freeform/notifications/_storage-chip' with {type: template.type} only %}
+                            </td>
+                            <td class="ff-notification-description-cell">
+                                {%- if record.description -%}
+                                    <div>{{ record.description }}</div>
+                                {% endif -%}
+                            </td>
+                            {% include 'freeform/notifications/_template-asset-cells' with {assets: template.assets, canManageWrappers, canManagePdfs, showMobileLabel: true} only %}
+                            <td class="ff-shared-template-attachments-cell">
+                                <span class="ff-shared-template-attachments-value">
+                                    <span class="ff-shared-template-mobile-label">{{ 'Include Attachments'|t('freeform') }}</span>
+                                    {% include 'freeform/notifications/_attachments-value' with {includesAttachments: record.isIncludeAttachmentsEnabled()} only %}
+                                </span>
+                            </td>
+                            <td class="ff-shared-template-usage-cell">
+                                {% if template.usage %}
+                                    {% set count = template.usage|length %}
+                                    <craft-button type="button" size="small" aria-haspopup="dialog" data-template-usage-open="ff-shared-template-usage-{{ loop.index }}">
+                                        {{ (count == 1 ? '1 form' : '{count} forms')|t('freeform', {count}) }}
+                                    </craft-button>
+                                {% else %}
+                                    <span class="ff-shared-template-unreferenced">
+                                        <craft-icon name="link-slash" aria-hidden="true"></craft-icon>
+                                        <span>{{ 'No builder references'|t('freeform') }}</span>
+                                    </span>
+                                {% endif %}
+                            </td>
+                            {% if editableTypes %}
+                                <td class="ff-notification-actions-cell">
+                                    {% if template.editable %}
+                                        {% include 'freeform/notifications/_actions' with {notificationType: template.type, templateId: template.id, templateName: record.name} only %}
+                                    {% endif %}
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% for template in templates %}
+            {% if template.usage %}
+                <template id="ff-shared-template-usage-{{ loop.index }}">
+                    <header class="ff-template-usage-header">
+                        <h2>{{ 'Builder usage'|t('freeform') }}</h2>
+                        <craft-button type="button" variant="plain" icon="xmark" aria-label="{{ 'Close'|t('app') }}" data-template-usage-close></craft-button>
+                    </header>
+                    <div class="ff-template-usage-body">
+                        <div class="ff-template-usage-summary">
+                            <h3>{{ template.record.name }}</h3>
+                            {% include 'freeform/notifications/_storage-chip' with {type: template.type} only %}
+                        </div>
+                        <table class="cp-table cp-table--aligned ff-template-usage-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ 'Form'|t('freeform') }}</th>
+                                    <th scope="col">{{ 'Notifications'|t('freeform') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for form in template.usage %}
+                                    {% set builderPath = form.canOpenBuilder ? 'freeform/forms/' ~ form.id ~ '/notifications' : null %}
+                                    <tr>
+                                        <th scope="row">
+                                            {% include 'freeform/notifications/_usage-form' with {
+                                                name: form.name,
+                                                color: formAppearance[form.id].color ?? '',
+                                                href: builderPath ? cpUrl(builderPath ~ '/manager') : null,
+                                            } only %}
+                                        </th>
+                                        <td>
+                                            {% include 'freeform/notifications/_builder-template-usage' with {notifications: form.notifications, typeBadges, builderPath} only %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+            {% endif %}
+        {% endfor %}
+        {% if editableTypes %}
+            <craft-dialog id="ff-shared-template-delete" data-template-delete-dialog label="{{ 'Delete template'|t('freeform') }}">
+                <p data-template-delete-message></p>
+                <craft-button type="button" slot="footer" data-template-delete-cancel autofocus>{{ 'Cancel'|t('freeform') }}</craft-button>
+                <craft-button type="button" slot="footer" variant="danger" data-template-delete-confirm>{{ 'Delete'|t('freeform') }}</craft-button>
+            </craft-dialog>
+        {% endif %}
+    {% endif %}
+    <div id="ff-notification-empty" class="ff-shared-template-empty" data-notification-empty{% if showTemplateSearch %} hidden{% endif %}>
+        {% if not sharedEnabled %}
+            <p>{{ 'Shared templates are disabled.'|t('freeform') }}</p>
+        {% else %}
+            <p>{{ 'No shared templates yet.'|t('freeform') }}</p>
+            {% if showTemplateSearch and templateCreateUrl %}
+                {% include 'freeform/notifications/_create-button' with {templateCreateUrl, templateCreateLabel} only %}
+            {% endif %}
+            {% if settings.emailTemplateStorageType == 'files' and not settings.absoluteEmailTemplateDirectory %}
+                {% if canConfigure %}<a href="{{ cpUrl('freeform/settings/template-manager') }}">{{ 'Set template directory'|t('freeform') }}</a>{% endif %}
+            {% elseif settings.emailTemplateStorageType == 'files' and not settings.allowFileTemplateEdit %}
+                <p>{{ 'File editing in the control panel is disabled'|t('freeform') }}</p>
+            {% endif %}
+        {% endif %}
+    </div>
+{% endset %}
+
+{% css %}
+.ff-shared-template-empty {
+    padding: var(--c-spacing-lg) var(--cp-container-padding);
+}
+.ff-shared-template-table .ff-template-storage-column {
+    width: 7rem;
+}
+.ff-shared-template-table .ff-notification-name-column {
+    width: 14%;
+}
+.ff-shared-template-table .ff-notification-filename-column {
+    width: 15%;
+}
+.ff-shared-template-table .ff-shared-template-wrapper-column {
+    width: 10%;
+}
+.ff-shared-template-table .ff-shared-template-pdfs-column {
+    width: 13%;
+}
+.ff-shared-template-table .ff-shared-template-attachments-column {
+    width: 8%;
+    white-space: normal;
+}
+.ff-shared-template-table .ff-shared-template-usage-column {
+    width: 10%;
+    white-space: normal;
+}
+.ff-shared-template-attachments-value,
+.ff-shared-template-unreferenced {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-spacing-sm);
+}
+.ff-shared-template-mobile-label {
+    display: none;
+}
+.ff-shared-template-unreferenced {
+    color: var(--c-text-quiet);
+    font-size: var(--c-text-sm);
+    font-style: italic;
+    white-space: normal;
+}
+.ff-shared-template-unreferenced > craft-icon {
+    --c-icon-size: 0.625rem;
+    flex-shrink: 0;
+}
+.ff-template-usage-table .ff-form-template-usage > li + li {
+    margin-block-start: calc(var(--c-spacing-sm) + 2px);
+}
+.ff-template-usage-table .ff-form-template-notification-name {
+    gap: var(--c-spacing-md);
+    min-inline-size: 0;
+}
+.ff-shared-template-table .ff-shared-template-description-column {
+    width: auto;
+}
+.ff-shared-template-table .ff-notification-actions-column {
+    width: 5rem;
+}
+.ff-shared-template-table .ff-notification-actions-cell {
+    overflow: visible;
+    text-overflow: clip;
+}
+@media (max-width: 900px) {
+    .ff-shared-template-table tbody > tr > :is(.ff-template-storage-cell, .ff-template-wrapper-cell, .ff-template-pdfs-cell, .ff-shared-template-attachments-cell, .ff-shared-template-usage-cell) {
+        grid-column: 1 / -1;
+        padding-block-start: 0;
+    }
+    .ff-shared-template-mobile-label {
+        display: inline;
+    }
+}
+{% endcss %}

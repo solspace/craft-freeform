@@ -1,50 +1,23 @@
 import { breakpoints } from "@ff-client/styles/breakpoints";
 import { scrollBar } from "@ff-client/styles/mixins";
-import { colors, spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const TemplateCategoryWrapper = styled.div``;
 
 export const Title = styled.div`
-  cursor: pointer;
-  position: relative;
-
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  gap: ${spacings.sm};
-
-  padding: 0;
-  margin: 0 0 ${spacings.sm};
-
-  user-select: none;
-
-  > span {
-    padding: 0;
-
-    color: light-dark(${colors.gray300}, ${colors.muted});
-    font-size: 13px;
-    font-weight: bold;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  &:after {
-    content: '';
-
-    width: 100%;
-    height: 1px;
-
-    background-color: ${colors.gray200};
-  }
+  margin-block-end: var(--c-spacing-md);
+  color: var(--c-text-quiet);
+  font-size: var(--c-text-sm);
+  font-weight: 600;
+  line-height: var(--c-leading-normal);
 `;
 
 export const TemplateList = styled.ul`
   position: relative;
 
   display: grid;
-  grid-template-columns: repeat(1, 1fr);
-  gap: ${spacings.sm};
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--c-spacing, 0.25rem) * 3);
 
   max-height: 130px;
   overflow-y: auto;
@@ -56,10 +29,10 @@ export const TemplateList = styled.ul`
   }
 
   ${breakpoints.desktop.sm} {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   ${breakpoints.desktop.md} {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 `;

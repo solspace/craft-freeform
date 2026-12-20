@@ -1,4 +1,4 @@
-import { colors } from "@ff-client/styles/variables";
+import { textControl } from "@ff-client/styles/craft6";
 import styled from "styled-components";
 
 export const ValueWrapper = styled.div`
@@ -6,9 +6,10 @@ export const ValueWrapper = styled.div`
 `;
 
 export const Input = styled.input`
-  &.disabled {
-    background: #dfe5ec;
-    color: ${colors.black};
-    opacity: 0.55;
+  ${textControl}
+
+  &:disabled {
+    background-color: var(--c-surface-sunken);
+    opacity: 1;
   }
 `;

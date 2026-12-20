@@ -1,0 +1,16 @@
+{% set chip = chip|default(false) %}
+{% set tagName = href|default(null) ? 'a' : 'span' %}
+{% set attributes = {
+    class: chip ? 'ff-form-template-form-chip' : 'ff-form-template-option',
+    style: appearance.color ? '--ff-form-accent: ' ~ appearance.color : null,
+    href: href|default(null),
+    title: href|default(null) ? 'Open in Form Builder'|t('freeform') : null,
+} %}
+{% tag tagName with attributes %}
+    {% if appearance.icon %}
+        <span class="ff-form-template-form-icon" aria-hidden="true">{{ appearance.icon }}</span>
+    {% elseif not chip %}
+        <span class="ff-form-template-form-icon" aria-hidden="true"><craft-icon name="rectangle-list"></craft-icon></span>
+    {% endif %}
+    <span>{{ name }}</span>
+{% endtag %}

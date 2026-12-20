@@ -144,8 +144,8 @@
 
     {% set templateMethods = {
         form: {label: 'Form-specific only', description: 'Create email templates for individual forms.', path: 'M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6M9 16h4'},
-        global: {label: 'Global only', description: 'Use shared email templates across forms.', path: 'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'},
-        all: {label: 'Form-specific & Global', description: 'Allow both form-specific and shared email templates.', path: 'M3 3h11v14H3ZM7 7h11v14H7M10 11h5M10 15h5'},
+        global: {label: 'Shared only', description: 'Use shared email templates across forms.', path: 'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'},
+        all: {label: 'Form-specific & Shared', description: 'Allow both form-specific and shared email templates.', path: 'M3 3h11v14H3ZM7 7h11v14H7M10 11h5M10 15h5'},
     } %}
     {% set templateMethodInput %}
         <div class="ff-choice-cards">
@@ -159,7 +159,7 @@
         label: "Template Method"|t('freeform'),
         id: 'template-method',
         fieldset: true,
-        instructions: "Choose whether you want to use form-specific templates, global templates, or both."|t('freeform'),
+        instructions: "Choose whether you want to use form-specific templates, shared templates, or both."|t('freeform'),
         errors: settings.errors().get("emailTemplateMethod"),
     }, templateMethodInput) }}
 
@@ -318,44 +318,32 @@
         not readOnly
         and settings.allowFileTemplateEdit
         and currentUser.can('freeform-notificationsManage')
-        and craft.freeform.notifications.databaseNotificationCount > 0
+        and databaseEmailTemplates|length
         and settings.emailTemplateStorageType in ['files', 'files_database']
         and settings.emailTemplateMethod != 'form'
     %}
 
-        <div class="pane">
-
-            <h2 class="cp-h2">{{ heading.label("Template Conversion Utility"|t('freeform'), 'arrows-rotate') }}</h2>
-
-            <div class="field" id="notifications-migrator"
+        <section class="ff-template-conversion" aria-labelledby="template-conversion-title">
+            <h2 class="cp-h2" id="template-conversion-title">{{ heading.label('Template Conversion Utility'|t('freeform'), 'arrows-rotate') }}</h2>
+            <div id="notifications-migrator"
                 data-endpoint="{{ cpUrl('freeform/migrate/notifications/db-to-file') }}"
                 data-token-name="{{ config('session.csrf_token_name', '_token') }}"
                 data-token="{{ csrf_token() }}"
                 data-confirm="{{ 'Are you sure you want to migrate database notifications to file based ones?'|t('freeform') }}"
                 data-error="{{ 'Could not convert notification templates.'|t('freeform') }}">
-                <div class="heading">
-                    <label>
-                        {{ 'Convert Database Email Templates to File-based Templates'|t('freeform') }}
-                    </label>
+                <div class="ff-template-conversion-options" role="group" aria-labelledby="template-conversion-options-label" aria-describedby="template-conversion-help">
+                    <strong id="template-conversion-options-label">{{ 'Convert Database Email Templates to File-based Templates'|t('freeform') }}</strong>
+                    <p id="template-conversion-help">{{ 'This utility allows you to create file-based copies of your existing database email templates. Existing forms that use the selected database templates will automatically be updated to use the new file-based versions instead. File-based templates can still be managed from inside the Control Panel if enabled.'|t('freeform') }}</p>
+                    <div class="ff-template-conversion-list">
+                        {% for template in databaseEmailTemplates|sort((a, b) => a.name <=> b.name) %}
+                            <craft-checkbox label="{{ template.name }}" data-convert-template="{{ template.id }}" checked></craft-checkbox>
+                        {% endfor %}
+                    </div>
                 </div>
-                <div class="instructions">
-                    <p>
-                        {{ 'This utility allows you to create file-based copies of your existing database email templates. Existing forms that use the selected database templates will automatically be updated to use the new file-based versions instead. File-based templates can still be managed from inside the Control Panel if enabled.'|t('freeform') }}
-                    </p>
-                </div>
-                <div class="input">
-                    <craft-field-group>
-                        <craft-checkbox id="remove-files" checked>
-                            {{ "Remove original database email templates after conversion, except those used as notification defaults"|t('freeform') }}
-                        </craft-checkbox>
-                        <craft-button type="button" variant="outline" icon="arrows-rotate" id="migrate">
-                            {{ "Convert Templates"|t('freeform') }}
-                        </craft-button>
-                    </craft-field-group>
-                </div>
+                <craft-checkbox id="remove-files" label="{{ 'Remove original database email templates after conversion, except those used as notification defaults'|t('freeform') }}" checked></craft-checkbox>
+                <craft-button type="button" variant="outline" icon="arrows-rotate" id="migrate">{{ 'Convert Templates'|t('freeform') }}</craft-button>
             </div>
-
-        </div>
+        </section>
 
     {% endif %}
 
@@ -364,6 +352,30 @@
 {% endblock %}
 
 {% css %}
+    .ff-template-conversion {
+        margin-block-start: var(--c-spacing-xl);
+        padding-block: var(--c-spacing-lg);
+        border-block-start: 1px solid var(--c-color-border-quiet);
+    }
+    #notifications-migrator {
+        display: grid;
+        justify-items: start;
+        gap: var(--c-spacing-lg);
+        max-inline-size: 56rem;
+    }
+    .ff-template-conversion-options {
+        display: grid;
+        gap: var(--c-spacing-sm);
+    }
+    .ff-template-conversion-options p {
+        margin: 0;
+        color: var(--c-text-quiet);
+    }
+    .ff-template-conversion-list {
+        display: grid;
+        gap: var(--c-spacing-md);
+        margin-block-start: var(--c-spacing-sm);
+    }
     .ff-template-manager { padding-block-start: var(--c-spacing-lg); }
     .ff-template-notification-fields { margin-block-start: var(--c-field-group-gap, var(--c-spacing-lg)); }
     .ff-template-manager > hr { margin-inline: calc(var(--padding, var(--pane-padding, 24px)) * -1); }

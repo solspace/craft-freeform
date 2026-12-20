@@ -1,0 +1,8 @@
+<span class="ff-template-usage-form">
+    {% include 'freeform/_components/form-color-dot' with {color} only %}
+    {% if href %}
+        <a href="{{ href }}">{{ name }}</a>
+    {% else %}
+        <span>{{ name }}</span>
+    {% endif %}
+</span>

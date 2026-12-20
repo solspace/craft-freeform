@@ -1,0 +1,32 @@
+<td class="ff-template-wrapper-cell">
+    {% if showMobileLabel|default %}<span class="ff-shared-template-mobile-label">{{ 'Wrapper'|t('freeform') }}:</span>{% endif %}
+    {% if assets.wrapperName %}
+        {% if canManageWrappers %}
+            <a href="{{ cpUrl('freeform/notifications/wrappers/' ~ assets.wrapperId) }}" class="ff-template-asset-name" title="{{ assets.wrapperName }}" data-template-wrapper-name>{{ assets.wrapperName }}</a>
+        {% else %}
+            <span class="ff-template-asset-name" title="{{ assets.wrapperName }}" data-template-wrapper-name>{{ assets.wrapperName }}</span>
+        {% endif %}
+    {% else %}
+        <span class="ff-template-asset-empty" aria-hidden="true">—</span>
+        <span class="visually-hidden">{{ 'None'|t('freeform') }}</span>
+    {% endif %}
+</td>
+<td class="ff-template-pdfs-cell">
+    {% if showMobileLabel|default %}<span class="ff-shared-template-mobile-label">{{ 'PDFs'|t('freeform') }}:</span>{% endif %}
+    {% if assets.pdfNames %}
+        <ul class="ff-template-pdfs" role="list" data-template-pdf-names>
+            {% for id, name in assets.pdfNames %}
+                <li>
+                    {% if canManagePdfs %}
+                        <a href="{{ cpUrl('freeform/notifications/pdf-templates/' ~ id) }}" class="ff-template-asset-name" title="{{ name }}">{{ name }}</a>
+                    {% else %}
+                        <span class="ff-template-asset-name" title="{{ name }}">{{ name }}</span>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <span class="ff-template-asset-empty" aria-hidden="true">—</span>
+        <span class="visually-hidden">{{ 'None'|t('freeform') }}</span>
+    {% endif %}
+</td>

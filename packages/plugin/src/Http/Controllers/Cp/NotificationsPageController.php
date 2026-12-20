@@ -13,47 +13,25 @@ use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
+use Solspace\Freeform\Library\Cp\BuilderTemplateUsage;
+use Solspace\Freeform\Library\Cp\FormTemplateIndex;
 use Solspace\Freeform\Library\Cp\NotificationEditPageContext;
+use Solspace\Freeform\Library\Cp\NotificationTemplateAssetUsage;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Library\Resources\NotificationEditorLegacyAsset;
 use Solspace\Freeform\Library\Resources\NotificationIndexLegacyAsset;
+use Solspace\Freeform\Library\Resources\SettingsCardsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
+use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Notifications\NotificationDatabaseService;
 use Solspace\Freeform\Services\Notifications\NotificationFilesService;
 use Solspace\Freeform\Services\Notifications\NotificationsServiceInterface;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-/**
- * Native Craft 6 CP HTML pages: email notification templates.
- *
- * Port of the Yii `notifications\{Files,Database,Wrappers}Controller` *page* actions and
- * `AbstractNotificationsController::actionRedirectToNav()`. Renders the unchanged
- * `freeform/notifications/…` Twig templates:
- *
- *  `GET …/notifications` → {@see self::redirectToNav()} (wrappers / database / files, per settings)
- *  `GET …/notifications/database` → {@see self::databaseIndex()} (`NOTIFICATIONS_ACCESS`)
- *  `GET …/notifications/database/new` → {@see self::databaseCreate()} (`NOTIFICATIONS_MANAGE`)
- *  `GET …/notifications/database/{id}` → {@see self::databaseEdit()} (`NOTIFICATIONS_MANAGE`; 404 unknown id)
- *  `GET …/notifications/files` → {@see self::filesIndex()} (`NOTIFICATIONS_ACCESS`)
- *  `GET …/notifications/files/new` → {@see self::filesCreate()} (403 unless file templates are editable)
- *  `GET …/notifications/files/{id}` → {@see self::filesEdit()} (403 unless editable; 404 unknown file)
- *  `GET …/notifications/wrappers` → {@see self::wrappersIndex()} (`NOTIFICATIONS_ACCESS`)
- *  `GET …/notifications/wrappers/new` → {@see self::wrappersCreate()} (`NOTIFICATIONS_MANAGE`)
- *  `GET …/notifications/wrappers/{id}` → {@see self::wrappersEdit()} (`NOTIFICATIONS_MANAGE`; 404 unknown id)
- *
- * *Diffs from Yii:* the wrappers pages now have the same `NOTIFICATIONS_ACCESS` / `MANAGE` gates as the
- * database / files pages (Yii had none on the wrappers index / create / edit pages; the wrappers save + delete
- * already required `MANAGE`).
- *
- * Mutations: `save` / `delete` / `duplicate` for files, database, wrappers.
- * Sender dialogue / send → {@see NotificationsSenderController} (submission index tools).
- *
- * index / editor / Craft6 layout assets via {@see SoftAssetRegistrar}.
- */
 final class NotificationsPageController
 {
     use AuthorizesFreeformRequests;
@@ -64,121 +42,154 @@ final class NotificationsPageController
     public const TYPE_DATABASE = 'database';
     public const TYPE_FILES = 'files';
 
-    /**
-     * Where `freeform/notifications` lands: wrappers when templates are form-based, otherwise the configured
-     * storage type (database / files).
-     */
-    public static function navigationTarget(string $method, string $storageType): string
+    public static function navigationTarget(string $method): string
     {
-        if (Settings::EMAIL_TEMPLATE_METHOD_FORM === $method) {
-            return 'freeform/notifications/wrappers';
-        }
-
-        return Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE === $storageType
-            ? 'freeform/notifications/database'
-            : 'freeform/notifications/files';
+        return Settings::EMAIL_TEMPLATE_METHOD_FORM === $method
+            ? 'freeform/notifications/form-templates'
+            : 'freeform/notifications/shared';
     }
 
     public function redirectToNav(): RedirectResponse
     {
         $settings = Freeform::getInstance()->settings->getSettingsModel();
 
-        return $this->redirectToCp(self::navigationTarget(
-            (string) $settings->emailTemplateMethod,
-            (string) $settings->emailTemplateStorageType,
-        ));
+        return $this->redirectToCp(self::navigationTarget($settings->emailTemplateMethod));
     }
 
-    public function databaseIndex(): CpScreenResponse|Response
+    public function redirectToShared(): RedirectResponse
+    {
+        return $this->redirectToCp('freeform/notifications/shared');
+    }
+
+    public function redirectToSharedEditor(string $id, string $type): RedirectResponse
+    {
+        return $this->redirectToCp('freeform/notifications/shared/'.$type.'/'.rawurlencode($id));
+    }
+
+    public function sharedIndex(BuilderTemplateUsage $builderUsage, FormsService $forms, NotificationTemplateAssetUsage $assetUsage): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
-        $this->registerIndexAssets();
 
-        $notifications = NotificationTemplateRecord::find()
-            ->indexBy('id')
-            ->where(['formId' => null])
-            ->all()
-        ;
+        $settings = Freeform::getInstance()->settings->getSettingsModel();
+        $types = NotificationEditPageContext::sharedStorageTypes($settings);
+        $editableTypes = NotificationEditPageContext::editableStorageTypes($settings);
+        $formNames = $types ? $builderUsage->readableForms() : [];
+        $formIds = array_keys($formNames);
+        $notifications = $builderUsage->notifications($formIds);
+        $saveAndContinue = $builderUsage->saveAndContinue($formIds);
+        $editableForms = PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_ACCESS)
+            ? array_flip($forms->getAllowedFormIds())
+            : [];
+        $recordsByType = [];
+        foreach ($types as $type) {
+            $recordsByType[$type] = self::TYPE_FILES === $type ? $this->filesService()->getAll(false) : $this->databaseService()->getAll(false);
+        }
+        $assetNames = $assetUsage->assignedNames(array_merge(...array_values($recordsByType)));
 
-        return $this->renderCpScreen('freeform/notifications/database', [
-            'notifications' => $notifications,
-            'settings' => Freeform::getInstance()->settings->getSettingsModel(),
-            'isFiles' => false,
-            'type' => self::TYPE_DATABASE,
-        ]);
+        $templates = [];
+        $referencedFormIds = [];
+        foreach ($recordsByType as $type => $records) {
+            foreach ($records as $record) {
+                $isFile = self::TYPE_FILES === $type;
+                $id = $isFile ? $record->filepath : $record->id;
+                $usage = [];
+                $formsWithReferences = ($notifications[$id] ?? []) + ($saveAndContinue[$id] ?? []);
+                foreach (array_intersect_key($formNames, $formsWithReferences) as $formId => $name) {
+                    $referencedFormIds[$formId] = true;
+                    $usage[] = [
+                        'id' => $formId,
+                        'name' => $name,
+                        'canOpenBuilder' => isset($editableForms[$formId]),
+                        'notifications' => [...($notifications[$id][$formId] ?? []), ...($saveAndContinue[$id][$formId] ?? [])],
+                    ];
+                }
+
+                $templates[] = [
+                    'record' => $record,
+                    'type' => $type,
+                    'id' => $id,
+                    'usage' => $usage,
+                    'assets' => NotificationTemplateAssetUsage::references($record, $assetNames),
+                    'editId' => $isFile ? rawurlencode($record->filepath) : $record->id,
+                    'editable' => \in_array($type, $editableTypes, true),
+                ];
+            }
+        }
+
+        return $this->renderCpScreen('freeform/notifications/shared', [
+            'templates' => $templates,
+            'formAppearance' => $builderUsage->formAppearance(array_keys($referencedFormIds), withIcons: false),
+            'typeBadges' => BuilderTemplateUsage::TYPE_BADGES,
+            'settings' => $settings,
+            'editableTypes' => $editableTypes,
+            'sharedEnabled' => [] !== $types,
+        ], $this->registerIndexAssets(...));
     }
 
-    public function databaseCreate(): CpScreenResponse|Response
+    public function formTemplatesIndex(Request $request, FormTemplateIndex $index): CpScreenResponse|Response
     {
-        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
 
-        $date = (new \DateTime())->format('Ymd-His');
+        $variables = $index->variables($request);
+        if ('1' === $request->header('X-Freeform-Form-Template-Results')) {
+            return $this->renderCpTemplate('freeform/notifications/_form-template-results', $variables);
+        }
 
-        $record = NotificationTemplateRecord::create();
-        $record->name = "New Template on {$date}";
-        $record->handle = "new-template-{$date}";
+        return $this->renderCpScreen(
+            'freeform/notifications/form-templates',
+            $variables,
+            $this->registerIndexAssets(...),
+        );
+    }
+
+    public function sharedCreate(): CpScreenResponse|Response
+    {
+        $types = $this->requireEditableStorageTypes();
+        $settings = Freeform::getInstance()->settings->getSettingsModel();
+        $type = \in_array($settings->emailTemplateDefault, $types, true) ? $settings->emailTemplateDefault : $types[0];
+
+        $record = NotificationTemplateRecord::fromTemplateContent($settings->getEmailTemplateContent());
+        $record->name = '';
+        $record->handle = '';
         $this->applyDefaultSender($record);
 
-        return $this->editForm($record, Freeform::t('Create a new email notification template'), self::TYPE_DATABASE);
+        return $this->editForm($record, Freeform::t('New Template'), $type, $types);
+    }
+
+    public function redirectToCreate(): RedirectResponse
+    {
+        return $this->redirectToCp('freeform/notifications/shared/new');
+    }
+
+    public function sharedSave(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
+    {
+        $types = $this->requireEditableStorageTypes();
+        $post = $this->body($request);
+        $type = $post['storage'] ?? (1 === \count($types) ? $types[0] : null);
+        if (!\in_array($type, $types, true) || !empty($post['notificationId'])) {
+            $this->accessDenied();
+        }
+
+        $service = self::TYPE_FILES === $type ? $this->filesService() : $this->databaseService();
+
+        return $this->saveTemplate($request, $service, $type, $types);
     }
 
     public function databaseEdit(string $id): CpScreenResponse|Response
     {
-        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        $this->requireSharedStorage(self::TYPE_DATABASE);
 
         $record = $this->databaseService()->getById($id);
-        if (!$record) {
+        if (!$record || null !== $record->formId) {
             throw new NotFoundHttpException(Freeform::t('Notification with ID {id} not found', ['id' => $id]));
         }
 
         return $this->editForm($record, $record->name, self::TYPE_DATABASE);
     }
 
-    public function filesIndex(): CpScreenResponse|Response
-    {
-        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
-        $this->registerIndexAssets();
-
-        return $this->renderCpScreen('freeform/notifications/files', [
-            'notifications' => $this->filesService()->getAll(true),
-            'settings' => Freeform::getInstance()->settings->getSettingsModel(),
-            'isFiles' => true,
-            'type' => self::TYPE_FILES,
-        ]);
-    }
-
-    public function filesCreate(): CpScreenResponse|RedirectResponse|Response
-    {
-        if (!$this->filesAreEditable()) {
-            throw new AccessDeniedHttpException(Freeform::t('Creating file based notification templates is prohibited'));
-        }
-
-        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
-
-        if (!Freeform::getInstance()->settings->getSettingsModel()->getAbsoluteEmailTemplateDirectory()) {
-            Flash::error(Freeform::t('Choose an email template directory in Template Manager first.'));
-
-            return $this->redirectToCp('freeform/notifications/files');
-        }
-
-        $date = (new \DateTime())->format('Ymd-His');
-        $handle = "new-template-{$date}";
-
-        $record = $this->filesService()->create($handle);
-        $record->name = "New Template on {$date}";
-        $record->handle = $handle;
-        $this->applyDefaultSender($record);
-
-        return $this->editForm($record, Freeform::t('Create a new email notification template'), self::TYPE_FILES);
-    }
-
     public function filesEdit(string $id): CpScreenResponse|Response
     {
-        if (!$this->filesAreEditable()) {
-            throw new AccessDeniedHttpException(Freeform::t('Editing file based notifications is prohibited'));
-        }
-
-        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        $this->requireSharedStorage(self::TYPE_FILES);
 
         $record = $this->filesService()->getById($id, false);
         if (!$record) {
@@ -188,13 +199,16 @@ final class NotificationsPageController
         return $this->editForm($record, $record->name, self::TYPE_FILES);
     }
 
-    public function wrappersIndex(): CpScreenResponse|Response
+    public function wrappersIndex(NotificationTemplateAssetUsage $usage): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
         $this->registerIndexAssets();
 
+        $wrappers = NotificationWrapperRecord::find()->all();
+
         return $this->renderCpScreen('freeform/notifications/wrappers', [
-            'list' => NotificationWrapperRecord::find()->all(),
+            'list' => $wrappers,
+            'templateUsage' => $wrappers ? $usage->assignments('wrappers') : [],
         ]);
     }
 
@@ -229,39 +243,39 @@ final class NotificationsPageController
 
     public function databaseSave(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
+        $this->requireSharedStorage(self::TYPE_DATABASE);
+
         return $this->saveTemplate($request, $this->databaseService(), self::TYPE_DATABASE);
     }
 
     public function filesSave(Request $request): CpScreenResponse|JsonResponse|RedirectResponse|Response
     {
-        if (!$this->filesAreEditable()) {
-            throw new AccessDeniedHttpException(Freeform::t('Editing file based notifications is prohibited'));
-        }
+        $this->requireSharedStorage(self::TYPE_FILES);
 
         return $this->saveTemplate($request, $this->filesService(), self::TYPE_FILES);
     }
 
     public function databaseDelete(Request $request): JsonResponse
     {
+        $this->requireSharedStorage(self::TYPE_DATABASE);
+
         return $this->deleteTemplate($request, $this->databaseService());
     }
 
     public function filesDelete(Request $request): JsonResponse
     {
-        if (!$this->filesAreEditable()) {
-            throw new AccessDeniedHttpException(Freeform::t('Deleting file based notifications is prohibited'));
-        }
+        $this->requireSharedStorage(self::TYPE_FILES);
 
         return $this->deleteTemplate($request, $this->filesService());
     }
 
     public function databaseDuplicate(Request $request): JsonResponse
     {
-        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        $this->requireSharedStorage(self::TYPE_DATABASE);
 
         $id = $this->body($request)['id'] ?? null;
         $notification = $this->databaseService()->getById($id);
-        if (!$notification) {
+        if (!$notification || null !== $notification->formId) {
             return $this->jsonPayload(['success' => false, 'errors' => ['Notification doesn\'t exist']]);
         }
 
@@ -292,11 +306,7 @@ final class NotificationsPageController
 
     public function filesDuplicate(Request $request): JsonResponse
     {
-        if (!$this->filesAreEditable()) {
-            throw new AccessDeniedHttpException(Freeform::t('Duplicating file based notifications is prohibited'));
-        }
-
-        $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+        $this->requireSharedStorage(self::TYPE_FILES);
 
         $id = $this->body($request)['id'] ?? null;
         $notification = $this->filesService()->getById($id);
@@ -386,12 +396,16 @@ final class NotificationsPageController
         Request $request,
         NotificationsServiceInterface $service,
         string $type,
+        array $createTypes = [],
     ): CpScreenResponse|JsonResponse|RedirectResponse|Response {
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
         $post = $this->body($request);
         $notificationId = $post['notificationId'] ?? null;
-        $notification = $service->getById($notificationId) ?? NotificationTemplateRecord::create();
+        $notification = $notificationId ? $service->getById($notificationId) : NotificationTemplateRecord::create();
+        if (!$notification || null !== $notification->formId) {
+            throw new NotFoundHttpException(Freeform::t('Notification with ID {id} not found', ['id' => $notificationId]));
+        }
 
         $notification->wrapperId = ($post['wrapperId'] ?? null) ?: null;
         $notification->pdfTemplateIds = $post['pdfTemplateIds'] ?? null;
@@ -411,7 +425,14 @@ final class NotificationsPageController
         $notification->includeAttachments = (bool) ($post['includeAttachments'] ?? false);
         $notification->presetAssets = $post['presetAssets'] ?? null;
 
-        if ($service->save($notification)) {
+        if ($service instanceof NotificationFilesService && !$notificationId) {
+            $notification->validate(['name', 'subject', 'fromName', 'fromEmail', 'bodyHtml', 'bodyText']);
+            $saved = $notification->errors()->isEmpty() && $service->save($notification, replaceExisting: false);
+        } else {
+            $saved = $service->save($notification);
+        }
+
+        if ($saved) {
             if ($request->ajax()) {
                 return $this->jsonPayload(['success' => true]);
             }
@@ -419,8 +440,9 @@ final class NotificationsPageController
             Flash::success(Freeform::t('Notification saved.'));
             session()->flash(Freeform::t('Notification saved.'), true);
 
-            return $this->redirectAfterSave($post['redirect'] ?? null, 'freeform/notifications/'.$type, [
-                'id' => $notification->id ?? $notification->filepath,
+            return $this->redirectAfterSave($post['redirect'] ?? null, 'freeform/notifications/shared', [
+                'storage' => $type,
+                'id' => $notification->filepath ? rawurlencode($notification->filepath) : $notification->id,
                 'filepath' => $notification->filepath,
             ]);
         }
@@ -435,6 +457,7 @@ final class NotificationsPageController
             $notification,
             $notification->name ?: Freeform::t('Create a new email notification template'),
             $type,
+            $createTypes,
         );
     }
 
@@ -444,15 +467,17 @@ final class NotificationsPageController
 
         $id = $this->body($request)['id'] ?? null;
 
-        return $this->jsonPayload(['success' => $service->delete($id)]);
+        $record = $id ? $service->getById($id) : null;
+
+        return $this->jsonPayload(['success' => $record && null === $record->formId && $service->delete($id)]);
     }
 
-    private function editForm(NotificationTemplateRecord $record, string $title, string $type): CpScreenResponse|Response
+    private function editForm(NotificationTemplateRecord $record, string $title, string $type, array $createTypes = []): CpScreenResponse|Response
     {
         return $this->renderCpScreen(
             'freeform/notifications/edit',
-            NotificationEditPageContext::variables($record, $title, $type),
-            static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class),
+            NotificationEditPageContext::variables($record, $title, $type) + ['createTypes' => $createTypes],
+            static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class, SettingsCardsLegacyAsset::class),
         );
     }
 
@@ -478,9 +503,21 @@ final class NotificationsPageController
         $record->fromName = $settings->defaultFromName ?: '{{ general.systemName }}';
     }
 
-    private function filesAreEditable(): bool
+    private function requireEditableStorageTypes(): array
     {
-        return (bool) Freeform::getInstance()->settings->getSettingsModel()->allowFileTemplateEdit;
+        $types = NotificationEditPageContext::editableStorageTypes(Freeform::getInstance()->settings->getSettingsModel());
+        if (!$types) {
+            $this->accessDenied();
+        }
+
+        return $types;
+    }
+
+    private function requireSharedStorage(string $type): void
+    {
+        if (!\in_array($type, $this->requireEditableStorageTypes(), true)) {
+            $this->accessDenied();
+        }
     }
 
     private function databaseService(): NotificationDatabaseService

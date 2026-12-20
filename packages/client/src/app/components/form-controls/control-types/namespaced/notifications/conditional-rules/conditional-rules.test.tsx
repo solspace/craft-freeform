@@ -1,51 +1,45 @@
-import type { ConditionalRulesProperty } from "@ff-client/types/properties";
+import { PropertyType } from "@ff-client/types/properties";
 import { Combinator } from "@ff-client/types/rules";
-import { act } from "react";
+import { act, type PropsWithChildren } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import ConditionalNotificationRules from "./conditional-rules";
 
-vi.mock("@config/freeform/freeform.config", () => ({
-  Edition: { Express: "express" },
-  default: {
-    editions: { isAtLeast: () => true },
-    limitations: { can: () => true },
-  },
+const fixture = vi.hoisted(() => {
+  const rule = { uid: "rule", send: 0, combinator: "and", conditions: [] };
+  return {
+    rule,
+    dispatch: vi.fn(),
+    state: {
+      form: { id: 1 },
+      rules: { notifications: { initialized: true, items: [rule] } },
+    },
+  };
+});
+
+vi.mock("@components/form-controls/control", () => ({
+  Control: ({ children }: PropsWithChildren) => children,
+}));
+vi.mock("@editor/builder/tabs/rules/conditions/table/condition-table", () => ({
+  ConditionTable: () => null,
+}));
+vi.mock("@editor/store", () => ({
+  useAppDispatch: () => fixture.dispatch,
+}));
+vi.mock("@ff-client/queries/rules", () => ({
+  useQueryNotificationRules: () => ({ isFetched: true, data: [fixture.rule] }),
 }));
 vi.mock("@ff-client/utils/translations", () => ({
   default: (text: string) => text,
 }));
-vi.mock("@editor/store", () => ({ useAppDispatch: () => vi.fn() }));
-vi.mock("@editor/store/slices/translations/translations.hooks", () => ({
-  useTranslations: () => ({ hasTranslation: () => false }),
-}));
 vi.mock("react-redux", () => ({
-  useSelector: (selector: (state: unknown) => unknown) =>
-    selector({
-      form: { id: 1 },
-      rules: {
-        notifications: {
-          initialized: true,
-          items: [
-            {
-              uid: "rule",
-              send: true,
-              combinator: Combinator.Or,
-              conditions: [],
-            },
-          ],
-        },
-      },
-    }),
+  useSelector: (selector: (state: typeof fixture.state) => unknown) =>
+    selector(fixture.state),
 }));
-vi.mock("@ff-client/queries/rules", () => ({
-  useQueryNotificationRules: () => ({
-    data: [{ uid: "rule" }],
-    isFetched: true,
-  }),
-}));
-it("displays the server validation error beside the notification rule editor", () => {
+
+it("shows a persisted zero as Don’t send and writes boolean and combinator choices", () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  fixture.dispatch.mockClear();
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -54,28 +48,38 @@ it("displays the server validation error beside the notification rule editor", (
     act(() =>
       root.render(
         <ConditionalNotificationRules
-          property={
-            {
-              handle: "rule",
-              label: "Notification Rule",
-              required: true,
-            } as ConditionalRulesProperty
-          }
+          property={{ type: PropertyType.ConditionalRules, handle: "rule" }}
           value="rule"
-          context={{ uid: "notification" } as never}
+          context={{
+            uid: "notification",
+            name: "QA",
+            className: "",
+            enabled: false,
+          }}
           updateValue={vi.fn()}
-          errors={["Configure at least one condition for this notification."]}
         />,
       ),
     );
 
-    expect(host.querySelector("li")?.textContent).toBe(
-      "Configure at least one condition for this notification.",
-    );
-    expect(host.querySelector(".errors")?.textContent).toContain(
-      "Notification Rule",
-    );
-    expect(host.querySelectorAll("select")).toHaveLength(2);
+    const [action, match] = host.querySelectorAll("craft-select-rich");
+    expect(action.getAttribute("value")).toBe("skip");
+    expect(match.getAttribute("value")).toBe(Combinator.And);
+
+    Object.assign(action, { value: "send" });
+    Object.assign(match, { value: Combinator.Or });
+    act(() => {
+      action.dispatchEvent(new Event("change", { bubbles: true }));
+      match.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    expect(fixture.dispatch).toHaveBeenNthCalledWith(1, {
+      type: "rules/notifications/modifySend",
+      payload: { ruleUid: "rule", send: true },
+    });
+    expect(fixture.dispatch).toHaveBeenNthCalledWith(2, {
+      type: "rules/notifications/modifyCombinator",
+      payload: { ruleUid: "rule", combinator: Combinator.Or },
+    });
   } finally {
     act(() => root.unmount());
     host.remove();

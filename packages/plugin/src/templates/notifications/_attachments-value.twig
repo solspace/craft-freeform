@@ -1,0 +1,6 @@
+{% if includesAttachments %}
+    <craft-icon name="check" class="ff-template-attachments-check" aria-hidden="true"></craft-icon>
+{% else %}
+    <span class="ff-template-attachments-empty" aria-hidden="true">—</span>
+{% endif %}
+<span class="visually-hidden">{{ (includesAttachments ? 'Yes' : 'No')|t('freeform') }}</span>

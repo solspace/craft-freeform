@@ -1,0 +1,9 @@
+<td class="ff-notification-used-by-cell">
+    {% set count = usage|length %}
+    {% set label = (count == 1 ? '1 template' : '{count} templates')|t('freeform', {count}) %}
+    {% if count %}
+        <craft-button type="button" size="small" aria-haspopup="dialog" data-template-usage-open="{{ panelId }}">{{ label }}</craft-button>
+    {% else %}
+        {{ label }}
+    {% endif %}
+</td>

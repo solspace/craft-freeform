@@ -168,7 +168,7 @@ describe("workflow setup guide", () => {
     await suggest();
     expect(client.save).not.toHaveBeenCalled();
     expect(field("Template Method").textContent).toContain(
-      "Form-specific & Global",
+      "Form-specific & Shared",
     );
     expect(
       field("Formatting Template").querySelector(".ff-recommended-badge"),
@@ -200,7 +200,7 @@ describe("workflow setup guide", () => {
     await checkbox("Template Method");
     expect(field("Template Method")).toBeNull();
     await checkbox("Template Method");
-    expect(field("Template Method").textContent).toContain("Global only");
+    expect(field("Template Method").textContent).toContain("Shared only");
     expect(
       host
         .querySelector('[role="switch"][aria-label="Use Spam Folder"]')
@@ -576,12 +576,12 @@ describe("workflow setup guide", () => {
     await change("Template Method", "global");
     await click("Your workflow");
     await click("Suggested setup");
-    expect(field("Template Method").textContent).toContain("Global only");
+    expect(field("Template Method").textContent).toContain("Shared only");
     window.dispatchEvent(new Event("focus"));
     expect(client.load).toHaveBeenCalledOnce();
     await click("Review");
     expect(host.querySelector(".setup-review")?.textContent).toContain(
-      "Global only",
+      "Shared only",
     );
   });
   it("only creates resources explicitly selected and includes them in review", async () => {

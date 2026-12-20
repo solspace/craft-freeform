@@ -86,12 +86,12 @@ class ReadinessLinks
 
         $identifier = (string) $template['id'];
         $database = ctype_digit($identifier);
-        $path = 'freeform/notifications/'.($database ? 'database' : 'files');
+        $path = 'freeform/notifications/shared/'.($database ? 'database' : 'files');
         $editable = ($this->can)(Freeform::PERMISSION_NOTIFICATIONS_MANAGE) && ($database || $this->allowFileTemplateEdit);
         if (!empty($template['exists']) && $editable && !str_contains($identifier, '/') && !str_contains($identifier, '\\')) {
             $links[] = $this->link('Edit notification template', $path.'/'.rawurlencode($identifier));
         } else {
-            $links[] = $this->link('View notification templates', $path);
+            $links[] = $this->link('View notification templates', 'freeform/notifications/shared');
         }
 
         return $links;

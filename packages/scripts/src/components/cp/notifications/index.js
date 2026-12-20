@@ -1,20 +1,24 @@
 import { getCpNotices, showCpError } from "@lib/cp/notices";
 import { whenCpReady } from "@lib/cp/ready";
+import "@lib/cp/form-template-filters";
 
 const selector = "[data-freeform-record-list]";
 whenCpReady(() => {
   const list = document.querySelector(selector);
+  const deleteDialog = document.querySelector("[data-template-delete-dialog]");
   let pending = false;
+  let deletion;
 
-  async function submit({
-    url,
-    id,
-    deleteRecord,
-    confirmMessage,
-    errorMessage,
-    successMessage,
-  }) {
-    if (pending || (confirmMessage && !window.confirm(confirmMessage))) return;
+  async function submit(action, confirmed = false) {
+    if (pending || deleteDialog?.open) return;
+    const {
+      url,
+      id,
+      deleteRecord,
+      confirmMessage,
+      errorMessage,
+      successMessage,
+    } = action;
 
     const row = Array.from(list.querySelectorAll("tbody tr")).find(
       (candidate) => candidate.dataset.id === String(id),
@@ -23,6 +27,18 @@ whenCpReady(() => {
     const trigger = row.querySelector(
       "[data-record-menu] [slot=invoker], [data-record-delete]",
     );
+
+    if (confirmMessage && !confirmed) {
+      if (deleteDialog) {
+        deletion = { action, trigger };
+        deleteDialog.querySelector(
+          "[data-template-delete-message]",
+        ).textContent = confirmMessage;
+        deleteDialog.open = true;
+        return;
+      }
+      if (!window.confirm(confirmMessage)) return;
+    }
 
     pending = true;
     row.setAttribute("aria-busy", "true");
@@ -78,6 +94,23 @@ whenCpReady(() => {
     }
   }
 
+  deleteDialog
+    ?.querySelector("[data-template-delete-cancel]")
+    .addEventListener("click", () => {
+      deleteDialog.open = false;
+      deletion?.trigger?.focus();
+      deletion = undefined;
+    });
+  deleteDialog
+    ?.querySelector("[data-template-delete-confirm]")
+    .addEventListener("click", () => {
+      if (!deleteDialog.open || !deletion) return;
+      const { action } = deletion;
+      deletion = undefined;
+      deleteDialog.open = false;
+      void submit(action, true);
+    });
+
   window.addEventListener("freeform:record-action", (event) => {
     void submit(event.detail);
   });
@@ -87,6 +120,23 @@ whenCpReady(() => {
     if (action) void submit(action.dataset);
   });
 }, selector);
+
+document.addEventListener("click", (event) => {
+  const trigger = event.target.closest?.("[data-template-usage-open]");
+  if (!trigger) return;
+  const template = document.getElementById(trigger.dataset.templateUsageOpen);
+  if (!(template instanceof HTMLTemplateElement)) return;
+
+  const content = template.content.cloneNode(true);
+  const close = content.querySelector("[data-template-usage-close]");
+  const slideout = new Craft.Slideout(content, {
+    autoOpen: false,
+    triggerElement: trigger,
+  });
+  close.addEventListener("click", () => slideout.close());
+  slideout.on("close", () => slideout.destroy());
+  slideout.open();
+});
 
 const collator = new Intl.Collator(document.documentElement.lang || undefined, {
   numeric: true,
@@ -99,7 +149,7 @@ const normalize = (text) =>
     .replace(/\p{M}/gu, "")
     .replace(/[‘’]/g, "'");
 const identifier = (row) =>
-  row.cells[1].querySelector("code")?.textContent ?? "";
+  row.querySelector(".ff-notification-filename-cell code")?.textContent ?? "";
 
 function updateTemplates() {
   const input = document.getElementById("ff-template-search");
@@ -131,14 +181,28 @@ function updateTemplates() {
 
   const query = input.querySelector("input")?.value ?? input.value ?? "";
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const storage = document.getElementById("ff-template-storage")?.value;
   let matches = 0;
   for (const row of rows) {
     const description =
       row.querySelector(".ff-notification-description-cell")?.textContent ?? "";
+    const wrapper =
+      row.querySelector("[data-template-wrapper-name]")?.textContent ?? "";
+    const pdfNames =
+      row.querySelector("[data-template-pdf-names]")?.textContent ?? "";
+    const heading =
+      row.querySelector(".ff-notification-name-cell")?.textContent ??
+      row.dataset.name ??
+      "";
+    const id = row
+      .querySelector(".ff-notification-id-cell")
+      ?.textContent.trim();
     const text = normalize(
-      `${row.cells[0].textContent} ${identifier(row)} ${description}`,
+      `${heading} ${id ? `#${id}` : ""} ${identifier(row)} ${description} ${wrapper} ${pdfNames}`,
     );
-    row.hidden = !terms.every((term) => text.includes(term));
+    row.hidden =
+      (storage && row.dataset.storage !== storage) ||
+      !terms.every((term) => text.includes(term));
     if (!row.hidden) matches++;
   }
   input.closest("#ff-template-tools").hidden = rows.length === 0;
@@ -150,7 +214,11 @@ document.addEventListener("input", (event) => {
   if (event.target.closest?.("#ff-template-search")) updateTemplates();
 });
 document.addEventListener("change", (event) => {
-  if (event.target.closest?.("#ff-template-search, #ff-template-sort")) {
+  if (
+    event.target.closest?.(
+      "#ff-template-search, #ff-template-sort, #ff-template-storage",
+    )
+  ) {
     updateTemplates();
   }
 });

@@ -1,0 +1,169 @@
+{% extends "freeform/notifications/_layout" %}
+
+{% set title = 'Form Templates'|t('freeform') %}
+{% set indexUrl = cpUrl('freeform/notifications/form-templates') %}
+{% set crumbs = [
+    { label: craft.freeform.name, url: cpUrl('freeform') },
+    { label: 'Email Notifications'|t('freeform'), url: cpUrl('freeform/notifications') },
+    { label: title },
+] %}
+
+{% set content %}
+    {% if hasTemplates %}
+        {% set usageOptions = {
+            '': {label: 'Any usage', icon: 'list'},
+            enabled: {label: 'Enabled notifications', status: 'live'},
+            disabled: {label: 'Disabled notifications', status: 'disabled'},
+            unused: {label: 'No builder references', icon: 'link-slash'},
+        } %}
+        <form method="get" action="{{ indexUrl }}" class="ff-form-template-filters" data-form-template-filters>
+            <craft-input-search id="form-template-search" name="search" value="{{ filters.search }}"
+                label="{{ 'Search templates'|t('freeform') }}"
+                placeholder="{{ 'Search templates…'|t('freeform') }}"></craft-input-search>
+            <craft-select-rich name="form" label="{{ 'Form'|t('freeform') }}" label-sr-only>
+                <craft-option value="" {{ filters.form == '' ? 'selected' }}>
+                    <span class="ff-form-template-option"><craft-icon name="rectangle-list" aria-hidden="true"></craft-icon><span>{{ 'All forms'|t('freeform') }}</span></span>
+                </craft-option>
+                {% for id, name in forms %}
+                    <craft-option value="{{ id }}" {{ filters.form == id ~ '' ? 'selected' }}>
+                        {% include 'freeform/notifications/_form-name' with {name, appearance: formAppearance[id] ?? {}} only %}
+                    </craft-option>
+                {% endfor %}
+            </craft-select-rich>
+            <craft-select-rich name="type" label="{{ 'Notification type'|t('freeform') }}" label-sr-only>
+                <craft-option value="" {{ filters.type == '' ? 'selected' }}>
+                    <span class="ff-form-template-option">
+                        {% include 'freeform/notifications/_filter-icon' with {icon: 'bell'} only %}
+                        <span>{{ 'All notification types'|t('freeform') }}</span>
+                    </span>
+                </craft-option>
+                {% for type, name in types %}
+                    {% set badge = typeBadges[type] ?? {icon: 'bell'} %}
+                    <craft-option value="{{ type }}" {{ filters.type == type ? 'selected' }}>
+                        <span class="ff-form-template-option">
+                            {% include 'freeform/notifications/_filter-icon' with {icon: badge.icon, tile: badge.fill is defined, color: badge.fill ?? null} only %}
+                            <span>{{ name }}</span>
+                        </span>
+                    </craft-option>
+                {% endfor %}
+            </craft-select-rich>
+            <craft-select-rich name="usage" label="{{ 'Usage'|t('freeform') }}" label-sr-only>
+                {% for value, option in usageOptions %}
+                    <craft-option value="{{ value }}" {{ filters.usage == value ? 'selected' }}>
+                        <span class="ff-form-template-option">
+                            <span class="ff-form-template-option-icon" aria-hidden="true">
+                                {% if option.status is defined %}
+                                    {{ statusIndicator(option.status, {label: null}) }}
+                                {% else %}
+                                    <craft-icon name="{{ option.icon }}"></craft-icon>
+                                {% endif %}
+                            </span>
+                            <span>{{ option.label|t('freeform') }}</span>
+                        </span>
+                    </craft-option>
+                {% endfor %}
+            </craft-select-rich>
+            <a href="{{ indexUrl }}" class="ff-form-template-clear" data-form-template-clear{% if not (filters.search or filters.form or filters.type or filters.usage) %} hidden{% endif %}>{{ 'Clear filters'|t('freeform') }}</a>
+        </form>
+        <p role="status" data-form-template-filter-error hidden>{{ 'Could not update the template list.'|t('freeform') }}</p>
+    {% endif %}
+
+    {% include 'freeform/notifications/_form-template-results' %}
+{% endset %}
+
+{% css %}
+.ff-form-template-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--c-spacing-md);
+    margin-block-end: var(--c-spacing-lg);
+}
+.ff-form-template-filters > craft-input-search {
+    flex: 2 1 20rem;
+    min-inline-size: min(100%, 16rem);
+}
+.ff-form-template-filters > craft-select-rich {
+    flex: 1 1 13rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+.ff-form-template-filters > craft-select-rich[name="form"] {
+    flex-basis: 16rem;
+}
+.ff-form-template-clear:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2rem;
+}
+.ff-form-template-option > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+craft-select-invoker > .ff-form-template-option {
+    max-inline-size: calc(100% - 1.5rem);
+}
+.ff-form-template-option-icon {
+    display: inline-grid;
+    flex: 0 0 1em;
+    place-items: center;
+}
+.ff-form-template-option-icon > craft-icon[name="link-slash"],
+.ff-form-template-unreferenced > craft-icon[name="link-slash"] {
+    --c-icon-size: 0.625rem;
+    flex-shrink: 0;
+}
+.ff-form-template-table {
+    table-layout: fixed;
+}
+.ff-form-template-table .ff-form-template-name-column {
+    width: 19%;
+}
+.ff-form-template-table .ff-form-template-form-column {
+    width: 23%;
+}
+.ff-form-template-table .ff-form-template-wrapper-column {
+    width: 12%;
+}
+.ff-form-template-table .ff-form-template-pdfs-column {
+    width: 14%;
+}
+.ff-form-template-table .ff-form-template-attachments-column {
+    width: 9rem;
+    white-space: normal;
+}
+.ff-form-template-table .ff-form-template-usage-column {
+    width: auto;
+}
+@media (max-width: 900px) {
+    [data-form-template-results] > .tablepane {
+        overflow-x: auto;
+    }
+    .ff-form-template-table {
+        min-inline-size: 55rem;
+    }
+    .ff-form-template-table .ff-form-template-attachments-column {
+        width: 5.5rem;
+    }
+}
+.ff-form-template-table tbody :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.ff-form-template-table .ff-form-template-multiple-uses > :is(th, td) {
+    padding-block: var(--c-spacing-lg);
+}
+.ff-form-template-unreferenced {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-spacing-sm);
+    color: var(--c-text-quiet);
+}
+.ff-form-template-unreferenced > span {
+    font-style: italic;
+}
+.ff-form-template-unreferenced > craft-button {
+    flex-shrink: 0;
+}
+{% endcss %}

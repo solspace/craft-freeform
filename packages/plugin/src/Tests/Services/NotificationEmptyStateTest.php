@@ -25,35 +25,27 @@ class NotificationEmptyStateTest extends TestCase
 {
     use UsesCraft6Container;
 
-    #[TestWith(['form', 'files_database', 'wrappers'])]
-    #[TestWith(['form', 'database', 'wrappers'])]
-    #[TestWith(['global', 'database', 'database'])]
-    #[TestWith(['all', 'files', 'files'])]
-    public function testNotificationsEntryRouteUsesAnEnabledDestination(string $method, string $storage, string $destination): void
+    #[TestWith(['form', 'form-templates'])]
+    #[TestWith(['global', 'shared'])]
+    #[TestWith(['all', 'shared'])]
+    public function testNotificationsEntryRouteUsesAnEnabledDestination(string $method, string $destination): void
     {
         self::assertSame(
             'freeform/notifications/'.$destination,
-            NotificationsPageController::navigationTarget($method, $storage),
+            NotificationsPageController::navigationTarget($method),
         );
     }
 
-    #[TestWith(['form', 'files_database', false, false])]
-    #[TestWith(['form', 'files', false, false])]
-    #[TestWith(['form', 'database', false, false])]
-    #[TestWith(['global', 'files_database', true, true])]
-    #[TestWith(['all', 'files_database', true, true])]
+    #[TestWith(['form', 'files_database', false, true])]
     #[TestWith(['global', 'files', true, false])]
-    #[TestWith(['all', 'database', false, true])]
-    public function testNotificationNavigationMatchesMethodAndStorage(string $method, string $storage, bool $files, bool $database): void
+    #[TestWith(['global', 'database', true, false])]
+    #[TestWith(['all', 'files_database', true, true])]
+    public function testNotificationNavigationMatchesTemplateScope(string $method, string $storage, bool $shared, bool $forms): void
     {
         $items = $this->navigation($method, $storage)['notifications']['subnav'];
-        self::assertSame($files, isset($items['files']));
-        self::assertSame($database, isset($items['database']));
+        self::assertSame($shared, isset($items['shared']));
+        self::assertSame($forms, isset($items['form-templates']));
         self::assertArrayHasKey('wrappers', $items);
-        if ('form' === $method) {
-            self::assertArrayNotHasKey('files', $items);
-            self::assertArrayNotHasKey('database', $items);
-        }
     }
 
     #[TestWith([['freeform-pdfTemplatesAccess'], true, true, false])]
@@ -64,8 +56,8 @@ class NotificationEmptyStateTest extends TestCase
         $items = $this->navigation('form', 'files_database', $permissions, $pro)['notifications']['subnav'] ?? [];
         self::assertSame($pdfVisible, isset($items['pdf-templates']));
         self::assertSame($wrappersVisible, isset($items['wrappers']));
-        self::assertArrayNotHasKey('files', $items);
-        self::assertArrayNotHasKey('database', $items);
+        self::assertArrayNotHasKey('shared', $items);
+        self::assertSame($wrappersVisible, isset($items['form-templates']));
     }
 
     #[TestWith(['files', '/admin/freeform/notifications/files/new'])]

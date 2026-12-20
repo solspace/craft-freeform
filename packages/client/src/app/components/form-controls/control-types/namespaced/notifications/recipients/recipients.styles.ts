@@ -21,6 +21,32 @@ export const RecipientWrapper = styled.ul`
 
 export const AddRecipientButton = AddButtonArea;
 
+export const InlineAddRecipientButton = styled.button`
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: var(--c-spacing-xs);
+  margin-inline-end: var(--c-spacing-xs);
+  padding: var(--c-spacing-xs) var(--c-spacing-sm);
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: transparent;
+  color: var(--c-text-link);
+  font: inherit;
+  font-size: var(--c-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--c-color-neutral-fill-quiet);
+  }
+
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+  }
+`;
+
 export const Icon = styled.div`
   display: flex;
   justify-content: center;
@@ -68,26 +94,34 @@ export const EmailInput = styled.input`
 
 export const Button = styled.button`
   display: flex;
+  align-self: center;
   align-items: center;
   justify-content: center;
-  padding: 0 10px;
+  flex: 0 0 var(--c-size-control-sm);
+  block-size: var(--c-size-control-sm);
+  margin-inline: var(--c-spacing-xs);
+  padding: 0;
   border: 0;
-  color: ${colors.muted};
+  border-radius: var(--c-radius-sm);
+  color: var(--c-text-quiet);
   background: transparent;
+  cursor: pointer;
   opacity: 0;
 
-  transform: rotate(-40deg);
-  transition: all 0.2s ease-out;
+  &:hover,
+  &:focus-visible {
+    color: var(--c-color-danger-on-quiet);
+    background-color: var(--c-color-danger-fill-quiet);
+  }
 
-  &:hover { color: ${colors.text}; }
-
-  &:focus {
-    outline: none;
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: -1px;
   }
 
   svg {
-    width: 20px;
-    height: 20px;
+    width: 14px;
+    height: 14px;
   }
 `;
 
@@ -106,7 +140,6 @@ export const RecipientItem = styled.li`
 
   &:hover, &:focus-within {
     ${Button} {
-      transform: rotate(0deg);
       opacity: 1;
     }
   }

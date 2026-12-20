@@ -173,19 +173,15 @@ class CpPagesTest extends TestCase
         self::assertSame('PHP 8.5 & more', DiagnosticsPageContext::reportText(' <b>PHP</b> 8.5 &amp; more '));
     }
 
-    public function testNotificationsLandOnTheConfiguredTemplateType(): void
+    public function testNotificationsLandOnTheConfiguredTemplateScope(): void
     {
         self::assertSame(
-            'freeform/notifications/wrappers',
-            NotificationsPageController::navigationTarget(Settings::EMAIL_TEMPLATE_METHOD_FORM, Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE),
+            'freeform/notifications/form-templates',
+            NotificationsPageController::navigationTarget(Settings::EMAIL_TEMPLATE_METHOD_FORM),
         );
         self::assertSame(
-            'freeform/notifications/database',
-            NotificationsPageController::navigationTarget('other', Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE),
-        );
-        self::assertSame(
-            'freeform/notifications/files',
-            NotificationsPageController::navigationTarget('other', 'files'),
+            'freeform/notifications/shared',
+            NotificationsPageController::navigationTarget(Settings::EMAIL_TEMPLATE_METHOD_ALL),
         );
     }
 

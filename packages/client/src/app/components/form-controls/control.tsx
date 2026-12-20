@@ -6,6 +6,7 @@ import type { PropsWithChildren } from "react";
 import { ControlBlock } from "./control.block";
 
 type Props = {
+  className?: string;
   property?: Property;
   label?: string;
   handle?: string;
@@ -23,6 +24,7 @@ type Props = {
 
 export const Control: React.FC<PropsWithChildren<Props>> = ({
   children,
+  className,
   property,
   label,
   handle,
@@ -46,6 +48,7 @@ export const Control: React.FC<PropsWithChildren<Props>> = ({
 
   return (
     <ControlBlock
+      className={className}
       edition={edition}
       label={property?.label || label}
       handle={resolvedHandle}

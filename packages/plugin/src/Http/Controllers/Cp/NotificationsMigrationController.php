@@ -36,7 +36,11 @@ final class NotificationsMigrationController
         }
 
         $removeDbNotifications = (bool) $request->post('removeDbNotifications');
+        $validated = $request->validate([
+            'templateIds' => ['sometimes', 'required', 'array', 'min:1'],
+            'templateIds.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
 
-        return $this->jsonPayload(['success' => $this->migrator->migrate($removeDbNotifications)]);
+        return $this->jsonPayload(['success' => $this->migrator->migrate($removeDbNotifications, $validated['templateIds'] ?? null)]);
     }
 }

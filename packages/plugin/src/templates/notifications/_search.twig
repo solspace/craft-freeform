@@ -14,7 +14,7 @@
     {% endfor %}
 {% endfor %}
 
-<div class="ff-template-toolbar">
+<div class="ff-template-toolbar{% if wideSearch|default(false) %} ff-template-toolbar--wide{% endif %}">
     <div id="ff-template-tools">
         <div class="ff-template-search">
             <craft-input-search id="ff-template-search"
@@ -23,11 +23,32 @@
                    placeholder="{{ 'Search templates…'|t('freeform') }}"
                    data-no-results="{{ 'No results found.'|t('freeform') }}"></craft-input-search>
         </div>
+        {% if showStorageFilter|default(false) %}
+            <div class="ff-template-storage-filter">
+                <craft-select-rich id="ff-template-storage" label="{{ 'Storage'|t('freeform') }}" label-sr-only>
+                    <craft-option value="" selected>
+                        <span class="ff-template-option">
+                            {% include 'freeform/notifications/_filter-icon' with {icon: 'layer-group'} only %}
+                            <span>{{ 'All storage types'|t('freeform') }}</span>
+                        </span>
+                    </craft-option>
+                    {% for type in ['files', 'database'] %}
+                        <craft-option value="{{ type }}">
+                            {% set isFile = type == 'files' %}
+                            <span class="ff-template-option">
+                                {% include 'freeform/notifications/_filter-icon' with {icon: isFile ? 'file' : 'database', tile: true, color: isFile ? null : 'blue'} only %}
+                                <span>{{ (isFile ? 'File' : 'Database')|t('freeform') }}</span>
+                            </span>
+                        </craft-option>
+                    {% endfor %}
+                </craft-select-rich>
+            </div>
+        {% endif %}
         <div class="ff-template-sort">
             <craft-select-rich id="ff-template-sort" label="{{ 'Sort templates'|t('freeform') }}" label-sr-only>
                 {% for option in sortOptions %}
                     <craft-option value="{{ option.value }}" {{ option.value == 'name:asc' ? 'selected' }}>
-                        <span class="ff-template-sort-option"><craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>{{ option.label }}</span>
+                        <span class="ff-template-option"><craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>{{ option.label }}</span>
                     </craft-option>
                 {% endfor %}
             </craft-select-rich>
@@ -66,13 +87,28 @@
     margin-inline-start: 0;
 }
 
+@media (min-width: 61rem) {
+    [data-freeform-native-screen] .ff-template-toolbar--wide #ff-template-tools {
+        inline-size: min(56rem, 100%);
+    }
+
+    [data-freeform-native-screen] .ff-template-toolbar--wide:has(> craft-button) #ff-template-tools {
+        inline-size: min(56rem, calc(100% - 9.5rem));
+    }
+}
+
 .ff-template-search {
     flex: 1 1 12rem;
     min-inline-size: 0;
 }
 
-.ff-template-search craft-input-search, .ff-template-sort craft-select-rich {
+.ff-template-search craft-input-search,
+#ff-template-tools craft-select-rich {
     inline-size: 100%;
+}
+
+.ff-template-storage-filter {
+    flex: 0 1 11rem;
 }
 
 .ff-template-sort {
@@ -80,7 +116,7 @@
     min-inline-size: 0;
 }
 
-.ff-template-sort-option {
+.ff-template-option {
     display: inline-flex;
     align-items: center;
     gap: var(--c-spacing-sm);

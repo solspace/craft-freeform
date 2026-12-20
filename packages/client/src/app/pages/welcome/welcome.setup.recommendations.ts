@@ -92,8 +92,8 @@ export const recommendationsFor = (
       "Site setting",
       choices([
         ["form", "Form-specific only"],
-        ["global", "Global only"],
-        ["all", "Form-specific & Global"],
+        ["global", "Shared only"],
+        ["all", "Form-specific & Shared"],
       ]),
     );
   }

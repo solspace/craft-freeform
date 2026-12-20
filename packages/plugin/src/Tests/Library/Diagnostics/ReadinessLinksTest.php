@@ -23,7 +23,7 @@ class ReadinessLinksTest extends TestCase
     public function testGlobalTemplatesAndFormNotificationsHaveDifferentEditors(): void
     {
         $issue = ['context' => ['formId' => 7], 'template' => ['id' => '12', 'formId' => 0, 'exists' => true]];
-        $this->assertSame(['freeform/forms/7/notifications', 'freeform/notifications/database/12'], array_column($this->links()->getLinks($issue, 'notifications'), 'url'));
+        $this->assertSame(['freeform/forms/7/notifications', 'freeform/notifications/shared/database/12'], array_column($this->links()->getLinks($issue, 'notifications'), 'url'));
         $issue['template']['formId'] = 7;
         $this->assertSame(['freeform/forms/7/notifications'], array_column($this->links()->getLinks($issue, 'notifications'), 'url'));
         $issue['template']['formId'] = 8;
@@ -52,11 +52,11 @@ class ReadinessLinksTest extends TestCase
     public function testFileNamesAreEncodedAndMissingTemplatesLinkToTheIndex(): void
     {
         $issue = ['context' => [], 'template' => ['id' => 'Team #1.twig', 'exists' => true]];
-        $this->assertSame(['freeform/notifications/files/Team%20%231.twig'], array_column($this->links()->getLinks($issue, 'notifications'), 'url'));
+        $this->assertSame(['freeform/notifications/shared/files/Team%20%231.twig'], array_column($this->links()->getLinks($issue, 'notifications'), 'url'));
         $issue['template']['exists'] = false;
-        $this->assertSame(['freeform/notifications/files'], array_column($this->links()->getLinks($issue, 'notifications'), 'url'));
+        $this->assertSame(['freeform/notifications/shared'], array_column($this->links()->getLinks($issue, 'notifications'), 'url'));
         $issue['template']['exists'] = true;
-        $this->assertSame(['freeform/notifications/files'], array_column($this->links(allowFileTemplateEdit: false)->getLinks($issue, 'notifications'), 'url'));
+        $this->assertSame(['freeform/notifications/shared'], array_column($this->links(allowFileTemplateEdit: false)->getLinks($issue, 'notifications'), 'url'));
     }
 
     public function testLinksRespectAccessAndIndividualFormPermissions(): void
@@ -69,7 +69,7 @@ class ReadinessLinksTest extends TestCase
         $this->assertSame([], $this->links($permissions)->getLinks($issue, 'uploads'));
         $issue = ['context' => ['formId' => 7], 'template' => ['id' => '12', 'formId' => 0, 'exists' => true]];
         $this->assertSame([], $this->links([])->getLinks($issue, 'notifications'));
-        $this->assertSame(['freeform/notifications/database'], array_column($this->links([Freeform::PERMISSION_NOTIFICATIONS_ACCESS])->getLinks($issue, 'notifications'), 'url'));
+        $this->assertSame(['freeform/notifications/shared'], array_column($this->links([Freeform::PERMISSION_NOTIFICATIONS_ACCESS])->getLinks($issue, 'notifications'), 'url'));
     }
 
     public function testIntegrationAndQueueLinksRespectPermissions(): void

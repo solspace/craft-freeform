@@ -91,16 +91,20 @@ class NotificationTemplate implements IdentificatorInterface
 
     public static function fromFile(string $filePath, bool $failOnError = true): self
     {
-        $template = new self();
+        return self::fromContent(file_get_contents($filePath), pathinfo($filePath, \PATHINFO_FILENAME), $failOnError);
+    }
 
-        $template->templateData = file_get_contents($filePath);
-        $template->handle = pathinfo($filePath, \PATHINFO_FILENAME);
+    public static function fromContent(string $content, string $handle, bool $failOnError = true): self
+    {
+        $template = new self();
+        $template->templateData = $content;
+        $template->handle = $handle;
         $template->id = $template->handle;
         $template->uid = $template->handle;
 
         $name = $template->getMetadata('templateName');
         if (!$name) {
-            $name = StringHelper::camelize(StringHelper::humanize(pathinfo($filePath, \PATHINFO_FILENAME)));
+            $name = StringHelper::camelize(StringHelper::humanize($handle));
         }
 
         $template->name = $name;

@@ -18,6 +18,7 @@ use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
+use Solspace\Freeform\Library\Cp\NotificationTemplateAssetUsage;
 use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
@@ -57,7 +58,7 @@ final class PdfTemplatesPageController
     use RendersCpTemplates;
     use RespondsWithSerializedJson;
 
-    public function index(): CpScreenResponse|Response
+    public function index(NotificationTemplateAssetUsage $usage): CpScreenResponse|Response
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_ACCESS);
         SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationIndexLegacyAsset::class);
@@ -83,6 +84,7 @@ final class PdfTemplatesPageController
         return $this->renderCpScreen('freeform/pdf-templates', [
             'title' => Freeform::t('PDF Templates'),
             'templates' => $templates,
+            'templateUsage' => $templates ? $usage->assignments('pdfs') : [],
             'readOnly' => false,
         ]);
     }

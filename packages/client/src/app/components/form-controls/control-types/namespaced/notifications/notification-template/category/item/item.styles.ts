@@ -70,8 +70,27 @@ export const TemplateCard = styled.li`
     background: var(--c-color-accent-fill-quiet);
     border-color: var(--c-color-accent-border-normal);
 
-    ${ButtonGroup} { background: transparent; }
-    ${Button} { color: inherit; background: transparent; }
-    ${Button}:hover { background: var(--c-color-accent-fill-normal); color: var(--c-color-accent-on-normal); }
+    ${ButtonGroup} {
+      background: color-mix(
+        in oklab,
+        var(--c-color-accent-fill-quiet) 82%,
+        var(--c-color-accent-fill-loud)
+      );
+    }
+
+    ${Button} {
+      color: inherit;
+      background: transparent;
+
+      &:not([data-danger]):is(:hover, :focus-visible) {
+        background: var(--c-color-accent-fill-normal);
+        color: var(--c-color-accent-on-normal);
+      }
+    }
+  }
+
+  ${Button}[data-danger]:is(:hover, :focus-visible) {
+    background: var(--c-color-danger-fill-quiet);
+    color: var(--c-color-danger-on-quiet);
   }
 `;

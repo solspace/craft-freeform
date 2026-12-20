@@ -1,5 +1,0 @@
-import{B as e,O as t,V as n,k as r}from"./index-CKlH8q5j.js";import{l as i}from"./mixins-DEMI0V0u.js";import{l as a,u as o}from"./variables-B8pl6cf7.js";var s=a.div`
-  height: ${({$fullHeight:e})=>e?`100%`:`auto`};
-  min-height: 0;
-
-`,c=o(),l=({value:a,menu:o,statusbar:l,toolbar:d,updateValue:f,fullHeight:p=!1})=>{let{metadata:{tinymce:{stylesPath:m,...h}}}=i;return(0,c.jsx)(n,{children:(0,c.jsx)(e,{children:(0,c.jsx)(s,{className:`ff-tinymce-editor`,$fullHeight:p,children:(0,c.jsx)(t,{init:{...h,color_map:r(),...p?{height:`100%`,resize:!1}:{},menubar:o,statusbar:l,promotion:!1,content_css:m,relative_urls:!1,remove_script_host:!1},value:a,onEditorChange:f,plugins:u,toolbar:d,licenseKey:`gpl`})})})})},u=[`autolink`,`code`,`codesample`,`image`,`link`,`lists`,`media`,`searchreplace`,`table`];export{l as WysiwygEditor};

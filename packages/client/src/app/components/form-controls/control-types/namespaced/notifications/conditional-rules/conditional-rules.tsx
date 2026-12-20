@@ -154,44 +154,54 @@ const ConditionalNotificationRules: React.FC<
     updateValue,
   ]);
 
+  const action = (
+    <RuleSelect
+      key="action"
+      label="Rule action"
+      value={(rule?.send ?? true) ? "send" : "skip"}
+      options={sendOptions}
+      disabled={!rule}
+      onChange={(value) =>
+        dispatch(
+          notificationRuleActions.modifySend({
+            ruleUid: rule.uid,
+            send: value === "send",
+          }),
+        )
+      }
+    />
+  );
+  const match = (
+    <RuleSelect
+      key="match"
+      label="Rule matching"
+      value={rule?.combinator ?? Combinator.Or}
+      options={matchOptions}
+      disabled={!rule}
+      onChange={(value) =>
+        dispatch(
+          notificationRuleActions.modifyCombinator({
+            ruleUid: rule.uid,
+            combinator: value,
+          }),
+        )
+      }
+    />
+  );
+  const summaryControls: Record<string, React.ReactNode> = {
+    "{action}": action,
+    "{match}": match,
+  };
+  const summary = translate(
+    "{action} a notification when {match} of the following rules match:",
+  )
+    .split(/(\{action\}|\{match\})/)
+    .map((part) => summaryControls[part] ?? part);
+
   return (
     <Control property={property} errors={errors}>
       <ConditionalRulesLayout>
-        <RuleSummary>
-          <RuleSelect
-            label="Rule action"
-            value={(rule?.send ?? true) ? "send" : "skip"}
-            options={sendOptions}
-            disabled={!rule}
-            onChange={(value) =>
-              dispatch(
-                notificationRuleActions.modifySend({
-                  ruleUid: rule.uid,
-                  send: value === "send",
-                }),
-              )
-            }
-          />
-
-          {translate("a notification when")}
-
-          <RuleSelect
-            label="Rule matching"
-            value={rule?.combinator ?? Combinator.Or}
-            options={matchOptions}
-            disabled={!rule}
-            onChange={(value) =>
-              dispatch(
-                notificationRuleActions.modifyCombinator({
-                  ruleUid: rule.uid,
-                  combinator: value,
-                }),
-              )
-            }
-          />
-
-          {translate("of the following rules match:")}
-        </RuleSummary>
+        <RuleSummary>{summary}</RuleSummary>
 
         <ConditionTable
           editableTable

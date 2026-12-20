@@ -10,6 +10,7 @@ const fixture = vi.hoisted(() => {
   return {
     rule,
     dispatch: vi.fn(),
+    translate: vi.fn((text: string) => text),
     state: {
       form: { id: 1 },
       rules: { notifications: { initialized: true, items: [rule] } },
@@ -30,7 +31,7 @@ vi.mock("@ff-client/queries/rules", () => ({
   useQueryNotificationRules: () => ({ isFetched: true, data: [fixture.rule] }),
 }));
 vi.mock("@ff-client/utils/translations", () => ({
-  default: (text: string) => text,
+  default: fixture.translate,
 }));
 vi.mock("react-redux", () => ({
   useSelector: (selector: (state: typeof fixture.state) => unknown) =>
@@ -83,6 +84,48 @@ it("shows a persisted zero as Don’t send and writes boolean and combinator cho
   } finally {
     act(() => root.unmount());
     host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps the rule controls in the order of the translated sentence", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  fixture.translate.mockImplementation((text) =>
+    text.startsWith("{action}")
+      ? "Wenn {match} Regeln zutreffen: {action}"
+      : text,
+  );
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+
+  try {
+    act(() =>
+      root.render(
+        <ConditionalNotificationRules
+          property={{ type: PropertyType.ConditionalRules, handle: "rule" }}
+          value="rule"
+          context={{
+            uid: "notification",
+            name: "QA",
+            className: "",
+            enabled: false,
+          }}
+          updateValue={vi.fn()}
+        />,
+      ),
+    );
+
+    const controls = Array.from(host.querySelectorAll("craft-select-rich"));
+    expect(controls.map((control) => control.getAttribute("label"))).toEqual([
+      "Rule matching",
+      "Rule action",
+    ]);
+    expect(host.textContent).not.toMatch(/\{(?:action|match)\}/);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    fixture.translate.mockReset();
     vi.unstubAllGlobals();
   }
 });

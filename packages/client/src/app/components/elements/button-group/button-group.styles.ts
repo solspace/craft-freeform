@@ -84,6 +84,14 @@ export const Button = styled.button`
     height: 14px;
     line-height: 1;
     svg { display: block; width: 14px; height: 14px; }
+    craft-icon {
+      --c-icon-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+    }
   }
   > span[data-label] {
     display: grid;

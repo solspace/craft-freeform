@@ -4,6 +4,7 @@ import {
   SlideoutFooter,
   SlideoutHeader,
 } from "@components/slideouts/slideout.styles";
+import { SlideoutButton } from "@components/slideouts/slideout-button";
 import translate from "@ff-client/utils/translations";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -17,27 +18,6 @@ import { PropertyPreview } from "./property-preview";
 import { PreviewSurface } from "./property-preview.styles";
 
 const Trigger = styled(PreviewSurface)``;
-
-const FinishButton = styled.button.attrs({
-  type: "button",
-  className: "btn submit",
-})`
-  && {
-    --primary-button-bg: var(--c-color-accent-fill-loud);
-    --primary-button-bg--hover: hsl(from var(--c-color-accent-fill-loud) h s calc(l - 5));
-    --primary-button-bg--active: hsl(from var(--c-color-accent-fill-loud) h s calc(l - 10));
-    --primary-button-text-color: var(--c-color-accent-on-loud);
-    --primary-button-border: 1px solid transparent;
-    --primary-button-border--hover: 1px solid transparent;
-    --primary-button-border--active: 1px solid transparent;
-    background: var(--c-color-accent-fill-loud);
-    border: 1px solid transparent;
-    color: var(--c-color-accent-on-loud);
-  }
-  &&:hover {
-    background: hsl(from var(--c-color-accent-fill-loud) h s calc(l - 5));
-  }
-`;
 
 const EditorBody = styled.div<{ $fillEditor: boolean }>`
   display: flex;
@@ -166,19 +146,17 @@ export const PreviewSlideout: React.FC<Props> = ({
                 {children}
               </EditorBody>
               <SlideoutFooter>
-                <button
-                  type="button"
-                  className="btn"
+                <SlideoutButton
                   onClick={() => {
                     cancelled.current = true;
                     close();
                   }}
                 >
                   {translate("Cancel")}
-                </button>
-                <FinishButton onClick={close}>
+                </SlideoutButton>
+                <SlideoutButton variant="primary" onClick={close}>
                   {translate("Finish & Close")}
-                </FinishButton>
+                </SlideoutButton>
               </SlideoutFooter>
             </SlideoutContainer>
           )}

@@ -1,3 +1,4 @@
+import { sectionHeading } from "@ff-client/styles/craft6";
 import { spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
@@ -8,8 +9,10 @@ export const FormFieldsWrapper = styled.div`
 `;
 
 export const FormFieldsTitle = styled.h2`
+  ${sectionHeading}
+  font-size: var(--c-text-base);
   margin: 0;
-  padding: 0 0 5px;
+  padding: 0;
 `;
 
 export const FormFieldsContent = styled.div`
@@ -27,18 +30,19 @@ export const FormFieldsToggle = styled.button`
   align-items: center;
   justify-content: space-between;
   gap: ${spacings.sm};
+  min-height: var(--c-size-control-md);
   width: 100%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid var(--link-color, #1f5fea);
-    outline-offset: 3px;
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: var(--c-focus-outline-offset);
   }
 `;
 
@@ -53,9 +57,9 @@ export const FormFieldsChevron = styled.span`
   transition: transform 0.15s ease;
 
   svg {
+    display: block;
     fill: currentColor;
     height: 12px;
-    fill: currentColor;
   }
 
   [aria-expanded="true"] > & {

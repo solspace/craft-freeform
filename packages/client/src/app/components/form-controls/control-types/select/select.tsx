@@ -68,6 +68,7 @@ const Select: React.FC<ControlType<SelectProperty>> = ({
           showSelectedIcon={
             property.handle === "formattingTemplate" ||
             property.handle === "defaultStatus" ||
+            property.handle === "type" ||
             property.handle === "typeClass"
           }
           onChange={updateValue}

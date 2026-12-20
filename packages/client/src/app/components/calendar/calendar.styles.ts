@@ -13,13 +13,12 @@ export const Calendar = styled.div`
     display: flex;
     align-items: center;
 
-    craft-input {
-      inline-size: 100%;
-
+    &.react-datepicker__view-calendar-icon > input {
+      padding-inline-start: calc(var(--c-spacing-lg) * 2);
     }
 
-    &:has(.react-datepicker__calendar-icon) craft-input {
-      --c-input-spacing-inline: calc(var(--c-spacing-lg) * 2);
+    &:has(.react-datepicker__close-icon) > input {
+      padding-inline-end: calc(var(--c-spacing-lg) * 2);
     }
 
     .react-datepicker__calendar-icon {

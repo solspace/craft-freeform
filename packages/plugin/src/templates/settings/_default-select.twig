@@ -1,6 +1,25 @@
+{% macro processingDisplay(item, name, readOnly) %}
+    {% set icons = {button: 'rectangle', overlay: 'layer-group', both: 'clone', none: 'circle-minus'} %}
+    <craft-radio-group appearance="button-group" role="radiogroup" aria-label="{{ item.label|t('freeform') }}">
+        {% for option in item.options.toArray() %}
+            {% set id = 'ff-default-processing-display-' ~ option.value %}
+            <div>
+                <craft-radio>
+                    <input {{ attr({type: 'radio', class: 'radio', slot: 'input', id: id, name: name, value: option.value, checked: option.value is same as(item.value), disabled: readOnly}) }}>
+                    <label slot="label" for="{{ id }}">
+                        <span class="ff-defaults-option">
+                            <craft-icon name="{{ icons[option.value] }}" aria-hidden="true"></craft-icon>
+                            <span>{{ option.label|t('freeform') }}</span>
+                        </span>
+                    </label>
+                </craft-radio>
+            </div>
+        {% endfor %}
+    </craft-radio-group>
+{% endmacro %}
+
 {% macro select(handle, item, name, readOnly, templateIcons, builderIcons, groupLabel) %}
     {% set icons = {
-        processingDisplay: {button: 'rectangle', overlay: 'layer-group', both: 'clone'},
         picker: {freeform: 'calendar-days', browser: 'globe', none: 'circle-minus'},
         theme: {light: 'sun', dark: 'moon'},
         limitRows: {'': 'infinity', min: 'arrow-up', max: 'arrow-down', range: 'arrows-up-down', exact: 'equals'},

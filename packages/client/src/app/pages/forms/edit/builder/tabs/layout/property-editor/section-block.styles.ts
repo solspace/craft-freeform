@@ -1,11 +1,10 @@
 import { builderSettingsDropdowns } from "@ff-client/styles/builder-settings";
-import { labelText, scrollBar } from "@ff-client/styles/mixins";
-import { shadows, spacings } from "@ff-client/styles/variables";
+import { scrollBar } from "@ff-client/styles/mixins";
+import { spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
-import { Icon } from "./property-editor.styles";
-
 export const SectionWrapper = styled.div`
+  --ff-section-heading-inset: var(--freeform-sidebar-padding-inline);
   display: flex;
   flex-direction: column;
 
@@ -16,86 +15,61 @@ export const SectionWrapper = styled.div`
   ${scrollBar};
 `;
 
-export const SectionBlockIcon = styled(Icon)`
-  position: absolute;
-  left: 2px;
-  top: 12px;
-  z-index: 1;
-
+export const SectionBlockIcon = styled.span`
+  display: grid;
+  flex: none;
+  place-items: center;
   width: 14px;
   height: 14px;
+  fill: currentColor;
 
-  fill: rgb(154 165 177 / 75%);
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+`;
+
+export const SectionBlockHeading = styled.div`
+  display: flex;
+  align-items: center;
+  gap: calc(var(--c-spacing-sm) + var(--c-spacing-xs));
+  margin-inline: calc(-1 * var(--ff-section-heading-inset, ${spacings.lg}));
+  color: var(--c-text-quiet);
+  font-size: var(--c-text-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  text-transform: uppercase;
+
+  &::before, &::after {
+    content: "";
+    block-size: 1px;
+    background: var(--c-color-neutral-border-quiet);
+  }
+
+  &::before {
+    flex: 0 0 calc(var(--ff-section-heading-inset, ${spacings.lg}) - var(--c-spacing-md));
+  }
+
+  &::after {
+    flex: 1;
+  }
 `;
 
 export const SectionBlockContainer = styled.section`
   ${builderSettingsDropdowns};
-  position: relative;
 
   display: flex;
   flex-direction: column;
   gap: calc(var(--c-spacing-lg) + var(--c-spacing-md));
 
-  margin-top: ${spacings.lg};
-  padding-top: ${spacings.lg};
-  padding-bottom: ${spacings.lg};
-
-  &:empty {
-    display: none;
-
-    & + ${SectionBlockIcon} {
-      display: none;
-    }
-  }
-
-  &:before {
-    content: '';
-
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-
-    display: block;
-    height: 1px;
-
-    margin: 0 -18px;
-
-    box-shadow: ${shadows.bottom};
-  }
-
-  &:after {
-    content: attr(data-label);
-
-    position: absolute;
-    left: -5px;
-    top: -9px;
-
-    display: block;
-    padding: 0 5px 0 26px;
-
-    background-color: var(--background-color);
-
-    ${labelText};
-    font-size: 11px;
-  }
+  padding-block: ${spacings.lg};
 `;
 
 export const SectionBlockWrapper = styled.div`
-  position: relative;
+  &:has(> ${SectionBlockContainer}:empty) { display: none; }
 
-  &:first-child {
-    ${SectionBlockContainer} {
-      margin-top: 0;
+  > ${SectionBlockHeading} { margin-block-start: var(--c-spacing-sm); }
 
-      &:before,
-      &:after {
-        display: none;
-      }
-    }
-
-    ${SectionBlockIcon} {
-      display: none;
-    }
-  }
+  &:first-child > ${SectionBlockHeading} { display: none; }
 `;

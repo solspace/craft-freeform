@@ -259,6 +259,8 @@
                                             class: 'fullwidth',
                                             disabled: readOnly,
                                         }) }}
+                                    {% elseif catName == 'settings' and subName == 'processing' and itemName == 'processingDisplay' %}
+                                        {{ defaultsUi.processingDisplay(item, path~"[value]", readOnly) }}
                                     {% elseif item|implementsClass('Solspace\\Freeform\\Library\\DataObjects\\Form\\Defaults\\ConfigItems\\SelectItem') %}
                                         {{ defaultsUi.select(itemName, item, path~"[value]", readOnly, formattingTemplateIcons, builderOptionIcons, subCategory.label) }}
                                     {% elseif item|implementsClass('Solspace\\Freeform\\Library\\DataObjects\\Form\\Defaults\\ConfigItems\\BoolItem') %}

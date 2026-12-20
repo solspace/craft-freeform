@@ -16,6 +16,7 @@ import {
   ExpandedState,
   FieldListContainer,
   FormBlockWrapper,
+  FormName,
   FormTitle,
 } from "./form-block.styles";
 
@@ -43,9 +44,9 @@ export const FormBlock: React.FC<Props> = ({ form }) => {
         aria-expanded={isOpen}
         onClick={() => setExpanded(!expanded)}
       >
-        {form.name}
+        <FormName>{form.name}</FormName>
 
-        <ExpandedState>
+        <ExpandedState aria-hidden="true">
           <ChevronIcon />
         </ExpandedState>
       </FormTitle>

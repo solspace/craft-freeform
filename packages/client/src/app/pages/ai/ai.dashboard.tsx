@@ -9,6 +9,7 @@ import React from "react";
 import Skeleton from "react-loading-skeleton";
 import { Link } from "react-router-dom";
 
+import solspaceAiIcon from "../../../../../plugin/src/Integrations/AI/SolspaceAI/icon.svg";
 import { SettingsLayout } from "../settings/settings.layout";
 
 import {
@@ -251,7 +252,7 @@ export const AiDashboard: React.FC = () => {
               <CreditSummaryMain>
                 <CreditSummaryBalance>
                   <CreditIcon aria-hidden="true">
-                    {React.createElement("craft-icon", { name: "sparkles" })}
+                    <img src={solspaceAiIcon} alt="" width={32} height={32} />
                   </CreditIcon>
                   {(creditsRemaining != null || totalCredits != null) && (
                     <div>
@@ -294,11 +295,19 @@ export const AiDashboard: React.FC = () => {
               </CreditSummaryMain>
               {hasCreditMeter && (
                 <CreditMeter
+                  role="meter"
                   aria-label={translate("Credits remaining")}
-                  min={0}
-                  max={totalCredits}
-                  value={creditsRemaining}
-                />
+                  aria-valuemin={0}
+                  aria-valuemax={totalCredits}
+                  aria-valuenow={creditsRemaining}
+                  data-tone={creditStatusTones[summary.credit_status ?? ""]}
+                >
+                  <span
+                    style={{
+                      inlineSize: `${(creditsRemaining / totalCredits) * 100}%`,
+                    }}
+                  />
+                </CreditMeter>
               )}
             </CreditSummaryCard>
           )}

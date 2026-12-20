@@ -6,10 +6,10 @@ import {
   SlideoutContainer,
   SlideoutHeader,
 } from "@components/slideouts/slideout.styles";
+import { SlideoutButton } from "@components/slideouts/slideout-button";
 import { useSiteContext } from "@ff-client/contexts/site/site.context";
 import type { DashboardWidgetSize } from "@ff-client/types/forms";
 import translate from "@ff-client/utils/translations";
-import CrossIcon from "@ff-icons/actions/delete";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import styled from "styled-components";
@@ -75,10 +75,14 @@ export const WidgetEditor = ({
     const listener = (event: MessageEvent) => {
       if (
         event.origin !== window.location.origin ||
-        event.source !== frame.current?.contentWindow ||
-        event.data?.type !== "freeform-widget-saved"
+        event.source !== frame.current?.contentWindow
       )
         return;
+      if (event.data?.type === "freeform-widget-cancelled") {
+        closeModal();
+        return;
+      }
+      if (event.data?.type !== "freeform-widget-saved") return;
       const uid = event.data.uid;
       void client
         .invalidateQueries({ queryKey: widgetKey(data.siteId) })
@@ -108,14 +112,12 @@ export const WidgetEditor = ({
     <SlideoutContainer>
       <SlideoutHeader>
         <h1>{translate("Widget settings")}</h1>
-        <button
-          type="button"
-          className="btn header-btn"
+        <SlideoutButton
+          variant="plain"
+          icon="xmark"
           aria-label={translate("Close")}
           onClick={closeModal}
-        >
-          <CrossIcon />
-        </button>
+        />
       </SlideoutHeader>
       <EditorFrame
         data-freeform-widget-frame

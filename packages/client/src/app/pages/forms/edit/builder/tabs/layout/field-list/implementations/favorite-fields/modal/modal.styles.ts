@@ -3,7 +3,6 @@ import {
   Title,
   Icon as TitleIcon,
 } from "@editor/builder/tabs/layout/property-editor/property-editor.styles";
-import { SectionBlockContainer } from "@editor/builder/tabs/layout/property-editor/section-block.styles";
 import { sectionHeading } from "@ff-client/styles/craft6";
 import { errorAlert, scrollBar } from "@ff-client/styles/mixins";
 import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
@@ -26,6 +25,7 @@ export const FavoritesWrapper = styled.div`
 const titleIconSize = 22;
 
 export const FavoritesEditorWrapper = styled.div`
+  --ff-section-heading-inset: ${spacings.lg};
   flex: 1;
 
   min-width: 0;
@@ -52,12 +52,6 @@ export const FavoritesEditorWrapper = styled.div`
     }
   }
 
-  ${SectionBlockContainer} {
-    &:after {
-      background-color: var(--background-color);
-      color: var(--c-text-quiet);
-    }
-  }
 `;
 
 export const FieldList = styled.ul`

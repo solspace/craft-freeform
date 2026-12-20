@@ -1,7 +1,6 @@
 import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
 import config, { Edition } from "@config/freeform/freeform.config";
 import { useLocalStorage } from "@ff-client/hooks/ts-hooks/use-local-storage";
-import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import EditIcon from "@ff-icons/actions/edit";
 import type React from "react";
@@ -15,7 +14,6 @@ import {
   PageLayout,
   PeriodControlHost,
   Title,
-  ViewButtons,
   ViewControls,
 } from "./list-view.styles";
 import { useAddFormModal } from "./modals/hooks/use-add-form-modal";
@@ -51,37 +49,28 @@ export const ListProvider: React.FC = () => {
 
           <ViewControls>
             <FormSearch value={search} onChange={setSearch} />
-            <ViewButtons
-              className="btngroup btngroup--exclusive"
-              aria-label={translate("View")}
-            >
-              <button
-                type="button"
-                className={classes("btn", View.Grid === view && "active")}
-                aria-label={translate("Display as cards")}
-                aria-pressed={View.Grid === view}
-                title={translate("Display as cards")}
-                onClick={() => setView(View.Grid)}
-              >
-                {createElement("craft-icon", {
-                  name: "grid-2",
-                  "aria-hidden": true,
-                })}
-              </button>
-              <button
-                type="button"
-                className={classes("btn", View.List === view && "active")}
-                aria-label={translate("Display in a table")}
-                aria-pressed={View.List === view}
-                title={translate("Display as list")}
-                onClick={() => setView(View.List)}
-              >
-                {createElement("craft-icon", {
-                  name: "list",
-                  "aria-hidden": true,
-                })}
-              </button>
-            </ViewButtons>
+            {createElement(
+              "craft-button-group",
+              { role: "group", "aria-label": translate("View") },
+              createElement("craft-button", {
+                type: "button",
+                icon: "grid-2",
+                active: view === View.Grid,
+                "aria-label": translate("Display as cards"),
+                "aria-pressed": String(view === View.Grid),
+                title: translate("Display as cards"),
+                onClick: () => setView(View.Grid),
+              }),
+              createElement("craft-button", {
+                type: "button",
+                icon: "list",
+                active: view === View.List,
+                "aria-label": translate("Display in a table"),
+                "aria-pressed": String(view === View.List),
+                title: translate("Display as list"),
+                onClick: () => setView(View.List),
+              }),
+            )}
             {view === View.Grid && config.editions.isAtLeast(Edition.Pro) && (
               <PeriodControlHost ref={setPeriodHost} />
             )}

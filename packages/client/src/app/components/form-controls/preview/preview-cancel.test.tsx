@@ -105,7 +105,7 @@ function setup() {
 }
 function click(label: string) {
   act(() =>
-    Array.from(container.querySelectorAll("button"))
+    Array.from(container.querySelectorAll<HTMLElement>("button, craft-button"))
       .find((button) => button.textContent === label)!
       .click(),
   );

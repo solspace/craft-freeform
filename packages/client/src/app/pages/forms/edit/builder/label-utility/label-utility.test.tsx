@@ -134,7 +134,9 @@ const choose = (id: string, value: string) =>
   });
 const requestConfirmation = async () => {
   await act(async () =>
-    host.querySelector<HTMLButtonElement>("button.submit")!.click(),
+    host
+      .querySelector<HTMLButtonElement>("footer craft-button[variant=primary]")!
+      .click(),
   );
 };
 const apply = async () => {
@@ -167,7 +169,9 @@ it("previews the entire form by default without changing it and cancels cleanly"
   expect(host.textContent).toContain("First Name");
   expect(store.getState()).toBe(before);
   act(() =>
-    host.querySelector<HTMLButtonElement>(".btn:not(.submit)")!.click(),
+    host
+      .querySelector<HTMLButtonElement>("footer craft-button[variant=fill]")!
+      .click(),
   );
   expect(close).toHaveBeenCalledOnce();
   expect(store.getState()).toBe(before);
@@ -199,9 +203,11 @@ it("limits changes to the current page and allows opting individual labels out",
   expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
   const checkbox = host.querySelector<HTMLInputElement>("tbody input")!;
   act(() => checkbox.click());
-  expect(host.querySelector<HTMLButtonElement>("button.submit")!.disabled).toBe(
-    true,
-  );
+  expect(
+    host
+      .querySelector("footer craft-button[variant=primary]")!
+      .hasAttribute("disabled"),
+  ).toBe(true);
   act(() => checkbox.click());
   await apply();
   expect(
@@ -327,9 +333,11 @@ it("filters types independently of individual label selections and keeps exclude
       )!
       .click(),
   );
-  expect(host.querySelector<HTMLButtonElement>("button.submit")!.disabled).toBe(
-    true,
-  );
+  expect(
+    host
+      .querySelector("footer craft-button[variant=primary]")!
+      .hasAttribute("disabled"),
+  ).toBe(true);
   const selectTypes = host.querySelector<HTMLButtonElement>(
     "button.utility-select-types",
   )!;
@@ -358,9 +366,11 @@ it("supports selecting no field types and blocks replacements that would leave b
   setup();
   fill("find", "email");
   expect(host.textContent).toContain("One change would leave an empty label");
-  expect(host.querySelector<HTMLButtonElement>("button.submit")!.disabled).toBe(
-    true,
-  );
+  expect(
+    host
+      .querySelector("footer craft-button[variant=primary]")!
+      .hasAttribute("disabled"),
+  ).toBe(true);
   act(() =>
     host
       .querySelector<HTMLButtonElement>("button.utility-select-types")!
@@ -424,9 +434,11 @@ it("leaves the preview and form unchanged when confirmation is cancelled", async
   expect(store.getState()).toBe(original);
   expect(close).not.toHaveBeenCalled();
   expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
-  expect(host.querySelector<HTMLButtonElement>("button.submit")!.disabled).toBe(
-    false,
-  );
+  expect(
+    host
+      .querySelector("footer craft-button[variant=primary]")!
+      .hasAttribute("disabled"),
+  ).toBe(false);
 });
 
 it("requires confirming the selected count and lets Escape return to the preview", async () => {

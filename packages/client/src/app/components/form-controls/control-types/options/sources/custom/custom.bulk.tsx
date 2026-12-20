@@ -1,14 +1,11 @@
 import { Control } from "@components/form-controls/control";
 import Textarea from "@components/form-controls/control-types/textarea/textarea";
 import {
-  CancelButton,
-  ContinueButton,
-} from "@components/modals/confirmation/confirmation.styles";
-import {
   SlideoutContainer,
   SlideoutFooter,
   SlideoutHeader,
 } from "@components/slideouts/slideout.styles";
+import { SlideoutButton } from "@components/slideouts/slideout-button";
 import { useOnKeypress } from "@ff-client/hooks/use-on-keypress";
 import { PropertyType } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
@@ -120,14 +117,14 @@ export const Bulk: React.FC<Props> = ({ open, close, bulkImport }) => {
         />
       </BulkEditorWrapper>
       <SlideoutFooter>
-        <CancelButton onClick={close}>{translate("Cancel")}</CancelButton>
-        <ContinueButton onClick={executeBulkImport}>
+        <SlideoutButton onClick={close}>{translate("Cancel")}</SlideoutButton>
+        <SlideoutButton variant="primary" onClick={executeBulkImport}>
           {translate(
             append
               ? "Append Options with Bulk Import"
               : "Replace Options with Bulk Import",
           )}
-        </ContinueButton>
+        </SlideoutButton>
       </SlideoutFooter>
     </SlideoutContainer>
   );

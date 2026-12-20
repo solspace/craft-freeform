@@ -4,6 +4,7 @@ import type { PropsWithChildren, ReactNode } from "react";
 
 import {
   SectionBlockContainer,
+  SectionBlockHeading,
   SectionBlockIcon,
   SectionBlockWrapper,
 } from "./section-block.styles";
@@ -21,12 +22,13 @@ const renderIcon = (icon?: string | ReactNode): ReactNode => {
   if (typeof icon === "string") {
     return (
       <SectionBlockIcon
+        aria-hidden="true"
         dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(icon) }}
       />
     );
   }
 
-  return <SectionBlockIcon>{icon}</SectionBlockIcon>;
+  return <SectionBlockIcon aria-hidden="true">{icon}</SectionBlockIcon>;
 };
 
 export const SectionBlock: React.FC<PropsWithChildren<Props>> = ({
@@ -36,10 +38,13 @@ export const SectionBlock: React.FC<PropsWithChildren<Props>> = ({
 }) => {
   return (
     <SectionBlockWrapper>
-      <SectionBlockContainer data-label={label}>
-        {children}
-      </SectionBlockContainer>
-      {renderIcon(icon)}
+      {label && (
+        <SectionBlockHeading>
+          {renderIcon(icon)}
+          <span>{label}</span>
+        </SectionBlockHeading>
+      )}
+      <SectionBlockContainer>{children}</SectionBlockContainer>
     </SectionBlockWrapper>
   );
 };

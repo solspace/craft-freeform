@@ -20,7 +20,6 @@ export const ModalContent = styled.div`
 export const TabList = styled.div`
   padding-block-start: var(--c-spacing-md);
   padding-inline: var(--c-spacing-xl);
-  craft-tabs { --c-tabs-tab-gap: 24px; }
   craft-tab.errors { color: var(--c-color-danger-on-quiet); }
 `;
 

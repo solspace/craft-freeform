@@ -1,12 +1,13 @@
 import { HexColorInput } from "@components/elements/hex-color-input/hex-color-input";
 import { FormComponent } from "@components/form-controls";
-import { LoadingText } from "@components/loaders/loading-text/loading-text";
+import { useModal } from "@components/modals/modal.context";
 import type { ModalType } from "@components/modals/modal.types";
 import {
   SlideoutContainer,
   SlideoutFooter,
   SlideoutHeader,
 } from "@components/slideouts/slideout.styles";
+import { SlideoutButton } from "@components/slideouts/slideout-button";
 import { useGroupMutation } from "@editor/builder/tabs/layout/property-editor/editors/fields/groups/groups.queries";
 import { useClickOutside } from "@ff-client/hooks/use-click-outside";
 import { useFetchGroups } from "@ff-client/queries/groups";
@@ -79,16 +80,16 @@ const GroupColorPicker: React.FC<GroupColorPickerProps> = ({
 };
 
 export const CreateModal: ModalType = ({ closeModal }) => {
+  const { confirmDelete } = useModal();
   const [state, setState] = useState<Group>({});
   const [errors, setErrors] = useState<ErrorList>();
   const [loaded, setLoaded] = useState(false);
+  const [listRevision, setListRevision] = useState(0);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const fieldListRefs = useRef<FieldListRefs>({});
-  const { addGroup, updateGroupInfo, syncFromRefs } = useGroupOperations(
-    state,
-    setState,
-    fieldListRefs,
-  );
+  const { addGroup, removeGroup, updateGroupInfo, syncFromRefs } =
+    useGroupOperations(state, setState, fieldListRefs);
 
   const { data } = useFetchGroups();
 
@@ -101,8 +102,9 @@ export const CreateModal: ModalType = ({ closeModal }) => {
   }, [data, loaded]);
 
   useEffect(() => {
+    if (listRevision > 0) titleRef.current?.focus();
     return initializeSortable(fieldListRefs);
-  }, []);
+  }, [listRevision]);
 
   const updateMutation = useGroupMutation({
     onSuccess: () => {
@@ -118,9 +120,11 @@ export const CreateModal: ModalType = ({ closeModal }) => {
   return (
     <SlideoutContainer>
       <SlideoutHeader>
-        <h1>{translate("Field Type Manager")}</h1>
+        <h1 ref={titleRef} tabIndex={-1}>
+          {translate("Field Type Manager")}
+        </h1>
       </SlideoutHeader>
-      <ManagerWrapper>
+      <ManagerWrapper key={listRevision}>
         <GroupWrapper
           ref={(el) => {
             fieldListRefs.current.groupWrapper = el;
@@ -155,6 +159,38 @@ export const CreateModal: ModalType = ({ closeModal }) => {
                       updateGroupInfo("label", value, group.uid)
                     }
                   />
+                  <CloseAndMoveWrapper>
+                    <button
+                      type="button"
+                      className="handle"
+                      aria-label={translate("Reorder {name}", {
+                        name: group.label || translate("Untitled group"),
+                      })}
+                    >
+                      <MoveIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="group-remove"
+                      aria-label={translate("Remove group")}
+                      disabled={isLoading}
+                      onClick={() =>
+                        confirmDelete({
+                          title: translate("Delete field group?"),
+                          message: translate(
+                            "Fields in this group will move to Unassigned when you save your changes.",
+                          ),
+                          onConfirm: () => {
+                            removeGroup(group.uid);
+                            // Sortable moves DOM nodes between lists. Remount from the captured order.
+                            setListRevision((current) => current + 1);
+                          },
+                        })
+                      }
+                    >
+                      <CrossIcon />
+                    </button>
+                  </CloseAndMoveWrapper>
                 </GroupHeader>
                 <GroupItemWrapper
                   $empty={translate("Drag and drop any field here")}
@@ -168,25 +204,13 @@ export const CreateModal: ModalType = ({ closeModal }) => {
                   ))}
                 </GroupItemWrapper>
               </GroupType>
-              <CloseAndMoveWrapper>
-                <button type="button" className="group-remove">
-                  <CrossIcon />
-                </button>
-                <button type="button" className="handle">
-                  <MoveIcon />
-                </button>
-              </CloseAndMoveWrapper>
             </GroupLayout>
           ))}
         </GroupWrapper>
         <FieldListWrapper>
-          <button
-            onClick={addGroup}
-            type="button"
-            className="btn add icon dashed"
-          >
+          <SlideoutButton variant="dashed" icon="plus" onClick={addGroup}>
             {translate("Add Group")}
-          </button>
+          </SlideoutButton>
           <UHFieldWrapper>
             <UHField className="unassigned">
               <h3>{translate("Unassigned")}</h3>
@@ -224,28 +248,17 @@ export const CreateModal: ModalType = ({ closeModal }) => {
         </FieldListWrapper>
       </ManagerWrapper>
       <SlideoutFooter>
-        <button
-          type="button"
-          className="btn"
-          onClick={closeModal}
-          disabled={isLoading}
-        >
+        <SlideoutButton onClick={closeModal} disabled={isLoading}>
           {translate("Cancel")}
-        </button>
-        <button
-          type="button"
-          className="btn submit"
+        </SlideoutButton>
+        <SlideoutButton
+          variant="primary"
           disabled={!loaded || isLoading}
+          loading={isLoading}
           onClick={() => updateMutation.mutate(syncFromRefs())}
         >
-          <LoadingText
-            loadingText={translate("Saving")}
-            loading={isLoading}
-            spinner
-          >
-            {translate("Save")}
-          </LoadingText>
-        </button>
+          {isLoading ? translate("Saving") : translate("Save")}
+        </SlideoutButton>
       </SlideoutFooter>
     </SlideoutContainer>
   );

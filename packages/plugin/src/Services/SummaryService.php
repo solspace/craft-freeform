@@ -335,8 +335,9 @@ class SummaryService
                 $formTagAttributes = true;
             }
 
-            // Built-in processing feedback is always available in v6.
-            $loadingIndicators = true;
+            if ('none' !== $behaviorSettings->processingDisplay) {
+                $loadingIndicators = true;
+            }
 
             foreach ($form->getLayout()->getFields() as $field) {
                 $fieldTypes[] = $field->getType();

@@ -4,6 +4,7 @@ import freeform from "@ff-client/assets/icons/formatting-templates/freeform.svg"
 import tailwind from "@ff-client/assets/icons/formatting-templates/tailwind.svg";
 import type { OptionCollection } from "@ff-client/types/properties";
 import type { ReactNode } from "react";
+import { createElement } from "react";
 
 const logo = (src: string) => (
   <img
@@ -90,6 +91,24 @@ export const addSelectOptionIcons = (
           </svg>
         ),
       };
+    });
+  }
+  if (handle === "type") {
+    return options?.map((option) => {
+      if (!("value" in option)) return option;
+      const className = String(option.value).split("\\").at(-1);
+      const name =
+        className === "Regular"
+          ? "rectangle-list"
+          : className === "Survey"
+            ? "list-check"
+            : undefined;
+      return name
+        ? {
+            ...option,
+            icon: createElement("craft-icon", { name, "aria-hidden": true }),
+          }
+        : option;
     });
   }
   return options;

@@ -244,7 +244,7 @@ function openEditor() {
 }
 function closeSlideout(label: "Finish & Close" | "Cancel") {
   const button = Array.from(
-    container.querySelectorAll<HTMLButtonElement>("footer button"),
+    container.querySelectorAll<HTMLElement>("footer craft-button"),
   ).find((item) => item.textContent === label);
   expect(button).toBeDefined();
   act(() => button!.click());

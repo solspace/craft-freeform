@@ -60,19 +60,16 @@ export const TabularOptions = styled.table.attrs({
   className: "freeform-ui-table",
 })`
   width: 100%;
+  border-collapse: collapse;
 
   thead {
-    background-color: light-dark(${colors.gray050}, var(--ui-control-bg-color));
-    border: 1px solid ${colors.border};
-    border-radius: 5px 5px 0 0;
-
     th {
       padding: 6px;
       padding-inline: 10px !important;
       margin: 0;
 
-      background-color: light-dark(${colors.gray050}, var(--ui-control-bg-color));
-      border: 1px solid ${colors.hairline};
+      background: var(--ff-panel-header-bg, var(--c-surface-raised));
+      border: 1px solid var(--c-color-neutral-border-quiet);
     }
   }
 `;
@@ -84,13 +81,15 @@ type CellProps = {
   $tiny?: boolean;
 };
 export const Cell = styled.td<CellProps>`
+  box-sizing: border-box;
   width: ${({ $tiny, $width }) =>
     $tiny ? "32px" : $width ? `${$width}px` : "auto"};
 
-  padding: ${({ $tiny }) => ($tiny ? "6px 9px !important" : "0 !important")};
+  padding: ${({ $tiny }) => ($tiny ? "0 var(--c-spacing-xs) !important" : "0 !important")};
 
-  border: 1px solid light-dark(rgba(0, 0, 0, 0.1), ${colors.border});
-  background: light-dark(transparent, ${colors.surface});
+  vertical-align: middle;
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  background: var(--c-surface-default);
 
   label {
     display: none;
@@ -130,11 +129,28 @@ export const Select = styled.select`
 `;
 
 export const Button = styled.button.attrs({ type: "button" })`
-  padding: 1px;
-  display: flex;
-  flex-direction: row;
+  display: grid;
   align-items: center;
   justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-form-control-radius);
+  background: transparent;
+  color: var(--c-text-quiet);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--c-color-neutral-fill-normal);
+    color: var(--c-text-default);
+  }
+
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: var(--c-focus-outline-offset);
+  }
 
   &.handle {
     cursor: move;
@@ -142,10 +158,13 @@ export const Button = styled.button.attrs({ type: "button" })`
 
   &:disabled {
     cursor: not-allowed;
-    color: lightgray;
+    opacity: .5;
   }
 
   > svg {
+    display: block;
+    inline-size: 14px;
+    block-size: 14px;
     fill: currentColor;
   }
 `;

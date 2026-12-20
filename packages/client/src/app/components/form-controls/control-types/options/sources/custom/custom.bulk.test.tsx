@@ -49,7 +49,7 @@ describe("bulk options slideout content", () => {
     expect(document.activeElement).toBe(textarea);
     enterValues(textarea);
     act(() =>
-      container.querySelector<HTMLButtonElement>("footer button")!.click(),
+      container.querySelector<HTMLElement>("footer craft-button")!.click(),
     );
     expect(close).toHaveBeenCalledOnce();
     expect(bulkImport).not.toHaveBeenCalled();
@@ -69,8 +69,9 @@ describe("bulk options slideout content", () => {
       mode.value = "replace";
       mode.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    const importButton =
-      container.querySelectorAll<HTMLButtonElement>("footer button")[1];
+    const importButton = container.querySelectorAll<HTMLElement>(
+      "footer craft-button",
+    )[1];
     expect(importButton.textContent).toContain("Replace Options");
     act(() => importButton.click());
     expect(bulkImport).toHaveBeenCalledWith("One|1\nTwo|2", ",", false);

@@ -1,4 +1,3 @@
-import { SlideoutFooter } from "@components/slideouts/slideout.styles";
 import { scrollBar } from "@ff-client/styles/mixins";
 import { colors, spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
@@ -177,10 +176,6 @@ export const Feedback = styled.span`
   flex: 1;
   font-size: 13px;
   color: ${colors.gray500};
-`;
-
-export const ManagerFooter = styled(SlideoutFooter)`
-  .btn:disabled { opacity: .45; cursor: default; }
 `;
 
 export const ErrorBlock = styled.div`

@@ -75,7 +75,9 @@ it("reveals disabled notifications after enabled ones without expanding integrat
   expect(toggle.textContent).toBe("Hide disabled");
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   expect(
-    notifications.querySelector('[title="Disabled"] .status.disabled'),
+    notifications.querySelector(
+      'craft-indicator[fill="disabled"][appearance="outline"][label="Disabled"]',
+    ),
   ).not.toBeNull();
   expect(
     integrations.querySelector("button")!.getAttribute("aria-expanded"),
@@ -135,6 +137,8 @@ it("keeps site ID badges visible when showing enabled and disabled sites", () =>
       (badge) => badge.textContent,
     ),
   ).toEqual(["1", "2"]);
-  expect(container.querySelector(".status.disabled")).not.toBeNull();
+  expect(
+    container.querySelector('craft-indicator[fill="disabled"]'),
+  ).not.toBeNull();
   expect(container.querySelector(".count")?.textContent).toBe("2");
 });

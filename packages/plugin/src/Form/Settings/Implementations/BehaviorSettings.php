@@ -18,6 +18,7 @@ use Solspace\Freeform\Bundles\Form\Limiting\DuplicateCheckScope;
 use Solspace\Freeform\Bundles\Form\Limiting\FormLimiting;
 use Solspace\Freeform\Bundles\Form\SuccessBehavior\SuccessBehaviorOptionsGenerator;
 use Solspace\Freeform\Form\Settings\Implementations\Options\FormLimitingOptions;
+use Solspace\Freeform\Form\Settings\Implementations\Options\ProcessingDisplayOptions;
 use Solspace\Freeform\Form\Settings\Implementations\Options\SubmissionLimitPeriods;
 use Solspace\Freeform\Form\Settings\Implementations\Options\SuccessTemplateOptions;
 use Solspace\Freeform\Form\Settings\Implementations\ValueGenerators\SuccessTemplateGenerator;
@@ -58,17 +59,18 @@ class BehaviorSettings extends SettingsNamespace
 
     #[Section(self::SECTION_PROCESSING)]
     #[DefaultValue('settings.processing.processingDisplay')]
-    #[Input\Select(
+    #[Input\ButtonGroup(
         label: 'Processing Display',
         instructions: 'Choose where to show the spinner and processing message while the form is submitting.',
         order: 2,
-        options: ['button' => 'Button', 'overlay' => 'Overlay', 'both' => 'Both'],
+        options: ProcessingDisplayOptions::class,
     )]
     public string $processingDisplay = 'button';
 
     #[Translatable]
     #[Section(self::SECTION_PROCESSING)]
     #[DefaultValue('settings.processing.processingText')]
+    #[VisibilityFilter('processingDisplay !== "none"')]
     #[Input\Text(
         'Processing Text',
         instructions: 'Text shown on the submit button or processing overlay when the form is processing.',

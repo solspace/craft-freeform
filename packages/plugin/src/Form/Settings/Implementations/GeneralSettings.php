@@ -251,21 +251,15 @@ class GeneralSettings extends SettingsNamespace
     )]
     public bool $collectIpAddresses = true;
 
-    #[Section(self::SECTION_DATA_STORAGE)]
-    #[Input\Boolean(
-        label: 'Allow Users to Opt-in',
-        instructions: 'Allow users to choose whether they want their submission data stored in the database.',
-        order: 4,
-    )]
+    // Retained for legacy metadata and template consumers. Storage uses optInCheckbox.
     public bool $allowUsersToOptIn = false;
 
     #[Section(self::SECTION_DATA_STORAGE)]
-    #[VisibilityFilter('Boolean(allowUsersToOptIn)')]
     #[Input\Field(
         label: 'Opt-in Checkbox',
         instructions: 'Select the checkbox field that will act as the opt-in for the user submitting the form.',
-        order: 5,
-        emptyOption: 'Please select a field...',
+        order: 4,
+        emptyOption: 'None',
         implements: [BooleanInterface::class],
     )]
     public ?string $optInCheckbox = null;

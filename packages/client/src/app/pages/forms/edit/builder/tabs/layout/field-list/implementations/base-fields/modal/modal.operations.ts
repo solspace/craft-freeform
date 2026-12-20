@@ -8,6 +8,7 @@ type StateSetter<T> = Dispatch<SetStateAction<T>>;
 
 type GroupOperations = {
   addGroup: () => void;
+  removeGroup: (uid: string) => void;
   updateGroupInfo: (
     property: "label" | "color",
     value: string,
@@ -79,8 +80,24 @@ export const useGroupOperations = (
     };
   }, [fieldListRefs, initialState]);
 
+  const removeGroup = (uid: string) => {
+    const groups = syncFromRefs();
+    const removed = groups.grouped.find((group) => group.uid === uid);
+    if (!removed) return;
+
+    const unassigned = Sortable.get(fieldListRefs.current.unassigned).toArray();
+    setState({
+      types: [...unassigned, ...removed.types],
+      groups: {
+        hidden: groups.hidden,
+        grouped: groups.grouped.filter((group) => group.uid !== uid),
+      },
+    });
+  };
+
   return {
     addGroup,
+    removeGroup,
     updateGroupInfo,
     syncFromRefs,
   };

@@ -1,4 +1,5 @@
 import { ModalContainer, ModalHeader } from "@components/modals/modal.styles";
+import { textControl } from "@ff-client/styles/craft6";
 import { spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
@@ -8,6 +9,39 @@ export const FormWrapper = styled.div`
   gap: ${spacings.lg};
 
   padding: ${spacings.md} ${spacings.xl};
+`;
+
+export const DeleteFormDialog = styled(ModalContainer)`
+  width: min(500px, calc(100% - 2 * var(--c-spacing-lg)));
+  background: var(--c-modal-fill);
+  color: var(--c-text-default);
+  overflow-wrap: anywhere;
+
+  > header { background: var(--ff-panel-header-bg, var(--c-surface-raised)); }
+  > ${FormWrapper} { padding-block: var(--c-spacing-xl); }
+  p { margin: 0; }
+
+  .confirmation-field {
+    display: grid;
+    gap: var(--c-spacing-sm);
+  }
+
+  input.text { ${textControl} }
+
+  > footer {
+    gap: var(--c-spacing-md);
+    padding-block: var(--c-spacing-md);
+
+    > button.btn.submit {
+      border-color: transparent;
+      background: var(--c-color-danger-fill-loud);
+      color: var(--c-color-danger-on-loud);
+
+      &:hover:not(:disabled) {
+        background: color-mix(in oklab, var(--c-color-danger-fill-loud), var(--c-color-mix-hover));
+      }
+    }
+  }
 `;
 
 export const AiFormContainer = styled(ModalContainer)`

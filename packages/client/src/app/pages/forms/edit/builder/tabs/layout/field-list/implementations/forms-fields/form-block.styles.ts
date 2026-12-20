@@ -1,15 +1,13 @@
 import { scrollBar } from "@ff-client/styles/mixins";
-import {
-  beziers,
-  borderRadius,
-  colors,
-  spacings,
-} from "@ff-client/styles/variables";
+import { beziers, borderRadius, colors } from "@ff-client/styles/variables";
 import { animated } from "@react-spring/web";
 import styled from "styled-components";
 
 export const FormTitle = styled.button`
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-spacing-sm);
   width: 100%;
   border: 0;
   border-radius: 0;
@@ -17,21 +15,29 @@ export const FormTitle = styled.button`
   font: inherit;
   text-align: left;
   cursor: pointer;
-  position: relative;
-
-  padding: ${spacings.sm} ${spacings.xl} ${spacings.sm} ${spacings.sm};
+  padding-block: var(--c-spacing-sm);
+  padding-inline: var(--c-spacing-md);
   background: ${colors.elements.dropdown};
 
+  user-select: none;
+
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: calc(-1 * var(--c-focus-outline-width));
+  }
+`;
+
+export const FormName = styled.span`
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-
-  user-select: none;
 `;
 
 export const FieldListContainer = styled(animated.div)`
   max-height: 0px;
-  padding: ${spacings.sm};
+  padding-block: var(--c-spacing-sm);
+  padding-inline: var(--c-spacing-md);
 
   overflow-x: hidden;
   overflow-y: auto;
@@ -39,14 +45,16 @@ export const FieldListContainer = styled(animated.div)`
 `;
 
 const size = 12;
-export const ExpandedState = styled.div`
-  position: absolute;
-  right: 10px;
-  top: calc(50% - ${size / 2}px);
+export const ExpandedState = styled.span`
+  display: grid;
+  flex: none;
+  place-items: center;
 
   height: ${size}px;
   width: ${size}px;
   font-size: ${size}px;
+
+  svg { display: block; }
 
   transform: rotate(0deg);
   transform-origin: center;
@@ -57,8 +65,6 @@ export const FormBlockWrapper = styled.div`
   border: 1px solid ${colors.elements.dropdown};
   border-radius: ${borderRadius.md};
   overflow: hidden;
-
-  margin: 0 -8px;
 
   &.open {
     ${ExpandedState} {

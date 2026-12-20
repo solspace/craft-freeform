@@ -25,6 +25,7 @@ class SummaryProcessingSettingsTest extends TestCase
     #[TestWith(['button'])]
     #[TestWith(['overlay'])]
     #[TestWith(['both'])]
+    #[TestWith(['none'])]
     public function testSupportSummaryHandlesEveryProcessingModeWithoutReadingRemovedFlags(string $mode): void
     {
         $behavior = new BehaviorSettings();
@@ -43,7 +44,7 @@ class SummaryProcessingSettingsTest extends TestCase
         $plugin->method('__get')->willReturnMap([['forms', $forms]]);
         app()->instance(Freeform::class, $plugin);
         $summary = (new \ReflectionMethod(SummaryService::class, 'extractFromComposer'))->invoke(new SummaryService());
-        self::assertTrue($summary->loadingIndicators);
+        self::assertSame('none' !== $mode, $summary->loadingIndicators);
         self::assertFalse($summary->multiPage);
         self::assertSame([], $summary->fieldTypes);
     }

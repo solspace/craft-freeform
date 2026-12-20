@@ -143,7 +143,9 @@ it.each(["slideout", "popup"])(
     expect(onEdit).toHaveBeenCalledOnce();
     expect(container.querySelector("[data-editor]")).not.toBeNull();
     if (kind === "slideout") {
-      act(() => container.querySelector<HTMLButtonElement>("button")!.click());
+      act(() =>
+        container.querySelector<HTMLElement>("footer craft-button")!.click(),
+      );
       expect(container.querySelector("[data-editor]")).toBeNull();
       act(() =>
         trigger.lastElementChild!.dispatchEvent(

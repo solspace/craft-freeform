@@ -91,13 +91,13 @@ export const CreditSummaryCard = styled.section`
   gap: var(--c-spacing-lg);
   max-inline-size: 680px;
   margin-block-end: var(--c-spacing-xl);
-  padding: clamp(16px, 3vw, 28px);
+  padding: var(--c-spacing-xl);
   border: 1px solid var(--c-color-neutral-border-quiet);
   border-radius: var(--c-radius-lg);
   background: linear-gradient(
     125deg,
-    color-mix(in oklab, var(--c-surface-default), var(--c-color-accent-on-quiet) 5%),
-    var(--c-surface-default) 80%
+    color-mix(in oklab, var(--c-surface-raised), var(--c-color-accent-on-quiet) 5%),
+    var(--c-surface-raised) 75%
   );
 `;
 
@@ -117,15 +117,16 @@ export const CreditSummaryBalance = styled.div`
 `;
 
 export const CreditIcon = styled.span`
+  box-sizing: border-box;
   display: grid;
   place-items: center;
-  flex: 0 0 44px;
-  block-size: 44px;
-  border-radius: var(--c-radius-md);
-  background: var(--c-color-accent-fill-quiet);
-  color: var(--c-color-accent-on-quiet);
+  flex: 0 0 52px;
+  block-size: 52px;
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface-default);
 
-  craft-icon { display: block; }
+  img { display: block; }
 `;
 
 export const CreditSummaryValue = styled(CardValue)`
@@ -153,32 +154,22 @@ export const CreditSummaryActions = styled.div`
   craft-button { flex: none; }
 `;
 
-export const CreditMeter = styled.meter`
-  appearance: none;
-  display: block;
-  inline-size: 100%;
-  block-size: 7px;
-  border: 0;
+export const CreditMeter = styled.div`
+  --credit-meter-fill: var(--c-color-accent-fill-loud);
+  block-size: 10px;
+  overflow: hidden;
   border-radius: 999px;
-  background: var(--c-color-neutral-fill-quiet);
+  background: var(--c-color-neutral-fill-normal);
 
-  &::-webkit-meter-bar {
-    border: 0;
+  > span {
+    display: block;
+    block-size: 100%;
     border-radius: inherit;
-    background: var(--c-color-neutral-fill-quiet);
+    background: var(--credit-meter-fill);
   }
 
-  &::-webkit-meter-optimum-value,
-  &::-webkit-meter-suboptimum-value,
-  &::-webkit-meter-even-less-good-value {
-    border-radius: inherit;
-    background: var(--c-color-accent-fill-loud);
-  }
-
-  &::-moz-meter-bar {
-    border-radius: inherit;
-    background: var(--c-color-accent-fill-loud);
-  }
+  &[data-tone="warning"] { --credit-meter-fill: var(--c-color-warning-on-quiet); }
+  &[data-tone="danger"] { --credit-meter-fill: var(--c-color-danger-on-quiet); }
 `;
 
 export const Section = styled.section`

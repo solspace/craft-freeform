@@ -48,6 +48,7 @@ function translations(language: string): Record<string, string> {
 let root: Root;
 let host: HTMLDivElement;
 const deleteButton = () => host.querySelector<HTMLButtonElement>(".submit")!;
+const submit = () => host.querySelector("form")!.requestSubmit();
 function typeWord(value: string) {
   const input = host.querySelector("input")!;
   act(() => {
@@ -104,7 +105,7 @@ it.each([
   typeWord("wrong");
   await act(async () => {
     deleteButton().click();
-    document.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
+    submit();
   });
   expect(axios.post).not.toHaveBeenCalled();
   if (language !== "en") {
@@ -146,13 +147,11 @@ it("accepts decomposed German umlauts and prevents repeat deletion while pending
         finish = () => resolve({ data: {} });
       }),
   );
-  await act(async () =>
-    document.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" })),
-  );
+  await act(async () => submit());
   expect(deleteButton().disabled).toBe(true);
   await act(async () => {
     deleteButton().click();
-    document.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
+    submit();
   });
   expect(axios.post).toHaveBeenCalledOnce();
   await act(async () => finish());

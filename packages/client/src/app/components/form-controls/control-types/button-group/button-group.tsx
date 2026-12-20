@@ -4,6 +4,14 @@ import type { ControlType } from "@components/form-controls/types";
 import type { ButtonGroupProperty } from "@ff-client/types/properties";
 import { builderOptionIcons } from "@ff-client/utils/builder-option-icons";
 import type React from "react";
+import { createElement } from "react";
+
+const processingDisplayIcons: Record<string, string> = {
+  button: "rectangle",
+  overlay: "layer-group",
+  both: "clone",
+  none: "circle-minus",
+};
 
 const DateTimeIcon = ({ value }: { value: string }) => (
   <svg
@@ -56,6 +64,15 @@ const ButtonGroupField: React.FC<ControlType<ButtonGroupProperty>> = ({
 }) => {
   const { options } = property;
   const dateTimeType = property.handle === "dateTimeType";
+  let renderIcon: ((option: string) => React.ReactNode) | undefined;
+  if (dateTimeType) {
+    renderIcon = (option) => <DateTimeIcon value={option} />;
+  } else if (property.handle === "bannerStyle") {
+    renderIcon = (option) => <BannerStyleIcon value={option} />;
+  } else if (property.handle === "processingDisplay") {
+    renderIcon = (option) =>
+      createElement("craft-icon", { name: processingDisplayIcons[option] });
+  }
 
   return (
     <Control property={property} errors={errors} context={context}>
@@ -68,13 +85,7 @@ const ButtonGroupField: React.FC<ControlType<ButtonGroupProperty>> = ({
         compact={
           property.handle === "submissionLimitPeriod" ? false : undefined
         }
-        renderIcon={
-          dateTimeType
-            ? (type) => <DateTimeIcon value={type} />
-            : property.handle === "bannerStyle"
-              ? (type) => <BannerStyleIcon value={type} />
-              : undefined
-        }
+        renderIcon={renderIcon}
         onClick={(value) => updateValue(value)}
       />
     </Control>

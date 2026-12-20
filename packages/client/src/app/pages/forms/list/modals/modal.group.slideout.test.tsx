@@ -93,10 +93,10 @@ class Panel {
 
 let root: Root;
 let container: HTMLDivElement;
-const button = (label: string): HTMLButtonElement =>
-  Array.from(document.querySelectorAll("button")).find(
-    (element) => element.textContent === label,
-  )!;
+const button = (label: string): HTMLElement =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>("button, craft-button"),
+  ).find((element) => element.textContent === label)!;
 function Launcher() {
   const open = useEditGroupModal();
   return (
@@ -220,14 +220,14 @@ describe("Form groups slideout", () => {
   it("starts unchanged, renames inline, and cleans up Sortables after saving", () => {
     const panel = open();
     expect(panel.container.getAttribute("aria-label")).toBe("Form groups");
-    expect(button("Save changes").disabled).toBe(true);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(true);
     const forms = panel.container.querySelector<HTMLElement>(
       '[data-group-uid="contact"]',
     )!;
     const unassigned =
       panel.container.querySelector('[data-id="22"]')!.parentElement!;
     rename(panel, "Contact", "Requests");
-    expect(button("Save changes").disabled).toBe(false);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(false);
     act(() => button("Save changes").click());
     expect(fixture.mutate).toHaveBeenCalledExactlyOnceWith({
       siteId: 1,
@@ -235,7 +235,7 @@ describe("Form groups slideout", () => {
       groups: [{ uid: "contact", label: "Requests", formIds: [11] }],
       orderedFormIds: [11, 22],
     });
-    expect(button("Save changes").disabled).toBe(true);
+    expect(button("Saving").hasAttribute("disabled")).toBe(true);
     expect(ariaButton("Rename Requests").disabled).toBe(true);
     expect(Sortable.get(forms)!.option("disabled")).toBe(true);
     act(() => fixture.resolve());
@@ -286,7 +286,7 @@ describe("Form groups slideout", () => {
       panel.container.querySelector('[role="alert"]')?.textContent,
     ).toContain("Its forms will move to Unassigned");
     act(() => button("Keep group").click());
-    expect(button("Save changes").disabled).toBe(true);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(true);
     act(() => ariaButton("Remove Contact group").click());
     act(() => button("Remove group").click());
     expect(panel.container.querySelector(".form-group")).toBeNull();
@@ -319,7 +319,7 @@ describe("Form groups slideout", () => {
         .querySelector('[data-group-uid="contact"]')!
         .querySelectorAll(".form-group-item"),
     ).toHaveLength(2);
-    expect(button("Save changes").disabled).toBe(false);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(false);
     await act(async () => ariaButton("Move Newsletter").click());
     await act(async () => {
       document.activeElement!.dispatchEvent(
@@ -345,7 +345,7 @@ describe("Form groups slideout", () => {
       ),
     );
     expect(ariaButton("Rename Contact")).toBeDefined();
-    expect(button("Save changes").disabled).toBe(true);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(true);
     act(() => button("Add group").click());
     act(() => panel.container.querySelector<HTMLInputElement>("input")!.blur());
     const handle = ariaButton("Reorder New group");
@@ -405,7 +405,7 @@ describe("Form groups slideout", () => {
       panel.container.querySelector('[role="alert"]')?.textContent,
     ).toContain("Please try again");
     expect(panel.close).not.toHaveBeenCalled();
-    expect(button("Save changes").disabled).toBe(false);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(false);
     act(() => button("Save changes").click());
     expect(fixture.mutate).toHaveBeenCalledTimes(2);
     expect(panel.container.querySelector('[role="alert"]')).toBeNull();
@@ -421,15 +421,15 @@ describe("Form groups slideout", () => {
     expect(fixture.mutate).not.toHaveBeenCalled();
     open();
     expect(ariaButton("Rename Contact")).toBeDefined();
-    expect(button("Save changes").disabled).toBe(true);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(true);
     expect(fixture.query.data!.formGroups.groups[0].forms).toHaveLength(1);
   });
 
   it("does not save unloaded data", () => {
     fixture.query.data = undefined;
     open();
-    expect(button("Save changes").disabled).toBe(true);
-    expect(button("Add group").disabled).toBe(true);
+    expect(button("Save changes").hasAttribute("disabled")).toBe(true);
+    expect(button("Add group").hasAttribute("disabled")).toBe(true);
     expect(fixture.mutate).not.toHaveBeenCalled();
   });
 

@@ -8,7 +8,7 @@ use Solspace\Freeform\Attributes\Property\Property;
 
 class ProcessingDisplayOptions implements OptionsGeneratorInterface
 {
-    public const OPTIONS = ['button' => 'Button', 'overlay' => 'Overlay', 'both' => 'Both'];
+    public const OPTIONS = ['button' => 'Button', 'overlay' => 'Overlay', 'both' => 'Both', 'none' => 'None'];
 
     public function fetchOptions(?Property $property): OptionCollection
     {

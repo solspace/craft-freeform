@@ -25,7 +25,10 @@ import {
   UsageMetricValue,
 } from "./settings.usage.metric-value";
 import { useMetricRulesLayout } from "./settings.usage.metrics-layout";
-import { ConfigurationStatusChips } from "./settings.usage.status-chips";
+import {
+  ConfigurationStatusChips,
+  UsageStatusIndicator,
+} from "./settings.usage.status-chips";
 import {
   DiagnosticsGrid,
   Metrics,
@@ -132,8 +135,8 @@ export const FormUsage = ({
     translate(
       value === true ? "Enabled" : value === false ? "Disabled" : "Unknown",
     );
-  const storage = enabled(form.settings.general?.storeData);
-  const ajax = enabled(form.settings.behavior?.ajax);
+  const storage: unknown = form.settings.general?.storeData;
+  const ajax: unknown = form.settings.behavior?.ajax;
   const submitBehavior = form.settings.behavior?.successBehavior;
   const spamDescription =
     stats.data?.spamStored === false ? "Blocked attempts" : "Currently stored";
@@ -172,7 +175,9 @@ export const FormUsage = ({
     }),
     { submissions: 0, spam: 0 },
   );
-  const details: Array<[string, string | number]> = [
+  const details: Array<
+    [label: string, value: string | number, status?: boolean]
+  > = [
     [translate("Form ID"), form.id ?? translate("Unsaved")],
     [translate("Handle"), form.handle],
     [
@@ -181,8 +186,16 @@ export const FormUsage = ({
     ],
     [translate("Craft CMS"), config.metadata.craft.version],
     [translate("PHP"), stats.data?.phpVersion ?? "—"],
-    [translate("Store submitted data"), storage],
-    [translate("AJAX submissions"), ajax],
+    [
+      translate("Store submitted data"),
+      enabled(storage),
+      typeof storage === "boolean" ? storage : undefined,
+    ],
+    [
+      translate("AJAX submissions"),
+      enabled(ajax),
+      typeof ajax === "boolean" ? ajax : undefined,
+    ],
     [
       translate("Submit behavior"),
       translate(submitBehaviorLabels[submitBehavior] ?? "Unknown"),
@@ -206,7 +219,6 @@ export const FormUsage = ({
           : translate("No submissions yet."),
     ],
   ];
-
   const copyDiagnostics = async () => {
     const report = [
       `${translate("Usage & Stats")} — ${form.name}`,
@@ -679,11 +691,16 @@ export const FormUsage = ({
               <h2 id="form-diagnostics-title">{translate("Diagnostics")}</h2>
             </div>
             <dl className="diagnostics-details">
-              {details.map(([label, value]) => (
+              {details.map(([label, value, status]) => (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>
-                    {label === translate("Handle") ? (
+                    {status !== undefined ? (
+                      <span className="diagnostics-status">
+                        <UsageStatusIndicator enabled={status} />
+                        {value}
+                      </span>
+                    ) : label === translate("Handle") ? (
                       <code>{value}</code>
                     ) : (
                       value

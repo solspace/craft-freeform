@@ -19,7 +19,7 @@ export const Button = styled.button`
   width: 100%;
   padding: 12px 16px;
   border: 0;
-  background: var(--c-surface-raised);
+  background: var(--ff-panel-header-bg, var(--c-surface-raised));
   color: var(--c-text-default);
   font: inherit;
   font-size: 13px;

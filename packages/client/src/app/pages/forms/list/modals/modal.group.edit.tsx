@@ -1,9 +1,10 @@
-import { LoadingText } from "@components/loaders/loading-text/loading-text";
 import type { ModalContainerProps } from "@components/modals/modal.types";
 import {
   SlideoutContainer,
+  SlideoutFooter,
   SlideoutHeader,
 } from "@components/slideouts/slideout.styles";
+import { SlideoutButton } from "@components/slideouts/slideout-button";
 import { useFetchFormGroups } from "@ff-client/queries/form-groups";
 import type { ErrorList } from "@ff-client/types/api";
 import type {
@@ -11,7 +12,6 @@ import type {
   FormWithGroup,
 } from "@ff-client/types/form-groups";
 import translate from "@ff-client/utils/translations";
-import CrossIcon from "@ff-icons/actions/delete";
 import MoveIcon from "@ff-icons/actions/move";
 import PencilIcon from "@ff-icons/actions/pencil";
 import TrashIcon from "@ff-icons/actions/trash-can";
@@ -38,7 +38,6 @@ import {
   GroupWrapper,
   HeadingCopy,
   IconButton,
-  ManagerFooter,
   ManagerWrapper,
   UnassignedGroup,
   UnassignedToggle,
@@ -147,15 +146,13 @@ export const EditGroupModal = ({ closeModal }: ModalContainerProps) => {
           <h1>{translate("Form groups")}</h1>
           <p>{translate("Drag forms between groups to organize them.")}</p>
         </HeadingCopy>
-        <button
-          type="button"
-          className="btn header-btn"
+        <SlideoutButton
+          variant="plain"
+          icon="xmark"
           aria-label={translate("Close")}
           onClick={closeModal}
           disabled={isLoading}
-        >
-          <CrossIcon />
-        </button>
+        />
       </SlideoutHeader>
       <ManagerWrapper data-group-manager aria-busy={!loaded || isLoading}>
         {(isError || errors) && (
@@ -168,9 +165,9 @@ export const EditGroupModal = ({ closeModal }: ModalContainerProps) => {
         )}
         <GroupToolbar>
           <span>{translate("Your groups")}</span>
-          <button
-            type="button"
-            className="btn add icon"
+          <SlideoutButton
+            variant="dashed"
+            icon="plus"
             disabled={disabled}
             onClick={() => {
               const uid = addGroup();
@@ -179,7 +176,7 @@ export const EditGroupModal = ({ closeModal }: ModalContainerProps) => {
             }}
           >
             {translate("Add group")}
-          </button>
+          </SlideoutButton>
         </GroupToolbar>
         <GroupWrapper
           ref={(element) => {
@@ -310,9 +307,8 @@ export const EditGroupModal = ({ closeModal }: ModalContainerProps) => {
                       )}
                     </p>
                     <div>
-                      <button
-                        type="button"
-                        className="btn submit"
+                      <SlideoutButton
+                        variant="danger"
                         disabled={disabled}
                         onClick={() => {
                           removeGroup(group.uid);
@@ -326,15 +322,13 @@ export const EditGroupModal = ({ closeModal }: ModalContainerProps) => {
                         }}
                       >
                         {translate("Remove group")}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
+                      </SlideoutButton>
+                      <SlideoutButton
                         disabled={disabled}
                         onClick={() => setRemoving(undefined)}
                       >
                         {translate("Keep group")}
-                      </button>
+                      </SlideoutButton>
                     </div>
                   </Confirmation>
                 )}
@@ -413,36 +407,25 @@ export const EditGroupModal = ({ closeModal }: ModalContainerProps) => {
           </GroupItemWrapper>
         </UnassignedGroup>
       </ManagerWrapper>
-      <ManagerFooter>
+      <SlideoutFooter>
         <Feedback role="status" aria-live="polite">
           {message || (dirty ? translate("Unsaved changes") : "")}
         </Feedback>
-        <button
-          type="button"
-          className="btn cancel"
-          onClick={closeModal}
-          disabled={isLoading}
-        >
+        <SlideoutButton onClick={closeModal} disabled={isLoading}>
           {translate("Cancel")}
-        </button>
-        <button
-          type="button"
-          className="btn submit"
+        </SlideoutButton>
+        <SlideoutButton
+          variant="primary"
           disabled={disabled || !dirty}
+          loading={isLoading}
           onClick={() => {
             setErrors(undefined);
             updateMutation.mutate(payload);
           }}
         >
-          <LoadingText
-            loadingText={translate("Saving")}
-            loading={isLoading}
-            spinner
-          >
-            {translate("Save changes")}
-          </LoadingText>
-        </button>
-      </ManagerFooter>
+          {isLoading ? translate("Saving") : translate("Save changes")}
+        </SlideoutButton>
+      </SlideoutFooter>
     </SlideoutContainer>
   );
 };

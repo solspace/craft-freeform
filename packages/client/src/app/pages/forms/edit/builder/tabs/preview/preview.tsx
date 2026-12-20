@@ -9,7 +9,7 @@ import type { Option } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import axios from "axios";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Navigate, useResolvedPath } from "react-router-dom";
 import { FieldComponent } from "../form-settings/field-component";
@@ -17,6 +17,8 @@ import { type PreviewValues, readPreviewMessage } from "./preview.messages";
 import {
   Frame,
   FrameArea,
+  PreviewAssets,
+  PreviewAssetsContent,
   PreviewSidebar,
   PreviewWrapper,
   Toolbar,
@@ -350,35 +352,45 @@ const PreviewContent: React.FC = () => {
           </p>
         )}
         {config.metadata.freeform.canManageHtmlEmbeds && general && (
-          <details open={assetErrors ? true : undefined}>
-            <summary>{translate("Additional Preview Assets")}</summary>
-            <p>
-              {translate(
-                "Optional CSS and JavaScript files normally loaded by your site layout. Sample templates already include their framework assets.",
-              )}
-            </p>
-            <p>
-              {translate(
-                "Use direct file URLs, not a webpage URL. These assets affect only Preview. Save the form, then refresh to apply changes.",
-              )}
-            </p>
-            {general.properties
-              .filter((property) =>
-                ["previewCssUrls", "previewJsUrls"].includes(property.handle),
-              )
-              .map((property) => (
-                <FieldComponent
-                  key={property.handle}
-                  definition={general}
-                  property={property}
-                />
-              ))}
-            <p>
-              {translate(
-                "External assets must allow anonymous cross-origin requests (CORS).",
-              )}
-            </p>
-          </details>
+          <PreviewAssets open={assetErrors ? true : undefined}>
+            <summary>
+              {createElement("craft-icon", {
+                name: "chevron-right",
+                "aria-hidden": true,
+              })}
+              <span>{translate("Additional Preview Assets")}</span>
+            </summary>
+            <PreviewAssetsContent>
+              <div className="preview-assets-intro">
+                <p>
+                  {translate(
+                    "Optional CSS and JavaScript files normally loaded by your site layout. Sample templates already include their framework assets.",
+                  )}
+                </p>
+                <p>
+                  {translate(
+                    "Use direct file URLs, not a webpage URL. These assets affect only Preview. Save the form, then refresh to apply changes.",
+                  )}
+                </p>
+              </div>
+              {general.properties
+                .filter((property) =>
+                  ["previewCssUrls", "previewJsUrls"].includes(property.handle),
+                )
+                .map((property) => (
+                  <FieldComponent
+                    key={property.handle}
+                    definition={general}
+                    property={property}
+                  />
+                ))}
+              <p className="preview-assets-note">
+                {translate(
+                  "External assets must allow anonymous cross-origin requests (CORS).",
+                )}
+              </p>
+            </PreviewAssetsContent>
+          </PreviewAssets>
         )}
       </PreviewSidebar>
       <FrameArea ref={frameArea} aria-busy={loading} data-wizard-tour="preview">

@@ -39,15 +39,9 @@ export const initializeSortable = (
       groupWrapper: {
         handle: ".handle",
         filter: ".group-remove",
+        preventOnFilter: false,
         sort: true,
         animation: 150,
-        onFilter: (evt) => {
-          const groupItems = Array.from(
-            fieldListRefs.current[evt.item.dataset.id].children,
-          );
-          fieldListRefs.current.unassigned.append(...groupItems);
-          evt.item.remove();
-        },
       },
     };
 

@@ -111,7 +111,7 @@ it.each(["Finish & Close", "Cancel"])(
     );
     edit("");
     act(() =>
-      Array.from(container.querySelectorAll<HTMLButtonElement>("footer button"))
+      Array.from(container.querySelectorAll<HTMLElement>("footer craft-button"))
         .find((button) => button.textContent === action)!
         .click(),
     );

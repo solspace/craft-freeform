@@ -7,6 +7,7 @@ import {
   PreviewEditor,
   PreviewEditorContainer,
 } from "../../preview/previewable-component.styles";
+import { TabularOptions } from "../table/table.editor.styles";
 
 export const AttributeEditorWrapper = styled(PreviewEditor)`
   gap: 0;
@@ -43,5 +44,15 @@ export const AttributeTabContent = styled.div`
 `;
 
 export const AttributeContainer = styled(PreviewEditorContainer)`
-  border-radius: 0 0 ${borderRadius.lg} ${borderRadius.lg};
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  border-radius: ${borderRadius.lg};
+
+  ${TabularOptions} {
+    table-layout: fixed;
+
+    td:first-child { border-inline-start: 0; }
+    td:last-child { border-inline-end: 0; }
+    tr:first-child > td { border-block-start: 0; }
+    tr:last-child > td { border-block-end: 0; }
+  }
 `;

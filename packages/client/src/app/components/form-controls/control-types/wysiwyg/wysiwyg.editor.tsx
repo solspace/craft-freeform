@@ -25,6 +25,7 @@ import "tinymce/plugins/table";
 
 import "./tinymce-chrome.css";
 
+import { editorContentStyle, setupEditorAppearance } from "./editor-appearance";
 import { WysiwygEditorWrapper } from "./wysiwyg.editor.styles";
 
 type Props = {
@@ -66,6 +67,8 @@ export const WysiwygEditor: FC<Props> = ({
               statusbar: statusbar,
               promotion: false,
               content_css: stylesPath,
+              content_style: editorContentStyle,
+              setup: setupEditorAppearance,
               relative_urls: false,
               remove_script_host: false,
             }}

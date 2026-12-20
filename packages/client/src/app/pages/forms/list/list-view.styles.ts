@@ -12,13 +12,14 @@ export const HeaderContainer = styled.div`
 
 export const Header = styled.header`
   --forms-control-height: var(--ui-control-height, 34px);
+  --forms-control-gap: var(--c-spacing-md);
 
   display: grid;
   grid-template-areas: 'title views button';
   grid-template-columns: min-content minmax(0, 1fr) auto;
   justify-content: space-between;
   align-items: center;
-  gap: ${spacings.lg} ${spacings.sm};
+  gap: ${spacings.lg} var(--forms-control-gap);
   margin-bottom: var(--c-spacing-xl);
 
   .btn {
@@ -43,13 +44,6 @@ export const Header = styled.header`
       &:hover:not(:disabled) { background: color-mix(in oklab, var(--c-color-accent-fill-loud), var(--c-color-mix-hover)); }
     }
   }
-
-  && .btngroup > .btn.active {
-    background: var(--c-color-neutral-fill-loud);
-    border-color: var(--c-color-neutral-border-loud);
-    color: var(--c-color-neutral-on-loud);
-  }
-
 
   @container (max-width: 680px) {
     grid-template-areas: 'title button' 'views views';
@@ -85,17 +79,6 @@ export const Button = styled.button`
   flex-shrink: 0;
 `;
 
-export const ViewButtons = styled.section`
-  display: inline-flex;
-  flex-shrink: 0;
-
-  .btn {
-    min-width: var(--forms-control-height);
-    padding-inline: 10px;
-  }
-
-`;
-
 export const ViewControls = styled.div`
   grid-area: views;
   display: flex;
@@ -103,7 +86,16 @@ export const ViewControls = styled.div`
   min-width: 0;
   align-items: center;
   justify-content: flex-end;
-  gap: ${spacings.sm};
+  gap: var(--forms-control-gap);
+
+  > craft-button-group {
+    flex-shrink: 0;
+
+    craft-button::part(button) {
+      min-inline-size: var(--forms-control-height);
+      min-block-size: var(--forms-control-height);
+    }
+  }
 
   @container (max-width: 680px) {
     justify-content: flex-start;

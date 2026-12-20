@@ -6,6 +6,7 @@ import {
   SlideoutFooter,
   SlideoutHeader,
 } from "@components/slideouts/slideout.styles";
+import { SlideoutButton } from "@components/slideouts/slideout-button";
 import { useAppDispatch, useAppSelector } from "@editor/store";
 import { applyLabels } from "@editor/store/actions/labels";
 import { contextSelectors } from "@editor/store/slices/context/context.selectors";
@@ -544,12 +545,9 @@ export const LabelUtilityEditor = ({ close }: { close: () => void }) => {
         </InfoBlock>
       </UtilityBody>
       <SlideoutFooter>
-        <button type="button" className="btn" onClick={close}>
-          {translate("Cancel")}
-        </button>
-        <button
-          type="button"
-          className="btn submit"
+        <SlideoutButton onClick={close}>{translate("Cancel")}</SlideoutButton>
+        <SlideoutButton
+          variant="primary"
           disabled={!selected.length || isFetching}
           onClick={() =>
             setPending(
@@ -562,7 +560,7 @@ export const LabelUtilityEditor = ({ close }: { close: () => void }) => {
           }
         >
           {translate("Update labels ({count})", { count: selected.length })}
-        </button>
+        </SlideoutButton>
       </SlideoutFooter>
       {pending && (
         <LabelUpdateConfirmation

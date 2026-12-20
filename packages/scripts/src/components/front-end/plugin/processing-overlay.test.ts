@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Freeform from "./freeform";
 
-const setup = (overlay = true) => {
-  document.body.innerHTML = `<form data-freeform data-ajax ${overlay ? 'data-processing-display="overlay"' : ""} data-processing-text="Sending…"><button type="submit" data-freeform-action="submit">Send</button><button type="submit" name="form_previous_page_button" data-freeform-action="back">Back</button></form>`;
+const setup = (display: string | null = "overlay") => {
+  document.body.innerHTML = `<form data-freeform data-ajax ${display ? `data-processing-display="${display}"` : ""} data-processing-text="Sending…"><button type="submit" data-freeform-action="submit">Send</button><button type="submit" name="form_previous_page_button" data-freeform-action="back">Back</button></form>`;
   const form = document.querySelector("form")!;
   const freeform = new Freeform(form);
   freeform._handlers = [];
@@ -49,7 +49,7 @@ describe("processing overlay", () => {
       .querySelector<HTMLButtonElement>("[data-freeform-action=back]")!
       .click();
 
-    const disabled = setup(false);
+    const disabled = setup(null);
     disabled.form.addEventListener("freeform-ajax-before-submit", (event) => {
       expect(
         disabled.form.querySelector(".freeform-processing-overlay"),
@@ -59,6 +59,30 @@ describe("processing overlay", () => {
     disabled.form
       .querySelector<HTMLButtonElement>("[data-freeform-action=submit]")!
       .click();
+  });
+
+  it("keeps None free of processing feedback while preventing repeat submits", () => {
+    vi.useFakeTimers();
+    const { form } = setup("none");
+    const button = form.querySelector<HTMLButtonElement>(
+      "[data-freeform-action=submit]",
+    )!;
+    const onSubmit = vi.fn((event: Event) => {
+      expect(button.disabled).toBe(true);
+      expect(button.textContent).toBe("Send");
+      expect(button.classList.contains("freeform-processing")).toBe(false);
+      expect(form.querySelector(".freeform-processing-overlay")).toBeNull();
+      expect(
+        form.querySelector("[data-freeform-processing-status]")?.textContent,
+      ).toBe("");
+      event.preventDefault();
+    });
+    form.addEventListener("freeform-on-submit", onSubmit);
+
+    button.click();
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toBe("Send");
   });
 
   it("clears the overlay when an AJAX submission is canceled", () => {

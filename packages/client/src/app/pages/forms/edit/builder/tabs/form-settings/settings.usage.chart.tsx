@@ -12,7 +12,9 @@ import {
   PointElement,
   Tooltip,
 } from "chart.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useEffect, useMemo, useRef, useState } from "react";
+
+const activityPeriods = [7, 30, 90, 365] as const;
 
 // This module is only imported by the lazy-loaded Usage & Stats page.
 Chart.register(
@@ -210,26 +212,39 @@ export const SubmissionActivityChart = ({
               </button>
             ))}
           </div>
-          <div className="select small chart-period">
-            <select
-              aria-label={translate("Chart period")}
-              value={days}
-              title={
-                daily.length > 0
-                  ? `${formatDate(daily[0].date)} – ${formatDate(daily.at(-1).date)} (UTC)`
-                  : undefined
-              }
-              onChange={(event) =>
-                onDaysChange(Number(event.target.value) as FormStatsDays)
-              }
-            >
-              {([7, 30, 90, 365] as const).map((period) => (
-                <option key={period} value={period}>
-                  {activityPeriodLabel(period)}
-                </option>
-              ))}
-            </select>
-          </div>
+          {createElement(
+            "craft-select-rich",
+            {
+              className: "chart-period",
+              label: translate("Chart period"),
+              "label-sr-only": true,
+              small: true,
+              value: String(days),
+              title: daily.length
+                ? `${formatDate(daily[0].date)} – ${formatDate(daily.at(-1).date)} (UTC)`
+                : undefined,
+              onchange: (event: Event) => {
+                const { value } = event.currentTarget as HTMLElement & {
+                  value: string;
+                };
+                const period = activityPeriods.find(
+                  (period) => String(period) === value,
+                );
+                if (period !== undefined) onDaysChange(period);
+              },
+            },
+            activityPeriods.map((period) =>
+              createElement(
+                "craft-option",
+                {
+                  key: period,
+                  value: String(period),
+                  selected: period === days,
+                },
+                activityPeriodLabel(period),
+              ),
+            ),
+          )}
         </div>
       </div>
       <div

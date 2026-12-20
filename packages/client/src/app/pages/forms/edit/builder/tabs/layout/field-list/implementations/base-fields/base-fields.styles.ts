@@ -7,6 +7,10 @@ export const GroupWrapper = styled.div`
   gap: ${spacings.xs};
   margin-bottom: ${spacings.md};
 
+  &:not(:last-child) {
+    margin-block-end: calc(${spacings.md} + var(--c-spacing-sm));
+  }
+
   svg {
     fill: light-dark(${({ color }) => color || colors.black}, ${({ color }) => (color === "#000000" || color === "#000" || color === "black" ? colors.text : color || colors.text)});
   }

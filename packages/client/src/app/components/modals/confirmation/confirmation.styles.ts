@@ -19,6 +19,12 @@ export const DialogStyles = createGlobalStyle`
     padding: var(--c-modal-padding);
   }
 
+  craft-dialog.ff-delete-confirmation::part(title) {
+    font-size: var(--c-text-md);
+    font-weight: 700;
+    line-height: var(--c-leading-normal);
+  }
+
 `;
 
 export const Message = styled.p`

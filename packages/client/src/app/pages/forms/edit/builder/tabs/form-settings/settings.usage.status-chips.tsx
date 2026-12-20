@@ -1,6 +1,5 @@
-import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
-import { useState } from "react";
+import { createElement, useState } from "react";
 
 type StatusItem = {
   key: string | number;
@@ -9,6 +8,21 @@ type StatusItem = {
   type?: string;
   badge?: string | number;
 };
+
+export const UsageStatusIndicator = ({
+  enabled,
+  label,
+}: {
+  enabled: boolean;
+  label?: string;
+}) =>
+  createElement("craft-indicator", {
+    fill: enabled ? "enabled" : "disabled",
+    appearance: enabled ? "solid" : "outline",
+    label,
+    "aria-hidden": label ? undefined : "true",
+    size: "8px",
+  });
 
 export const ConfigurationStatusChips = ({
   id,
@@ -53,12 +67,9 @@ export const ConfigurationStatusChips = ({
               key={item.key}
               title={translate(item.enabled ? "Enabled" : "Disabled")}
             >
-              <span
-                className={classes(
-                  "status configuration-status-dot",
-                  item.enabled ? "enabled" : "disabled",
-                )}
-                aria-hidden="true"
+              <UsageStatusIndicator
+                enabled={item.enabled}
+                label={translate(item.enabled ? "Enabled" : "Disabled")}
               />
               {item.type && (
                 <span className="configuration-status-type">{item.type}</span>

@@ -7,7 +7,7 @@ export type FreeformOptions = {
   scrollToAnchor?: boolean;
   scrollOffset?: number;
   scrollElement?: HTMLElement | Window | null;
-  processingDisplay?: "button" | "overlay" | "both";
+  processingDisplay?: "button" | "overlay" | "both" | "none";
   processingText?: string;
   prevButtonName?: string;
 

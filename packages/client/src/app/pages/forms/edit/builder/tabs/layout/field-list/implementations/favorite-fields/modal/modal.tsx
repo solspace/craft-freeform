@@ -1,4 +1,3 @@
-import { LoadingText } from "@components/loaders/loading-text/loading-text";
 import { useModal } from "@components/modals/modal.context";
 import type { ModalType } from "@components/modals/modal.types";
 import {
@@ -6,6 +5,7 @@ import {
   SlideoutFooter,
   SlideoutHeader,
 } from "@components/slideouts/slideout.styles";
+import { SlideoutButton } from "@components/slideouts/slideout-button";
 import {
   useFavoritesDeleteMutation,
   useFavoritesUpdateMutation,
@@ -125,28 +125,17 @@ export const FavoriteFieldsManagerModal: ModalType = ({ closeModal }) => {
         </FavoritesEditorWrapper>
       </FavoritesWrapper>
       <SlideoutFooter>
-        <button
-          type="button"
-          className="btn"
-          onClick={closeModal}
-          disabled={isLoading}
-        >
+        <SlideoutButton onClick={closeModal} disabled={isLoading}>
           {translate("Cancel")}
-        </button>
-        <button
-          type="button"
-          className="btn submit"
+        </SlideoutButton>
+        <SlideoutButton
+          variant="primary"
           disabled={!loaded || isLoading}
+          loading={isLoading}
           onClick={() => updateMutation.mutate(state)}
         >
-          <LoadingText
-            loadingText={translate("Saving")}
-            loading={isLoading}
-            spinner
-          >
-            {translate("Save")}
-          </LoadingText>
-        </button>
+          {isLoading ? translate("Saving") : translate("Save")}
+        </SlideoutButton>
       </SlideoutFooter>
     </SlideoutContainer>
   );

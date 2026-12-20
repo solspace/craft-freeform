@@ -1,5 +1,6 @@
 import {
   EditableLabelWrapper,
+  EditButton,
   LabelElement,
 } from "@components/form-controls/control-types/label/label.styles";
 import { sectionHeading, textControl } from "@ff-client/styles/craft6";
@@ -33,17 +34,14 @@ export const ManagerWrapper = styled.div`
 `;
 
 export const GroupLayout = styled.div`
-  position: relative;
   background-color: var(--c-surface-default, #fff);
   padding: ${spacings.md};
   border-radius: ${borderRadius.md};
   border: 1px solid var(--c-color-neutral-border-quiet);
-  display: flex;
-  gap: ${spacings.md};
 `;
 
 export const GroupWrapper = styled.div<EmptyProps>`
-  padding: 25px ${spacings.lg};
+  padding: var(--c-spacing-lg);
   display: flex;
   flex-direction: column;
   gap: ${spacings.md};
@@ -69,16 +67,61 @@ export const GroupType = styled.div`
 
 export const GroupHeader = styled.div`
   display: flex;
-  align-items: flex-start;
-  padding-bottom: ${spacings.lg};
-  gap: ${spacings.md};
+  align-items: center;
+  margin-block-end: var(--c-spacing-sm);
+  gap: var(--c-spacing-sm);
 
-  ${LabelElement} {
-    ${sectionHeading}
+  ${EditableLabelWrapper} {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
   }
 
-  ${EditableLabelWrapper} input.text {
+  && ${LabelElement} {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0 var(--c-spacing-xs);
+    border-radius: var(--c-form-control-radius);
+
+    > span {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      gap: var(--c-spacing-sm);
+
+      > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
+
+  && ${EditButton} {
+    display: grid;
+    flex: none;
+    place-items: center;
+    position: static;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  && ${EditableLabelWrapper} input.text {
     ${textControl}
+    max-width: 100%;
+  }
+
+  && ${LabelElement}, && ${EditableLabelWrapper} input.text {
+    box-sizing: border-box;
+    min-height: var(--c-size-control-md);
+    margin: 0;
+    font-size: var(--c-text-base);
     font-weight: 600;
   }
 `;
@@ -128,29 +171,42 @@ GroupItemWrapper.defaultProps = {
 export const CloseAndMoveWrapper = styled.div`
   fill: currentColor;
   display: flex;
-  flex-direction: column;
-  gap: ${spacings.xs};
-  color: ${colors.muted};
+  flex: none;
+  gap: var(--c-spacing-xs);
+  color: var(--c-text-quiet);
 
-  > button {
+  && > button {
     display: grid;
     place-items: center;
     width: 24px;
     height: 24px;
     padding: 0;
     border: 0;
-    border-radius: ${borderRadius.sm};
+    border-radius: var(--c-form-control-radius);
     color: inherit;
     background: transparent;
+    box-shadow: none;
     cursor: pointer;
     svg { display: block; width: 14px; height: 14px; }
-    &:hover { color: ${colors.text}; background: var(--ui-control-hover-bg-color); }
-    &:focus-visible { outline: 2px solid ${colors.link}; outline-offset: 1px; }
+    &:hover {
+      color: var(--c-text-default);
+      background: var(--c-color-neutral-fill-quiet);
+    }
+    &.handle { cursor: grab; }
+    &.handle:active { cursor: grabbing; }
+    &.group-remove:hover {
+      color: var(--c-color-danger-on-quiet);
+      background: var(--c-color-danger-fill-quiet);
+    }
+    &:focus-visible {
+      outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+      outline-offset: var(--c-focus-outline-offset);
+    }
   }
 `;
 
 export const FieldListWrapper = styled.div`
-  padding: 25px ${spacings.lg};
+  padding: var(--c-spacing-lg);
 
   overflow-x: hidden;
   overflow-y: auto;
@@ -162,6 +218,10 @@ export const FieldTypes = styled.div<EmptyProps>`
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   min-width: 0;
+
+  svg {
+    fill: var(--c-text-default);
+  }
 
   &:empty::before {
     content: ${({ $empty }) => `"${$empty}"`};
@@ -218,7 +278,11 @@ export const ColorCircle = styled.button`
   border: 1px solid var(--c-color-neutral-border-quiet);
   cursor: pointer;
   background-color: light-dark(${({ color }) => color || colors.black}, ${({ color }) => color || colors.text});
-  position: relative;
+  display: block;
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: var(--c-focus-outline-offset);
+  }
 `;
 
 export const ColorPickerWrapper = styled.div`
@@ -227,17 +291,16 @@ export const ColorPickerWrapper = styled.div`
 `;
 
 export const ColorPopover = styled.div`
-  width: 252px;
-  max-width: calc(100vw - 32px);
   position: absolute;
-  top: -6px;
-  left: calc(100% + ${spacings.sm});
+  inset-block-start: calc(100% + var(--c-spacing-sm));
+  inset-inline-start: 0;
+  inline-size: max-content;
   z-index: 10;
   padding: ${spacings.sm};
   border: 1px solid var(--c-color-neutral-border-quiet);
   border-radius: ${borderRadius.md};
-  background: var(--c-surface-overlay, #fff);
-  box-shadow: 0 10px 24px rgb(32 51 72 / 14%);
+  background: var(--c-surface-overlay, var(--c-modal-fill));
+  box-shadow: var(--c-modal-shadow);
 `;
 
 export const ErrorBlock = styled.div`

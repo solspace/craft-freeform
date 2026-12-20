@@ -1,17 +1,12 @@
-import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
+import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const CodeBlock = styled.div`
-  position: relative;
-
-  padding: ${spacings.sm} ${spacings.md};
-
-  font-family: monospace;
-
-  background: ${colors.gray050};
-  border: 1px solid ${colors.hairline};
-  border-bottom: none;
-  border-radius: ${borderRadius.lg} ${borderRadius.lg} 0 0;
+  padding: var(--c-spacing-sm) var(--c-input-spacing-inline);
+  font-family: var(--c-font-mono);
+  overflow-wrap: anywhere;
+  background: var(--ff-panel-header-bg, var(--c-surface-raised));
+  border-block-end: 1px solid var(--c-color-neutral-border-quiet);
 `;
 
 export const Name = styled.span`

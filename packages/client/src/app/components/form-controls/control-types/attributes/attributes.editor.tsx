@@ -98,8 +98,8 @@ export const AttributesEditor: React.FC<Props> = ({
         ))}
       </AttributeTypeTabs>
       <AttributeTabContent>
-        <InputPreview tab={tab} attributes={currentAttributes} />
         <AttributeContainer>
+          <InputPreview tab={tab} attributes={currentAttributes} />
           <TabularOptions>
             <tbody>
               {!currentAttributes.length && (
@@ -122,6 +122,7 @@ export const AttributesEditor: React.FC<Props> = ({
                       }}
                     />
                   </Cell>
+                  <Cell $tiny />
                 </Row>
               )}
 
@@ -188,6 +189,7 @@ export const AttributesEditor: React.FC<Props> = ({
 
                   <Cell $tiny>
                     <Button
+                      aria-label={translate("Remove attribute")}
                       tabIndex={-1}
                       onClick={() => {
                         updateValue(
@@ -216,7 +218,6 @@ export const AttributesEditor: React.FC<Props> = ({
             }
           />
         )}
-        <br />
         <HelpText>
           <span
             dangerouslySetInnerHTML={{

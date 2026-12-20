@@ -171,10 +171,11 @@ export default class Freeform {
       disableReset: form.getAttribute("data-disable-reset") !== null,
       scrollToAnchor: form.getAttribute("data-scroll-to-anchor") !== null,
       autoScroll: form.getAttribute("data-auto-scroll") !== null,
-      processingDisplay: ["button", "overlay", "both"].includes(
+      processingDisplay: ["button", "overlay", "both", "none"].includes(
         form.dataset.processingDisplay,
       )
-        ? (form.dataset.processingDisplay as "button" | "overlay" | "both")
+        ? (form.dataset
+            .processingDisplay as FreeformOptions["processingDisplay"])
         : "button",
       processingText: form.getAttribute("data-processing-text"),
       successBannerMessage: form.getAttribute("data-success-message"),
@@ -371,17 +372,21 @@ export default class Freeform {
 
   lockSubmit = (id: string = "freeform") => {
     this._lockList.add(id);
-    processingStatus(this.form).textContent =
-      this.options.processingText || "Processing...";
+    const display = this.options.processingDisplay;
+    if (display !== "none") {
+      processingStatus(this.form).textContent =
+        this.options.processingText || "Processing...";
+    }
 
     // Perform the actual lock only initially
     if (this._lockList.size > 1) {
       return;
     }
 
-    const showButtonFeedback = this.options.processingDisplay !== "overlay";
-
     this.disableSubmit(id);
+    if (display === "overlay" || display === "none") {
+      return;
+    }
 
     let lastButton: HTMLButtonElement | undefined = this._lastButtonPressed;
     if (!lastButton) {
@@ -390,13 +395,8 @@ export default class Freeform {
     }
 
     if (lastButton) {
-      if (showButtonFeedback) {
-        lastButton.classList.add("freeform-processing");
-      }
-
-      if (showButtonFeedback) {
-        lastButton.innerHTML = lastButton.dataset.processingText;
-      }
+      lastButton.classList.add("freeform-processing");
+      lastButton.innerHTML = lastButton.dataset.processingText;
     }
   };
 
@@ -416,7 +416,8 @@ export default class Freeform {
 
   _showProcessingOverlay = (): void => {
     if (
-      this.options.processingDisplay === "button" ||
+      (this.options.processingDisplay !== "overlay" &&
+        this.options.processingDisplay !== "both") ||
       this._processingOverlay?.isConnected
     ) {
       return;
@@ -527,21 +528,18 @@ export default class Freeform {
     this._hideProcessingOverlay();
     processingStatus(this.form).textContent = "";
 
-    const showButtonFeedback = this.options.processingDisplay !== "overlay";
-
     this.enableSubmit(id);
+    const display = this.options.processingDisplay;
+    if (display === "overlay" || display === "none") {
+      return;
+    }
 
     const submitButtons = this._getSubmitButtons();
     for (let i = 0; i < submitButtons.length; i++) {
       const submit = submitButtons[i];
 
-      if (showButtonFeedback) {
-        submit.classList.remove("freeform-processing");
-      }
-
-      if (showButtonFeedback) {
-        submit.innerHTML = submit.dataset.originalText;
-      }
+      submit.classList.remove("freeform-processing");
+      submit.innerHTML = submit.dataset.originalText;
     }
   };
 

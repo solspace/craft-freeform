@@ -161,16 +161,19 @@ it("offers four periods and shows loading feedback while the selected range load
       />,
     ),
   );
-  const select = container.querySelector("select")!;
-  expect(select.value).toBe("90");
-  expect(Array.from(select.options).map((option) => option.text)).toEqual([
-    "Last 7 days",
-    "Last 30 days",
+  const select = container.querySelector("craft-select-rich")!;
+  expect(select.getAttribute("label")).toBe("Chart period");
+  expect(select.querySelector("craft-option[selected]")?.textContent).toBe(
     "Last 90 days",
-    "Last year",
-  ]);
+  );
+  expect(
+    Array.from(
+      select.querySelectorAll("craft-option"),
+      (option) => option.textContent,
+    ),
+  ).toEqual(["Last 7 days", "Last 30 days", "Last 90 days", "Last year"]);
   act(() => {
-    select.value = "7";
+    Object.assign(select, { value: "7" });
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
   expect(onDaysChange).toHaveBeenCalledWith(7);

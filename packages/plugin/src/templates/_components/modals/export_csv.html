@@ -14,21 +14,31 @@
             {% for form in forms %}
                 {% set formOptions = formOptions|merge([{value: form.id, label: form.name, color: form.color}]) %}
             {% endfor %}
-            <div class="field">
-                {{ formFields.formSelect({id: 'quick-export-form', name: 'form_id', label: 'Form'|t('freeform'), options: formOptions, value: selectedFormId}) }}
-            </div>
-            {{ formFields.selectField({id: 'quick-export-type', name: 'export_type', label: 'File Format'|t('freeform'), options: exporters}) }}
+            {{ formFields.formSelect({id: 'quick-export-form', name: 'form_id', label: 'Form'|t('freeform'), options: formOptions, value: selectedFormId}) }}
+            <craft-select-rich id="quick-export-type" name="export_type" label="{{ 'File Format'|t('freeform') }}" required>
+                {% for type, label in exporters %}
+                    <craft-option value="{{ type }}" {{ loop.first ? 'selected' }}>
+                        <span class="ff-quick-export-format-choice">
+                            {% include 'freeform/export/_file-type-icon' with {type: type} only %}
+                            <span>{{ label }}</span>
+                        </span>
+                    </craft-option>
+                {% endfor %}
+            </craft-select-rich>
         </div>
 
         {% for settingItem in setting %}
             {% set form = settingItem.form %}
+            {% set allSelected = settingItem.fields is not empty and settingItem.fields|filter(field => field.checked)|length == settingItem.fields|length %}
             <section class="form-field-list" data-id="{{ form.id }}" aria-labelledby="export-fields-heading-{{ form.id }}" {{ form.id != selectedFormId ? 'hidden' }}>
                 <div class="ff-export-fields-heading">
                     <h2 id="export-fields-heading-{{ form.id }}">{{ 'Fields to Export'|t('freeform') }}</h2>
-                    <div class="ff-export-selection-actions">
-                        <craft-button type="button" variant="plain" size="small" data-export-field-selection="all">{{ 'Select all'|t('freeform') }}</craft-button>
-                        <craft-button type="button" variant="plain" size="small" data-export-field-selection="none">{{ 'Clear'|t('freeform') }}</craft-button>
-                    </div>
+                    <craft-button type="button" variant="plain" size="small" data-export-field-selection
+                        data-select-label="{{ 'Select all'|t('freeform') }}"
+                        data-deselect-label="{{ 'Deselect all'|t('freeform') }}"
+                        {{ settingItem.fields is empty ? 'disabled' }}>
+                        {{ (allSelected ? 'Deselect all' : 'Select all')|t('freeform') }}
+                    </craft-button>
                 </div>
                 <p class="light ff-export-field-count" data-export-field-count data-count-label="{{ '{count} of {total} fields selected'|t('freeform') }}" role="status" aria-live="polite"></p>
                 <div class="checkbox-select">
@@ -36,9 +46,12 @@
                         {% set label = fieldSetting.label|t('freeform')|t('app') %}
                         <div class="checkbox-list-item">
                             <input type="hidden" name="export_fields[{{ form.id }}][{{ fieldId }}][label]" value="{{ label }}" />
-                            <input type="hidden" name="export_fields[{{ form.id }}][{{ fieldId }}][checked]" value="0" />
-                            <input type="checkbox" class="checkbox" name="export_fields[{{ form.id }}][{{ fieldId }}][checked]" value="1" {{ fieldSetting.checked ? 'checked' }} id="export-field-{{ form.id }}-{{ fieldId }}" />
-                            <label for="export-field-{{ form.id }}-{{ fieldId }}">{{ label }}</label>
+                            {{ formFields.checkbox({
+                                id: 'export-field-' ~ form.id ~ '-' ~ fieldId,
+                                name: 'export_fields[' ~ form.id ~ '][' ~ fieldId ~ '][checked]',
+                                label: label,
+                                checked: fieldSetting.checked,
+                            }) }}
                         </div>
                     {% endfor %}
                 </div>
@@ -51,7 +64,7 @@
             {{ formFields.checkboxField({
                 id: 'quick-export-remember',
                 name: 'rememberFormatting',
-                label: 'Remember formatting choices'|t('freeform'),
+                checkboxLabel: 'Remember formatting choices'|t('freeform'),
                 checked: true,
             }) }}
         </div>

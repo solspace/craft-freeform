@@ -1,4 +1,23 @@
-{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+{% macro choice(config) %}
+    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+    {% set value = config.value in config.options|keys ? config.value : config.options|keys|first %}
+    {% set input %}
+        <div data-export-format-choice>
+            {{ hiddenInput(config.name, value) }}
+            <craft-button-group role="group" aria-label="{{ config.label }}">
+                {% for key, option in config.options %}
+                    {{ ui('button', {
+                        label:option.label, icon:option.icon, toggle:true, active:key == value,
+                        attributes:{'data-export-format-value':key},
+                    }) }}
+                {% endfor %}
+            </craft-button-group>
+        </div>
+    {% endset %}
+    {{ forms.fieldHtml(input, config)|raw }}
+{% endmacro %}
+
+{% import _self as exportFields %}
 {% set compact = compact ?? false %}
 {% set multilineHelp %}<craft-info-icon label="{{ 'About Multiline Text'|t('freeform') }}">{{ 'Choose how textarea content appears in the export.'|t('freeform') }}</craft-info-icon>{% endset %}
 {% set trackingHelp %}<craft-info-icon label="{{ 'About Tracked URL Parameters'|t('freeform') }}">{{ 'Include recorded URL parameters, such as UTM campaign data.'|t('freeform') }}</craft-info-icon>{% endset %}
@@ -6,45 +25,57 @@
     {% if not compact %}<h2 id="{{ idPrefix }}-formatting-heading">{{ 'Export Formatting'|t('freeform') }}</h2>{% endif %}
     {% if formattingErrors ?? [] %}<p class="error" role="alert">{{ formattingErrors|join(' ') }}</p>{% endif %}
     <div class="ff-export-formatting-fields">
-        {{ forms.selectFieldHtml({
+        {{ exportFields.choice({
             id: idPrefix ~ '-headings',
             name: 'formatting[headings]',
             label: 'Column Headings'|t('freeform'),
-            options: {labels: 'Field labels'|t('freeform'), handles: 'Field handles'|t('freeform')},
+            options: {
+                labels: {label:'Field labels'|t('freeform'), icon:'tag'},
+                handles: {label:'Field handles'|t('freeform'), icon:'hashtag'},
+            },
             value: formatting.headings,
-        })|raw }}
-        {{ forms.selectFieldHtml({
+        }) }}
+        {{ exportFields.choice({
             id: idPrefix ~ '-options',
             name: 'formatting[options]',
             label: 'Option Text'|t('freeform'),
-            options: {labels: 'Option labels'|t('freeform'), values: 'Stored values'|t('freeform')},
+            options: {
+                labels: {label:'Option labels'|t('freeform'), icon:'tag'},
+                values: {label:'Stored values'|t('freeform'), icon:'code'},
+            },
             value: formatting.options,
-        })|raw }}
-        {{ forms.selectFieldHtml({
+        }) }}
+        {{ exportFields.choice({
             id: idPrefix ~ '-multiline',
             name: 'formatting[multiline]',
             label: 'Multiline Text'|t('freeform'),
             instructions: compact ? null : 'Choose how textarea content appears in the export.'|t('freeform'),
             actions: compact ? multilineHelp : null,
-            options: {preserve: 'Preserve line breaks'|t('freeform'), singleLine: 'Single line'|t('freeform')},
+            options: {
+                preserve: {label:'Preserve line breaks'|t('freeform'), icon:'align-left'},
+                singleLine: {label:'Single line'|t('freeform'), icon:'minus'},
+            },
             value: formatting.multiline,
-        })|raw }}
-        {{ forms.selectFieldHtml({
+        }) }}
+        {{ exportFields.choice({
             id: idPrefix ~ '-tracking',
             name: 'formatting[tracking]',
             label: 'Tracked URL Parameters'|t('freeform'),
             instructions: compact ? null : 'Include recorded URL parameters, such as UTM campaign data.'|t('freeform'),
             actions: compact ? trackingHelp : null,
-            options: {exclude: 'Exclude'|t('freeform'), include: 'Include'|t('freeform')},
+            options: {
+                exclude: {label:'Exclude'|t('freeform'), icon:'link-slash'},
+                include: {label:'Include'|t('freeform'), icon:'link'},
+            },
             value: formatting.tracking,
-        })|raw }}
+        }) }}
     </div>
 </section>
 <style>
-    .ff-export-formatting { margin-block: var(--c-spacing-lg, 24px); }
+    .ff-export-formatting { margin-block: var(--c-spacing-lg, 24px); container-type: inline-size; }
     .ff-export-formatting h2 { margin-block: 0 var(--c-spacing-lg, 24px); }
     .ff-export-formatting-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--c-spacing-lg, 24px); }
     .ff-export-formatting-fields > .field, .ff-export-formatting-fields > craft-field { margin: 0 !important; min-inline-size: 0; }
-    .ff-export-formatting-fields .input, .ff-export-formatting-fields craft-select, .ff-export-formatting-fields .select, .ff-export-formatting-fields select { inline-size: 100%; max-inline-size: 100%; }
-    @media (max-width: 600px) { .ff-export-formatting-fields { grid-template-columns: 1fr; } }
+    .ff-export-formatting-fields craft-button-group { flex-wrap: wrap; }
+    @container (max-width: 600px) { .ff-export-formatting-fields { grid-template-columns: 1fr; } }
 </style>

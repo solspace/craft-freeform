@@ -1,0 +1,34 @@
+.ff-email-recipient-input { max-inline-size: 40rem; }
+
+.ff-email-recipient-entry,
+.ff-email-recipient-chips:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: var(--c-spacing-md);
+}
+
+.ff-email-recipient-entry > craft-input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.ff-email-recipient-chips {
+  flex-wrap: wrap;
+  list-style: none;
+  margin: var(--c-spacing-md) 0 0;
+  padding: 0;
+}
+
+.ff-email-recipient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-spacing-sm);
+  max-inline-size: 100%;
+  padding-inline: var(--c-spacing-md) var(--c-spacing-xs);
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  border-radius: var(--c-radius-md);
+  background: var(--c-color-neutral-fill-quiet);
+  overflow-wrap: anywhere;
+
+  > craft-button { flex: none; }
+}

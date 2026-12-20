@@ -51,7 +51,7 @@
     </div>
 {% endmacro %}
 
-{% set content %}
+{% set mergeContent %}
     {% include 'freeform/_components/activity-table-styles' only %}
     {% include 'freeform/export/merge/_job-styles' only %}
     {% include 'freeform/export/merge/_text-styles' only %}
@@ -374,7 +374,8 @@
     </div>
 {% endset %}
 
-{% css %}
+{% set mergeStyles %}
+<style>
 .ff-form-merge { --merge-field-column: 38%; --merge-field-cell-padding: .75rem; container-type: inline-size; }
 .ff-form-merge :is(.ff-merge-section-heading, #merge-activity-heading, #merge-trash-heading) {
     margin-block: 0 var(--c-spacing-lg);
@@ -411,20 +412,23 @@
         30% { transform: translateX(4px); }
     }
 }
-.ff-form-merge .selectize-control.single .selectize-input {
-    display: flex;
-    align-items: center;
+.ff-form-merge :is(.selectize-control.single .selectize-input, select[data-merge-form-picker], select[data-merge-field-picker], select[data-merge-rule-picker]) {
     box-sizing: border-box;
+    inline-size: 100%;
     height: var(--ui-control-height, 34px);
     padding-block: 6px;
     padding-inline: 10px 30px;
     background-color: var(--c-input-fill);
     color: var(--c-input-text);
-    border-color: var(--c-input-border-color, var(--c-form-control-border-color));
+    border: 1px solid var(--c-input-border-color, var(--c-form-control-border-color));
     border-radius: var(--c-input-radius);
     box-shadow: var(--c-input-shadow);
 }
-.ff-form-merge .selectize-control.single .selectize-input.focus {
+.ff-form-merge .selectize-control.single .selectize-input {
+    display: flex;
+    align-items: center;
+}
+.ff-form-merge :is(.selectize-control.single .selectize-input.focus, select.form-control:focus-visible) {
     outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
     outline-offset: var(--c-focus-outline-offset);
 }
@@ -530,7 +534,7 @@
 .ff-merge-table table { table-layout: fixed; }
 .ff-merge-table > table > :is(thead, tbody) > tr > th:first-child { width: var(--merge-field-column); overflow-wrap: anywhere; }
 .ff-merge-table table th, .ff-merge-table table td { vertical-align: middle; }
-.ff-merge-field-table:not(.ff-merge-review-table) { max-inline-size: 48rem; }
+.ff-merge-field-table:not(.ff-merge-review-table) { --merge-field-column: 42%; max-inline-size: 52rem; }
 .ff-merge-field-table > table { inline-size: 100%; }
 .ff-merge-field-table > table > :is(thead, tbody) > tr > :is(th, td) {
     padding: var(--c-spacing-md) var(--merge-field-cell-padding);
@@ -657,4 +661,6 @@
     .ff-merge-selected .ff-merge-direction { position: static; margin: 0; }
     .ff-merge-selected-form:first-child { padding-inline-end: var(--merge-field-cell-padding); }
 }
-{% endcss %}
+</style>
+{% endset %}
+{% set content = mergeStyles ~ mergeContent %}

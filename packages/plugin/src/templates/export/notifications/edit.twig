@@ -6,11 +6,23 @@
 {% set nativeSaveBar = craft.freeform.pro %}
 {% set mainFormAttributes = { action: cpUrl('freeform/export/notifications/save') } %}
 
+{% set notificationCrumb = {label: title} %}
+{% if notification.getAttribute('id') %}
+    {% set enabled = notification.getAttribute('enabled') %}
+    {% set notificationCrumbHtml %}
+        <span class="inline-flex items-center gap-sm">
+            <craft-indicator fill="{{ enabled ? 'enabled' : 'disabled' }}" label="{{ (enabled ? 'Enabled' : 'Disabled')|t('app') }}"></craft-indicator>
+            <span>{{ title }}</span>
+        </span>
+    {% endset %}
+    {% set notificationCrumb = notificationCrumb|merge({html: notificationCrumbHtml|trim}) %}
+{% endif %}
+
 {% set crumbs = [
     { label: craft.freeform.name, url: cpUrl("freeform") },
     { label: "Import / Export"|t("freeform"), url: cpUrl("freeform/export") },
     { label: "Export Notifications"|t("freeform"), url: cpUrl("freeform/export/notifications") },
-    { label: title },
+    notificationCrumb,
 ] %}
 
 {% set retainScrollOnSaveShortcut = true %}
@@ -51,66 +63,69 @@
             required: true
         })|raw }}
 
-        {{ forms.selectFieldHtml({
+        {% set profileNames = craft.freeformServices.exportProfiles.allNamesById %}
+        {% set profileValue = notification.getAttribute('profileId') ?? (profileNames|keys|first) %}
+        {% set profileOptions = [] %}
+        {% for id, name in profileNames %}
+            {% set profileOptions = profileOptions|merge([{value: id ~ '', label: name}]) %}
+        {% endfor %}
+        {% set profileInput %}
+            <craft-combobox id="profileId" name="profileId"
+                value="{{ profileValue }}"
+                options="{{ profileOptions|json_encode }}"
+                placeholder="{{ 'Search export profiles'|t('freeform') }}"
+                aria-label="{{ 'Export Profile'|t('freeform') }}"
+                required require-option-match show-all-on-empty>
+            </craft-combobox>
+        {% endset %}
+        {{ forms.fieldHtml(profileInput, {
             label: "Export Profile"|t('freeform'),
             instructions: "Choose the Export Profile to use for this notification."|t('freeform'),
             id: 'profileId',
-            name: "profileId",
-            value: notification.getAttribute('profileId'),
             errors: notification.getErrors("profileId"),
             required: true,
-            options: craft.freeformServices.exportProfiles.allNamesById,
+            width: 'lg',
         })|raw }}
 
-        <div data-export-profile-formats="{{ profileExporterTypes|json_encode }}" data-export-format-placeholder="{{ 'Choose a file type'|t('freeform')|raw }}">
         {% set fileTypeInput %}
-            <craft-select-rich id="fileType" name="fileType" label="{{ 'File Type'|t('freeform') }}" label-sr-only required value="{{ notification.getAttribute('fileType') ?? '' }}">
-                {% for value, label in fileTypeOptions %}
-                    <craft-option value="{{ value }}" {{ value == (notification.getAttribute('fileType') ?? '') ? 'selected' }}>
-                        <span class="ff-export-option-label">
-                            {% if value is not same as('') %}{% include 'freeform/export/_file-type-icon' with {type: value} only %}{% endif %}
-                            <span>{{ label }}</span>
-                        </span>
-                    </craft-option>
-                {% endfor %}
-            </craft-select-rich>
+            <div data-export-profile-formats="{{ profileExporterTypes|json_encode }}">
+                <div data-export-file-select>
+                    {{ forms.selectHtml({
+                        id:'fileType', name:'fileType', value:notification.getAttribute('fileType'),
+                        options:fileTypeOptions, inputAttributes:{required:true},
+                    })|raw }}
+                </div>
+                <craft-button-group data-export-file-types hidden role="group"
+                    aria-label="{{ 'File Type'|t('freeform') }}" aria-describedby="file-type-error">
+                    {% for value, label in craft.freeformServices.exportProfiles.exporterTypes %}
+                        <craft-button type="button" toggle data-export-file-type="{{ value }}">
+                            <span class="ff-export-option-label">
+                                {% include 'freeform/export/_file-type-icon' with {type:value} only %}
+                                <span>{{ label }}</span>
+                            </span>
+                        </craft-button>
+                    {% endfor %}
+                </craft-button-group>
+                <p id="file-type-error" class="error" data-export-file-error hidden role="alert">{{ 'Choose a file type'|t('freeform') }}</p>
+                <p data-export-file-empty hidden>{{ 'No file types are available for this profile.'|t('freeform') }}</p>
+            </div>
         {% endset %}
-        {% for value in craft.freeformServices.exportProfiles.exporterTypes|keys %}
-            <template data-export-file-icon="{{ value }}">
-                {% include 'freeform/export/_file-type-icon' with {type: value} only %}
-            </template>
-        {% endfor %}
         {{ forms.fieldHtml(fileTypeInput, {
-            label: "File Type"|t('freeform'),
-            instructions: "Choose the export file type to use for this notification."|t('freeform'),
+            label: 'File Type'|t('freeform'),
+            instructions: 'Choose the export file type to use for this notification.'|t('freeform'),
             id: 'fileType',
-            name: "fileType",
-            value: notification.getAttribute('fileType'),
-            errors: notification.getErrors("fileType"),
+            errors: notification.getErrors('fileType'),
             required: true,
         })|raw }}
-        </div>
 
-        {{ forms.selectFieldHtml({
-            label: "Frequency"|t('freeform'),
-            instructions: "Specify how often and which days (if applicable) you'd like to receive the email notifications. Custom schedules are evaluated in the site timezone."|t('freeform'),
-            id: 'frequency',
-            name: "frequency",
-            value: notification.getAttribute('frequency'),
-            errors: notification.getErrors("frequency"),
-            required: true,
-            options: {
-                "-1": 'Daily'|t('freeform'),
-                "7": 'Weekly on Sundays'|t('freeform'),
-                "1": 'Weekly on Mondays'|t('freeform'),
-                "2": 'Weekly on Tuesdays'|t('freeform'),
-                "3": 'Weekly on Wednesdays'|t('freeform'),
-                "4": 'Weekly on Thursdays'|t('freeform'),
-                "5": 'Weekly on Fridays'|t('freeform'),
-                "6": 'Weekly on Saturdays'|t('freeform'),
-                "custom": 'Custom Cron Schedule'|t('freeform'),
-            },
-        })|raw }}
+        {% set frequency = notification.getAttribute('frequency') ?? '-1' %}
+        {% include 'freeform/_components/digest-frequency' with {
+            id:'frequency', name:'frequency', label:'Frequency'|t('freeform'),
+            instructions:'Custom schedules use the site timezone.'|t('freeform'),
+            value:frequency == '7' ? '0' : frequency,
+            errors:notification.getErrors('frequency'), readOnly:false, allowCustom:true,
+            modeIcons:{daily:'calendar-day', weekly:'calendar-week', custom:'sliders'},
+        } only %}
 
         <div id="cron-expression-field"{% if notification.getAttribute('frequency') != 'custom' %} class="hidden"{% endif %}>
             {{ forms.textFieldHtml({
@@ -125,15 +140,11 @@
             })|raw }}
         </div>
 
-        {{ forms.textareaFieldHtml({
-            label: "Emails to Notify"|t('freeform'),
-            instructions: "Enter the email address(es) that should be notified. If more than one, enter each one on a new line."|t('freeform'),
-            name: "recipients",
-            value: notification.recipientArray|join("\n"),
-            errors: notification.getErrors("recipients"),
-            required: true,
-            rows: 4,
-        })|raw }}
+        {% include 'freeform/_components/email-recipients' with {
+            id: 'recipients', name: 'recipients', label: 'Emails to Notify'|t('freeform'),
+            recipients: notification.getRecipientArray(),
+            errors: notification.getErrors('recipients'), required: true,
+        } only %}
 
         <hr>
 
@@ -156,31 +167,141 @@
             errors: notification.getErrors('subject'),
         })|raw }}
 
+        {% set messageFormat = notification.getMessageFormat() %}
+        {% set markdownSelected = messageFormat == 'markdown' %}
+        {% set formatInput %}
+            <div>
+                {{ hiddenInput('messageFormat', messageFormat, {id:'message-format'}) }}
+                <craft-button-group data-message-format-options role="group" aria-label="{{ 'Message Format'|t('freeform') }}">
+                    {% for value, option in {markdown: {label:'Markdown', icon:'markdown'}, html: {label:'HTML', icon:'code'}} %}
+                        {{ ui('button', {
+                            label:option.label|t('freeform'), icon:option.icon, toggle:true, active:value == messageFormat,
+                            attributes:{'data-message-format':value},
+                        }) }}
+                    {% endfor %}
+                </craft-button-group>
+            </div>
+        {% endset %}
+        {{ forms.fieldHtml(formatInput, {
+            id: 'message-format',
+            label: 'Message Format'|t('freeform'),
+            errors: notification.getErrors('messageFormat'),
+        })|raw }}
+
+        {{ hiddenInput('message', notification.getAttribute('message') ?? '', {id: 'export-message-value'}) }}
+        {% set markdownInput %}
+            {% set messageVariables = {
+                'form.name': 'Form Name'|t('freeform'),
+                'form.handle': 'Form Handle'|t('freeform'),
+                'profile.name': 'Export Profile Name'|t('freeform'),
+                'date|date("Y-m-d")': 'Export Date'|t('freeform'),
+            } %}
+            {% set variableOptions = [] %}
+            {% for expression, label in messageVariables %}
+                {% set token = '{{ ' ~ expression ~ ' }}' %}
+                {% set variableOptions = variableOptions|merge([{label:label, value:token, keywords:[expression], data:{hint:token}}]) %}
+            {% endfor %}
+            <craft-markdown-field
+                id="export-email-markdown"
+                label="{{ 'Email Message'|t('freeform') }}"
+                rows="12"
+                show-toolbar
+                toolbar-buttons='["bold","italic","code","h3","quote","unordered-list","ordered-list","check-list","link"]'
+                link-types="{{ markdownLinkTypes|json_encode }}"
+                show-link-label-field
+                sanitize-html
+            >{{ notification.getAttribute('message') }}</craft-markdown-field>
+            <craft-text-expander slot="input" for="export-email-markdown" triggers="{{ [{
+                trigger:'{{', boundary:'anywhere', label:'Message Variables'|t('app'), options:variableOptions,
+            }]|json_encode }}"></craft-text-expander>
+        {% endset %}
+        <fieldset class="ff-export-message-field" data-message-editor="markdown" {{ not markdownSelected ? 'hidden disabled' }}>
+            {{ forms.fieldHtml(markdownInput, {
+                id: 'export-email-markdown',
+                label: 'Email Message'|t('freeform'),
+                instructions: 'Write in Markdown. Twig is evaluated before Markdown is converted to HTML.'|t('freeform'),
+                tip: 'Type `{{` to choose a message variable.'|t('freeform'),
+                errors: notification.getErrors('message'),
+            })|raw }}
+        </fieldset>
+
+        <fieldset class="ff-export-message-field" data-message-editor="html" {{ markdownSelected ? 'hidden disabled' }}>
         {{ forms.textareaFieldHtml({
             label: "Email Message"|t('freeform'),
-            instructions: "The text content of the email notification."|t('freeform'),
-            name: "message",
+            instructions: "The HTML body of the email notification."|t('freeform'),
+            id: "export-email-message",
+            class: "code",
             value: notification.getAttribute('message'),
             errors: notification.getErrors("message"),
-            rows: 4,
+            rows: 12,
         })|raw }}
+        <div id="editor" class="ff-export-message-editor" data-freeform-template-editor data-input="export-email-message" data-ace-mode="twig" data-ace-theme="textmate" data-ace-block-padding="10" data-label="{{ 'Email Message'|t('freeform') }}" hidden></div>
+        </fieldset>
 
         </div>
     {% else %}
         {{ "Upgrade to the Pro edition of Freeform to get access to Export Notifications."|t('freeform')|raw }}
     {% endif %}
 
+    {% include 'freeform/_components/email-recipients-script' %}
 {% endblock %}
 
 {% js %}
-    const frequency = document.getElementById('frequency');
-    const cronExpression = document.getElementById('cronExpression');
-    const cronExpressionField = document.getElementById('cron-expression-field');
+    (() => {
+        const format = document.getElementById('message-format');
+        const options = document.querySelector('[data-message-format-options]');
+        const message = document.getElementById('export-message-value');
+        const markdown = document.querySelector('[data-message-editor="markdown"] craft-markdown-field');
+        const html = document.querySelector('textarea#export-email-message');
+        if (!format || !options || !message || !markdown || !html) return;
 
-    if (frequency && cronExpression && cronExpressionField) {
-        frequency.addEventListener('change', () => {
-            cronExpression.required = frequency.value === 'custom';
-            cronExpressionField.classList.toggle('hidden', frequency.value !== 'custom');
+        const markdownField = markdown.closest('[data-message-editor]');
+        const htmlField = html.closest('[data-message-editor]');
+
+        // The submitted value is available before either editor mounts.
+        const syncMessage = (editor, editorFormat) => {
+            if (format.value === editorFormat) message.value = editor.value;
+        };
+        markdown.addEventListener('input', () => syncMessage(markdown, 'markdown'));
+        html.addEventListener('input', () => syncMessage(html, 'html'));
+
+        options.addEventListener('craft-toggle', event => {
+            const selected = event.target.dataset.messageFormat;
+            if (!selected || selected === format.value) return;
+
+            const useMarkdown = selected === 'markdown';
+            const aceElement = htmlField.querySelector('#editor.ace_editor');
+            const aceEditor = aceElement && window.ace?.edit(aceElement);
+            if (useMarkdown) {
+                markdown.value = message.value;
+            } else {
+                html.value = message.value;
+                aceEditor?.session.setValue(html.value);
+            }
+
+            markdownField.hidden = markdownField.disabled = !useMarkdown;
+            htmlField.hidden = htmlField.disabled = useMarkdown;
+            if (!useMarkdown) aceEditor?.resize();
+            format.value = selected;
+            options.querySelectorAll('[data-message-format]').forEach(button => {
+                button.active = button.dataset.messageFormat === selected;
+            });
+            format.dispatchEvent(new Event('change', {bubbles: true}));
         });
-    }
+    })();
+
+    (() => {
+        const frequency = document.getElementById('frequency-value');
+        const cronExpression = document.getElementById('cronExpression');
+        const cronExpressionField = document.getElementById('cron-expression-field');
+
+        if (frequency && cronExpression && cronExpressionField) {
+            const updateCronExpression = () => {
+                cronExpression.required = frequency.value === 'custom';
+                cronExpressionField.classList.toggle('hidden', frequency.value !== 'custom');
+            };
+            frequency.addEventListener('change', updateCronExpression);
+            updateCronExpression();
+        }
+    })();
 {% endjs %}

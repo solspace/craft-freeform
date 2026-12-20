@@ -5295,6 +5295,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'File Format' => 'File Format',
     'Fields to Export' => 'Fields to Export',
     'Select all' => 'Select all',
+    'Deselect all' => 'Deselect all',
     '{count} of {total} fields selected' => '{count} of {total} fields selected',
     'Formatting Options' => 'Formatting Options',
     'Remember formatting choices' => 'Remember formatting choices',

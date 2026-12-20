@@ -1,7 +1,13 @@
 import { attachExportChecklist } from "@lib/cp/export-profiles/checklist";
 import { attachDateRangePicker } from "@lib/cp/export-profiles/date-range-picker";
+import { bindExportFormatting } from "@lib/cp/export-profiles/formatting";
 import { attachProfileFormats } from "@lib/cp/export-profiles/profile-formats";
 import { whenCpReady } from "@lib/cp/ready";
+
+import { initDigestSchedules } from "../settings/digest-schedule";
+
+whenCpReady(initDigestSchedules, "[data-digest-schedule]");
+whenCpReady(bindExportFormatting, "[data-export-format-choice]");
 
 whenCpReady(() => {
   document

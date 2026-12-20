@@ -1,5 +1,7 @@
 // eslint-disable no-undef
 
+import { bindExportFormatting } from "@lib/cp/export-profiles/formatting";
+
 const toolbarTable = $("#toolbar");
 const button = $(`
 <div>
@@ -31,6 +33,7 @@ $("#quick-export", button).on({
           '<div id="export-modal-wrapper" class="modal fitted">',
         );
         content.html(response);
+        bindExportFormatting(content[0]);
 
         const exportWrapper = $("#export-modal-wrapper");
 

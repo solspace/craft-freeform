@@ -1,3 +1,7 @@
+@use "../digest-schedule";
+@use "../email-recipients";
+@use "file-type-icon";
+
 #content:has(.ff-export-tablepane) { padding-bottom: 0; }
 #content:has([id^="noexport-"]:not(.hidden)) { padding: 0; }
 .ff-export-tablepane { margin-block-end: 0; }
@@ -54,6 +58,17 @@
   }
 }
 .ff-export-profiles { table-layout: auto; }
+.ff-export-notifications {
+  .ff-export-name-column, .ff-export-profile-column { width: 23%; }
+  .ff-export-frequency-column { width: 16%; }
+  .ff-export-recipients-column { width: auto; }
+  .ff-export-actions-column { width: calc(var(--cp-container-padding) + 28px + var(--c-spacing-md)); }
+
+  th, td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .ff-export-create.menubtn::after { display: none; }
 .ff-export-heading {
   display: flex;
@@ -82,20 +97,6 @@
   line-height: 20px;
 }
 .ff-export-count { font-variant-numeric: tabular-nums; }
-.ff-export-file-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
-  line-height: 1;
-  svg, craft-icon { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 16px; line-height: 1; fill: currentColor; }
-}
-.ff-export-file-icon--excel { color: var(--c-color-success-on-quiet); }
-.ff-export-file-icon--csv { color: var(--c-color-success-on-quiet); }
-.ff-export-file-icon--json { color: var(--c-color-warning-on-quiet); }
-.ff-export-file-icon--xml { color: var(--c-color-accent-on-quiet); }
 .ff-export-checkbox-options {
   display: block;
   width: 100%;
@@ -199,8 +200,41 @@
   min-inline-size: 0;
 
   .field { margin-block: 0; }
-  [data-export-profile-formats] craft-select-rich { max-inline-size: 40rem; }
+  [data-export-file-types]:not([hidden]) { flex-wrap: wrap; }
+  [data-export-file-types] craft-button[active] .ff-export-file-icon {
+    color: color-mix(in oklab, var(--ff-export-file-icon-color, currentColor), currentColor 65%);
+  }
   > hr { margin-block: var(--c-spacing-md); }
+}
+
+.ff-export-message-field {
+  --ff-export-message-body-height: 18.5rem;
+
+  min-inline-size: 0;
+  max-inline-size: 56rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ff-export-message-field[data-message-editor="markdown"] {
+  craft-markdown-field:defined .overtype-wrapper {
+    min-block-size: var(--ff-export-message-body-height) !important;
+  }
+
+  craft-markdown-field:defined .overtype-toolbar {
+    background: var(--ff-panel-header-bg, var(--c-surface-raised)) !important;
+  }
+}
+
+.ff-export-editor #editor.ff-export-message-editor {
+  box-sizing: border-box;
+  block-size: calc(var(--ff-export-message-body-height) + var(--c-size-control-md) + 2 * var(--c-spacing-sm) + 2 * var(--c-spacing-1px));
+  inline-size: 100%;
+  border: 1px solid var(--c-form-control-border-color);
+  background: var(--c-surface-raised);
+
+  .ace_print-margin { display: none; }
 }
 
 .ff-export-profile-columns {
@@ -224,10 +258,17 @@
 table.ff-export-field-table {
   border-collapse: collapse;
   table-layout: fixed;
-  th, td { padding: 8px; vertical-align: middle; }
-  col.ff-export-drag-cell { width: 40px; }
-  col.ff-export-enabled-cell { width: 88px; }
+  col.ff-export-drag-cell { width: calc(24px + 2 * var(--c-spacing-md)); }
+  col.ff-export-enabled-cell { width: 6rem; }
   .move { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--c-text-quiet); cursor: grab; }
   .move craft-icon { width: 16px; height: 16px; font-size: 16px; }
-  td:last-child { overflow-wrap: anywhere; }
+
+  th, td {
+    // Let the field name take the remaining width after the controls.
+    width: auto;
+    padding: var(--c-spacing-md);
+    vertical-align: middle;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

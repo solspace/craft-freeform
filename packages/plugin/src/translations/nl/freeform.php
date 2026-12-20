@@ -5300,6 +5300,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'File Format' => 'Bestandsformaat',
     'Fields to Export' => 'Te exporteren velden',
     'Select all' => 'Alles selecteren',
+    'Deselect all' => 'Alles deselecteren',
     '{count} of {total} fields selected' => '{count} van {total} velden geselecteerd',
     'Formatting Options' => 'Opmaakopties',
     'Remember formatting choices' => 'Opmaakkeuzes onthouden',

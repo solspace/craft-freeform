@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Bundles\Notifications\Export;
 
 use Carbon\Carbon;
 use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Facades\Markdown;
 use CraftCms\Cms\Support\Facades\ProjectConfig;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -22,6 +23,8 @@ use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Twig\Error\LoaderError;
 use Twig\Error\SyntaxError;
 
+use function CraftCms\Cms\renderString;
+
 class ExportNotifications extends FeatureBundle
 {
     public const LOCK_KEY_EXPORT = 'export-notifications-lock-key';
@@ -30,7 +33,7 @@ class ExportNotifications extends FeatureBundle
 
     public const NOTIFICATION_TYPE = 'export-notification';
     private const CUSTOM_FREQUENCY = 'custom';
-    private const STANDARD_FREQUENCIES = [-1, 0, 1, 2, 3, 4, 5, 6];
+    private const STANDARD_FREQUENCIES = [-1, 0, 1, 2, 3, 4, 5, 6, 7];
 
     public function __construct(
         private NotificationLoggerProvider $notificationLoggerProvider,
@@ -175,7 +178,9 @@ class ExportNotifications extends FeatureBundle
         $record->fromEmail = ProjectConfig::get('email.fromEmail');
         $record->subject = $mailer->renderString($notification->subject, $variables);
 
-        $body = $mailer->renderString($notification->message, $variables);
+        $source = (string) $notification->message;
+        $markdown = ExportNotificationRecord::FORMAT_MARKDOWN === $notification->getMessageFormat();
+        $body = $markdown ? '' : $mailer->renderString($source, $variables);
 
         $record->bodyHtml = $body;
         $record->bodyText = $body;
@@ -201,6 +206,13 @@ class ExportNotifications extends FeatureBundle
         $logger->debug("ExportNotifications {$logMethod} - {$notification->name} - Found recipients", $recipientLogContext);
 
         $message = $mailer->compileMessage($template, $variables, $logger);
+        if ($markdown) {
+            // Render Twig before parsing Markdown, as Craft does for System Messages.
+            $message
+                ->setTextBody(renderString($source, $variables))
+                ->setHtmlBody(Markdown::parse(renderString($source, $variables, escapeHtml: true), 'gfm-comment'))
+            ;
+        }
         $message->setTo($processedRecipients);
 
         $exporter = $exportService->createProfileExporter($notification->fileType, $profile);
@@ -259,6 +271,9 @@ class ExportNotifications extends FeatureBundle
         }
 
         $frequency = (int) $record->frequency;
+        if (7 === $frequency) {
+            $frequency = 0; // Older export notification forms saved Sunday as 7.
+        }
         $type = self::NOTIFICATION_TYPE;
 
         // Use the Craft site timezone

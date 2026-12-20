@@ -136,6 +136,7 @@ class ExportNotificationsService
                         : $record->recipients,
                     'subject' => $record->subject,
                     'message' => $record->message,
+                    'messageFormat' => $record->getMessageFormat(),
                 ];
                 $row = $record->id
                     ? $repository->updateRow((int) $record->id, $attributes)
@@ -144,8 +145,8 @@ class ExportNotificationsService
                     throw new \RuntimeException('Export notification Eloquent write returned null.');
                 }
                 ExportNotificationRecord::hydrateFromRow($record, $row);
-            } else {
-                $record->save(false);
+            } elseif (!$record->save(false)) {
+                return false;
             }
             app(FreeformDispatcher::class)->dispatch(new AfterSaveEvent($record));
 

@@ -42,6 +42,7 @@ class ExportNotificationRepository
         'recipients',
         'subject',
         'message',
+        'messageFormat',
         'dateCreated',
         'dateUpdated',
         'uid',

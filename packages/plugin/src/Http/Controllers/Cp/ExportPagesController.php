@@ -2,9 +2,13 @@
 
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
+use CraftCms\Cms\Cp\Cp;
 use CraftCms\Cms\Cp\SiteSwitcher;
+use CraftCms\Cms\Field\LinkTypes\Url as UrlLinkType;
 use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Support\Flash;
+use CraftCms\Cms\View\Enums\Position;
+use CraftCms\Cms\View\HtmlStack;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +24,7 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Library\Resources\ExportIndexLegacyAsset;
 use Solspace\Freeform\Library\Resources\ExportProfileLegacyAsset;
+use Solspace\Freeform\Library\Resources\NotificationEditorLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
@@ -132,7 +137,10 @@ final class ExportPagesController
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
-        return $this->notificationForm(new ExportNotificationRecord(), Freeform::t('Create a new Export Notification'));
+        $record = new ExportNotificationRecord();
+        $record->messageFormat = ExportNotificationRecord::FORMAT_MARKDOWN;
+
+        return $this->notificationForm($record, Freeform::t('Create a new Export Notification'));
     }
 
     public function editNotification(int $id): CpScreenResponse|Response
@@ -260,6 +268,7 @@ final class ExportPagesController
         $post = $this->body($request);
         $recipients = $post['recipients'] ?? '';
         $post['recipients'] = json_encode(StringHelper::extractSeparatedValues(\is_string($recipients) ? $recipients : ''));
+        $post['enabled'] = (bool) ($post['enabled'] ?? false);
 
         $id = $post['notificationId'] ?? null;
         $record = Freeform::getInstance()->exportNotifications->getById($id) ?? new ExportNotificationRecord();
@@ -318,7 +327,16 @@ final class ExportPagesController
 
     private function notificationForm(ExportNotificationRecord $record, string $title): CpScreenResponse|Response
     {
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, ExportProfileLegacyAsset::class, ExportIndexLegacyAsset::class);
+        SoftAssetRegistrar::register(
+            Craft6CpLegacyAsset::class,
+            ExportProfileLegacyAsset::class,
+            ExportIndexLegacyAsset::class,
+            NotificationEditorLegacyAsset::class,
+        );
+        app(HtmlStack::class)->html(
+            Cp::viteTags(['resources/js/modules/markdown-field/markdown-field.ts']),
+            Position::Head,
+        );
 
         $service = Freeform::getInstance()->exportProfiles;
         $profiles = $service->getAllProfiles();
@@ -335,6 +353,7 @@ final class ExportPagesController
             'notification' => $record,
             'profileExporterTypes' => $profileExporterTypes,
             'fileTypeOptions' => $fileTypeOptions,
+            'markdownLinkTypes' => [(new UrlLinkType())->pickerConfig()],
             'title' => $title,
             'continueEditingUrl' => 'freeform/export/notifications/{id}',
         ]);

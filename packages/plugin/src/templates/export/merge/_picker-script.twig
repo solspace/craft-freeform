@@ -4,7 +4,11 @@
     {% set mappingIcons = mappingIcons|merge({(action): icon|trim}) %}
 {% endfor %}
 {% js %}
-const mergePicker = document.querySelector('.ff-merge-picker');
+(() => {
+const screen = document.querySelector('.ff-form-merge');
+if (!screen || screen.dataset.pickerInitialized) return;
+screen.dataset.pickerInitialized = 'true';
+const mergePicker = screen.querySelector('.ff-merge-picker');
 const [mergeFrom, mergeInto] = mergePicker?.querySelectorAll('select[data-merge-form-picker]') ?? [];
 const continueButton = mergePicker?.closest('form').querySelector('button[value="map"]');
 const unavailableForms = new Map();
@@ -43,7 +47,7 @@ if (mergePicker) {
     mergeInto.addEventListener('change', updateMergePicker);
 }
 
-const mappingForm = document.querySelector('[data-merge-mapping]');
+const mappingForm = screen.querySelector('[data-merge-mapping]');
 const fieldPickers = Array.from(mappingForm?.querySelectorAll('select[data-merge-field-picker]') ?? []);
 const moveSubmissions = mappingForm?.querySelector('#merge-move')?.closest('craft-switch');
 const deleteOption = mappingForm?.querySelector('[data-merge-delete-option]');
@@ -200,14 +204,21 @@ const enhancePicker = (select) => {
         },
     });
 };
-document.querySelectorAll('select[data-merge-form-picker], select[data-merge-field-picker], select[data-merge-rule-picker]').forEach(enhancePicker);
+const enhancePickers = () => {
+    if (!screen.isConnected) return;
+    screen.querySelectorAll('select[data-merge-form-picker], select[data-merge-field-picker], select[data-merge-rule-picker]').forEach(enhancePicker);
+    if (mergePicker) updateMergePicker();
+};
+enhancePickers();
+if (!window.jQuery?.fn.selectize) {
+    document.addEventListener('freeform:cp-screen-ready', enhancePickers, {once: true});
+    window.addEventListener('load', enhancePickers, {once: true});
+}
 mappingForm?.addEventListener('merge-rule-controls', (event) => {
     event.detail.querySelectorAll('select[data-merge-rule-picker]').forEach(enhancePicker);
 });
-if (mergePicker) {
-    updateMergePicker();
-}
 if (mappingForm) {
     updateReviewButton();
 }
+})();
 {% endjs %}

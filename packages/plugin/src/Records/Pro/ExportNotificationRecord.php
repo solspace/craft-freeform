@@ -20,10 +20,13 @@ use Solspace\Freeform\Models\Pro\ExportProfileModel;
  * @property string $recipients
  * @property string $subject
  * @property string $message
+ * @property string $messageFormat
  */
 class ExportNotificationRecord extends Record
 {
     public const TABLE = '{{%freeform_export_notifications}}';
+    public const FORMAT_HTML = 'html';
+    public const FORMAT_MARKDOWN = 'markdown';
 
     public static function tableName(): string
     {
@@ -54,6 +57,11 @@ class ExportNotificationRecord extends Record
         return JsonHelper::decode($this->recipients) ?? [];
     }
 
+    public function getMessageFormat(): string
+    {
+        return $this->getAttribute('messageFormat') === self::FORMAT_MARKDOWN ? self::FORMAT_MARKDOWN : self::FORMAT_HTML;
+    }
+
     public function safeAttributes(): array
     {
         return [
@@ -67,6 +75,7 @@ class ExportNotificationRecord extends Record
             'recipients',
             'subject',
             'message',
+            'messageFormat',
         ];
     }
 
@@ -75,6 +84,7 @@ class ExportNotificationRecord extends Record
         return [
             [['name'], 'unique'],
             [['name', 'fileType', 'frequency', 'profileId'], 'required'],
+            [['messageFormat'], 'in', 'range' => [self::FORMAT_HTML, self::FORMAT_MARKDOWN], 'strict' => true],
             [['cronExpression'], 'validateCronExpression', 'skipOnEmpty' => false],
             [['fileType'], 'validateFileType'],
         ];

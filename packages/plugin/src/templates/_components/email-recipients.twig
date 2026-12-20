@@ -1,0 +1,35 @@
+{% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
+{% set disabled = disabled ?? false %}
+{% set required = required ?? false %}
+{% set input %}
+    <div class="ff-email-recipient-input" data-email-recipient-input>
+        {{ hiddenInput(name, recipients|join(', '), {disabled:disabled, data:{'recipient-value':true}}) }}
+        <div class="ff-email-recipient-entry">
+            {{ ui('input', {
+                id:id, width:'full', placeholder:'email@example.com', disabled:disabled,
+                inputmode:'email', autocapitalize:false, autocorrect:false,
+                inputAttributes:{required:required and recipients is empty, 'aria-label':accessibleLabel ?? label},
+            }) }}
+            {{ ui('button', {variant:'outline', label:'Add'|t('app'), disabled:disabled, attributes:{'data-add-recipient':true}}) }}
+        </div>
+        <ul class="ff-email-recipient-chips" aria-label="{{ 'Recipients'|t('freeform') }}" {{ recipients is empty ? 'hidden' }}>
+            {% for recipient in recipients %}
+                <li class="ff-email-recipient-chip" data-recipient="{{ recipient }}">
+                    <span>{{ recipient }}</span>
+                    {{ ui('button', {variant:'plain', size:'small', icon:'xmark', disabled:disabled, accessibleName:('Remove'|t('app')) ~ ' ' ~ recipient, attributes:{'data-remove-recipient':true}}) }}
+                </li>
+            {% endfor %}
+        </ul>
+        <template>
+            <li class="ff-email-recipient-chip" data-recipient>
+                <span></span>
+                {{ ui('button', {variant:'plain', size:'small', icon:'xmark', accessibleName:'Remove'|t('app'), attributes:{'data-remove-recipient':true}}) }}
+            </li>
+        </template>
+    </div>
+{% endset %}
+{% set instructions = 'Type an email address and press Enter or click Add.'|t('freeform') %}
+{{ forms.fieldHtml(input, {
+    id:id, label:label, required:required, errors:errors ?? [], disabled:disabled,
+    instructions:description is defined ? description ~ ' ' ~ instructions : instructions,
+})|raw }}

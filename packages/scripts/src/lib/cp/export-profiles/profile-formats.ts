@@ -1,47 +1,82 @@
 export function attachProfileFormats(container: HTMLElement): void {
-  const profile = document.querySelector<HTMLSelectElement>("#profileId");
-  const fileType = container.querySelector<HTMLElement & { value: string }>(
-    "craft-select-rich#fileType",
+  const profile = document.querySelector<HTMLElement & { value?: string }>(
+    "#profileId",
   );
-  if (!profile || !fileType) return;
+  const fileType =
+    container.querySelector<HTMLSelectElement>("select#fileType");
+  const selectWrapper = fileType?.closest<HTMLElement>(
+    "[data-export-file-select]",
+  );
+  const group = container.querySelector<HTMLElement>(
+    "[data-export-file-types]",
+  );
+  const error = container.querySelector<HTMLElement>(
+    "[data-export-file-error]",
+  );
+  const empty = container.querySelector<HTMLElement>(
+    "[data-export-file-empty]",
+  );
+  if (!profile || !fileType || !selectWrapper || !group || !error || !empty)
+    return;
 
   const formats: Record<string, Record<string, string>> = JSON.parse(
     container.dataset.exportProfileFormats || "{}",
   );
-  const icons = new Map(
-    Array.from(
-      container.querySelectorAll<HTMLTemplateElement>(
-        "[data-export-file-icon]",
-      ),
-      (template) => [template.dataset.exportFileIcon, template.content],
-    ),
+  const buttons = Array.from(
+    group.querySelectorAll<HTMLElement>("[data-export-file-type]"),
   );
-  const update = () => {
-    const selected = fileType.value ?? fileType.getAttribute("value");
-    const options = Object.entries(formats[profile.value] || {});
-    const next = options.some(([value]) => value === selected) ? selected : "";
-    fileType.querySelectorAll(":scope > craft-option").forEach((option) => {
-      option.remove();
+  const placeholder = fileType.options[0].text;
+  const syncSelection = () => {
+    buttons.forEach((button) => {
+      button.toggleAttribute(
+        "active",
+        button.dataset.exportFileType === fileType.value,
+      );
     });
-    fileType.append(
-      ...[
-        ["", container.dataset.exportFormatPlaceholder ?? ""],
-        ...options,
-      ].map(([value, label]) => {
-        const option = document.createElement("craft-option");
-        option.setAttribute("value", value);
-        option.toggleAttribute("selected", value === next);
-        const row = document.createElement("span");
-        row.className = "ff-export-option-label";
-        const icon = icons.get(value);
-        if (icon) row.append(icon.cloneNode(true));
-        row.append(label);
-        option.append(row);
-        return option;
-      }),
-    );
-    if (fileType.matches(":defined")) fileType.value = next ?? "";
+    if (fileType.value) error.hidden = true;
   };
+  const update = () => {
+    const previous = fileType.value;
+    const profileId = profile.value ?? profile.getAttribute("value") ?? "";
+    const available = Object.entries(formats[profileId] ?? {});
+    const values = new Set(available.map(([value]) => value));
+    fileType.replaceChildren(
+      new Option(placeholder, ""),
+      ...available.map(([value, label]) => new Option(label, value)),
+    );
+    fileType.value = values.has(previous) ? previous : "";
+    group.replaceChildren(
+      ...buttons.filter((button) =>
+        values.has(button.dataset.exportFileType ?? ""),
+      ),
+    );
+    group.hidden = !group.childElementCount;
+    empty.hidden = !group.hidden;
+    error.hidden = true;
+    syncSelection();
+  };
+
+  group.addEventListener("craft-toggle", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>(
+      "[data-export-file-type]",
+    );
+    if (!button || !group.contains(button)) return;
+    fileType.value = button.dataset.exportFileType ?? "";
+    fileType.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  fileType.addEventListener("change", syncSelection);
+  fileType.addEventListener("invalid", (event) => {
+    event.preventDefault();
+    if (group.hidden) {
+      profile.focus();
+      return;
+    }
+    error.hidden = false;
+    group.querySelector<HTMLElement>("craft-button")?.focus();
+  });
   profile.addEventListener("change", update);
+
+  fileType.required = true;
+  selectWrapper.hidden = true;
   update();
 }

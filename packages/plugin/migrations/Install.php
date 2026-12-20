@@ -349,6 +349,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('recipients', $this->longText()->notNull())
                 ->addField('subject', $this->string(255))
                 ->addField('message', $this->text())
+                ->addField('messageFormat', $this->string(8)->notNull()->defaultValue('html'))
                 ->addForeignKey('profileId', 'freeform_export_profiles', 'id', ForeignKey::CASCADE),
 
             (new Table('freeform_export_settings'))

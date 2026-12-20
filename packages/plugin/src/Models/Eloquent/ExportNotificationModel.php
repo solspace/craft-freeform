@@ -35,6 +35,7 @@ use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
  * @property string  $recipients
  * @property ?string $subject
  * @property ?string $message
+ * @property string  $messageFormat
  * @property mixed   $dateCreated
  * @property mixed   $dateUpdated
  */
@@ -60,6 +61,7 @@ class ExportNotificationModel extends BaseModel
         'recipients',
         'subject',
         'message',
+        'messageFormat',
     ];
 
     #[\Override]

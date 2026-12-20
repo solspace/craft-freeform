@@ -1,0 +1,51 @@
+{% js %}
+    for (const field of document.querySelectorAll('[data-email-recipient-input]')) {
+        const entry = field.querySelector('.ff-email-recipient-entry input:not([type="hidden"])');
+        const stored = field.querySelector('[data-recipient-value]');
+        const list = field.querySelector('ul');
+        const template = field.querySelector('template');
+        if (!entry || !stored || stored.disabled || field.dataset.initialized) continue;
+        field.dataset.initialized = 'true';
+
+        const required = field.closest('craft-field')?.hasAttribute('required');
+        const values = () => Array.from(list.children, chip => chip.dataset.recipient);
+        const sync = () => {
+            const addresses = values();
+            const draft = entry.value.trim();
+            if (draft && !addresses.includes(draft)) addresses.push(draft);
+            stored.value = addresses.join(', ');
+            list.hidden = !list.childElementCount;
+            entry.required = required && list.hidden;
+        };
+        const add = () => {
+            const address = entry.value.trim();
+            if (!address) return;
+            if (!values().includes(address)) {
+                const chip = template.content.firstElementChild.cloneNode(true);
+                chip.dataset.recipient = address;
+                chip.querySelector('span').textContent = address;
+                const remove = chip.querySelector('[data-remove-recipient]');
+                remove.setAttribute('aria-label', remove.getAttribute('aria-label') + ' ' + address);
+                list.append(chip);
+            }
+            entry.value = '';
+            sync();
+            entry.focus();
+        };
+
+        field.querySelector('[data-add-recipient]').addEventListener('click', add);
+        entry.addEventListener('input', sync);
+        entry.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            add();
+        });
+        list.addEventListener('click', event => {
+            const remove = event.target.closest('[data-remove-recipient]');
+            if (!remove) return;
+            remove.closest('li').remove();
+            sync();
+            entry.focus();
+        });
+    }
+{% endjs %}

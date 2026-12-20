@@ -25,6 +25,7 @@
 
 {% set frequencyMap = {
     "-1": 'Daily'|t('freeform'),
+    "0": 'Weekly on Sundays'|t('freeform'),
     "7": 'Weekly on Sundays'|t('freeform'),
     "1": 'Weekly on Mondays'|t('freeform'),
     "2": 'Weekly on Tuesdays'|t('freeform'),
@@ -48,10 +49,10 @@
             <table id="export-notifications" class="cp-table cp-table--spacious cp-table--flush ff-export-table ff-export-notifications">
                 <thead><tr>
                 <th scope="col" class="ff-export-name-column">{{ "Name"|t('app') }}</th>
-                <th scope="col">{{ "Profile"|t('freeform') }}</th>
+                <th scope="col" class="ff-export-profile-column">{{ "Profile"|t('freeform') }}</th>
                 <th scope="col" class="ff-export-type-column">{{ "Type"|t('freeform') }}</th>
-                <th scope="col">{{ "Frequency"|t('freeform') }}</th>
-                <th scope="col">{{ "Recipients"|t('freeform') }}</th>
+                <th scope="col" class="ff-export-frequency-column">{{ "Frequency"|t('freeform') }}</th>
+                <th scope="col" class="ff-export-recipients-column">{{ "Recipients"|t('freeform') }}</th>
                 <th scope="col" class="ff-export-actions-column"><span class="visually-hidden">{{ "Delete"|t('freeform') }}</span></th>
                 </tr></thead>
                 <tbody>
@@ -71,7 +72,7 @@
                         </th>
                         <td data-title="{{ 'Profile'|t('freeform') }}">
                             <div>
-                            {% set profile = notification.profile %}
+                            {% set profile = notification.getProfile() %}
                             {% set form = profile ? profile.form : null %}
                             {% set canManageForm = form and (currentUser.can("freeform-formsManage") or currentUser.can("freeform-formsManage:" ~ form.id)) %}
                             {% set canManageProfile = currentUser.can("freeform-pro-exportProfilesManage") %}
@@ -105,7 +106,11 @@
                         </td>
                         <td data-title="{{ 'Frequency'|t('freeform') }}">{{ frequencyMap[notification.frequency] ?? notification.frequency }}</td>
                         <td class="ff-export-recipients" data-title="{{ 'Recipients'|t('freeform') }}">
-                            {% for recipient in notification.recipientArray %}<div>{{ recipient }}</div>{% endfor %}
+                            {% for recipient in notification.getRecipientArray() %}
+                                <div>{{ recipient }}</div>
+                            {% else %}
+                                <div>—</div>
+                            {% endfor %}
                         </td>
                         <td class="ff-export-actions-cell">
                             {% if currentUser.can("freeform-pro-exportNotificationsManage") %}

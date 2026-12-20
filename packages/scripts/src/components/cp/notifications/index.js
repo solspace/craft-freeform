@@ -133,7 +133,11 @@ function updateTemplates() {
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
   let matches = 0;
   for (const row of rows) {
-    const text = normalize(`${row.cells[0].textContent} ${identifier(row)}`);
+    const description =
+      row.querySelector(".ff-notification-description-cell")?.textContent ?? "";
+    const text = normalize(
+      `${row.cells[0].textContent} ${identifier(row)} ${description}`,
+    );
     row.hidden = !terms.every((term) => text.includes(term));
     if (!row.hidden) matches++;
   }

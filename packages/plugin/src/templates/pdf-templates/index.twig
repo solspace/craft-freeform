@@ -3,16 +3,8 @@
 {% set canManageTemplates = currentUser.can('freeform-pdfTemplatesManage') %}
 {% set showTemplateSearch = craft.freeform.pro == 'pro' and templates|length > 0 %}
 
-
-{% block actionButton %}
-    {% if canManageTemplates and craft.freeform.pro == 'pro' %}
-        <div class="buttons">
-            <craft-button variant="primary" icon="plus" href="{{ url('freeform/notifications/pdf-templates/new') }}">
-                {{ 'New Template'|t('freeform') }}
-            </craft-button>
-        </div>
-    {% endif %}
-{% endblock %}
+{% set templateCreateUrl = canManageTemplates and craft.freeform.pro == 'pro' ? url('freeform/notifications/pdf-templates/new') : null %}
+{% set templateCreateLabel = 'New Template'|t('freeform') %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url('freeform') },
@@ -22,43 +14,45 @@
 
 {% block content %}
     {% if craft.freeform.pro == 'pro' %}
+        {% if freeformNativeScreen is defined and showTemplateSearch %}
+            {% include 'freeform/notifications/_search' with {sortByHandle: false, templateCreateUrl, templateCreateLabel} only %}
+        {% endif %}
         <div id="pdf-template-list" data-freeform-record-list data-record-empty="notemplates"{% if not templates|length %} hidden{% endif %}>
-            <div class="tablepane ff-settings-table ff-pdf-tablepane">
+            <div class="tablepane ff-settings-table ff-notification-tablepane">
                 <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
-                <table id="templates" class="cp-table cp-table--spacious cp-table--flush ff-pdf-templates">
+                <table id="templates" class="cp-table cp-table--spacious cp-table--flush ff-notification-table ff-pdf-templates">
                     <thead>
                         <tr>
-                            <th scope="col" class="ff-pdf-template-column">{{ 'Template'|t('freeform') }}</th>
-                            <th scope="col">{{ 'File name'|t('freeform') }}</th>
+                            <th scope="col" class="ff-notification-name-column">{{ 'Template'|t('freeform') }}</th>
+                            <th scope="col" class="ff-notification-filename-column">{{ 'File name'|t('freeform') }}</th>
+                            <th scope="col" class="ff-notification-description-column">{{ 'Description'|t('freeform') }}</th>
                             {% if canManageTemplates %}
-                                <th scope="col" class="ff-pdf-actions-column"><span class="visually-hidden">{{ 'Actions'|t('freeform') }}</span></th>
+                                <th scope="col" class="ff-notification-actions-column"><span class="visually-hidden">{{ 'Actions'|t('freeform') }}</span></th>
                             {% endif %}
                         </tr>
                     </thead>
                     <tbody>
                         {% for id, template in templates %}
                             <tr data-id="{{ id }}" data-name="{{ template.name }}">
-                                <th scope="row" class="ff-pdf-template-cell">
-                                    <div class="ff-pdf-template-heading">
+                                <th scope="row" class="ff-notification-name-cell">
+                                    <div class="ff-notification-heading">
                                         {% if canManageTemplates %}
                                             <a href="{{ url('freeform/notifications/pdf-templates/' ~ id) }}">{{ template.name }}</a>
                                         {% else %}
                                             <span>{{ template.name }}</span>
                                         {% endif %}
-                                        <span class="ff-pdf-template-id" title="{{ 'ID {id}'|t('freeform', {id: template.id}) }}">#{{ template.id }}</span>
+                                        <span class="ff-notification-id" title="{{ 'ID {id}'|t('freeform', {id: template.id}) }}">#{{ template.id }}</span>
                                     </div>
-                                    {% if template.getAttribute('description') %}
-                                        <p class="ff-pdf-template-description">{{ template.getAttribute('description') }}</p>
-                                    {% endif %}
                                 </th>
-                                <td class="ff-pdf-filename-cell" data-title="{{ 'File name'|t('freeform') }}">
+                                <td class="ff-notification-filename-cell">
                                     <div class="ff-pdf-filename-wrap">
-                                        <code class="ff-pdf-filename" tabindex="0" aria-describedby="pdf-filename-{{ id }}">{{ template.fileName }}</code>
+                                        <code class="ff-notification-filename ff-pdf-filename" tabindex="0" aria-describedby="pdf-filename-{{ id }}">{{ template.fileName }}</code>
                                         <span role="tooltip" id="pdf-filename-{{ id }}" class="ff-pdf-filename-tooltip">{{ template.fileName }}</span>
                                     </div>
                                 </td>
+                                <td class="ff-notification-description-cell">{{ template.getAttribute('description') }}</td>
                                 {% if canManageTemplates %}
-                                    <td class="ff-pdf-actions-cell">
+                                    <td class="ff-notification-actions-cell">
                                         {% include 'freeform/notifications/_actions' with {
                                             notificationType: 'pdf-templates',
                                             templateId: id,
@@ -81,34 +75,14 @@
 {% css %}
     #pdf-template-list[hidden], #notemplates[hidden] { display: none !important; }
     #content:has(> #pdf-template-list:not([hidden])) { padding-bottom: 0; }
-    .ff-pdf-tablepane { overflow: visible; margin-block-end: 0; }
-    .ff-pdf-templates { width: 100%; table-layout: fixed; --ff-pdf-twig-color: var(--c-color-accent-on-quiet); --ff-pdf-twig-string-color: var(--c-color-success-on-quiet); }
-    .ff-pdf-templates .ff-pdf-template-column { width: 48%; }
-    .ff-pdf-templates .ff-pdf-actions-column { width: 60px; }
-    .ff-pdf-template-heading { display: flex; align-items: center; gap: 10px; min-height: 28px; }
-    .ff-pdf-template-heading > a, .ff-pdf-template-heading > span:first-child { min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
-    .ff-pdf-template-id { flex-shrink: 0; font-size: 11px; line-height: 18px; font-weight: normal; color: var(--light-text-color, #667789); opacity: .8; }
-    .ff-pdf-template-description { margin: 3px 0 0; max-width: 72ch; font-size: 13px; line-height: 1.45; font-weight: normal; color: var(--light-text-color, #667789); overflow-wrap: anywhere; }
+    .ff-pdf-templates { --ff-pdf-twig-color: var(--c-color-accent-on-quiet); --ff-pdf-twig-string-color: var(--c-color-success-on-quiet); }
     .ff-pdf-filename-wrap { position: relative; }
-    .ff-pdf-filename { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border: 0; background: var(--c-surface-sunken); font-size: var(--c-text-sm); line-height: 20px; color: var(--c-text-quiet); border-radius: var(--c-radius-sm); }
     .ff-pdf-filename:focus-visible { outline: 2px solid var(--link-color, #0d78f2); outline-offset: 3px; }
     .ff-pdf-filename-tooltip { display: none; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 10; width: max-content; max-width: min(600px, 100%); box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--hairline-color, #dfe5ec); border-radius: 5px; background: var(--pane-bg, #fff); color: var(--text-color, #33404d); box-shadow: 0 4px 16px #0002; font-family: monospace; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; white-space: normal; }
     .ff-pdf-filename-wrap:hover .ff-pdf-filename-tooltip, .ff-pdf-filename:focus + .ff-pdf-filename-tooltip { display: block; }
     .ff-pdf-twig-expression { color: var(--ff-pdf-twig-color); }
     .ff-pdf-twig-string { color: var(--ff-pdf-twig-string-color); }
     .ff-pdf-twig-comment { color: var(--light-text-color, #667789); }
-    .ff-pdf-actions.menubtn::after { display: none; }
-    .ff-pdf-actions-cell { text-align: end; }
-    @media (max-width: 700px) {
-        .ff-pdf-templates thead { display: none; }
-        .ff-pdf-templates tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) max-content; border-block-end: 1px solid var(--c-table-border-color); }
-        .ff-pdf-templates tbody > tr:last-child { border-bottom: 0; }
-        .ff-pdf-templates tbody > tr > :is(th, td) { width: auto; border: 0; padding-inline: var(--cp-container-padding); }
-        .ff-pdf-templates tbody > tr > .ff-pdf-template-cell { grid-column: 1; grid-row: 1; padding-inline-end: var(--c-spacing-md); }
-        .ff-pdf-templates tbody > tr > .ff-pdf-filename-cell { grid-column: 1 / -1; padding-block-start: 0; }
-        .ff-pdf-templates tbody > tr > .ff-pdf-actions-cell { grid-column: 2; grid-row: 1; align-self: start; padding-inline-start: 0; }
-        .ff-pdf-template-heading { gap: 8px; }
-    }
 {% endcss %}
 
 {% js %}

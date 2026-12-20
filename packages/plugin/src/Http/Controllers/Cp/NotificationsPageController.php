@@ -449,22 +449,19 @@ final class NotificationsPageController
 
     private function editForm(NotificationTemplateRecord $record, string $title, string $type): CpScreenResponse|Response
     {
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class);
-
         return $this->renderCpScreen(
             'freeform/notifications/edit',
             NotificationEditPageContext::variables($record, $title, $type),
+            static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class),
         );
     }
 
     private function wrapperForm(NotificationWrapperRecord $record, string $title): CpScreenResponse|Response
     {
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class);
-
         return $this->renderCpScreen('freeform/notifications/wrappers/edit', [
             'wrapper' => $record,
             'title' => $title,
-        ]);
+        ], static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class));
     }
 
     private function registerIndexAssets(): void

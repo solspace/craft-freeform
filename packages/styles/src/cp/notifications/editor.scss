@@ -20,6 +20,25 @@
   gap: var(--c-spacing-lg) var(--c-spacing-xl);
 }
 
+.ff-notification-editor--template {
+  max-inline-size: 64rem;
+  container-type: inline-size;
+
+  .ff-notification-field-pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #text-body craft-textarea {
+    --c-input-fill: var(--c-surface-sunken);
+  }
+
+  @container (min-width: 42rem) {
+    .ff-notification-field-pairs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
 .content-footer:has(#pdf-preview-open) > .flex > .flex-1 { display: none; }
 
 #editor[data-freeform-template-editor] {
@@ -37,6 +56,15 @@
 }
 
 #editor.ace_editor { border-color: var(--input-border-color, #e0e5ea); background: var(--code-editor-bg, var(--input-bg, #fff)); color: var(--text-color, #33404d); }
+.ff-notification-editor--template #editor[data-freeform-template-editor] {
+  border: 1px solid var(--c-color-neutral-border-normal);
+  border-radius: var(--c-radius-md);
+  background: var(--c-surface-sunken);
+  color: var(--c-text, var(--text-color));
+
+  .ace_gutter { background: var(--c-surface-default); }
+}
+
 #editor .ace_gutter { background: var(--secondary-pane-bg, #f3f7fc); color: var(--light-text-color, #667789); }
 #editor .ace_cursor { color: var(--text-color, #33404d); }
 #editor .ace_marker-layer .ace_selection { background: light-dark(#d4e6fc, #263d57); }

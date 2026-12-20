@@ -15,11 +15,21 @@ whenCpReady(() => {
 
   const editor = window.ace.edit(editorElement);
   editor.setTheme(`ace/theme/${editorElement.dataset.aceTheme}`);
+  const blockPadding = Number(editorElement.dataset.aceBlockPadding);
+  if (blockPadding > 0) {
+    editor.renderer.setScrollMargin(blockPadding, blockPadding);
+  }
   editor.session.setUseWorker(false);
   editor.session.setMode(`ace/mode/${editorElement.dataset.aceMode}`);
+  if (editorElement.hasAttribute("data-ace-wrap")) {
+    editor.session.setUseWrapMode(true);
+  }
   editor.session.setValue(textarea.value);
   editor.session.on("change", () => {
-    textarea.value = editor.session.getValue();
+    const value = editor.session.getValue();
+    if (value === textarea.value) return;
+    textarea.value = value;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
   });
   editor.textInput
     .getElement()

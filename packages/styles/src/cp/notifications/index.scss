@@ -3,14 +3,13 @@
   width: fit-content;
   max-width: 100%;
   box-sizing: border-box;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 3px 8px;
   border: 0;
   border-radius: var(--c-radius-sm);
   background: var(--c-surface-sunken);
-  color: var(--light-text-color, #667789);
+  color: var(--c-color-neutral-on-quiet);
   font-size: 12px;
   line-height: 20px;
 }
@@ -21,15 +20,17 @@
 .ff-notification-table {
   width: 100%;
   table-layout: fixed;
-  .ff-notification-name-column { width: 48%; }
+  .ff-notification-name-column { width: 28%; }
+  .ff-notification-filename-column { width: 24%; }
+  .ff-notification-description-column { width: 40%; }
   .ff-notification-actions-column { width: 60px; }
   .ff-notification-actions.menubtn::after { display: none; }
 
 }
-.ff-notification-heading { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.ff-notification-heading { display: flex; align-items: center; gap: var(--c-spacing-sm); }
 .ff-notification-heading > a, .ff-notification-heading > span:first-child { min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ff-notification-id { flex-shrink: 0; font-size: 11px; line-height: 18px; font-weight: normal; color: var(--light-text-color, #667789); opacity: .8; }
-.ff-notification-description { margin: 3px 0 0; max-width: 72ch; font-size: 13px; line-height: 1.45; font-weight: normal; color: var(--light-text-color, #667789); overflow-wrap: anywhere; }
+.ff-notification-table .ff-notification-description-cell { white-space: normal; font-size: 13px; line-height: 1.45; color: var(--c-color-neutral-on-quiet); overflow-wrap: anywhere; }
 .ff-notification-actions-cell { text-align: end; }
 @media (max-width: 900px) {
   .ff-notification-table {
@@ -38,7 +39,8 @@
     tbody > tr:last-child { border-bottom: 0; }
     tbody > tr > :is(th, td) { width: auto; border: 0; box-shadow: none; padding: var(--c-spacing-lg) var(--cp-container-padding); }
     .ff-notification-name-cell { grid-column: 1; grid-row: 1; padding-inline-end: var(--c-spacing-md); }
-    .ff-notification-filename-cell { grid-column: 1 / -1; padding-top: 0; }
+    :is(.ff-notification-filename-cell, .ff-notification-description-cell) { grid-column: 1 / -1; padding-block-start: 0; }
+    .ff-notification-description-cell:empty { display: none; }
     .ff-notification-actions-cell { grid-column: 2; grid-row: 1; padding-inline-start: 0; }
   }
 }

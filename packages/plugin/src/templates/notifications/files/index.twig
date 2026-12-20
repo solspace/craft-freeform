@@ -5,11 +5,8 @@
 
 {% set canManageTemplates = currentUser.can('freeform-notificationsManage') and settings.emailTemplateMethod != 'form' and settings.emailTemplateStorageType in ['files', 'files_database'] and settings.absoluteEmailTemplateDirectory and settings.allowFileTemplateEdit %}
 
-{% block actionButton %}
-    {% if canManageTemplates %}
-        <div class="buttons"><craft-button variant="primary" icon="plus" href="{{ url('freeform/notifications/files/new') }}">{{ 'New Template'|t('freeform') }}</craft-button></div>
-    {% endif %}
-{% endblock %}
+{% set templateCreateUrl = canManageTemplates ? url('freeform/notifications/files/new') : null %}
+{% set templateCreateLabel = 'New Template'|t('freeform') %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -19,12 +16,16 @@
 
 {% set content %}
     {% if showTemplateSearch %}
+        {% if freeformNativeScreen is defined %}
+            {% include 'freeform/notifications/_search' with {sortByHandle: sortByHandle ?? false, templateCreateUrl, templateCreateLabel} only %}
+        {% endif %}
         <div class="tablepane ff-settings-table ff-notification-tablepane" data-freeform-record-list data-record-empty="ff-notification-empty">
             <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
             <table id="templates" data-file-templates class="cp-table cp-table--spacious cp-table--flush ff-notification-table">
                 <thead><tr>
                     <th scope="col" class="ff-notification-name-column">{{ 'Template'|t('freeform') }}</th>
-                    <th scope="col">{{ 'File name'|t('freeform') }}</th>
+                    <th scope="col" class="ff-notification-filename-column">{{ 'File name'|t('freeform') }}</th>
+                    <th scope="col" class="ff-notification-description-column">{{ 'Description'|t('freeform') }}</th>
                     {% if canManageTemplates %}<th scope="col" class="ff-notification-actions-column"><span class="visually-hidden">{{ 'Actions'|t('freeform') }}</span></th>{% endif %}
                 </tr></thead>
                 <tbody>
@@ -34,9 +35,9 @@
                                 <div class="ff-notification-heading">
                                     {% if canManageTemplates %}<a href="{{ url('freeform/notifications/files/' ~ notification.filepath) }}">{{ notification.name }}</a>{% else %}<span>{{ notification.name }}</span>{% endif %}
                                 </div>
-                                {% if notification.description %}<p class="ff-notification-description">{{ notification.description }}</p>{% endif %}
                             </th>
                             <td class="ff-notification-filename-cell"><code class="ff-notification-filename" title="{{ filename }}">{{ filename }}</code></td>
+                            <td class="ff-notification-description-cell">{{ notification.description }}</td>
                             {% if canManageTemplates %}
                                 <td class="ff-notification-actions-cell">{% include 'freeform/notifications/_actions' with {notificationType: 'files', templateId: notification.filepath, templateName: notification.name} only %}</td>
                             {% endif %}

@@ -14,32 +14,38 @@
     {% endfor %}
 {% endfor %}
 
-<div id="ff-template-tools">
-    <div class="ff-template-search">
-        <craft-input-search id="ff-template-search"
-               label="{{ 'Search templates'|t('freeform') }}"
-               aria-controls="templates"
-               placeholder="{{ 'Search templates…'|t('freeform') }}"
-               data-no-results="{{ 'No results found.'|t('freeform') }}"></craft-input-search>
+<div class="ff-template-toolbar">
+    <div id="ff-template-tools">
+        <div class="ff-template-search">
+            <craft-input-search id="ff-template-search"
+                   label="{{ 'Search templates'|t('freeform') }}"
+                   aria-controls="templates"
+                   placeholder="{{ 'Search templates…'|t('freeform') }}"
+                   data-no-results="{{ 'No results found.'|t('freeform') }}"></craft-input-search>
+        </div>
+        <div class="ff-template-sort">
+            <craft-select-rich id="ff-template-sort" label="{{ 'Sort templates'|t('freeform') }}" label-sr-only>
+                {% for option in sortOptions %}
+                    <craft-option value="{{ option.value }}" {{ option.value == 'name:asc' ? 'selected' }}>
+                        <span class="ff-template-sort-option"><craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>{{ option.label }}</span>
+                    </craft-option>
+                {% endfor %}
+            </craft-select-rich>
+        </div>
     </div>
-    <div class="ff-template-sort">
-        <craft-select-rich id="ff-template-sort" label="{{ 'Sort templates'|t('freeform') }}" label-sr-only>
-            {% for option in sortOptions %}
-                <craft-option value="{{ option.value }}" {{ option.value == 'name:asc' ? 'selected' }}>
-                    <span class="ff-template-sort-option"><craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>{{ option.label }}</span>
-                </craft-option>
-            {% endfor %}
-        </craft-select-rich>
-    </div>
+    {% if templateCreateUrl|default(false) %}
+        {% include 'freeform/notifications/_create-button' with {templateCreateUrl, templateCreateLabel} only %}
+    {% endif %}
 </div>
 
 {% css %}
-#toolbar:has(> #ff-template-tools) {
+#toolbar:has(#ff-template-tools) {
     min-inline-size: 0;
 }
 
 #ff-template-tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--c-spacing-md);
     inline-size: clamp(18rem, 42vw, 42rem);
@@ -48,8 +54,20 @@
     margin-inline-start: auto;
 }
 
+[data-freeform-native-screen] .ff-template-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--c-spacing-md);
+    margin-block-end: var(--c-spacing-lg);
+}
+
+[data-freeform-native-screen] #ff-template-tools {
+    margin-inline-start: 0;
+}
+
 .ff-template-search {
-    flex: 1;
+    flex: 1 1 12rem;
     min-inline-size: 0;
 }
 
@@ -58,7 +76,7 @@
 }
 
 .ff-template-sort {
-    flex: 0 1 13rem;
+    flex: 0 1 12rem;
     min-inline-size: 0;
 }
 
@@ -84,7 +102,7 @@
         margin-block-start: 0;
     }
 
-    #toolbar > #ff-template-tools {
+    #toolbar #ff-template-tools {
         margin-block-start: 0 !important;
     }
 }
@@ -100,6 +118,7 @@
 }
 
 #ff-template-tools[hidden],
+.ff-template-toolbar:has(> #ff-template-tools[hidden]),
 #templates tbody > tr[hidden] {
     display: none !important;
 }
@@ -107,7 +126,7 @@
 .ff-template-search-status {
     margin: 0;
     padding-block: 1rem;
-    padding-inline: var(--pane-padding, var(--pane-x-padding-default, 1rem));
+    padding-inline: var(--cp-container-padding, var(--pane-padding, var(--pane-x-padding-default, 1rem)));
 }
 
 .ff-template-search-status:empty {

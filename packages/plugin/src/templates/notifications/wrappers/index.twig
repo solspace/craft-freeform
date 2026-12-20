@@ -6,11 +6,8 @@
 
 {% set canManageTemplates = currentUser.can('freeform-notificationsManage') %}
 
-{% block actionButton %}
-    {% if canManageTemplates %}
-        <div class="buttons"><craft-button variant="primary" icon="plus" href="{{ url('freeform/notifications/wrappers/new') }}">{{ 'New Wrapper'|t('freeform') }}</craft-button></div>
-    {% endif %}
-{% endblock %}
+{% set templateCreateUrl = canManageTemplates ? url('freeform/notifications/wrappers/new') : null %}
+{% set templateCreateLabel = 'New Wrapper'|t('freeform') %}
 
 {% set crumbs = [
     { label: craft.freeform.name, url: url("freeform") },
@@ -20,12 +17,16 @@
 
 {% set content %}
     {% if showTemplateSearch %}
+        {% if freeformNativeScreen is defined %}
+            {% include 'freeform/notifications/_search' with {sortByHandle: sortByHandle ?? false, templateCreateUrl, templateCreateLabel} only %}
+        {% endif %}
         <div class="tablepane ff-settings-table ff-notification-tablepane" data-freeform-record-list data-record-empty="ff-notification-empty">
             <form data-record-action-csrf hidden>{{ csrfInput() }}</form>
             <table id="templates" data-file-templates class="cp-table cp-table--spacious cp-table--flush ff-notification-table">
                 <thead><tr>
                     <th scope="col" class="ff-notification-name-column">{{ 'Template'|t('freeform') }}</th>
-                    <th scope="col">{{ 'Handle'|t('freeform') }}</th>
+                    <th scope="col" class="ff-notification-filename-column">{{ 'Handle'|t('freeform') }}</th>
+                    <th scope="col" class="ff-notification-description-column">{{ 'Description'|t('freeform') }}</th>
                     {% if canManageTemplates %}<th scope="col" class="ff-notification-actions-column"><span class="visually-hidden">{{ 'Actions'|t('freeform') }}</span></th>{% endif %}
                 </tr></thead>
                 <tbody>
@@ -36,9 +37,9 @@
                                     {% if canManageTemplates %}<a href="{{ url('freeform/notifications/wrappers/' ~ wrapper.id) }}">{{ wrapper.name }}</a>{% else %}<span>{{ wrapper.name }}</span>{% endif %}
                                     <span class="ff-notification-id" title="{{ 'ID {id}'|t('freeform', {id: wrapper.id}) }}">#{{ wrapper.id }}</span>
                                 </div>
-                                {% if wrapper.getAttribute('description') %}<p class="ff-notification-description">{{ wrapper.getAttribute('description') }}</p>{% endif %}
                             </th>
                             <td class="ff-notification-filename-cell"><code class="ff-notification-filename" title="{{ wrapper.handle }}">{{ wrapper.handle }}</code></td>
+                            <td class="ff-notification-description-cell">{{ wrapper.getAttribute('description') }}</td>
                             {% if canManageTemplates %}
                                 <td class="ff-notification-actions-cell">{% include 'freeform/notifications/_actions' with {notificationType: 'wrappers', templateId: wrapper.id, templateName: wrapper.name} only %}</td>
                             {% endif %}

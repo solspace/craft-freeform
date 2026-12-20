@@ -300,8 +300,6 @@ final class PdfTemplatesPageController
 
     private function editForm(PdfTemplateRecord $record): CpScreenResponse|Response
     {
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, PdfTemplateEditorLegacyAsset::class);
-
         $forms = Freeform::getInstance()->forms;
         $previewForms = [];
         if (PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS)) {
@@ -319,7 +317,7 @@ final class PdfTemplatesPageController
             'title' => $record->name ?: 'New PDF Template',
             'readOnly' => false,
             'previewForms' => $previewForms,
-        ]);
+        ], static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, PdfTemplateEditorLegacyAsset::class));
     }
 
     private function persistPdfTemplate(PdfTemplateRecord $record): bool

@@ -5,8 +5,16 @@
 
 {% set title = title ?? "Email Notifications"|t('freeform') %}
 
+{% block actionButton %}
+    {% if templateCreateUrl|default(false) and (freeformNativeScreen is not defined or not showTemplateSearch|default(false)) %}
+        {% include 'freeform/notifications/_create-button' with {templateCreateUrl, templateCreateLabel} only %}
+    {% else %}
+        {{ parent() }}
+    {% endif %}
+{% endblock %}
+
 {% block toolbar %}
-    {% if showTemplateSearch ?? false %}
+    {% if freeformNativeScreen is not defined and showTemplateSearch|default(false) %}
         {% include 'freeform/notifications/_search' with {sortByHandle: sortByHandle ?? false} only %}
     {% endif %}
 {% endblock %}

@@ -25,7 +25,7 @@
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
     {% if not wrapper.getAttribute('handle') %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
-    <div class="ff-notification-editor">
+    <div class="ff-notification-editor ff-notification-editor--template">
 
         {{ redirectInput('freeform/notifications/wrappers') }}
         {% if wrapper.getAttribute('id') %}<input type="hidden" name="id" value="{{ wrapper.getAttribute('id') }}">{% endif %}
@@ -34,7 +34,7 @@
         <div class="ff-notification-field-pairs">
             {{ forms.textFieldHtml({
                 label: "Name"|t('freeform'),
-                instructions: "What this template will be called in the control panel."|t('freeform'),
+                instructions: "The wrapper name shown in the control panel."|t('freeform'),
                 id: 'name',
                 name: 'name',
                 value: wrapper.getAttribute('name'),
@@ -45,9 +45,9 @@
 
             {{ forms.textFieldHtml({
                 label: "Handle"|t('freeform'),
-                instructions: "Unique identifier for this template."|t('freeform'),
+                instructions: "The identifier used to reference this wrapper."|t('freeform'),
                 id: 'handle',
-            class: 'code',
+                class: 'code',
                 name: 'handle',
                 value: wrapper.getAttribute('handle'),
                 errors: wrapper.getErrors('handle'),
@@ -78,7 +78,7 @@
             required: true,
         })|raw }}
 
-        <div id="editor" data-freeform-template-editor data-input="content" data-ace-mode="twig" data-ace-theme="textmate" data-label="{{ "HTML Content"|t('freeform') }}" hidden></div>
+        <div id="editor" data-freeform-template-editor data-input="content" data-ace-mode="twig" data-ace-theme="textmate" data-ace-block-padding="10" data-ace-wrap data-label="{{ "HTML Content"|t('freeform') }}" hidden></div>
 
     </div>
 

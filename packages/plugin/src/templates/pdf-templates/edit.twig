@@ -47,19 +47,33 @@
     {{ redirectInput('freeform/notifications/pdf-templates') }}
     {{ csrfInput() }}
 
-    <div class="ff-notification-editor">
+    <div class="ff-notification-editor ff-notification-editor--template">
 
-        {{ forms.textFieldHtml({
-            first: true,
-            label: "Name"|t('freeform'),
-            instructions: "What this template will be called in the control panel."|t('freeform'),
-            id: 'name',
-            name: 'name',
-            value: template.getAttribute('name'),
-            errors: template.getErrors('name'),
-            autofocus: true,
-            required: true
-        })|raw }}
+        <div class="ff-notification-field-pairs">
+            {{ forms.textFieldHtml({
+                first: true,
+                label: "Name"|t('freeform'),
+                instructions: "The template name shown in the control panel."|t('freeform'),
+                id: 'name',
+                name: 'name',
+                value: template.getAttribute('name'),
+                errors: template.getErrors('name'),
+                autofocus: true,
+                required: true
+            })|raw }}
+
+            {{ envFields.autosuggestField({
+                label: "File Name"|t('freeform'),
+                instructions: "The generated file name. Supports Twig variables."|t('freeform'),
+                id: 'fileName',
+                name: 'fileName',
+                suggestEnvVars: true,
+                placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
+                value: template.getAttribute('fileName'),
+                errors: template.getErrors('fileName'),
+                required: true
+            }) }}
+        </div>
 
         {{ forms.textareaFieldHtml({
             label: "Description"|t('freeform'),
@@ -73,19 +87,6 @@
 
         <hr>
 
-        {{ envFields.autosuggestField({
-            first: true,
-            label: "File Name"|t('freeform'),
-            instructions: "The name of the PDF file when it's generated. Can use Twig variables."|t('freeform'),
-            id: 'fileName',
-            name: 'fileName',
-            suggestEnvVars: true,
-            placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
-            value: template.getAttribute('fileName'),
-            errors: template.getErrors('fileName'),
-            required: true
-        }) }}
-
         {{ forms.textareaFieldHtml({
             label: "PDF Body (HTML)"|t('freeform'),
             instructions: "The HTML content of the PDF file. See documentation for availability of variables."|t('freeform'),
@@ -98,7 +99,7 @@
             required: false,
         })|raw }}
 
-        <div id="editor" data-freeform-template-editor data-input="body" data-ace-mode="html" data-ace-theme="github" data-label="{{ "PDF Body (HTML)"|t('freeform') }}" hidden></div>
+        <div id="editor" data-freeform-template-editor data-input="body" data-ace-mode="html" data-ace-theme="textmate" data-ace-block-padding="10" data-ace-wrap data-label="{{ "PDF Body (HTML)"|t('freeform') }}" hidden></div>
 
     </div>
 

@@ -51,7 +51,7 @@
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
     {% if not notification.handle %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
-    <div class="ff-notification-editor">
+    <div class="ff-notification-editor ff-notification-editor--template">
 
         {{ redirectInput('freeform/notifications/'~type) }}
         {% if notification.id %}<input type="hidden" name="notificationId" value="{{ notification.id }}">{% endif %}
@@ -71,33 +71,18 @@
                 required: true,
             })|raw }}
 
-            {% if notification.fileBasedTemplate %}
-
-                {{ forms.textFieldHtml({
-                    label: "File Name"|t('freeform'),
-                    instructions: "File name of the template without the extension."|t('freeform'),
-                    id: 'handle',
-                    class: 'code',
-                    name: 'handle',
-                    value: notification.handle,
-                    errors: notification.getErrors('handle'),
-                    required: true,
-                })|raw }}
-
-            {% else %}
-
-                {{ forms.textFieldHtml({
-                    label: "Handle"|t('freeform'),
-                    instructions: "How you’ll refer to this notification template in the templates."|t('freeform'),
-                    id: 'handle',
-                    class: 'code',
-                    name: 'handle',
-                    value: notification.handle,
-                    errors: notification.getErrors('handle'),
-                    required: true,
-                })|raw }}
-
-            {% endif %}
+            {{ forms.textFieldHtml({
+                label: (type == 'files' ? "File Name" : "Handle")|t('freeform'),
+                instructions: (type == 'files'
+                    ? "File name of the template without the extension."
+                    : "How you’ll refer to this notification template in the templates.")|t('freeform'),
+                id: 'handle',
+                class: 'code',
+                name: 'handle',
+                value: notification.handle,
+                errors: notification.getErrors('handle'),
+                required: true,
+            })|raw }}
         </div>
 
         {{ forms.textareaFieldHtml({
@@ -126,7 +111,7 @@
         <div class="ff-notification-field-pairs">
             {{ envFields.autosuggestField({
                 label: "From Email"|t('freeform'),
-                instructions: "The email address that the email will appear from in your email notification."|t('freeform'),
+                instructions: "The email address shown as the sender."|t('freeform'),
                 id: 'fromEmail',
                 name: 'fromEmail',
                 value: notification.fromEmail,
@@ -137,7 +122,7 @@
 
             {{ envFields.autosuggestField({
                 label: "From Name"|t('freeform'),
-                instructions: "The name that the email will appear from in your email notification."|t('freeform'),
+                instructions: "The name shown as the sender."|t('freeform'),
                 id: 'fromName',
                 name: 'fromName',
                 value: notification.fromName,
@@ -148,7 +133,7 @@
 
             {{ envFields.autosuggestField({
                 label: "Reply-To Email"|t('freeform'),
-                instructions: "The reply-to email address for your email notification. Leave blank to use 'From Email' address."|t('freeform'),
+                instructions: "Leave blank to use the From Email address."|t('freeform'),
                 id: 'replyToEmail',
                 name: 'replyToEmail',
                 value: notification.replyToEmail,
@@ -158,7 +143,7 @@
 
             {{ envFields.autosuggestField({
                 label: "Reply-To Name"|t('freeform'),
-                instructions: "The reply-to name that the email will appear from in your email notification."|t('freeform'),
+                instructions: "The name shown in the reply-to address."|t('freeform'),
                 id: 'replyToName',
                 name: 'replyToName',
                 value: notification.replyToName,
@@ -168,7 +153,7 @@
 
             {{ envFields.autosuggestField({
                 label: "CC"|t('freeform'),
-                instructions: "The email address(es) you would like to be CC'd in the email notification. Separate multiples with commas. Leave blank to not use."|t('freeform'),
+                instructions: "Separate addresses with commas."|t('freeform'),
                 id: 'cc',
                 name: 'cc',
                 value: notification.cc,
@@ -178,7 +163,7 @@
 
             {{ envFields.autosuggestField({
                 label: "BCC"|t('freeform'),
-                instructions: "The email address(es) you would like to be BCC'd in the email notification. Separate multiples with commas. Leave blank to not use."|t('freeform'),
+                instructions: "Separate addresses with commas."|t('freeform'),
                 id: 'bcc',
                 name: 'bcc',
                 value: notification.bcc,
@@ -199,7 +184,7 @@
             required: false,
         })|raw }}
 
-        <div id="editor" data-freeform-template-editor data-input="emailBody" data-ace-mode="twig" data-ace-theme="textmate" data-label="{{ "Email Body (HTML)"|t('freeform') }}" hidden></div>
+        <div id="editor" data-freeform-template-editor data-input="emailBody" data-ace-mode="twig" data-ace-theme="textmate" data-ace-block-padding="10" data-ace-wrap data-label="{{ "Email Body (HTML)"|t('freeform') }}" hidden></div>
 
 
         {{ forms.lightswitchFieldHtml({
@@ -221,7 +206,7 @@
                 value: notification.bodyText,
                 errors: notification.getErrors("bodyText"),
                 required: false,
-                rows: 20,
+                rows: 10,
             })|raw }}
         </div>
 

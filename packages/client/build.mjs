@@ -1,17 +1,22 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   copyFile,
+  lstat,
   mkdir,
   mkdtemp,
   readdir,
   readFile,
   rename,
   rm,
+  utimes,
+  writeFile,
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const packageDirectory = path.dirname(fileURLToPath(import.meta.url));
 const outputDirectory = path.resolve(
@@ -19,6 +24,99 @@ const outputDirectory = path.resolve(
   "../plugin/src/Resources/js/client",
 );
 const manifestName = "manifest.json";
+const runFile = promisify(execFile);
+const assetGracePeriod = 30 * 60 * 1000;
+const hashedAsset = /^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|svg|woff2?)$/;
+
+function manifestFiles(manifest) {
+  return Object.values(manifest).flatMap((chunk) => [
+    chunk.file,
+    ...(chunk.css ?? []),
+    ...(chunk.assets ?? []),
+  ]);
+}
+
+export async function pruneClientAssets(
+  destination,
+  previous,
+  now = Date.now(),
+) {
+  const current = JSON.parse(
+    await readFile(path.join(destination, manifestName), "utf8"),
+  );
+  const currentFiles = new Set(manifestFiles(current));
+  const previousFiles = new Set(manifestFiles(previous));
+  // Only retire local output. Git itself decides which assets are tracked.
+  let stdout;
+  try {
+    ({ stdout } = await runFile(
+      "git",
+      ["ls-files", "--others", "--exclude-standard", "-z", "--", "assets"],
+      { cwd: destination },
+    ));
+  } catch {
+    // A build can run from a source archive without a Git checkout.
+    return;
+  }
+  for (const file of stdout.split("\0")) {
+    if (!hashedAsset.test(file) || currentFiles.has(file)) continue;
+
+    const target = path.join(destination, file);
+    const info = await lstat(target).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (!info?.isFile()) continue;
+    if (previousFiles.has(file)) {
+      const retiredAt = now / 1000;
+      await utimes(target, info.atime, retiredAt);
+    } else if (info.mtimeMs <= now - assetGracePeriod) {
+      await rm(target, { force: true });
+    }
+  }
+}
+
+async function withPublishLock(publish) {
+  const lock = path.join(packageDirectory, ".client-build-publish-lock");
+  const candidate = await mkdtemp(
+    path.join(packageDirectory, ".client-build-owner-"),
+  );
+  const owner = `${process.pid}-${randomUUID()}`;
+  try {
+    await writeFile(path.join(candidate, owner), "");
+    const deadline = Date.now() + 15_000;
+    while (true) {
+      try {
+        // Rename replaces an empty directory. An occupied lock already has
+        // its owner file, even if the owner process is interrupted.
+        await rename(candidate, lock);
+        break;
+      } catch (error) {
+        if (!["EEXIST", "ENOTEMPTY"].includes(error.code)) throw error;
+        const [marker] = await readdir(lock);
+        const pid = Number(marker?.split("-")[0]);
+        if (Number.isInteger(pid) && pid > 0) {
+          try {
+            process.kill(pid, 0);
+          } catch (error) {
+            if (error.code === "ESRCH")
+              await rm(path.join(lock, marker), { force: true });
+            else if (error.code !== "EPERM") throw error;
+          }
+        }
+        if (Date.now() >= deadline)
+          throw new Error("Timed out waiting to publish the client build");
+        await setTimeout(50);
+      }
+    }
+    try {
+      return await publish();
+    } finally {
+      await rm(path.join(lock, owner), { force: true });
+    }
+  } finally {
+    await rm(candidate, { recursive: true, force: true });
+  }
+}
 
 async function filesIn(directory, prefix = "") {
   const files = [];
@@ -144,7 +242,26 @@ export async function buildClient(
         );
       });
     }
-    await publishClientBuild(staging, destination);
+    if (destination === outputDirectory) {
+      await withPublishLock(async () => {
+        const previous = await readFile(
+          path.join(destination, manifestName),
+          "utf8",
+        )
+          .then(JSON.parse)
+          .catch(() => null);
+        await publishClientBuild(staging, destination);
+        if (previous) {
+          await pruneClientAssets(destination, previous).catch((error) => {
+            process.emitWarning(
+              `Unable to retire old client assets: ${error.message}`,
+            );
+          });
+        }
+      });
+    } else {
+      await publishClientBuild(staging, destination);
+    }
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

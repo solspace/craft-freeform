@@ -1,17 +1,24 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   mkdir,
   mkdtemp,
   readdir,
   readFile,
   rm,
+  stat,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { buildClient, publishClientBuild } from "./build.mjs";
+import {
+  buildClient,
+  pruneClientAssets,
+  publishClientBuild,
+} from "./build.mjs";
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), "freeform-client-build-"));
@@ -159,4 +166,37 @@ test("concurrent builds publish complete manifests without removing either build
       (await readFile(path.join(live, `assets/lazy-${version}.js`))).length,
     );
   }
+});
+
+test("prunes old untracked chunks while preserving active, previous, and tracked assets", async (t) => {
+  const { root, live } = await fixture(t);
+  const previous = await writeBuild(live, "old-12345678");
+  const current = await writeBuild(live, "new-12345678");
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  const stamp = new Date(Date.now() - 60 * 60 * 1000);
+  const writeAsset = async (file, time) => {
+    const target = path.join(live, "assets", file);
+    await writeFile(target, "content");
+    await utimes(target, time, time);
+    return target;
+  };
+  const stale = await writeAsset("stale-12345678.js", stamp);
+  const tracked = await writeAsset("tracked-12345678.css", stamp);
+  const recent = await writeAsset("recent-12345678.js", new Date());
+  const custom = await writeAsset("custom.js", stamp);
+  execFileSync("git", ["add", "--", tracked], { cwd: root });
+  const activeFiles = [...Object.values(current), ...Object.values(previous)]
+    .flatMap((chunk) => [chunk.file, ...(chunk.css ?? [])])
+    .map((file) => path.join(live, file));
+  for (const file of activeFiles) await utimes(file, stamp, stamp);
+
+  const now = Date.now();
+  await pruneClientAssets(live, previous, now);
+
+  await assert.rejects(readFile(stale), { code: "ENOENT" });
+  for (const file of [...activeFiles, tracked, recent, custom]) {
+    assert.ok((await readFile(file)).length, file);
+  }
+  const retired = path.join(live, previous["src/index.tsx"].file);
+  assert.ok((await stat(retired)).mtimeMs >= now - 1000);
 });

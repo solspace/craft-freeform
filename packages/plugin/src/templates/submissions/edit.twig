@@ -141,7 +141,7 @@
 {% endmacro %}
 
 {% block toolbar %}
-  <div class="flex flex-wrap items-center gap-sm">
+  <div class="ff-submission-edit-toolbar flex items-center gap-sm">
     {{ _self.statusPicker(statuses, submission, true) }}
     {% if freeformNativeScreen is defined %}
       <span data-freeform-edited-indicator {{ submissionHasUnsavedChanges|default(false) ? '' : 'hidden' }}>

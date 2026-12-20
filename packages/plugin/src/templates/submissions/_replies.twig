@@ -7,10 +7,11 @@
 {% set restoreReplyFlagLabel = 'Require reply'|t('freeform') %}
 {% set showRepliesPanel = history or submission.hasPurgedReplies or (canSend and (recipients or expectsReplies)) %}
 {% set showReplyTracking = expectsReplies and (replyState != 'pending' or recipients) %}
+{% set replyInstance = random() %}
 
 {% if showRepliesPanel %}
   <section class="ff-submission-replies" id="freeform-submission-replies" aria-label="{{ 'Email replies'|t('freeform') }}"
-           data-submission-id="{{ submission.id }}" data-reply-state="{{ replyState }}"
+           data-submission-id="{{ submission.id }}" data-reply-instance="{{ replyInstance }}" data-reply-state="{{ replyState }}"
            {% if showReplyTracking %}data-reply-tracking{% endif %}{% if replyHistoryInRail %} data-reply-history-in-rail{% endif %}>
     {% include 'freeform/submissions/_reply-card' with {showReplyHistoryAction: replyHistoryInRail} %}
     <p class="ff-submission-replies__feedback" data-reply-status role="status"></p>
@@ -151,7 +152,7 @@
       </div>
     </div>
     <footer class="so-footer">
-      <craft-button type="button" variant="outline" data-close-reply>{{ 'Cancel'|t('app') }}</craft-button>
+      <craft-button type="button" variant="fill" data-close-reply>{{ 'Cancel'|t('app') }}</craft-button>
       <craft-button type="submit" variant="primary">{{ 'Send reply'|t('freeform') }}</craft-button>
     </footer>
   </template>
@@ -160,9 +161,10 @@
 {% if showRepliesPanel %}
   {% js %}
     (() => {
-      const panel = document.querySelector('#freeform-submission-replies');
+      const panel = document.querySelector('[data-reply-instance="{{ replyInstance }}"]');
       if (!panel) return;
-      const railHistory = document.getElementById('freeform-reply-history');
+      const screen = panel.closest('.slideout-screen') ?? document;
+      const railHistory = screen.querySelector('#freeform-reply-history');
       const history = railHistory || panel.querySelector('[data-reply-history]');
       if (!history) return;
       const historyButton = panel.querySelector('craft-button[data-open-reply-history]');
@@ -172,7 +174,8 @@
       const railComposeButton = railActions?.querySelector('[data-rail-compose-reply]');
       panel.addEventListener('click', (event) => {
         if (!event.target.closest('[data-open-reply-history]')) return;
-        const railTab = document.getElementById('details-panel-replies');
+        const railTab = panel.closest('.slideout-screen')?.querySelector('.details-panels__trigger[id$="-replies"]')
+          ?? document.getElementById('details-panel-replies');
         if (!railTab) return;
         event.preventDefault();
         if (railTab.getAttribute('aria-expanded') !== 'true') railTab.click();
@@ -216,7 +219,7 @@
         }
       });
 
-      const template = document.querySelector('#freeform-submission-reply-composer');
+      const template = screen.querySelector('#freeform-submission-reply-composer');
       if (!template) return;
 
       const detailsStatus = panel.querySelector('[data-reply-status]');
@@ -264,9 +267,9 @@
         const initialReplyVariant = replyState === 'pending' && !showReplyTracking ? 'primary' : 'solid';
         const composeVariant = compactActions && replyState === 'replied' ? 'outline' : initialReplyVariant;
         for (const {element, summary, compose, tracking} of cards) {
-          summary.innerHTML = summaryHtml;
           element.dataset.replyState = replyState;
           element.toggleAttribute('data-reply-tracking', showReplyTracking);
+          summary.innerHTML = summaryHtml;
           if (!compose || !tracking) continue;
           tracking.hidden = !showReplyNeededAction;
           if (replyState === 'dismissed') tracking.setAttribute('icon', 'arrow-rotate-left');

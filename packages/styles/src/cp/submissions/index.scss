@@ -1,4 +1,5 @@
 @use "../choice-cards/choice-cards.css";
+@use "../export/file-type-icon";
 @use "../../shared/submission-replied";
 
 // Let only the results scroll horizontally, keeping the index controls in the pane.
@@ -205,7 +206,27 @@
 }
 
 .ff-spam-reason-select { inline-size: 12rem; max-inline-size: 100%; }
-.ff-spam-reason-choice { display: inline-flex; align-items: center; gap: 8px; }
+
+.ff-spam-reason-choice,
+.ff-quick-export-format-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-spacing-md);
+  vertical-align: middle;
+
+  > :is(.ff-spam-reason-icon, .ff-export-file-icon) {
+    block-size: var(--c-size-icon-md);
+
+    > :is(svg, craft-icon) {
+      inline-size: var(--c-size-icon-md);
+      block-size: var(--c-size-icon-md);
+    }
+  }
+}
+
+.ff-spam-reason-choice > .ff-spam-reason-icon {
+  color: color-mix(in oklab, currentColor 75%, transparent);
+}
 
 // Keep Craft's menu hover rules from painting transparent SVG paths white.
 .ff-spam-reason-menu .ff-spam-reason-icon svg * {
@@ -277,7 +298,7 @@
 .ff-spam-review-layer {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--c-spacing-md);
 
   &--color {
     position: absolute;
@@ -335,10 +356,11 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 1.375rem;
+  min-inline-size: var(--c-size-control-sm);
+  block-size: var(--c-size-control-sm);
   padding: 0 8px;
   border: 0;
-  border-radius: 0.6875rem;
+  border-radius: var(--c-form-control-radius);
   background: transparent;
   color: var(--c-text-default, var(--text-color, #596673));
   font: inherit;
@@ -357,13 +379,15 @@
   }
 
   &--approve {
-    --ff-review-accent: var(--c-color-success-fill-loud, #16803d);
-    --ff-review-ink: var(--c-color-success-on-loud, #fff);
+    --ff-review-accent: var(--c-color-success-fill-quiet);
+    --ff-review-ink: var(--c-color-success-on-quiet);
+    --ff-review-border: var(--c-color-success-border-quiet);
   }
 
   &--delete {
-    --ff-review-accent: var(--c-color-danger-fill-loud, #bc1828);
-    --ff-review-ink: var(--c-color-danger-on-loud, #fff);
+    --ff-review-accent: var(--c-color-danger-fill-quiet);
+    --ff-review-ink: var(--c-color-danger-on-quiet);
+    --ff-review-border: var(--c-color-danger-border-quiet);
   }
 
   .ff-spam-review-layer--color & {
@@ -371,6 +395,7 @@
 
     &::before {
       background: var(--ff-review-accent);
+      box-shadow: inset 0 0 0 1px var(--ff-review-border);
       opacity: 1;
     }
   }
@@ -405,10 +430,9 @@
     max-width: 5rem;
     margin-inline-start: 6px;
     overflow: hidden;
-    font-size: 11px;
+    font-size: var(--c-text-sm);
     font-weight: 500;
     line-height: 1.4;
-    text-transform: uppercase;
     white-space: nowrap;
     transition:
       max-width 260ms cubic-bezier(0.4, 0, 0.2, 1),
@@ -751,12 +775,37 @@ craft-button:has(+ div > [data-freeform-native-index]) {
   display: none;
 }
 
+.element-toolbar.element-toolbar--actions:has([data-freeform-native-index]) {
+  align-items: center;
+  gap: var(--c-spacing-md);
+
+  // Keep room for the integrated search and filter controls when actions wrap.
+  @container cp-content-view (width >= 480px) {
+    display: flex;
+    flex-wrap: wrap;
+
+    > .element-toolbar__filter {
+      flex: 1 1 10rem;
+      min-inline-size: 10rem;
+    }
+
+    > .element-toolbar__actions {
+      margin-inline-start: auto;
+    }
+  }
+
+  .element-toolbar__actions,
+  .element-toolbar__actions div:has(> [data-freeform-native-index]) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+
 .ff-native-index-tools {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--c-spacing-md);
-  flex: none;
   craft-select { inline-size: 12rem; max-inline-size: 100%; }
   .btn { display: inline-flex; align-items: center; gap: var(--c-spacing-md); }
   .btn svg { display: block; inline-size: 16px; block-size: 16px; flex: none; }
@@ -791,34 +840,36 @@ craft-button:has(+ div > [data-freeform-native-index]) {
     color: var(--c-text-default);
     background: var(--c-surface-default);
 
-    .header, .footer { flex: none; padding: var(--c-spacing-lg); }
+    .header, .footer { flex: none; background: var(--c-modal-fill); }
+    .header { padding: var(--c-spacing-lg); }
     .header { display: flex; align-items: center; justify-content: space-between; gap: var(--c-spacing-md); border-block-end: 1px solid var(--c-color-neutral-border-quiet); }
-    h1 { margin: 0; font-size: var(--c-text-lg); }
+    h1 { margin: 0; font-size: var(--c-text-lg); font-weight: 700; line-height: var(--c-leading-normal); }
     .body { flex: 1; min-block-size: 0; overflow: auto; padding: var(--c-spacing-lg); }
-    .footer { border-block-start: 1px solid var(--c-color-neutral-border-quiet); }
-    .buttons { display: flex; justify-content: end; align-items: center; gap: var(--c-spacing-md); }
+    .footer { padding: var(--c-spacing-md) var(--c-spacing-lg); border-block-start: 1px solid var(--c-color-neutral-border-quiet); }
+    .buttons { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: var(--c-spacing-sm); }
     .field { margin-block: 0 var(--c-spacing-lg); }
     craft-select, .input, .select, select { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; }
     [hidden], .hidden { display: none !important; }
-    .ff-export-source-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--c-spacing-lg); }
-    .ff-export-source-fields > .field, .ff-export-source-fields > craft-field { margin: 0; min-inline-size: 0; }
+    .ff-export-source-fields { display: grid; gap: var(--c-spacing-lg); max-inline-size: 40rem; }
+    .ff-export-source-fields > craft-select-rich { inline-size: 100%; min-inline-size: 0; }
     .form-field-list { margin-block-start: var(--c-spacing-xl, 32px); }
-    .ff-export-fields-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--c-spacing-sm); }
-    .ff-export-fields-heading h2 { margin: 0; font-size: var(--c-text-base, 1rem); }
-    .ff-export-selection-actions { display: flex; align-items: center; gap: var(--c-spacing-sm); }
+    .ff-export-fields-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--c-spacing-sm) var(--c-spacing-lg); }
+    :is(.ff-export-fields-heading, .ff-export-formatting-options) > h2 {
+      margin: 0;
+      font-size: var(--c-text-md);
+      font-weight: 700;
+      line-height: var(--c-leading-normal);
+    }
     .ff-export-field-count { margin-block: var(--c-spacing-xs, 4px) var(--c-spacing-md); font-size: var(--c-text-sm); }
     .checkbox-select { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--c-spacing-sm) var(--c-spacing-lg); }
-    .checkbox-list-item { display: flex; align-items: center; gap: var(--c-spacing-sm); min-block-size: 2rem; min-inline-size: 0; }
-    .checkbox-list-item input[type=checkbox] { appearance: auto; flex: none; inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--c-color-accent-fill-loud); }
-    .checkbox-list-item label { margin: 0; padding: 0; overflow-wrap: anywhere; &::before, &::after { display: none; } }
+    .checkbox-list-item { display: flex; align-items: center; min-block-size: var(--c-size-control-md); min-inline-size: 0; }
+    .checkbox-list-item craft-checkbox { min-inline-size: 0; overflow-wrap: anywhere; }
     .ff-export-formatting-options { margin-block-start: var(--c-spacing-lg); padding-block-start: var(--c-spacing-lg); border-block-start: 1px solid var(--c-color-neutral-border-quiet); }
-    .ff-export-formatting-options > h2 { margin: 0; font-size: var(--c-text-base, 1rem); font-weight: 600; }
     .ff-export-formatting { margin-block: var(--c-spacing-lg); }
     .ff-export-formatting-options > .field:last-child { margin-block-end: 0; }
   }
 
   @container (max-width: 32rem) {
-    #export-csv-modal .ff-export-source-fields,
     #export-csv-modal .ff-export-formatting-fields { grid-template-columns: 1fr; }
   }
   @container (max-width: 22rem) {
@@ -828,6 +879,7 @@ craft-button:has(+ div > [data-freeform-native-index]) {
     #export-csv-modal .checkbox-list-item { min-block-size: 44px; }
   }
 }
+
 
 .ff-native-notification-dialog {
   --white: var(--c-surface-default);

@@ -10,6 +10,51 @@ import {
   watch,
 } from "vue";
 
+function guardTemplateNavigation(dirty, signal) {
+  const dialog = document.createElement("craft-dialog");
+  dialog.label = cp.t("Unsaved changes", "freeform");
+  const message = document.createElement("p");
+  message.textContent = cp.t("You have unsaved changes. Leave this page?");
+  const cancel = document.createElement("craft-button");
+  cancel.slot = "footer";
+  cancel.setAttribute("type", "button");
+  cancel.setAttribute("variant", "fill");
+  cancel.setAttribute("autofocus", "");
+  cancel.textContent = cp.t("Cancel");
+  const leave = document.createElement("craft-button");
+  leave.slot = "footer";
+  leave.setAttribute("type", "button");
+  leave.setAttribute("variant", "danger");
+  leave.textContent = cp.t("Leave page", "freeform");
+  dialog.append(message, cancel, leave);
+  document.body.append(dialog);
+  signal.addEventListener("abort", () => dialog.remove(), { once: true });
+
+  let pendingVisit;
+  let leaving = false;
+  cancel.addEventListener("click", () => { dialog.open = false; }, { signal });
+  leave.addEventListener("click", () => {
+    if (!dialog.open || !pendingVisit) return;
+    const { url, ...options } = pendingVisit;
+    pendingVisit = null;
+    dialog.open = false;
+    leaving = true;
+    router.visit(url, { ...options, onFinish: () => { leaving = false; } });
+  }, { signal });
+
+  return router.on("before", ({ detail: { visit } }) => {
+    if (visit.prefetch || leaving || !dirty()) return true;
+    if (visit.method !== "get") {
+      return window.confirm(message.textContent);
+    }
+    if (!dialog.open) {
+      pendingVisit = visit;
+      dialog.open = true;
+    }
+    return false;
+  });
+}
+
 const TemplatePage = defineComponent({
   props: {
     regions: { type: Object, required: true },
@@ -49,6 +94,7 @@ const TemplatePage = defineComponent({
         disposers.push(() => document.body.classList.remove(...bodyClasses));
 
         const form = regions.form ? element.closest("form") : null;
+        const submissionSlideout = form?.matches(".slideout-screen") && element.querySelector("[data-freeform-submission]");
         if (form) {
           for (const name of ["action", "enctype", "method"]) {
             const value = regions.formAttributes[name];
@@ -61,6 +107,13 @@ const TemplatePage = defineComponent({
               else form.setAttribute(name, previous);
             });
           }
+        }
+        if (submissionSlideout) {
+          element.querySelector("[data-freeform-page-tabs]")?.addEventListener(
+            "change",
+            event => event.stopPropagation(),
+            { signal },
+          );
         }
 
         const append = async (html, appendHtml) => {
@@ -95,9 +148,13 @@ const TemplatePage = defineComponent({
             });
             if (signal.aborted) return;
           }
+          const filterTable = form.querySelector("craft-table-ui#export-filters");
           const snapshot = () => {
             const values = new FormData(form);
             values.delete("redirect");
+            // Craft adds an empty marker when the export filter table mounts.
+            // Filter rows use indexed names and remain part of the snapshot.
+            if (filterTable && values.get("filters") === "") values.delete("filters");
             return JSON.stringify(Array.from(values, ([name, value]) => [
               name,
               value instanceof File ? [value.name, value.size] : value,
@@ -117,6 +174,8 @@ const TemplatePage = defineComponent({
             form.addEventListener("reset", updateEdited, { signal });
           }
 
+          if (submissionSlideout) return;
+
           form.addEventListener("submit", (event) => {
             submitting = true;
             queueMicrotask(() => {
@@ -128,9 +187,13 @@ const TemplatePage = defineComponent({
             event.preventDefault();
             event.returnValue = "";
           }, { signal });
-          disposers.push(router.on("before", () =>
-            !dirty() || window.confirm(cp.t("You have unsaved changes. Leave this page?")),
-          ));
+          if (element.querySelector("[data-freeform-template-editor]")) {
+            disposers.push(guardTemplateNavigation(dirty, signal));
+          } else {
+            disposers.push(router.on("before", () =>
+              !dirty() || window.confirm(cp.t("You have unsaved changes. Leave this page?")),
+            ));
+          }
         }
       },
       { flush: "post" },

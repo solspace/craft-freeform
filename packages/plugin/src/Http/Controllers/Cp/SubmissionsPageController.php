@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
+use Inertia\Support\Header;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
@@ -116,6 +117,14 @@ final class SubmissionsPageController
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
 
+        $native = NativeClientScreen::isEnabled();
+        // Craft's native ElementIndex does not install HtmlStack assets on Inertia visits.
+        // Load the document on entry so subsequent partial index updates have the assets.
+        if ($native && $request->isMethod('GET') && $request->inertia()
+            && 'cp/ElementIndex' !== $request->header(Header::PARTIAL_COMPONENT)) {
+            return Inertia::location($request->fullUrl());
+        }
+
         $formHandle = $request->route('formHandle');
         $spam = (bool) $request->route('spam', false);
         if (Submission::isLocalized()) {
@@ -138,7 +147,7 @@ final class SubmissionsPageController
             SoftAssetRegistrar::register(ExportButtonLegacyAsset::class);
         }
 
-        if (NativeClientScreen::isEnabled()) {
+        if ($native) {
             $elementType = $spam ? SpamSubmission::class : Submission::class;
             $viewModel = new class($elementType, ElementIndexRequest::createFrom($request)) extends ContentIndexViewModel {
                 protected function indexUrl(): ?string
@@ -307,6 +316,13 @@ final class SubmissionsPageController
         }
 
         if ($request->ajax()) {
+            if ($request->hasHeader('X-Craft-Container-Id')) {
+                return $this->jsonPayload([
+                    'success' => false,
+                    'message' => Freeform::t('Submission could not be updated.'),
+                ], 422);
+            }
+
             return $this->jsonPayload(['success' => false]);
         }
 
@@ -433,6 +449,13 @@ final class SubmissionsPageController
         }
 
         if ($request->ajax()) {
+            if ($request->hasHeader('X-Craft-Container-Id')) {
+                return $this->jsonPayload([
+                    'success' => false,
+                    'message' => Freeform::t('Submission could not be updated.'),
+                ], 422);
+            }
+
             return $this->jsonPayload(['success' => false]);
         }
 
@@ -532,9 +555,6 @@ final class SubmissionsPageController
     private function renderSubmissionEditor(Submission $submission, bool $spam, bool $hasUnsavedChanges = false): CpScreenResponse|Response
     {
         $id = $submission->id;
-        SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SubmissionEditLegacyAsset::class);
-
-        app(FreeformDispatcher::class)->dispatch(new RegisterEditAssetsEvent(app(\CraftCms\Cms\View\HtmlStack::class)));
 
         $layout = $submission->getForm()->getLayout();
         $statuses = [];
@@ -611,10 +631,24 @@ final class SubmissionsPageController
             ];
         }
 
-        return $this->renderCpScreen(
+        $response = $this->renderCpScreen(
             ($spam ? self::SPAM_TEMPLATE_BASE_PATH : self::TEMPLATE_BASE_PATH).'/edit',
-            $variables
+            $variables,
+            static function (): void {
+                SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, SubmissionEditLegacyAsset::class);
+                app(FreeformDispatcher::class)->dispatch(new RegisterEditAssetsEvent(app(\CraftCms\Cms\View\HtmlStack::class)));
+            },
         );
+
+        if ($response instanceof CpScreenResponse && request()->wantsJson()) {
+            // Craft uses the screen action to show Save and post from the slideout.
+            $response
+                ->action(Url::cpUrl($spam ? 'freeform/spam/allow' : 'freeform/submissions/save'))
+                ->submitButtonLabel($spam ? Freeform::t('Approve') : \CraftCms\Cms\t('Save', category: 'app'))
+            ;
+        }
+
+        return $response;
     }
 
     /** @return array{array<string, mixed>, array<string, list<string>>, list<int>} */

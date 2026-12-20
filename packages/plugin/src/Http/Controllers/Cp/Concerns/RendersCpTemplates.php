@@ -26,11 +26,15 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  */
 trait RendersCpTemplates
 {
-    protected function renderCpScreen(string $template, array $variables = []): CpScreenResponse|Response
+    protected function renderCpScreen(string $template, array $variables = [], ?\Closure $registerAssets = null): CpScreenResponse|Response
     {
-        return NativeClientScreen::isEnabled()
-            ? NativeTemplateScreen::response($template, $variables)
-            : $this->renderCpTemplate($template, $variables);
+        if (NativeClientScreen::isEnabled()) {
+            return NativeTemplateScreen::response($template, $variables, $registerAssets);
+        }
+
+        $registerAssets?->__invoke();
+
+        return $this->renderCpTemplate($template, $variables);
     }
 
     /**

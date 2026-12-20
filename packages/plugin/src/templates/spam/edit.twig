@@ -41,8 +41,10 @@
         id: 'freeform-delete-submission',
         label: 'Delete'|t('freeform'),
         icon: 'trash-can',
-        variant: 'danger-plain',
+        variant: 'fill',
+        inherit: true,
         type: 'button',
+        attributes: {class: 'ff-spam-delete'},
     }) }}
 {% endset %}
 {% set primaryAction %}
@@ -50,7 +52,7 @@
         {{ ui('button', {
             label:submitButtonLabel,
             icon:'check',
-            variant:'solid',
+            variant:'fill',
             inherit:true,
             type:'submit',
             attributes:{class:'ff-spam-approve'},

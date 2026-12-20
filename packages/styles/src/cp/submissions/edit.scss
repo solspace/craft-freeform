@@ -7,6 +7,17 @@
 @use "../../shared/status.css";
 @use "../../front-end/fields/repeater";
 
+.ff-submission-edit-toolbar {
+  [data-submission-status-indicators] {
+    inline-size: max-content;
+    min-inline-size: 0;
+  }
+
+  [data-freeform-edited-indicator] {
+    flex: none;
+  }
+}
+
 [data-submission-status-indicators] > craft-select-invoker {
   --c-input-radius: var(--c-radius-full);
   --c-input-fill: var(--freeform-status-fill);
@@ -15,9 +26,15 @@
 }
 
 .ff-spam-approve {
-  --c-color-fill-loud: var(--c-color-success-fill-loud);
-  --c-color-on-loud: var(--c-color-success-on-loud);
-  --c-color-border-loud: var(--c-color-success-border-loud);
+  --c-color-fill-quiet: var(--c-color-success-fill-quiet);
+  --c-color-on-normal: var(--c-color-success-on-quiet);
+  border-color: var(--c-color-success-border-quiet);
+}
+
+.ff-spam-delete {
+  --c-color-fill-quiet: var(--c-color-danger-fill-quiet);
+  --c-color-on-normal: var(--c-color-danger-on-quiet);
+  border-color: var(--c-color-danger-border-quiet);
 }
 
 .freeform-submission-activity-warning #details-panel-activity {
@@ -28,12 +45,14 @@
   --ff-panel-attention: var(--c-color-danger-fill-loud);
 }
 
-.freeform-submission-edit:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) #details-panel-replies {
+.freeform-submission-edit:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) #details-panel-replies,
+.slideout-screen:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) .details-panels__trigger[id$="-replies"] {
   --ff-panel-attention: var(--c-color-warning-fill-loud);
 }
 
 :is(.freeform-submission-activity-warning, .freeform-submission-activity-error) #details-panel-activity,
-.freeform-submission-edit:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) #details-panel-replies {
+.freeform-submission-edit:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) #details-panel-replies,
+.slideout-screen:has(#freeform-submission-replies[data-reply-tracking][data-reply-state="pending"]) .details-panels__trigger[id$="-replies"] {
   position: relative;
 
   &::after {
@@ -347,6 +366,11 @@ label.required:after {
   @include cp-searchable-select.searchable-select;
   .select:has(> select.ff-searchable-native)::after { display: none; }
 }
+
+.freeform-submission-edit [data-freeform-page-tabs] {
+  margin-block-end: var(--c-spacing-md);
+}
+
 // Keep address components aligned while allowing narrow editor panels to stack.
 .freeform-submission-location-components {
   display: grid;
@@ -783,11 +807,12 @@ dialog.ff-submission-reply-composer {
     block-size: 100%;
   }
 
-  .pane-header, .so-content, .so-footer { padding: var(--c-spacing-lg); }
-  .pane-header, .so-footer { flex: none; background: var(--c-surface-raised); }
+  .pane-header, .so-content { padding: var(--c-spacing-lg); }
+  .pane-header, .so-footer { flex: none; background: var(--c-modal-fill); }
   .pane-header { border-block-end: 1px solid var(--c-color-neutral-border-quiet); }
   .so-body { flex: 1; min-block-size: 0; overflow: auto; }
   .so-footer {
+    padding: var(--c-spacing-md) var(--c-spacing-lg);
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -796,7 +821,7 @@ dialog.ff-submission-reply-composer {
   }
 
   .ff-submission-reply-composer__toolbar {
-    h2 { margin: 0; }
+    h2 { margin: 0; font-size: var(--c-text-lg); font-weight: 700; line-height: var(--c-leading-normal); }
   }
 
   .ff-submission-reply-composer__fields {

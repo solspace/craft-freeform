@@ -16,11 +16,16 @@ final class NativeTemplateScreen
 {
     private array $regions = [];
 
-    public static function response(string $template, array $variables): CpScreenResponse
+    public static function response(string $template, array $variables, ?\Closure $registerAssets = null): CpScreenResponse
     {
         $page = new self();
         $fragment = app(HtmlStack::class)->capture(
-            static fn () => template($template, $variables + ['freeformNativeScreen' => $page], TemplateMode::Cp),
+            static function () use ($template, $variables, $page, $registerAssets) {
+                // Register inside the capture so the Vue page also receives its assets in a slideout.
+                $registerAssets?->__invoke();
+
+                return template($template, $variables + ['freeformNativeScreen' => $page], TemplateMode::Cp);
+            },
         );
 
         $regions = $page->regions;

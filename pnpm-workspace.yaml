@@ -15,6 +15,7 @@ overrides:
   "glob": "14.0.2"
   "minimatch": "11.0.1"
   "undici": "8.12.2"
+  "jsdom>parse5": "8.1.1"
 
 onlyBuiltDependencies:
   - "@parcel/watcher"

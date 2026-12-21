@@ -7,6 +7,7 @@
 - Freeform Data export now enforces the existing **Access Import/Export Data Utility** permission and checks access to the selected forms and submissions. Only the user who starts the export can download it.
 - Export Profiles now require permission to read submissions for the profile's form.
 - Quick Export and CSV exports of selected submissions now require **Access Quick Exporting** in addition to the existing submission permissions.
+- Updated the `parse5` client test dependency to 8.1.1 to address a denial-of-service vulnerability. [GitHub advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84)
 
 ## 5.18.11 - 2026-12-17
 

@@ -47,6 +47,17 @@ export const SectionIcon = styled.div`
   height: 18px;
 `;
 
+export const EmbedSectionIcon = styled(SectionIcon)`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  > i > svg {
+    width: 18px;
+    height: 18px;
+  }
+`;
+
 export const SidebarSeperator = styled.div`
   border-bottom: solid 1px ${colors.gray200};
   margin: ${spacings.lg} 0;

@@ -95,6 +95,16 @@ const widths: Partial<Record<IconName, number>> = {
   userShield: 1.25,
 };
 
+// Fit the artwork within its existing slot without resizing the control.
+const viewBoxes: Partial<Record<IconName, string>> = {
+  check: "3.5 4 17 16",
+  close: "5 5 14 14",
+  code: "2 3 20 18",
+  copy: "0 0 15 15",
+  plug: "3 1 18 22",
+  plus: "3 3 18 18",
+};
+
 type Props = ComponentPropsWithoutRef<"i"> & { name: IconName };
 
 const IconFrame = styled.i`
@@ -114,7 +124,7 @@ export const InlineIcon = ({ name, ...props }: Props) => (
     <SvgTag
       width={`${widths[name] ?? 1}em`}
       height="1em"
-      viewBox={name === "copy" ? "0 0 15 15" : "0 0 24 24"}
+      viewBox={viewBoxes[name] ?? "0 0 24 24"}
       fill="none"
       stroke="currentColor"
       strokeWidth={name === "copy" ? 1.25 : 1.5}

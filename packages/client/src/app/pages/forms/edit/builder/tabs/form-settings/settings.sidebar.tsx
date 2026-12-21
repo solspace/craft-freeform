@@ -17,6 +17,7 @@ import { useLastTab } from "../tabs.hooks";
 import NewsIcon from "./news.icon";
 import { TAB_EMBED, TAB_USAGE } from "./settings";
 import {
+  EmbedSectionIcon,
   SectionIcon,
   SectionLink,
   SectionWrapper,
@@ -84,9 +85,9 @@ export const SettingsSidebar: React.FC = () => {
           }}
           className={classes(sectionHandle === TAB_EMBED && "active")}
         >
-          <SectionIcon>
+          <EmbedSectionIcon>
             <InlineIcon name="code" />
-          </SectionIcon>
+          </EmbedSectionIcon>
           {translate("Embed Form")}
         </SectionLink>
 

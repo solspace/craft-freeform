@@ -224,7 +224,7 @@ export const StatusNavigationItem = styled(Integration)`
     gap: var(--c-spacing-sm);
     font-weight: 600;
 
-    > i {
+    > svg[data-freeform-icon] {
       width: 14px;
       justify-self: center;
       font-size: 14px;
@@ -241,7 +241,7 @@ export const Icon = styled.span`
   width: 16px;
   height: 16px;
 
-  svg, i {
+  svg, svg[data-freeform-icon] {
     display: block;
     width: 16px;
     height: 16px;

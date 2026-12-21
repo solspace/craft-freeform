@@ -48,7 +48,7 @@ export const CodeBlock = styled.div`
   button {
     ${editorButton};
     white-space: nowrap;
-    > i { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+    > svg[data-freeform-icon] { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
   }
 
   @media (max-width: 600px) {

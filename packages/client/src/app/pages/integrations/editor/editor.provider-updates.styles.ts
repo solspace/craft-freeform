@@ -46,7 +46,7 @@ export const ProviderUpdatesArchiveLink = styled.a`
     align-items: center;
     gap: 6px;
 
-    > i {
+    > svg[data-freeform-icon] {
       font-size: 11px;
       line-height: 1;
     }
@@ -226,7 +226,7 @@ export const ProviderUpdateDetailsLink = styled.a`
     font-weight: 600;
   }
 
-  > span > i {
+  > span > svg[data-freeform-icon] {
     font-size: 9px;
     line-height: 1;
   }

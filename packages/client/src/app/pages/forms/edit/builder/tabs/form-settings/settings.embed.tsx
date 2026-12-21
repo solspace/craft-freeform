@@ -1,6 +1,7 @@
 import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
 import config from "@config/freeform/freeform.config";
 import { formSelectors } from "@editor/store/slices/form/form.selectors";
+import { Icon } from "@ff-client/assets/icons/icon";
 import { useSiteContext } from "@ff-client/contexts/site/site.context";
 import { useQueryFormSettings } from "@ff-client/queries/forms";
 import translate from "@ff-client/utils/translations";
@@ -68,12 +69,8 @@ export const FormEmbed: React.FC = () => {
       <CodeBlock>
         <code>{code}</code>
         <button type="button" className="btn" onClick={() => onCopy(key, code)}>
-          <i
-            className={
-              copyStatus[key] === "copied"
-                ? "fa-classic fa-check"
-                : "fa-classic fa-copy"
-            }
+          <Icon
+            name={copyStatus[key] === "copied" ? "check" : "copy"}
             aria-hidden="true"
           />
           {translate(copyStatus[key] === "copied" ? "Copied" : "Copy code")}

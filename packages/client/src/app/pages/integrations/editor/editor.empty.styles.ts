@@ -49,7 +49,7 @@ export const StatusDeadlineLink = styled(Link)`
     text-decoration: underline;
   }
 
-  > i {
+  > svg[data-freeform-icon] {
     flex: none;
     font-size: 12px;
     line-height: 1;
@@ -122,7 +122,7 @@ export const StatusHealthyBanner = styled.p`
   font-weight: 600;
   line-height: 20px;
 
-  > i {
+  > svg[data-freeform-icon] {
     display: grid;
     flex: 0 0 20px;
     place-items: center;
@@ -211,7 +211,7 @@ export const StatusMetricBanner = styled.div`
   font-weight: 500;
   line-height: 24px;
 
-  > i {
+  > svg[data-freeform-icon] {
     display: grid;
     flex: 0 0 24px;
     place-items: center;
@@ -411,7 +411,7 @@ export const StatusActions = styled.div`
     gap: 5px;
     height: 26px;
 
-    > i {
+    > svg[data-freeform-icon] {
       font-size: 10px;
       line-height: 1;
     }

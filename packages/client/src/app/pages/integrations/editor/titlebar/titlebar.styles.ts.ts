@@ -2,10 +2,16 @@ import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const Title = styled.div`
+  --integration-icon-size: var(--c-size-icon-md, 14px);
+
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 8px;
+
+  svg[data-freeform-icon] {
+    stroke-width: 1.75;
+  }
 `;
 
 export const TitleContent = styled.div`
@@ -64,25 +70,16 @@ export const FavoriteButton = styled.button.attrs({ type: "button" })`
   color: var(--c-text-quiet);
 
   svg {
-    width: 20px;
-    height: 20px;
-
-    .star-filler {
-      fill: transparent;
-    }
-  }
-
-  &:hover {
-    color: var(--c-color-warning-on-quiet);
-    svg, svg .star-filler { fill: currentColor; }
+    display: block;
+    width: var(--integration-icon-size);
+    height: var(--integration-icon-size);
   }
 
   &:focus-visible { outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline); outline-offset: var(--c-focus-outline-offset); }
 
-  &.active {
+  &:hover, &.active {
     color: var(--c-color-warning-on-quiet);
-    svg,
-    svg .star-filler {
+    svg path {
       fill: currentColor;
     }
   }
@@ -147,8 +144,8 @@ export const Indicator = styled.div`
   > svg {
     display: block;
     flex: none;
-    width: 14px;
-    height: 14px;
+    width: var(--integration-icon-size);
+    height: var(--integration-icon-size);
   }
 
   &[data-state="authorized"],
@@ -272,6 +269,11 @@ export const Action = styled.button`
   &.outlined svg {
     width: 14px;
     height: 14px;
+  }
+
+  &.btn svg[data-freeform-icon] {
+    width: var(--integration-icon-size);
+    height: var(--integration-icon-size);
   }
 `;
 

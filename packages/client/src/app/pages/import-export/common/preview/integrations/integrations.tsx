@@ -1,4 +1,5 @@
 import { Checkbox } from "@components/elements/checkbox/checkbox";
+import { Icon as InlineIcon } from "@ff-client/assets/icons/icon";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import DOMPurify from "dompurify";
@@ -79,7 +80,11 @@ export const PreviewIntegrations: React.FC<Props> = ({
                   }}
                 />
               )}
-              {!integration.icon && <Icon className="fa-duotone fa-gear" />}
+              {!integration.icon && (
+                <Icon>
+                  <InlineIcon name="gear" />
+                </Icon>
+              )}
               <Label $light htmlFor={`integration-${integration.uid}`}>
                 {integration.name}
               </Label>

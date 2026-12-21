@@ -1,4 +1,5 @@
 import { ControlWrapper } from "@components/form-controls/control.styles";
+import { Icon } from "@ff-client/assets/icons/icon";
 import { scrollBar } from "@ff-client/styles/mixins";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
@@ -75,8 +76,8 @@ export const SettingsWarning = styled.p`
   }
 `;
 
-export const InlineNoticeExternalIcon = styled.i.attrs({
-  className: "fa-solid fa-up-right-from-square",
+export const InlineNoticeExternalIcon = styled(Icon).attrs({
+  name: "external" as const,
 })`
   margin-inline-start: 0.35em;
   font-size: 0.7em;

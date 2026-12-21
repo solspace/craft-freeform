@@ -1,12 +1,11 @@
 import { RemoveButton } from "@components/elements/remove-button/remove";
 import SpinnerIcon from "@components/loaders/spinner";
 import config from "@config/freeform/freeform.config";
+import { Icon as InlineIcon } from "@ff-client/assets/icons/icon";
 import { QKIntegrations } from "@ff-client/queries/integrations";
 import classes from "@ff-client/utils/classes";
 import { notifications } from "@ff-client/utils/notifications";
 import translate from "@ff-client/utils/translations";
-import CheckmarkIcon from "@ff-icons/actions/checkmark";
-import CloseIcon from "@ff-icons/actions/delete";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import DOMPurify from "dompurify";
@@ -30,7 +29,6 @@ import {
   isFormMonitor,
 } from "./form-monitor/titlebar.actions";
 import IconBook from "./icon.book";
-import IconFavorite from "./icon.favorite";
 import IconRefresh from "./icon.refresh";
 import IconShield from "./icon.shield";
 import {
@@ -181,12 +179,12 @@ export const Titlebar: FC<Props> = ({
               onClick={() => toggleFavorite(integration.type)}
               title={translate("Favorite")}
             >
-              <IconFavorite />
+              <InlineIcon name="star" />
             </FavoriteButton>
           </Identity>
           {showSaved && (
             <Indicator data-state="saved">
-              <CheckmarkIcon />
+              <InlineIcon name="check" />
               <MessageBox>{translate("Saved")}</MessageBox>
             </Indicator>
           )}
@@ -250,7 +248,7 @@ export const Titlebar: FC<Props> = ({
                 onClick={() => navigate(addUrl)}
               >
                 <span aria-hidden="true">
-                  <i className="fa-solid fa-plus" />
+                  <InlineIcon name="plus" />
                 </span>
                 <span>{translate("Add")}</span>
               </Action>
@@ -307,10 +305,10 @@ export const Titlebar: FC<Props> = ({
 };
 
 const statusIcons = {
-  authorized: CheckmarkIcon,
+  authorized: () => <InlineIcon name="check" />,
   unauthorized: Dot,
   pending: SpinnerIcon,
-  error: CloseIcon,
+  error: () => <InlineIcon name="close" viewBox="2 2 20 20" />,
 } satisfies Record<AuthState, ElementType>;
 
 const messages: Record<AuthState, string> = {

@@ -14,6 +14,7 @@ import { useCellNavigation } from "@components/form-controls/hooks/use-cell-navi
 import CrossIcon from "@components/form-controls/icons/cross";
 import MoveIcon from "@components/form-controls/icons/move";
 import { NativeSlideout } from "@components/slideouts/slideout";
+import { Icon } from "@ff-client/assets/icons/icon";
 import { useEventCallback } from "@ff-client/hooks/ts-hooks/use-event-callback";
 import { useDebounce } from "@ff-client/hooks/use-debounce";
 import { PropertyType } from "@ff-client/types/properties";
@@ -177,7 +178,7 @@ export const CustomEditor: React.FC<
               onBulkOpenChange?.(true);
             }}
           >
-            <i className="fa-duotone fa-list" />
+            <Icon name="list" />
             <span>{translate("Add options in bulk")}</span>
           </BulkButton>
           {bulkOpen && (

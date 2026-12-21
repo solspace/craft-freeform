@@ -1,4 +1,4 @@
-import{G as e,M as t,N as n,W as r}from"./index-Br6QAIMn.js";import{s as i}from"./react-spring_web.modern-BTe0qBfB.js";import{n as a,t as o}from"./table-BWQihqTm.js";import{l as s,u as c}from"./variables-CWj7L99n.js";var l=`
+import{G as e,M as t,N as n,W as r}from"./index-Bj5aLmqF.js";import{s as i}from"./react-spring_web.modern-BTe0qBfB.js";import{n as a,t as o}from"./table-COjbxQwD.js";import{l as s,u as c}from"./variables-CWj7L99n.js";var l=`
   html {
     background: var(--ff-editor-surface);
   }

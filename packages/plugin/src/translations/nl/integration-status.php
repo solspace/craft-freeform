@@ -19,7 +19,6 @@ return [
     'Access token expired.' => 'Toegangstoken verlopen.',
     'Affected forms' => 'Betrokken formulieren',
     'Affected' => 'Getroffen',
-    'and {count} more' => 'en nog {count}',
     'Affected forms are unavailable.' => 'Getroffen formulieren zijn niet beschikbaar.',
     'Announcement' => 'Aankondiging',
     'Authorization denied.' => 'Autorisatie geweigerd.',

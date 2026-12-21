@@ -41,6 +41,7 @@ class CodepackInstallerTemplateTest extends TestCase
         $twig->addFunction(new TwigFunction('alias', static fn () => '/srv/project'));
         $twig->addFunction(new TwigFunction('redirectInput', static fn () => ''));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
+        $twig->addFunction(new TwigFunction('ui', static fn (string $type, array $config = []) => \sprintf('<button type="%s">%s</button>', htmlspecialchars((string) ($config['type'] ?? 'button')), htmlspecialchars((string) ($config['label'] ?? ''))), ['is_safe' => ['html']]));
         $folder = static fn (string $name) => [
             'name' => $name,
             'isFolder' => true,

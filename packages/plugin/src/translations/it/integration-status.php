@@ -19,7 +19,6 @@ return [
     'Access token expired.' => 'Token di accesso scaduto.',
     'Affected forms' => 'Moduli interessati',
     'Affected' => 'Interessato',
-    'and {count} more' => 'e altri {count}',
     'Affected forms are unavailable.' => 'I moduli interessati non sono disponibili.',
     'Announcement' => 'Annuncio',
     'Authorization denied.' => 'Autorizzazione negata.',

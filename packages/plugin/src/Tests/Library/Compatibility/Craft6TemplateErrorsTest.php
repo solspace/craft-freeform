@@ -308,9 +308,6 @@ class Craft6TemplateErrorsTest extends TestCase
     {
         $twig = $this->twig('freeform/settings/notices-and-alerts');
         $twig->enableStrictVariables();
-        $twig->getLoader()->addLoader(new ArrayLoader([
-            'freeform/_components/digest-frequency' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/digest-frequency.twig'),
-        ]));
         $twig->addGlobal('craft', new class {
             public array $freeform = ['name' => 'Freeform'];
 
@@ -363,6 +360,9 @@ class Craft6TemplateErrorsTest extends TestCase
                 'freeform/_components/settings-heading' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/settings-heading.twig'),
                 'freeform/settings/_default-select' => file_get_contents(\dirname(__DIR__, 3).'/templates/settings/_default-select.twig'),
                 'freeform/_components/boolean-menu' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/boolean-menu.twig'),
+                'freeform/_components/digest-frequency' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/digest-frequency.twig'),
+                'freeform/_components/email-recipients' => '<script data-field="{{ name }}" type="application/json">{{ (errors ?? [])|fieldErrors|json_encode|raw }}</script>',
+                'freeform/_components/email-recipients-script' => '',
             ]),
             (static function () {
                 $loader = new FilesystemLoader(\dirname(__DIR__, 3).'/templates');
@@ -394,7 +394,7 @@ class Craft6TemplateErrorsTest extends TestCase
                     $errors = $config['errors'] ?? [];
                     TestCase::assertIsArray($errors);
 
-                    return '<script data-field="'.htmlspecialchars($config['name']).'" type="application/json">'.json_encode($errors, \JSON_THROW_ON_ERROR).'</script>';
+                    return '<script data-field="'.htmlspecialchars((string) ($config['name'] ?? $config['id'] ?? '')).'" type="application/json">'.json_encode($errors, \JSON_THROW_ON_ERROR).'</script>';
                 }
 
                 public function selectFieldHtml(array $config): string
@@ -425,6 +425,11 @@ class Craft6TemplateErrorsTest extends TestCase
             },
         }));
         $twig->addFunction(new TwigFunction('ui', static fn (string $name, array $config = []): string => ''));
+        $twig->addFunction(new TwigFunction('hiddenInput', static fn (string $name = '', mixed $value = ''): string => \sprintf(
+            '<input type="hidden" name="%s" value="%s">',
+            htmlspecialchars($name),
+            htmlspecialchars((string) $value),
+        ), ['is_safe' => ['html']]));
         $twig->addFilter(new TwigFilter('fieldErrors', static function ($errors): array {
             self::assertIsArray($errors, 'The CP field must receive a list of messages, not a MessageBag.');
 

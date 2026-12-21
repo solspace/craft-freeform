@@ -182,7 +182,7 @@ class ServiceCrudNativeTest extends TestCase
     public function testExportNotificationServiceDispatchesSavePhasesAndHonorsCancellation(): void
     {
         $record = $this->exportNotificationRecord();
-        $record->expects(self::once())->method('save')->with(false);
+        $record->expects(self::once())->method('save')->with(false)->willReturn(true);
         $seen = [];
         $this->dispatcher->listen(BeforeSaveExportNotificationEvent::class, static function (SaveExportNotificationEvent $event) use (&$seen, $record): void {
             $seen[] = ['before', $event->getRecord() === $record];

@@ -11,7 +11,7 @@
   ],
   "require": {
     "php": "^8.5.0",
-    "craftcms/cms": "^6.0.0-beta.1",
+    "craftcms/cms": "^6.0.0-beta.4",
     "commerceguys/addressing": "^2.1.1",
     "guzzlehttp/guzzle": "^7.17.4",
     "guzzlehttp/psr7": "^2.13.4",
@@ -37,6 +37,7 @@
     "setasign/fpdi": "^2.6.11"
   },
   "require-dev": {
+    "mockery/mockery": "^1.6",
     "phpunit/phpunit": "^11.5.50",
     "friendsofphp/php-cs-fixer": "^3.85",
     "phpcompatibility/php-compatibility": "^9.3.5",

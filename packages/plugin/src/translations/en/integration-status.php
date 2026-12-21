@@ -19,7 +19,6 @@ return [
     'Access token expired.' => 'Access token expired.',
     'Affected forms' => 'Affected forms',
     'Affected' => 'Affected',
-    'and {count} more' => 'and {count} more',
     'Affected forms are unavailable.' => 'Affected forms are unavailable.',
     'Announcement' => 'Announcement',
     'Authorization denied.' => 'Authorization denied.',

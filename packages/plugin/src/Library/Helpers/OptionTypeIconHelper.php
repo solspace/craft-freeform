@@ -46,14 +46,14 @@ class OptionTypeIconHelper
         if (!isset($icons[$name])) {
             return null;
         }
-        [$icon, $legacyIcon] = $icons[$name];
+        $icon = $icons[$name];
         $svg = app(FormIconService::class)->getSvg($icon);
         if ($svg) {
             return $svg;
         }
 
         // Craft 6 publishes system icons under the assets icons path.
-        $path = Path::assetsIcons($legacyIcon.'.svg');
+        $path = Path::assetsIcons($icon.'.svg');
 
         return is_file($path) ? file_get_contents($path) : null;
     }

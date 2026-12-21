@@ -1,6 +1,6 @@
 # Solspace Freeform Changelog
 
-## 5.18.12 - Unreleased
+## 5.18.12 - 2026-12-21
 
 ### Fixed
 - Fixed a Yii 2.0.56 error when rendering forms with required fields.

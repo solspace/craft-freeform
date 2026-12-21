@@ -236,7 +236,6 @@ class ReCaptchaTest extends TestCase
     private function validate(array $response, bool $serviceError): void
     {
         $previousCraft = \Craft::$app;
-        $previousYii = \Yii::$app;
         $settings = $this->createMock(SettingsService::class);
         $settings->method('isBypassSpamCheckOnLoggedInUsers')->willReturn(false);
         $plugin = $this->createMock(Freeform::class);
@@ -258,7 +257,7 @@ class ReCaptchaTest extends TestCase
                 return 'QA browser';
             }
         };
-        \Craft::$app = \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin], 'request' => $request];
+        \Craft::$app = (object) ['loadedModules' => [Freeform::class => $plugin], 'request' => $request];
 
         try {
             $integration = $this->getMockBuilder(ReCaptcha::class)->disableOriginalConstructor()->onlyMethods(['createClient'])->getMock();
@@ -272,7 +271,6 @@ class ReCaptchaTest extends TestCase
             $integration->validate($form);
         } finally {
             \Craft::$app = $previousCraft;
-            \Yii::$app = $previousYii;
         }
     }
 

@@ -13,41 +13,33 @@ use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Services\SettingsService;
 use verbb\navigation\base\NodeType;
 use verbb\navigation\elements\Node;
-use yii\di\Container;
 
 #[CoversClass(FormNode::class)]
 #[CoversClass(ContentIntegrationsBundle::class)]
 class FormNodeTest extends TestCase
 {
-    private mixed $previousContainer;
     private mixed $previousApp;
-    private mixed $previousYiiApp;
     private Settings $settings;
 
     protected function setUp(): void
     {
-        $this->previousContainer = \Craft::$container;
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
+
         if (!class_exists(NodeType::class)) {
             self::markTestSkipped('Navigation is not installed.');
         }
 
-        \Craft::$container = new Container();
         \Craft::$app = null;
         $this->settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
         $service = $this->createMock(SettingsService::class);
         $service->method('getSettingsModel')->willReturn($this->settings);
         $plugin = (new \ReflectionClass(Freeform::class))->newInstanceWithoutConstructor();
         $plugin->setComponents(['settings' => $service]);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
     }
 
     protected function tearDown(): void
     {
-        \Craft::$container = $this->previousContainer;
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     public function testFormReferenceUsesTheNodesSiteAndIsAcceptedByTheTwigLinkHelper(): void
@@ -70,7 +62,6 @@ class FormNodeTest extends TestCase
         $form->method('getName')->willReturn('Contact');
         $provider = $this->createMock(FormLinkProvider::class);
         $provider->method('getForm')->with('freeform:12', '*', 'french')->willReturn($form);
-        \Craft::$container->setSingleton(FormLinkProvider::class, $provider);
         [$type, $node] = $this->node('freeform:12');
         $node->siteId = 2;
 
@@ -83,7 +74,6 @@ class FormNodeTest extends TestCase
     {
         $provider = $this->createMock(FormLinkProvider::class);
         $provider->method('getForm')->willReturn(null);
-        \Craft::$container->setSingleton(FormLinkProvider::class, $provider);
         [$type, $node] = $this->node('freeform:999');
 
         $type->validateForm();
@@ -111,7 +101,6 @@ class FormNodeTest extends TestCase
         $form = $this->createMock(Form::class);
         $provider = $this->createMock(FormLinkProvider::class);
         $provider->method('getForm')->willReturn($form);
-        \Craft::$container->setSingleton(FormLinkProvider::class, $provider);
         [$type, $node] = $this->node('freeform:12');
 
         $type->validateForm();
@@ -130,7 +119,6 @@ class FormNodeTest extends TestCase
         $form = $this->createMock(Form::class);
         $provider = $this->createMock(FormLinkProvider::class);
         $provider->method('getForm')->willReturnCallback(static fn ($value) => 'freeform:12' === $value ? $form : null);
-        \Craft::$container->setSingleton(FormLinkProvider::class, $provider);
         [, $node] = $this->node('');
         $bundle = (new \ReflectionClass(ContentIntegrationsBundle::class))->newInstanceWithoutConstructor();
         $node->on(Node::EVENT_DEFINE_RULES, [$bundle, 'defineNodeRules']);

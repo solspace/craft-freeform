@@ -153,7 +153,6 @@ class CaptchaVerifierTest extends TestCase
     private function validate(string $class, string $secret, mixed $response, bool $serviceError, string $token = 'token'): void
     {
         $oldCraft = \Craft::$app;
-        $oldYii = \Yii::$app;
         $settings = $this->createMock(SettingsService::class);
         $settings->method('isBypassSpamCheckOnLoggedInUsers')->willReturn(false);
         $plugin = $this->createMock(Freeform::class);
@@ -172,7 +171,7 @@ class CaptchaVerifierTest extends TestCase
                 return '192.0.2.1';
             }
         };
-        \Craft::$app = \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin], 'request' => $request];
+        \Craft::$app = (object) ['loadedModules' => [Freeform::class => $plugin], 'request' => $request];
 
         try {
             $integration = $this->getMockBuilder($class)->disableOriginalConstructor()->onlyMethods(['createClient'])->getMock();
@@ -189,7 +188,6 @@ class CaptchaVerifierTest extends TestCase
             $integration->validate($form);
         } finally {
             \Craft::$app = $oldCraft;
-            \Yii::$app = $oldYii;
         }
     }
 

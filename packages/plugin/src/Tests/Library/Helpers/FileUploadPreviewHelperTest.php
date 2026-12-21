@@ -17,7 +17,6 @@ use Twig\TwigFunction;
 #[CoversClass(FileUploadPreviewHelper::class)]
 class FileUploadPreviewHelperTest extends TestCase
 {
-    private mixed $originalApp;
     private object $assets;
 
     protected function setUp(): void

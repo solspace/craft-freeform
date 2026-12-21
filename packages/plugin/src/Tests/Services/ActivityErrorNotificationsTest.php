@@ -35,7 +35,6 @@ class ActivityErrorNotificationsTest extends TestCase
     #[TestWith(['none'])]
     public function testDirectErrorsNotifyIndependentlyOfRecordingStyleAndNeverNotifyForWarnings(string $style): void
     {
-        $previous = \Yii::$app;
         $settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
         $settings->loggingStyle = $style;
         $settings->activityMode = 'custom';
@@ -48,7 +47,6 @@ class ActivityErrorNotificationsTest extends TestCase
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->with('errorNotifications')->willReturn($notifications);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
 
         try {
             $service = $this->getMockBuilder(ActivityService::class)->onlyMethods(['getSettingsService'])->getMock();
@@ -57,7 +55,6 @@ class ActivityErrorNotificationsTest extends TestCase
             $service->record('warning');
             $service->record('error', notifyErrors: false);
         } finally {
-            \Yii::$app = $previous;
         }
     }
 

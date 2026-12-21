@@ -39,7 +39,6 @@ class MailerActivityTest extends TestCase
     public function testNotificationOutcomeRecordsSafeStageWithoutRecipientOrExceptionText(string $scenario, ?int $reason): void
     {
         $previousApp = \Craft::$app;
-        $previousYiiApp = \Yii::$app;
         $events = [];
         $activity = $this->createMock(ActivityService::class);
         $activity->method('record')->willReturnCallback(static function ($event, $formId, $submissionId, $metadata) use (&$events) {
@@ -52,7 +51,6 @@ class MailerActivityTest extends TestCase
         } else {
             $plugin->method('__get')->with('activity')->willReturn($activity);
         }
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
         $view = new class {
             public string $mode = 'cp';
 
@@ -147,7 +145,6 @@ class MailerActivityTest extends TestCase
             self::assertSame(\in_array($scenario, ['accepted', 'rejected', 'transport', 'after'], true) ? 1 : 0, $transport->calls);
         } finally {
             \Craft::$app = $previousApp;
-            \Yii::$app = $previousYiiApp;
         }
     }
 }

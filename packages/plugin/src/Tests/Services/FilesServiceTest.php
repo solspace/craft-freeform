@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\web\UploadedFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -28,14 +27,12 @@ class FilesServiceTest extends TestCase
         $this->originalFiles = $_FILES;
         $this->originalPost = $_POST;
         $_FILES = $_POST = [];
-        UploadedFile::reset();
     }
 
     protected function tearDown(): void
     {
         $_FILES = $this->originalFiles;
         $_POST = $this->originalPost;
-        UploadedFile::reset();
     }
 
     #[DataProvider('uploadProvider')]

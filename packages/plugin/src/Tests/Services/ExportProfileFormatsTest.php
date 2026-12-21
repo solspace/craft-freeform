@@ -82,19 +82,16 @@ class ExportProfileFormatsTest extends TestCase
     #[TestWith(['unknown', true])]
     public function testNotificationFileTypesAreValidatedAgainstTheirProfile(string $type, bool $invalid): void
     {
-        $previousApp = \Yii::$app;
         $service = $this->service();
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         $plugin->method('__get')->with('exportProfiles')->willReturn($service);
         app()->instance(Freeform::class, $plugin);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
 
         try {
             $notification = $this->notification($type, new ExportProfileModel(['allowedExportTypes' => ['csv']]));
             $notification->validateFileType('fileType');
             self::assertSame($invalid, $notification->errors()->has('fileType'));
         } finally {
-            \Yii::$app = $previousApp;
         }
     }
 

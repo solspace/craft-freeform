@@ -2,9 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Integrations\Elements;
 
-use craft\elements\Address;
-use craft\elements\ElementCollection;
+use CraftCms\Cms\Address\Elements\Address;
 use CraftCms\Cms\Element\Contracts\ElementInterface;
+use CraftCms\Cms\Element\ElementCollection;
 use CraftCms\Cms\Entry\Elements\Entry as CraftEntry;
 use CraftCms\Cms\Field\Addresses;
 use CraftCms\Cms\Field\PlainText;

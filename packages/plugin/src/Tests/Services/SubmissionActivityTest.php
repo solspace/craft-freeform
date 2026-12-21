@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\services\Elements;
+use CraftCms\Cms\Element\Elements;
 use Illuminate\Support\MessageBag;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -28,7 +28,6 @@ class SubmissionActivityTest extends TestCase
     public function testDiagnosticsPreserveRejectedAndExceptionalSaveOutcomes(bool $throws, bool $diagnosticsUnavailable): void
     {
         $previousApp = \Craft::$app;
-        $previousYiiApp = \Yii::$app;
         $form = $this->createStub(Form::class);
         $form->method('getId')->willReturn(12);
         $submission = $this->createStub(Submission::class);
@@ -65,7 +64,6 @@ class SubmissionActivityTest extends TestCase
         } else {
             $get->willReturn($activity);
         }
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
         \Craft::$app = new class($elements) {
             public function __construct(private Elements $elements) {}
 
@@ -90,7 +88,6 @@ class SubmissionActivityTest extends TestCase
             }
         } finally {
             \Craft::$app = $previousApp;
-            \Yii::$app = $previousYiiApp;
         }
     }
 }

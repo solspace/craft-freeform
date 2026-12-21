@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\services\Elements;
+use CraftCms\Cms\Element\Elements;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Elements\SpamSubmission;

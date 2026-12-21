@@ -2,11 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Elements;
 
-use craft\behaviors\CustomFieldBehavior;
-use craft\services\Plugins;
-use craft\web\Request;
+use CraftCms\Cms\Plugin\Plugins;
 use CraftCms\Cms\User\Elements\User;
-use Illuminate\Database\SQLiteConnection;
+use Illuminate\Database\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -15,10 +13,7 @@ use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Services\FormsService;
-use Solspace\Freeform\Tests\Fixtures\CustomFieldQueryBehavior;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\db\Connection;
-use yii\di\Container;
 
 #[CoversClass(SubmissionQuery::class)]
 #[CoversClass(Submission::class)]
@@ -27,24 +22,15 @@ class SubmissionReadPermissionsTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYiiApp;
-    private Container $previousContainer;
 
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
-        $this->previousContainer = \Yii::$container;
-        \Yii::$container = new Container([
-            'definitions' => [CustomFieldBehavior::class => CustomFieldQueryBehavior::class],
-        ]);
     }
 
     protected function tearDown(): void
     {
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
-        \Yii::$container = $this->previousContainer;
     }
 
     #[DataProvider('elementPermissions')]
@@ -80,24 +66,46 @@ class SubmissionReadPermissionsTest extends TestCase
     #[DataProvider('readScenarios')]
     public function testQueriesReturnOnlyReadableSubmissions(mixed $formId, array $allowedIds, ?string $bodyContext, bool $cp, bool $console, bool $spam, array $expected, string $path = 'actions/element-indexes/get-elements', bool $formIsTrashed = false): void
     {
-        $db = new Connection(['dsn' => 'sqlite::memory:']);
-        $db->createCommand('CREATE TABLE freeform_submissions (id INTEGER, formId INTEGER, statusId INTEGER, isSpam INTEGER, isHidden INTEGER)')->execute();
-        $db->createCommand('CREATE TABLE freeform_statuses (id INTEGER)')->execute();
-        $db->createCommand('CREATE TABLE freeform_forms (id INTEGER, dateTrashed DATETIME)')->execute();
-        $db->createCommand()->batchInsert('freeform_forms', ['id', 'dateTrashed'], [[1, null], [2, $formIsTrashed ? '2026-12-01 00:00:00' : null]])->execute();
-        $db->createCommand()->insert('freeform_statuses', ['id' => 1])->execute();
-        $db->createCommand()->batchInsert('freeform_submissions', ['id', 'formId', 'statusId', 'isSpam', 'isHidden'], [
-            [11, 1, 1, 0, 0],
-            [22, 2, 1, 0, 0],
-            [23, 2, 1, 1, 0],
-        ])->execute();
+        $db = app('db')->connection();
+        $db->statement('CREATE TABLE freeform_submissions (id INTEGER, formId INTEGER, statusId INTEGER, isSpam INTEGER, isHidden INTEGER)');
+        $db->statement('CREATE TABLE freeform_statuses (id INTEGER)');
+        $db->statement('CREATE TABLE freeform_forms (id INTEGER, dateTrashed DATETIME)');
+        $db->table('freeform_forms')->insert([
+            ['id' => 1, 'dateTrashed' => null],
+            ['id' => 2, 'dateTrashed' => $formIsTrashed ? '2026-12-01 00:00:00' : null],
+        ]);
+        $db->table('freeform_statuses')->insert(['id' => 1]);
+        $db->table('freeform_submissions')->insert([
+            ['id' => 11, 'formId' => 1, 'statusId' => 1, 'isSpam' => 0, 'isHidden' => 0],
+            ['id' => 22, 'formId' => 2, 'statusId' => 1, 'isSpam' => 0, 'isHidden' => 0],
+            ['id' => 23, 'formId' => 2, 'statusId' => 1, 'isSpam' => 1, 'isHidden' => 0],
+        ]);
 
-        $request = $this->createStub(Request::class);
-        $request->method('getIsCpRequest')->willReturn($cp);
-        $request->method('getIsConsoleRequest')->willReturn($console);
-        $request->method('getPathInfo')->willReturn($path);
-        $request->method('post')->willReturnCallback(static fn ($key) => 'context' === $key ? $bodyContext : null);
-        $request->method('getQueryParam')->willReturnCallback(static fn ($key) => 'context' === $key ? 'index' : null);
+        \Craft::$app = (object) ['request' => new class($path, $cp, $console, $bodyContext) {
+            public function __construct(
+                private string $path,
+                public bool $isCpRequest,
+                public bool $isConsoleRequest,
+                private ?string $bodyContext,
+            ) {}
+
+            public function getPathInfo(): string
+            {
+                return $this->path;
+            }
+
+            public function post(?string $key = null): mixed
+            {
+                return 'context' === $key ? $this->bodyContext : null;
+            }
+
+            public function getQueryParam(string $key): ?string
+            {
+                return 'context' === $key ? 'index' : null;
+            }
+        }];
+
+        app()->instance(Plugins::class, $this->createStub(Plugins::class));
         $forms = $this->createStub(FormsService::class);
         $forms->method('getAllForms')->willReturn([]);
         $forms->method('getAllowedReadFormIds')->willReturn($allowedIds);
@@ -105,30 +113,9 @@ class SubmissionReadPermissionsTest extends TestCase
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->with('forms')->willReturn($forms);
         $plugin->method('edition')->willReturn(new EditionHelper(Freeform::EDITION_EXPRESS, [Freeform::EDITION_EXPRESS, Freeform::EDITION_PRO]));
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
-        \Craft::$app = new class($request, $this->createStub(Plugins::class), $db) {
-            public function __construct(private Request $request, private Plugins $plugins, private Connection $db) {}
-
-            public function getRequest(): Request
-            {
-                return $this->request;
-            }
-
-            public function getPlugins(): Plugins
-            {
-                return $this->plugins;
-            }
-
-            public function getDb(): Connection
-            {
-                return $this->db;
-            }
-        };
-
         // Exercise the production preparation and execute its WHERE conditions.
         // Only Craft's element-table join is omitted from this focused fixture.
-        $connection = new SQLiteConnection($db->pdo);
-        $query = new SubmissionReadPermissionsQuery($connection);
+        $query = new SubmissionReadPermissionsQuery($db);
         $query->formId = $formId;
         $query->skipContent(true);
         $query->isSpam = $spam;
@@ -181,7 +168,7 @@ class SubmissionReadPermissionsTest extends TestCase
 
 class SubmissionReadPermissionsQuery extends SubmissionQuery
 {
-    public function __construct(\Illuminate\Database\Connection $connection)
+    public function __construct(Connection $connection)
     {
         $this->query = $connection->table('freeform_submissions');
     }

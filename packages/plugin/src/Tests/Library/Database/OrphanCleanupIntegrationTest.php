@@ -2,11 +2,12 @@
 
 namespace Solspace\Freeform\Tests\Library\Database;
 
-use craft\db\Command;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
+use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Events\Dispatcher;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Facade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,11 +17,10 @@ use Solspace\Freeform\Console\Commands\DatabaseDeleteOrphansCommand;
 use Solspace\Freeform\Console\Commands\DatabaseRepairForeignKeysCommand;
 use Solspace\Freeform\Library\Database\ForeignKeyRepair;
 use Solspace\Freeform\Library\Database\OrphanCleanup;
+use Solspace\Freeform\Library\Database\SoftSchema;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
-use yii\console\Application;
-use yii\console\ExitCode;
-use yii\db\Connection;
 
 /**
  * Set FREEFORM_TEST_MYSQL_DSN or FREEFORM_TEST_PGSQL_DSN to run live tests;
@@ -36,8 +36,6 @@ class OrphanCleanupIntegrationTest extends TestCase
     private Connection $db;
     private array $tables = [];
     private array $functions = [];
-    private $previousCraftApp;
-    private $previousYiiApp;
     private Container $previousLaravelContainer;
     private $previousFacadeApplication;
     private bool $applicationReplaced = false;
@@ -47,22 +45,19 @@ class OrphanCleanupIntegrationTest extends TestCase
         try {
             if (isset($this->db)) {
                 // Test tables may have surviving or newly repaired constraints.
-                if ($this->db->getIsMysql()) {
-                    $this->db->createCommand('SET FOREIGN_KEY_CHECKS = 0')->execute();
+                if ('mysql' === $this->db->getDriverName()) {
+                    $this->db->statement('SET FOREIGN_KEY_CHECKS = 0');
                 }
                 foreach (array_reverse($this->tables) as $table) {
-                    $this->db->createCommand('DROP TABLE IF EXISTS '.$this->db->quoteTableName($table).($this->db->getIsMysql() ? '' : ' CASCADE'))->execute();
+                    $this->db->statement('DROP TABLE IF EXISTS '.$this->quoteIdentifier($table).(('mysql' === $this->db->getDriverName()) ? '' : ' CASCADE'));
                 }
                 foreach ($this->functions as $function) {
-                    $this->db->createCommand('DROP FUNCTION IF EXISTS '.$this->db->quoteTableName($function).'()')->execute();
+                    $this->db->statement('DROP FUNCTION IF EXISTS '.$this->quoteIdentifier($function).'()');
                 }
-                $this->db->close();
+                $this->db->disconnect();
             }
         } finally {
             if ($this->applicationReplaced) {
-                \Craft::$app->getErrorHandler()->unregister();
-                \Craft::$app = $this->previousCraftApp;
-                \Yii::$app = $this->previousYiiApp;
                 Facade::clearResolvedInstances();
                 Facade::setFacadeApplication($this->previousFacadeApplication);
                 Container::setInstance($this->previousLaravelContainer);
@@ -78,17 +73,17 @@ class OrphanCleanupIntegrationTest extends TestCase
         $before = $this->snapshot();
 
         [$code, $output] = $this->command('delete-orphans');
-        $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $code, $output);
+        $this->assertSame(Command::FAILURE, $code, $output);
         $this->assertStringContainsString('Rows to delete: 22', $output);
         $this->assertStringContainsString('References to clear: 3', $output);
         $this->assertSame($before, $this->snapshot());
 
         [$code, $output] = $this->command('delete-orphans', ['apply' => '1', 'dry-run' => '1']);
-        $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $code, $output);
+        $this->assertSame(Command::FAILURE, $code, $output);
         $this->assertSame($before, $this->snapshot());
 
         [$code, $output] = $this->command('delete-orphans', ['apply' => '1']);
-        $this->assertSame(ExitCode::OK, $code, $output);
+        $this->assertSame(Command::SUCCESS, $code, $output);
         $this->assertStringContainsString('Deleted rows: 22', $output);
         $this->assertStringContainsString('Cleared references: 3', $output);
         $this->assertSame([1, 6], $this->ids('freeform_submissions'));
@@ -100,24 +95,25 @@ class OrphanCleanupIntegrationTest extends TestCase
         $this->assertSame([1, 2], $this->ids('freeform_forms_fields'));
         $this->assertSame([1, 2], $this->ids('freeform_forms'));
         $this->assertSame([1, 3, 4, 5, 6], $this->ids('elements'));
-        $this->assertSame(999, (int) $this->db->createCommand('SELECT [[id]] FROM '.$this->db->quoteTableName('backup_'.$this->db->tablePrefix.'freeform_submissions_contact_1'))->queryScalar());
-        $this->assertNull($this->db->createCommand('SELECT [[rowId]] FROM {{%freeform_forms_fields}} WHERE [[id]] = 2')->queryScalar());
-        $this->assertNull($this->db->createCommand('SELECT [[createdByUserId]] FROM {{%freeform_forms}} WHERE [[id]] = 2')->queryScalar());
+        $backup = $this->quoteIdentifier('backup_'.$this->db->getTablePrefix().'freeform_submissions_contact_1');
+        $this->assertSame(999, (int) $this->db->scalar('SELECT id FROM '.$backup));
+        $this->assertNull($this->db->table('freeform_forms_fields')->where('id', 2)->value('rowId'));
+        $this->assertNull($this->db->table('freeform_forms')->where('id', 2)->value('createdByUserId'));
 
         $after = $this->snapshot();
         [$code, $output] = $this->command('delete-orphans', ['apply' => '1']);
-        $this->assertSame(ExitCode::OK, $code, $output);
+        $this->assertSame(Command::SUCCESS, $code, $output);
         $this->assertStringContainsString('Deleted rows: 0', $output);
         $this->assertSame($after, $this->snapshot());
 
         [$code, $output] = $this->command('repair-foreign-keys', ['apply' => '1']);
-        $this->assertSame(ExitCode::OK, $code, $output);
-        $repair = new ForeignKeyRepair($this->db);
+        $this->assertSame(Command::SUCCESS, $code, $output);
+        $repair = new ForeignKeyRepair();
         foreach ($repair->getDefinitions() as $definition) {
             $this->assertSame('ok', $repair->inspect($definition)['status'], $definition[1]);
         }
         [$code, $output] = $this->command('delete-orphans', ['apply' => '1']);
-        $this->assertSame(ExitCode::OK, $code, $output);
+        $this->assertSame(Command::SUCCESS, $code, $output);
         $this->assertSame($after, $this->snapshot());
     }
 
@@ -127,20 +123,20 @@ class OrphanCleanupIntegrationTest extends TestCase
         $this->connect($driver);
         $this->seed();
         $before = $this->snapshot();
-        $table = $this->db->quoteTableName('{{%freeform_submissions}}');
-        $trigger = $this->db->quoteTableName($this->db->tablePrefix.'fail_cleanup');
-        if ($this->db->getIsMysql()) {
-            $this->db->createCommand('CREATE TRIGGER '.$trigger.' BEFORE DELETE ON '.$table." FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'integration cleanup failure'")->execute();
+        $table = $this->quoteIdentifier(SoftSchema::rawName('freeform_submissions'));
+        $trigger = $this->quoteIdentifier($this->db->getTablePrefix().'fail_cleanup');
+        if ('mysql' === $this->db->getDriverName()) {
+            $this->db->statement('CREATE TRIGGER '.$trigger.' BEFORE DELETE ON '.$table." FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'integration cleanup failure'");
         } else {
-            $function = $this->db->tablePrefix.'fail_cleanup_fn';
+            $function = $this->db->getTablePrefix().'fail_cleanup_fn';
             $this->functions[] = $function;
-            $quoted = $this->db->quoteTableName($function);
-            $this->db->createCommand('CREATE FUNCTION '.$quoted.'() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'integration cleanup failure\'; END; $$')->execute();
-            $this->db->createCommand('CREATE TRIGGER '.$trigger.' BEFORE DELETE ON '.$table.' FOR EACH ROW EXECUTE FUNCTION '.$quoted.'()')->execute();
+            $quoted = $this->quoteIdentifier($function);
+            $this->db->statement('CREATE FUNCTION '.$quoted.'() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'integration cleanup failure\'; END; $$');
+            $this->db->statement('CREATE TRIGGER '.$trigger.' BEFORE DELETE ON '.$table.' FOR EACH ROW EXECUTE FUNCTION '.$quoted.'()');
         }
 
         [$code, $output] = $this->command('delete-orphans', ['apply' => '1']);
-        $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $code, $output);
+        $this->assertSame(Command::FAILURE, $code, $output);
         $this->assertStringContainsString('integration cleanup failure', $output);
         $this->assertStringContainsString('No cleanup changes were committed', $output);
         $this->assertSame($before, $this->snapshot());
@@ -150,9 +146,9 @@ class OrphanCleanupIntegrationTest extends TestCase
     public function testSurvivingForeignKeys(string $driver): void
     {
         $this->connect($driver);
-        $repair = new ForeignKeyRepair($this->db);
+        $repair = new ForeignKeyRepair();
         foreach ($repair->getDefinitions() as $definition) {
-            if ($this->db->getSchema()->getRawTableName($definition[3]) === $this->db->tablePrefix.'freeform_submissions') {
+            if (SoftSchema::rawName($definition[3]) === $this->db->getTablePrefix().'freeform_submissions') {
                 $repair->restore($definition);
             }
         }
@@ -162,10 +158,10 @@ class OrphanCleanupIntegrationTest extends TestCase
         $this->insert('freeform_submissions_contact_1', [['id' => 1], ['id' => 2]]);
         $this->insert('freeform_submissions_tracking_parameters', [['id' => 1, 'submissionId' => 1], ['id' => 2, 'submissionId' => 2]]);
         [$code, $output] = $this->command('delete-orphans', ['dry-run' => '1']);
-        $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $code, $output);
+        $this->assertSame(Command::FAILURE, $code, $output);
         $this->assertStringContainsString('Rows to delete: 3', $output);
         [$code, $output] = $this->command('delete-orphans', ['apply' => '1']);
-        $this->assertSame(ExitCode::OK, $code, $output);
+        $this->assertSame(Command::SUCCESS, $code, $output);
         $this->assertStringContainsString('Deleted rows: 3', $output);
         $this->assertSame([1], $this->ids('freeform_submissions_contact_1'));
         $this->assertSame([1], $this->ids('freeform_submissions_tracking_parameters'));
@@ -183,11 +179,9 @@ class OrphanCleanupIntegrationTest extends TestCase
         if (!$dsn) {
             $this->markTestSkipped('Set '.$variable.'_DSN to run live database integration tests.');
         }
-        $this->previousCraftApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
         $this->previousLaravelContainer = Container::getInstance();
         $this->previousFacadeApplication = Facade::getFacadeApplication();
-        $laravel = new \Illuminate\Foundation\Application(sys_get_temp_dir());
+        $laravel = new Application(sys_get_temp_dir());
         $parts = [];
         foreach (explode(';', substr($dsn, strpos($dsn, ':') + 1)) as $part) {
             [$key, $value] = array_pad(explode('=', $part, 2), 2, '');
@@ -207,59 +201,38 @@ class OrphanCleanupIntegrationTest extends TestCase
             ]]],
         ]));
         (new DatabaseServiceProvider($laravel))->register();
+        Container::setInstance($laravel);
         Facade::clearResolvedInstances();
         Facade::setFacadeApplication($laravel);
         $context = new \Illuminate\Log\Context\Repository(new Dispatcher($laravel));
         $context->addHidden('craft.isInstalled', true);
         $laravel->instance(\Illuminate\Log\Context\Repository::class, $context);
         $this->applicationReplaced = true;
-        $app = new class(['id' => 'freeform-database-tests', 'basePath' => sys_get_temp_dir(), 'runtimePath' => sys_get_temp_dir(), 'bootstrap' => []]) extends Application {
-            public function getIsInstalled(): bool
-            {
-                return true;
-            }
-        };
-        \Craft::$app = $app;
-        $this->db = new Connection([
-            'dsn' => $dsn,
-            'username' => getenv($variable.'_USER') ?: ('mysql' === $driver ? 'root' : 'postgres'),
-            'password' => getenv($variable.'_PASSWORD') ?: '',
-            'tablePrefix' => $prefix,
-            'schemaCache' => null,
-            'enableSchemaCache' => false,
-            'enableLogging' => false,
-            'enableProfiling' => false,
-            'schemaMap' => [$driver => 'craft\db\\'.$driver.'\Schema'],
-            'commandMap' => [$driver => Command::class],
-            'supportsMb4' => true,
-        ]);
-        $app->set('db', $this->db);
-        $this->db->open();
+        $this->db = $laravel->make('db')->connection();
 
         // Use every shipped relationship and real schema discovery. The fixture
         // needs FK columns only; no installed Craft site or customer data is used.
         $columns = [];
-        foreach ((new ForeignKeyRepair($this->db))->getDefinitions() as $definition) {
+        foreach ((new ForeignKeyRepair())->getDefinitions() as $definition) {
             foreach ([1 => 2, 3 => 4] as $tableIndex => $columnIndex) {
-                $table = $this->db->getSchema()->getRawTableName($definition[$tableIndex]);
+                $table = SoftSchema::rawName($definition[$tableIndex]);
                 foreach ((array) $definition[$columnIndex] as $column) {
                     $columns[$table][$column] = true;
                 }
             }
         }
-        $columns[$this->db->tablePrefix.'freeform_submissions_contact_1']['id'] = true;
-        $columns['backup_'.$this->db->tablePrefix.'freeform_submissions_contact_1']['id'] = true;
+        $columns[$this->db->getTablePrefix().'freeform_submissions_contact_1']['id'] = true;
+        $columns['backup_'.$this->db->getTablePrefix().'freeform_submissions_contact_1']['id'] = true;
         foreach ($columns as $table => $fields) {
             $this->tables[] = $table;
             unset($fields['id']);
             $fields = array_merge(['id' => 'INTEGER PRIMARY KEY'], array_fill_keys(array_keys($fields), 'INTEGER NULL'));
             $parts = [];
             foreach ($fields as $name => $type) {
-                $parts[] = $this->db->quoteColumnName($name).' '.$type;
+                $parts[] = $this->quoteIdentifier($name).' '.$type;
             }
-            $this->db->createCommand('CREATE TABLE '.$this->db->quoteTableName($table).' ('.implode(', ', $parts).')'.('mysql' === $driver ? ' ENGINE=InnoDB' : ''))->execute();
+            $this->db->statement('CREATE TABLE '.$this->quoteIdentifier($table).' ('.implode(', ', $parts).')'.('mysql' === $driver ? ' ENGINE=InnoDB' : ''));
         }
-        $this->db->getSchema()->refresh();
     }
 
     private function seed(): void
@@ -283,29 +256,33 @@ class OrphanCleanupIntegrationTest extends TestCase
         $this->insert('freeform_forms_layouts', [['id' => 1, 'formId' => 1], ['id' => 2, 'formId' => 999]]);
         $this->insert('freeform_forms_rows', [['id' => 1, 'formId' => 1, 'layoutId' => 1], ['id' => 2, 'formId' => 1, 'layoutId' => 2]]);
         $this->insert('freeform_forms_fields', [['id' => 1, 'formId' => 1, 'rowId' => 1], ['id' => 2, 'formId' => 1, 'rowId' => 2], ['id' => 3, 'formId' => 999, 'rowId' => null]]);
-        $this->db->createCommand()->insert('backup_'.$this->db->tablePrefix.'freeform_submissions_contact_1', ['id' => 999])->execute();
+        $backup = $this->quoteIdentifier('backup_'.$this->db->getTablePrefix().'freeform_submissions_contact_1');
+        $this->db->insert('INSERT INTO '.$backup.' (id) VALUES (?)', [999]);
     }
 
     private function insert(string $table, array $rows): void
     {
-        foreach ($rows as $row) {
-            $this->db->createCommand()->insert('{{%'.$table.'}}', $row)->execute();
-        }
+        $this->db->table($table)->insert($rows);
     }
 
     private function ids(string $table): array
     {
-        return array_map('intval', $this->db->createCommand('SELECT [[id]] FROM {{%'.$table.'}} ORDER BY [[id]]')->queryColumn());
+        return $this->db->table($table)->orderBy('id')->pluck('id')->map(static fn ($id): int => (int) $id)->all();
     }
 
     private function snapshot(): array
     {
         $rows = [];
         foreach ($this->tables as $table) {
-            $rows[$table] = $this->db->createCommand('SELECT * FROM '.$this->db->quoteTableName($table).' ORDER BY [[id]]')->queryAll();
+            $rows[$table] = array_map(static fn (object $row): array => (array) $row, $this->db->select('SELECT * FROM '.$this->quoteIdentifier($table).' ORDER BY id'));
         }
 
         return $rows;
+    }
+
+    private function quoteIdentifier(string $identifier): string
+    {
+        return $this->db->getQueryGrammar()->wrap($identifier);
     }
 
     private function command(string $action, array $options = []): array
@@ -336,6 +313,7 @@ class OrphanCleanupIntegrationTest extends TestCase
         }
 
         $command = new $class();
+        $command->setLaravel(app());
         $buffer = new BufferedOutput();
         $code = $command->run(new ArrayInput($inputOptions), $buffer);
 

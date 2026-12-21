@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Library\Attributes;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Attributes\Attributes;

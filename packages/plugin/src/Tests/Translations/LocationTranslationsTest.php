@@ -7,7 +7,6 @@ use Solspace\Freeform\Attributes\Property\Delimiter;
 use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
 use Solspace\Freeform\Integrations\Other\Google\GooglePlaces\GooglePlaces;
-use yii\i18n\PhpMessageSource;
 
 /**
  * @coversNothing
@@ -45,10 +44,11 @@ class LocationTranslationsTest extends TestCase
                 }
             }
         }
-        $source = new PhpMessageSource(['basePath' => __DIR__.'/../../translations', 'sourceLanguage' => 'en', 'forceTranslation' => true]);
         foreach (['en', 'de', 'fr', 'it', 'nl'] as $language) {
+            $translations = require __DIR__.'/../../translations/'.$language.'/freeform.php';
             foreach (array_unique($messages) as $message) {
-                $translated = $source->translate('freeform', $message, $language);
+                self::assertArrayHasKey($message, $translations, $language.': '.$message);
+                $translated = $translations[$message];
                 self::assertIsString($translated, $language.': '.$message);
                 self::assertNotSame('', $translated, $language.': '.$message);
                 preg_match_all('/\{[A-Za-z_]\w*\}/', $message, $expected);

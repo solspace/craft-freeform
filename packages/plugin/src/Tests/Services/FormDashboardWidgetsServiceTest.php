@@ -22,14 +22,13 @@ class FormDashboardWidgetsServiceTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYiiApp;
     private object $preferences;
     private FormDashboardWidgetsService $service;
 
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
+
         $this->preferences = new class {
             public array $values = ['freeform.dashboardWidgets.2' => [
                 ['uid' => 'one', 'type' => 'linear', 'size' => '2x2', 'groupUid' => null, 'beforeId' => null, 'settings' => ['title' => 'Keep my settings']],
@@ -79,7 +78,7 @@ class FormDashboardWidgetsServiceTest extends TestCase
 
             public function release($name): void {}
         };
-        \Craft::$app = \Yii::$app = new class($user, $mutex, $this->preferences) {
+        \Craft::$app = new class($user, $mutex, $this->preferences) {
             public array $loadedModules = [];
             public string $language = 'en';
             public string $charset = 'UTF-8';
@@ -132,7 +131,6 @@ class FormDashboardWidgetsServiceTest extends TestCase
     protected function tearDown(): void
     {
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     public function testReordersAndResizesWithoutOverwritingSettingsOrNewerWidgets(): void
@@ -237,7 +235,6 @@ class FormDashboardWidgetsServiceTest extends TestCase
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
         app()->instance(Freeform::class, $plugin);
         $plugin->edition = $edition;
-        \Yii::$app->loadedModules = [Freeform::class => $plugin];
         $saved = $this->preferences->values;
         \Craft::$app->getUser()->allowAccess = true;
 

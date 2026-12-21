@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\behaviors\CustomFieldBehavior;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -22,8 +21,6 @@ use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Services\SubmissionUndoService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use yii\base\Behavior;
-use yii\di\Container;
 
 #[CoversClass(ExportProfilesService::class)]
 #[CoversClass(ExportCSVAction::class)]
@@ -31,23 +28,6 @@ use yii\di\Container;
 class SubmissionExportSelectionTest extends TestCase
 {
     use UsesCraft6Container;
-
-    private Container $previousContainer;
-
-    protected function setUp(): void
-    {
-        $this->previousContainer = \Yii::$container;
-        // Craft generates this behavior during application bootstrap. These unit
-        // tests only use native query properties and do not bootstrap a site.
-        \Yii::$container = new Container([
-            'definitions' => [CustomFieldBehavior::class => SubmissionExportSelectionBehavior::class],
-        ]);
-    }
-
-    protected function tearDown(): void
-    {
-        \Yii::$container = $this->previousContainer;
-    }
 
     public function testMixedFormSelectionIsRejectedBeforeContentCanDropSubmissions(): void
     {
@@ -101,25 +81,19 @@ class SubmissionExportSelectionTest extends TestCase
 
     public function testElementActionReportsMixedFormValidationWithoutExporting(): void
     {
-        $previousApp = \Yii::$app;
         $service = $this->getMockBuilder(ExportProfilesService::class)->onlyMethods(['getExportSettings', 'outputFile'])->getMock();
         $service->expects(self::never())->method('getExportSettings');
         $service->expects(self::never())->method('outputFile');
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->with('exportProfiles')->willReturn($service);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
 
-        try {
-            $query = $this->queryWithFormIds(['12', '34']);
-            $query->expects(self::never())->method('one');
-            $action = new ExportCSVAction();
+        $query = $this->queryWithFormIds(['12', '34']);
+        $query->expects(self::never())->method('one');
+        $action = new ExportCSVAction();
 
-            self::assertFalse($action->performAction($query));
-            self::assertSame('Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.', $action->getMessage());
-        } finally {
-            \Yii::$app = $previousApp;
-        }
+        self::assertFalse($action->performAction($query));
+        self::assertSame('Submissions from multiple forms cannot be exported together. Please select submissions from a single form and try again.', $action->getMessage());
     }
 
     public function testControllerValidatesAllPostedIdsBeforeExporting(): void
@@ -194,9 +168,4 @@ class SubmissionExportSelectionQuery extends SubmissionQuery
         // Reproduce the query's single-form inference when content is loaded.
         return $this->skipContent ? $this->selectedFormIds : \array_slice($this->selectedFormIds, 0, 1);
     }
-}
-
-class SubmissionExportSelectionBehavior extends Behavior
-{
-    public bool $hasMethods = false;
 }

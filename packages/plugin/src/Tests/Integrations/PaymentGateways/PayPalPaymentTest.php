@@ -7,6 +7,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,9 +42,8 @@ use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Services\ActivityService;
 use Solspace\Freeform\Services\SubmissionsService;
+use Solspace\Freeform\Tests\Helpers\TestMutex;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\db\Connection;
-use yii\mutex\Mutex;
 
 #[CoversClass(PayPalPaymentService::class)]
 #[CoversClass(FinalizePayment::class)]
@@ -53,7 +53,6 @@ class PayPalPaymentTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYiiApp;
     private Connection $db;
     private Form $form;
     private Submission $submission;
@@ -72,10 +71,10 @@ class PayPalPaymentTest extends TestCase
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
+
         app()->instance('db.transactions', new DatabaseTransactionsManager());
-        $this->db = new Connection(['dsn' => 'sqlite::memory:']);
-        $mutex = $this->createMock(Mutex::class);
+        $this->db = DB::connection();
+        $mutex = $this->createMock(TestMutex::class);
         $mutex->method('acquire')->willReturnCallback(function ($key) {
             if (!$this->lockAvailable || isset($this->heldLocks[$key])) {
                 return false;
@@ -89,7 +88,7 @@ class PayPalPaymentTest extends TestCase
 
             return true;
         });
-        \Craft::$app = \Yii::$app = new PayPalPaymentApp($this->db, $mutex);
+        \Craft::$app = new PayPalPaymentApp($this->db, $mutex);
         DB::statement('CREATE TABLE freeform_payments (
             id INTEGER PRIMARY KEY, integrationId INTEGER, fieldId INTEGER, submissionId INTEGER,
             resourceId TEXT, type TEXT, amount REAL, currency TEXT, status TEXT, link TEXT, metadata TEXT,
@@ -141,9 +140,8 @@ class PayPalPaymentTest extends TestCase
     protected function tearDown(): void
     {
         SoftEvent::forget(ElementLifecycleSaved::class);
-        $this->db->close();
+        $this->db->disconnect();
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     public function testMatchingCompletedPaymentIsStoredWithinTheSubmissionTransaction(): void
@@ -503,7 +501,7 @@ class PayPalPaymentApp
 {
     public object $session;
 
-    public function __construct(public Connection $db, public Mutex $mutex)
+    public function __construct(public Connection $db, public TestMutex $mutex)
     {
         $this->session = new class {
             public function setFlash($key, $value): void {}
@@ -515,7 +513,7 @@ class PayPalPaymentApp
         return $this->db;
     }
 
-    public function getMutex(): Mutex
+    public function getMutex(): TestMutex
     {
         return $this->mutex;
     }

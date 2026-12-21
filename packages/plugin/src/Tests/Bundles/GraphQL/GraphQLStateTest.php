@@ -2,8 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Bundles\GraphQL;
 
-use craft\models\GqlSchema;
-use craft\services\Gql;
+use CraftCms\Cms\Gql\Data\GqlSchema;
+use CraftCms\Cms\Gql\Gql;
 use CraftCms\Cms\Gql\GqlEntityRegistry;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
@@ -33,7 +33,7 @@ class GraphQLStateTest extends TestCase
         $this->previousApp = \Craft::$app;
         $gql = $this->createMock(Gql::class);
         $gql->method('getActiveSchema')->willReturnCallback(fn () => $this->schema);
-        app()->instance(\CraftCms\Cms\Gql\Gql::class, $gql);
+        app()->instance(Gql::class, $gql);
         \Craft::$app = new class($gql) {
             public function __construct(private Gql $gql) {}
 

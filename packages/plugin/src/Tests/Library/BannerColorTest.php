@@ -11,26 +11,12 @@ use Solspace\Freeform\Form\Settings\Settings;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Helpers\BannerColorHelper;
 use Solspace\Freeform\Library\Helpers\ColorHelper;
-use yii\di\Container;
 
 /**
  * @coversNothing
  */
 class BannerColorTest extends TestCase
 {
-    private mixed $originalContainer;
-
-    protected function setUp(): void
-    {
-        $this->originalContainer = \Craft::$container;
-        \Craft::$container = new Container();
-    }
-
-    protected function tearDown(): void
-    {
-        \Craft::$container = $this->originalContainer;
-    }
-
     public function testLegacyFormsRetainTemplateColorsAndNewFormsHaveGreenAndRedDefaults(): void
     {
         $properties = new PropertyProvider(

@@ -9,7 +9,6 @@ use Solspace\Freeform\Events\Forms\RenderTagEvent;
 use Solspace\Freeform\Form\Bags\PropertyBag;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\FormAttributesCollection;
-use yii\base\Security;
 
 #[CoversNothing]
 class PayloadStorageTest extends TestCase
@@ -26,7 +25,7 @@ class PayloadStorageTest extends TestCase
                 return $this->values[$key] ?? $default;
             }
         };
-        \Craft::$app = (object) ['request' => $request, 'security' => new Security()];
+        \Craft::$app = (object) ['request' => $request];
         foreach (['encryptedPayloadCache', 'decryptedPayloadCache'] as $name) {
             (new \ReflectionProperty(PayloadStorage::class, $name))->setValue(null, []);
         }

@@ -24,22 +24,18 @@ class FormScheduleTest extends TestCase
 {
     use UsesCraft6Container;
 
-    private mixed $previousYiiApp;
     private string $edition = Freeform::EDITION_LITE;
 
     protected function setUp(): void
     {
-        $this->previousYiiApp = \Yii::$app;
         $plugin = $this->createMock(Freeform::class);
         app()->instance(Freeform::class, $plugin);
         $plugin->method('edition')->willReturnCallback(fn () => new EditionHelper($this->edition, [Freeform::EDITION_EXPRESS, Freeform::EDITION_LITE, Freeform::EDITION_PRO]));
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
     }
 
     protected function tearDown(): void
     {
         Carbon::setTestNow();
-        \Yii::$app = $this->previousYiiApp;
     }
 
     #[TestWith([Freeform::EDITION_EXPRESS, null, null])]

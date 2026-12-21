@@ -14,7 +14,6 @@ use Solspace\Freeform\Services\MailerService;
 #[CoversClass(MailerService::class)]
 class MailerServiceRecipientsTest extends TestCase
 {
-    private mixed $originalApp;
     private MailerService $mailer;
 
     protected function setUp(): void

@@ -11,8 +11,6 @@ use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Tests\Helpers\ArrayEventDispatcher;
-use yii\base\Event;
-use yii\db\BaseActiveRecord;
 
 #[CoversClass(RemoveFieldRecordEvent::class)]
 #[CoversClass(GroupFieldBundle::class)]
@@ -20,7 +18,7 @@ class RemoveFieldRecordNativeTest extends TestCase
 {
     public function testEventIsNativeAndCancelable(): void
     {
-        self::assertFalse(is_subclass_of(RemoveFieldRecordEvent::class, Event::class));
+        self::assertFalse(is_subclass_of(RemoveFieldRecordEvent::class, 'yii\base\Event'));
         self::assertTrue(is_subclass_of(RemoveFieldRecordEvent::class, CancelableEvent::class));
         self::assertTrue((new RemoveFieldRecordEvent($this->record(TextField::class)))->isValid);
     }
@@ -55,9 +53,7 @@ class RemoveFieldRecordNativeTest extends TestCase
     {
         $record = $this->getMockBuilder(FormFieldRecord::class)->disableOriginalConstructor()->getMock();
 
-        // Active records resolve attributes through the database schema; seed the attribute bag directly.
-        $attributes = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
-        $attributes->setValue($record, ['type' => $type]);
+        $record->setRawAttributes(['type' => $type]);
 
         return $record;
     }

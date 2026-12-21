@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Bundles\Form\Limiting;
 
 use Carbon\Carbon;
 use CraftCms\Cms\Cms;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -27,10 +28,9 @@ use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Services\SubmissionsService;
+use Solspace\Freeform\Tests\Helpers\TestMutex;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Twig\Markup;
-use yii\db\Connection;
-use yii\mutex\Mutex;
 
 #[CoversClass(SubmissionLimit::class)]
 #[CoversClass(SubmissionLimiter::class)]
@@ -39,7 +39,6 @@ class SubmissionLimitTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYiiApp;
     private SubmissionLimitApp $app;
     private SubmissionLimiter $limiter;
     private BehaviorSettings $behavior;
@@ -54,13 +53,13 @@ class SubmissionLimitTest extends TestCase
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
-        $db = new Connection(['dsn' => 'sqlite::memory:']);
-        $mutex = $this->createMock(Mutex::class);
+
+        $db = DB::connection();
+        $mutex = $this->createMock(TestMutex::class);
         $mutex->method('acquire')->willReturn(true);
         $mutex->method('release')->willReturn(true);
         $this->app = new SubmissionLimitApp($db, $mutex);
-        \Craft::$app = \Yii::$app = $this->app;
+        \Craft::$app = $this->app;
 
         $plugin = $this->createMock(Freeform::class);
         app()->instance(Freeform::class, $plugin);
@@ -107,9 +106,8 @@ class SubmissionLimitTest extends TestCase
     {
         $this->limiter->releaseLock(new SubmitEvent($this->form));
         Carbon::setTestNow();
-        $this->app->db->close();
+        $this->app->db->disconnect();
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     public function testBuilderDefaultsAreDisabledAndAllControlsBelongToLimits(): void
@@ -290,7 +288,7 @@ class SubmissionLimitTest extends TestCase
     public function testSuccessfulCheckHoldsLockUntilSubmitAttemptFinishes(): void
     {
         $this->enable(1);
-        $this->app->mutex = $this->createMock(Mutex::class);
+        $this->app->mutex = $this->createMock(TestMutex::class);
         $this->app->mutex->expects(self::once())->method('acquire')->with('freeform-submission-limit-1', 10)->willReturn(true);
         $this->app->mutex->expects(self::once())->method('release')->with('freeform-submission-limit-1')->willReturn(true);
         $event = new SubmitEvent($this->form);
@@ -316,7 +314,7 @@ class SubmissionLimitTest extends TestCase
     public function testCancelledOrThrowingLaterListenerStillReleasesLock(bool $throws): void
     {
         $this->enable(1);
-        $this->app->mutex = $this->createMock(Mutex::class);
+        $this->app->mutex = $this->createMock(TestMutex::class);
         $this->app->mutex->method('acquire')->willReturn(true);
         $this->app->mutex->expects(self::once())->method('release')->willReturn(true);
         app(FreeformDispatcher::class)->listen(SubmitEvent::class, static function (SubmitEvent $event) use ($throws) {
@@ -338,7 +336,7 @@ class SubmissionLimitTest extends TestCase
     public function testMutexFailureRejectsInsteadOfOversubscribing(): void
     {
         $this->enable(1);
-        $this->app->mutex = $this->createMock(Mutex::class);
+        $this->app->mutex = $this->createMock(TestMutex::class);
         $this->app->mutex->method('acquire')->willReturn(false);
         $event = new SubmitEvent($this->form);
         $this->limiter->handleLimit($event);
@@ -413,14 +411,14 @@ class SubmissionLimitApp
     public array $loadedModules = [];
     public int $weekStart = 1;
 
-    public function __construct(public Connection $db, public Mutex $mutex) {}
+    public function __construct(public Connection $db, public TestMutex $mutex) {}
 
     public function getDb(): Connection
     {
         return $this->db;
     }
 
-    public function getMutex(): Mutex
+    public function getMutex(): TestMutex
     {
         return $this->mutex;
     }

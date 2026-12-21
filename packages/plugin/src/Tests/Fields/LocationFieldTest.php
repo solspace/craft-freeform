@@ -37,11 +37,9 @@ class LocationFieldTest extends TestCase
     #[TestWith([Freeform::EDITION_PRO, true])]
     public function testLocationIsRegisteredOnlyForPro(string $edition, bool $available): void
     {
-        $previousApp = \Yii::$app;
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
         app()->instance(Freeform::class, $plugin);
         $plugin->edition = $edition;
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
 
         try {
             $event = new RegisterFieldTypesEvent();
@@ -50,7 +48,6 @@ class LocationFieldTest extends TestCase
             self::assertSame($available, \in_array(LocationField::class, $event->getTypes(), true));
             self::assertContains(TextField::class, $event->getTypes());
         } finally {
-            \Yii::$app = $previousApp;
         }
     }
 

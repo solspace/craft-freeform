@@ -2,7 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Bundles\Form\Limiting;
 
-use craft\web\Request;
+use Illuminate\Contracts\Cookie\QueueingFactory;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -33,13 +34,8 @@ use Solspace\Freeform\Library\Collections\FieldCollection;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Models\Settings as PluginSettings;
 use Solspace\Freeform\Services\SettingsService;
+use Solspace\Freeform\Tests\Helpers\TestMutex;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\base\Security;
-use yii\db\Connection;
-use yii\mutex\Mutex;
-use yii\web\Cookie;
-use yii\web\CookieCollection;
-use yii\web\User;
 
 #[CoversClass(ScopedDuplicateCheck::class)]
 #[CoversClass(DuplicateCheckScope::class)]
@@ -48,7 +44,6 @@ class ScopedDuplicateCheckTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYiiApp;
     private ScopedDuplicateCheck $bundle;
     private ScopedDuplicateAppStub $app;
     private Form $form;
@@ -65,29 +60,13 @@ class ScopedDuplicateCheckTest extends TestCase
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
-        $db = new Connection(['dsn' => 'sqlite::memory:']);
-        $request = $this->createMock(Request::class);
-        $request->method('getIsCpRequest')->willReturnCallback(fn () => $this->app->cp);
-        $request->method('getIsConsoleRequest')->willReturnCallback(fn () => $this->app->console);
-        $request->method('getIsSecureConnection')->willReturn(true);
-        $request->method('getUserIP')->willReturn('192.0.2.1');
-        $cookies = new CookieCollection();
-        $request->method('getCookies')->willReturn($cookies);
-        $user = $this->createMock(User::class);
-        $user->method('getId')->willReturnCallback(fn () => $this->app->userId);
-        $user->method('getIdentity')->willReturnCallback(function () {
-            if (null === $this->app->userId) {
-                return null;
-            }
 
-            return (object) ['id' => $this->app->userId];
-        });
-        $mutex = $this->createMock(Mutex::class);
+        $db = DB::connection();
+        $mutex = $this->createMock(TestMutex::class);
         $mutex->method('acquire')->willReturn(true);
         $mutex->method('release')->willReturn(true);
-        $this->app = new ScopedDuplicateAppStub($db, $request, $user, $mutex);
-        \Craft::$app = \Yii::$app = $this->app;
+        $this->app = new ScopedDuplicateAppStub($db, $mutex);
+        \Craft::$app = $this->app;
 
         Schema::dropIfExists('freeform_submissions_ratings_1');
         Schema::dropIfExists('freeform_submissions');
@@ -148,9 +127,8 @@ class ScopedDuplicateCheckTest extends TestCase
     protected function tearDown(): void
     {
         $this->bundle->afterSubmit(new SubmitEvent($this->form));
-        $this->app->db->close();
+        $this->app->db->disconnect();
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     #[TestWith([FormLimiting::LIMIT_ONCE_PER_LOGGED_IN_USERS_ONLY])]
@@ -305,7 +283,7 @@ class ScopedDuplicateCheckTest extends TestCase
         $this->scope->setValue(null);
         $this->bundle->beforeSubmit($event = new SubmitEvent($this->form));
         self::assertTrue($event->isValid);
-        self::assertCount(0, $this->app->responseCookies);
+        self::assertCount(0, app(QueueingFactory::class)->getQueuedCookies());
     }
 
     public function testInvalidFieldAndDisabledStorageFailClosed(): void
@@ -359,7 +337,7 @@ class ScopedDuplicateCheckTest extends TestCase
         self::assertSame([], $this->form->getErrors());
         // Another request saves a vote while this request is still validating.
         $this->storeVote('product-a', userId: 42);
-        $mutex = $this->createMock(Mutex::class);
+        $mutex = $this->createMock(TestMutex::class);
         $mutex->expects(self::once())->method('acquire')->willReturn(true);
         $mutex->expects(self::once())->method('release')->willReturn(true);
         $this->app->mutex = $mutex;
@@ -370,7 +348,7 @@ class ScopedDuplicateCheckTest extends TestCase
 
     public function testMutexFailureRejectsWithoutSaving(): void
     {
-        $mutex = $this->createMock(Mutex::class);
+        $mutex = $this->createMock(TestMutex::class);
         $mutex->method('acquire')->willReturn(false);
         $mutex->expects(self::never())->method('release');
         $this->app->mutex = $mutex;
@@ -385,7 +363,7 @@ class ScopedDuplicateCheckTest extends TestCase
         $this->behavior->duplicateCheckScopeField = null;
         self::assertFalse(DuplicateCheckScope::isEnabled($this->form));
         $this->bundle->prepareVisitor(new FormLoadedEvent($this->form));
-        self::assertCount(0, $this->app->responseCookies);
+        self::assertCount(0, app(QueueingFactory::class)->getQueuedCookies());
         self::assertSame('form_posted_1', Cookies::getCookieName($this->form));
         $this->bundle->beforeSubmit($event = new SubmitEvent($this->form));
         self::assertTrue($event->isValid);
@@ -470,41 +448,47 @@ class ScopedDuplicateAppStub
     public ?int $userId = null;
     public array $loadedModules = [];
     public string $charset = 'UTF-8';
-    public CookieCollection $responseCookies;
 
-    public function __construct(public Connection $db, public Request $request, public User $user, public Mutex $mutex)
-    {
-        $this->responseCookies = new CookieCollection();
-    }
+    public function __construct(public Connection $db, public TestMutex $mutex) {}
 
-    public function getDb(): Connection
-    {
-        return $this->db;
-    }
-
-    public function getRequest(): Request
-    {
-        return $this->request;
-    }
-
-    public function getUser(): User
-    {
-        return $this->user;
-    }
-
-    public function getMutex(): Mutex
-    {
-        return $this->mutex;
-    }
-
-    public function getResponse(): self
+    public function getRequest(): self
     {
         return $this;
     }
 
-    public function getCookies(): CookieCollection
+    public function getIsCpRequest(): bool
     {
-        return $this->responseCookies;
+        return $this->cp;
+    }
+
+    public function getIsConsoleRequest(): bool
+    {
+        return $this->console;
+    }
+
+    public function getIsSecureConnection(): bool
+    {
+        return true;
+    }
+
+    public function getUserIP(): string
+    {
+        return '192.0.2.1';
+    }
+
+    public function getUser(): self
+    {
+        return $this;
+    }
+
+    public function getIdentity(): ?object
+    {
+        return null === $this->userId ? null : (object) ['id' => $this->userId];
+    }
+
+    public function getMutex(): TestMutex
+    {
+        return $this->mutex;
     }
 
     public function getConfig(): self
@@ -515,10 +499,5 @@ class ScopedDuplicateAppStub
     public function getGeneral(): object
     {
         return (object) ['defaultCookieDomain' => '', 'sameSiteCookieValue' => 'Lax'];
-    }
-
-    public function getSecurity(): Security
-    {
-        return new Security();
     }
 }

@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Bundles\Transformers\Builder\Form;
 
 use Carbon\Carbon;
 use CraftCms\Cms\Support\Facades\I18N;
+use CraftCms\Cms\Translation\Formatter;
 use CraftCms\Cms\User\Elements\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -11,7 +12,6 @@ use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\i18n\Formatter;
 
 #[CoversClass(FormTransformer::class)]
 class FormTransformerTest extends TestCase

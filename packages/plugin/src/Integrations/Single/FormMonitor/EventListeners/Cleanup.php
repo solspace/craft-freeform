@@ -43,9 +43,10 @@ class Cleanup extends FeatureBundle
         }
 
         $table = (string) config("queue.connections.{$connection}.table", 'jobs');
+        $databaseConnection = config("queue.connections.{$connection}.connection");
 
         try {
-            return Schema::hasTable($table);
+            return Schema::connection($databaseConnection)->hasTable($table);
         } catch (\Throwable) {
             return false;
         }

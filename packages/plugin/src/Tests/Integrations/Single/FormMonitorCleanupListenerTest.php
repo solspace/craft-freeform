@@ -73,15 +73,16 @@ class FormMonitorCleanupListenerTest extends TestCase
         }
     }
 
-    public function testDispatchesCleanupJobOnceWebRequestHasReadyQueueAndFreeLock(): void
+    public function testDispatchesCleanupJobUsingConfiguredQueueDatabase(): void
     {
-        Schema::create('jobs', static function (Blueprint $table): void {
+        config()->set('database.connections.testing_queue', config('database.connections.testing'));
+        Schema::connection('testing_queue')->create('jobs', static function (Blueprint $table): void {
             $table->increments('id');
         });
         config()->set('queue', [
             'default' => 'database',
             'connections' => [
-                'database' => ['driver' => 'database', 'table' => 'jobs'],
+                'database' => ['driver' => 'database', 'connection' => 'testing_queue', 'table' => 'jobs'],
             ],
         ]);
 

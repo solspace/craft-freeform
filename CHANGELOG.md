@@ -2,6 +2,9 @@
 
 ## 5.19.11 - Unreleased
 
+### Changed
+- Freeform now uses inline SVGs for control panel icons that previously depended on the hosted Font Awesome kit. [#2761](https://github.com/solspace/craft-freeform/pull/2761)
+
 ### Fixed
 - Fixed rating fields causing horizontal overflow on right-to-left pages. [#2756](https://github.com/solspace/craft-freeform/issues/2756)
 

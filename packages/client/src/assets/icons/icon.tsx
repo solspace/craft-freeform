@@ -29,8 +29,7 @@ const paths = {
   circleClose: `${circle}M9 9l6 6m0-6-6 6`,
   clock: `${circle}M12 7v5l3 2`,
   clipboard: `${clipboard}M8 11h8m-8 4h8`,
-  clipboardCheck:
-    "M9.25 5.25a2.75 2.75 0 1 1 5.5 0H17a2.5 2.5 0 0 1 2.5 2.5v12.5a2.5 2.5 0 0 1-2.5 2.5H7a2.5 2.5 0 0 1-2.5-2.5V7.75A2.5 2.5 0 0 1 7 5.25Zm2.75-.85a.85.85 0 1 0 0 1.7.85.85 0 1 0 0-1.7Zm-4.1 7.75a.85.85 0 0 0-1.2 1.2l1.65 1.65a.85.85 0 0 0 1.24-.04l3.25-3.9a.85.85 0 1 0-1.3-1.1l-2.65 3.17Zm6.6.35h2a.8.8 0 1 0 0-1.6h-2a.8.8 0 1 0 0 1.6Zm-6.2 4.7a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 1 0 0-2.3Zm3.7.35a.8.8 0 1 0 0 1.6h4.5a.8.8 0 1 0 0-1.6Z",
+  clipboardCheck: `${clipboard}M7.75 11.5l1.4 1.4 2.3-2.6m1.8 1.45H16M8.5 16h.1m3.15 0H16`,
   close: "m6 6 12 12M18 6 6 18",
   code: "m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16",
   branch:
@@ -72,7 +71,7 @@ const paths = {
   plug: "M8 2.75v5m8-5v5M5 7.75h14m-1 0v3.5a6 6 0 0 1-12 0v-3.5M12 17.25v4",
   plus: "M12 4v16M4 12h16",
   rotate: "M20 8a8 8 0 0 0-14-2L3 9m0-5v5h5m-4 7a8 8 0 0 0 14 2l3-3m0 5v-5h-5",
-  refresh: "M20 11a8 8 0 1 0-1.5 6m1.5-6V5m0 6h-6",
+  refresh: "M19.25 18.5a8.5 8.5 0 1 1 0-12M15 6.5h4.25V2.25",
   shield,
   star: "m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z",
   starWarning: "m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1zM12 8v4m0 3v.1",
@@ -104,12 +103,7 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
-const solidIcons = new Set<IconName>([
-  "clipboardCheck",
-  "gripDots",
-  "send",
-  "spinner",
-]);
+const solidIcons = new Set<IconName>(["gripDots", "send", "spinner"]);
 const secondary: Partial<Record<IconName, { path: string; opacity: number }>> =
   {
     gearCode: { path: gearOutline, opacity: 0.23 },

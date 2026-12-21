@@ -1,4 +1,5 @@
+{% set sharedIcons = source('freeform/_components/icon-paths.json')|json_decode %}
 <summary>
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 4 4 4-4 4"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path transform="rotate(-90 12 12)" d="{{ sharedIcons.chevronDown }}"/></svg>
     <span>{{ label }}</span>
 </summary>

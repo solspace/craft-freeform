@@ -1,6 +1,7 @@
 import { useAppDispatch } from "@editor/store";
 import { removeNotification } from "@editor/store/thunks/notifications";
 import type { Notification } from "@ff-client/types/notifications";
+import translate from "@ff-client/utils/translations";
 import type React from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -18,6 +19,7 @@ export const Remove: React.FC<Props> = ({ notification }) => {
   return (
     <RemoveButtonWrapper
       type="button"
+      aria-label={translate("Remove notification")}
       onClick={() => {
         dispatch(removeNotification(notification));
         navigate("..");

@@ -355,6 +355,7 @@ class Craft6TemplateErrorsTest extends TestCase
                 'freeform/_layouts/settings' => '{% block content %}{% endblock %}',
                 'freeform/_components/cp-forms' => $macros,
                 'freeform/_components/env-fields' => $macros,
+                'freeform/_components/icon-paths.json' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/icon-paths.json'),
                 'freeform/_components/measurement' => '{% macro input(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}{% macro field(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}',
                 'freeform/_components/settings-cards' => '{% macro compactChoice(config) %}{% endmacro %}{% macro choice(config) %}{% endmacro %}{% macro field(config) %}{% endmacro %}',
                 'freeform/_components/settings-heading' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/settings-heading.twig'),
@@ -372,6 +373,7 @@ class Craft6TemplateErrorsTest extends TestCase
             })(),
         ]));
         $twig->addFilter(new TwigFilter('t', static fn (string $text): string => $text));
+        $twig->addFilter(new TwigFilter('json_decode', static fn (string $json): array => json_decode($json, true, flags: \JSON_THROW_ON_ERROR)));
         $twig->addFilter(new TwigFilter('implementsClass', static fn (mixed $item, string $class): bool => $item instanceof $class));
         $twig->addFilter(new TwigFilter('kebab', static fn (string $text): string => Str::kebab($text)));
         $twig->addFunction(new TwigFunction('svg', static fn (string $path): string => ''));

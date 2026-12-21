@@ -1,3 +1,4 @@
+import { Chevron } from "@ff-client/assets/icons/icon";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import {
@@ -32,17 +33,6 @@ export type BuilderTab = {
   end?: boolean;
   errors?: boolean;
 };
-
-const Chevron = () => (
-  <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
-    <path
-      d="m1 1 4 4 4-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-    />
-  </svg>
-);
 
 export function TabsNavigation({
   tabs,
@@ -185,7 +175,12 @@ export function TabsNavigation({
             })}
           >
             <span>{translate("More")}</span>
-            <Chevron />
+            <Chevron
+              width="10"
+              height="6"
+              viewBox="4.5 7.5 15 9"
+              strokeWidth="2.25"
+            />
           </MoreButton>
         )}
       </TabsWrapper>
@@ -199,7 +194,12 @@ export function TabsNavigation({
         ))}
         <span className={classes(tabs.some((tab) => tab.errors) && "errors")}>
           <span>{translate("More")}</span>
-          <Chevron />
+          <Chevron
+            width="10"
+            height="6"
+            viewBox="4.5 7.5 15 9"
+            strokeWidth="2.25"
+          />
         </span>
       </TabMeasurements>
       {open && overflow.length > 0 && (

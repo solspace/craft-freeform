@@ -1,5 +1,6 @@
 import { FormErrorList } from "@components/form-controls/error-list";
 import type { ControlType } from "@components/form-controls/types";
+import { Chevron } from "@ff-client/assets/icons/icon";
 import type { Property } from "@ff-client/types/properties";
 import { useId, useState } from "react";
 import styled from "styled-components";
@@ -118,17 +119,7 @@ export function DisclosureControl({
         disabled={disabled}
         onClick={toggle}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m6 4 4 4-4 4" />
-        </svg>
+        <Chevron direction="right" width="16" height="16" strokeWidth="2.7" />
         <span id={`${id}-title`}>{property.label}</span>
         {property.instructions && (
           <span className="disclosure-description" id={`${id}-description`}>

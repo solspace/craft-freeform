@@ -1,3 +1,4 @@
+import { Icon } from "@ff-client/assets/icons/icon";
 import type { FieldType } from "@ff-client/types/fields";
 import translate from "@ff-client/utils/translations";
 import {
@@ -70,18 +71,7 @@ export function WizardFieldInsert({
           },
         })}
       >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 14 14"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M7 2v10M2 7h10" />
-        </svg>
+        <Icon name="plus" width="14" height="14" strokeWidth="2.25" />
       </button>
       {open && (
         <FloatingPortal>

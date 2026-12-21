@@ -28,7 +28,7 @@ export const ConnectionChecksPanel = styled.section`
     color: ${colors.link};
     font-size: 16px;
 
-    > i { line-height: 1; }
+    > svg[data-freeform-icon] { line-height: 1; }
   }
 
   h3 {
@@ -73,7 +73,7 @@ export const ConnectionChecksPanel = styled.section`
       cursor: default;
     }
 
-    > i { font-size: 12px; line-height: 1; }
+    > svg[data-freeform-icon] { font-size: 12px; line-height: 1; }
   }
 
   .ff-checks-progress {
@@ -94,7 +94,7 @@ export const ConnectionChecksPanel = styled.section`
       font-size: 13px;
       font-weight: 600;
 
-      > i { flex: none; line-height: 1; }
+      > svg[data-freeform-icon] { flex: none; line-height: 1; }
     }
   }
 
@@ -111,11 +111,11 @@ export const ConnectionChecksPanel = styled.section`
     font-weight: 600;
     list-style: none;
 
-    > i { font-size: 10px; line-height: 1; }
+    > svg[data-freeform-icon] { font-size: 10px; line-height: 1; }
     &::-webkit-details-marker { display: none; }
   }
 
-  details[open] > summary > i { transform: rotate(180deg); }
+  details[open] > summary > svg[data-freeform-icon] { transform: rotate(180deg); }
 
   ul {
     display: grid;
@@ -144,14 +144,14 @@ export const ConnectionChecksPanel = styled.section`
     gap: 7px;
     min-width: 0;
 
-    > span, > i {
+    > span, > svg[data-freeform-icon] {
       display: grid;
       flex: 0 0 16px;
       place-items: center;
     }
 
     svg { width: 14px; height: 14px; }
-    > i { color: ${colors.muted}; font-size: 12px; line-height: 1; }
+    > svg[data-freeform-icon] { color: ${colors.muted}; font-size: 12px; line-height: 1; }
   }
 
   li > small { color: ${colors.muted}; }

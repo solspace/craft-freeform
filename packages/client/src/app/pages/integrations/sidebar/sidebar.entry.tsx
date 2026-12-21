@@ -1,4 +1,5 @@
 import config from "@config/freeform/freeform.config";
+import { Icon as InlineIcon } from "@ff-client/assets/icons/icon";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import DOMPurify from "dompurify";
@@ -87,7 +88,7 @@ export const EntryComponent: FC<Props> = ({
         )}
         {!entry.type.iconSvg && (
           <Icon>
-            <i className="fa-solid fa-cog" />
+            <InlineIcon name="gear" />
           </Icon>
         )}
 

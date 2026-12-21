@@ -3,6 +3,7 @@ import config from "@config/freeform/freeform.config";
 import { useLastTab } from "@editor/builder/tabs/tabs.hooks";
 import { useAppDispatch } from "@editor/store";
 import { addNewNotification } from "@editor/store/thunks/notifications";
+import { Icon as InlineIcon } from "@ff-client/assets/icons/icon";
 import type { NotificationType } from "@ff-client/types/notifications";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
@@ -50,7 +51,7 @@ export const NotificationTypeItem: React.FC<PropsWithChildren<Props>> = ({
             target="_blank"
           >
             <Icon className={classes("disabled-icon")}>
-              <i className="fa-thin fa-star-exclamation" />
+              <InlineIcon name="starWarning" />
             </Icon>
             <span className={classes("edition-label")}>
               {translate("Upgrade to {edition} to enable.", {

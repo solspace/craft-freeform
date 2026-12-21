@@ -14,7 +14,7 @@ use Solspace\Freeform\Services\ClientAssetsService;
 /**
  * Craft 6 asset definition replacing {@see FreeformClientBundle}.
  *
- * Registers fonts + Font Awesome via {@see ResourceUrlHelper}, then the Vite client graph via
+ * Registers the shared fonts via {@see ResourceUrlHelper}, then the Vite client graph via
  * {@see ClientAssetsService} onto {@see HtmlStack} (no Yii AssetBundle).
  */
 final class FreeformClientLegacyAsset implements LegacyAssetInterface
@@ -39,14 +39,9 @@ final class FreeformClientLegacyAsset implements LegacyAssetInterface
     /** @return array{HtmlStackClientView, string, string, string} */
     private function clientAssetArguments(HtmlStack $htmlStack): array
     {
-        foreach ([
-            'css/shared/fonts.css',
-            'https://kit.fontawesome.com/0e31cd79e9.css',
-        ] as $stylesheet) {
-            $url = AbstractFreeformLegacyAsset::resolveUrl($stylesheet);
-            if ($url) {
-                $htmlStack->cssFile($url);
-            }
+        $url = AbstractFreeformLegacyAsset::resolveUrl('css/shared/fonts.css');
+        if ($url) {
+            $htmlStack->cssFile($url);
         }
 
         return [

@@ -1,3 +1,4 @@
+import { Icon, type IconName } from "@ff-client/assets/icons/icon";
 import { colors } from "@ff-client/styles/variables";
 import type { FC } from "react";
 import styled from "styled-components";
@@ -17,9 +18,7 @@ export const Attachments: FC<Props> = ({ attachments }) => {
     <div>
       {attachments.map((attachment, index) => (
         <Item key={index}>
-          <i
-            className={`fa-regular fa-file-${getIconType(attachment.filename)}`}
-          />
+          <Icon name={getIconType(attachment.filename)} />
           <span>{attachment.filename}</span>
           <Size>{attachment.size}</Size>
         </Item>
@@ -40,12 +39,12 @@ const Size = styled.span`
   color: ${colors.gray250};
 `;
 
-const getIconType = (filename: string): string => {
+const getIconType = (filename: string): IconName => {
   const extension = filename.split(".").pop()?.toLowerCase();
-  let iconType: string;
+  let iconType: IconName;
   switch (extension) {
     case "pdf":
-      iconType = "pdf";
+      iconType = "filePdf";
       break;
 
     case "jpg":
@@ -53,19 +52,19 @@ const getIconType = (filename: string): string => {
     case "png":
     case "gif":
     case "webp":
-      iconType = "image";
+      iconType = "fileImage";
       break;
 
     case "xlsx":
-      iconType = "spreadsheet";
+      iconType = "fileSheet";
       break;
 
     case "doc":
-      iconType = "doc";
+      iconType = "fileDoc";
       break;
 
     case "ppt":
-      iconType = "ppt";
+      iconType = "fileSlides";
       break;
 
     default:

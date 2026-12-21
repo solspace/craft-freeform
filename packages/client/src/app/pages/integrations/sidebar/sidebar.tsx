@@ -1,4 +1,5 @@
 import { Search } from "@components/search/search";
+import { Icon } from "@ff-client/assets/icons/icon";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
 import { createElement, useState } from "react";
@@ -77,7 +78,7 @@ export const Sidebar: FC = () => {
       <SearchWrapper>
         <StatusNavigationItem as="div">
           <NavLink to="/integrations" end>
-            <i className="fa-solid fa-list-check" aria-hidden="true" />
+            <Icon name="listCheck" aria-hidden="true" />
             <span>{translate("Integration Status")}</span>
             {statusKnown && count > 0 && (
               <>

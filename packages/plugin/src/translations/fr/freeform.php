@@ -2491,6 +2491,7 @@ return array_merge(require __DIR__.'/wizard.php', require __DIR__.'/logging.php'
     'Since' => 'Depuis',
     'Purchase SolspaceAI Credits' => 'Acheter des crédits SolspaceAI',
     'Currency' => 'Devise',
+    'Most Popular' => 'Le plus populaire',
     'Credit plan' => 'Plan de crédits',
     'Credit package for SolspaceAI usage.' => 'Pack de crédits pour l’utilisation de SolspaceAI.',
     'Loading...' => 'Chargement...',

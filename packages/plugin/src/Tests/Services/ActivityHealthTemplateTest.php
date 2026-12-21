@@ -26,7 +26,12 @@ class ActivityHealthTemplateTest extends TestCase
     {
         $warnings ??= $errors ? 2 : 0;
         $hasIssues = $errors || $warnings;
-        $twig = new Environment(new ArrayLoader(['health' => file_get_contents(__DIR__.'/../../templates/_widgets/activity-health/body.html'), 'freeform/_components/status-icon' => file_get_contents(__DIR__.'/../../templates/_components/status-icon.twig')]), ['strict_variables' => true, 'autoescape' => 'html']);
+        $twig = new Environment(new ArrayLoader([
+            'health' => file_get_contents(__DIR__.'/../../templates/_widgets/activity-health/body.html'),
+            'freeform/_components/status-icon' => file_get_contents(__DIR__.'/../../templates/_components/status-icon.twig'),
+            'freeform/_components/icon-paths.json' => file_get_contents(__DIR__.'/../../templates/_components/icon-paths.json'),
+        ]), ['strict_variables' => true, 'autoescape' => 'html']);
+        $twig->addFilter(new TwigFilter('json_decode', static fn (string $json): array => json_decode($json, true, flags: \JSON_THROW_ON_ERROR)));
         $twig->addGlobal('craft', ['freeform' => new class {
             public function statusIconUrl(): string
             {

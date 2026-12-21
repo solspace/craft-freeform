@@ -5,6 +5,7 @@ import {
 } from "@components/modals/modal.styles";
 import type { ModalContainerProps } from "@components/modals/modal.types";
 import config, { Edition } from "@config/freeform/freeform.config";
+import { Icon } from "@ff-client/assets/icons/icon";
 import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import { useFocusAfterPaint } from "@ff-client/hooks/use-focus-after-paint";
 import translate from "@ff-client/utils/translations";
@@ -165,19 +166,7 @@ export function FormLimitModal({
             rel="noopener noreferrer"
           >
             {translate("Compare editions")}
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5" />
-            </svg>
+            <Icon name="external" width="14" height="14" strokeWidth="1.75" />
           </a>
         )}
       </ModalFooter>

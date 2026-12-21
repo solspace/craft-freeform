@@ -23,6 +23,7 @@ class ActivityAlertTemplateTest extends TestCase
         $twig = new Environment(new ArrayLoader([
             'banner' => file_get_contents(__DIR__.'/../../templates/_components/log-alert.twig'),
             'freeform/_components/status-icon' => file_get_contents(__DIR__.'/../../templates/_components/status-icon.twig'),
+            'freeform/_components/icon-paths.json' => file_get_contents(__DIR__.'/../../templates/_components/icon-paths.json'),
         ]), ['strict_variables' => true, 'autoescape' => 'html']);
         $twig->addGlobal('craft', ['freeform' => new class {
             public function statusIconUrl(): string
@@ -31,6 +32,7 @@ class ActivityAlertTemplateTest extends TestCase
             }
         }]);
         $twig->addFilter(new TwigFilter('t', static fn ($text, $category, $params = []) => strtr($text, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($params)), array_values($params)))));
+        $twig->addFilter(new TwigFilter('json_decode', static fn (string $json): array => json_decode($json, true, flags: \JSON_THROW_ON_ERROR)));
         $twig->addFilter(new TwigFilter('number', static fn ($number) => $number));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path, $params = []) => '/admin/'.$path.'?'.http_build_query($params)));
         $html = $twig->render('banner', ['counts' => ['error' => $errors, 'warning' => $warnings], 'retentionDays' => $days]);

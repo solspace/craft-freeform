@@ -1,3 +1,4 @@
+import { Icon } from "@ff-client/assets/icons/icon";
 import type React from "react";
 import type { PropsWithChildren } from "react";
 
@@ -60,7 +61,7 @@ export const Progress: React.FC<PropsWithChildren<Props>> = ({
       {!errors?.length && (
         <DoneWrapper style={doneAnimation}>
           <Done>
-            <i className="fa-sharp fa-solid fa-check" />
+            <Icon name="check" />
             <span>{finishLabel}</span>
           </Done>
         </DoneWrapper>

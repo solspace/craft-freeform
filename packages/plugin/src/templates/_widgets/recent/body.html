@@ -1,3 +1,4 @@
+{% set sharedIcons = source('freeform/_components/icon-paths.json')|json_decode %}
 {% do craft.freeform.registerSoftAssets('Solspace\\Freeform\\Library\\Resources\\Widgets\\RecentLegacyAsset') %}
 {% set ID = 'freeform-recent-' ~ random() %}
 <div id="{{ ID }}" class="freeform-recent" data-widget-id="{{ widgetId }}" data-form-filter="{{ selectedFormId ?? '' }}" data-locale="{{ language }}" data-time-zone="{{ craft.timezone() }}" data-refresh-error="{{ 'Could not refresh submissions. Please try again.'|t('freeform') }}" data-refreshed-label="{{ 'Submissions refreshed.'|t('freeform') }}" data-page-size="{{ pageSize }}" data-summary-label="{{ '{start}–{end} of {total} recent'|t('freeform') }}" data-newest-label="{{ 'Show newest first'|t('freeform') }}" data-oldest-label="{{ 'Show oldest first'|t('freeform') }}">
@@ -34,8 +35,8 @@
             <div class="freeform-recent-pagination" data-recent-pagination hidden>
                 <span class="light" data-recent-summary aria-live="polite"></span>
                 <div class="freeform-recent-paging-buttons" data-recent-paging-buttons hidden>
-                    <button type="button" class="btn freeform-recent-icon-button" data-recent-previous aria-label="{{ 'Previous submissions'|t('freeform') }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
-                    <button type="button" class="btn freeform-recent-icon-button" data-recent-next aria-label="{{ 'Next submissions'|t('freeform') }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+                    <button type="button" class="btn freeform-recent-icon-button" data-recent-previous aria-label="{{ 'Previous submissions'|t('freeform') }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="rotate(90 12 12)" d="{{ sharedIcons.chevronDown }}"/></svg></button>
+                    <button type="button" class="btn freeform-recent-icon-button" data-recent-next aria-label="{{ 'Next submissions'|t('freeform') }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="rotate(-90 12 12)" d="{{ sharedIcons.chevronDown }}"/></svg></button>
                 </div>
             </div>
         {% endif %}

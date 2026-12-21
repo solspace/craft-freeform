@@ -241,7 +241,7 @@ class PageButtons
     #[Section(
         handle: 'attributes',
         label: 'Attributes',
-        icon: __DIR__.'/SectionIcons/list.svg',
+        icon: __DIR__.'/../../../../Fields/SectionIcons/list.svg',
         order: 999,
     )]
     #[Limitation('layout.buttons')]

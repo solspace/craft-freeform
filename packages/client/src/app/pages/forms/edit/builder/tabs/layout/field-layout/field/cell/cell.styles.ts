@@ -39,13 +39,17 @@ export const LabelText = styled.div``;
 const iconSize = 16;
 export const LabelIcon = styled.div`
   fill: currentColor;
-  flex: 0 0 ${iconSize}px;
+  flex: 0 0 22px;
   position: relative;
-  top: 2px;
+  display: grid;
+  place-items: center;
 
-  width: ${iconSize}px;
-  height: ${iconSize}px;
+  width: 22px;
+  height: 18px;
+  margin-block-start: 2px;
   font-size: ${iconSize}px;
+  border-radius: var(--c-radius-sm);
+  color: var(--c-text-quiet);
   opacity: 0;
   transition: opacity 120ms ease-out;
 
@@ -57,11 +61,10 @@ export const LabelIcon = styled.div`
 export const Icon = styled(animated.div)`
   fill: currentColor;
   position: absolute;
-  left: 0;
-  top: 0;
 
   &,
   svg {
+    display: block;
     width: ${iconSize}px;
     height: ${iconSize}px;
     font-size: ${iconSize}px;
@@ -131,9 +134,15 @@ export const FieldCellWrapper = styled.div`
   }
 
   &:hover > ${Label} > ${LabelIcon},
-  &.active > ${Label} > ${LabelIcon},
-  &:focus-within > ${Label} > ${LabelIcon} {
-    opacity: 0.7;
+  &.active > ${Label} > ${LabelIcon} {
+    opacity: 1;
+  }
+
+  &:hover > ${Label} > ${LabelIcon}[data-loading='false'],
+  &:focus-within > ${Label} > ${LabelIcon}[data-loading='false'] {
+    opacity: 1;
+    background-color: var(--c-color-accent-fill-quiet);
+    color: var(--c-color-accent-on-quiet);
   }
 
   &.section-heading {

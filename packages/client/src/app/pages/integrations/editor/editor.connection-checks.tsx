@@ -1,3 +1,4 @@
+import { Icon } from "@ff-client/assets/icons/icon";
 import { QKIntegrations } from "@ff-client/queries/integrations";
 import translate from "@ff-client/utils/translations";
 import {
@@ -75,9 +76,7 @@ export const ConnectionChecks: FC<{
     <ConnectionChecksPanel aria-labelledby="integration-checks-heading">
       <header>
         <span className="ff-checks-icon" aria-hidden="true">
-          <i
-            className={`fa-solid ${connections.length ? "fa-clock" : "fa-circle-check"}`}
-          />
+          <Icon name={connections.length ? "clock" : "circleCheck"} />
         </span>
         <h3 id="integration-checks-heading">
           {connections.length
@@ -106,7 +105,7 @@ export const ConnectionChecks: FC<{
               checkAll.mutate(ready.map(({ id }) => Number(id)));
             }}
           >
-            <i className="fa-solid fa-rotate" aria-hidden="true" />
+            <Icon name="rotate" aria-hidden="true" />
             {translate(isChecking ? "Checking connections…" : "Check All")}
           </button>
         )}
@@ -120,7 +119,7 @@ export const ConnectionChecks: FC<{
             aria-label={translate("Connection checks")}
           />
           <p role="status">
-            <i className="fa-solid fa-circle-info" aria-hidden="true" />
+            <Icon name="info" aria-hidden="true" />
             {translate("{done} of {total} checks finished", {
               done: displayCount(checked),
               total: displayCount(total),
@@ -145,7 +144,7 @@ export const ConnectionChecks: FC<{
       {connections.length > 0 && (
         <details>
           <summary>
-            <i className="fa-solid fa-chevron-down" aria-hidden="true" />
+            <Icon name="chevronDown" aria-hidden="true" />
             {translate("Show connections")}
           </summary>
           <ul>
@@ -161,7 +160,7 @@ export const ConnectionChecks: FC<{
                         }}
                       />
                     ) : (
-                      <i className="fa-solid fa-plug" aria-hidden="true" />
+                      <Icon name="plug" aria-hidden="true" />
                     )}
                     {name}
                   </Link>

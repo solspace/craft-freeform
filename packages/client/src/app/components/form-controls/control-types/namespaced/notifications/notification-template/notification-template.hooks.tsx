@@ -1,3 +1,4 @@
+import { Icon } from "@ff-client/assets/icons/icon";
 import type { NotificationTemplateGroups } from "@ff-client/queries/notifications";
 import {
   useQueryFormNotificationTemplates,
@@ -65,7 +66,7 @@ export const useNotificationTemplates: UseNotificationTemplates = (
     if (templates.form) {
       collection.push({
         label: translate("Form Templates"),
-        icon: <i className="fa-solid fa-file" />,
+        icon: <Icon name="file" />,
         children: templates.form.map((template) => ({
           label: template.name,
           value: String(template.id),
@@ -76,7 +77,7 @@ export const useNotificationTemplates: UseNotificationTemplates = (
     if (templates.global) {
       collection.push({
         label: translate("Shared Templates"),
-        icon: <i className="fa-solid fa-earth-americas" />,
+        icon: <Icon name="globe" />,
         children: templates.global.map((template) => ({
           label: template.name,
           value: String(template.id),

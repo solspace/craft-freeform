@@ -1,3 +1,4 @@
+{% set sharedIcons = source('freeform/_components/icon-paths.json')|json_decode %}
 {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 {% set showAllOption = showAllOption ?? false %}
 {% set selectedOptions = options|filter(option => values == '*' or option.value in values) %}
@@ -20,7 +21,7 @@
                     {{ countLabel|replace({'{count}': selectedOptions|length}) }}
                 {% endif %}
             </span>
-            <svg class="ff-export-checklist-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg>
+            <svg class="ff-export-checklist-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" focusable="false"><path d="{{ sharedIcons.chevronDown }}"/></svg>
         </button>
         <div class="pane ff-export-checklist-panel" data-checklist-options hidden>
             {{ forms.checkboxSelectFromConfig({

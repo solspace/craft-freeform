@@ -1,3 +1,4 @@
+import { Chevron } from "@ff-client/assets/icons/icon";
 import type { ReactNode } from "react";
 import { useId } from "react";
 
@@ -38,20 +39,13 @@ export const FormListDisclosure = ({
           {icon}
           <span>{title}</span>
           {count !== undefined && <Count>{count}</Count>}
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
+          <Chevron
+            direction="right"
+            width={undefined}
+            height={undefined}
             className="archive-chevron"
-          >
-            <path
-              d="m6 4 4 4-4 4"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+            strokeWidth="2.25"
+          />
         </Button>
       </h2>
       <section

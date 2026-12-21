@@ -1,6 +1,8 @@
+import { Chevron } from "@ff-client/assets/icons/icon";
 import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import type { FormCardDays } from "@ff-client/types/forms";
 import translate from "@ff-client/utils/translations";
+import sharedPaths from "@ff-icons/shared-paths";
 import {
   autoUpdate,
   FloatingFocusManager,
@@ -126,15 +128,7 @@ export const ChartPeriodMenu = ({
         {...getReferenceProps()}
       >
         <span id={labelId}>{translate("{days} days", { days })}</span>
-        <svg
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="m2 4 4 4 4-4" />
-        </svg>
+        <Chevron width="12" height="12" viewBox="3 3 18 18" strokeWidth="2.5" />
       </ToolbarMenuTrigger>
       {open && (
         <FloatingPortal>
@@ -180,7 +174,10 @@ export const ChartPeriodMenu = ({
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         >
-                          <path d="m3 8 3 3 7-7" />
+                          <path
+                            d={sharedPaths.check}
+                            transform="scale(.6666667)"
+                          />
                         </svg>
                       )}
                     </Choice>

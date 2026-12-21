@@ -13,7 +13,6 @@ import {
   MetricsTableHeaderCell,
   MetricsTableRow,
   MetricsTableScroll,
-  SectionDescription,
   SectionTitle,
 } from "./ai.dashboard.styles";
 import {
@@ -27,17 +26,28 @@ import { formatAiDate } from "./ai.utils";
 const PlansCardsGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--c-spacing-lg);
+  gap: var(--c-spacing-md);
 `;
 
-const PlanCard = styled.section`
+const PlanCard = styled.section<{ $suggested?: boolean }>`
   border: 1px solid var(--c-color-neutral-border-quiet);
   border-radius: var(--c-radius-md);
   background: var(--c-surface-default);
-  padding: var(--c-spacing-lg);
+  padding: var(--c-spacing-md);
   display: flex;
   flex-direction: column;
   gap: var(--c-spacing-md);
+  min-inline-size: 0;
+
+  ${({ $suggested }) =>
+    $suggested && "border-color: var(--c-color-accent-border-normal);"}
+`;
+
+const PlanHeader = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--c-spacing-xs) var(--c-spacing-sm);
 `;
 
 const PlanName = styled.h2`
@@ -47,7 +57,7 @@ const PlanName = styled.h2`
 `;
 
 const PlanDescription = styled.p`
-  margin: 0 0 var(--c-spacing-md);
+  margin: 0;
   color: var(--c-text-quiet);
   line-height: 1.5;
 `;
@@ -69,12 +79,12 @@ const PlanCredits = styled.div`
 `;
 
 const PlanButtonRow = styled.div`
-  margin-top: var(--c-spacing-md);
+  display: flex;
 `;
 
 const PaymentHistorySection = styled.section`
-  margin-top: var(--c-spacing-xl);
-  padding-top: var(--c-spacing-lg);
+  margin-top: var(--c-spacing-lg);
+  padding-top: var(--c-spacing-md);
   border-top: 1px solid var(--c-color-neutral-border-quiet);
 `;
 
@@ -235,10 +245,18 @@ export const AiPlansModal: React.FC<{ closeModal: () => void }> = ({
         ) : (
           <PlansCardsGrid>
             {(plans?.bundles ?? []).map((bundle) => (
-              <PlanCard key={bundle.key}>
-                <PlanName>
-                  {(bundle.name || "").trim() || translate("Credit plan")}
-                </PlanName>
+              <PlanCard key={bundle.key} $suggested={bundle.suggested}>
+                <PlanHeader>
+                  <PlanName>
+                    {(bundle.name || "").trim() || translate("Credit plan")}
+                  </PlanName>
+                  {bundle.suggested &&
+                    React.createElement(
+                      "craft-badge",
+                      { fill: "blue" },
+                      translate("Most Popular"),
+                    )}
+                </PlanHeader>
                 <PlanDescription>
                   {(bundle.description || "").trim() ||
                     translate("Credit package for SolspaceAI usage.")}
@@ -292,9 +310,6 @@ export const AiPlansModal: React.FC<{ closeModal: () => void }> = ({
         )}
         <PaymentHistorySection>
           <SectionTitle>{translate("Recent Payments")}</SectionTitle>
-          <SectionDescription>
-            {translate("Your recent SolspaceAI credit purchase history.")}
-          </SectionDescription>
           {showPaymentsSkeleton ? (
             <MetricsTableScroll>
               <MetricsTable>

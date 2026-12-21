@@ -9,6 +9,7 @@ import type { Field as FieldPropType } from "@editor/store/slices/layout/fields"
 import { fieldThunks } from "@editor/store/thunks/fields";
 import { Fields } from "@ff-client/types/field.classes";
 import translate from "@ff-client/utils/translations";
+import { CompactTrash } from "@ff-icons/actions/trash";
 import type React from "react";
 import { memo, useCallback, useMemo } from "react";
 import { DragPreviewImage } from "react-dnd";
@@ -101,6 +102,7 @@ export const Field: React.FC<Props> = memo(
             {canDuplicate && (
               <DuplicateButton
                 active
+                aria-label={translate("Duplicate field")}
                 onClick={() => {
                   dispatch(contextActions.unfocus());
                   dispatch(fieldThunks.duplicate(field, row));
@@ -109,6 +111,8 @@ export const Field: React.FC<Props> = memo(
             )}
             <RemoveButton
               active
+              aria-label={translate("Delete field")}
+              icon={<CompactTrash />}
               onClick={() => {
                 confirmDelete({
                   title: translate("Delete field?"),

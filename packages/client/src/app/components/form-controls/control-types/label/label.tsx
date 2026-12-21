@@ -2,6 +2,7 @@ import { FormErrorList } from "@components/form-controls/error-list";
 import type { ControlType } from "@components/form-controls/types";
 import type { LabelProperty } from "@ff-client/types/properties";
 import classes from "@ff-client/utils/classes";
+import translate from "@ff-client/utils/translations";
 import type React from "react";
 import { useRef, useState } from "react";
 
@@ -17,11 +18,12 @@ const Label: React.FC<ControlType<LabelProperty>> = ({
 }) => {
   const [hover, setHover] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [focused, setFocused] = useState(false);
   const { handle } = property;
 
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const editButtonAnimation = useEditButtonAnimations(hover);
+  const editButtonAnimation = useEditButtonAnimations(hover || focused);
 
   return (
     <EditableLabelWrapper className={classes(errors?.length > 0 && "errors")}>
@@ -46,6 +48,7 @@ const Label: React.FC<ControlType<LabelProperty>> = ({
         <LabelElement
           onClick={() => {
             setEdit(true);
+            setFocused(false);
             setHover(false);
             setTimeout(() => {
               inputRef.current?.focus();
@@ -56,7 +59,13 @@ const Label: React.FC<ControlType<LabelProperty>> = ({
         >
           <span>
             <span>{value}</span>
-            <EditButton style={editButtonAnimation}>
+            <EditButton
+              type="button"
+              aria-label={translate("Edit {label}", { label: property.label })}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              style={editButtonAnimation}
+            >
               <EditIcon />
             </EditButton>
           </span>

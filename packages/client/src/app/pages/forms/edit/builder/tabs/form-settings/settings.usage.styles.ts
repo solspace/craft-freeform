@@ -29,7 +29,7 @@ export const UsageHeader = styled.div`
   h1 { padding: 0; }
   .copy-action { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; white-space: nowrap; }
-  .btn i { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; line-height: 1; }
+  .btn svg[data-freeform-icon] { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; line-height: 1; }
 `;
 
 export const Metrics = styled.div`
@@ -77,7 +77,7 @@ export const Metrics = styled.div`
     background: light-dark(var(--metric-tint), color-mix(in srgb, var(--metric-accent) 12%, var(--pane-bg, white)));
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 2%);
   }
-  .metric-icon i { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; font-size: 14px; line-height: 1; }
+  .metric-icon svg[data-freeform-icon] { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; font-size: 14px; line-height: 1; }
 
   @media (min-width: 1751px) {
     &[data-rules-hidden='true'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }

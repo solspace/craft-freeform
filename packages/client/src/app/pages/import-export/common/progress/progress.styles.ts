@@ -26,7 +26,7 @@ export const Done = styled.div`
   font-size: 16px;
   font-weight: bold;
 
-  i {
+  svg[data-freeform-icon] {
     font-size: 18px;
   }
 `;

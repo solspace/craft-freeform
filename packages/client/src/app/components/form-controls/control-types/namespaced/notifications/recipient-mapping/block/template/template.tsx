@@ -1,4 +1,5 @@
 import { Dropdown } from "@components/elements/custom-dropdown/dropdown";
+import { Icon } from "@ff-client/assets/icons/icon";
 import type { OptionCollection } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
@@ -25,7 +26,7 @@ export const Template: React.FC<Props> = ({ id, onChange }) => {
   if (templates?.form) {
     options.push({
       label: translate("Form Templates"),
-      icon: <i className="fa-regular fa-clipboard-list-check"></i>,
+      icon: <Icon name="clipboardCheck" />,
       children: templates.form.map((template) => ({
         label: template.name,
         value: template.id as string,
@@ -36,7 +37,7 @@ export const Template: React.FC<Props> = ({ id, onChange }) => {
   if (templates?.global) {
     options.push({
       label: translate("Shared Templates"),
-      icon: <i className="fa-solid fa-earth-americas" />,
+      icon: <Icon name="globe" />,
       children: templates.global.map((template) => ({
         label: template.name,
         value: template.id as string,

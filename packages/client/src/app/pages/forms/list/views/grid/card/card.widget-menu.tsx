@@ -1,6 +1,8 @@
 import config from "@config/freeform/freeform.config";
+import { Chevron, Icon } from "@ff-client/assets/icons/icon";
 import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import translate from "@ff-client/utils/translations";
+import sharedPaths from "@ff-icons/shared-paths";
 import {
   autoUpdate,
   FloatingFocusManager,
@@ -36,7 +38,7 @@ const choices = [
   {
     type: "recent",
     label: "Recent Submissions",
-    path: "M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01",
+    path: sharedPaths.list,
   },
   {
     type: "quick-form",
@@ -51,7 +53,7 @@ const choices = [
   {
     type: "integration-status",
     label: "Integration Status",
-    path: "M12 3 2.5 20h19L12 3ZM12 9v4m0 3h.01",
+    path: sharedPaths.triangleWarning,
   },
 ] as const;
 
@@ -88,26 +90,9 @@ export const WidgetTypeMenu = ({
         ref={refs.setReference}
         {...getReferenceProps()}
       >
-        <svg
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-        >
-          <path d="M6 1v10M1 6h10" />
-        </svg>
+        <Icon name="plus" width="12" height="12" strokeWidth="3" />
         {translate("Widgets")}
-        <svg
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="m2 4 4 4 4-4" />
-        </svg>
+        <Chevron width="12" height="12" viewBox="3 3 18 18" strokeWidth="2.5" />
       </ToolbarMenuTrigger>
       {open && (
         <FloatingPortal>

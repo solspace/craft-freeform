@@ -1,10 +1,11 @@
+{% set sharedIcons = source('freeform/_components/icon-paths.json')|json_decode %}
 {% set previewLimit = 4 %}
 <div class="ff-merge-option-preview">
     <span class="ff-merge-option-preview-count">{{ '{count, plural, one{Add # option} other{Add # options}}'|t('freeform', {count: options|length}) }}</span>
     <ul class="ff-merge-option-preview-list" role="list">
         {% for option in options|slice(0, previewLimit) %}
             <li class="ff-merge-option-preview-chip">
-                <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 3v6M3 6h6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" aria-hidden="true"><path d="{{ sharedIcons.plus }}"/></svg>
                 <span>{{ option.label ?: option.value }}</span>
                 {% if option.label and option.value != option.label %}<code>{{ option.value }}</code>{% endif %}
             </li>

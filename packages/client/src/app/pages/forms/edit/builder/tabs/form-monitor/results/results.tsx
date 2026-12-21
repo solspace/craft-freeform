@@ -3,6 +3,7 @@ import {
   Tooltip,
   type TooltipProps,
 } from "@components/elements/tooltip/tooltip";
+import { Chevron } from "@ff-client/assets/icons/icon";
 import { useHover } from "@ff-client/hooks/use-hover";
 import type {
   FormTest,
@@ -545,17 +546,33 @@ export const FMResults: React.FC = () => {
         <PaginationContainer>
           <PaginationNav aria-label="test results pagination">
             <PageButton
-              className="prev-page"
+              type="button"
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
+              aria-label={translate("Previous Page")}
               title={translate("Previous Page")}
-            />
+            >
+              <Chevron
+                direction="left"
+                width={14}
+                height={14}
+                strokeWidth={2.25}
+              />
+            </PageButton>
             <PageButton
-              className="next-page"
+              type="button"
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
+              aria-label={translate("Next Page")}
               title={translate("Next Page")}
-            />
+            >
+              <Chevron
+                direction="right"
+                width={14}
+                height={14}
+                strokeWidth={2.25}
+              />
+            </PageButton>
           </PaginationNav>
           <PageInfo>
             {translate("Showing")} {startIndex + 1}-

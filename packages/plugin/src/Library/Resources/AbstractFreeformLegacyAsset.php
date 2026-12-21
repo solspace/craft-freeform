@@ -13,7 +13,7 @@ use Solspace\Freeform\Library\Helpers\ResourceUrlHelper;
  * Publishes Freeform CP JS/CSS via {@see HtmlStack} + {@see ResourceUrlHelper}
  * (direct HtmlStack registration).
  *
- * Absolute http(s) stylesheet URLs are registered as-is (e.g. Font Awesome kit CSS).
+ * Absolute http(s) stylesheet URLs are registered as-is.
  */
 abstract class AbstractFreeformLegacyAsset implements LegacyAssetInterface
 {

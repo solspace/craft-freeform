@@ -82,9 +82,15 @@ export const FieldWrapper = styled(animated.div)`
     }
   }
 
-  &:hover {
-    background-color: light-dark(${colors.gray200}, var(--ui-control-hover-bg-color, ${colors.gray200}));
-    border-color: ${colors.inputBorder};
+  &:hover:not(.active, .read-only, .has-rule) {
+    background-color: var(--c-color-neutral-fill-quiet);
+    border-color: var(--c-color-neutral-border-normal);
+    color: var(--c-color-neutral-on-quiet);
+  }
+
+  &.has-rule:hover:not(.active, .read-only) {
+    background-color: var(--c-color-success-fill-quiet);
+    color: var(--c-color-success-on-quiet);
   }
 
   &.active {
@@ -120,9 +126,5 @@ export const FieldWrapper = styled(animated.div)`
       cursor: default;
     }
 
-    &:hover {
-      background-color: light-dark(${colors.gray100}, ${colors.inputBackground});
-      border-color: ${colors.border};
-    }
   }
 `;

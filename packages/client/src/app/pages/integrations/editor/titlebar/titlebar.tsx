@@ -179,12 +179,12 @@ export const Titlebar: FC<Props> = ({
               onClick={() => toggleFavorite(integration.type)}
               title={translate("Favorite")}
             >
-              <InlineIcon name="star" />
+              <InlineIcon name="star" strokeWidth={1.65} />
             </FavoriteButton>
           </Identity>
           {showSaved && (
             <Indicator data-state="saved">
-              <InlineIcon name="check" />
+              <InlineIcon name="check" strokeWidth={1.85} />
               <MessageBox>{translate("Saved")}</MessageBox>
             </Indicator>
           )}
@@ -220,7 +220,11 @@ export const Titlebar: FC<Props> = ({
                       }}
                     >
                       <span aria-hidden="true">
-                        {type === "check" ? <IconRefresh /> : <IconShield />}
+                        {type === "check" ? (
+                          <IconRefresh strokeWidth={1.65} />
+                        ) : (
+                          <IconShield strokeWidth={1.65} />
+                        )}
                       </span>
                       <span>{translate(label)}</span>
                     </Action>
@@ -305,10 +309,10 @@ export const Titlebar: FC<Props> = ({
 };
 
 const statusIcons = {
-  authorized: () => <InlineIcon name="check" />,
+  authorized: () => <InlineIcon name="check" strokeWidth={1.85} />,
   unauthorized: Dot,
   pending: SpinnerIcon,
-  error: () => <InlineIcon name="close" viewBox="1 1 22 22" />,
+  error: () => <InlineIcon name="close" strokeWidth={1.85} />,
 } satisfies Record<AuthState, ElementType>;
 
 const messages: Record<AuthState, string> = {

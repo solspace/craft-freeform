@@ -89,14 +89,18 @@ export const PageButton = styled.button<{ disabled?: boolean }>`
   justify-content: center;
   border-radius: ${borderRadius.sm};
   background: light-dark(${colors.white}, ${colors.surface});
+  color: var(--c-text-quiet);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, color 0.2s ease;
 
   &:hover:not(:disabled) {
-    border-color: ${colors.blue500};
-    &::after {
-      border-color: ${colors.blue500};
-    }
+    border-color: var(--c-color-accent-border-normal);
+    color: var(--c-color-accent-on-quiet);
+  }
+
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: var(--c-focus-outline-offset);
   }
 
   &:disabled {
@@ -104,30 +108,8 @@ export const PageButton = styled.button<{ disabled?: boolean }>`
     cursor: not-allowed;
   }
 
-  &::after {
-    content: '';
-    display: block;
-    width: 7px;
-    height: 7px;
-    border: solid ${colors.gray700};
-    border-width: 0 2px 2px 0;
-    opacity: 0.8;
-    position: relative;
-  }
-
-  &.prev-page::after {
-    transform: rotate(135deg);
-    right: -1px;
-  }
-
-  &.next-page::after {
-    transform: rotate(-45deg);
-    left: -1px;
-  }
-
-  &:disabled::after {
-    border-color: ${colors.muted};
-  }
+  > svg { display: block; }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
 `;
 
 export const PageInfo = styled.div`

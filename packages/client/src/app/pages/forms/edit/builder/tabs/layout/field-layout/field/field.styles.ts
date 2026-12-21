@@ -1,5 +1,6 @@
 import { DuplicateButtonWrapper } from "@components/elements/duplicate-button/duplicate.styles";
 import { RemoveButtonWrapper } from "@components/elements/remove-button/remove.styles";
+import { iconAction } from "@ff-client/styles/craft6";
 import { animated } from "@react-spring/web";
 import styled from "styled-components";
 
@@ -40,16 +41,14 @@ export const FieldWrapper = styled(animated.div)`
   }
 
   > ${FieldTools} > :is(${RemoveButtonWrapper}, ${DuplicateButtonWrapper}) {
+    ${iconAction}
     position: static;
     width: 22px;
     height: 22px;
-    padding: 0;
+  }
 
-    > svg {
-      display: block;
-      width: 16px;
-      height: 16px;
-      flex: none;
-    }
+  > ${FieldTools} > ${RemoveButtonWrapper} {
+    --ff-icon-action-fill: var(--c-color-danger-fill-quiet);
+    --ff-icon-action-color: var(--c-color-danger-on-quiet);
   }
 `;

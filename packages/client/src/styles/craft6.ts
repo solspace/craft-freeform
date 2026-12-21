@@ -75,6 +75,33 @@ export const editorButton = css`
   > svg { flex: none; width: 16px; height: 16px; }
 `;
 
+export const iconAction = css`
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-md);
+  color: var(--c-text-quiet);
+  background: transparent;
+  cursor: pointer;
+
+  &:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--ff-icon-action-fill, var(--c-color-neutral-fill-quiet));
+    color: var(--ff-icon-action-color, var(--c-color-neutral-on-quiet));
+  }
+
+  &:focus-visible {
+    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+    outline-offset: var(--c-focus-outline-offset);
+  }
+
+  &:disabled, &[aria-disabled="true"] { opacity: .45; cursor: default; }
+  > svg { display: block; flex: none; width: 16px; height: 16px; }
+`;
+
 export const primaryEditorButton = css`
   ${editorButton}
 

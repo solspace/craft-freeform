@@ -6,12 +6,13 @@ import { RemoveButtonWrapper } from "./remove.styles";
 
 type Props = {
   active: boolean;
+  icon?: React.ReactNode;
   onClick?: () => void;
 };
 
 export const RemoveButton: React.FC<
   Props & React.ComponentProps<typeof RemoveButtonWrapper>
-> = ({ active, onClick, ...rest }) => {
+> = ({ active, icon, onClick, ...rest }) => {
   const animation = useRemoveAnimation({ active });
   const style = { ...animation, ...rest?.style };
 
@@ -24,7 +25,7 @@ export const RemoveButton: React.FC<
       onClick={onClick}
       {...rest}
     >
-      <DeleteIcon />
+      {icon ?? <DeleteIcon />}
     </RemoveButtonWrapper>
   );
 };

@@ -2,16 +2,14 @@ import { colors } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const Title = styled.div`
-  --integration-icon-size: var(--c-size-icon-md, 14px);
+  --integration-icon-size: 16px;
+  --integration-action-size: 34px;
 
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 8px;
 
-  svg[data-freeform-icon] {
-    stroke-width: 2.1;
-  }
 `;
 
 export const TitleContent = styled.div`
@@ -64,8 +62,8 @@ export const FavoriteButton = styled.button.attrs({ type: "button" })`
   border: 0;
   background: transparent;
   box-shadow: none;
-  width: 34px;
-  height: 34px;
+  width: var(--integration-action-size);
+  height: var(--integration-action-size);
   border-radius: var(--c-radius-sm);
   color: var(--c-text-quiet);
 
@@ -225,7 +223,7 @@ export const Action = styled.button`
   gap: 5px;
 
   &.btn {
-    min-height: var(--c-size-control-md);
+    min-height: var(--integration-action-size);
     padding-inline: 8px;
     font-size: 13px;
     white-space: nowrap;
@@ -255,23 +253,14 @@ export const Action = styled.button`
 
   > span[aria-hidden="true"] {
     display: grid;
-    width: 16px;
-    height: 16px;
+    flex: none;
+    width: var(--integration-icon-size);
+    height: var(--integration-icon-size);
     place-items: center;
   }
 
   svg {
     display: block;
-    width: 16px;
-    height: 16px;
-  }
-
-  &.outlined svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  &.btn svg[data-freeform-icon] {
     width: var(--integration-icon-size);
     height: var(--integration-icon-size);
   }

@@ -1,3 +1,4 @@
+import { iconAction } from "@ff-client/styles/craft6";
 import { colors, spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
@@ -118,46 +119,23 @@ export const Controls = styled.div`
   }
 `;
 
-export const ControlButton = styled.button<{ $destructive?: boolean }>`
-  appearance: none;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--c-radius-md);
+export const ControlButton = styled.button<{
+  $card?: boolean;
+  $destructive?: boolean;
+}>`
+  ${iconAction}
+  --ff-control-size: ${({ $card }) => ($card ? 28 : 26)}px;
+  width: var(--ff-control-size);
+  height: var(--ff-control-size);
   font-size: 14px;
-  color: var(--c-text-quiet);
-  background: transparent;
-  cursor: pointer;
-  &:hover:not([aria-disabled=true]), &[aria-expanded=true] {
-    color: var(--c-color-neutral-on-quiet);
-    background: var(--c-color-neutral-fill-quiet);
-  }
-  &:focus-visible {
-    outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
-    outline-offset: var(--c-focus-outline-offset);
-  }
 
   ${({ $destructive }) =>
     $destructive &&
     `
-    &:enabled:is(:hover, :focus-visible) {
-      color: var(--c-color-danger-on-quiet);
-      background: var(--c-color-danger-fill-quiet);
-    }
+    --ff-icon-action-fill: var(--c-color-danger-fill-quiet);
+    --ff-icon-action-color: var(--c-color-danger-on-quiet);
   `}
 
-  > svg {
-    display: block;
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-  }
-  &:disabled, &[aria-disabled=true] { opacity: .45; cursor: default; }
   @media (pointer: coarse) { width: 44px; height: 44px; }
 `;
 

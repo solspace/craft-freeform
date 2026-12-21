@@ -101,6 +101,7 @@ export const Field: React.FC<Props> = memo(
             {canDuplicate && (
               <DuplicateButton
                 active
+                aria-label={translate("Duplicate field")}
                 onClick={() => {
                   dispatch(contextActions.unfocus());
                   dispatch(fieldThunks.duplicate(field, row));
@@ -109,6 +110,7 @@ export const Field: React.FC<Props> = memo(
             )}
             <RemoveButton
               active
+              aria-label={translate("Delete field")}
               onClick={() => {
                 confirmDelete({
                   title: translate("Delete field?"),

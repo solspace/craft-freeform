@@ -1,15 +1,10 @@
+import { spinnerPath } from "@ff-client/assets/icons/icon";
 import { type SVGPropsWithTitle, SvgTag } from "@ff-client/utils/svg";
 
 const LoadingComponent = (props: SVGPropsWithTitle) => (
-  <SvgTag width="48" height="48" viewBox="0 0 24 24" {...props}>
+  <SvgTag width="48" height="48" viewBox="0 0 24 24" color="gray" {...props}>
     <g>
-      <circle cx="12" cy="2.5" r="1.5" fill="gray" opacity=".14" />
-      <circle cx="16.75" cy="3.77" r="1.5" fill="gray" opacity=".29" />
-      <circle cx="20.23" cy="7.25" r="1.5" fill="gray" opacity=".43" />
-      <circle cx="21.5" cy="12" r="1.5" fill="gray" opacity=".57" />
-      <circle cx="20.23" cy="16.75" r="1.5" fill="gray" opacity=".71" />
-      <circle cx="16.75" cy="20.23" r="1.5" fill="gray" opacity=".86" />
-      <circle cx="12" cy="21.5" r="1.5" fill="gray" />
+      <path d={spinnerPath} fill="currentColor" />
       <animateTransform
         attributeName="transform"
         calcMode="discrete"

@@ -1,4 +1,5 @@
 {% extends 'freeform/_layouts/settings' %}
+{% set sharedIcons = source('freeform/_components/icon-paths.json')|json_decode %}
 {% import 'freeform/_components/cp-forms' as forms %}
 {% import 'freeform/_components/settings-cards' as cards %}
 
@@ -35,7 +36,7 @@
             expected: {
                 label: 'Replies are expected',
                 description: 'Flag replies due. Mark exceptions as ‘No reply needed’.',
-                path: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 7v5l3 2',
+                path: sharedIcons.clock,
             },
             trackUntilReplied: {
                 label: 'Track until replied',

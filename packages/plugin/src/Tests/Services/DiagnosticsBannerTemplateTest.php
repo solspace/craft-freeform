@@ -22,7 +22,9 @@ class DiagnosticsBannerTemplateTest extends TestCase
         $twig = new Environment(new ArrayLoader([
             'banner' => file_get_contents(__DIR__.'/../../templates/settings/_diagnostics-banner.twig'),
             'freeform/_components/status-icon' => file_get_contents(__DIR__.'/../../templates/_components/status-icon.twig'),
+            'freeform/_components/icon-paths.json' => file_get_contents(__DIR__.'/../../templates/_components/icon-paths.json'),
         ]), ['strict_variables' => true, 'autoescape' => 'html']);
+        $twig->addFilter(new TwigFilter('json_decode', static fn (string $json): array => json_decode($json, true, flags: \JSON_THROW_ON_ERROR)));
         $twig->addGlobal('craft', ['freeform' => new class {
             public function statusIconUrl(): string
             {

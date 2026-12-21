@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/settings" %}
+{% set sharedIcons = source('freeform/_components/icon-paths.json')|json_decode %}
 
 {% import "freeform/_components/cp-forms" as forms %}
 {% import "freeform/_components/env-fields" as envFields %}
@@ -54,7 +55,7 @@
 
     {% set twigModes = {
         form: {label: 'Form variables only', description: 'Twig can access Freeform’s form and field variables.', path: 'M5 3h14v18H5ZM8 7h8M8 11h8M8 15h5'},
-        craft: {label: 'Craft variables', description: 'Twig can also access Craft’s template variables and functions.', path: 'm8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18'},
+        craft: {label: 'Craft variables', description: 'Twig can also access Craft’s template variables and functions.', path: sharedIcons.code},
         disabled: {label: 'Disabled', description: 'HTML blocks cannot execute Twig.', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM6 6l12 12'},
     } %}
     {% set twigAccessInput %}
@@ -229,7 +230,7 @@
         <details class="ff-defaults-section" data-defaults-section data-defaults-category="{{ catName }}" {{ categoryErrorKeys|length ? 'open' }}>
         <summary aria-labelledby="defaults-{{ catName }}-title" aria-describedby="defaults-{{ catName }}-description">
             <h2 aria-labelledby="defaults-{{ catName }}-title">
-                <svg class="ff-defaults-summary-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7"/></svg>
+                <svg class="ff-defaults-summary-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path transform="rotate(-90 12 12)" d="{{ sharedIcons.chevronDown }}"/></svg>
                 <span class="ff-defaults-summary-copy">
                     <span id="defaults-{{ catName }}-title">{{ heading.label(category.label|t('freeform'), categoryIcons[catName] ?? 'sliders') }}</span>
                     <span class="ff-defaults-summary-description" id="defaults-{{ catName }}-description">{{ (defaultDescriptions[catName] ?? '')|t('freeform') }}</span>

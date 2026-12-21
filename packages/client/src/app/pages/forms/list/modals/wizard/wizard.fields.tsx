@@ -1,8 +1,10 @@
 import { InfoBlock } from "@components/notification-blocks/info/info-block";
+import { Icon } from "@ff-client/assets/icons/icon";
 import { useEventCallback } from "@ff-client/hooks/ts-hooks/use-event-callback";
 import { useFetchFieldTypes } from "@ff-client/queries/field-types";
 import translate from "@ff-client/utils/translations";
 import { generateUuid } from "@ff-client/utils/uuid";
+import MoveIcon from "@ff-icons/actions/move";
 import DOMPurify from "dompurify";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import Sortable from "sortablejs";
@@ -492,20 +494,7 @@ export function WizardFields({
                         }
                       }}
                     >
-                      <svg
-                        width="16"
-                        height="18"
-                        viewBox="0 0 16 18"
-                        fill="currentColor"
-                        aria-hidden="true"
-                      >
-                        {[4, 8, 12].map((y) => (
-                          <g key={y}>
-                            <circle cx="5" cy={y} r="1.3" />
-                            <circle cx="11" cy={y} r="1.3" />
-                          </g>
-                        ))}
-                      </svg>
+                      <MoveIcon width="16" height="18" />
                     </button>
                     <span
                       className="wizard-field-type-picker"
@@ -592,18 +581,12 @@ export function WizardFields({
                         <strong>
                           {field.label || translate("Untitled field")}
                         </strong>
-                        <svg
-                          className="wizard-field-pencil"
-                          width="12"
-                          height="12"
-                          viewBox="0 0 16 16"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.3"
-                          aria-hidden="true"
-                        >
-                          <path d="m3 10 8-8 3 3-8 8-4 1 1-4Z M9 4l3 3" />
-                        </svg>
+                        <Icon
+                          name="pencil"
+                          width="16"
+                          height="16"
+                          strokeWidth="1.95"
+                        />
                       </button>
                     )}
                     <div className="wizard-field-tools">

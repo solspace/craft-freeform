@@ -1,4 +1,6 @@
+import { Chevron } from "@ff-client/assets/icons/icon";
 import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
+import sharedPaths from "@ff-icons/shared-paths";
 import {
   autoUpdate,
   FloatingFocusManager,
@@ -95,16 +97,13 @@ export const CardPicker = ({
           {selected?.icon}
           <span>{selected?.label || placeholder}</span>
         </span>
-        <svg
+        <Chevron
+          width="12"
+          height="12"
+          viewBox="3 3 18 18"
+          strokeWidth="2.5"
           className="picker-chevron"
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="m2 4 4 4 4-4" />
-        </svg>
+        />
       </Trigger>
       {open && (
         <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
@@ -144,7 +143,10 @@ export const CardPicker = ({
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <path d="m3 8 3 3 7-7" />
+                        <path
+                          d={sharedPaths.check}
+                          transform="scale(.6666667)"
+                        />
                       </svg>
                     )}
                   </Item>
@@ -174,12 +176,7 @@ export const CardContentIcon = ({ content }: { content: string }) => (
         <path d="M3 9h18M9 9v12" />
       </>
     )}
-    {content === "activity" && (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l4 2" />
-      </>
-    )}
+    {content === "activity" && <path d={sharedPaths.clock} />}
     {content === "statistics" && (
       <path d="M3 3v18h18M7 17v-5M12 17V7M17 17V4" />
     )}

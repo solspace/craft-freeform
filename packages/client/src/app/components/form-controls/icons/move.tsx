@@ -1,8 +1,8 @@
-import { Icon } from "@ff-client/assets/icons/icon";
 import type { SVGPropsWithTitle } from "@ff-client/utils/svg";
+import MoveIcon from "@ff-icons/actions/move";
 
 const MoveComponent = (props: SVGPropsWithTitle) => (
-  <Icon height="1em" {...props} name="gripDots" />
+  <MoveIcon width="1em" height="1em" {...props} />
 );
 
 export default MoveComponent;

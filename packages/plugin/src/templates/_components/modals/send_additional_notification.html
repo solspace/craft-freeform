@@ -1,3 +1,4 @@
+{% set sharedIcons = source('freeform/_components/icon-paths.json')|json_decode %}
 {% import 'freeform/_components/cp-forms' as formFields %}
 {% import "freeform/_components/settings-cards.twig" as cards %}
 
@@ -264,8 +265,7 @@
     <div class="header">
         <span class="notification-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="5" width="18" height="14" rx="2"/>
-                <path d="m4 7 8 6 8-6"/>
+                <path d="{{ sharedIcons.envelope }}"/>
             </svg>
         </span>
         <div>
@@ -280,7 +280,7 @@
             <div class="ff-choice-cards notification-mode-options">
                 {% set customIcon %}
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6M9 16h4"/>
+                        <path d="{{ sharedIcons.fileLines }}"/>
                     </svg>
                 {% endset %}
                 {% set configuredIcon %}

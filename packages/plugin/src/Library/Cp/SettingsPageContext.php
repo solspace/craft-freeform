@@ -137,6 +137,18 @@ final class SettingsPageContext
                 true,
                 flags: \JSON_THROW_ON_ERROR,
             );
+            $sharedIcons = json_decode(
+                file_get_contents(__DIR__.'/../../templates/_components/icon-paths.json'),
+                true,
+                flags: \JSON_THROW_ON_ERROR,
+            );
+            $builderOptionIcons += [
+                'reload' => [['d' => $sharedIcons['refresh'], 'transform' => 'translate(24 0) scale(-1 1)']],
+                'redirect-return-url' => [['d' => $sharedIcons['arrowRight']]],
+                'redirect-entry' => [['d' => $sharedIcons['fileLines']]],
+                'limit_once_per_email' => [['d' => $sharedIcons['envelope']]],
+                'time' => [['d' => $sharedIcons['clock']]],
+            ];
             foreach (['freeform', 'bootstrap', 'tailwind', 'daisyui'] as $family) {
                 $formattingTemplateIcons[$family] = ResourceUrlHelper::publishedUrl(
                     "@freeform/codepack/assets/images/formatting-templates/{$family}.svg"

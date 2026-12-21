@@ -1,18 +1,15 @@
-import type { SVGProps } from "react";
+import { Icon } from "@ff-client/assets/icons/icon";
+import type { SVGPropsWithTitle } from "@ff-client/utils/svg";
 
-const Icon = (props: SVGProps<SVGSVGElement>) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
+const BackIcon = (props: SVGPropsWithTitle) => (
+  <Icon
+    height={undefined}
+    width={undefined}
     strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
+    pathTransform="rotate(180 12 12)"
     {...props}
-  >
-    <path d="M19 12H5m6-6-6 6 6 6" />
-  </svg>
+    name="arrowRight"
+  />
 );
 
-export default Icon;
+export default BackIcon;

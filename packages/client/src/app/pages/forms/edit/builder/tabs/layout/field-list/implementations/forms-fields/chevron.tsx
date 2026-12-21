@@ -1,8 +1,9 @@
-import { Icon } from "@ff-client/assets/icons/icon";
+import { Chevron } from "@ff-client/assets/icons/icon";
+
 import type { SVGPropsWithTitle } from "@ff-client/utils/svg";
 
 const ChevronComponent = (props: SVGPropsWithTitle) => (
-  <Icon height="1em" {...props} name="chevronRight" />
+  <Chevron height="1em" {...props} direction="right" />
 );
 
 export default ChevronComponent;

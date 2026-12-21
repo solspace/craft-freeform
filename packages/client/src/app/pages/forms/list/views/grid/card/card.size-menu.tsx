@@ -9,6 +9,7 @@ import ArchiveIcon from "@ff-icons/actions/archive";
 import CloneIcon from "@ff-icons/actions/clone";
 import DeleteIcon from "@ff-icons/actions/delete";
 import EllipsisIcon from "@ff-icons/actions/ellipsis";
+import sharedPaths from "@ff-icons/shared-paths";
 import {
   autoUpdate,
   FloatingFocusManager,
@@ -153,7 +154,12 @@ export const CardSizeMenu = ({
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         >
-                          {choice.size === size && <path d="m3 8 3 3 7-7" />}
+                          {choice.size === size && (
+                            <path
+                              d={sharedPaths.check}
+                              transform="scale(.6666667)"
+                            />
+                          )}
                         </svg>
                         {translate(choice.label)}
                       </span>

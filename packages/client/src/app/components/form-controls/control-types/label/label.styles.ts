@@ -24,19 +24,28 @@ export const EditableLabelWrapper = styled.div`
 
 export const EditButton = styled(animated.button)`
   position: absolute;
-  top: 0;
-  right: -25px;
-
+  inset-block-start: 50%;
+  inset-inline-end: -25px;
+  translate: 0 -50%;
   opacity: 0;
 
+  display: grid;
+  place-items: center;
   width: 20px;
   height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: transparent;
+  color: var(--c-text-quiet);
+  cursor: pointer;
 
-  > svg {
-    width: 100%;
-    height: 100%;
-
-    color: light-dark(${colors.gray400}, ${colors.muted});
+  > svg { display: block; }
+  &:hover { color: var(--c-text-default); }
+  &:focus-visible {
+    opacity: 1 !important;
+    outline: 2px solid var(--c-color-focus-outline);
+    outline-offset: 1px;
   }
 `;
 

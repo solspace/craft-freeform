@@ -148,7 +148,11 @@ export const FieldCell: React.FC<Props> = memo(({ field }) => {
               </span>
             )}
           </LabelText>
-          <LabelIcon aria-hidden="true" data-loading={isLoadingPreview}>
+          <LabelIcon
+            aria-hidden="true"
+            data-loading={isLoadingPreview}
+            title={translate(type.name)}
+          >
             {isLoadingPreview && (
               <Icon style={spinnerAnimation}>
                 <SpinnerIcon />

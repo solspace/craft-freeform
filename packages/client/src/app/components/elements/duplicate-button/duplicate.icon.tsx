@@ -1,8 +1,8 @@
-import { Icon } from "@ff-client/assets/icons/icon";
 import type { SVGPropsWithTitle } from "@ff-client/utils/svg";
+import CloneIcon from "@ff-icons/actions/clone";
 
 const DuplicateComponent = (props: SVGPropsWithTitle) => (
-  <Icon {...props} name="copy" />
+  <CloneIcon width="1em" height="1em" {...props} />
 );
 
 export default DuplicateComponent;

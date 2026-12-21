@@ -5,8 +5,8 @@ import styled from "styled-components";
 
 export const FieldTools = styled.div`
   position: absolute;
-  top: 4px;
-  right: 4px;
+  inset-block-start: 11px;
+  inset-inline-end: 6px;
   z-index: 2;
   display: flex;
   align-items: center;
@@ -39,7 +39,17 @@ export const FieldWrapper = styled(animated.div)`
     border-radius: 5px;
   }
 
-  ${RemoveButtonWrapper}, ${DuplicateButtonWrapper} {
+  > ${FieldTools} > :is(${RemoveButtonWrapper}, ${DuplicateButtonWrapper}) {
     position: static;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+
+    > svg {
+      display: block;
+      width: 16px;
+      height: 16px;
+      flex: none;
+    }
   }
 `;

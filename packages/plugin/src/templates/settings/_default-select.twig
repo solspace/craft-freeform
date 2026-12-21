@@ -54,7 +54,7 @@
                         {%- elseif handle in ['successBehavior', 'duplicateCheck', 'type', 'inputType'] and builderIcons[option.value] is defined -%}
                             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                 {% for path in builderIcons[option.value] %}
-                                    <path {{ attr({d: path.d, 'stroke-width': path.strokeWidth ?? null}) }}/>
+                                    <path {{ attr({d: path.d, 'stroke-width': path.strokeWidth ?? null, transform: path.transform ?? null}) }}/>
                                 {% endfor %}
                             </svg>
                         {%- elseif handle == 'bannerStyle' -%}

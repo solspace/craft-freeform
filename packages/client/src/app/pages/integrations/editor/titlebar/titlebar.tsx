@@ -308,7 +308,7 @@ const statusIcons = {
   authorized: () => <InlineIcon name="check" />,
   unauthorized: Dot,
   pending: SpinnerIcon,
-  error: () => <InlineIcon name="close" viewBox="2 2 20 20" />,
+  error: () => <InlineIcon name="close" viewBox="1 1 22 22" />,
 } satisfies Record<AuthState, ElementType>;
 
 const messages: Record<AuthState, string> = {

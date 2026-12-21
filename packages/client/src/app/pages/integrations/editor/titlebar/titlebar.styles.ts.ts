@@ -10,7 +10,7 @@ export const Title = styled.div`
   gap: 8px;
 
   svg[data-freeform-icon] {
-    stroke-width: 1.75;
+    stroke-width: 2.1;
   }
 `;
 

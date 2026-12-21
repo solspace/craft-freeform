@@ -1,5 +1,6 @@
 import { ControlBlock } from "@components/form-controls/control.block";
 import { useAppStore } from "@editor/store";
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import type { Suggestion } from "@ff-client/types/notifications";
 import DOMPurify from "dompurify";
 import type { FC, FormEvent } from "react";
@@ -254,7 +255,7 @@ export const TextTokens: FC<InputControl> = (props) => {
             show(buttonBackend);
           }}
         >
-          <i className="fa-solid fa-plus" />
+          <InlineIcon name="plus" />
         </AddButton>
       </TextTokenWrapper>
     </ControlBlock>

@@ -1,3 +1,4 @@
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
 import styled from "styled-components";
@@ -13,7 +14,7 @@ export const CreateButton: React.FC<Props> = ({ onCreate }) => {
     <TemplateCard className="dashed" onClick={onCreate}>
       <Name>
         <NameWrapper>
-          <i className="fa-solid fa-plus" />
+          <InlineIcon name="plus" />
           {translate("Create New Template")}
         </NameWrapper>
       </Name>

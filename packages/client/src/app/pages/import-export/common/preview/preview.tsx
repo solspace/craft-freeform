@@ -1,3 +1,4 @@
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { indexedColumn } from "@ff-client/utils/arrays";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
@@ -107,7 +108,7 @@ export const Preview: React.FC<Props> = ({
             onUpdate={(integrations) => onUpdate({ ...options, integrations })}
             itemIcon={(integration) => {
               if (!integration.icon) {
-                return <Icon className="fa-duotone fa-gear" />;
+                return <Icon as={InlineIcon} name="gear" />;
               }
 
               return (
@@ -130,7 +131,7 @@ export const Preview: React.FC<Props> = ({
 
           <PreviewGenericList
             label={translate("Limited Users")}
-            icon={<Icon className="fa-regular fa-user-shield" />}
+            icon={<Icon as={InlineIcon} name="userShield" />}
             labelKey="name"
             selectionKey="uid"
             items={data.limitedUsers}

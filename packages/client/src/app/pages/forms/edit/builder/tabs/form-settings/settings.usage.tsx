@@ -2,6 +2,7 @@ import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
 import config from "@config/freeform/freeform.config";
 import { useConfirmLeaveBuilder } from "@editor/builder/tabs/modals/confirm-submissions.modal";
 import { useAppSelector } from "@editor/store";
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { useSiteContext } from "@ff-client/contexts/site/site.context";
 import { useFetchFieldTypes } from "@ff-client/queries/field-types";
 import {
@@ -274,14 +275,7 @@ export const FormUsage = () => {
               onClick={copyDiagnostics}
               disabled={!form.id || stats.isPending || usage.isPending}
             >
-              <i
-                className={
-                  copyStatus === "copied"
-                    ? "fa-light fa-check"
-                    : "fa-light fa-copy"
-                }
-                aria-hidden="true"
-              />
+              <InlineIcon name={copyStatus === "copied" ? "check" : "copy"} />
               {translate(
                 copyStatus === "copied" ? "Copied" : "Copy diagnostics",
               )}
@@ -328,7 +322,7 @@ export const FormUsage = () => {
               note: translate("All time"),
               reviewUrl: submissionsUrl,
               reviewLabel: "View submissions",
-              icon: "fa-inbox",
+              icon: "inbox" as const,
               tone: "blue",
             },
             {
@@ -337,7 +331,7 @@ export const FormUsage = () => {
               note: translate(spamDescription),
               reviewUrl: spamReviewUrl,
               reviewLabel: "Review spam",
-              icon: "fa-shield-halved",
+              icon: "shield" as const,
               tone: "amber",
             },
             {
@@ -346,14 +340,14 @@ export const FormUsage = () => {
               note: translate("Types: {types}", {
                 types: types.length,
               }),
-              icon: "fa-input-text",
+              icon: "input" as const,
               tone: "violet",
             },
             {
               label: "Rules",
               value: enabledRuleCount,
               note: translate("Enabled"),
-              icon: "fa-code-branch",
+              icon: "branch" as const,
               tone: "slate",
             },
             {
@@ -362,14 +356,14 @@ export const FormUsage = () => {
               note: translate("{count} enabled", {
                 count: enabledNotifications.length,
               }),
-              icon: "fa-envelope",
+              icon: "envelope" as const,
               tone: "teal",
             },
             {
               label: "Integrations",
               value: enabledIntegrations.length,
               note: translate("Enabled"),
-              icon: "fa-plug",
+              icon: "plug" as const,
               tone: "rose",
             },
           ].map((metric) => (
@@ -404,7 +398,7 @@ export const FormUsage = () => {
                 </p>
               </div>
               <span className="metric-icon" aria-hidden="true">
-                <i className={`fa-light ${metric.icon}`} />
+                <InlineIcon name={metric.icon} />
               </span>
             </div>
           ))}

@@ -16,6 +16,7 @@ import CrossIcon from "@components/form-controls/icons/cross";
 import MoveIcon from "@components/form-controls/icons/move";
 import { PreviewEditor } from "@components/form-controls/preview/previewable-component.styles";
 import { NativeSlideout } from "@components/slideouts/slideout";
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { useEventCallback } from "@ff-client/hooks/ts-hooks/use-event-callback";
 import { useDebounce } from "@ff-client/hooks/use-debounce";
 import { PropertyType } from "@ff-client/types/properties";
@@ -177,7 +178,7 @@ export const CustomEditor: React.FC<
               onBulkOpenChange?.(true);
             }}
           >
-            <i className="fa-duotone fa-list" />
+            <InlineIcon name="list" />
             <span>{translate("Add options in bulk")}</span>
           </BulkButton>
           {bulkOpen && (

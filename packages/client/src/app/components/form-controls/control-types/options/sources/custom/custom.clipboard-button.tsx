@@ -1,5 +1,5 @@
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import type { OptionCollection } from "@ff-client/types/properties";
-import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
 import { useCallback, useState } from "react";
@@ -49,12 +49,7 @@ export const CopyToClipboardButton: FC<Props> = ({ options, copyValues }) => {
         setTimeout(() => setState(State.Idle), 2000);
       }}
     >
-      <i
-        className={classes(
-          state === State.Idle && "fa-classic fa-copy",
-          state === State.Copied && "fa-classic fa-check",
-        )}
-      />
+      <InlineIcon name={state === State.Copied ? "check" : "copy"} />
       <span>
         {translate(state === State.Idle ? "Copy to clipboard" : "Copied")}
       </span>

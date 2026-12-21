@@ -110,6 +110,8 @@ class EmptyStatePermissionsTest extends TestCase
             'freeform/notifications/_empty' => file_get_contents($root.'notifications/_empty.twig'),
             'freeform/export/profiles/_form-menu' => file_get_contents($root.'export/profiles/_form-menu.twig'),
             'freeform/notifications/_actions' => file_get_contents($root.'notifications/_actions.twig'),
+            'freeform/notifications/_used-by-count' => file_get_contents($root.'notifications/_used-by-count.twig'),
+            'freeform/notifications/_asset-usage-slideout' => '',
             'freeform/_components/empty-state' => file_get_contents($root.'_components/empty-state.twig'),
             'freeform/pdf-templates/_empty' => file_get_contents($root.'pdf-templates/_empty.twig'),
         ]), ['strict_variables' => true]);

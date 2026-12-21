@@ -35,6 +35,7 @@ class ActivityTemplateTest extends TestCase
         $twig->addFunction(new TwigFunction('actionUrl', static fn ($path) => '/actions/'.$path));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
         $twig->addFunction(new TwigFunction('hiddenInput', static fn ($name, $value) => \sprintf('<input type="hidden" name="%s" value="%s">', $name, $value), ['is_safe' => ['html']]));
+        $twig->addFunction(new TwigFunction('ui', static fn (string $type, array $config = []) => \sprintf('<button type="%s">%s</button>', htmlspecialchars((string) ($config['type'] ?? 'button')), htmlspecialchars((string) ($config['label'] ?? ''))), ['is_safe' => ['html']]));
         $row = ActivityPresentation::present([
             'id' => 12, 'event' => 'error', 'formId' => 1, 'submissionId' => 10,
             'dateCreated' => '2026-11-16 12:00:00', 'metadata' => [],
@@ -43,9 +44,9 @@ class ActivityTemplateTest extends TestCase
         $html = $twig->render('results', [
             'filters' => ['days' => 0, 'submissionId' => 0, 'q' => '', 'category' => '', 'level' => ''],
             'activityView' => 'events', 'rows' => [$row], 'selected' => $row, 'timeline' => [$row],
-            'before' => 0, 'after' => 0, 'pageNumber' => 1, 'total' => 1, 'pageInfo' => [], 'throughId' => 20,
+            'before' => 0, 'after' => 0, 'pageNumber' => 1, 'total' => 1, 'pageInfo' => ['prevUrl' => null, 'nextUrl' => null, 'total' => 1, 'first' => 1, 'last' => 1], 'throughId' => 20, 'jsonOptions' => 0,
             'forms' => [1 => 'Contact'], 'names' => ['system' => 'System'], 'levels' => ['error' => 'Error'],
-            'canManage' => $canManage, 'canReadSubmission' => false, 'canManageForm' => false, 'canAccessIntegrations' => false,
+            'submissionUrl' => null, 'canManage' => $canManage, 'canReadSubmission' => false, 'canManageForm' => false, 'canAccessIntegrations' => false,
         ]);
         $document = new \DOMDocument();
         @$document->loadHTML($html);
@@ -74,8 +75,8 @@ class ActivityTemplateTest extends TestCase
     {
         $twig = new Environment(new ArrayLoader([
             'activity' => file_get_contents(__DIR__.'/../../../templates/activity/index.twig'),
-            'freeform/_layouts/main' => '{% block actionButton %}{% endblock %}{% block content %}{% endblock %}',
-            'freeform/_components/cp-forms' => '{% macro selectize(config) %}<select name="{{ config.name }}"></select>{% endmacro %}{% macro selectField(config) %}{% endmacro %}',
+            'freeform/_layouts/main' => '{{ additionalButtons|default("") }}{{ footerMeta|default("") }}{% block actionButton %}{% endblock %}{% block content %}{% endblock %}',
+            'freeform/_components/cp-forms' => '{% macro selectize(config) %}<select name="{{ config.name }}"></select>{% endmacro %}{% macro selectField(config) %}{% endmacro %}{% macro formSelect(config) %}<select name="{{ config.name }}"></select>{% endmacro %}',
             'freeform/activity/_results' => '<div data-activity-results></div>',
             'freeform/_components/confirmation-dialog' => '<dialog id="{{ id }}"></dialog>',
             'freeform/_components/log-alert' => '<div data-log-alert></div>',
@@ -89,6 +90,7 @@ class ActivityTemplateTest extends TestCase
         $twig->addFunction(new TwigFunction('actionUrl', static fn ($path) => '/actions/'.$path));
         $twig->addFunction(new TwigFunction('csrfInput', static fn () => ''));
         $twig->addFunction(new TwigFunction('hiddenInput', static fn ($name, $value) => \sprintf('<input type="hidden" name="%s" value="%s">', $name, $value), ['is_safe' => ['html']]));
+        $twig->addFunction(new TwigFunction('ui', static fn (string $type, array $config = []) => \sprintf('<button type="%s">%s</button>', htmlspecialchars((string) ($config['type'] ?? 'button')), htmlspecialchars((string) ($config['label'] ?? ''))), ['is_safe' => ['html']]));
 
         $html = $twig->render('activity', [
             'craft' => ['freeform' => ['name' => 'Freeform']],

@@ -19,7 +19,6 @@ return [
     'Access token expired.' => 'Zugriffstoken abgelaufen.',
     'Affected forms' => 'Betroffene Formulare',
     'Affected' => 'Betroffen',
-    'and {count} more' => 'und {count} weitere',
     'Affected forms are unavailable.' => 'Betroffene Formulare sind nicht verfügbar.',
     'Announcement' => 'Ankündigung',
     'Authorization denied.' => 'Autorisierung verweigert.',

@@ -19,7 +19,6 @@ return [
     'Access token expired.' => 'Le jeton d’accès a expiré.',
     'Affected forms' => 'Formulaires concernés',
     'Affected' => 'Concerné',
-    'and {count} more' => 'et {count} de plus',
     'Affected forms are unavailable.' => 'Les formulaires concernés ne sont pas disponibles.',
     'Announcement' => 'Annonce',
     'Authorization denied.' => 'Autorisation refusée.',

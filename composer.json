@@ -11,7 +11,7 @@
   ],
   "require": {
     "php": "^8.5.0",
-    "craftcms/cms": "^6.0.0-beta.1",
+    "craftcms/cms": "^6.0.0-beta.4",
     "commerceguys/addressing": "^2.1.1",
     "guzzlehttp/guzzle": "^7.17.4",
     "guzzlehttp/psr7": "^2.13.4",

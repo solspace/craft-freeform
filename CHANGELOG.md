@@ -1,6 +1,6 @@
 # Solspace Freeform Changelog
 
-## 5.19.11 - Unreleased
+## 5.19.11 - 2026-12-21
 
 ### Changed
 - Freeform now uses inline SVGs for control panel icons that previously depended on the hosted Font Awesome kit.
@@ -17,7 +17,6 @@
 ## 5.19.10 - 2026-12-16
 
 > [!IMPORTANT]
-> ### Upgrade notes
 > Update to **Craft 5.12.6 or later in the 5.x series** before or alongside Freeform 5.19.10. Let active Square checkouts and Freeform Data imports and exports finish before deploying. For guidance on Composer constraints, delegated permissions, custom payment handlers, and headless configurations, see the [Freeform 5.19.10 release notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/#v5-19-10).
 
 ### Added

@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Bundles\Form\Types\Surveys\Controllers;
 
 use craft\helpers\FileHelper;
+use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveyPdfRenderer;
 use Solspace\Freeform\Bundles\Form\Types\Surveys\SurveysBundle;
 use Solspace\Freeform\controllers\BaseCpApiController;
 use yii\web\BadRequestHttpException;
@@ -36,7 +37,7 @@ class ExportController extends BaseCpApiController
         }
 
         $author = \Craft::$app->getUser()->getIdentity()?->fullName ?? '';
-        $pdf = $this->renderPdf($image, $author);
+        $pdf = (new SurveyPdfRenderer())->render($image, $author);
 
         return $this->response->sendContentAsFile($pdf, 'survey-'.date('Y-m-d-His').'.pdf', [
             'mimeType' => 'application/pdf',
@@ -84,49 +85,6 @@ class ExportController extends BaseCpApiController
             return $this->response->sendContentAsFile($archive, 'download.zip', [
                 'mimeType' => 'application/zip',
             ]);
-        } finally {
-            FileHelper::removeDirectory($directory);
-        }
-    }
-
-    private function renderPdf(\GdImage $image, string $author): string
-    {
-        $width = imagesx($image);
-        $height = imagesy($image);
-
-        $pdf = new \TCPDF(\PDF_PAGE_ORIENTATION, \PDF_UNIT, \PDF_PAGE_FORMAT);
-        $pdf->setAuthor($author);
-        $pdf->setTitle('Export of data');
-        $pdf->setJPEGQuality(80);
-
-        $margins = $pdf->getMargins();
-        $pageWidth = $pdf->getPageWidth() - $margins['left'] - $margins['right'];
-        $pageHeight = $pdf->getPageHeight() - $margins['top'] - $margins['bottom'];
-        $sliceHeight = max(1, (int) round($pageHeight * $width / $pageWidth));
-
-        $directory = $this->createExportDirectory();
-
-        try {
-            for ($offset = 0; $offset < $height; $offset += $sliceHeight) {
-                $rows = min($sliceHeight, $height - $offset);
-                $slice = imagecreatetruecolor($width, $rows);
-                imagealphablending($slice, false);
-                imagesavealpha($slice, true);
-                $transparent = imagecolorallocatealpha($slice, 0, 0, 0, 127);
-                imagefill($slice, 0, 0, $transparent);
-                imagecopy($slice, $image, 0, 0, 0, $offset, $width, $rows);
-                $path = $directory.'/'.$offset.'.png';
-                if (!imagepng($slice, $path)) {
-                    throw new ServerErrorHttpException('Could not save the survey image slice.');
-                }
-
-                $pdf->AddPage();
-                $pdf->Image($path, $margins['left'], $margins['top'], $pageWidth, 0);
-            }
-
-            $pdf->lastPage();
-
-            return $pdf->Output('', 'S');
         } finally {
             FileHelper::removeDirectory($directory);
         }

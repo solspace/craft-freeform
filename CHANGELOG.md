@@ -3,14 +3,16 @@
 ## 5.19.11 - Unreleased
 
 ### Changed
-- Freeform now uses inline SVGs for control panel icons that previously depended on the hosted Font Awesome kit. [#2761](https://github.com/solspace/craft-freeform/pull/2761)
+- Freeform now uses inline SVGs for control panel icons that previously depended on the hosted Font Awesome kit.
 
 ### Fixed
 - Fixed rating fields causing horizontal overflow on right-to-left pages. [#2756](https://github.com/solspace/craft-freeform/issues/2756)
+- Fixed a Yii 2.0.56 error when rendering forms with required fields, including forms embedded in control panel widgets.
 
 ### Security
 - Survey PDF and image exports now require Freeform access and **Access Surveys & Polls**. Image exports use private temporary storage and clean up the archive after use.
 - Quick Export and CSV exports of selected submissions now require **Access Quick Exporting** in addition to the existing submission permissions.
+- Updated the `parse5` client test dependency to 8.1.1 to address a denial-of-service vulnerability. [GitHub advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84)
 
 ## 5.19.10 - 2026-12-16
 

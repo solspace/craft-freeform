@@ -6,7 +6,7 @@ const EmptyIconComponent = (props: SVGPropsWithTitle) => (
     height="1em"
     {...props}
     name="send"
-    style={{ color: "var(--c-text-quiet)", ...props.style }}
+    style={{ color: "var(--c-text-quiet)", opacity: 0.8, ...props.style }}
   />
 );
 

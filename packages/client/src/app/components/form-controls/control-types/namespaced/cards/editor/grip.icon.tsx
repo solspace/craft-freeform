@@ -2,7 +2,7 @@ import { Icon } from "@ff-client/assets/icons/icon";
 import type { SVGPropsWithTitle } from "@ff-client/utils/svg";
 
 const GripIconComponent = (props: SVGPropsWithTitle) => (
-  <Icon {...props} name="grip" />
+  <Icon {...props} name="gripDots" />
 );
 
 export default GripIconComponent;

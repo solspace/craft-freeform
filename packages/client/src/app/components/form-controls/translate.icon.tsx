@@ -1,8 +1,1 @@
-import { Icon } from "@ff-client/assets/icons/icon";
-import type { SVGPropsWithTitle } from "@ff-client/utils/svg";
-
-const TranslateIconComponent = (props: SVGPropsWithTitle) => (
-  <Icon {...props} name="language" />
-);
-
-export default TranslateIconComponent;
+export { default } from "@ff-icons/translate.icon";

@@ -1,44 +1,44 @@
 {
-  "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js": {
-    "file": "assets/de-ByFLxDru.js",
+  "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js": {
+    "file": "assets/de-CyLhgTQ2.js",
     "name": "de",
-    "src": "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
+    "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
     "isDynamicEntry": true,
     "imports": [
       "src/index.tsx"
     ]
   },
-  "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js": {
-    "file": "assets/fr-iGaBWnHj.js",
+  "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js": {
+    "file": "assets/fr-vZqj-iA6.js",
     "name": "fr",
-    "src": "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
+    "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
     "isDynamicEntry": true,
     "imports": [
       "src/index.tsx"
     ]
   },
-  "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js": {
-    "file": "assets/it-DY0tL4ms.js",
+  "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js": {
+    "file": "assets/it-BOvDyATT.js",
     "name": "it",
-    "src": "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
+    "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
     "isDynamicEntry": true,
     "imports": [
       "src/index.tsx"
     ]
   },
-  "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js": {
-    "file": "assets/nl-RL3zUcU2.js",
+  "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js": {
+    "file": "assets/nl-C3qRRZAu.js",
     "name": "nl",
-    "src": "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
+    "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
     "isDynamicEntry": true,
     "imports": [
       "src/index.tsx"
     ]
   },
-  "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/tinymce@8.9.3/node_modules/tinymce/tinymce.js": {
+  "../../node_modules/.pnpm/tinymce@8.9.3/node_modules/tinymce/tinymce.js": {
     "file": "assets/tinymce-QkT9I4An.js",
     "name": "tinymce",
-    "src": "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/tinymce@8.9.3/node_modules/tinymce/tinymce.js",
+    "src": "../../node_modules/.pnpm/tinymce@8.9.3/node_modules/tinymce/tinymce.js",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
@@ -87,12 +87,8 @@
     "file": "assets/rolldown-runtime-BWaJ3C7D.js",
     "name": "rolldown-runtime"
   },
-  "_table-CQ6Xw5tY.css": {
-    "file": "assets/table-CQ6Xw5tY.css",
-    "src": "_table-CQ6Xw5tY.css"
-  },
-  "_table-CYvubF-p.js": {
-    "file": "assets/table-CYvubF-p.js",
+  "_table-BEtp5xJ2.js": {
+    "file": "assets/table-BEtp5xJ2.js",
     "name": "table",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
@@ -104,6 +100,10 @@
       "assets/table-CQ6Xw5tY.css"
     ]
   },
+  "_table-CQ6Xw5tY.css": {
+    "file": "assets/table-CQ6Xw5tY.css",
+    "src": "_table-CQ6Xw5tY.css"
+  },
   "_variables-CWj7L99n.js": {
     "file": "assets/variables-CWj7L99n.js",
     "name": "variables",
@@ -112,12 +112,12 @@
     ]
   },
   "src/app/components/form-controls/control-types/namespaced/notifications/notification-template/modal/inputs/html-body/html-body.tsx": {
-    "file": "assets/html-body-Dvv5dKEN.js",
+    "file": "assets/html-body-BTxR0aH8.js",
     "name": "html-body",
     "src": "src/app/components/form-controls/control-types/namespaced/notifications/notification-template/modal/inputs/html-body/html-body.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_table-CYvubF-p.js",
+      "_table-BEtp5xJ2.js",
       "src/index.tsx",
       "_react-spring_web.modern-BTe0qBfB.js",
       "_control.styles-Dm_9fXfH.js",
@@ -125,19 +125,19 @@
     ]
   },
   "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx": {
-    "file": "assets/wysiwyg.editor-D55CSDbH.js",
+    "file": "assets/wysiwyg.editor-5X-gJDfm.js",
     "name": "wysiwyg.editor",
     "src": "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/index.tsx",
       "_react-spring_web.modern-BTe0qBfB.js",
-      "_table-CYvubF-p.js",
+      "_table-BEtp5xJ2.js",
       "_variables-CWj7L99n.js"
     ]
   },
   "src/app/pages/ai/ai.usage-chart.tsx": {
-    "file": "assets/ai.usage-chart-B-5JVV-K.js",
+    "file": "assets/ai.usage-chart-CJvSe4-n.js",
     "name": "ai.usage-chart",
     "src": "src/app/pages/ai/ai.usage-chart.tsx",
     "isDynamicEntry": true,
@@ -148,7 +148,7 @@
     ]
   },
   "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx": {
-    "file": "assets/settings.usage-eij5O5Ay.js",
+    "file": "assets/settings.usage-COqqfUQ2.js",
     "name": "settings.usage",
     "src": "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",
     "isDynamicEntry": true,
@@ -162,7 +162,7 @@
     ]
   },
   "src/app/pages/forms/list/modals/wizard/wizard.tsx": {
-    "file": "assets/wizard-CJju11g6.js",
+    "file": "assets/wizard-CFAN8QWQ.js",
     "name": "wizard",
     "src": "src/app/pages/forms/list/modals/wizard/wizard.tsx",
     "isDynamicEntry": true,
@@ -180,7 +180,7 @@
     "src": "src/assets/icons/formatting-templates/daisyui.svg"
   },
   "src/index.tsx": {
-    "file": "assets/index-CsO3_VY7.js",
+    "file": "assets/index-CqcalAX6.js",
     "name": "index",
     "src": "src/index.tsx",
     "isEntry": true,
@@ -194,11 +194,11 @@
     ],
     "dynamicImports": [
       "src/app/pages/ai/ai.usage-chart.tsx",
-      "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
-      "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
-      "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
-      "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
-      "../../../../../Users/kmartens/Repos/craft-freeform/node_modules/.pnpm/tinymce@8.9.3/node_modules/tinymce/tinymce.js",
+      "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
+      "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
+      "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
+      "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
+      "../../node_modules/.pnpm/tinymce@8.9.3/node_modules/tinymce/tinymce.js",
       "src/app/components/form-controls/control-types/namespaced/notifications/notification-template/modal/inputs/html-body/html-body.tsx",
       "src/app/components/form-controls/control-types/wysiwyg/wysiwyg.editor.tsx",
       "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",

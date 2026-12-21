@@ -16,7 +16,7 @@ const SpinnerComponent = (props: SVGPropsWithTitle) => (
     </style>
     <path
       className="spinner-path"
-      d="M12 3a9 9 0 1 1-9 9"
+      d="M12 3a9 9 0 0 1 7.8 13.5"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.6"

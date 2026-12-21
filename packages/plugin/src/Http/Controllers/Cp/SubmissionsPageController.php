@@ -348,8 +348,12 @@ final class SubmissionsPageController
 
         $query = Submission::find()->id($id);
         if (!$query->count()) {
+            $idLabel = \is_array($id)
+                ? implode(', ', array_map(static fn (mixed $value): string => \is_scalar($value) ? (string) $value : '', $id))
+                : (\is_scalar($id) ? (string) $id : '');
+
             return $this->jsonPayload(
-                ['success' => false, 'message' => Freeform::t('Submission with ID {id} not found', ['id' => $id])],
+                ['success' => false, 'message' => Freeform::t('Submission with ID {id} not found', ['id' => $idLabel])],
                 404
             );
         }

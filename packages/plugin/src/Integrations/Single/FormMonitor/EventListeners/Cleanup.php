@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\Single\FormMonitor\EventListeners;
 
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Jobs\FormMonitorCleanupJob;
 use Solspace\Freeform\Integrations\Single\FormMonitor\Providers\FormMonitorProvider;
 use Solspace\Freeform\Jobs\FreeformQueueHandler;
@@ -14,10 +15,7 @@ class Cleanup extends FeatureBundle
 
     public function __construct(private FormMonitorProvider $formMonitorProvider)
     {
-        $plugin = $this->plugin();
-
-        $isLocked = $plugin->lock->isLocked(self::CLEANUP_KEY, self::CLEANUP_TTL);
-        if ($isLocked) {
+        if (app()->runningInConsole()) {
             return;
         }
 
@@ -25,6 +23,31 @@ class Cleanup extends FeatureBundle
             return;
         }
 
+        if (!$this->isQueueReady()) {
+            return;
+        }
+
+        if ($this->plugin()->lock->isLocked(self::CLEANUP_KEY, self::CLEANUP_TTL)) {
+            return;
+        }
+
         app(FreeformQueueHandler::class)->push(new FormMonitorCleanupJob());
+    }
+
+    private function isQueueReady(): bool
+    {
+        $connection = (string) config('queue.default', 'sync');
+        $driver = (string) config("queue.connections.{$connection}.driver", $connection);
+        if ('database' !== $driver) {
+            return true;
+        }
+
+        $table = (string) config("queue.connections.{$connection}.table", 'jobs');
+
+        try {
+            return Schema::hasTable($table);
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

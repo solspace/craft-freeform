@@ -2,9 +2,10 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\web\View;
 use CraftCms\Cms\View\HtmlStack;
 use CraftCms\Cms\View\PageLifecycle;
+use CraftCms\Cms\View\TemplateManager;
+use CraftCms\Cms\View\TemplateMode;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -270,8 +271,9 @@ class FormPreviewServiceTest extends TestCase
         $service = $this->getMockBuilder(FormsService::class)->disableOriginalConstructor()->onlyMethods(['getSettingsService'])->getMock();
         $service->method('getSettingsService')->willReturn($settings);
         $form = $this->createMock(Form::class);
-        $view = $this->createMock(View::class);
-        $view->expects(self::once())->method('renderString')->with(file_get_contents($path), ['form' => $form], View::TEMPLATE_MODE_CP)->willReturn('<p>Sample</p>');
+        $view = $this->createMock(TemplateManager::class);
+        app()->instance(TemplateManager::class, $view);
+        $view->expects(self::once())->method('renderTwigString')->with(file_get_contents($path), ['form' => $form], TemplateMode::Cp)->willReturn('<p>Sample</p>');
         $previousApp = \Craft::$app;
         \Craft::$app = (object) ['view' => $view, 'charset' => 'UTF-8'];
 
@@ -302,8 +304,9 @@ class FormPreviewServiceTest extends TestCase
         $form = $this->createMock(Form::class);
         $attributes = new FormAttributesCollection();
         $form->method('getAttributes')->willReturn($attributes);
-        $view = $this->createMock(View::class);
-        $view->method('renderString')->willReturn('<p>Rendered</p>');
+        $view = $this->createMock(TemplateManager::class);
+        app()->instance(TemplateManager::class, $view);
+        $view->method('renderTwigString')->willReturn('<p>Rendered</p>');
         $previousApp = \Craft::$app;
         \Craft::$app = (object) ['view' => $view, 'charset' => 'UTF-8'];
 

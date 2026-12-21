@@ -276,9 +276,8 @@ class SavedFormCleanupTest extends TestCase
     private function withApp(int $ttl, callable $callback): void
     {
         $previousApp = \Craft::$app;
-        $previousYiiApp = \Yii::$app;
         $app = new SavedFormCleanupTestApp();
-        \Craft::$app = \Yii::$app = $app;
+        \Craft::$app = $app;
         Carbon::setTestNow(new Carbon('2026-10-29T12:00:00Z'));
 
         try {
@@ -299,7 +298,6 @@ class SavedFormCleanupTest extends TestCase
             Schema::dropIfExists('freeform_saved_forms');
             Carbon::setTestNow();
             \Craft::$app = $previousApp;
-            \Yii::$app = $previousYiiApp;
         }
     }
 

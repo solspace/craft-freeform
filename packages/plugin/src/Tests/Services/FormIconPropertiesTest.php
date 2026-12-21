@@ -23,19 +23,16 @@ class FormIconPropertiesTest extends TestCase
 {
     use UsesCraft6Container;
 
-    private mixed $previousYiiApp;
     private mixed $previousCraftApp;
 
     protected function setUp(): void
     {
-        $this->previousYiiApp = \Yii::$app;
         $this->previousCraftApp = \Craft::$app;
         \Craft::$app = (object) ['charset' => 'UTF-8'];
     }
 
     protected function tearDown(): void
     {
-        \Yii::$app = $this->previousYiiApp;
         \Craft::$app = $this->previousCraftApp;
     }
 
@@ -93,7 +90,6 @@ class FormIconPropertiesTest extends TestCase
         $plugin->handle = 'freeform';
         $plugin->setComponents(['formIcons' => $icons]);
         app()->instance(Freeform::class, $plugin);
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
 
         return $icons;
     }

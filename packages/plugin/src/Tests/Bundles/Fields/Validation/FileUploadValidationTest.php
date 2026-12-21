@@ -8,28 +8,21 @@ use Solspace\Freeform\Bundles\Fields\Implementations\FileUpload\FileUploadAssetB
 use Solspace\Freeform\Bundles\Fields\Validation\FileUploadValidation;
 use Solspace\Freeform\Bundles\Fields\Validation\Helpers\FileUploadValidationHelper;
 use Solspace\Freeform\Events\Fields\ValidateEvent;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Security\RemoteUrlValidator;
 use Solspace\Freeform\Services\FilesService;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(FileUploadValidation::class)]
 class FileUploadValidationTest extends TestCase
 {
+    use UsesCraft6Container;
+
     private ?FileUploadValidation $validation = null;
 
     protected function tearDown(): void
     {
-        if ($this->validation) {
-            Event::off(
-                FieldInterface::class,
-                FieldInterface::EVENT_VALIDATE,
-                [$this->validation, 'validate'],
-            );
-        }
-
         FileUploadAssetBundle::$filesUploaded = [];
         FileUploadAssetBundle::$filesUploadedErrors = [];
     }

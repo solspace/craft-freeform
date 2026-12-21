@@ -31,7 +31,6 @@ use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Tests\Fixtures\ChoicePdfFixture;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
-use yii\db\Connection;
 
 #[CoversClass(FormGenerationService::class)]
 class FormReferenceGenerationTest extends TestCase
@@ -133,7 +132,7 @@ class FormReferenceGenerationTest extends TestCase
     public function testReferenceGenerationUsesNativePersistenceEventsAndReturnsEditableForm(): void
     {
         $previous = \Craft::$app;
-        \Craft::$app = (object) ['db' => new Connection(['dsn' => 'sqlite::memory:']), 'sites' => new class {
+        \Craft::$app = (object) ['db' => DB::connection(), 'sites' => new class {
             public function getEditableSites(): array
             {
                 return [(object) ['id' => 1]];
@@ -195,7 +194,7 @@ class FormReferenceGenerationTest extends TestCase
     public function testPdfChoiceEvidenceReachesIntegrationAndRepairsTextTypeAndIncompleteOptionsInNativePayload(): void
     {
         $previous = \Craft::$app;
-        \Craft::$app = (object) ['db' => new Connection(['dsn' => 'sqlite::memory:']), 'sites' => new class {
+        \Craft::$app = (object) ['db' => DB::connection(), 'sites' => new class {
             public function getEditableSites(): array
             {
                 return [(object) ['id' => 1]];
@@ -332,7 +331,7 @@ class FormReferenceGenerationTest extends TestCase
     public function testReferenceRowsAndOptionsBecomeNativePageLayout(string $defaultTemplate): void
     {
         $previous = \Craft::$app;
-        \Craft::$app = (object) ['db' => new Connection(['dsn' => 'sqlite::memory:']), 'sites' => new class {
+        \Craft::$app = (object) ['db' => DB::connection(), 'sites' => new class {
             public function getEditableSites(): array
             {
                 return [(object) ['id' => 1]];

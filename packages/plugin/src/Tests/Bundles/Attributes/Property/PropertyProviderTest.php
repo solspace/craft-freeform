@@ -20,7 +20,6 @@ use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Bundles\Settings\DefaultsProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
-use yii\di\Container;
 
 #[CoversClass(PropertyProvider::class)]
 class PropertyProviderTest extends TestCase
@@ -30,11 +29,6 @@ class PropertyProviderTest extends TestCase
 
     protected function setUp(): void
     {
-        $mockContainer = $this->createMock(Container::class);
-        $mockContainer->method('get')->willReturn(new TestTransformer());
-
-        \Craft::$container = $mockContainer;
-
         $mockImplementationProvider = $this->createMock(ImplementationProvider::class);
 
         $mockDefaultsProvider = $this->createMock(DefaultsProvider::class);

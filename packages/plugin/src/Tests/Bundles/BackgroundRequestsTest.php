@@ -27,7 +27,6 @@ class BackgroundRequestsTest extends TestCase
     private mixed $previousApp;
     private Container $previousContainer;
     private mixed $previousFacadeApp;
-    private mixed $previousYiiApp;
 
     protected function setUp(): void
     {
@@ -40,8 +39,6 @@ class BackgroundRequestsTest extends TestCase
         SoftEvent::setFacadeApplication($app);
 
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app ?? null;
-        \Yii::$app = (object) ['loadedModules' => [], 'charset' => 'UTF-8'];
     }
 
     protected function tearDown(): void
@@ -50,7 +47,6 @@ class BackgroundRequestsTest extends TestCase
         SoftEvent::setFacadeApplication($this->previousFacadeApp);
         Container::setInstance($this->previousContainer);
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     public function testPreviouslyQueuedFeedJobsFinishWithoutAccessingTheRetiredFeature(): void

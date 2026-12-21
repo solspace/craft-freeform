@@ -38,7 +38,6 @@ use Solspace\Freeform\Library\Integrations\DataObjects\FieldObject;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Transformers\IntegrationRuleTransformer;
 use Solspace\Freeform\Tests\Helpers\UsesFreeformDispatcher;
-use yii\di\Container;
 
 #[CoversClass(Supabase::class)]
 #[CoversClass(SupabaseBundle::class)]
@@ -63,9 +62,7 @@ class SupabaseTest extends TestCase
 
     public function testBuilderReceivesTableAndMappingControlsWithoutGlobalCredentials(): void
     {
-        $previousContainer = \Craft::$container;
-        \Craft::$container = new Container();
-        \Craft::$container->set(IntegrationRuleTransformer::class, $this->createMock(IntegrationRuleTransformer::class));
+        app()->instance(IntegrationRuleTransformer::class, $this->createMock(IntegrationRuleTransformer::class));
 
         try {
             $provider = $this->getMockBuilder(PropertyProvider::class)->setConstructorArgs([
@@ -88,7 +85,6 @@ class SupabaseTest extends TestCase
             self::assertNotNull($dto->properties->get('table'));
             self::assertNotNull($dto->properties->get('fieldMapping'));
         } finally {
-            \Craft::$container = $previousContainer;
         }
     }
 

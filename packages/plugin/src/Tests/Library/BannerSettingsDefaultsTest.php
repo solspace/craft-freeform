@@ -15,30 +15,20 @@ use Solspace\Freeform\Form\Settings\Implementations\Options\SuccessTemplateOptio
 use Solspace\Freeform\Form\Settings\Implementations\ValueGenerators\SuccessTemplateGenerator;
 use Solspace\Freeform\Form\Settings\Settings;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\Categories\Settings\SubCategories\SuccessAndErrors;
-use yii\di\Container;
 
 /**
  * @coversNothing
  */
 class BannerSettingsDefaultsTest extends TestCase
 {
-    private mixed $previousContainer;
-
     protected function setUp(): void
     {
-        $this->previousContainer = \Craft::$container;
-        \Craft::$container = new Container();
         foreach ([SuccessBehaviorOptionsGenerator::class, SuccessTemplateOptions::class, FormLimitingOptions::class] as $class) {
             $generator = $this->createMock($class);
             $generator->method('fetchOptions')->willReturn(new OptionCollection());
-            \Craft::$container->set($class, $generator);
+            app()->instance($class, $generator);
         }
-        \Craft::$container->set(SuccessTemplateGenerator::class, $this->createMock(SuccessTemplateGenerator::class));
-    }
-
-    protected function tearDown(): void
-    {
-        \Craft::$container = $this->previousContainer;
+        app()->instance(SuccessTemplateGenerator::class, $this->createMock(SuccessTemplateGenerator::class));
     }
 
     public function testDefaultValuesAndConfiguredColorsSurviveSettingsSerialization(): void

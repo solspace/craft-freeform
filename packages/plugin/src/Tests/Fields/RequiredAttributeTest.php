@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Fields;
 
-use craft\helpers\Html;
+use CraftCms\Cms\Support\Html;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Fields\Implementations\EmailField;

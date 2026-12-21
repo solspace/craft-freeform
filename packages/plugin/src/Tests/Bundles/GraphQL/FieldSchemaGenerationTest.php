@@ -2,9 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Bundles\GraphQL;
 
-use craft\config\GeneralConfig;
-use craft\services\Config;
-use craft\services\Gql;
+use CraftCms\Cms\Config\GeneralConfig;
+use CraftCms\Cms\Gql\Gql;
 use CraftCms\Cms\Gql\GqlEntityRegistry;
 use CraftCms\Cms\Gql\TypeLoader;
 use GraphQL\GraphQL;
@@ -33,49 +32,30 @@ use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
 use Solspace\Freeform\Library\Exceptions\FieldExceptions\InvalidFieldTypeException;
-use yii\di\Container;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(FieldTypeMetadata::class)]
 #[CoversClass(FieldGenerator::class)]
 #[CoversClass(AttributesGenerator::class)]
 class FieldSchemaGenerationTest extends TestCase
 {
+    use UsesCraft6Container;
+
     private FieldTypesProvider $provider;
-    private mixed $originalApp;
-    private mixed $originalContainer;
 
     protected function setUp(): void
     {
-        $this->originalApp = \Craft::$app;
-        $this->originalContainer = \Craft::$container;
-
         $this->provider = $this->createMock(FieldTypesProvider::class);
         // These APIs hydrate editor properties and must never run for schema generation.
         $this->provider->expects(self::never())->method('getTypes');
         $this->provider->expects(self::never())->method('getTypeShorthands');
 
-        $container = $this->createMock(Container::class);
-        $container->method('get')->with(FieldTypesProvider::class)->willReturn($this->provider);
-        \Craft::$container = $container;
         app()->instance(FieldTypesProvider::class, $this->provider);
 
         $gql = $this->createMock(Gql::class);
         $gql->method('prepareFieldDefinitions')->willReturnCallback(static fn ($fields) => $fields);
-        $config = $this->createMock(Config::class);
-        $config->method('getGeneral')->willReturn(new GeneralConfig());
-        \Craft::$app = new class($gql, $config) {
-            public function __construct(public Gql $gql, private Config $config) {}
-
-            public function getGql(): Gql
-            {
-                return $this->gql;
-            }
-
-            public function getConfig(): Config
-            {
-                return $this->config;
-            }
-        };
+        app()->instance(Gql::class, $gql);
+        app()->instance(GeneralConfig::class, new GeneralConfig());
 
         GqlEntityRegistry::setPrefix('');
         GqlEntityRegistry::flush();
@@ -87,8 +67,6 @@ class FieldSchemaGenerationTest extends TestCase
         GqlEntityRegistry::setPrefix('');
         GqlEntityRegistry::flush();
         TypeLoader::flush();
-        \Craft::$app = $this->originalApp;
-        \Craft::$container = $this->originalContainer;
     }
 
     public function testFieldTypesAndCustomAttributesArePreservedWithoutEditorMetadata(): void

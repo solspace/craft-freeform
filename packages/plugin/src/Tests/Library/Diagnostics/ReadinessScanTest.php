@@ -2,7 +2,6 @@
 
 namespace Solspace\Freeform\Tests\Library\Diagnostics;
 
-use craft\queue\Queue;
 use CraftCms\Cms\Asset\Data\Volume;
 use CraftCms\Cms\Asset\Elements\Asset;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -921,7 +920,7 @@ class ReadinessScanTest extends TestCase
     {
         $this->pdo()->exec('CREATE TABLE craft_queue (id INTEGER PRIMARY KEY, channel TEXT, fail INTEGER, timePushed INTEGER, delay INTEGER, timeUpdated INTEGER, ttr INTEGER)');
         $this->pdo()->exec("INSERT INTO craft_queue VALUES (1, 'queue', 1, 9999, 0, NULL, 300), (2, 'queue', 0, 1000, 0, 9500, 300), (3, 'queue', 0, 1000, 0, 9950, 300), (4, 'queue', 0, 1000, 10000, NULL, 300), (5, 'queue', 0, 6000, 0, NULL, 300), (6, 'queue', 0, 9950, 0, NULL, 300), (7, 'other', 1, 1000, 0, NULL, 300)");
-        $queue = (new \ReflectionClass(Queue::class))->newInstanceWithoutConstructor();
+        $queue = (object) ['channel' => 'queue'];
         $queue->tableName = '{{%queue}}';
         $scan = new QueueHealthScan($queue, 10000);
         $result = $scan->scanTask([]);
@@ -941,7 +940,7 @@ class ReadinessScanTest extends TestCase
         $this->assertSame(0, $unsupported['scanned']);
         $this->assertTrue($unsupported['results'][0]['skipped']);
         $this->pdo()->exec('CREATE TABLE craft_queue (id INTEGER PRIMARY KEY, channel TEXT, fail INTEGER, timePushed INTEGER, delay INTEGER, timeUpdated INTEGER, ttr INTEGER)');
-        $queue = (new \ReflectionClass(Queue::class))->newInstanceWithoutConstructor();
+        $queue = (object) ['channel' => 'queue'];
         $queue->tableName = '{{%queue}}';
         $scan = new QueueHealthScan($queue, 10000);
         $this->assertSame([], $scan->scanTask([])['results']);

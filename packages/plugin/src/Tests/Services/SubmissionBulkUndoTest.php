@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Services;
 
 use CraftCms\Cms\Element\Elements;
 use CraftCms\Cms\Element\Queries\Contracts\ElementQueryInterface;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,6 @@ use Solspace\Freeform\Services\SpamSubmissionsService;
 use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Services\SubmissionUndoService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\db\Transaction;
 
 #[CoversClass(SubmissionsService::class)]
 #[CoversClass(AllowSpamAction::class)]
@@ -36,18 +36,15 @@ class SubmissionBulkUndoTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYiiApp;
 
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
     }
 
     protected function tearDown(): void
     {
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     public function testBulkApprovalRecordsOnlySuccessfulPermittedChangesAsOneBatch(): void
@@ -187,7 +184,7 @@ class SubmissionBulkUndoTest extends TestCase
     {
         $undo = $this->createMock(SubmissionUndoService::class);
         $elements = $this->createMock(Elements::class);
-        $transaction = $this->createMock(Transaction::class);
+        $transaction = $this->createMock(ConnectionInterface::class);
         $spam = $this->createMock(SpamSubmissionsService::class);
         $forms = $this->createStub(FormsService::class);
         $forms->method('getAllowedWriteFormIds')->willReturn([2]);
@@ -205,10 +202,10 @@ class SubmissionBulkUndoTest extends TestCase
         app('events')->listen(TransactionRolledBack::class, static function () use ($transaction): void {
             $transaction->rollBack();
         });
-        \Craft::$app = \Yii::$app = new class($plugin, $elements, $transaction) {
+        \Craft::$app = new class($plugin, $elements, $transaction) {
             public array $loadedModules;
 
-            public function __construct(Freeform $plugin, public Elements $elements, private Transaction $transaction)
+            public function __construct(Freeform $plugin, public Elements $elements, private ConnectionInterface $transaction)
             {
                 $this->loadedModules = [Freeform::class => $plugin];
             }
@@ -221,9 +218,9 @@ class SubmissionBulkUndoTest extends TestCase
             public function getDb(): object
             {
                 return new class($this->transaction) {
-                    public function __construct(private Transaction $transaction) {}
+                    public function __construct(private ConnectionInterface $transaction) {}
 
-                    public function beginTransaction(): Transaction
+                    public function beginTransaction(): ConnectionInterface
                     {
                         return $this->transaction;
                     }

@@ -1,7 +1,6 @@
 <?php
 
 use Composer\Autoload\ClassLoader;
-use CraftCms\Yii2Adapter\ClassAliases;
 
 echo "Freeform: Unit Test Suite\n";
 
@@ -36,10 +35,6 @@ $checkoutLoader->addPsr4('Solspace\\Freeform\\', dirname(__DIR__));
 $checkoutLoader->addPsr4('Solspace\\Freeform\\migrations\\', dirname(__DIR__, 2).'/migrations');
 $checkoutLoader->register(true);
 
-if (class_exists(ClassAliases::class)) {
-    (new ClassAliases())->register();
-}
-
 if (!class_exists(Craft::class)) {
     class Craft
     {
@@ -54,7 +49,7 @@ if (!class_exists(Craft::class)) {
 
         public static function createObject($type, array $params = [])
         {
-            return Yii::createObject($type, $params);
+            return app()->makeWith($type, $params);
         }
 
         public static function t($category, $string, $variables = [], $language = null)
@@ -62,11 +57,6 @@ if (!class_exists(Craft::class)) {
             return $string;
         }
     }
-}
-
-if (!class_exists(Yii::class)) {
-    $vendorYii = \dirname($autoloadPath).'/yiisoft/yii2/Yii.php';
-    require_once is_file($vendorYii) ? $vendorYii : __DIR__.'/../../../../vendor/yiisoft/yii2/Yii.php';
 }
 
 // Default Craft 6 (Laravel) container for every test so facades, `request()`,

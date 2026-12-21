@@ -11,7 +11,6 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\FieldAttributesCollection;
 use Solspace\Freeform\Library\Attributes\TableAttributesCollection;
 use Solspace\Freeform\Library\Processors\FieldRenderOptionProcessor;
-use yii\di\Container;
 
 #[CoversClass(FieldRenderOptionProcessor::class)]
 class FieldRenderOptionProcessorTest extends TestCase
@@ -20,13 +19,7 @@ class FieldRenderOptionProcessorTest extends TestCase
 
     protected function setUp(): void
     {
-        $containerMock = $this->createMock(Container::class);
-        $containerMock->method('get')->willReturnCallback(
-            static fn (string $className) => new $className()
-        );
-
-        $this->processor = $this->createPartialMock(FieldRenderOptionProcessor::class, ['getContainer']);
-        $this->processor->method('getContainer')->willReturn($containerMock);
+        $this->processor = new FieldRenderOptionProcessor();
     }
 
     public function testAttributesByType(): void

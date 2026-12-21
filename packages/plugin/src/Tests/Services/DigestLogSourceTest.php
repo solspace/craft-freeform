@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Services;
 
 use Carbon\Carbon;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -16,7 +17,6 @@ use Solspace\Freeform\Services\LoggerService;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\db\Connection;
 
 #[CoversClass(DigestService::class)]
 class DigestLogSourceTest extends TestCase
@@ -24,7 +24,6 @@ class DigestLogSourceTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYii;
     private string $logPath;
     private Connection $db;
     private Settings $settings;
@@ -33,10 +32,10 @@ class DigestLogSourceTest extends TestCase
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYii = \Yii::$app;
+
         $this->logPath = sys_get_temp_dir().'/freeform-digest-'.bin2hex(random_bytes(6));
         mkdir($this->logPath);
-        $this->db = new Connection(['dsn' => 'sqlite::memory:']);
+        $this->db = DB::connection();
         Schema::dropIfExists('freeform_activity');
         Schema::create('freeform_activity', static function (Blueprint $table): void {
             $table->increments('id');
@@ -61,7 +60,7 @@ class DigestLogSourceTest extends TestCase
         $plugin->method('__get')->willReturnCallback(static fn ($name) => match ($name) {
             'logger' => $logger, 'activity' => $activity
         });
-        \Craft::$app = \Yii::$app = new class($plugin, $this->db, $this->logPath) {
+        \Craft::$app = new class($plugin, $this->db, $this->logPath) {
             public array $loadedModules;
             public object $path;
 
@@ -113,13 +112,12 @@ class DigestLogSourceTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->db->close();
+        $this->db->disconnect();
         foreach (glob($this->logPath.'/*') as $file) {
             unlink($file);
         }
         rmdir($this->logPath);
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYii;
     }
 
     public function testActivityDigestUsesRetainedOperationalEventsAndTheirReviewLinks(): void

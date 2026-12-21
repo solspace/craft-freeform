@@ -2,7 +2,9 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\services\Elements;
+use CraftCms\Cms\Element\ElementCaches;
+use CraftCms\Cms\Element\Elements;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,6 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\GoneHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
-use yii\db\Transaction;
 
 use function CraftCms\Cms\craftAuth;
 
@@ -159,8 +160,10 @@ class SubmissionUndoServiceTest extends TestCase
     {
         [$service, $submission, $elements] = $this->fixture(spam: true);
         $invalidated = [];
-        $elements->expects(self::exactly(2))->method('invalidateCachesForElementType')->willReturnCallback(static function (string $type) use (&$invalidated): void {
+        app(ElementCaches::class)->expects(self::exactly(2))->method('invalidateForElementType')->willReturnCallback(static function (string $type) use (&$invalidated): array {
             $invalidated[] = $type;
+
+            return [];
         });
         $service->record($submission, 'delete');
         $submission->trashed = true;
@@ -278,7 +281,8 @@ class SubmissionUndoServiceTest extends TestCase
         $submission->method('getIsEditable')->willReturn($editable);
         $submission->expects(self::never())->method('setFormFieldValues');
         $elements = $this->createMock(Elements::class);
-        $transaction = $this->createMock(Transaction::class);
+        app()->instance(ElementCaches::class, $this->createMock(ElementCaches::class));
+        $transaction = $this->createMock(ConnectionInterface::class);
         DB::connection()->setEventDispatcher(app('events'));
         app('events')->listen(TransactionCommitted::class, static function () use ($transaction): void {
             $transaction->commit();
@@ -287,9 +291,9 @@ class SubmissionUndoServiceTest extends TestCase
             $transaction->rollBack();
         });
         $db = new class($transaction) {
-            public function __construct(private Transaction $transaction) {}
+            public function __construct(private ConnectionInterface $transaction) {}
 
-            public function beginTransaction(): Transaction
+            public function beginTransaction(): ConnectionInterface
             {
                 return $this->transaction;
             }

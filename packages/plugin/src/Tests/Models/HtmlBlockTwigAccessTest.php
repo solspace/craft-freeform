@@ -2,9 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Models;
 
-use craft\services\ProjectConfig;
-use craft\web\Request;
-use craft\web\View;
+use CraftCms\Cms\ProjectConfig\ProjectConfig;
+use CraftCms\Cms\View\TemplateManager;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -70,10 +69,10 @@ class HtmlBlockTwigAccessTest extends TestCase
         $field->method('isTwig')->willReturn(true);
         $field->method('getForm')->willReturn($form);
         $field->method('getContent')->willReturn('{{ craftValue|default("isolated") }}');
-        $request = $this->createStub(Request::class);
-        $request->method('getIsCpRequest')->willReturn(false);
-        $view = $this->createMock(View::class);
-        $view->expects('craft' === $mode ? self::once() : self::never())->method('renderString')->willReturn('Craft context');
+        $request = (object) ['isCpRequest' => false];
+        $view = $this->createMock(TemplateManager::class);
+        app()->instance(TemplateManager::class, $view);
+        $view->expects('craft' === $mode ? self::once() : self::never())->method('renderTwigString')->willReturn('Craft context');
         $before = \Craft::$app;
         \Craft::$app = (object) ['request' => $request, 'view' => $view];
 

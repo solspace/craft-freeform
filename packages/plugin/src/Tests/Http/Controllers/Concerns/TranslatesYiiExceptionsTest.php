@@ -3,32 +3,35 @@
 namespace Solspace\Freeform\Tests\Http\Controllers\Concerns;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Http\Controllers\Api\FormGroupsMutationsController;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\TranslatesYiiExceptions;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-use yii\web\BadRequestHttpException;
-use yii\web\ForbiddenHttpException;
 
 #[CoversClass(TranslatesYiiExceptions::class)]
 #[CoversClass(AuthorizesFreeformRequests::class)]
 class TranslatesYiiExceptionsTest extends TestCase
 {
-    public function testYiiHttpExceptionsKeepTheirStatus(): void
+    #[RunInSeparateProcess]
+    #[TestWith([403, 'nope'])]
+    #[TestWith([400, 'bad'])]
+    public function testLegacyHttpExceptionsKeepTheirStatus(int $status, string $message): void
     {
-        if (!class_exists(HttpException::class) || !class_exists(\yii\web\HttpException::class)) {
-            $this->markTestSkipped('symfony/http-kernel or yii2 is not installed.');
+        $type = 'yii\web\HttpException';
+        if (!class_exists($type)) {
+            class_alias(LegacyHttpExceptionFixture::class, $type);
         }
+        $exception = new $type($status, $message);
 
-        $translated = FormGroupsMutationsController::translateYiiException(new ForbiddenHttpException('nope'));
+        $translated = FormGroupsMutationsController::translateYiiException($exception);
 
-        $this->assertInstanceOf(HttpException::class, $translated);
-        $this->assertSame(403, $translated->getStatusCode());
-        $this->assertSame('nope', $translated->getMessage());
-
-        $translated = FormGroupsMutationsController::translateYiiException(new BadRequestHttpException('bad'));
-        $this->assertSame(400, $translated->getStatusCode());
+        self::assertInstanceOf(HttpException::class, $translated);
+        self::assertSame($status, $translated->getStatusCode());
+        self::assertSame($message, $translated->getMessage());
+        self::assertSame($exception, $translated->getPrevious());
     }
 
     public function testOtherExceptionsAreReturnedUnchanged(): void
@@ -43,5 +46,13 @@ class TranslatesYiiExceptionsTest extends TestCase
         $this->assertTrue(FormGroupsMutationsController::isPermissionGranted(true, false));
         $this->assertTrue(FormGroupsMutationsController::isPermissionGranted(false, true));
         $this->assertFalse(FormGroupsMutationsController::isPermissionGranted(false, false));
+    }
+}
+
+class LegacyHttpExceptionFixture extends \RuntimeException
+{
+    public function __construct(public readonly int $statusCode, string $message)
+    {
+        parent::__construct($message);
     }
 }

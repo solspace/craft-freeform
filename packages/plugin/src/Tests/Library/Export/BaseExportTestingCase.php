@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Library\Export;
 
-use craft\helpers\App;
+use CraftCms\Cms\Support\Typecast;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Export\EventListeners\ConvertValuesToString;
@@ -49,7 +49,7 @@ abstract class BaseExportTestingCase extends TestCase
         $submissions = array_map(
             function (array $row) {
                 $mock = $this->createMock(Submission::class);
-                App::configure($mock, $row);
+                Typecast::configure($mock, $row);
 
                 $callback = static function ($fieldId) use ($row) {
                     return $row[$fieldId] ?? null;

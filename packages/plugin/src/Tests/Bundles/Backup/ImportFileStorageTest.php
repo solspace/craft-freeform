@@ -3,6 +3,9 @@
 namespace Solspace\Freeform\Tests\Bundles\Backup;
 
 use CraftCms\Cms\Field\Fields;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
+use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
@@ -22,9 +25,6 @@ use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\NotificationsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use yii\caching\ArrayCache;
-use yii\di\Container;
-use yii\helpers\FileHelper;
 
 #[CoversClass(ImportFileStorage::class)]
 #[CoversClass(FileExportReader::class)]
@@ -33,29 +33,25 @@ class ImportFileStorageTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousContainer;
     private string $root;
-    private ArrayCache $cache;
+    private ArrayStore $cache;
     private ImportFileStorage $storage;
 
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousContainer = \Craft::$container;
         $this->root = sys_get_temp_dir().'/freeform-import-test-'.bin2hex(random_bytes(8));
-        FileHelper::createDirectory($this->root);
-        $this->cache = new ArrayCache();
+        (new Filesystem())->ensureDirectoryExists($this->root);
+        $this->cache = new ArrayStore();
+        app()->instance('cache', new Repository($this->cache));
         $this->storage = new ImportFileStorage();
-        \Craft::$container = new Container();
-        \Craft::$container->setSingleton(ImportFileStorage::class, $this->storage);
         $this->useInstance('upload');
     }
 
     protected function tearDown(): void
     {
         \Craft::$app = $this->previousApp;
-        \Craft::$container = $this->previousContainer;
-        FileHelper::removeDirectory($this->root);
+        (new Filesystem())->deleteDirectory($this->root);
     }
 
     public function testImportRestoresAllFilesOnAnotherInstanceAndCleansUp(): void
@@ -101,9 +97,9 @@ class ImportFileStorageTest extends TestCase
 
         $reader->destruct();
         self::assertDirectoryDoesNotExist($path);
-        self::assertFalse($this->cache->get('freeform-import-file-token'));
+        self::assertNull($this->cache->get('freeform-import-file-token'));
         for ($index = 0; $index < $metadata['chunks']; ++$index) {
-            self::assertFalse($this->cache->get('freeform-import-file-token-'.$index));
+            self::assertNull($this->cache->get('freeform-import-file-token-'.$index));
         }
     }
 
@@ -186,7 +182,7 @@ class ImportFileStorageTest extends TestCase
     public function testMissingChunkThrowsAndRemovesWorkingFiles(): void
     {
         $this->storage->store('token', $this->createZip(['forms.jsonl' => '{}']));
-        $this->cache->delete('freeform-import-file-token-0');
+        $this->cache->forget('freeform-import-file-token-0');
         $this->useInstance('import');
 
         try {
@@ -202,7 +198,7 @@ class ImportFileStorageTest extends TestCase
     public function testCorruptChunkThrowsAndRemovesWorkingFiles(): void
     {
         $this->storage->store('token', $this->createZip(['forms.jsonl' => '{}']));
-        $this->cache->set('freeform-import-file-token-0', 'corrupted archive');
+        $this->cache->put('freeform-import-file-token-0', 'corrupted archive', 60);
 
         try {
             $this->storage->restore('token');
@@ -233,7 +229,7 @@ class ImportFileStorageTest extends TestCase
     {
         $this->storage->store('token', $this->createZip(['forms.jsonl' => '{}']));
         $reader = $this->reader();
-        FileHelper::removeDirectory($this->invoke($reader, 'getPath'));
+        (new Filesystem())->deleteDirectory($this->invoke($reader, 'getPath'));
 
         $this->expectException(NotFoundHttpException::class);
         $this->expectExceptionMessage('Import file no longer exists');
@@ -292,10 +288,10 @@ class ImportFileStorageTest extends TestCase
 
     public function testCacheWriteFailureRemovesPreviouslyWrittenChunks(): void
     {
-        $cache = $this->createMock(ArrayCache::class);
-        $cache->expects(self::exactly(2))->method('set')->willReturnOnConsecutiveCalls(true, false);
-        $cache->expects(self::once())->method('delete')->with('freeform-import-file-token-0');
-        \Craft::$app->cache = $cache;
+        $cache = $this->createMock(Repository::class);
+        $cache->expects(self::exactly(2))->method('put')->willReturnOnConsecutiveCalls(true, false);
+        $cache->expects(self::once())->method('forget')->with('freeform-import-file-token-0');
+        app()->instance('cache', $cache);
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Could not store the import file in the Craft cache');
@@ -305,9 +301,8 @@ class ImportFileStorageTest extends TestCase
     private function useInstance(string $instance): void
     {
         $path = $this->root.'/'.$instance;
-        FileHelper::createDirectory($path);
+        (new Filesystem())->ensureDirectoryExists($path);
         \Craft::$app = (object) [
-            'cache' => $this->cache,
             'path' => new class($path) {
                 public function __construct(private string $path) {}
 

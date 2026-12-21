@@ -31,7 +31,6 @@ class LoggerRoutingTest extends TestCase
 
     private string $logPath;
     private mixed $previousCraftApp;
-    private mixed $previousYiiApp;
     private ErrorNotificationsService $notifications;
     private LoggerService $service;
     private Settings $settings;
@@ -40,7 +39,7 @@ class LoggerRoutingTest extends TestCase
     protected function setUp(): void
     {
         $this->previousCraftApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
+
         $this->logPath = sys_get_temp_dir().'/freeform-logs-'.bin2hex(random_bytes(8));
         mkdir($this->logPath);
 
@@ -55,7 +54,6 @@ class LoggerRoutingTest extends TestCase
         $plugin->method('__get')->willReturnCallback(fn ($name) => match ($name) {
             'activity' => $this->activity, 'errorNotifications' => $this->notifications
         });
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
         \Craft::$app = (object) ['path' => new class($this->logPath) {
             public function __construct(private string $path) {}
 
@@ -70,7 +68,6 @@ class LoggerRoutingTest extends TestCase
     protected function tearDown(): void
     {
         \Craft::$app = $this->previousCraftApp;
-        \Yii::$app = $this->previousYiiApp;
         foreach (glob($this->logPath.'/*') as $file) {
             unlink($file);
         }

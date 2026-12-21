@@ -50,7 +50,7 @@ class SettingsServiceTest extends TestCase
         app()->instance(ValidationFactory::class, new Factory($translator, app()));
         app()->instance(Plugins::class, (new \ReflectionClass(Plugins::class))->newInstanceWithoutConstructor());
         $this->previousCraftApp = \Craft::$app;
-        \Craft::$app = (object) ['plugins' => new \craft\services\Plugins()];
+        \Craft::$app = (object) ['plugins' => $this->createStub(Plugins::class)];
         (new \ReflectionProperty(SettingsService::class, 'settingsModel'))->setValue(null, null);
     }
 

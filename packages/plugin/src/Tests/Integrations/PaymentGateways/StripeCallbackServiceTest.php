@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Tests\Integrations\PaymentGateways;
 
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -20,14 +21,12 @@ use Solspace\Freeform\Models\Eloquent\PaymentModel;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Records\SavedFormRecord;
 use Solspace\Freeform\Services\SubmissionsService;
+use Solspace\Freeform\Tests\Helpers\TestMutex;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Stripe\PaymentIntent;
 use Stripe\Service\PaymentIntentService;
 use Stripe\StripeClient;
 use Stripe\StripeObject;
-use yii\base\Security;
-use yii\db\Connection;
-use yii\mutex\Mutex;
 
 #[CoversClass(StripeCallbackService::class)]
 class StripeCallbackServiceTest extends TestCase
@@ -35,9 +34,8 @@ class StripeCallbackServiceTest extends TestCase
     use UsesCraft6Container;
 
     private mixed $previousApp;
-    private mixed $previousYiiApp;
     private Connection $db;
-    private Mutex $mutex;
+    private TestMutex $mutex;
     private StripeCallbackService $service;
     private Stripe $integration;
     private StripeField $field;
@@ -52,12 +50,8 @@ class StripeCallbackServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->previousApp = \Craft::$app;
-        $this->previousYiiApp = \Yii::$app;
-        $this->db = new Connection([
-            'dsn' => 'sqlite::memory:',
-            'schemaCache' => null,
-            'enableSchemaCache' => false,
-        ]);
+
+        $this->db = DB::connection();
         DB::statement('CREATE TABLE freeform_saved_forms (id INTEGER PRIMARY KEY, formId INTEGER, token TEXT, payload TEXT)');
         DB::statement('CREATE TABLE freeform_payments (
             id INTEGER PRIMARY KEY, integrationId INTEGER, fieldId INTEGER, submissionId INTEGER,
@@ -69,7 +63,7 @@ class StripeCallbackServiceTest extends TestCase
             'id' => 1, 'formId' => 7, 'token' => 'pi_test', 'payload' => EncryptionHelper::encryptByKey('secret', '{"fields":{"name":"Test"}}'),
         ]);
 
-        $this->mutex = $this->createMock(Mutex::class);
+        $this->mutex = $this->createMock(TestMutex::class);
         $this->mutex->method('acquire')->willReturnCallback(function (): bool {
             if ($this->locked) {
                 \Fiber::suspend('waiting for payment');
@@ -83,9 +77,7 @@ class StripeCallbackServiceTest extends TestCase
 
             return true;
         });
-        $security = $this->createStub(Security::class);
-        $security->method('decryptByKey')->willReturn('{"fields":{"name":"Test"}}');
-        $this->configureApp($security);
+        $this->configureApp();
 
         $this->intent = PaymentIntent::constructFrom([
             'id' => 'pi_test', 'client_secret' => 'secret', 'status' => 'succeeded',
@@ -115,9 +107,8 @@ class StripeCallbackServiceTest extends TestCase
     protected function tearDown(): void
     {
         PaymentModel::flushEventListeners();
-        $this->db->close();
+        $this->db->disconnect();
         \Craft::$app = $this->previousApp;
-        \Yii::$app = $this->previousYiiApp;
     }
 
     #[TestWith(['callback', 'webhook'])]
@@ -199,10 +190,10 @@ class StripeCallbackServiceTest extends TestCase
     public function testALockTimeoutLeavesTheSavedFormUntouchedAndRaisesARetryableError(): void
     {
         $this->logger->expects(self::once())->method('error')->with('Timed out waiting to handle Stripe payment');
-        $this->mutex = $this->createMock(Mutex::class);
+        $this->mutex = $this->createMock(TestMutex::class);
         $this->mutex->expects(self::once())->method('acquire')->with('freeform-stripe-payment-2-pi_test', 30)->willReturn(false);
         $this->mutex->expects(self::never())->method('release');
-        $this->configureApp($this->createStub(Security::class));
+        $this->configureApp();
         $this->submissions->expects(self::never())->method('handleSubmission');
 
         try {
@@ -279,17 +270,17 @@ class StripeCallbackServiceTest extends TestCase
         return $form;
     }
 
-    private function configureApp(Security $security): void
+    private function configureApp(): void
     {
-        \Craft::$app = \Yii::$app = new class($this->db, $this->mutex, $security) {
-            public function __construct(public Connection $db, private Mutex $mutex, public Security $security) {}
+        \Craft::$app = new class($this->db, $this->mutex) {
+            public function __construct(public Connection $db, private TestMutex $mutex) {}
 
             public function getDb(): Connection
             {
                 return $this->db;
             }
 
-            public function getMutex(): Mutex
+            public function getMutex(): TestMutex
             {
                 return $this->mutex;
             }

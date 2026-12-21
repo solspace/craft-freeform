@@ -2,15 +2,13 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
-use craft\elements\Asset;
-use craft\services\Assets;
+use CraftCms\Cms\Asset\Assets;
+use CraftCms\Cms\Asset\Elements\Asset;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Fields\Implementations\FileUpload\FileUploadBundle;
-use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
 use Solspace\Freeform\Elements\Submission;
-use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Form\Bags\PropertyBag;
@@ -18,14 +16,16 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Services\MailerService;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 use Symfony\Component\Mime\Part\DataPart;
-use yii\base\Event;
 
 #[CoversClass(MailerService::class)]
 #[CoversClass(Form::class)]
 #[CoversClass(FileUploadBundle::class)]
 class MailerUploadAttachmentsTest extends TestCase
 {
+    use UsesCraft6Container;
+
     #[TestWith([123, true], 'stored submission')]
     #[TestWith([0, true], 'notification job snapshot when storage is disabled')]
     #[TestWith([123, false], 'attachments disabled')]
@@ -117,12 +117,6 @@ class MailerUploadAttachmentsTest extends TestCase
                 $message->getSymfonyEmail()->getAttachments(),
             ));
         } finally {
-            Event::off(Form::class, Form::EVENT_AFTER_SUBMIT, [$bundle, 'finalizeFiles']);
-            Event::off(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, [$bundle, 'handleDnDPost']);
-            Event::off(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_POST, [$bundle, 'handleBasicUploadPost']);
-            Event::off(FieldInterface::class, FieldInterface::EVENT_TRANSFORM_FROM_STORAGE, [$bundle, 'restorePendingUploads']);
-            Event::off(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$bundle, 'renderTableValue']);
-            Event::off(SaveForm::class, SaveForm::EVENT_SAVE_FORM, [$bundle, 'prolongUnfinalizedAssets']);
             \Craft::$app = $previousApp;
             fclose($file);
         }

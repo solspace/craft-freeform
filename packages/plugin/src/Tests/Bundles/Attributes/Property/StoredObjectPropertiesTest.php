@@ -24,28 +24,12 @@ use Solspace\Freeform\Form\Settings\Settings;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
-use yii\di\Container;
 
 #[CoversClass(PropertyProvider::class)]
 #[CoversClass(Settings::class)]
 class StoredObjectPropertiesTest extends TestCase
 {
     use UsesCraft6Container;
-
-    private mixed $originalContainer;
-    private mixed $originalApp;
-
-    protected function setUp(): void
-    {
-        $this->originalContainer = \Craft::$container;
-        $this->originalApp = \Yii::$app;
-    }
-
-    protected function tearDown(): void
-    {
-        \Craft::$container = $this->originalContainer;
-        \Yii::$app = $this->originalApp;
-    }
 
     public function testSavedValuesAreTransformedWithoutGeneratingEditorMetadata(): void
     {
@@ -116,22 +100,10 @@ class StoredObjectPropertiesTest extends TestCase
         $plugin = $this->createMock(Freeform::class);
         app()->instance(Freeform::class, $plugin);
         $plugin->method('__get')->with('settings')->willReturn($this->createMock(SettingsService::class));
-        \Yii::$app = (object) ['loadedModules' => [Freeform::class => $plugin]];
 
         $options = $this->createMock(OptionsGeneratorInterface::class);
         $options->method('fetchOptions')->willReturn(new OptionCollection());
         $generator = $this->createMock(ValueGeneratorInterface::class);
-        $container = $this->createMock(Container::class);
-        $container->method('get')->willReturnCallback(
-            static function (string $class) use ($options, $generator): object {
-                if (is_a($class, TransformerInterface::class, true)) {
-                    return new $class();
-                }
-
-                return is_a($class, OptionsGeneratorInterface::class, true) ? $options : $generator;
-            }
-        );
-        \Craft::$container = $container;
         $provider = new PropertyProvider(
             $this->createMock(ImplementationProvider::class),
             $this->createMock(DefaultsProvider::class),
@@ -161,7 +133,6 @@ class StoredObjectPropertiesTest extends TestCase
 
     public function testLegacyDatePickerModesSurviveStoredFieldHydration(): void
     {
-        \Craft::$container = new Container();
         $provider = $this->createProvider();
         foreach ([
             [[], 'freeform'],

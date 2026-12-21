@@ -2,10 +2,10 @@
 
 namespace Solspace\Freeform\Tests\Library;
 
+use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Codepack\TemplateReplacer;
-use yii\helpers\FileHelper;
 
 #[CoversClass(TemplateReplacer::class)]
 class TemplateReplacerTest extends TestCase
@@ -15,7 +15,7 @@ class TemplateReplacerTest extends TestCase
         $sourceRoot = \dirname(__DIR__, 2).'/templates/_templates/formatting';
         $root = sys_get_temp_dir().'/freeform-formatting-samples-'.bin2hex(random_bytes(5));
         $destination = $root.'/templates/_freeform/formatting';
-        FileHelper::createDirectory($destination);
+        (new Filesystem())->ensureDirectoryExists($destination);
         $previous = \Craft::$app;
         \Craft::$app = (object) ['path' => new class($root) {
             public function __construct(private string $root) {}
@@ -71,8 +71,8 @@ class TemplateReplacerTest extends TestCase
         $root = sys_get_temp_dir().'/freeform-formatting-clone-'.bin2hex(random_bytes(5));
         $source = $root.'/samples/freeform-light';
         $destination = $root.'/templates/_freeform/formatting';
-        FileHelper::createDirectory($source.'/fields');
-        FileHelper::createDirectory($destination);
+        (new Filesystem())->ensureDirectoryExists($source.'/fields');
+        (new Filesystem())->ensureDirectoryExists($destination);
         file_put_contents($root.'/samples/_layout.twig', '{% import rowTemplate as rowMacro %}');
         file_put_contents($source.'/index.twig', "{% do view.registerAssetBundle('BasicLight') %}\n{% include 'freeform/_templates/formatting/freeform-light/fields/group.twig' %}");
         file_put_contents($source.'/fields/group.twig', "{% import 'freeform/_templates/formatting/freeform-light/_row.twig' as row %}");

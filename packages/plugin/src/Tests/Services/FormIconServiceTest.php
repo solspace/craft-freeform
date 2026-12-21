@@ -8,7 +8,6 @@ use Solspace\Freeform\Attributes\Property\Validators\IconName;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Form\Settings\Settings;
 use Solspace\Freeform\Services\FormIconService;
-use yii\di\Container;
 
 #[CoversClass(FormIconService::class)]
 #[CoversClass(IconName::class)]
@@ -47,20 +46,13 @@ class FormIconServiceTest extends TestCase
 
     public function testSavedIconNamesRoundTripWithoutChangingOtherFormSettings(): void
     {
-        $previous = \Craft::$container;
-        \Craft::$container = new Container();
-
-        try {
-            $provider = (new \ReflectionClass(PropertyProvider::class))->newInstanceWithoutConstructor();
-            $settings = new Settings(['general' => ['name' => 'Contact', 'handle' => 'contact', 'color' => '#4385b7', 'icon' => 'envelope']], $provider);
-            self::assertSame('envelope', $settings->getGeneral()->icon);
-            self::assertSame('envelope', $settings->toArray()['general']->icon);
-            self::assertSame('contact', $settings->getGeneral()->handle);
-            self::assertSame('#4385b7', $settings->getGeneral()->color);
-            self::assertSame('', (new Settings([], $provider))->getGeneral()->icon);
-        } finally {
-            \Craft::$container = $previous;
-        }
+        $provider = (new \ReflectionClass(PropertyProvider::class))->newInstanceWithoutConstructor();
+        $settings = new Settings(['general' => ['name' => 'Contact', 'handle' => 'contact', 'color' => '#4385b7', 'icon' => 'envelope']], $provider);
+        self::assertSame('envelope', $settings->getGeneral()->icon);
+        self::assertSame('envelope', $settings->toArray()['general']->icon);
+        self::assertSame('contact', $settings->getGeneral()->handle);
+        self::assertSame('#4385b7', $settings->getGeneral()->color);
+        self::assertSame('', (new Settings([], $provider))->getGeneral()->icon);
     }
 
     public function testUnknownIconsFallBackToNoIcon(): void

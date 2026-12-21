@@ -12,11 +12,13 @@ use Solspace\Freeform\Events\Submissions\RenderTableValueEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\SignatureField;
 use Solspace\Freeform\Library\Bundles\BundleInterface;
 use Solspace\Freeform\Tests\Fixtures\SignatureImages;
-use yii\base\Event;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
 #[CoversClass(SignatureFieldBundle::class)]
 class SignatureFieldBundleTest extends TestCase
 {
+    use UsesCraft6Container;
+
     #[DataProviderExternal(SignatureImages::class, 'validImages')]
     public function testRendersBoundedImagesAtTheirSavedAspectRatio(string $value, string $mimeType): void
     {
@@ -66,14 +68,10 @@ class SignatureFieldBundleTest extends TestCase
         $submission = $this->getMockBuilder(Submission::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         $submission->method('__get')->willReturn($field);
 
-        try {
-            foreach (['attributeHtml'] as $method) {
-                $html = (new \ReflectionMethod(Submission::class, $method))->invoke($submission, 'field:123');
-                self::assertStringContainsString('<img', $html);
-                self::assertStringContainsString('data-freeform-signature-preview', $html);
-            }
-        } finally {
-            Event::off(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$bundle, 'renderTableValue']);
+        foreach (['attributeHtml'] as $method) {
+            $html = (new \ReflectionMethod(Submission::class, $method))->invoke($submission, 'field:123');
+            self::assertStringContainsString('<img', $html);
+            self::assertStringContainsString('data-freeform-signature-preview', $html);
         }
     }
 
@@ -88,12 +86,8 @@ class SignatureFieldBundleTest extends TestCase
         $submission = $this->getMockBuilder(Submission::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();
         $submission->method('__get')->willReturn($field);
 
-        try {
-            foreach (['attributeHtml'] as $method) {
-                self::assertSame('', (new \ReflectionMethod(Submission::class, $method))->invoke($submission, 'field:123'));
-            }
-        } finally {
-            Event::off(Submission::class, Submission::EVENT_RENDER_TABLE_VALUE, [$bundle, 'renderTableValue']);
+        foreach (['attributeHtml'] as $method) {
+            self::assertSame('', (new \ReflectionMethod(Submission::class, $method))->invoke($submission, 'field:123'));
         }
     }
 

@@ -127,7 +127,6 @@ class NavigationBundleTest extends TestCase
     public function testPluginBadgeChoicesCountTheConfiguredSources(string $type, ?int $expected): void
     {
         $previousApp = \Craft::$app;
-        $previousYiiApp = \Yii::$app;
         $app = new class {
             public array $loadedModules = [];
             public object $request;
@@ -152,7 +151,7 @@ class NavigationBundleTest extends TestCase
                 };
             }
         };
-        \Craft::$app = \Yii::$app = $app;
+        \Craft::$app = $app;
 
         try {
             $settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
@@ -183,7 +182,6 @@ class NavigationBundleTest extends TestCase
             self::assertSame($expected, $event->getNav()->badgeCount ?: null);
         } finally {
             \Craft::$app = $previousApp;
-            \Yii::$app = $previousYiiApp;
         }
     }
 

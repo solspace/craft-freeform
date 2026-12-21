@@ -1,5 +1,14 @@
 # Solspace Freeform Changelog
 
+## 6.0.0-beta.11 - 2026-12-21
+
+### Changed
+- Improved icon consistency across the control panel while preserving existing form icon selections. Extensions that used Freeform’s legacy icon kit should load their own icons.
+
+### Fixed
+- Improved contrast in the **Rules** sidebar and restored missing option source icons in Craft 6.
+- Corrected the error message when a submission has already been deleted and prevented Form Monitor cleanup from running before the queue is ready.
+
 ## 6.0.0-beta.10 - 2026-12-20
 
 ### Added

@@ -97,6 +97,13 @@ class AnthropicV1 extends BaseAnthropicIntegration implements ReferenceAiIntegra
         $data = json_decode((string) $response->getBody(), true);
         FormGenerationResponse::requireComplete($data['stop_reason'] ?? null, $options);
 
-        return $data['content'][0]['text'] ?? '';
+        $text = '';
+        foreach ($data['content'] ?? [] as $block) {
+            if ('text' === ($block['type'] ?? null)) {
+                $text .= $block['text'] ?? '';
+            }
+        }
+
+        return $text;
     }
 }

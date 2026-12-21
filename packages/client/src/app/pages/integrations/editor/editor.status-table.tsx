@@ -1,3 +1,4 @@
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import translate from "@ff-client/utils/translations";
 import DOMPurify from "dompurify";
 import type { FC } from "react";
@@ -252,10 +253,7 @@ export const StatusTable: FC<{
                         rel="noreferrer"
                       >
                         <span>{translate("Notice")}</span>
-                        <i
-                          className="fa-solid fa-up-right-from-square"
-                          aria-hidden="true"
-                        />
+                        <InlineIcon name="external" />
                       </a>
                     ))}
                   </StatusActions>

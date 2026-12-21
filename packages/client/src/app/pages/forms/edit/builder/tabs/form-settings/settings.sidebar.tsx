@@ -2,6 +2,7 @@ import { Sidebar } from "@components/layout/sidebar/sidebar";
 import config from "@config/freeform/freeform.config";
 import { SettingsOwnership } from "@editor/builder/tabs/form-settings/settings.ownership";
 import { formSelectors } from "@editor/store/slices/form/form.selectors";
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { useQueryFormSettings } from "@ff-client/queries/forms";
 import classes from "@ff-client/utils/classes";
 import { hasErrors } from "@ff-client/utils/errors";
@@ -16,6 +17,7 @@ import { useLastTab } from "../tabs.hooks";
 import NewsIcon from "./news.icon";
 import { TAB_EMBED, TAB_USAGE } from "./settings";
 import {
+  EmbedSectionIcon,
   SectionIcon,
   SectionLink,
   SectionWrapper,
@@ -83,9 +85,9 @@ export const SettingsSidebar: React.FC = () => {
           }}
           className={classes(sectionHandle === TAB_EMBED && "active")}
         >
-          <SectionIcon>
-            <i className="fa-light fa-code" aria-hidden="true" />
-          </SectionIcon>
+          <EmbedSectionIcon>
+            <InlineIcon name="code" />
+          </EmbedSectionIcon>
           {translate("Embed Form")}
         </SectionLink>
 

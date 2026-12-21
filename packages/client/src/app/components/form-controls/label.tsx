@@ -1,4 +1,5 @@
 import { useModal } from "@components/modals/modal.context";
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { colors } from "@ff-client/styles/variables";
 import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
@@ -41,8 +42,8 @@ const FormLabel: React.FC<Props> = ({
       <LabelText>{translate(label)}</LabelText>
       {required && <RequiredStar />}
       {isEncrypted && (
-        <i
-          className="fa-solid fa-shield-alt"
+        <InlineIcon
+          name="shield"
           style={{ color: colors.blue500 }}
           title={translate("This field is encrypted.")}
         />

@@ -1,4 +1,5 @@
 /** biome-ignore-all lint/a11y/noRedundantRoles: The stacked layout changes table display properties, so keep the table roles explicit. */
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import translate from "@ff-client/utils/translations";
 import DOMPurify from "dompurify";
 import type { FC } from "react";
@@ -50,7 +51,7 @@ export const ProviderUpdatesDocsLink: FC<{ archive: string }> = ({
     rel="noreferrer"
   >
     <span>{translate("Provider Updates in Docs")}</span>
-    <i className="fa-solid fa-up-right-from-square" aria-hidden="true" />
+    <InlineIcon name="external" />
   </ProviderUpdatesArchiveLink>
 );
 
@@ -156,10 +157,7 @@ export const ProviderUpdates: FC = () => {
                           <p>{update.summary}</p>
                           <span>
                             {translate("View details")}
-                            <i
-                              className="fa-solid fa-up-right-from-square"
-                              aria-hidden="true"
-                            />
+                            <InlineIcon name="external" />
                           </span>
                         </ProviderUpdateDetailsLink>
                       </td>

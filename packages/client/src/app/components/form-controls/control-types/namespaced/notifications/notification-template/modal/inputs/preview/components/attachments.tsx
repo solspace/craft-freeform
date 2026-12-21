@@ -1,3 +1,4 @@
+import { type IconName, InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { colors } from "@ff-client/styles/variables";
 import type { FC } from "react";
 import styled from "styled-components";
@@ -15,15 +16,16 @@ type Props = {
 export const Attachments: FC<Props> = ({ attachments }) => {
   return (
     <div>
-      {attachments.map((attachment, index) => (
-        <Item key={index}>
-          <i
-            className={`fa-regular fa-file-${getIconType(attachment.filename)}`}
-          />
-          <span>{attachment.filename}</span>
-          <Size>{attachment.size}</Size>
-        </Item>
-      ))}
+      {attachments.map((attachment, index) => {
+        const icon = getIconType(attachment.filename);
+        return (
+          <Item key={index}>
+            {icon ? <InlineIcon name={icon} /> : <i aria-hidden="true" />}
+            <span>{attachment.filename}</span>
+            <Size>{attachment.size}</Size>
+          </Item>
+        );
+      })}
     </div>
   );
 };
@@ -40,38 +42,23 @@ const Size = styled.span`
   color: ${colors.gray250};
 `;
 
-const getIconType = (filename: string): string => {
-  const extension = filename.split(".").pop()?.toLowerCase();
-  let iconType: string;
-  switch (extension) {
+const getIconType = (filename: string): IconName | undefined => {
+  switch (filename.split(".").pop()?.toLowerCase()) {
     case "pdf":
-      iconType = "pdf";
-      break;
-
+      return "filePdf";
     case "jpg":
     case "jpeg":
     case "png":
     case "gif":
     case "webp":
-      iconType = "image";
-      break;
-
+      return "fileImage";
     case "xlsx":
-      iconType = "spreadsheet";
-      break;
-
+      return "fileSheet";
     case "doc":
-      iconType = "doc";
-      break;
-
+      return "fileDoc";
     case "ppt":
-      iconType = "ppt";
-      break;
-
+      return "fileSlides";
     default:
-      iconType = "file";
-      break;
+      return undefined;
   }
-
-  return iconType;
 };

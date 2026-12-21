@@ -1,4 +1,5 @@
 import { TabsWrapper } from "@editor/builder/tabs/tabs.styles";
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { scrollBar } from "@ff-client/styles/mixins";
 import { borderRadius, spacings } from "@ff-client/styles/variables";
 import { Link } from "react-router-dom";
@@ -66,8 +67,8 @@ export const SettingsWarning = styled.p`
   }
 `;
 
-export const InlineNoticeExternalIcon = styled.i.attrs({
-  className: "fa-solid fa-up-right-from-square",
+export const InlineNoticeExternalIcon = styled(InlineIcon).attrs({
+  name: "external",
 })`
   margin-inline-start: 0.35em;
   font-size: 0.7em;

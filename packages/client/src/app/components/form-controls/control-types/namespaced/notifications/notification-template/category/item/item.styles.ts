@@ -34,7 +34,7 @@ export const Button = styled.button`
     border-bottom-right-radius: ${borderRadius.lg};
   }
 
-  svg {
+  > svg {
     width: 14px;
     height: 14px;
   }

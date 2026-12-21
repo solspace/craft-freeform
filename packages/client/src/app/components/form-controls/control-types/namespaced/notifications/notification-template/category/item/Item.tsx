@@ -1,5 +1,6 @@
 import { useModal } from "@components/modals/modal.context";
 import { useConfirmLeaveBuilder } from "@editor/builder/tabs/modals/confirm-submissions.modal";
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { QKNotifications } from "@ff-client/queries/notifications";
 import type { APIError } from "@ff-client/types/api";
 import type { NotificationTemplate } from "@ff-client/types/notifications";
@@ -76,7 +77,7 @@ export const Item: React.FC<Props> = ({
               }
             }}
           >
-            <i className="fa-solid fa-pencil"></i>
+            <InlineIcon name="pencil" />
           </Button>
         </ButtonGroup>
       )}
@@ -94,7 +95,7 @@ export const Item: React.FC<Props> = ({
               return false;
             }}
           >
-            <i className="fa-solid fa-pencil"></i>
+            <InlineIcon name="pencil" />
           </Button>
           <Button
             title={translate("Delete")}
@@ -132,7 +133,7 @@ export const Item: React.FC<Props> = ({
               return false;
             }}
           >
-            <i className="fa-solid fa-xmark" />
+            <InlineIcon name="close" />
           </Button>
         </ButtonGroup>
       )}

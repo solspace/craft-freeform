@@ -1,3 +1,4 @@
+import { type IconName, InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import translate from "@ff-client/utils/translations";
 import type { FC, KeyboardEvent } from "react";
 import { useEffect, useState } from "react";
@@ -44,7 +45,7 @@ const affectedFormsLabel = (count: number | null | undefined) => {
 
 type StatusCount = {
   label: string;
-  icon: string;
+  icon: IconName;
   tone?: "error" | "warning";
   value?: number;
   detail?: string;
@@ -72,7 +73,7 @@ const SummaryCard: FC<{ metric: StatusCount; summary?: string }> = ({
 }) => (
   <StatusMetric data-summary={summary} data-tone={value ? tone : undefined}>
     <StatusMetricBanner>
-      <i className={`fa-solid ${icon}`} aria-hidden="true" />
+      <InlineIcon name={icon} />
       <dl>
         <dt>{label}</dt>
         <dd>
@@ -241,7 +242,7 @@ export const IntegrationsEmptyView: FC = () => {
         ? "Configured integration"
         : "Configured integrations",
     ),
-    icon: "fa-plug",
+    icon: "plug",
     value: navigation.isSuccess ? instances.length : undefined,
     detail:
       !navigation.isSuccess || configuredFormCount == null
@@ -261,7 +262,7 @@ export const IntegrationsEmptyView: FC = () => {
           ? "Need attention"
           : "Needs attention",
       ),
-      icon: "fa-circle-exclamation",
+      icon: "circleWarning",
       tone: "error",
       value: statusKnown ? attentionIds.size : undefined,
       detail: statusKnown
@@ -276,7 +277,7 @@ export const IntegrationsEmptyView: FC = () => {
           ? "Upcoming change"
           : "Upcoming changes",
       ),
-      icon: "fa-triangle-exclamation",
+      icon: "triangleWarning",
       tone: "warning",
       value: notices.isSuccess ? upcomingIds.size : undefined,
       detail: statusKnown
@@ -300,7 +301,7 @@ export const IntegrationsEmptyView: FC = () => {
                 to={{ search: searchParams.toString() }}
                 data-tone={nextDeadline.tone}
               >
-                <i className="fa-solid fa-clock" aria-hidden="true" />
+                <InlineIcon name="clock" />
                 <span>
                   {beforeCountdown}
                   <time
@@ -345,7 +346,7 @@ export const IntegrationsEmptyView: FC = () => {
                     onClick={() => setSelection({ group, locationKey })}
                   >
                     <StatusMetricBanner as="span">
-                      <i className={`fa-solid ${icon}`} aria-hidden="true" />
+                      <InlineIcon name={icon} />
                       <span className="ff-status-tab-copy">
                         <span className="ff-status-tab-value">
                           <CountValue value={value} pending={pending} />
@@ -363,7 +364,7 @@ export const IntegrationsEmptyView: FC = () => {
           </StatusMetrics>
           {showHealthyBanner && (
             <StatusHealthyBanner role="status">
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <InlineIcon name="circleCheck" />
               <span>
                 {translate(
                   "Freeform hasn’t flagged any issues or upcoming changes for this installation’s integrations.",

@@ -1,3 +1,4 @@
+import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { colors } from "@ff-client/styles/variables";
 import type React from "react";
 import styled from "styled-components";
@@ -117,55 +118,55 @@ export const Icon = styled.i`
 `;
 
 export const Directory: React.FC = () => {
-  return <Icon className="fa-solid fa-folder" />;
+  return <Icon as={InlineIcon} name="folder" />;
 };
 
 export const File: React.FC = () => {
-  return <Icon className="fa-light fa-file-code" />;
+  return <Icon as={InlineIcon} name="fileCode" />;
 };
 
 export const FormIcon: React.FC = () => {
-  return <Icon className="fa-duotone fa-clipboard-list" />;
+  return <Icon as={InlineIcon} name="clipboard" />;
 };
 
 export const FormGroupIcon: React.FC = () => {
-  return <Icon className="fa-light fa-folder-bookmark" />;
+  return <Icon as={InlineIcon} name="folderBookmark" />;
 };
 
 export const FavoritesIcon: React.FC = () => {
-  return <Icon className="fa-light fa-file-heart" />;
+  return <Icon as={InlineIcon} name="fileHeart" />;
 };
 
 export const SubmissionIcon: React.FC = () => {
-  return <Icon className="fa-duotone fa-inbox-in" />;
+  return <Icon as={InlineIcon} name="inboxIn" />;
 };
 
 export const NotificationIcon: React.FC = () => {
-  return <Icon className="fa-light fa-envelope" />;
+  return <Icon as={InlineIcon} name="envelope" />;
 };
 
 export const PdfTemplateIcon: React.FC = () => {
-  return <Icon className="fa-light fa-file-pdf" />;
+  return <Icon as={InlineIcon} name="filePdf" />;
 };
 
 export const WrapperTemplateIcon: React.FC = () => {
-  return <Icon className="fa-light fa-file-half-dashed" />;
+  return <Icon as={InlineIcon} name="fileDashed" />;
 };
 
 export const FormattingIcon: React.FC = () => {
-  return <Icon className="fa-light fa-file-code" />;
+  return <Icon as={InlineIcon} name="fileCode" />;
 };
 
 export const SuccessIcon: React.FC = () => {
-  return <Icon className="fa-light fa-file-check" />;
+  return <Icon as={InlineIcon} name="fileCheck" />;
 };
 
 export const IntegrationIcon: React.FC = () => {
-  return <Icon className="fa-duotone fa-gear-complex-code" />;
+  return <Icon as={InlineIcon} name="gearCode" />;
 };
 
 export const SettingsIcon: React.FC = () => {
-  return <Icon className="fa-duotone fa-gear" />;
+  return <Icon as={InlineIcon} name="gear" />;
 };
 
 type ListItemProps = {

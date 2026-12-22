@@ -82,7 +82,7 @@ class AiBundle extends FeatureBundle
 
         $submissionValues = $submission->getFormFieldValues();
 
-        $fields = $form->getFields()->getList(AiField::class);
+        $fields = $form->getLayout()->getFields(AiField::class);
         foreach ($fields as $field) {
             $value = $submissionValues[$field->getHandle()] ?? null;
             if (null !== $value) {
@@ -102,7 +102,7 @@ class AiBundle extends FeatureBundle
             return;
         }
 
-        if (!$form->getFields()->hasFieldOfClass(AiField::class)) {
+        if (!$form->getLayout()->getFields()->hasFieldOfClass(AiField::class)) {
             return;
         }
 

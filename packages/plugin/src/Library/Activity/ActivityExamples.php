@@ -18,6 +18,7 @@ class ActivityExamples
             'email-error' => ['reasonCode' => ActivityContext::MAIL_TRANSPORT_AUTH, 'emailType' => 2, 'durationMs' => 184],
             'email-sent' => ['notificationId' => 7, 'siteId' => 1, 'durationMs' => 237],
             'email-skipped' => ['reasonCode' => ActivityContext::MAIL_CANCELLED, 'notificationId' => 7, 'durationMs' => 12],
+            'email-resend-requested' => ['siteId' => 1],
             'integration-error' => ['integrationId' => 4, 'httpStatus' => 401, 'reasonCode' => ActivityContext::INTEGRATION_AUTH, 'attempt' => 1, 'operationId' => 123456, 'elapsedMs' => 312],
             'integration-recovered' => ['integrationId' => 4, 'failedSince' => time() - 3600],
             'ai-model-replaced' => ['integrationId' => 5, 'previousModel' => 'o3', 'replacementModel' => 'gpt-6.2-sol'],

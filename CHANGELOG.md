@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Submission activity now records manual notification resend requests for each selected submission, including bulk resends.
+
 ### Fixed
 - Fixed a rendering error on Yii 2.0.56 when a custom HTML attribute name contains stray whitespace.
+- Fixed conditional notifications evaluating AI field rules before classification finished. Notifications now wait for the AI result with queue processing on or off, including on multi-page forms.
 
 ## 5.19.12 - 2026-12-22
 

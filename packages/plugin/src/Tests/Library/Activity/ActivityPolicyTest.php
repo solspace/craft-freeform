@@ -16,7 +16,7 @@ class ActivityPolicyTest extends TestCase
         self::assertSame(['error', 'email-error', 'integration-error', 'integration-recovered'], array_keys(array_filter(ActivityPolicy::options('minimal'))));
         self::assertSame([], array_filter(ActivityPolicy::options('custom', array_fill_keys(array_keys(ActivityPolicy::EVENTS), false))));
         self::assertSame(ActivityPolicy::options('standard'), ActivityPolicy::options('custom'));
-        self::assertCount(17, ActivityPolicy::EVENTS);
+        self::assertCount(18, ActivityPolicy::EVENTS);
     }
 
     public function testStandardAndDetailedHaveExplicitBoundaries(): void
@@ -25,13 +25,14 @@ class ActivityPolicyTest extends TestCase
         self::assertTrue($standard['submission']);
         self::assertTrue($standard['email-sent']);
         self::assertTrue($standard['email-skipped']);
+        self::assertTrue($standard['email-resend-requested']);
         self::assertTrue($standard['integration-skipped']);
         self::assertTrue($standard['integration-action']);
         self::assertTrue($standard['integration-recovered']);
         self::assertFalse($standard['integration-response']);
         self::assertFalse($standard['integration-started']);
         self::assertFalse($standard['integration-finished']);
-        self::assertCount(12, array_filter($standard));
+        self::assertCount(13, array_filter($standard));
         self::assertFalse($standard['validation']);
         self::assertFalse($standard['form-change']);
         self::assertNotContains(false, ActivityPolicy::options('detailed'));

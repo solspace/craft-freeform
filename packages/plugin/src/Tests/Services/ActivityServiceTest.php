@@ -189,6 +189,36 @@ class ActivityServiceTest extends TestCase
         self::assertSame([100, 1], $sizes);
     }
 
+    public function testBulkResendsRecordEveryRequestAndPreserveTheEmailOutcomesBudget(): void
+    {
+        $service = $this->service($this->settings(['activityMode' => 'standard']));
+        $sizes = [];
+        $requests = [];
+        $outcomes = [];
+        $service->expects(self::exactly(3))->method('write')->willReturnCallback(static function (array $rows) use (&$sizes, &$requests, &$outcomes) {
+            $sizes[] = \count($rows);
+            foreach ($rows as $row) {
+                self::assertSame(7, $row['formId']);
+                if ('email-resend-requested' === $row['event']) {
+                    $requests[] = $row['submissionId'];
+                } else {
+                    self::assertSame('email-sent', $row['event']);
+                    $outcomes[] = $row['submissionId'];
+                }
+            }
+        });
+
+        for ($id = 1; $id <= 150; ++$id) {
+            $service->record('email-resend-requested', 7, $id);
+            $service->record('email-sent', 7, $id);
+        }
+        $service->flush();
+
+        self::assertSame([100, 100, 50], $sizes);
+        self::assertSame(range(1, 150), $requests);
+        self::assertSame(range(1, 100), $outcomes);
+    }
+
     public function testIntegrationFailuresPropagateAndContextDoesNotLeakToTheNextOperation(): void
     {
         $service = $this->service($this->settings());

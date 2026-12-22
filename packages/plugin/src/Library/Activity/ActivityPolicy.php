@@ -19,6 +19,7 @@ class ActivityPolicy
         'email-error' => ['Email failures', 'Email failed', 'Email processing reported a failure. Review related email events, email configuration, and mail transport settings.', 'error', 'email'],
         'email-sent' => ['Email handoffs', 'Email accepted by mail transport', 'The mail transport accepted the email. Inbox delivery has not been confirmed.', 'success', 'email'],
         'email-skipped' => ['Cancelled emails', 'Notification cancelled', 'A notification was cancelled before reaching the mail transport.', 'info', 'email'],
+        'email-resend-requested' => ['Manual notification resends', 'Manual notification resend requested', 'Someone requested a resend of this submission’s configured notifications. See related email events for outcomes.', 'info', 'email'],
         'integration-error' => ['Integration failures', 'Integration failed', 'An integration reported a failure. Review its connection settings, field mapping, and related processing events.', 'error', 'integrations'],
         'integration-recovered' => ['Integration recoveries', 'Integration connection recovered', 'A fresh connection check passed after an earlier failure.', 'success', 'integrations'],
         'ai-model-replaced' => ['AI model replacements', 'Retiring AI model replaced', 'A replacement model was saved and the retirement notice cleared.', 'success', 'integrations'],
@@ -42,7 +43,7 @@ class ActivityPolicy
     {
         $standard = [
             'error', 'warning', 'submission', 'spam',
-            'email-error', 'email-sent', 'email-skipped',
+            'email-error', 'email-sent', 'email-skipped', 'email-resend-requested',
             'integration-error', 'integration-recovered', 'ai-model-replaced', 'integration-skipped', 'integration-action',
         ];
         $enabled = match ($mode) {

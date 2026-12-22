@@ -6,6 +6,7 @@ use craft\queue\Queue;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Integrations\IntegrationsBundle;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Notifications\NotificationsBundle;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
@@ -53,6 +54,8 @@ class AiConditionalNotificationsTest extends TestCase
     #[TestWith([true, 'Other', true, true])]
     #[TestWith([false, null, true])]
     #[TestWith([true, null, true])]
+    #[TestWith([false, null, true, true])]
+    #[TestWith([true, null, true, true])]
     #[TestWith([true, 'Other', false])]
     public function testOnlyAiDependentRulesWaitForClassification(bool $queueAi, ?string $result, bool $stored, bool $queueEmail = false): void
     {
@@ -146,8 +149,16 @@ class AiConditionalNotificationsTest extends TestCase
             $this->createNotification(2, $aiField, Condition::TYPE_EQUALS, 'Other'),
             $this->createNotification(3, $aiField, Condition::TYPE_IS_EMPTY, ''),
         ]);
-        $aiBundle = new AiBundle($ai, $this->createStub(FormIntegrationsProvider::class), $handler, $settings);
-        $notifications = new NotificationsBundle();
+        $integrationProvider = $this->createStub(FormIntegrationsProvider::class);
+        $factories = [
+            NotificationsBundle::class => static fn () => new NotificationsBundle(),
+            IntegrationsBundle::class => static fn () => new AiBundle($ai, $integrationProvider, $handler, $settings),
+        ];
+        // Start with notifications discovered first, then apply the same priority ordering as BundleLoader.
+        uksort($factories, static fn (string $left, string $right) => $left::getPriority() <=> $right::getPriority());
+        $bundles = array_map(static fn (callable $factory) => $factory(), $factories);
+        $aiBundle = $bundles[IntegrationsBundle::class];
+        $notifications = $bundles[NotificationsBundle::class];
         $listener = new ConditionalNotifications($provider, new NotificationRuleValidator(new ConditionValidator()), $handler);
 
         try {
@@ -215,11 +226,11 @@ class AiConditionalNotificationsTest extends TestCase
         $ordinary->method('getValue')->willReturn('Test');
         $fields = new FieldCollection([$ai, $ordinary]);
         $layout = $this->createStub(FormLayout::class);
-        $layout->method('getFields')->willReturn($fields);
+        $layout->method('getFields')->willReturnCallback(static fn (?string $type = null) => $fields->getList($type));
         $form = $this->createConfiguredStub(Form::class, [
             'getId' => 12,
             'isDisabled' => new DisabledFunctionality(),
-            'getFields' => $fields,
+            'getFields' => new FieldCollection([$ordinary]),
             'getLayout' => $layout,
         ]);
         $form->method('get')->willReturnCallback(static fn (FieldInterface $field) => 'classification' === $field->getHandle() ? $ai : $ordinary);

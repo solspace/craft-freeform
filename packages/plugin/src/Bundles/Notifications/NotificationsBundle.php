@@ -43,6 +43,12 @@ class NotificationsBundle extends FeatureBundle
         );
     }
 
+    public static function getPriority(): int
+    {
+        // IntegrationsBundle must register AI processing before notifications evaluate its results.
+        return 1100;
+    }
+
     public function sendNotifications(ProcessSubmissionEvent $event): void
     {
         if (!$event->isValid) {

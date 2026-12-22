@@ -23,21 +23,29 @@ class ResendNotificationsAction extends ElementAction
         $templateMode = \Craft::$app->view->getTemplateMode();
         \Craft::$app->view->setTemplateMode(View::TEMPLATE_MODE_SITE);
 
-        $mailer = Freeform::getInstance()->mailer;
+        try {
+            $freeform = Freeform::getInstance();
+            $activity = $freeform->get('activity');
 
-        /** @var Submission $submission */
-        foreach ($query->skipContent(false)->all() as $submission) {
-            $siteId = $submission->siteId ?: $query->siteId ?: \Craft::$app->getSites()->getCurrentSite()->id;
-            $form = $submission->getForm();
-            $form->valuesFromSubmission($submission);
+            /** @var Submission $submission */
+            foreach ($query->skipContent(false)->all() as $submission) {
+                $siteId = $submission->siteId ?: $query->siteId ?: \Craft::$app->getSites()->getCurrentSite()->id;
+                $activity->record('email-resend-requested', $submission->formId, $submission->id, ['siteId' => $siteId]);
 
-            $event = new SendNotificationsEvent($form, $submission, $mailer, $siteId);
-            Event::trigger(Form::class, Form::EVENT_SEND_NOTIFICATIONS, $event);
+                $form = $submission->getForm();
+                if (!$form) {
+                    continue;
+                }
+
+                $form->valuesFromSubmission($submission);
+                $event = new SendNotificationsEvent($form, $submission, $freeform->mailer, $siteId);
+                Event::trigger(Form::class, Form::EVENT_SEND_NOTIFICATIONS, $event);
+            }
+
+            $this->setMessage('Notifications sent successfully.');
+        } finally {
+            \Craft::$app->view->setTemplateMode($templateMode);
         }
-
-        $this->setMessage('Notifications sent successfully.');
-
-        \Craft::$app->view->setTemplateMode($templateMode);
 
         return true;
     }

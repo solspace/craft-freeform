@@ -43,7 +43,8 @@ class ActivityService extends BaseService
         }
 
         try {
-            if ($this->unavailable || $this->written >= self::MAX_EVENTS_PER_REQUEST || !isset(ActivityPolicy::EVENTS[$event])) {
+            $manualResend = 'email-resend-requested' === $event;
+            if ($this->unavailable || (!$manualResend && $this->written >= self::MAX_EVENTS_PER_REQUEST) || !isset(ActivityPolicy::EVENTS[$event])) {
                 return;
             }
 
@@ -78,9 +79,16 @@ class ActivityService extends BaseService
                 // not become phantom successes when the deferred request buffer is flushed.
                 $this->write([$row]);
             } else {
+                if (\count($this->pending) >= self::MAX_EVENTS_PER_REQUEST) {
+                    $this->flush();
+                }
                 $this->pending[] = $row;
             }
-            ++$this->written;
+
+            // Bulk resends record one request per submission without using up the mail outcomes budget.
+            if (!$manualResend) {
+                ++$this->written;
+            }
         } catch (\Throwable) {
             // No recursive logging, payload fallback, retries, or repeated writes to a missing table.
             $this->unavailable = true;
@@ -118,7 +126,7 @@ class ActivityService extends BaseService
         $this->reportedEmailFailures = null;
     }
 
-    /** One bounded database write at the end of a web request or queue job. */
+    /** Write a bounded batch, including any events still pending at the end of a request or job. */
     public function flush(): void
     {
         $rows = $this->pending;

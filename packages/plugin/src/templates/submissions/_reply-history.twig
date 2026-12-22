@@ -2,8 +2,6 @@
   {% set sent = reply.status == 'sent' and reply.sentDate %}
   <details class="ff-submission-reply" data-reply="{{ reply.id }}">
     <summary class="ff-submission-reply__summary">
-      <span class="ff-submission-reply__subject">{{ reply.subject }}</span>
-      <span class="ff-submission-replies__icon ff-submission-reply__chevron" aria-hidden="true">{{ iconSvg('angle-down') }}</span>
       <span class="ff-submission-reply__summary-meta">
         <span class="ff-submission-reply__status" data-state="{{ reply.status }}">
           {% if reply.status == 'sent' %}
@@ -25,24 +23,25 @@
           </span>
         {% endif %}
       </span>
-    </summary>
-    <div class="ff-submission-reply__content">
-      <dl class="ff-submission-reply__meta">
-        <dt>{{ 'To'|t('freeform') }}</dt>
-        <dd>{{ reply.recipient }}</dd>
+      <span class="ff-submission-replies__icon ff-submission-reply__chevron" aria-hidden="true">{{ iconSvg('angle-down') }}</span>
+      <span class="ff-submission-reply__routing">
+        <span><strong>{{ 'To'|t('freeform') }}:</strong> <span>{{ reply.recipient }}</span></span>
         {% if reply.ccAddresses %}
-          <dt>{{ 'Cc'|t('freeform') }}</dt>
-          <dd>{{ reply.ccAddresses|join(', ') }}</dd>
+          <span><strong>{{ 'Cc'|t('freeform') }}:</strong> <span>{{ reply.ccAddresses|join(', ') }}</span></span>
         {% endif %}
         {% if reply.bccAddresses %}
-          <dt>{{ 'Bcc'|t('freeform') }}</dt>
-          <dd>{{ reply.bccAddresses|join(', ') }}</dd>
+          <span><strong>{{ 'Bcc'|t('freeform') }}:</strong> <span>{{ reply.bccAddresses|join(', ') }}</span></span>
         {% endif %}
-        {% if not sent or reply.authorName != reply.sentByName %}
+        <span><strong>{{ 'Subject'|t('freeform') }}:</strong> <span>{{ reply.subject }}</span></span>
+      </span>
+    </summary>
+    <div class="ff-submission-reply__content">
+      {% if not sent or reply.authorName != reply.sentByName %}
+        <dl class="ff-submission-reply__meta">
           <dt>{{ 'Written by'|t('freeform') }}</dt>
           <dd>{{ reply.authorName }} · <time datetime="{{ reply.createdAt|date('c') }}">{{ reply.createdAt|date('short') }} {{ reply.createdAt|time('short') }}</time></dd>
-        {% endif %}
-      </dl>
+        </dl>
+      {% endif %}
       <div class="ff-submission-reply__body">
         <div class="ff-submission-reply__preview" id="freeform-reply-message-{{ reply.id }}" data-reply-preview>
           <div class="ff-submission-reply__message">

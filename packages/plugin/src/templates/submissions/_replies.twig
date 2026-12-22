@@ -1,10 +1,11 @@
 {% import '_includes/forms' as forms %}
 {% import 'freeform/_components/status-icon' as statusIcons %}
 {% set anotherReplyLabel = 'Send another reply'|t('freeform') %}
+{% set replyAgainLabel = 'Reply again'|t('freeform') %}
 {% set replyLabel = 'Reply to submission'|t('freeform') %}
 {% set replyAnywayLabel = 'Reply anyway'|t('freeform') %}
 {% set markReplyUnneededLabel = 'No reply needed'|t('freeform') %}
-{% set restoreReplyFlagLabel = 'Mark as needing a reply'|t('freeform') %}
+{% set restoreReplyFlagLabel = 'Require reply'|t('freeform') %}
 {% set replied = replyState == 'replied' %}
 {% set showRepliesPanel = history or submission.hasPurgedReplies or (canSend and (recipients or expectsReplies)) %}
 {% set showReplyTracking = expectsReplies and (replyState != 'pending' or recipients) %}
@@ -14,7 +15,7 @@
     {% if canSend and recipients %}
       <button type="button" class="btn ff-submission-replies__compose" data-compose-reply>
         <span class="ff-submission-replies__icon" aria-hidden="true">{{ iconSvg('envelope') }}</span>
-        <span data-compose-label>{{ replied ? anotherReplyLabel : (replyState == 'dismissed' ? replyAnywayLabel : replyLabel) }}</span>
+        <span data-compose-label>{{ replied ? (showReplyTracking ? anotherReplyLabel : replyAgainLabel) : (replyState == 'dismissed' ? replyAnywayLabel : replyLabel) }}</span>
       </button>
     {% endif %}
   {% endset %}
@@ -27,13 +28,12 @@
       </div>
       {% if canSend and recipients %}
         <div class="ff-submission-replies__actions">
-          {% if replyState == 'pending' %}{{ composeAction }}{% endif %}
+          {{ composeAction }}
           <button type="button" class="btn ff-submission-replies__tracking-action" data-reply-needed
                   {% if not allowsReplyDismissal or replyState == 'replied' %}hidden{% endif %}>
             <span class="ff-submission-replies__icon ff-submission-replies__tracking-icon" aria-hidden="true">{{ iconSvg('arrow-rotate-left') }}</span>
             <span data-reply-needed-label>{{ replyState == 'dismissed' ? restoreReplyFlagLabel : markReplyUnneededLabel }}</span>
           </button>
-          {% if replyState == 'dismissed' %}{{ composeAction }}{% endif %}
         </div>
       {% endif %}
     </div>
@@ -47,7 +47,6 @@
     <div class="ff-submission-replies__history" data-reply-history>
       {% include 'freeform/submissions/_reply-history' %}
     </div>
-    {% if replied %}{{ composeAction }}{% endif %}
   </section>
 {% endif %}
 
@@ -266,15 +265,8 @@
         composeButton.querySelector('[data-compose-label]').textContent = {
           pending: {{ replyLabel|json_encode|raw }},
           dismissed: {{ replyAnywayLabel|json_encode|raw }},
-          replied: {{ anotherReplyLabel|json_encode|raw }},
+          replied: showReplyTracking ? {{ anotherReplyLabel|json_encode|raw }} : {{ replyAgainLabel|json_encode|raw }},
         }[replyState];
-        if (replyState === 'replied') {
-          panel.append(composeButton);
-        } else if (replyState === 'dismissed') {
-          trackingButton.after(composeButton);
-        } else {
-          trackingButton.before(composeButton);
-        }
       }
 
       trackingButton.addEventListener('click', async () => {

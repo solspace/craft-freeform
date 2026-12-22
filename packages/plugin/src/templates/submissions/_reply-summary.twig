@@ -1,7 +1,8 @@
-{% if not showReplyTracking %}
-  <h2 class="ff-submission-replies__summary-heading ff-submission-replies__summary-heading--history">{{ 'Email replies'|t('freeform') }}</h2>
-{% elseif replyState == 'dismissed' %}
-  <h2 class="ff-submission-replies__summary-heading">{{ 'No reply needed'|t('freeform') }}</h2>
+{% if not showReplyTracking or replyState == 'dismissed' %}
+  <h2 class="ff-submission-replies__summary-status">
+    <span class="ff-submission-replies__summary-icon" aria-hidden="true">{{ iconSvg(showReplyTracking ? 'minus' : 'envelope') }}</span>
+    <span>{{ (showReplyTracking ? 'No reply needed' : 'Email replies')|t('freeform') }}</span>
+  </h2>
 {% else %}
   {% set replied = replyState == 'replied' %}
   <h2 class="ff-submission-replies__summary-status">

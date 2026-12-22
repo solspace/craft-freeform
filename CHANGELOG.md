@@ -1,5 +1,10 @@
 # Solspace Freeform Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed a rendering error on Yii 2.0.56 when a custom HTML attribute name contains stray whitespace.
+
 ## 5.19.12 - 2026-12-22
 
 ### Changed

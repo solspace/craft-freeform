@@ -29,7 +29,8 @@ class Attributes implements \Stringable, CustomNormalizerInterface, \Countable, 
         $stringArray = [];
 
         foreach ($this->attributes as $key => $value) {
-            if (empty($key) || \in_array($key, self::EXCLUDED_ATTRIBUTES, true)) {
+            $key = self::normalizeHtmlAttributeName((string) $key);
+            if (null === $key) {
                 continue;
             }
 
@@ -287,39 +288,23 @@ class Attributes implements \Stringable, CustomNormalizerInterface, \Countable, 
 
     public function toHtmlTagArray(?array $properties = null): array
     {
+        $twig = empty($properties) ? null : new IsolatedTwig();
         $array = [];
         foreach ($this->attributes as $key => $value) {
             if (empty($key) || \in_array($key, self::EXCLUDED_ATTRIBUTES, true)) {
                 continue;
             }
 
-            $array[$key] = $value;
-        }
-
-        if (!empty($properties)) {
-            $twig = new IsolatedTwig();
-
-            $replacements = [];
-            foreach ($array as $key => $value) {
-                $key = $twig->render($key, $properties);
-                if (empty($key)) {
-                    continue;
-                }
-
-                if (!empty($value) && !\in_array($key, self::EXCLUDED_TWIG_ATTRIBUTES, true)) {
-                    $value = $twig->render($value, $properties);
-                }
-
-                $replacements[$key] = $value;
+            $key = self::normalizeHtmlAttributeName($twig?->render($key, $properties) ?? (string) $key);
+            if (null === $key) {
+                continue;
             }
 
-            $array = $replacements;
-        }
-
-        foreach ($array as $key => $value) {
-            if (null === $value) {
-                $array[$key] = true;
+            if ($twig && !empty($value) && !\in_array($key, self::EXCLUDED_TWIG_ATTRIBUTES, true)) {
+                $value = $twig->render($value, $properties);
             }
+
+            $array[$key] = $value ?? true;
         }
 
         return $array;
@@ -339,6 +324,18 @@ class Attributes implements \Stringable, CustomNormalizerInterface, \Countable, 
     public function getIterator(): \ArrayIterator
     {
         return new \ArrayIterator($this->attributes);
+    }
+
+    private static function normalizeHtmlAttributeName(string $name): ?string
+    {
+        $name = trim($name, " \t\n\r\x0C");
+
+        // Match Yii's attribute-name rules while allowing binding syntax such as @click and :class.
+        if (empty($name) || \in_array($name, self::EXCLUDED_ATTRIBUTES, true) || preg_match('/[\x00-\x20\x7F"\'<>\/=]/', $name)) {
+            return null;
+        }
+
+        return $name;
     }
 
     private function getSubAttributes(): array

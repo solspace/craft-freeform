@@ -1,6 +1,6 @@
 # Solspace Freeform Changelog
 
-## 5.19.12 - 2026-12-22
+## 5.19.12 - Unreleased
 
 ### Fixed
 - Fixed empty results from Claude Sonnet 5.6 and Opus 5.6 when a thinking block appears before the answer. Freeform now reads all text blocks in order.

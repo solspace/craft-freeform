@@ -182,32 +182,14 @@ class SaveForm extends FeatureBundle
         }
     }
 
-    private function redirectRequest(HandleRequestEvent $event, Form $form, string $token, string $key)
+    private function redirectRequest(HandleRequestEvent $event, Form $form, string $token, string $key): void
     {
-        $returnUrl = $form->getPropertyBag()->get(SaveFormsHelper::BAG_REDIRECT, '');
-        if (empty($returnUrl)) {
-            /** @var SaveField[] $saveButtons */
-            $saveButtons = $form->getCurrentPage()->getFields(SaveField::class);
-            foreach ($saveButtons as $button) {
-                $returnUrl = $button->getUrl();
-                if (!empty($returnUrl)) {
-                    break;
-                }
-            }
-
-            if (empty($returnUrl)) {
-                $currentUrl = \Craft::$app->request->getUrl();
-                $returnUrl = UrlHelper::url($currentUrl, ['session-token' => '{token}', 'key' => '{key}']);
-            }
-        }
-
-        $variables = [
-            'form' => $form,
-            'token' => $token,
-            'key' => $key,
-        ];
-
-        $returnUrl = \Craft::$app->view->renderObjectTemplate($returnUrl, $variables, $variables);
+        // Add the credentials directly so the request URL stays out of Twig.
+        $returnUrl = SaveFormsHelper::renderConfiguredRedirectUrl($form, $token, $key)
+            ?? UrlHelper::url($event->getRequest()->getUrl(), [
+                SaveFormsHelper::QUERY_TOKEN => $token,
+                SaveFormsHelper::QUERY_KEY => $key,
+            ]);
 
         if ($event->getRequest()->getIsAjax()) {
             $form->addAction(

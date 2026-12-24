@@ -1,6 +1,13 @@
 # Solspace Freeform Changelog
 
-## Unreleased
+## 5.19.13 - Unreleased [CRITICAL]
+
+> [!WARNING]
+> This release fixes a critical security vulnerability in Freeform's Save & Continue Later feature. Update as soon as possible.
+>
+> - **Incoming URL -** When Freeform uses the current request URL as the fallback resume URL, it keeps it as literal text. Any Twig expressions in the incoming URL stay unevaluated.
+> - **Template override -** If your Craft template sets `savedFormRedirect`, `{token}`, `{key}`, and `{form.handle}` still work, as do `{{ token }}`, `{{ key }}`, and `{{ form.handle }}`. Other expressions such as `{{ form.handle|upper }}` stay literal. If you need the uppercase handle, compute it in your Craft template before passing the URL to Freeform. Use the supported placeholders for the resume token and key, which Freeform generates when the form is saved. Validate dynamic destinations and URL-encode values you add to the redirect.
+> - **Builder Return URL -** The Save & Continue Later Return URL setting in the form builder still supports Twig, including `{{ form.handle|upper }}`.
 
 ### Added
 - Submission activity now records manual notification resend requests for each selected submission, including bulk resends.
@@ -12,6 +19,7 @@
 ### Security
 - Updated Axios to 1.22.0 to address two security advisories. [GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc), [GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)
 - Updated `es-toolkit`, a Recharts dependency, to 1.53.1 to address a template code injection vulnerability. [GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)
+- Save & Continue Later treats the current page URL as literal text and limits template-level `savedFormRedirect` overrides to supported placeholders. Builder redirect settings still support Twig. [GHSA-v3x8-93gx-w42v](https://github.com/solspace/craft-freeform/security/advisories/GHSA-v3x8-93gx-w42v)
 
 ## 5.19.12 - 2026-12-22
 

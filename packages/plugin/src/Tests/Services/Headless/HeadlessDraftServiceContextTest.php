@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Tests\Services\Headless;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
 use Solspace\Freeform\Services\Headless\HeadlessDraftService;
 
 #[CoversClass(HeadlessDraftService::class)]
@@ -23,6 +24,7 @@ class HeadlessDraftServiceContextTest extends TestCase
             'elementId' => 99,
             'submissionId' => 12,
             'savedSession' => ['token' => 'x', 'key' => 'y'],
+            SaveFormsHelper::BAG_REDIRECT => '/client-supplied-redirect',
         ]);
 
         self::assertSame([

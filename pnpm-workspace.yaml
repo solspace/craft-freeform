@@ -16,6 +16,7 @@ overrides:
   "minimatch": "11.0.10"
   "undici": "8.12.2"
   "jsdom>parse5": "8.1.1"
+  "recharts>es-toolkit": "1.53.1"
 
 onlyBuiltDependencies:
   - "@parcel/watcher"

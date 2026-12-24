@@ -9,6 +9,10 @@
 - Fixed a rendering error on Yii 2.0.56 when a custom HTML attribute name contains stray whitespace.
 - Fixed conditional notifications evaluating AI field rules before classification finished. Notifications now wait for the AI result with queue processing on or off, including on multi-page forms.
 
+### Security
+- Updated Axios to 1.22.0 to address two security advisories. [GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc), [GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)
+- Updated `es-toolkit`, a Recharts dependency, to 1.53.1 to address a template code injection vulnerability. [GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)
+
 ## 5.19.12 - 2026-12-22
 
 ### Changed

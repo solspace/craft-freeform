@@ -10,7 +10,7 @@
 > - **Builder Return URL -** The Save & Continue Later Return URL setting in the form builder still supports Twig, including `{{ form.handle|upper }}`.
 
 ### Security
-- Save & Continue Later treats the current page URL as literal text and limits template-level `savedFormRedirect` overrides to supported placeholders. Save button Return URL settings still support Twig. [GHSA-v3x8-93gx-w42v](https://github.com/solspace/craft-freeform/security/advisories/GHSA-v3x8-93gx-w42v)
+- Fixed a [critical-severity](https://github.com/solspace/craft-freeform/security/policy#severity-and-remediation) vulnerability in Save & Continue Later. Update even if none of your forms have the Save button enabled. Save & Continue Later treats the current page URL as literal text and limits template-level `savedFormRedirect` overrides to supported placeholders. Save button Return URL settings still support Twig. ([GHSA-v3x8-93gx-w42v](https://github.com/solspace/craft-freeform/security/advisories/GHSA-v3x8-93gx-w42v))
 
 ## 4.1.32 - 2026-08-13
 

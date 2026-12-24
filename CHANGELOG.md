@@ -3,7 +3,7 @@
 ## 5.18.13 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]
-> This release fixes a critical security vulnerability in Freeform's Save & Continue Later feature. Update as soon as possible.
+> This release fixes a critical security vulnerability in Freeform's Save & Continue Later feature. Update as soon as possible, even if none of your forms have the Save button enabled.
 >
 > - **Incoming URL -** When Freeform uses the current request URL as the fallback resume URL, it keeps it as literal text. Any Twig expressions in the incoming URL stay unevaluated.
 > - **Template override -** If your Craft template sets `savedFormRedirect`, `{token}`, `{key}`, and `{form.handle}` still work, as do `{{ token }}`, `{{ key }}`, and `{{ form.handle }}`. Other expressions such as `{{ form.handle|upper }}` stay literal. If you need the uppercase handle, compute it in your Craft template before passing the URL to Freeform. Use the supported placeholders for the resume token and key, which Freeform generates when the form is saved. Validate dynamic destinations and URL-encode values you add to the redirect.

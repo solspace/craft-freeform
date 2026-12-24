@@ -1,6 +1,6 @@
 # Solspace Freeform Changelog
 
-## 4.1.33 - Unreleased [CRITICAL]
+## 4.1.33 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]
 > This release fixes a critical security vulnerability in Freeform's Save & Continue Later feature. Update as soon as possible.

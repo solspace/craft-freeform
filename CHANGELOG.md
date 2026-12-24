@@ -3,11 +3,9 @@
 ## 5.18.13 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]
-> This release fixes a critical security vulnerability in Freeform's Save & Continue Later feature. Update as soon as possible, even if none of your forms have the Save button enabled.
+> This release fixes a critical security vulnerability in Freeform. **Update as soon as possible if you’re running an affected version, even if none of your forms have the Save button enabled.**
 >
-> - **Incoming URL -** When Freeform uses the current request URL as the fallback resume URL, it keeps it as literal text. Any Twig expressions in the incoming URL stay unevaluated.
-> - **Template override -** If your Craft template sets `savedFormRedirect`, `{token}`, `{key}`, and `{form.handle}` still work, as do `{{ token }}`, `{{ key }}`, and `{{ form.handle }}`. Other expressions such as `{{ form.handle|upper }}` stay literal. If you need the uppercase handle, compute it in your Craft template before passing the URL to Freeform. Use the supported placeholders for the resume token and key, which Freeform generates when the form is saved. Validate dynamic destinations and URL-encode values you add to the redirect.
-> - **Builder Return URL -** The Save & Continue Later Return URL setting in the form builder still supports Twig, including `{{ form.handle|upper }}`.
+> If you use the Save & Continue Later feature, see the [Release Notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/) for details on custom redirects and any template changes you may need.
 
 ### Security
 - Fixed a [critical-severity](https://github.com/solspace/craft-freeform/security/policy#severity-and-remediation) vulnerability in Save & Continue Later. Update even if none of your forms have the Save button enabled. Save & Continue Later treats the current page URL as literal text and limits template-level `savedFormRedirect` overrides to supported placeholders. Builder redirect settings still support Twig. ([GHSA-v3x8-93gx-w42v](https://github.com/solspace/craft-freeform/security/advisories/GHSA-v3x8-93gx-w42v))

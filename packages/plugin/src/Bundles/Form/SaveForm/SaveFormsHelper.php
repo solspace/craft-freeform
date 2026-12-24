@@ -14,6 +14,37 @@ class SaveFormsHelper
     public const PROPERTY_TOKEN = 'token';
     public const PROPERTY_URL = 'url';
 
+    public const QUERY_TOKEN = 'session-token';
+    public const QUERY_KEY = 'key';
+
+    public static function renderConfiguredRedirectUrl(Form $form, string $token, string $key): ?string
+    {
+        $override = $form->getProperties()->get(self::BAG_REDIRECT, '');
+        if (!empty($override)) {
+            // A template override may contain request data. Substitute known placeholders without invoking Twig.
+            $values = ['token' => $token, 'key' => $key, 'form.handle' => $form->getHandle()];
+
+            return preg_replace_callback(
+                '/(?<!\{)(?:\{\s*(token|key|form\.handle)\s*\}|\{\{\s*(token|key|form\.handle)\s*\}\})(?!\})/',
+                static fn (array $match): string => rawurlencode($values[$match[2] ?? $match[1]]),
+                trim($override),
+            );
+        }
+
+        $template = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
+        if (empty($template)) {
+            return null;
+        }
+
+        $variables = [
+            'form' => $form,
+            'token' => $token,
+            'key' => $key,
+        ];
+
+        return \Craft::$app->view->renderObjectTemplate($template, $variables, $variables);
+    }
+
     public static function isLoaded(Form $form): bool
     {
         return $form->getProperties()->get(self::BAG_KEY_LOADED, false);

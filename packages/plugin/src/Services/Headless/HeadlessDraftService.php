@@ -123,7 +123,7 @@ class HeadlessDraftService
         return [
             'token' => $token,
             'key' => $key,
-            'resumeUrl' => $this->buildResumeUrl($form, $token, $key),
+            'resumeUrl' => SaveFormsHelper::renderConfiguredRedirectUrl($form, $token, $key),
         ];
     }
 
@@ -199,26 +199,6 @@ class HeadlessDraftService
         }
 
         return true;
-    }
-
-    private function buildResumeUrl(Form $form, string $token, string $key): ?string
-    {
-        $returnUrl = $form->getProperties()->get(SaveFormsHelper::BAG_REDIRECT, '');
-        if (empty($returnUrl)) {
-            $returnUrl = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
-        }
-
-        if (empty($returnUrl)) {
-            return null;
-        }
-
-        $variables = [
-            'form' => $form,
-            'token' => $token,
-            'key' => $key,
-        ];
-
-        return \Craft::$app->view->renderObjectTemplate($returnUrl, $variables, $variables);
     }
 
     private function cleanupForSession(?string $sessionId): void

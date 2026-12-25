@@ -1,6 +1,6 @@
 # Solspace Freeform Changelog
 
-## Unreleased
+## 3.13.39 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]
 > This release fixes a critical security vulnerability in Freeform. **Update as soon as possible if you’re running an affected version, even if none of your forms have the Save button enabled.**

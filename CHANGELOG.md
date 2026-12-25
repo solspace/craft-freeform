@@ -1,5 +1,15 @@
 # Solspace Freeform Changelog
 
+## Unreleased
+
+> [!WARNING]
+> This release fixes a critical security vulnerability in Freeform. **Update as soon as possible if you’re running an affected version, even if none of your forms have the Save button enabled.**
+>
+> If you use the Save & Continue Later feature, see the security advisory for details on custom redirects and any template changes you may need.
+
+### Security
+- Fixed a [critical-severity](https://github.com/solspace/craft-freeform/security/policy#severity-and-remediation) vulnerability in Save & Continue Later. Freeform treats incoming URLs as literal text. Template-level `savedFormRedirect` overrides support `{token}`, `{key}`, and `{form.handle}`, as well as `{{ token }}`, `{{ key }}`, and `{{ form.handle }}`. Evaluate other expressions in your Craft template before passing the URL to Freeform. Builder Return URLs still support Twig. ([GHSA-v3x8-93gx-w42v](https://github.com/solspace/craft-freeform/security/advisories/GHSA-v3x8-93gx-w42v))
+
 ## 3.13.38 - 2024-09-25
 
 ### Fixed

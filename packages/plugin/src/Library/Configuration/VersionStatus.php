@@ -143,11 +143,12 @@ final class VersionStatus
 
         try {
             $engine = $db->getDriverLabel();
-            $version = rtrim(App::normalizeVersion($db->getServerVersion()), '.');
+            $connectionVersion = $db->getServerVersion();
         } catch (DbException|\PDOException) {
             return ['engine' => '', 'version' => ''];
         }
 
+        $version = self::normalizeDatabaseVersion($connectionVersion, $engine);
         if ('MySQL' === $engine || ('MariaDB' === $engine && substr_count($version, '.') < 2)) {
             try {
                 // MySQL-compatible connections can omit the vendor or truncate the version in their handshake.
@@ -155,9 +156,10 @@ final class VersionStatus
                 $serverVersion = $server['version'] ?? '';
                 if (false !== stripos($serverVersion.' '.($server['versionComment'] ?? ''), 'mariadb')) {
                     $engine = 'MariaDB';
+                    $version = self::normalizeDatabaseVersion($connectionVersion, $engine);
                 }
 
-                $reportedVersion = rtrim(App::normalizeVersion($serverVersion), '.');
+                $reportedVersion = self::normalizeDatabaseVersion($serverVersion, $engine);
                 if ('' !== $reportedVersion && substr_count($reportedVersion, '.') >= substr_count($version, '.')) {
                     $version = $reportedVersion;
                 }
@@ -167,6 +169,19 @@ final class VersionStatus
         }
 
         return ['engine' => $engine, 'version' => $version];
+    }
+
+    private static function normalizeDatabaseVersion(string $version, string $engine): string
+    {
+        // MySQL distributions can append a numeric build suffix, such as 8.4.11-12.
+        if ('MySQL' === $engine
+            && false === stripos($version, 'mariadb')
+            && preg_match('/^(?:v|version\s*)?(\d+(?:\.\d+)+)(?=-\d)/i', $version, $matches)
+        ) {
+            return $matches[1];
+        }
+
+        return rtrim(App::normalizeVersion($version), '.');
     }
 
     private static function updateStatus(string $version, ?Update $update, bool $hasUpdateInfo): array

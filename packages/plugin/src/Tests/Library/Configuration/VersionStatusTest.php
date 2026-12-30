@@ -29,8 +29,11 @@ final class VersionStatusTest extends TestCase
     #[TestWith(['MySQL', '12', ['version' => '5.5.5-12.3.3-MariaDB', 'versionComment' => 'MariaDB Server'], 'MariaDB', '12.3.3'])]
     #[TestWith(['MySQL', '12.3.3', ['version' => '12.3.3', 'versionComment' => 'MariaDB Server'], 'MariaDB', '12.3.3'])]
     #[TestWith(['MariaDB', '12-MariaDB', ['version' => '12.3.3-MariaDB'], 'MariaDB', '12.3.3'])]
+    #[TestWith(['MySQL', '5.5.5-12.3.3', ['version' => '12', 'versionComment' => 'MariaDB Server'], 'MariaDB', '12.3.3'])]
     #[TestWith(['MySQL', '8.0.36', ['version' => '8.0.36', 'versionComment' => 'MySQL Community Server - GPL'], 'MySQL', '8.0.36'])]
     #[TestWith(['MySQL', '8.0.36', ['version' => '8.0'], 'MySQL', '8.0.36'])]
+    #[TestWith(['MySQL', '8.4.11-12', ['version' => '8.4.11-12', 'versionComment' => 'Source distribution'], 'MySQL', '8.4.11'])]
+    #[TestWith(['MySQL', '12', ['version' => '8.4.11-12-log'], 'MySQL', '8.4.11'])]
     #[TestWith(['MySQL', '12', ['version' => '12', 'versionComment' => 'MariaDB Server'], 'MariaDB', '12'])]
     #[TestWith(['MySQL', '12', false, 'MySQL', '12'])]
     public function testReportsTheDatabaseIdentityInBothScreens(string $driverLabel, string $driverVersion, array|false $metadata, string $engine, string $version): void
@@ -53,10 +56,10 @@ final class VersionStatusTest extends TestCase
 
         $db = $this->createStub(Connection::class);
         $db->method('getDriverLabel')->willReturn('MySQL');
-        $db->method('getServerVersion')->willReturn('8.4.7');
+        $db->method('getServerVersion')->willReturn('8.4.11-12');
         $db->method('createCommand')->willReturn($command);
 
-        $this->assertDatabaseIdentity($db, 'MySQL', '8.4.7');
+        $this->assertDatabaseIdentity($db, 'MySQL', '8.4.11');
     }
 
     public function testPostgresqlUsesItsConnectionMetadata(): void

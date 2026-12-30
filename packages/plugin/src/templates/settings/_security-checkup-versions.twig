@@ -1,0 +1,14 @@
+<section class="ff-checkup-versions" aria-labelledby="ff-checkup-versions"
+    data-version-action="freeform/settings/security-checkup-versions"
+    data-unavailable="{{ 'Status unavailable'|t('freeform') }}">
+    <div class="ff-checkup-versions-header">
+        <h2 id="ff-checkup-versions">{{ 'Version status'|t('freeform') }}</h2>
+    </div>
+    <div class="ff-checkup-versions-grid" aria-live="polite">
+        {% include 'freeform/settings/_security-checkup-version-cards' with {
+            versions: installedVersions|map(item => item|merge({status: 'checking'}))
+        } only %}
+    </div>
+</section>
+
+{% include 'freeform/settings/_version-status-loader' %}

@@ -17,6 +17,23 @@ export const Label = styled.label<LabelProps>`
 
 export const LabelText = styled.span``;
 
+export const ReadOnlyBadge = styled.span.attrs({
+  className: "read-only-badge",
+})`
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 5px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  > span {
+    width: 10px;
+    height: 10px;
+  }
+`;
+
 export const RequiredStar = styled.span`
   &:after {
     content: 'asterisk';

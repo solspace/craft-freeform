@@ -1,0 +1,102 @@
+{% macro badge() %}
+    <span class="read-only-badge ff-template-read-only-badge">
+        <span aria-hidden="true">{{ iconSvg('lock') }}</span>
+        {{ 'Read Only'|t('app') }}
+    </span>
+{% endmacro %}
+
+{% macro notice() %}
+    {% import 'freeform/_components/status-icon' as statusIcon %}
+    {% set label %}<em>{{ 'Read Only'|t('app') }}</em>{% endset %}
+    <div class="ff-template-read-only-message">
+        <p class="ff-template-read-only-notice">
+            {{ statusIcon.icon('shield') }}
+            <span>{{ 'Fields marked {label} already contain advanced Twig or other protected code. Ask an admin to edit them or give you access.'|t('freeform')|e|replace({'{label}': label})|raw }}</span>
+        </p>
+    </div>
+
+    {% css %}
+        .ff-template-read-only-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-inline-start: 6px;
+            padding-inline: 5px;
+            white-space: nowrap;
+        }
+
+        .ff-template-read-only-badge svg {
+            display: block;
+            width: 10px;
+            height: 10px;
+            fill: currentColor;
+        }
+
+        :is(input, textarea).ff-template-read-only-control[readonly],
+        #editor.ff-template-read-only-editor {
+            background-color: color-mix(in srgb, var(--secondary-pane-bg, var(--input-bg)), var(--fg-subtle) 8%);
+            border: 1px solid var(--border-hairline-medium);
+            cursor: not-allowed;
+        }
+
+        #editor.ff-template-read-only-editor {
+            border-radius: var(--radius-sm);
+        }
+
+        #editor.ff-template-read-only-editor .ace_scroller {
+            cursor: not-allowed;
+        }
+
+        .ff-template-read-only-message {
+            margin-block-end: 20px;
+        }
+
+        .ff-template-read-only-notice {
+            display: grid;
+            grid-template-columns: 16px minmax(0, 1fr);
+            align-items: start;
+            gap: 8px;
+            margin: 0;
+            padding: 10px 12px;
+            border: 1px solid var(--border-warning, light-dark(#e4bc73, #937246));
+            border-radius: 8px;
+            background-color: var(--bg-warning, light-dark(#fff7e8, #3c3020));
+            color: var(--fg-warning, light-dark(#92400e, #e3b341));
+        }
+
+        .ff-template-read-only-notice .ff-status-icon {
+            width: 16px;
+            height: 1lh;
+        }
+
+        [data-dark-mode='dark'] :is(input, textarea).ff-template-read-only-control[readonly],
+        [data-dark-mode='dark'] #editor.ff-template-read-only-editor {
+            background-color: color-mix(in srgb, var(--input-bg), var(--fg-subtle) 15%);
+        }
+
+        [data-dark-mode='dark'] #editor.ff-template-read-only-editor :is(.ace_gutter, .ace_gutter-layer, .ace_gutter-cell) {
+            background-color: color-mix(in srgb, var(--input-bg), var(--fg-subtle) 8%);
+            color: color-mix(in srgb, var(--fg-subtle), var(--gray-700) 25%);
+        }
+
+        [data-dark-mode='dark'] .ff-template-read-only-badge {
+            background-color: var(--gray-200);
+            border-color: var(--border-hairline-medium);
+            font-weight: 600;
+        }
+    {% endcss %}
+{% endmacro %}
+
+{% macro autosuggestField(config, readOnly) %}
+    {% if readOnly %}
+        {% import '_includes/forms' as forms %}
+        {{ forms.textField(config|merge({
+            class: 'ff-template-read-only-control',
+            headingSuffix: _self.badge(),
+            readonly: true,
+        })) }}
+    {% else %}
+        {% import 'freeform/_components/env-fields' as envFields %}
+        {{ envFields.autosuggestField(config) }}
+    {% endif %}
+{% endmacro %}

@@ -75,12 +75,13 @@ class SummaryFormatterTest extends TestCase
         try {
             $summary = $this->getMockBuilder(SummaryField::class)
                 ->setConstructorArgs([$this->createMock(Form::class)])
-                ->onlyMethods(['getSourceFields', 'getSummaryConfig', 'getAttributes'])
+                ->onlyMethods(['getSourceFields', 'getSummaryConfig', 'getAttributes', 'getLabel'])
                 ->getMock()
             ;
             $attributes = new FieldAttributesCollection();
             $attributes->getInput()->set('data-developer-template', '{{ field.type }}');
             $summary->method('getAttributes')->willReturn($attributes);
+            $summary->method('getLabel')->willReturn('Summary');
             $summary->method('getSourceFields')->willReturn([$visible, $hidden]);
             $summary->method('getSummaryConfig')->willReturn(self::CONFIG + ['fields' => ['name', 'privateAnswer'], 'emptyValue' => 'Not answered']);
 

@@ -4,6 +4,7 @@ import { SettingsOwnership } from "@editor/builder/tabs/form-settings/settings.o
 import { formSelectors } from "@editor/store/slices/form/form.selectors";
 import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import { useQueryFormSettings } from "@ff-client/queries/forms";
+import { PropertyType } from "@ff-client/types/properties";
 import classes from "@ff-client/utils/classes";
 import { hasErrors } from "@ff-client/utils/errors";
 import translate from "@ff-client/utils/translations";
@@ -30,6 +31,7 @@ export const SettingsSidebar: React.FC = () => {
   const { sectionHandle } = useParams();
 
   const formErrors = useSelector(formSelectors.errors);
+  const settings = useSelector(formSelectors.settings.all());
 
   const { data } = useQueryFormSettings();
   if (!data) {
@@ -37,6 +39,17 @@ export const SettingsSidebar: React.FC = () => {
   }
 
   const sectionsWithErrors: string[] = [];
+  const advancedTwigEnabled = data.some((namespace) =>
+    namespace.properties.some(
+      (property) =>
+        property.section === "advanced-twig" &&
+        property.type === PropertyType.Boolean &&
+        property.visible &&
+        (property.handle !== "allowAdvancedSaveRedirectTwig" ||
+          config.metadata.freeform.advancedSaveRedirectTwigEnabled) &&
+        settings[namespace.handle]?.[property.handle] === true,
+    ),
+  );
 
   data.forEach((namespace) => {
     namespace.properties.forEach((prop) => {
@@ -66,6 +79,9 @@ export const SettingsSidebar: React.FC = () => {
                 className={classes(
                   sectionHandle === section.handle && "active",
                   sectionsWithErrors.includes(section.handle) && "errors",
+                  section.handle === "advanced-twig" &&
+                    advancedTwigEnabled &&
+                    "twig-enabled",
                 )}
               >
                 <SectionIcon

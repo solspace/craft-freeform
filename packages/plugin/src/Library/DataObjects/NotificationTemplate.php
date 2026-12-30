@@ -18,6 +18,7 @@ use Solspace\Freeform\Library\Exceptions\DataObjects\EmailTemplateException;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\IdentificatorInterface;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
 use Symfony\Component\Serializer\Annotation\Ignore;
@@ -52,6 +53,8 @@ class NotificationTemplate implements IdentificatorInterface
     public string $textBody;
     public bool $autoText;
 
+    private bool $allowAdvancedTwig = true;
+
     public function __set(string $name, $value): void
     {
         if (property_exists($this, $name)) {
@@ -66,6 +69,9 @@ class NotificationTemplate implements IdentificatorInterface
         $template->id = $record->id ?? $record->filepath;
         $template->uid = $record->uid ?? $record->filepath;
         $template->formId = $record->formId ?? null;
+        $template->allowAdvancedTwig = $record->isFileBasedTemplate()
+            || $record->getIsNewRecord()
+            || (bool) $record->getAttribute(AdvancedTwig::ATTRIBUTE);
         $template->wrapperId = $record->wrapperId ?? null;
         $template->pdfTemplateIds = $record->getPdfTemplateIdList();
         $template->handle = $record->handle;
@@ -89,6 +95,29 @@ class NotificationTemplate implements IdentificatorInterface
     }
 
     public static function fromFile(string $filePath, bool $failOnError = true): self
+    {
+        $template = self::fromFileSource($filePath, $failOnError);
+
+        $pdfTemplateIds = $template->getPdfTemplateIdsSource();
+        if ($pdfTemplateIds) {
+            if (TwigHelper::isTwigValue($pdfTemplateIds)) {
+                $pdfTemplateIds = \Craft::$app->view->renderString(
+                    $pdfTemplateIds,
+                    templateMode: View::TEMPLATE_MODE_CP,
+                );
+            }
+
+            $pdfTemplateIds = trim($pdfTemplateIds);
+            if ('' !== $pdfTemplateIds) {
+                $template->pdfTemplateIds = StringHelper::extractSeparatedValues($pdfTemplateIds);
+            }
+        }
+
+        return $template;
+    }
+
+    /** Reads the notification fields without resolving PDF template IDs or rendering Twig. */
+    public static function fromFileSource(string $filePath, bool $failOnError = true): self
     {
         $template = new self();
 
@@ -145,23 +174,6 @@ class NotificationTemplate implements IdentificatorInterface
             }
         }
 
-        $pdfTemplateIds = $template->getMetadata('pdfTemplates');
-        if ($pdfTemplateIds) {
-            $isTwigValue = TwigHelper::isTwigValue($pdfTemplateIds);
-            $idArrayString = $pdfTemplateIds;
-            if ($isTwigValue) {
-                $idArrayString = \Craft::$app->view->renderString(
-                    $pdfTemplateIds,
-                    templateMode: View::TEMPLATE_MODE_CP
-                );
-            }
-
-            $idArrayString = trim($idArrayString);
-            if ('' !== $idArrayString) {
-                $template->pdfTemplateIds = StringHelper::extractSeparatedValues($idArrayString);
-            }
-        }
-
         return $template;
     }
 
@@ -197,9 +209,25 @@ class NotificationTemplate implements IdentificatorInterface
         return $this->wrapperId;
     }
 
+    public function usesRestrictedTwig(): bool
+    {
+        return null !== $this->formId || !$this->allowAdvancedTwig;
+    }
+
+    public function restrictTwig(): void
+    {
+        $this->allowAdvancedTwig = false;
+    }
+
     public function getPdfTemplateIds(): array
     {
         return $this->pdfTemplateIds;
+    }
+
+    #[Ignore]
+    public function getPdfTemplateIdsSource(): ?string
+    {
+        return null === $this->templateData ? null : $this->getMetadata('pdfTemplates');
     }
 
     /**

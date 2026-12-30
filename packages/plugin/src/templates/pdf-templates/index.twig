@@ -71,10 +71,12 @@
                                             <ul>
                                                 <li><a role="button" tabindex="0" data-pdf-action="duplicate">{{ 'Duplicate'|t('freeform') }}</a></li>
                                             </ul>
-                                            <hr>
-                                            <ul>
-                                                <li><a role="button" tabindex="0" class="error" data-pdf-action="delete">{{ 'Delete'|t('freeform') }}</a></li>
-                                            </ul>
+                                            {% if currentUser.admin or not template.hasAdvancedTwigApproval() %}
+                                                <hr>
+                                                <ul>
+                                                    <li><a role="button" tabindex="0" class="error" data-pdf-action="delete">{{ 'Delete'|t('freeform') }}</a></li>
+                                                </ul>
+                                            {% endif %}
                                         </div>
                                     </td>
                                 {% endif %}

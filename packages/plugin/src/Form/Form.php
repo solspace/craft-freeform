@@ -66,6 +66,7 @@ use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FormTypes\FormTypeInterface;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\IntegrationRecord;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
@@ -163,6 +164,12 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
     private ?int $createdByUserId;
     private ?int $updatedByUserId;
+    private ?string $advancedTwigReturnUrl = null;
+    private string $returnUrlAllowedOrigins;
+    private ?string $legacyReturnUrlSource;
+    private bool $allowAdvancedSaveRedirectTwig = false;
+    private int $legacyTwigScopes = 0;
+    private ?int $advancedPostForwardingIntegrationId;
 
     private ?Carbon $dateArchived;
 
@@ -188,6 +195,18 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
 
         $this->createdByUserId = $config['createdByUserId'] ?? null;
         $this->updatedByUserId = $config['updatedByUserId'] ?? null;
+        $behavior = $this->settings->getBehavior();
+        $behavior->allowAdvancedReturnUrlTwig = (bool) ($config['allowAdvancedReturnUrlTwig'] ?? false);
+        $this->advancedTwigReturnUrl = $behavior->allowAdvancedReturnUrlTwig ? $behavior->returnUrl : null;
+        $this->returnUrlAllowedOrigins = $behavior->returnUrlAllowedOrigins = $config['returnUrlAllowedOrigins'] ?? '';
+        $this->legacyReturnUrlSource = $config['legacyReturnUrlSource'] ?? null;
+        $this->allowAdvancedSaveRedirectTwig = $behavior->allowAdvancedSaveRedirectTwig = (bool) ($config['allowAdvancedSaveRedirectTwig'] ?? false);
+        $this->legacyTwigScopes = (int) ($config[FormTwigScope::COLUMN] ?? 0);
+        foreach (FormTwigScope::cases() as $scope) {
+            $settings->getGeneral()->{$scope->setting()} = $this->allowsLegacyTwig($scope);
+        }
+        $advancedPostForwarding = $config['advancedPostForwardingIntegrationId'] ?? null;
+        $this->advancedPostForwardingIntegrationId = null === $advancedPostForwarding ? null : (int) $advancedPostForwarding;
 
         $this->dateArchived = $config['dateArchived'] ?? null ? new Carbon($config['dateArchived']) : null;
 
@@ -361,6 +380,40 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     public function getReturnUrl(): string
     {
         return $this->getSettings()->getBehavior()->returnUrl;
+    }
+
+    #[Ignore]
+    public function getReturnUrlAllowedOrigins(): string
+    {
+        return $this->returnUrlAllowedOrigins;
+    }
+
+    #[Ignore]
+    public function getLegacyReturnUrlSource(): ?string
+    {
+        return $this->legacyReturnUrlSource;
+    }
+
+    #[Ignore]
+    public function getAdvancedPostForwardingIntegrationId(): ?int
+    {
+        return $this->advancedPostForwardingIntegrationId;
+    }
+
+    public function allowsAdvancedReturnUrlTwig(string $url): bool
+    {
+        // Full Twig applies to the Return URL saved in the builder.
+        return $this->advancedTwigReturnUrl === $url;
+    }
+
+    public function allowsAdvancedSaveRedirectTwig(): bool
+    {
+        return $this->allowAdvancedSaveRedirectTwig && Freeform::getInstance()->settings->getSettingsModel()->getAdvancedSaveRedirectTwigEnabled();
+    }
+
+    public function allowsLegacyTwig(FormTwigScope $scope): bool
+    {
+        return $scope->isEnabled($this->legacyTwigScopes);
     }
 
     public function getAnchor(): string

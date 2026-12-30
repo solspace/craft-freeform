@@ -12,7 +12,7 @@ Copy the generated URL from **Webhook URLs for Your Workspace**. Treat it like a
 
 ### 2. Save the connection in Freeform
 
-Paste the URL into **Webhook URL**, or reference a Craft environment variable such as `$FREEFORM_SLACK_WEBHOOK_URL`. Enter a default **Message** and save. The message supports Twig and Slack’s text formatting.
+Paste the URL into **Webhook URL**, or reference a Craft environment variable such as `$FREEFORM_SLACK_WEBHOOK_URL`. Enter a default **Message** and save. The message supports standard Freeform Twig variables and Slack’s text formatting. An admin can turn on **Allow advanced Craft Twig** for integrations that need Craft functions or queries. Existing Slack integrations keep their Twig behavior on upgrade.
 
 ### 3. Enable Slack on the form
 

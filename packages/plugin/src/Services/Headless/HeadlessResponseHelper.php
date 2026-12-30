@@ -30,7 +30,7 @@ class HeadlessResponseHelper
 
     public function applyProfileManifestCache(Response $response, HeadlessProfile $profile): void
     {
-        $response->headers->set('Cache-Control', $profile->cache);
+        $response->headers->set('Cache-Control', $profile->getCacheControl());
         $response->headers->set('Vary', 'Origin');
     }
 

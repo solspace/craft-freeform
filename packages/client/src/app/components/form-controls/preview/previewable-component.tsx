@@ -62,6 +62,8 @@ export const PreviewableComponent: React.FC<Props> = ({
       "tagify__dropdown",
       "dropdown-rollout",
       "elementselectormodal",
+      "login-modal",
+      "login-modal-shade",
       ...excludeClassNames,
     ],
   });

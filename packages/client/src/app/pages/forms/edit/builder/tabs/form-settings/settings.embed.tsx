@@ -92,12 +92,11 @@ export const FormEmbed: React.FC = () => {
 
       <EmbedContent>
         <SectionHeader>{translate("Embed this Form")}</SectionHeader>
-        {config.metadata.freeform.canManageHtmlEmbeds &&
-          embedSetting?.visible && (
-            <EmbedSetting>
-              <FieldComponent namespace="general" property={embedSetting} />
-            </EmbedSetting>
-          )}
+        {embedSetting?.visible && (
+          <EmbedSetting>
+            <FieldComponent namespace="general" property={embedSetting} />
+          </EmbedSetting>
+        )}
         {isNew ? (
           <Description>
             {translate("Save this form before copying its embed code.")}
@@ -119,7 +118,7 @@ export const FormEmbed: React.FC = () => {
               !config.metadata.freeform.canManageHtmlEmbeds && (
                 <Description>
                   {translate(
-                    "Ask a Craft administrator to enable HTML embeds for this form.",
+                    "Ask an admin to enable HTML embeds for this form.",
                   )}
                 </Description>
               )}

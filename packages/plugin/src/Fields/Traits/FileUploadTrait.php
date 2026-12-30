@@ -25,6 +25,8 @@ use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
 
 trait FileUploadTrait
 {
+    use UploadLocationTwigTrait;
+
     #[Flag(FileUploadInterface::FLAG_GLOBAL_PROPERTY)]
     #[Translatable]
     #[ValueGenerator(AssetSourceGenerator::class)]
@@ -33,7 +35,7 @@ trait FileUploadTrait
     #[Input\Select(
         label: 'Asset Source',
         instructions: 'Select an asset source to be able to store user uploaded files.',
-        order: 1,
+        order: 0,
         options: UploadSourceOptions::class,
     )]
     protected ?int $assetSourceId = null;
@@ -42,10 +44,11 @@ trait FileUploadTrait
     #[Translatable]
     #[Limitation('props.file', 'uploadLocation')]
     #[DefaultValue('props.file.uploadLocation')]
+    #[Flag('twig-diagnostics:upload')]
     #[Input\Text(
         label: 'Upload Location',
-        instructions: 'The subfolder path that files should be uploaded to. May contain `{{ form.handle }}` or `{{ form.id }}` variables as well.',
-        order: 2,
+        instructions: 'The subfolder path for uploaded files. Supports `{{ form.handle }}`, `{{ form.id }}`, `{{ currentUser.id }}`, and date-based folders.',
+        order: 1,
         placeholder: 'path/to/subfolder',
     )]
     protected ?string $defaultUploadLocation = null;

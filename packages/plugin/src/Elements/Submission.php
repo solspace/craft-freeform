@@ -18,6 +18,7 @@ use Solspace\Freeform\Bundles\GraphQL\GqlPermissions;
 use Solspace\Freeform\Elements\Actions\DeleteAllSubmissionsAction;
 use Solspace\Freeform\Elements\Actions\DeleteSubmissionAction;
 use Solspace\Freeform\Elements\Actions\ExportCSVAction;
+use Solspace\Freeform\Elements\Actions\ExportRawCSVAction;
 use Solspace\Freeform\Elements\Actions\Pro\ResendNotificationsAction;
 use Solspace\Freeform\Elements\Actions\SendNotificationAction;
 use Solspace\Freeform\Elements\Actions\SetSubmissionStatusAction;
@@ -874,6 +875,7 @@ class Submission extends Element
 
         if (PermissionHelper::checkPermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT)) {
             $actions[] = \Craft::$app->elements->createAction(['type' => ExportCSVAction::class]);
+            $actions[] = \Craft::$app->elements->createAction(['type' => ExportRawCSVAction::class]);
         }
 
         if (Freeform::getInstance()->isPro()) {

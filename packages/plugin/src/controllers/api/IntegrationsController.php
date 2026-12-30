@@ -4,9 +4,11 @@ namespace Solspace\Freeform\controllers\api;
 
 use GuzzleHttp\Client;
 use Solspace\Freeform\Attributes\Integration\Type;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\ImplementationProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
+use Solspace\Freeform\Bundles\Persistence\FormTwigEditing;
 use Solspace\Freeform\controllers\BaseCpApiController;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\AI\AiModelCatalog;
@@ -14,6 +16,7 @@ use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
 use Solspace\Freeform\Integrations\CRM\SugarCRM\SugarCRM;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\FlatErrorCollection;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
@@ -21,6 +24,9 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\APIIntegration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\OAuth\OAuth2ConnectorInterface;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Services\Integrations\ConnectionCheckRunner;
 use Solspace\Freeform\Services\Integrations\ConnectionCheckStatus;
@@ -74,6 +80,13 @@ class IntegrationsController extends BaseCpApiController
             );
             if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
                 $properties->removeFlagged(IntegrationInterface::FLAG_ENCRYPTED);
+            }
+
+            if ($model instanceof Slack && !AdvancedTwig::canChange($this->request)) {
+                $properties->removeFlagged(Flag::ADMIN_SENSITIVE);
+            }
+            foreach ($properties as $property) {
+                $property->value = BasicTwig::editorValues($property->value);
             }
 
             return $this->asSerializedJson([
@@ -351,8 +364,40 @@ class IntegrationsController extends BaseCpApiController
             $model->class = $class;
         }
 
-        $model->metadata = array_merge($model->metadata ?? [], $metadata);
+        $previousClass = $model->class;
+        $storedMetadata = $model->metadata ?? [];
+        $canEditAdvanced = AdvancedTwig::canEditSource();
+        if (Slack::class === $previousClass && $model->allowAdvancedSlackTwig && \array_key_exists('message', $metadata)) {
+            try {
+                $metadata['message'] = BasicTwig::prepare($storedMetadata['message'] ?? null, $metadata['message'], $canEditAdvanced);
+            } catch (\DomainException|\TypeError $exception) {
+                $model->addError('message', Freeform::t($exception instanceof \TypeError ? AdvancedTwig::EDIT_DENIED : $exception->getMessage()));
+            }
+        }
+        if (FormTwigScope::IntegrationMappings->anyEnabled()) {
+            foreach (FormTwigEditing::prepareMappingValues($storedMetadata, $metadata, $canEditAdvanced) as $handle => $message) {
+                $model->addError('metadata.'.$handle, $message);
+            }
+        }
+        if ($model->hasErrors()) {
+            throw new ApiException(400, FlatErrorCollection::fromModel($model));
+        }
         $model->setAttributes($values);
+        if ($previousClass !== $model->class) {
+            $model->allowAdvancedSlackTwig = false;
+        }
+
+        $allowAdvancedSlackTwig = null;
+        if (Slack::class === $model->class && \array_key_exists(Slack::ADVANCED_TWIG, $metadata)) {
+            $posted = $metadata[Slack::ADVANCED_TWIG];
+            // Other editors may submit back the existing value alongside their message edits.
+            if ($posted !== $model->allowAdvancedSlackTwig) {
+                $allowAdvancedSlackTwig = AdvancedTwig::requestedChange($this->request, ['advancedTwig' => $posted]);
+                $model->allowAdvancedSlackTwig = $allowAdvancedSlackTwig;
+            }
+            unset($metadata[Slack::ADVANCED_TWIG]);
+        }
+        $model->metadata = array_merge($model->metadata ?? [], $metadata);
 
         $this->getIntegrationsService()->parsePostedModelData($model, array_keys($metadata));
         $integration = $model->getIntegrationObject();
@@ -368,7 +413,7 @@ class IntegrationsController extends BaseCpApiController
             $model->addError('integration', $e->getMessage());
         }
 
-        if ($this->getIntegrationsService()->save($model, $integration, true)) {
+        if ($this->getIntegrationsService()->save($model, $integration, true, $allowAdvancedSlackTwig)) {
             $this->response->statusCode = $id ? 200 : 201;
             if (!$id) {
                 return [

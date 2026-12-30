@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services;
 
+use GuzzleHttp\Client;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
@@ -19,7 +20,7 @@ class PayPalPaymentService
     public function verify(Form $form, PayPal $integration, PayPalField $field, string $orderId): array
     {
         // Order IDs are opaque identifiers, never paths or query strings.
-        if (!preg_match('/^[A-Z0-9]{1,50}$/D', $orderId)) {
+        if (!PayPalOrderService::isValidOrderId($orderId)) {
             throw new \InvalidArgumentException('Invalid PayPal order ID.');
         }
 
@@ -27,19 +28,45 @@ class PayPalPaymentService
         $currency = strtoupper($field->getCurrency());
         $hash = HashHelper::hash([$form->getId(), $integration->getId(), $field->getId()]);
         $client = $this->clientProvider->getAuthorizedClient($integration);
+        $order = $this->getOrder($client, $integration, $orderId);
+        $unit = $this->getPurchaseUnit($order, $orderId, $hash);
+
+        return [$order, $this->getCompletedCapture($order, $unit, $amount, $currency)];
+    }
+
+    public function getOrder(Client $client, PayPal $integration, string $orderId): object
+    {
+        if (!PayPalOrderService::isValidOrderId($orderId)) {
+            throw new \InvalidArgumentException('Invalid PayPal order ID.');
+        }
+
         $response = $client->get($integration->getApiRootUrl().'/v2/checkout/orders/'.$orderId);
-        $order = json_decode((string) $response->getBody(), false, 512, \JSON_THROW_ON_ERROR);
+
+        return json_decode((string) $response->getBody(), false, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    public function getPurchaseUnit(object $order, string $orderId, string $hash): object
+    {
         $units = $order->purchase_units ?? [];
         $unit = $units[0] ?? null;
-        $captures = $unit->payments->captures ?? [];
-        $capture = $captures[0] ?? null;
-
         if (
             ($order->id ?? null) !== $orderId
-            || 'COMPLETED' !== ($order->status ?? null)
             || 'CAPTURE' !== ($order->intent ?? null)
             || 1 !== \count($units)
             || ($unit->custom_id ?? null) !== $hash
+        ) {
+            throw new \InvalidArgumentException('PayPal payment does not match this submission.');
+        }
+
+        return $unit;
+    }
+
+    public function getCompletedCapture(object $order, object $unit, int $amount, string $currency): object
+    {
+        $captures = $unit->payments->captures ?? [];
+        $capture = $captures[0] ?? null;
+        if (
+            'COMPLETED' !== ($order->status ?? null)
             || 1 !== \count($captures)
             || empty($capture->id)
             || 'COMPLETED' !== ($capture->status ?? null)
@@ -49,10 +76,10 @@ class PayPalPaymentService
             throw new \InvalidArgumentException('PayPal payment does not match this submission.');
         }
 
-        return [$order, $capture];
+        return $capture;
     }
 
-    private function matchesAmount(?object $amount, int $expected, string $currency): bool
+    public function matchesAmount(?object $amount, int $expected, string $currency): bool
     {
         $value = $amount->value ?? null;
         if (!\is_string($value) || !preg_match('/^\d+(?:\.\d{1,2})?$/D', $value)) {

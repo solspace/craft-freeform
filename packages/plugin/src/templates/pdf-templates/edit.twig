@@ -1,5 +1,6 @@
 {% extends "freeform/notifications/_layout" %}
 {% import "_includes/forms" as forms %}
+{% import 'freeform/_components/template-read-only' as readOnly %}
 
 {% set selectedSubnavItem = "notifications" %}
 {% set saveShortcutRedirect = 'freeform/notifications/pdf-templates/{id}' %}
@@ -15,42 +16,38 @@
 
 {% block actionButton %}
 
-    {% if not readOnly %}
+    <div class="buttons">
+        {% if previewForms|length %}
+            <button type="button" class="btn" id="pdf-preview-open">{{ 'Preview PDF'|t('freeform') }}</button>
+        {% endif %}
+        <div class="btngroup submit">
+            <input type="submit" class="btn submit" value="{{ 'Save'|t('freeform') }}">
 
-        <div class="buttons">
-            {% if previewForms|length %}
-                <button type="button" class="btn" id="pdf-preview-open">{{ 'Preview PDF'|t('freeform') }}</button>
-            {% endif %}
-            <div class="btngroup submit">
-                <input type="submit" class="btn submit" value="{{ 'Save'|t('freeform') }}">
-
-                <div class="btn submit menubtn"></div>
-                <div class="menu">
-                    <ul>
-                        <li>
-                            <a class="formsubmit" data-redirect="{{ ('freeform/notifications/pdf-templates/{id}')|hash }}">
-                                {{ "Save and continue editing"|t('freeform') }}
-                                <span class="shortcut">⌘S</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a class="formsubmit" data-redirect="{{ url('freeform/notifications/pdf-templates/new')|hash }}">
-                                {{ "Save and add another"|t('freeform') }}
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+            <div class="btn submit menubtn"></div>
+            <div class="menu">
+                <ul>
+                    <li>
+                        <a class="formsubmit" data-redirect="{{ ('freeform/notifications/pdf-templates/{id}')|hash }}">
+                            {{ "Save and continue editing"|t('freeform') }}
+                            <span class="shortcut">⌘S</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="formsubmit" data-redirect="{{ url('freeform/notifications/pdf-templates/new')|hash }}">
+                            {{ "Save and add another"|t('freeform') }}
+                        </a>
+                    </li>
+                </ul>
             </div>
         </div>
-
-    {% endif %}
+    </div>
 
 {% endblock %}
 
 {% block content %}
 
     <input type="hidden" name="action" value="freeform/pdf/pdf-templates/save">
-    <input type="hidden" name="id" value="{{ template.id }}" />
+    <input type="hidden" id="pdf-template-id" name="id" value="{{ template.id }}" />
     {{ redirectInput('freeform/notifications/pdf-templates') }}
     {{ csrfInput() }}
 
@@ -78,38 +75,51 @@
 
     <hr>
 
-    {{ forms.autosuggestField({
+    {% set hasReadOnlyFields = advancedTwigReadOnly.body or advancedTwigReadOnly.fileName %}
+    {% if hasReadOnlyFields %}
+        {{ readOnly.notice() }}
+    {% endif %}
+
+    {{ readOnly.autosuggestField({
         first: true,
         label: "File Name"|t('freeform'),
         instructions: "The name of the PDF file when it's generated. Can use Twig variables."|t('freeform'),
         id: 'fileName',
         name: 'fileName',
+        suggestEnvVars: true,
+        envHelp: not template.isAdvancedTwigApproved() ? 'This field can use environment variables when advanced Twig is enabled.'|t('freeform') : null,
         placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
-        value: template.fileName,
+        value: twigSource.fileName,
         errors: template.getErrors('fileName'),
         required: true
-    }) }}
+    }, advancedTwigReadOnly.fileName) }}
 
-    {{ forms.textareaField({
+    {% set pdfBodyField = {
         label: "PDF Body (HTML)"|t('freeform'),
+        headingSuffix: advancedTwigReadOnly.body ? readOnly.badge() : null,
         instructions: "The HTML content of the PDF file. See documentation for availability of variables."|t('freeform'),
         id: "body",
         name: "body",
-        value: template.body,
+        value: twigSource.body,
         errors: template.getErrors("body"),
+        readonly: advancedTwigReadOnly.body,
         required: false,
-    }) }}
+    } %}
+    {% set pdfBodyEditor %}
+        <div id="editor"{% if advancedTwigReadOnly.body %} class="ff-template-read-only-editor"{% endif %}>{{ twigSource.body }}</div>
+    {% endset %}
+    {{ forms.field(pdfBodyField, forms.textarea(pdfBodyField) ~ pdfBodyEditor) }}
 
     <style>
         #editor {
             display: none;
             overflow: hidden;
+            box-sizing: border-box;
 
             width: 100%;
             height: 400px;
-            margin-top: -20px;
 
-            border-radius: 3px;
+            border-radius: var(--radius-sm, 3px);
             border: 1px solid #e0e5ea;
         }
 
@@ -125,7 +135,15 @@
             display: none;
         }
     </style>
-    <div id="editor">{{ template.body }}</div>
+
+    {% include 'freeform/_components/advanced-twig' with {
+        id: 'pdf-advanced-twig',
+        enabled: template.isAdvancedTwigApproved(),
+        canChange: canChangeAdvancedTwig,
+        explainDelegatedEditing: true,
+        hasReadOnlyFields: hasReadOnlyFields,
+        instructions: 'Enable for trusted templates that need Craft queries or includes in the PDF body or filename. This applies to previews and email attachments.'|t('freeform'),
+    } only %}
 
     {% if previewForms|length %}
         {% include 'freeform/pdf-templates/_preview' %}
@@ -135,6 +153,12 @@
 
 {% js %}
     var editor = ace.edit("editor");
+    editor.setReadOnly({{ advancedTwigReadOnly.body ? 'true' : 'false' }});
+    {% if advancedTwigReadOnly.body %}
+        editor.setHighlightActiveLine(false);
+        editor.setHighlightGutterLine(false);
+        editor.setShowPrintMargin(false);
+    {% endif %}
     editor.setTheme("ace/theme/github");
     var textarea = $('textarea[name="body"]').hide();
 
@@ -147,4 +171,8 @@
     editor.getSession().setMode("ace/mode/html");
 
     document.getElementById("editor").style.display = "block";
+    const pdfTwigFields = {};
+    {% if not advancedTwigReadOnly.fileName %}pdfTwigFields.fileName = 'sandbox';{% endif %}
+    {% if not advancedTwigReadOnly.body %}pdfTwigFields.body = 'sandbox';{% endif %}
+    window.FreeformTwigDiagnostics.attach(pdfTwigFields, {input: 'body', instance: editor}, {{ canEditAdvancedTwig ? "'pdf-advanced-twig'"|raw : 'null' }}, {{ canEditAdvancedTwig and template.isAdvancedTwigApproved() ? 'true' : 'false' }});
 {% endjs %}

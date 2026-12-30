@@ -2,8 +2,9 @@
 
 return [
     'MCP' => 'MCP',
-    'Require confirmation for destructive MCP actions' => 'Bevestiging vereisen voor destructieve MCP-acties',
-    'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type. Turning this off allows authorized clients to apply these changes after preparing an impact preview.' => 'Vereis goedkeuring in Craft voordat een MCP-client een veld of de opties ervan verwijdert, de optiebron wijzigt of het veldtype verandert. Als je dit uitschakelt, kunnen bevoegde clients deze wijzigingen toepassen nadat ze de gevolgen in kaart hebben gebracht.',
+    'Allow destructive MCP actions without confirmation' => 'Destructieve MCP-acties toestaan zonder bevestiging',
+    'Lets authorized MCP clients remove fields or choices, switch choice sources, or change field types after an impact preview. Leave this off to require approval in Craft.' => 'Staat bevoegde MCP-clients toe om na een overzicht van de gevolgen velden of opties te verwijderen, optiebronnen te wijzigen of veldtypen aan te passen. Laat dit uitgeschakeld om goedkeuring in Craft te vereisen.',
+    'This switch is read-only because it is set in {configFile}.' => 'Deze schakelaar is alleen-lezen omdat deze is ingesteld in {configFile}.',
     'Allow MCP clients to read submission answers' => 'MCP-clients toestaan antwoorden te lezen',
     'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.' => 'Aantallen en inzendingsmetadata blijven beschikbaar als dit uitstaat. Als je dit inschakelt, kunnen MCP-clients met de juiste Craft-machtigingen, ook alleen-lezenverbindingen, geselecteerde antwoorden ophalen die persoonsgegevens kunnen bevatten.',
     'Invalid MCP security setting.' => 'Ongeldige MCP-beveiligingsinstelling.',

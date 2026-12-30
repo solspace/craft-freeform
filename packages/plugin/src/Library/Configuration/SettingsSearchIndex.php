@@ -6,7 +6,7 @@ use Solspace\Freeform\Freeform;
 
 class SettingsSearchIndex
 {
-    private const PAGE_ONLY = ['setup', 'limited-users', 'statuses', 'content-integrations', 'demo-templates', 'ai', 'form-monitor', 'diagnostics'];
+    private const PAGE_ONLY = ['setup', 'limited-users', 'statuses', 'content-integrations', 'demo-templates', 'ai', 'form-monitor', 'security-checkup', 'diagnostics'];
 
     private const LABELS = [
         'setup' => ['Plugin Name', 'Formatting Templates', 'Default Formatting Template', 'Email Notifications', 'AJAX'],
@@ -21,6 +21,7 @@ class SettingsSearchIndex
             'Site-Aware Forms',
             'A/B Testing',
             'Queue Job Priority',
+            'Allow editors to use advanced Twig',
             'File Uploads',
             'Allowed Upload Volumes',
             'Restrict Form options in Form Field Type to User permissions',
@@ -68,7 +69,7 @@ class SettingsSearchIndex
         'form-builder' => [
             'Live Render HTML Markup',
             'Allow Twig to be enabled in HTML blocks',
-            'Render HTML block Twig in Isolated Mode',
+            'Allow advanced Craft Twig',
             'Rich Text Field Toolbar Configuration',
             'Email Notification Template Toolbar Configuration',
             "Include Freeform's Sample Formatting Templates",
@@ -118,6 +119,7 @@ class SettingsSearchIndex
             'Send Notifications on Live Environment only',
         ],
         'form-monitor' => ['Form Monitoring', 'Submission Checks', 'Email Delivery', 'Alerts'],
+        'security-checkup' => ['Advanced Craft Twig', 'HTML Block Twig', 'HTML Embeds', 'MCP', 'Post Forwarding', 'Slack Webhook Twig'],
         'diagnostics' => ['Health Checks', 'Database Integrity', 'Project Configuration', 'Craft Preflight', 'System Information'],
         'activity' => [
             'Logging Style',

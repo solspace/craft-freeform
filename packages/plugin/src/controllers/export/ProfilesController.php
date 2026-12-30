@@ -12,7 +12,6 @@ use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Resources\Bundles\ExportProfileBundle;
 use Solspace\Freeform\Resources\Bundles\SettingsBundle;
-use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
 use yii\web\Response;
 
@@ -25,12 +24,12 @@ class ProfilesController extends BaseController
 
         $site = SitesHelper::getCurrentCpSite();
         $sites = SitesHelper::getEditableSites();
-        $formIds = $this->getFormsService()->getAllowedReadFormIds();
+        $exportProfileService = $this->getExportProfileService();
+        $formIds = $exportProfileService->getReadableFormIds();
 
         $forms = $this->getFormsService()->getAllForms(sites: $site?->handle);
         $forms = array_filter($forms, static fn (Form $form) => \in_array($form->getId(), $formIds));
 
-        $exportProfileService = $this->getExportProfileService();
         $exportProfiles = $exportProfileService->getAllProfiles();
 
         $exportProfiles = array_filter(
@@ -83,6 +82,7 @@ class ProfilesController extends BaseController
             );
         }
 
+        $this->getExportProfileService()->requireReadableForm($form->getId());
         $profile = ExportProfileModel::create($form);
 
         return $this->renderEditForm($profile, Freeform::t('Create a new Export Profile'));
@@ -92,15 +92,7 @@ class ProfilesController extends BaseController
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
 
-        $profile = $this->getExportProfileService()->getProfileById($id);
-
-        if (!$profile) {
-            throw new HttpException(
-                404,
-                Freeform::t('Profile with ID {id} not found'),
-                ['id' => $id]
-            );
-        }
+        $profile = $this->getReadableProfile($id);
 
         return $this->renderEditForm($profile, $profile->name);
     }
@@ -108,18 +100,22 @@ class ProfilesController extends BaseController
     public function actionSave(): Response
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
+        $this->requirePostRequest();
 
         $post = \Craft::$app->request->post();
 
-        $formId = \Craft::$app->request->post('formId');
+        $formId = (int) \Craft::$app->request->getRequiredBodyParam('formId');
+        $this->getExportProfileService()->requireReadableForm($formId);
         $form = $this->getFormsService()->getFormById($formId);
 
         if (!$form) {
-            throw new HttpException(Freeform::t('Form with ID {id} not found', ['id' => $formId]));
+            throw new HttpException(404, Freeform::t('Form with ID {id} not found', ['id' => $formId]));
         }
 
         $profileId = \Craft::$app->request->post('profileId');
-        $profile = $this->getNewOrExistingProfile($profileId, $form);
+        $profile = null === $profileId ? ExportProfileModel::create($form) : $this->getReadableProfile((int) $profileId);
+        $profile->formId = $formId;
+        unset($post['id'], $post['formId']);
 
         if (\array_key_exists('allowedExportTypes', $post) && !\is_array($post['allowedExportTypes'])) {
             $post['allowedExportTypes'] = [];
@@ -156,9 +152,8 @@ class ProfilesController extends BaseController
         $this->requirePostRequest();
         PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
 
-        $profileId = \Craft::$app->request->post('id');
-
-        $this->getExportProfileService()->deleteById($profileId);
+        $profile = $this->getReadableProfile((int) \Craft::$app->request->getRequiredBodyParam('id'));
+        $this->getExportProfileService()->deleteById($profile->id);
 
         return $this->asJson(['success' => true]);
     }
@@ -174,16 +169,7 @@ class ProfilesController extends BaseController
 
         $exportProfilesService = $this->getExportProfileService();
 
-        $profile = $exportProfilesService->getProfileById($profileId);
-
-        if (!$profile) {
-            throw new HttpException(404, Freeform::t('Profile with ID {id} not found'), ['id' => $profileId]);
-        }
-
-        $allowedIds = array_map('intval', $this->getFormsService()->getAllowedReadFormIds());
-        if (!\in_array((int) $profile->formId, $allowedIds, true)) {
-            throw new ForbiddenHttpException('User is not permitted to export submissions for this form.');
-        }
+        $profile = $this->getReadableProfile((int) $profileId, currentSite: true);
 
         $form = $profile->getForm();
         if (!$form) {
@@ -206,7 +192,10 @@ class ProfilesController extends BaseController
             [
                 'profile' => $model,
                 'title' => $title,
-                'formOptionList' => $this->getFormsService()->getAllFormNames(),
+                'formOptionList' => array_intersect_key(
+                    $this->getFormsService()->getAllFormNames(),
+                    array_flip($this->getExportProfileService()->getReadableFormIds()),
+                ),
                 'statuses' => $this->getStatusesService()->getAllStatuses(),
                 'continueEditingUrl' => 'freeform/export/profiles/{id}',
                 'crumbs' => [
@@ -220,13 +209,15 @@ class ProfilesController extends BaseController
         );
     }
 
-    private function getNewOrExistingProfile($id, Form $form): ExportProfileModel
+    private function getReadableProfile(int $id, bool $currentSite = false): ExportProfileModel
     {
-        $profile = $this->getExportProfileService()->getProfileById((int) $id);
-
+        $service = $this->getExportProfileService();
+        $profile = $service->getProfileById($id);
         if (!$profile) {
-            $profile = ExportProfileModel::create($form);
+            throw new HttpException(404, Freeform::t('Profile with ID {id} not found', ['id' => $id]));
         }
+
+        $service->requireReadableForm($profile->formId, $currentSite);
 
         return $profile;
     }

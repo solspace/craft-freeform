@@ -50,7 +50,8 @@ export const CurrentValue = styled.div`
   box-shadow: inset 0 0 0 1px ${colors.inputBorder};
   border-radius: ${borderRadius.lg};
 
-  padding: 7px 22px 7px 10px;
+  padding: 7px 10px;
+  padding-inline-end: var(--ff-dropdown-end-padding, 22px);
 
   &.missing {
     color: var(--yellow-800, #854d0e);

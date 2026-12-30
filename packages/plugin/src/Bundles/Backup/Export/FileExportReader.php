@@ -44,12 +44,12 @@ use Solspace\Freeform\Bundles\Backup\DTO\Templates\PdfTemplate;
 use Solspace\Freeform\Bundles\Backup\DTO\Templates\WrapperTemplate;
 use Solspace\Freeform\Bundles\Backup\DTO\Translation;
 use Solspace\Freeform\Bundles\Backup\Import\ImportFileStorage;
+use Solspace\Freeform\Bundles\Backup\Import\JsonLineReader;
 use Solspace\Freeform\Bundles\Backup\Import\TemplatePath;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Form\Settings\Settings as FormSettings;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
-use Solspace\Freeform\Library\Helpers\FileHelper;
 use Solspace\Freeform\Models\Settings;
 use yii\helpers\FileHelper as WorkingFileHelper;
 use yii\web\NotFoundHttpException;
@@ -114,7 +114,7 @@ class FileExportReader extends BaseExporter
                     'uid' => $uid,
                     'name' => $uidToNameMap[$uid] ?? Freeform::t("Unknown, won't be imported."),
                 ],
-                'count' => FileHelper::countLines($file),
+                'count' => iterator_count(JsonLineReader::read($file)),
             ];
         }
 
@@ -511,28 +511,6 @@ class FileExportReader extends BaseExporter
         return $template;
     }
 
-    /**
-     * @return false|resource
-     *
-     * @throws \Exception
-     */
-    private function getFile(string $name)
-    {
-        $path = $this->getPath();
-
-        $filePath = $path.'/'.$name;
-        if (!file_exists($filePath)) {
-            throw new \RuntimeException('Import file is missing: '.$name);
-        }
-
-        $handle = fopen($filePath, 'r');
-        if (false === $handle) {
-            throw new \RuntimeException('Could not read import file: '.$name);
-        }
-
-        return $handle;
-    }
-
     private function getFileContents(string $name): string
     {
         $path = $this->getPath();
@@ -571,8 +549,8 @@ class FileExportReader extends BaseExporter
     private function readLineData(string $file, bool $required = false): \Generator
     {
         // Collections can be absent from a valid partial export, but the upload itself must exist.
-        $path = $this->getPath();
-        if (!file_exists($path.'/'.$file)) {
+        $path = $this->getPath().'/'.$file;
+        if (!file_exists($path)) {
             if ($required) {
                 throw new \RuntimeException('Import file is missing: '.$file);
             }
@@ -580,14 +558,8 @@ class FileExportReader extends BaseExporter
             return;
         }
 
-        $handle = $this->getFile($file);
-
-        try {
-            while (($line = fgets($handle)) !== false) {
-                yield json_decode($line, true, 512, \JSON_THROW_ON_ERROR);
-            }
-        } finally {
-            fclose($handle);
+        foreach (JsonLineReader::read($path) as $line) {
+            yield json_decode($line, true, 512, \JSON_THROW_ON_ERROR);
         }
     }
 

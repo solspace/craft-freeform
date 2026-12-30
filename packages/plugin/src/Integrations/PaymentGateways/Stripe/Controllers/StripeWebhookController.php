@@ -119,7 +119,11 @@ class StripeWebhookController extends BaseStripeController
         }
 
         try {
-            [$form, $integration, $field] = $this->getRequestItems($hash);
+            // Webhook URLs are site-agnostic. Resolve the site bound to the intent.
+            $scope = explode(':', $paymentIntent->metadata->freeform_checkout ?? '');
+            $siteId = (int) ($scope[1] ?? 0);
+            $site = $siteId ? \Craft::$app->getSites()->getSiteById($siteId) : null;
+            [$form, $integration, $field] = $this->getRequestItems($hash, $site?->handle);
         } catch (NotFoundHttpException $exception) {
             $this->logger->error('Stripe Webhook not related to Freeform', ['error' => $exception->getMessage()]);
 

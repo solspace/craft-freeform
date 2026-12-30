@@ -1,7 +1,16 @@
 import type { RootState } from "@editor/store";
 import type { Middleware, UnknownAction } from "@reduxjs/toolkit";
 
-import { historyActions, restore, snapshot } from "../history";
+import {
+  historyActions,
+  restore,
+  saveCompleted,
+  saveFailed,
+  saveStarted,
+  snapshot,
+} from "../history";
+import form from "../slices/form";
+import integrations from "../slices/integrations";
 
 const MAX_STEPS = 50;
 const COALESCE_MS = 750;
@@ -85,6 +94,7 @@ export const createHistoryMiddleware = (): Middleware<object, RootState> => {
   let lastKey: string | undefined;
   let lastEditTime = 0;
   let generation = 0;
+  let submittedSteps: number | undefined;
 
   return (store) => {
     const counts = (): void => {
@@ -107,7 +117,10 @@ export const createHistoryMiddleware = (): Middleware<object, RootState> => {
       const now = Date.now();
       if (!(key && key === lastKey && now - lastEditTime < COALESCE_MS)) {
         past.push(before);
-        if (past.length > MAX_STEPS) past.shift();
+        if (past.length > MAX_STEPS) {
+          past.shift();
+          if (submittedSteps) submittedSteps--;
+        }
       }
       future.length = 0;
       lastKey = key;
@@ -122,6 +135,7 @@ export const createHistoryMiddleware = (): Middleware<object, RootState> => {
       past.length = 0;
       future.length = 0;
       lastKey = undefined;
+      submittedSteps = undefined;
       counts();
     };
 
@@ -135,6 +149,36 @@ export const createHistoryMiddleware = (): Middleware<object, RootState> => {
       }
 
       const edit = action as UnknownAction;
+      if (saveStarted.match(edit)) {
+        // Split typing history at the exact point the request was submitted.
+        flush();
+        submittedSteps = past.length;
+        lastKey = undefined;
+        return next(action);
+      }
+
+      if (saveFailed.match(edit)) {
+        submittedSteps = undefined;
+        return next(action);
+      }
+
+      if (saveCompleted.match(edit) && submittedSteps !== undefined) {
+        flush();
+        past.splice(0, submittedSteps);
+        submittedSteps = undefined;
+        future.length = 0;
+        lastKey = undefined;
+
+        // Keep edits made after Save, with the same server updates applied to their Undo snapshots.
+        for (const step of past) {
+          step.form = form(step.form, edit);
+          step.integrations = integrations(step.integrations, edit);
+        }
+        const result = next(action);
+        counts();
+        return result;
+      }
+
       if (
         edit.type === historyActions.clear.type ||
         hydrationActions.has(edit.type)

@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\controllers\api;
 
 use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
+use Solspace\Freeform\Bundles\Persistence\ContentTables\FormContentTable;
 use Solspace\Freeform\Bundles\Persistence\Duplication\FormDuplicator;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\BuilderDataProvider;
 use Solspace\Freeform\Bundles\Transformers\Builder\Form\FormTransformer;
@@ -406,7 +407,7 @@ class FormsController extends BaseCpApiController
                 $existing = $existingSettings?->{$key} ?? '';
                 $value = $general->{$key} ?? $existing;
                 if (!PermissionHelper::isAdmin() && $value !== $existing) {
-                    throw new ForbiddenHttpException('Only a Craft administrator can change preview asset URLs');
+                    throw new ForbiddenHttpException(Freeform::t('Only an admin can change preview asset URLs'));
                 }
 
                 try {
@@ -437,7 +438,7 @@ class FormsController extends BaseCpApiController
             }
 
             if (isset($general->allowHtmlEmbeds) && $general->allowHtmlEmbeds !== $existing) {
-                throw new ForbiddenHttpException('Only a Craft administrator can change HTML embed access');
+                throw new ForbiddenHttpException(Freeform::t('Only an admin can change HTML embed access'));
             }
 
             $general->allowHtmlEmbeds = $existing;
@@ -450,10 +451,26 @@ class FormsController extends BaseCpApiController
         }
 
         try {
-            $event = new PersistFormEvent($data, $id);
-            $this->trigger(self::EVENT_UPDATE_FORM, $event);
-            if (!$event->hasErrors()) {
-                $this->trigger(self::EVENT_UPSERT_FORM, $event);
+            $event = new PersistFormEvent($data, $id, deferContentTableChanges: true);
+            $transaction = \Craft::$app->getDb()->beginTransaction();
+
+            try {
+                $this->trigger(self::EVENT_UPDATE_FORM, $event);
+                if (!$event->hasErrors()) {
+                    $this->trigger(self::EVENT_UPSERT_FORM, $event);
+                }
+
+                if ($event->hasErrors()) {
+                    $transaction->rollBack();
+                } else {
+                    // Submission table DDL can implicitly commit the transaction on MySQL.
+                    FormContentTable::sync($event);
+                    $transaction->commit();
+                }
+            } catch (\Throwable $exception) {
+                $transaction->rollBack();
+
+                throw $exception;
             }
             if (!$event->hasErrors()) {
                 $this->trigger(self::EVENT_AFTER_SAVE_FORM, $event);

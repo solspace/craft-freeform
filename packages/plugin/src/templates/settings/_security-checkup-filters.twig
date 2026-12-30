@@ -1,0 +1,65 @@
+{% macro option(name, value, label, count) %}
+    {% import 'freeform/_components/status-icon' as statusIcon %}
+    {% import 'freeform/settings/_security-checkup-icons' as checkupIcons %}
+    <span class="ff-checkup-filter-option" data-checkup-option-copy>
+        <span class="ff-checkup-filter-icon{{ name == 'status' ? ' is-' ~ value : '' }}" aria-hidden="true">
+            {% if name == 'category' %}
+                {{ checkupIcons.category(value) }}
+            {% elseif value == 'all' %}
+                {{ svg('@app/icons/solid/list.svg')|attr({focusable: 'false'}) }}
+            {% else %}
+                {{ statusIcon.icon(value == 'enabled' ? 'warning' : 'shield') }}
+            {% endif %}
+        </span>
+        <span class="ff-checkup-option-label">{{ label|t('freeform') }}</span>
+        {% if count is not null %}<span class="ff-checkup-filter-count" data-checkup-option-count>{{ count|number_format }}</span>{% endif %}
+    </span>
+{% endmacro %}
+
+{% macro dropdown(name, heading, options, selected, counts = {}) %}
+    <div class="ff-checkup-filter" data-checkup-picker>
+        <div class="select" data-checkup-native>
+            <label for="ff-checkup-{{ name }}" class="visually-hidden">{{ heading|t('freeform') }}</label>
+            <select id="ff-checkup-{{ name }}" name="{{ name }}">
+                {% for value, label in options %}
+                    <option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ label|t('freeform') }}{% if counts[value] is defined %} ({{ counts[value]|number_format }}){% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div data-checkup-dropdown hidden>
+            <button type="button" class="btn menubtn ff-checkup-filter-button" data-checkup-trigger aria-labelledby="ff-checkup-{{ name }}-label ff-checkup-{{ name }}-selection">
+                <span class="visually-hidden" id="ff-checkup-{{ name }}-label">{{ heading|t('freeform') }}</span>
+                <span id="ff-checkup-{{ name }}-selection" data-checkup-selection>{{ _self.option(name, selected, options[selected], counts[selected] ?? null) }}</span>
+            </button>
+            <div class="menu ff-checkup-filter-menu ff-status-theme" aria-labelledby="ff-checkup-{{ name }}-label">
+                <ul>
+                    {% for value, label in options %}
+                        <li>
+                            <a data-checkup-option="{{ value }}"{% if selected == value %} class="sel"{% endif %}>
+                                {{ _self.option(name, value, label, counts[value] ?? null) }}
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
+
+<form method="get" action="{{ cpUrl(path) }}" class="ff-checkup-search" data-checkup-filters role="search" aria-label="{{ 'Search security settings'|t('freeform') }}">
+    {% for key, value in siteParams %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+    {% endfor %}
+    <div class="ff-checkup-search-field">
+        <label for="ff-checkup-search" class="visually-hidden">{{ 'Search by form, field, or template'|t('freeform') }}</label>
+        <div class="texticon search icon">
+            <input class="text fullwidth" id="ff-checkup-search" type="search" name="q" value="{{ search }}" maxlength="120" placeholder="{{ 'Search by form, field, or template'|t('freeform') }}" aria-controls="ff-checkup-results">
+        </div>
+        <a class="ff-checkup-clear" data-checkup-clear href="{{ cpUrl(path, siteParams) }}">{{ 'Clear filters'|t('freeform') }}</a>
+    </div>
+    {{ _self.dropdown('category', 'Setting type', {'': 'All setting types'}|merge(categories), category) }}
+    {{ _self.dropdown('status', 'Filter by status', {all: 'All settings', enabled: 'Enabled', disabled: 'Disabled'}, status, report.counts) }}
+    <noscript><button type="submit" class="btn">{{ 'Search'|t('freeform') }}</button></noscript>
+</form>
+<p class="visually-hidden" role="status" data-checkup-announcement></p>
+<p class="error" data-checkup-filter-error role="alert" hidden>{{ 'Could not update the results.'|t('freeform') }} <button type="button" class="btn small" data-checkup-retry>{{ 'Try again'|t('freeform') }}</button></p>

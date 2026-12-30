@@ -2,8 +2,9 @@
 
 return [
     'MCP' => 'MCP',
-    'Require confirmation for destructive MCP actions' => 'Require confirmation for destructive MCP actions',
-    'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type. Turning this off allows authorized clients to apply these changes after preparing an impact preview.' => 'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type. Turning this off allows authorized clients to apply these changes after preparing an impact preview.',
+    'Allow destructive MCP actions without confirmation' => 'Allow destructive MCP actions without confirmation',
+    'Lets authorized MCP clients remove fields or choices, switch choice sources, or change field types after an impact preview. Leave this off to require approval in Craft.' => 'Lets authorized MCP clients remove fields or choices, switch choice sources, or change field types after an impact preview. Leave this off to require approval in Craft.',
+    'This switch is read-only because it is set in {configFile}.' => 'This switch is read-only because it is set in {configFile}.',
     'Allow MCP clients to read submission answers' => 'Allow MCP clients to read submission answers',
     'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.' => 'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.',
     'Invalid MCP security setting.' => 'Invalid MCP security setting.',

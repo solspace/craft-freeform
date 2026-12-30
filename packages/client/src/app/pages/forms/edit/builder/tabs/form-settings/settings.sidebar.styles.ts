@@ -40,6 +40,16 @@ export const SectionLink = styled.button`
   &:hover:not(.active) {
     background-color: ${colors.gray100};
   }
+
+  &.twig-enabled:not(.errors) {
+    color: var(--fg-warning);
+    background-color: var(--bg-warning);
+
+    &.active,
+    &:hover {
+      background-color: color-mix(in srgb, var(--fg-warning) 14%, var(--bg-warning));
+    }
+  }
 `;
 
 export const SectionIcon = styled.div`

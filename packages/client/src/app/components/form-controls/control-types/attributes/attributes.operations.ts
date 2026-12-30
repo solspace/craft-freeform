@@ -1,7 +1,34 @@
+import { getTwigSource } from "@ff-client/utils/twig";
+import isEqual from "lodash/isEqual";
 import type {
   AttributeEntry,
+  Attributes,
   EditableAttributeCollection,
 } from "./attributes.types";
+
+const twigAttributes = (entries: AttributeEntry[]): Attributes =>
+  Object.fromEntries(
+    entries.flatMap(([name, value]) => {
+      const source = getTwigSource(value);
+      return getTwigSource(name) || source ? [[name, source]] : [];
+    }),
+  );
+
+export const attributeTwigChanges = (
+  entries: AttributeEntry[],
+  saved: Attributes = {},
+) => {
+  const before = twigAttributes(Object.entries(saved));
+  const after = twigAttributes(entries);
+
+  return {
+    changed: !isEqual(before, after),
+    cells: entries.map(([name, value]) => ({
+      name: Boolean(getTwigSource(name)) && !Object.hasOwn(before, name),
+      value: getTwigSource(value) !== getTwigSource(saved[name]),
+    })),
+  };
+};
 
 type ParsedAttribute = [string, string | undefined];
 

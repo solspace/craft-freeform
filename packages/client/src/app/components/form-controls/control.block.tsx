@@ -15,11 +15,13 @@ import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import capitalize from "lodash/capitalize";
 import type React from "react";
-import type { PropsWithChildren } from "react";
+import { type PropsWithChildren, useEffect, useRef } from "react";
 
 import { useRenderContext } from "./context/render.context";
 import { FormErrorList } from "./error-list";
 import { FormMessageList } from "./message-list";
+
+let focusedReviewLocation: string;
 
 export type ControlProps = {
   edition?: Edition;
@@ -30,6 +32,8 @@ export type ControlProps = {
   translatable?: boolean;
   hasTranslation?: boolean;
   isEncrypted?: boolean;
+  adminSensitive?: boolean;
+  showReadOnlyBadge?: boolean;
   removeTranslation?: () => void;
   width?: number;
   disabled?: boolean;
@@ -56,12 +60,49 @@ export const ControlBlock: React.FC<PropsWithChildren<ControlProps>> = ({
   errors,
   messages,
   isEncrypted,
+  adminSensitive,
+  showReadOnlyBadge,
   preContent,
   extraContent,
   align,
   justify,
 }) => {
+  const control = useRef<HTMLDivElement>(null);
   const { size, collapsibleInstructions } = useRenderContext();
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const location = window.location.href;
+    const element = control.current;
+    if (!element || !handle || params.get("ffFocus") !== handle) return;
+
+    const frame = requestAnimationFrame(() => {
+      if (
+        !element.getClientRects().length ||
+        focusedReviewLocation === location
+      )
+        return;
+
+      const editor = element.querySelector<HTMLElement>(
+        "[data-property-editor-trigger]",
+      );
+      const input = element.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([disabled]), textarea, select, iframe, [contenteditable="true"]',
+      );
+      focusedReviewLocation = location;
+      element.dataset.ffReviewFocus = "";
+      element.scrollIntoView({ block: "center" });
+      if (editor) editor.click();
+      else
+        (input ?? element.querySelector("button"))?.focus({
+          preventScroll: true,
+        });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      delete element.dataset.ffReviewFocus;
+    };
+  }, [handle]);
   const hasHelp =
     !!label &&
     !!handle &&
@@ -80,17 +121,21 @@ export const ControlBlock: React.FC<PropsWithChildren<ControlProps>> = ({
       translatable={translatable}
       hasTranslation={hasTranslation}
       isEncrypted={isEncrypted}
+      adminSensitive={adminSensitive}
+      showReadOnlyBadge={showReadOnlyBadge}
       removeTranslation={removeTranslation}
     />
   );
 
   return (
     <ControlWrapper
+      ref={control}
       className={classes(
         !!errors && "errors",
         disabled && "disabled",
         size && `size-${size}`,
         upsell && "upsell",
+        adminSensitive && "ff-admin-toggle",
       )}
       data-upsell={translate("Upgrade to {edition} to unlock this setting.", {
         edition: capitalize(edition),
@@ -111,6 +156,12 @@ export const ControlBlock: React.FC<PropsWithChildren<ControlProps>> = ({
               <FormInstructions instructions={instructions} />
             </>
           )}
+          {adminSensitive && (
+            <FormMessageList
+              className="ff-admin-toggle-messages"
+              messages={messages}
+            />
+          )}
         </LabelInstructionsWrapper>
 
         {extraContent !== undefined && (
@@ -128,7 +179,7 @@ export const ControlBlock: React.FC<PropsWithChildren<ControlProps>> = ({
       </FormField>
 
       <FormErrorList errors={errors} />
-      <FormMessageList messages={messages} />
+      {!adminSensitive && <FormMessageList messages={messages} />}
     </ControlWrapper>
   );
 };

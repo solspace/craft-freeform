@@ -36,30 +36,37 @@ describe("selected submission CSV export", () => {
     expect(document.querySelector("form")).toBeNull();
   });
 
-  it("downloads the same selection with CSRF protection after validation", async () => {
-    request.mockResolvedValue({ data: { success: true } });
-    const submit = vi
-      .spyOn(HTMLFormElement.prototype, "submit")
-      .mockImplementation(function (this: HTMLFormElement) {
-        expect(this.method).toBe("post");
-        expect(Object.fromEntries(new FormData(this))).toEqual({
-          action: "freeform/submissions/export",
-          submissionIds: "101,102",
-          CRAFT_CSRF_TOKEN: "test-csrf",
+  it.each([
+    [undefined, "csv"],
+    ["csv-raw", "csv-raw"],
+  ])(
+    "downloads the selection with CSV format %s after validation",
+    async (format, expectedFormat) => {
+      request.mockResolvedValue({ data: { success: true } });
+      const submit = vi
+        .spyOn(HTMLFormElement.prototype, "submit")
+        .mockImplementation(function (this: HTMLFormElement) {
+          expect(this.method).toBe("post");
+          expect(Object.fromEntries(new FormData(this))).toEqual({
+            action: "freeform/submissions/export",
+            submissionIds: "101,102",
+            exportType: expectedFormat,
+            CRAFT_CSRF_TOKEN: "test-csrf",
+          });
         });
-      });
 
-    await exportSubmissions([101, 102]);
+      await exportSubmissions([101, 102], format);
 
-    expect(request).toHaveBeenCalledWith(
-      "POST",
-      "freeform/submissions/validate-export",
-      { data: { submissionIds: "101,102" } },
-    );
-    expect(submit).toHaveBeenCalledOnce();
-    expect(displayError).not.toHaveBeenCalled();
-    expect(document.querySelector("form")).toBeNull();
-  });
+      expect(request).toHaveBeenCalledWith(
+        "POST",
+        "freeform/submissions/validate-export",
+        { data: { submissionIds: "101,102" } },
+      );
+      expect(submit).toHaveBeenCalledOnce();
+      expect(displayError).not.toHaveBeenCalled();
+      expect(document.querySelector("form")).toBeNull();
+    },
+  );
 
   it("waits for validation and ignores duplicate clicks while it is pending", async () => {
     let resolve!: (value: unknown) => void;

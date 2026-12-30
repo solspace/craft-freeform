@@ -17,6 +17,9 @@ use yii\web\BadRequestHttpException;
 
 class ExportCSVAction extends ElementAction
 {
+    protected const EXPORT_TYPE = ExportCsv::TYPE;
+    protected const TRIGGER_HANDLE = 'Freeform_ExportCSV';
+
     public function getTriggerLabel(): string
     {
         return Freeform::t('Export to CSV');
@@ -25,26 +28,28 @@ class ExportCSVAction extends ElementAction
     public function getTriggerHtml(): ?string
     {
         $type = Json::encode(static::class);
+        $exportType = Json::encode(static::EXPORT_TYPE);
+        $handle = Json::encode(static::TRIGGER_HANDLE);
         \Craft::$app->view->registerAssetBundle(SubmissionIndexBundle::class);
         \Craft::$app->view->registerTranslations('freeform', ['Could not export submissions. Please try again.']);
 
         $js = <<<EOT
             (function()
             {
-            	var trigger = new Craft.ElementActionTrigger({
-            		handle: 'Freeform_ExportCSV',
-            		batch: true,
-            		type: {$type},
-            		activate: function(\$selectedItems)
-            		{
-            		    var ids = [];
-            		    \$selectedItems.each(function() {
-            		        ids.push($(this).data("id"));
-            		    });
+                var trigger = new Craft.ElementActionTrigger({
+                    handle: {$handle},
+                    batch: true,
+                    type: {$type},
+                    activate: function(\$selectedItems)
+                    {
+                        var ids = [];
+                        \$selectedItems.each(function() {
+                            ids.push($(this).data("id"));
+                        });
 
-                        window.freeform_export_csv(ids);
-            		}
-            	});
+                        window.freeform_export_csv(ids, {$exportType});
+                    }
+                });
             })();
             EOT;
 
@@ -70,6 +75,7 @@ class ExportCSVAction extends ElementAction
         $descriptors = new FieldDescriptorCollection();
 
         $form = $submission->getForm();
+        $exportProfilesService->requireReadableForm($form->getId(), currentSite: true);
         foreach ($submission as $key => $value) {
             if (!$value instanceof FieldInterface) {
                 $descriptors->add(new FieldDescriptor($key, ucfirst($key)));
@@ -80,16 +86,8 @@ class ExportCSVAction extends ElementAction
             $descriptors->add(new FieldDescriptor($field->getId(), $field->getLabel()));
         }
 
-        $exporter = new ExportCsv(
-            $form,
-            $query,
-            $descriptors,
-            $exportProfilesService->getExportSettings(),
-        );
-
-        $fileName = \sprintf('%s submissions %s.csv', $form->name, date('Y-m-d H:i'));
-
-        Freeform::getInstance()->exportProfiles->outputFile($exporter->export(), $fileName, $exporter->getMimeType());
+        $exporter = $exportProfilesService->createExporter(static::EXPORT_TYPE, $form, $query, $descriptors);
+        $exportProfilesService->export($exporter, $form);
 
         return true;
     }

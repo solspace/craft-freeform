@@ -22,6 +22,12 @@ To use this integration on your form(s), you'll need to configure each form indi
     - Adjust any of the settings as needed.
 - Save the form.
 
+### Forwarding destinations
+
+Use a fixed public HTTP or HTTPS destination, such as `https://crm.example.com/leads/{{ submission.id }}`. The path and query string can use `form` and `submission` Twig variables. Use the final receiving URL so delivery does not depend on a redirect.
+
+Existing forwarding setups keep their destination behavior on upgrade. Admins can review them in **Freeform → Settings → Security Checkup**. Turn off **Allow advanced forwarding destinations** after confirming the form uses a fixed public destination. If a trusted integration needs a private destination or uses Twig to choose the host, the administrator can enable the setting for that form.
+
 ---
 
 <small>Do you need more from this integration? Is the integration you're looking for not here? Solspace offers [custom software development services](https://docs.solspace.com/support/custom-development/) to build any feature or change you need.</small>

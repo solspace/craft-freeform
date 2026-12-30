@@ -103,7 +103,6 @@ export function initToolbarEditors(root: ParentNode = document): void {
       const input =
         holder.querySelector<HTMLInputElement>('input[type="text"]');
       const raw = input?.closest<HTMLElement>(".input");
-      const environmentTip = holder.querySelector<HTMLElement>('[id$="-tip"]');
       if (!input || !raw) return;
       holder.dataset.toolbarReady = "true";
       const readonly = input.disabled || input.readOnly;
@@ -245,7 +244,6 @@ export function initToolbarEditors(root: ParentNode = document): void {
         toggle.disabled = tokens === null;
         toggle.setAttribute("aria-expanded", String(rawMode));
         panel.classList.toggle("is-raw", rawMode);
-        if (environmentTip) environmentTip.hidden = !rawMode;
         visual.hidden = rawMode;
         menuWrapper.hidden = rawMode;
         raw.classList.toggle("hidden", !rawMode);

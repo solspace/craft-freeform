@@ -6,6 +6,7 @@ use Solspace\Freeform\Bundles\Migrations\Notifications\NotificationsMigrator;
 use Solspace\Freeform\controllers\BaseController;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
@@ -25,7 +26,8 @@ class NotificationsController extends BaseController
         $this->requirePostRequest();
         $this->requireAcceptsJson();
         PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
-        if (!$this->getSettingsService()->getSettingsModel()->allowFileTemplateEdit) {
+        $settings = $this->getSettingsService()->getSettingsModel();
+        if (!$settings->allowFileTemplateEdit || !AdvancedTwig::canEditSource($settings)) {
             throw new ForbiddenHttpException(Freeform::t('Creating file based notification templates is prohibited'));
         }
 

@@ -131,7 +131,7 @@ class DiagnosticsControllerTest extends TestCase
 
     public function testNewReadinessScansRequireSettingsAccessAndCpRequests(): void
     {
-        foreach (['actionScanIntegrations', 'actionScanQueue'] as $action) {
+        foreach (['actionScanIntegrations', 'actionScanQueue', 'actionCheckVersions'] as $action) {
             [$controller] = $this->fixture(allowed: false);
 
             try {

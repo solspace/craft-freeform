@@ -1280,6 +1280,7 @@ export default class Freeform {
   quickSave = async (
     secret: string,
     token?: string,
+    refreshPayment?: () => Promise<void>,
   ): Promise<string | false | undefined> => {
     const { form } = this;
     const data = this._prepareFormData();
@@ -1328,7 +1329,17 @@ export default class Freeform {
     let validationErrors: Record<string, string[]> | undefined;
 
     if (response.status === 200) {
-      const { success, errors, formErrors, storageToken } = responseData;
+      const {
+        success,
+        errors,
+        formErrors,
+        storageToken,
+        paymentUpdateRequired,
+      } = responseData;
+
+      if (paymentUpdateRequired && refreshPayment) {
+        await refreshPayment();
+      }
 
       if (success) {
         return storageToken;

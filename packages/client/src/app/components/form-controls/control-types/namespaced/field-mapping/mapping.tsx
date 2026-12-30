@@ -1,9 +1,12 @@
 import { Control } from "@components/form-controls/control";
+import { FormErrorList } from "@components/form-controls/error-list";
 import type { ControlType } from "@components/form-controls/types";
 import { Search } from "@components/search/search";
+import config from "@config/freeform/freeform.config";
+import { type FormBuilderData, QKForms } from "@ff-client/queries/forms";
 import type { FieldMapping as FieldMappingType } from "@ff-client/types/integrations";
 import type { FieldMappingProperty } from "@ff-client/types/properties";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import cloneDeep from "lodash/cloneDeep";
 import type React from "react";
@@ -26,7 +29,30 @@ const FieldMapping: React.FC<ControlType<FieldMappingProperty>> = ({
   context,
 }) => {
   const { formId } = useParams();
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
+  const permissionWarning = config.metadata.freeform?.advancedTwigEditWarning;
+  const integrationContext = context as
+    | { id?: number; errors?: Record<string, string[]> }
+    | undefined;
+  const integrationId = integrationContext?.id;
+  const savedBuilder =
+    permissionWarning && formId
+      ? queryClient.getQueryData<FormBuilderData>(
+          QKForms.builder(Number(formId)),
+        )
+      : undefined;
+  const protectedMapping =
+    savedBuilder?.form.settings.general?.allowLegacyIntegrationMappingTwig;
+  const lockedRows = integrationId
+    ? savedBuilder?.twigMappingLocks?.[integrationId]?.[property.handle]
+    : undefined;
+  const savedMapping = (protectedMapping &&
+    savedBuilder.integrations
+      .find(({ id }) => id === integrationId)
+      ?.properties.find(({ handle }) => handle === property.handle)?.value) as
+    | FieldMappingType
+    | undefined;
 
   const params: Record<string, string> = { formId: formId as string };
   if (property.parameterFields) {
@@ -58,7 +84,7 @@ const FieldMapping: React.FC<ControlType<FieldMappingProperty>> = ({
     const valueClone = cloneDeep(value);
     let modified = false;
     Object.keys(value!).forEach((key) => {
-      if (!availableProperties.includes(key)) {
+      if (!availableProperties.includes(key) && !lockedRows?.includes(key)) {
         delete valueClone![key];
         modified = true;
       }
@@ -67,10 +93,10 @@ const FieldMapping: React.FC<ControlType<FieldMappingProperty>> = ({
     if (modified) {
       updateValue(valueClone);
     }
-  }, [isFetching, data, value, updateValue]);
+  }, [isFetching, data, value, updateValue, lockedRows]);
 
   return (
-    <Control property={property} errors={errors}>
+    <Control property={property}>
       <RefreshButton
         className="btn"
         disabled={isFetching}
@@ -96,9 +122,15 @@ const FieldMapping: React.FC<ControlType<FieldMappingProperty>> = ({
             mapping={value as FieldMappingType}
             query={query}
             updateValue={updateValue}
+            savedMapping={savedMapping}
+            checkBasicTwig={Boolean(protectedMapping)}
+            lockedRows={lockedRows}
+            rowErrors={integrationContext?.errors}
+            handle={property.handle}
           />
         </>
       )}
+      <FormErrorList errors={errors} />
       {!data && isFetching && (
         <div>
           <Skeleton width="40%" />

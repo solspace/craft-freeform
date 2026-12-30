@@ -14,12 +14,15 @@
 namespace Solspace\Freeform\Records;
 
 use craft\db\ActiveRecord;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingUrlPolicy;
 
 /**
  * Class IntegrationRecord.
  *
  * @property int    $id
  * @property bool   $enabled
+ * @property bool   $allowAdvancedSlackTwig
  * @property bool   $legacy
  * @property bool   $connectionEstablished
  * @property string $name
@@ -43,5 +46,16 @@ class IntegrationRecord extends ActiveRecord
             [['handle'], 'unique'],
             [['name', 'handle'], 'required'],
         ];
+    }
+
+    public function beforeSave($insert): bool
+    {
+        if (!PostForwardingUrlPolicy::allowsDefaultSave($this)) {
+            $this->addError('url', Freeform::t(PostForwardingUrlPolicy::EDIT_DENIED));
+
+            return false;
+        }
+
+        return parent::beforeSave($insert);
     }
 }

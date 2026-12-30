@@ -20,10 +20,12 @@ use Solspace\Freeform\Models\Pro\ExportProfileModel;
  * @property string $recipients
  * @property string $subject
  * @property string $message
+ * @property bool   $allowAdvancedTwig
  */
 class ExportNotificationRecord extends ActiveRecord
 {
     public const TABLE = '{{%freeform_export_notifications}}';
+    public const TEMPLATE_FIELDS = ['fileName', 'subject', 'message'];
 
     public static function tableName(): string
     {

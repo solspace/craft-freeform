@@ -21,6 +21,7 @@
       "@ff-icons/*": ["client/src/assets/icons/*"],
       "@ff-client/*": ["client/src/*"],
       "@ff-widgets/*": ["scripts/src/lib/cp/widgets/*"],
+      "@ff-tip-dismissal": ["scripts/src/lib/cp/tip-dismissal.ts"],
       "@ff-dark-mode-tip": ["scripts/src/lib/cp/dark-mode-tip.ts"],
       "@ff-dark-mode-tip-styles": ["styles/src/shared/dark-mode-tip.css"],
       "@ff-chart-styles": ["styles/src/shared/chart.css"],

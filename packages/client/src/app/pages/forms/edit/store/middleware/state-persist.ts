@@ -5,7 +5,7 @@ import type { AxiosResponse } from "axios";
 import axios from "axios";
 import type { Middleware } from "redux";
 import { save } from "../actions/form";
-import { historyActions } from "../history";
+import { saveCompleted, saveFailed, saveStarted } from "../history";
 import { contextActions, State } from "../slices/context";
 import PubSub from "./pubsub";
 
@@ -25,7 +25,11 @@ type SaveData = WithStateAndDispatch & {
 };
 
 type ErrorData = WithStateAndDispatch & { response: APIError };
-type CreateData = WithStateAndDispatch & { response: AxiosResponse };
+type CreateData = WithStateAndDispatch & {
+  response: AxiosResponse;
+};
+
+type SaveResult = ReturnType<typeof saveCompleted>["payload"];
 
 export type SaveSubscriber = (message: string | symbol, data: SaveData) => void;
 export type ErrorsSubscriber = (
@@ -54,84 +58,65 @@ const publishErrors = (
   dispatch(contextActions.setState(State.Idle));
 };
 
-const publishCreated = (
+const publishSaved = (
   getState: () => RootState,
   dispatch: AppDispatch,
-  response: AxiosResponse,
+  response: AxiosResponse<{
+    returnUrlSettings?: SaveResult["returnUrlSettings"];
+  }>,
+  submitted: SaveResult["submitted"],
 ): void => {
-  PubSub.publish(TOPIC_CREATED, {
-    getState,
-    dispatch,
-    response,
-  } as CreateData);
-  PubSub.publish(TOPIC_UPSERTED, {
-    getState,
-    dispatch,
-    response,
-  } as CreateData);
-
+  dispatch(
+    saveCompleted({
+      submitted,
+      returnUrlSettings: response.data?.returnUrlSettings,
+    }),
+  );
+  const data: CreateData = { getState, dispatch, response };
+  PubSub.publish(submitted.form.id ? TOPIC_UPDATED : TOPIC_CREATED, data);
+  PubSub.publish(TOPIC_UPSERTED, data);
   dispatch(contextActions.setState(State.Idle));
-  dispatch(historyActions.clear());
 };
 
-const publishUpdated = (
-  getState: () => RootState,
-  dispatch: AppDispatch,
-  response: AxiosResponse,
-): void => {
-  PubSub.publish(TOPIC_UPDATED, {
-    getState,
-    dispatch,
-    response,
-  } as CreateData);
-  PubSub.publish(TOPIC_UPSERTED, {
-    getState,
-    dispatch,
-    response,
-  } as CreateData);
+export const statePersistMiddleware: Middleware = (store) => {
+  const dispatch = store.dispatch as AppDispatch;
+  const getState = store.getState as () => RootState;
+  let pending: SaveResult["submitted"] | undefined;
 
-  dispatch(contextActions.setState(State.Idle));
-  dispatch(historyActions.clear());
-};
+  return (next) => (action) => {
+    if (!action) return;
 
-export const statePersistMiddleware: Middleware =
-  (store) => (next) => (action) => {
-    if (!action) {
-      return;
+    const result = next(action);
+    const { form, integrations } = getState();
+    if (pending && pending.form.uid !== form.uid) {
+      pending = undefined;
+      dispatch(contextActions.setState(State.Idle));
     }
+    if (!save.match(action) || pending) return result;
 
-    next(action);
-    if (
-      typeof action !== "object" ||
-      !("type" in action) ||
-      action.type !== String(save)
-    ) {
-      return;
-    }
-
-    const dispatch = store.dispatch as AppDispatch;
-    const getState = store.getState as () => RootState;
-
+    const submitted = { form, integrations };
+    pending = submitted;
+    dispatch(saveStarted());
     dispatch(contextActions.setState(State.Processing));
 
-    const data: SaveData = {
-      getState,
-      dispatch,
-      persist: {},
-    };
-
+    const data: SaveData = { getState, dispatch, persist: {} };
     PubSub.publish(TOPIC_SAVE, data);
 
-    const formId = getState().form.id;
-    if (formId) {
-      axios
-        .post(`/api/forms/${formId}`, data.persist)
-        .then((response) => publishUpdated(getState, dispatch, response))
-        .catch((error: APIError) => publishErrors(getState, dispatch, error));
-    } else {
-      axios
-        .post("/api/forms", data.persist)
-        .then((response) => publishCreated(getState, dispatch, response))
-        .catch((error: APIError) => publishErrors(getState, dispatch, error));
-    }
+    const url = form.id ? `/api/forms/${form.id}` : "/api/forms";
+    axios.post(url, data.persist).then(
+      (response) => {
+        if (pending !== submitted) return;
+        pending = undefined;
+        publishSaved(getState, dispatch, response, submitted);
+      },
+      (error: APIError) => {
+        if (pending !== submitted) return;
+        pending = undefined;
+        dispatch(saveFailed());
+        publishErrors(getState, dispatch, error);
+      },
+    );
+
+    return result;
   };
+};

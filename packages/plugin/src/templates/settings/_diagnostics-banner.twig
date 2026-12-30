@@ -6,5 +6,5 @@
             <span class="ff-diag-banner-metric" data-status="{{ severity }}">{{ statusIcons.icon(severity) }}<span>{{ labels[counts[severity] == 1 ? 0 : 1]|t('freeform', {count:counts[severity]|number}) }}</span></span>
         {% endif %}
     {% endfor %}
-    {% if level == 'success' %}<span class="ff-diag-banner-metric is-clear">{{ statusIcons.icon('success') }}<strong>{{ 'No errors or warnings'|t('freeform') }}</strong></span>{% endif %}
+    {% if level == 'success' %}<span class="ff-diag-banner-metric is-clear">{{ statusIcons.icon('success') }}<strong>{{ (configurationOnly ?? false ? 'No configuration errors or warnings' : 'No errors or warnings')|t('freeform') }}</strong></span>{% endif %}
 </div>

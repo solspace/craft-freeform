@@ -6,6 +6,7 @@ use craft\helpers\Html;
 use craft\helpers\UrlHelper;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Limitation;
 use Solspace\Freeform\Attributes\Property\Translatable;
@@ -15,6 +16,7 @@ use Solspace\Freeform\Fields\Interfaces\ExtraFieldInterface;
 use Solspace\Freeform\Fields\Interfaces\PlaceholderInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Attributes\Attributes;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 
 #[Type(
     name: 'File Drag & Drop',
@@ -34,7 +36,7 @@ class FileDragAndDropField extends FileUploadField implements ExtraFieldInterfac
     #[Input\ColorPicker(
         label: 'Accent Color',
         instructions: 'Select accent color',
-        order: 6,
+        order: 7,
     )]
     protected string $accent = self::DEFAULT_ACCENT;
 
@@ -43,7 +45,7 @@ class FileDragAndDropField extends FileUploadField implements ExtraFieldInterfac
     #[Input\Select(
         label: 'Theme',
         instructions: 'Select theme',
-        order: 7,
+        order: 8,
         options: [
             'light' => 'Light',
             'dark' => 'Dark',
@@ -54,9 +56,10 @@ class FileDragAndDropField extends FileUploadField implements ExtraFieldInterfac
     #[Translatable]
     #[Limitation('props.file', 'placeholder')]
     #[DefaultValue('props.file.placeholder')]
+    #[Flag(FormTwigScope::FIELD_ATTRIBUTE_DIAGNOSTIC)]
     #[Input\Text(
         instructions: 'The placeholder text with instructions for this field.',
-        order: 8,
+        order: 9,
     )]
     protected string $placeholder = self::DEFAULT_PLACEHOLDER;
 

@@ -16,20 +16,28 @@ namespace Solspace\Freeform\controllers;
 use craft\helpers\FileHelper;
 use craft\helpers\StringHelper as CraftStringHelper;
 use craft\helpers\UrlHelper;
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveRedirectTwig;
+use Solspace\Freeform\Bundles\Mcp\SecurityPolicy;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Jobs\ManagedPingerDeleteJob;
 use Solspace\Freeform\Jobs\ManagedPingerDeregisterJob;
 use Solspace\Freeform\Jobs\ManagedPingerRegisterJob;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
+use Solspace\Freeform\Library\Configuration\SecurityCheckup;
+use Solspace\Freeform\Library\Configuration\TwigUsageScan;
+use Solspace\Freeform\Library\Configuration\VersionCompatibility;
+use Solspace\Freeform\Library\Configuration\VersionStatus;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\ColorHelper;
 use Solspace\Freeform\Library\Helpers\DarkModeTipHelper;
 use Solspace\Freeform\Library\Helpers\DefaultViewHelper;
 use Solspace\Freeform\Library\Helpers\OverviewCardHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Helpers\SecurityCheckupTipHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper as FreeformStringHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
 use Solspace\Freeform\Library\Integrations\IntegrationIconsAsset;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Resources\Bundles\CodepackBundle;
 use Solspace\Freeform\Resources\Bundles\SettingsBundle;
@@ -41,6 +49,8 @@ use yii\web\Response;
 
 class SettingsController extends BaseController
 {
+    private const SECURITY_SCAN_SESSION_KEY = 'freeform.securityCheckup.twigScan';
+
     public function init(): void
     {
         if (!\Craft::$app->request->getIsConsoleRequest()) {
@@ -88,6 +98,80 @@ class SettingsController extends BaseController
         ]);
     }
 
+    public function actionSecurityCheckup(): Response
+    {
+        $this->requireCpRequest();
+        $this->requireAdmin(false);
+
+        $scan = \Craft::$app->getSession()->get(self::SECURITY_SCAN_SESSION_KEY);
+        if (!\is_array($scan)
+            || ($scan['owner'] ?? null) !== \Craft::$app->getUser()->getId()
+            || ($scan['origin'] ?? null) !== $this->request->getHostInfo()
+        ) {
+            \Craft::$app->getSession()->remove(self::SECURITY_SCAN_SESSION_KEY);
+            $scan = null;
+        }
+
+        return $this->renderSecurityCheckup($scan);
+    }
+
+    public function actionSecurityCheckupVersions(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireCpRequest();
+        $this->requireAdmin(false);
+        $this->requireAcceptsJson();
+
+        $this->response->getHeaders()->set('Cache-Control', 'private, no-store');
+        // Release the session before waiting on remote services so other control panel requests can proceed.
+        \Craft::$app->getSession()->close();
+        $versions = VersionStatus::getGroup($this->request->getBodyParam('group'))
+            ?? throw new BadRequestHttpException('Unknown security checkup version group.');
+        if (isset($versions['craft']) || isset($versions['php'])) {
+            $installed = VersionCompatibility::getInstalledChecks();
+            foreach ($versions as $key => $item) {
+                $versions[$key] = $item + $installed[$key];
+            }
+        }
+
+        return $this->asJson([
+            'html' => $this->view->renderTemplate('freeform/settings/_security-checkup-version-cards', [
+                'versions' => $versions,
+                'canViewUpdates' => VersionStatus::canViewUpdates(),
+            ]),
+        ]);
+    }
+
+    public function actionScanSecurityTwig(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireCpRequest();
+        $this->requireAdmin(false);
+
+        $this->response->getHeaders()->set('Cache-Control', 'private, no-store');
+        $scanner = new TwigUsageScan($this->getFormsService(), $this->getSettingsModel());
+        $scan = $scanner->run() + [
+            'scannedAt' => time(),
+            'owner' => \Craft::$app->getUser()->getId(),
+            'origin' => $this->request->getHostInfo(),
+        ];
+        \Craft::$app->getSession()->set(self::SECURITY_SCAN_SESSION_KEY, $scan);
+
+        $filters = array_intersect_key($this->request->getQueryParams(), array_flip(['site', 'status', 'category', 'q', 'expand']));
+        $filters = array_filter($filters, '\is_string');
+        $scanUrl = UrlHelper::cpUrl('freeform/settings/security-checkup', ['tab' => 'twig-scan'] + $filters);
+        if ($this->request->getAcceptsJson()) {
+            return $this->asJson(['html' => $this->view->renderTemplate('freeform/settings/_security-twig-scan', [
+                'scanUrl' => $scanUrl,
+                'twigScan' => $scan,
+                'categories' => SecurityCheckup::CATEGORIES,
+                'fileTemplateEditorPaths' => $this->getFileTemplateEditorPaths(),
+            ])]);
+        }
+
+        return $this->redirect($scanUrl, 303);
+    }
+
     public function actionDefaultView(): Response
     {
         $plugin = Freeform::getInstance();
@@ -113,6 +197,20 @@ class SettingsController extends BaseController
         \Craft::$app->getUsers()->saveUserPreferences(
             \Craft::$app->getUser()->getIdentity(),
             [DarkModeTipHelper::DISMISSED_PREFERENCE => true]
+        );
+
+        return $this->asJson(['success' => true]);
+    }
+
+    public function actionDismissSecurityCheckupTip(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireCpRequest();
+        $this->requireAdmin(false);
+
+        \Craft::$app->getUsers()->saveUserPreferences(
+            \Craft::$app->getUser()->getIdentity(),
+            [SecurityCheckupTipHelper::DISMISSED_PREFERENCE => true]
         );
 
         return $this->asJson(['success' => true]);
@@ -221,6 +319,59 @@ class SettingsController extends BaseController
         }
 
         $postData = \Craft::$app->request->post('settings', []);
+        if (!\is_array($postData)) {
+            throw new BadRequestHttpException();
+        }
+
+        if (\array_key_exists('defaults', $postData)) {
+            if (!\is_array($postData['defaults'])) {
+                throw new BadRequestHttpException();
+            }
+
+            $defaults = &$postData['defaults'];
+            unset($defaults['twigIsolation']);
+            if (\array_key_exists('twigInHtml', $defaults) || \array_key_exists('allowAdvancedHtmlBlockTwig', $defaults)) {
+                $this->requireCpRequest();
+                $this->requireAdmin();
+            }
+            foreach (['twigInHtml', 'allowAdvancedHtmlBlockTwig'] as $setting) {
+                if (!\array_key_exists($setting, $defaults)) {
+                    $defaults[$setting] = $settingsService->getSettingsModel()->defaults->{$setting};
+
+                    continue;
+                }
+
+                $defaults[$setting] = match ($defaults[$setting]) {
+                    true, 1, '1' => true,
+                    false, 0, '0', '' => false,
+                    default => throw new BadRequestHttpException(),
+                };
+            }
+            unset($defaults);
+        }
+
+        if (array_intersect(array_keys($postData), [
+            'allowFileTemplateEdit',
+            'allowedUploadVolumes',
+            'classicUploadMaxFiles',
+            'classicUploadMaxMiB',
+        ])) {
+            $this->requireCpRequest();
+            $this->requireAdmin();
+        }
+
+        foreach ([SaveRedirectTwig::SETTING, AdvancedTwig::DELEGATED_EDITING] as $setting) {
+            if (!\array_key_exists($setting, $postData)) {
+                continue;
+            }
+            $this->requireCpRequest();
+            $this->requireAdmin();
+            $postData[$setting] = match ($postData[$setting]) {
+                true, 1, '1' => true,
+                false, 0, '0', '' => false,
+                default => throw new BadRequestHttpException(Freeform::t('Choose whether to allow advanced Twig.')),
+            };
+        }
 
         if (array_intersect(array_keys($postData), [
             'controlPanelIcon',
@@ -234,7 +385,7 @@ class SettingsController extends BaseController
             throw new ForbiddenHttpException();
         }
 
-        foreach (['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'] as $setting) {
+        foreach ([SecurityPolicy::ALLOW_WITHOUT_CONFIRMATION, SecurityPolicy::ALLOW_SUBMISSION_VALUES, 'requireMcpDestructiveConfirmation'] as $setting) {
             if (!\array_key_exists($setting, $postData)) {
                 continue;
             }
@@ -270,12 +421,12 @@ class SettingsController extends BaseController
             }
         }
 
-        $oldSettings = $this->getSettingsModel();
+        $oldSettings = $settingsService->getSettingsModel();
         $headlessChanged = isset($postData['headlessEnabled']) && $oldSettings->headlessEnabled !== $postData['headlessEnabled'];
         $oldManagedPingerEnabled = isset($postData['managedPingerEnabled']) ? (bool) $oldSettings->managedPingerEnabled : null;
         $oldIntervalSeconds = isset($postData['queuePingMinIntervalMinutes']) ? (int) $oldSettings->queuePingMinIntervalSeconds : null;
 
-        if ($this->getSettingsService()->saveSettings($postData)) {
+        if ($settingsService->saveSettings($postData)) {
             \Craft::$app->session->setSuccess(Freeform::t('Freeform settings saved.'));
 
             if ($headlessChanged) {
@@ -407,13 +558,18 @@ class SettingsController extends BaseController
         $settings = $this->getSettingsModel();
         $headlessConfigOverride = null;
         $warnOnHeadlessEnable = false;
-        if ('general' === $section && PermissionHelper::isAdmin()) {
+        if ('general' === $section) {
             $headless = \Craft::$container->get(HeadlessAccessService::class);
             $headlessConfigOverride = $headless->getConfiguredEnabled();
-            if (!$readOnly && null === $headlessConfigOverride && !$settings->headlessEnabled) {
+            if (PermissionHelper::isAdmin() && !$readOnly && null === $headlessConfigOverride && !$settings->headlessEnabled) {
                 $warnOnHeadlessEnable = $headless->hasFormsWithPublicAccess($this->getFormsService()->getAllForms());
             }
         }
+
+        $mcpPolicy = 'general' === $section && $settingsService->showMcpSettings() ? [
+            SecurityPolicy::ALLOW_WITHOUT_CONFIRMATION => !SecurityPolicy::requiresDestructiveConfirmation(),
+            SecurityPolicy::ALLOW_SUBMISSION_VALUES => SecurityPolicy::allowsSubmissionValues(),
+        ] : [];
 
         $this->view->registerAssetBundle(CodepackBundle::class);
         $this->view->registerAssetBundle(SettingsBundle::class);
@@ -455,6 +611,9 @@ class SettingsController extends BaseController
                 'emailTemplateSamples' => MessageTemplateSamples::options('email'),
                 'aiIntegrations' => 'general' === $section && Freeform::getInstance()->isPro() ? $this->getIntegrationsService()->getEnabledAiIntegrationOptions() : [],
                 'headlessConfigOverride' => $headlessConfigOverride,
+                'mcpPolicy' => $mcpPolicy,
+                'mcpConfigOverrides' => $mcpPolicy ? SecurityPolicy::getConfigOverrides() : [],
+                'htmlBlockTwigConfigManaged' => 'form-builder' === $section && $settingsService->isHtmlBlockTwigConfigManaged(),
                 'warnOnHeadlessEnable' => $warnOnHeadlessEnable,
                 'readOnly' => $readOnly,
                 'darkModeTip' => 'general' === $section ? DarkModeTipHelper::getConfig() : null,
@@ -467,6 +626,83 @@ class SettingsController extends BaseController
                     : '',
             ]
         );
+    }
+
+    private function renderSecurityCheckup(?array $twigScan = null): Response
+    {
+        $this->response->getHeaders()->set('Cache-Control', 'private, no-store');
+        $tab = 'twig-scan' === $this->request->getQueryParam('tab') ? 'twig-scan' : 'overview';
+        $status = $this->request->getQueryParam('status');
+        if (!\in_array($status, ['all', 'enabled', 'disabled'], true)) {
+            $status = 'all';
+        }
+        $category = $this->request->getQueryParam('category');
+        if (!\is_string($category) || !isset(SecurityCheckup::CATEGORIES[$category])) {
+            $category = '';
+        }
+        $search = $this->request->getQueryParam('q');
+        $search = \is_string($search) ? mb_substr(trim($search), 0, 120) : '';
+        $checkup = 'overview' === $tab ? new SecurityCheckup($this->getFormsService()) : null;
+        $expandGroup = '' !== $category && '1' === $this->request->getQueryParam('expand');
+        $scope = $this->request->getQueryParam('groupScope');
+        $partialGroup = $checkup && $this->request->getAcceptsJson() && '' !== $category && \in_array($scope, ['global', 'items'], true);
+        $report = $checkup?->getReport($status, $category, $search, $expandGroup || $partialGroup);
+        if ($partialGroup) {
+            $setting = SecurityCheckup::CATEGORIES[$category];
+
+            return $this->asJson(['html' => $this->view->renderTemplate('freeform/settings/_security-checkup-rows', [
+                'setting' => $setting,
+                'status' => $status,
+                'rows' => $report['sections'][$scope][$setting]['rows'] ?? [],
+            ])]);
+        }
+        $this->view->registerCssFile(\Craft::$app->assetManager->getPublishedUrl('@freeform/Resources/css/shared/status.css', true));
+
+        $path = 'freeform/settings/security-checkup';
+        $site = $this->request->getQueryParam('site');
+        $siteParams = \is_string($site) && '' !== $site ? ['site' => $site] : [];
+        $criteria = ('' !== $category ? ['category' => $category] : []) + ('' !== $search ? ['q' => $search] : []);
+        $currentFilters = $siteParams + ['status' => $status] + $criteria + ($expandGroup ? ['expand' => '1'] : []);
+        $viewData = [
+            'checkupTab' => $tab,
+            'path' => $path,
+            'siteParams' => $siteParams,
+            'criteria' => $criteria,
+            'currentFilters' => $currentFilters,
+            'expandGroup' => $expandGroup,
+            'tabFilters' => $currentFilters,
+            'scanUrl' => UrlHelper::cpUrl($path, $currentFilters + ['tab' => 'twig-scan']),
+            'status' => $status,
+            'categories' => SecurityCheckup::CATEGORIES,
+            'category' => $category,
+            'search' => $search,
+            'report' => $report,
+            'twigScan' => $twigScan,
+            'fileTemplateEditorPaths' => 'twig-scan' === $tab && $twigScan ? $this->getFileTemplateEditorPaths() : [],
+            'readOnly' => false,
+        ];
+        if ($checkup && $this->request->getAcceptsJson()) {
+            return $this->asJson(['html' => $this->view->renderTemplate('freeform/settings/_security-checkup-results', $viewData)]);
+        }
+
+        return $this->renderTemplate('freeform/settings/_security-checkup', $viewData + [
+            'installedVersions' => $checkup ? VersionCompatibility::getInstalledChecks() : [],
+        ]);
+    }
+
+    private function getFileTemplateEditorPaths(): array
+    {
+        $settings = $this->getSettingsModel();
+        if (!$settings->allowFileTemplateEdit || !AdvancedTwig::canEditSource()) {
+            return [];
+        }
+
+        $paths = [];
+        foreach ($settings->listTemplatesInEmailTemplateDirectory() as $name) {
+            $paths[] = 'freeform/notifications/files/'.rawurlencode($name);
+        }
+
+        return $paths;
     }
 
     private function getSettingsModel(): Settings

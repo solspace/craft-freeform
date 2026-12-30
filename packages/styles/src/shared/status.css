@@ -50,6 +50,9 @@ html[data-dark-mode="dark"] .ff-status-theme {
   --ff-status-bg: var(--ff-status-notice-bg);
   --ff-status-border: var(--ff-status-notice-border);
 }
+html[data-dark-mode="dark"] .ff-status-surface[data-status="info"] > progress {
+  --ff-scan-track-color: #3d4e5e;
+}
 .ff-status-surface:is([data-status="success"], [data-level="success"]) {
   --ff-status-fg: var(--ff-status-success-fg);
   --ff-status-bg: var(--ff-status-success-bg);

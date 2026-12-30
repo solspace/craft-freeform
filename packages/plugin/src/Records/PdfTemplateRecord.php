@@ -42,6 +42,23 @@ class PdfTemplateRecord extends ActiveRecord
         return $this->body;
     }
 
+    public function hasAdvancedTwigApproval(): bool
+    {
+        return null !== $this->getAttribute('advancedTwigFingerprint');
+    }
+
+    public function isAdvancedTwigApproved(): bool
+    {
+        $approval = $this->getAttribute('advancedTwigFingerprint');
+
+        return \is_string($approval) && hash_equals($approval, $this->getTwigSourceFingerprint());
+    }
+
+    public function setAdvancedTwigApproval(bool $approved): void
+    {
+        $this->setAttribute('advancedTwigFingerprint', $approved ? $this->getTwigSourceFingerprint() : null);
+    }
+
     public function safeAttributes(): array
     {
         return [
@@ -50,5 +67,12 @@ class PdfTemplateRecord extends ActiveRecord
             'fileName',
             'body',
         ];
+    }
+
+    private function getTwigSourceFingerprint(): string
+    {
+        $fileName = (string) $this->fileName;
+
+        return hash('sha256', \strlen($fileName).':'.$fileName.$this->body);
     }
 }

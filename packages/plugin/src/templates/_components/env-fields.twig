@@ -1,0 +1,18 @@
+{% macro autosuggestField(config) %}
+    {% import '_includes/forms' as forms %}
+    {% set config = config|merge({id: config.id ?? ('freeform-env-' ~ random())}) %}
+    {% set value = config.value ?? '' %}
+    {% if config.warning is not defined and (value == '@web' or value[0:5] == '@web/') %}
+        {% set config = config|merge({warning: 'The `@web` alias is not recommended.'|t('app')}) %}
+    {% endif %}
+    {{ forms.field(config, 'template:freeform/_components/env-input') }}
+{% endmacro %}
+
+{% macro booleanMenuField(config) %}
+    {% import '_includes/forms' as forms %}
+    {% set config = config|merge({
+        id: config.id ?? ('freeform-env-' ~ random()),
+        envKind: 'boolean',
+    }) %}
+    {{ forms.field(config, 'template:freeform/_components/env-input') }}
+{% endmacro %}

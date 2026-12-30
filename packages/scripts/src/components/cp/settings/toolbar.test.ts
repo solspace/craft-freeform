@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { initToolbarEditors, moveToolbarItem, parseToolbar } from "./toolbar";
 
 const mount = (value: string, disabled = false) => {
-  document.body.innerHTML = `<form><div data-toolbar-editor><div class="field"><div class="heading"><label>Toolbar</label></div><div class="instructions"><p>Configure the toolbar.</p></div><div class="input"><input type="text" name="toolbar" ${disabled ? "disabled" : ""}></div><p id="toolbar-tip">This can begin with an environment variable.</p></div></div></form>`;
+  document.body.innerHTML = `<form><div data-toolbar-editor><div class="field"><div class="heading"><label>Toolbar</label></div><div class="instructions"><p>Configure the toolbar.</p></div><div class="input"><div class="freeform-env-control"><input type="text" name="toolbar" ${disabled ? "disabled" : ""}><button type="button" class="freeform-env-badge">.ENV</button></div></div></div></div></form>`;
   document.querySelector<HTMLInputElement>("input")!.value = value;
   initToolbarEditors();
   return document.querySelector<HTMLInputElement>("input")!;
@@ -35,12 +35,12 @@ describe("toolbar configuration compatibility", () => {
 
   it("shows the environment-variable hint only while editing the raw value", () => {
     mount("bold italic");
-    const tip = document.querySelector<HTMLElement>("#toolbar-tip")!;
-    expect(tip.hidden).toBe(true);
+    const badge = document.querySelector<HTMLElement>(".freeform-env-badge")!;
+    expect(badge.closest(".input")?.classList.contains("hidden")).toBe(true);
     document.querySelector<HTMLButtonElement>("[data-toolbar-toggle]")!.click();
-    expect(tip.hidden).toBe(false);
+    expect(badge.closest(".input")?.classList.contains("hidden")).toBe(false);
     document.querySelector<HTMLButtonElement>("[data-toolbar-toggle]")!.click();
-    expect(tip.hidden).toBe(true);
+    expect(badge.closest(".input")?.classList.contains("hidden")).toBe(true);
   });
 
   it("keeps the same named input and exact value when switching to raw and back", () => {

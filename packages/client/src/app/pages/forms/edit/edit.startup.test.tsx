@@ -26,9 +26,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Edit } from "./edit";
 import { type RootState, reducer } from "./store";
 import { save } from "./store/actions/form";
+import { historyActions } from "./store/history";
+import { createHistoryMiddleware } from "./store/middleware/history";
 import { statePersistMiddleware } from "./store/middleware/state-persist";
 import { State } from "./store/slices/context";
 import { formActions } from "./store/slices/form";
+import { integrationActions } from "./store/slices/integrations";
 import { fieldActions } from "./store/slices/layout/fields";
 
 const fixture = vi.hoisted(() => ({
@@ -169,7 +172,8 @@ beforeEach(() => {
   });
   editorStore = configureStore({
     reducer,
-    middleware: (defaults) => defaults().concat(statePersistMiddleware),
+    middleware: (defaults) =>
+      defaults().concat(createHistoryMiddleware(), statePersistMiddleware),
   });
   host = document.createElement("div");
   document.body.append(host);
@@ -457,7 +461,136 @@ it("preserves edited values and validation errors after a failed save", async ()
   expect(
     fixture.get.mock.calls.filter(([url]) => url === "/api/forms/2/builder"),
   ).toHaveLength(1);
+  await act(async () => editorStore.dispatch(historyActions.undo()));
+  expect(host.textContent).toContain("Max Length: 100");
 });
+
+it.each([false, true])(
+  "reconciles the saved Return URL after switching success behaviors with a newer draft: %s",
+  async (editDuringSave) => {
+    await mount();
+    const setBehavior = (key: string, value: string) =>
+      editorStore.dispatch(
+        formActions.modifySettings({ namespace: "behavior", key, value }),
+      );
+    const savedSettings = {
+      returnUrl: "https://events.example/thanks",
+      returnUrlAllowedOrigins: "https://events.example",
+      allowAdvancedReturnUrlTwig: true,
+    };
+    let resolveSave: (response: {
+      data: { returnUrlSettings: typeof savedSettings };
+    }) => void;
+    fixture.post.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    await act(async () => {
+      setBehavior("successBehavior", "reload");
+      setBehavior("returnUrl", "https://{{ form.handle }}.example/draft");
+      editorStore.dispatch(save());
+      if (editDuringSave) {
+        setBehavior("returnUrl", "/new-edit");
+      }
+    });
+    await act(async () =>
+      resolveSave({ data: { returnUrlSettings: savedSettings } }),
+    );
+
+    expect(editorStore.getState().form.settings.behavior).toMatchObject({
+      successBehavior: "reload",
+      returnUrl: editDuringSave ? "/new-edit" : savedSettings.returnUrl,
+      returnUrlAllowedOrigins: savedSettings.returnUrlAllowedOrigins,
+      allowAdvancedReturnUrlTwig: savedSettings.allowAdvancedReturnUrlTwig,
+    });
+    expect(editorStore.getState().history.undoCount).toBe(
+      editDuringSave ? 1 : 0,
+    );
+
+    if (editDuringSave) {
+      await act(async () => editorStore.dispatch(historyActions.undo()));
+      expect(editorStore.getState().form.settings.behavior).toMatchObject({
+        successBehavior: "reload",
+        ...savedSettings,
+      });
+      expect(editorStore.getState().history.undoCount).toBe(0);
+
+      await act(async () => editorStore.dispatch(historyActions.redo()));
+      expect(editorStore.getState().form.settings.behavior.returnUrl).toBe(
+        "/new-edit",
+      );
+    }
+  },
+);
+
+it("sends integration edits made during an earlier save after Undo and Redo", async () => {
+  await mount();
+  let resolveSave: (response: { data: object }) => void;
+  fixture.post.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+  );
+  const edit = (value: string) =>
+    editorStore.dispatch(
+      integrationActions.modify({ id: 2, key: "test", value }),
+    );
+
+  await act(async () => {
+    edit("submitted");
+    editorStore.dispatch(save());
+    edit("newer draft");
+  });
+  await act(async () => resolveSave({ data: {} }));
+  await act(async () => editorStore.dispatch(historyActions.undo()));
+  expect(editorStore.getState().integrations[0]).toMatchObject({
+    values: { test: "submitted" },
+    dirtyValues: {},
+  });
+
+  await act(async () => editorStore.dispatch(historyActions.redo()));
+  await act(async () => editorStore.dispatch(save()));
+  expect(fixture.post).toHaveBeenLastCalledWith(
+    "/api/forms/2",
+    expect.objectContaining({
+      integrations: [
+        expect.objectContaining({ values: { test: "newer draft" } }),
+      ],
+    }),
+  );
+});
+
+it("keeps the next form's Undo history when the previous save finishes", async () => {
+  await mount();
+  let resolveSave: (response: { data: object }) => void;
+  fixture.post.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+  );
+  await act(async () => editorStore.dispatch(save()));
+  await clickLink("Other form");
+  const setDescription = (value: string) =>
+    editorStore.dispatch(
+      formActions.modifySettings({
+        namespace: "general",
+        key: "description",
+        value,
+      }),
+    );
+  await act(async () => setDescription("Other form draft"));
+  await act(async () => resolveSave({ data: {} }));
+
+  expect(host.textContent).toContain("Description: Other form draft");
+  expect(editorStore.getState().history.undoCount).toBe(1);
+  await act(async () => editorStore.dispatch(historyActions.undo()));
+  expect(host.textContent).toContain("Description: Description 3");
+});
+
 it("replaces cached and Redux data when switching to another form", async () => {
   await mount();
   fixture.renders.mockClear();

@@ -6,6 +6,7 @@ return [
     'freeform/settings/setup' => 'freeform/app',
     'freeform/settings' => 'freeform/settings/index',
     'freeform/settings/form-monitor' => 'freeform/settings/form-monitor',
+    'freeform/settings/security-checkup' => 'freeform/settings/security-checkup',
     'freeform/settings/general' => 'freeform/settings/provide-setting',
     'freeform/settings/submission-replies' => 'freeform/settings/provide-setting',
     'freeform/settings/form-behavior' => 'freeform/settings/provide-setting',

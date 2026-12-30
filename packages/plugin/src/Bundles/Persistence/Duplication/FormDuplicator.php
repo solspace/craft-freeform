@@ -156,6 +156,12 @@ class FormDuplicator
         $metadata->general->allowHtmlEmbeds = false;
         $metadata->general->allowHeadlessAccess = false;
         $clone->metadata = json_encode($metadata);
+        $clone->allowAdvancedReturnUrlTwig = false;
+        $clone->setAttribute('returnUrlAllowedOrigins', null);
+        $clone->setAttribute('legacyReturnUrlSource', null);
+        $clone->allowAdvancedSaveRedirectTwig = false;
+        $clone->legacyTwigScopes = 0;
+        $clone->advancedPostForwardingIntegrationId = null;
 
         if (!$clone->save()) {
             return null;
@@ -227,6 +233,8 @@ class FormDuplicator
         foreach ($this->fields as $id => $field) {
             $clone = new FormFieldRecord();
             $clone->setAttributes($field->getAttributes(), false);
+            $clone->allowAdvancedUploadLocationTwig = false;
+            $clone->allowAdvancedPaymentTwig = false;
             $clone->uid = StringHelper::UUID();
             $clone->id = null;
             $clone->formId = $form->id;

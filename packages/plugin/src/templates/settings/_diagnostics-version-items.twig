@@ -1,0 +1,15 @@
+{% import 'freeform/settings/_version-status-parts' as versionStatus %}
+
+{% for key, item in versions %}
+    <li class="ff-diag-row ff-diag-version-row" {{ versionStatus.attributes(key, item) }}>
+        <div class="ff-diag-item">
+            <span class="item-inline" data-version-title>{{ versionStatus.label(key) }} <b>{{ versionStatus.installedVersion(item) }}</b></span>
+        </div>
+        <div class="ff-diag-version-badges">
+            {{ versionStatus.badges(key, item, canViewUpdates, attentionOnly: true) }}
+        </div>
+        {% if key != 'database' %}
+            {{ versionStatus.notes(item, showTested: true, showRequirement: false) }}
+        {% endif %}
+    </li>
+{% endfor %}

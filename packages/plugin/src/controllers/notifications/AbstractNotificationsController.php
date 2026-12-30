@@ -2,49 +2,53 @@
 
 namespace Solspace\Freeform\controllers\notifications;
 
+use craft\web\Request;
 use Solspace\Freeform\Controllers\BaseController;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
+use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
 use Solspace\Freeform\Resources\Bundles\NotificationEditorBundle;
 use Solspace\Freeform\Services\Notifications\NotificationsServiceInterface;
+use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 abstract class AbstractNotificationsController extends BaseController
 {
+    private const TWIG_CONTEXTS = [
+        'fromEmail' => 'fromEmail',
+        'fromName' => 'fromName',
+        'replyToEmail' => 'replyToEmail',
+        'replyToName' => 'sandbox',
+        'cc' => 'sandbox',
+        'bcc' => 'sandbox',
+        'subject' => 'sandbox',
+        'bodyHtml' => 'sandbox',
+        'bodyText' => 'sandbox',
+        'presetAssets' => null,
+    ];
+
+    private const MULTILINE_TWIG_FIELDS = ['bodyHtml', 'bodyText'];
+
     abstract public function actionIndex(): Response;
 
     public function actionSave(): ?Response
     {
+        $this->requirePostRequest();
         PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
         $request = \Craft::$app->request;
         $post = $request->post();
 
-        $notificationId = $post['notificationId'] ?? null;
-        $notification = $this->getService()->getById($notificationId) ?? NotificationTemplateRecord::create();
+        $save = fn (): array => $this->savePostedNotification($request, $post);
+        [$notification, $saved] = 'database' === $this->getType()
+            ? \Craft::$app->getDb()->transaction($save)
+            : $save();
 
-        $notification->wrapperId = $request->post('wrapperId') ?: null;
-        $notification->pdfTemplateIds = $request->post('pdfTemplateIds');
-        $notification->name = $request->post('name');
-        $notification->handle = $request->post('handle');
-        $notification->description = $request->post('description');
-        $notification->fromEmail = $request->post('fromEmail');
-        $notification->fromName = $request->post('fromName');
-        $notification->cc = $request->post('cc');
-        $notification->bcc = $request->post('bcc');
-        $notification->subject = $request->post('subject');
-        $notification->replyToName = $request->post('replyToName');
-        $notification->replyToEmail = $request->post('replyToEmail');
-        $notification->bodyHtml = $request->post('bodyHtml');
-        $notification->bodyText = $request->post('bodyText');
-        $notification->autoText = (bool) $request->post('autoText');
-        $notification->includeAttachments = (bool) $request->post('includeAttachments');
-        $notification->presetAssets = $request->post('presetAssets');
-
-        if ($this->getService()->save($notification)) {
+        if ($saved) {
             // Return JSON response if the request is an AJAX request
             if ($request->isAjax) {
                 return $this->asJson(['success' => true]);
@@ -91,11 +95,13 @@ abstract class AbstractNotificationsController extends BaseController
             return $this->redirect('freeform/notifications/wrappers');
         }
 
-        $storageType = $settings->emailTemplateStorageType;
+        $hasDatabaseTemplates = Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES !== $settings->emailTemplateStorageType;
+        $hasFileTemplates = Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE !== $settings->emailTemplateStorageType;
 
-        return match ($storageType) {
-            Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE => $this->redirect('freeform/notifications/database'),
-            default => $this->redirect('freeform/notifications/files'),
+        return match (true) {
+            $hasFileTemplates && AdvancedTwig::canEditSource($settings) => $this->redirect('freeform/notifications/files'),
+            $hasDatabaseTemplates => $this->redirect('freeform/notifications/database'),
+            default => $this->redirect('freeform/notifications/wrappers'),
         };
     }
 
@@ -147,6 +153,17 @@ abstract class AbstractNotificationsController extends BaseController
             $wrappers[$wrapperRecord->id] = $wrapperRecord->name;
         }
 
+        $canEditAdvanced = AdvancedTwig::canEditSource();
+        $advancedTwigReadOnly = array_fill_keys(array_keys(self::TWIG_CONTEXTS), false);
+        if ('database' === $this->getType() && $record->getAttribute(AdvancedTwig::ATTRIBUTE) && !$canEditAdvanced) {
+            foreach (self::TWIG_CONTEXTS as $field => $context) {
+                $saved = $record->getOldAttribute($field);
+                $advancedTwigReadOnly[$field] = \is_string($saved) && (
+                    null === $context ? BasicTwig::isProtected($saved) : BasicTwig::requiresAdvancedTemplateEditing($saved, $context)
+                );
+            }
+        }
+
         $variables = [
             'notification' => $record,
             'title' => $title,
@@ -154,8 +171,115 @@ abstract class AbstractNotificationsController extends BaseController
             'showPresetAssets' => $showPresetAssets,
             'pdfTemplateOptions' => $pdfTemplates,
             'wrappers' => $wrappers,
+            'canChangeAdvancedTwig' => AdvancedTwig::canChange($this->request),
+            'canEditAdvancedTwig' => $canEditAdvanced,
+            'advancedTwigReadOnly' => $advancedTwigReadOnly,
+            'twigSource' => BasicTwig::editorValues($record->getAttributes(array_keys(self::TWIG_CONTEXTS))),
         ];
 
         return $this->renderTemplate('freeform/notifications/edit', $variables);
+    }
+
+    private function savePostedNotification(Request $request, array $post): array
+    {
+        $notificationId = $post['notificationId'] ?? null;
+        $notification = $this->getService()->getById($notificationId) ?? NotificationTemplateRecord::create();
+        $database = 'database' === $this->getType();
+        if ($database && $notification->id) {
+            $notification = NotificationTemplateRecord::findBySql(
+                'SELECT * FROM '.NotificationTemplateRecord::TABLE.' WHERE [[id]] = :id FOR UPDATE',
+                [':id' => $notification->id],
+            )->one() ?? throw new NotFoundHttpException(Freeform::t('Notification not found.'));
+        }
+        $advanced = $database && null === $notification->formId && (bool) $notification->getAttribute(AdvancedTwig::ATTRIBUTE);
+
+        if ($database && null === $notification->formId) {
+            $advancedTwig = AdvancedTwig::requestedChange($request, $post);
+            if (null !== $advancedTwig) {
+                $notification->setAttribute(AdvancedTwig::ATTRIBUTE, $advancedTwig);
+            }
+        }
+
+        $notification->wrapperId = $request->post('wrapperId') ?: null;
+        $notification->pdfTemplateIds = $request->post('pdfTemplateIds');
+        $notification->name = $request->post('name');
+        $notification->handle = $request->post('handle');
+        $notification->description = $request->post('description');
+        $notification->fromEmail = $request->post('fromEmail');
+        $notification->fromName = $request->post('fromName');
+        $notification->cc = $request->post('cc');
+        $notification->bcc = $request->post('bcc');
+        $notification->subject = $request->post('subject');
+        $notification->replyToName = $request->post('replyToName');
+        $notification->replyToEmail = $request->post('replyToEmail');
+        $notification->bodyHtml = $request->post('bodyHtml');
+        $notification->bodyText = $request->post('bodyText');
+        $notification->autoText = (bool) $request->post('autoText');
+        $notification->includeAttachments = (bool) $request->post('includeAttachments');
+        $notification->presetAssets = $request->post('presetAssets');
+
+        if ($advanced) {
+            $canEditAdvanced = AdvancedTwig::canEditSource();
+            foreach (self::TWIG_CONTEXTS as $attribute => $context) {
+                $old = $notification->getOldAttribute($attribute);
+                $value = $notification->getAttribute($attribute);
+
+                try {
+                    if ('presetAssets' === $attribute && !\is_string($value)) {
+                        if (!$canEditAdvanced && \is_string($old) && BasicTwig::isProtected($old)) {
+                            throw new \DomainException(AdvancedTwig::EDIT_DENIED);
+                        }
+                    } else {
+                        $notification->setAttribute($attribute, BasicTwig::prepare($old, $value, $canEditAdvanced, templateContext: $context));
+                    }
+                } catch (\DomainException|\TypeError $exception) {
+                    $locked = !$canEditAdvanced && \is_string($old) && (null === $context
+                        ? BasicTwig::isProtected($old)
+                        : BasicTwig::requiresAdvancedTemplateEditing($old, $context));
+                    if ($locked) {
+                        $notification->setAttribute($attribute, $old);
+                    }
+
+                    $errors = !$canEditAdvanced && !$locked && \is_string($value)
+                        ? BasicTwig::getSandboxErrors(
+                            $value,
+                            $context ?? 'sandbox',
+                            includeLineNumbers: \in_array($attribute, self::MULTILINE_TWIG_FIELDS, true),
+                        )
+                        : [];
+                    $notification->addErrors([$attribute => $errors ?: [
+                        Freeform::t($exception instanceof \TypeError ? AdvancedTwig::EDIT_DENIED : $exception->getMessage()),
+                    ]]);
+                }
+            }
+        }
+
+        if ($database && (null !== $notification->formId || !$notification->getAttribute(AdvancedTwig::ATTRIBUTE))) {
+            $this->validateRestrictedTwig($notification);
+        }
+
+        return [$notification, !$notification->hasErrors() && $this->getService()->save($notification)];
+    }
+
+    private function validateRestrictedTwig(NotificationTemplateRecord $notification): void
+    {
+        foreach (self::TWIG_CONTEXTS as $attribute => $context) {
+            $source = $notification->getAttribute($attribute);
+            if (null === $source || ('presetAssets' === $attribute && \is_array($source))) {
+                continue;
+            }
+            if ('bodyHtml' === $attribute && \is_string($source) && $notification->isAttributeChanged($attribute)) {
+                $source = str_replace('&nbsp;', ' ', $source);
+            }
+
+            $errors = \is_string($source)
+                ? BasicTwig::getSandboxErrors(
+                    $source,
+                    $context ?? 'sandbox',
+                    includeLineNumbers: \in_array($attribute, self::MULTILINE_TWIG_FIELDS, true),
+                )
+                : [Freeform::t('Enter the notification field as text.')];
+            $notification->addErrors([$attribute => $errors]);
+        }
     }
 }

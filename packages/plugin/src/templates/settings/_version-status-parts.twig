@@ -1,0 +1,91 @@
+{% macro attributes(key, item) %}
+    data-version-item="{{ key }}" data-version-group="{{ key in ['freeform', 'craft'] ? 'craft' : key }}"{% if (item.status ?? '') == 'checking' %} aria-busy="true"{% endif %}
+{% endmacro %}
+
+{% macro label(key) -%}
+    {{ {freeform: 'Freeform', craft: 'Craft CMS', php: 'PHP', database: 'Database'|t('freeform')}[key] }}
+{%- endmacro %}
+
+{% macro installedVersion(item) -%}
+    {% if item.edition ?? false %}{{ item.edition }} {% endif %}{% if item.engine ?? false %}{{ item.engine }} {% endif %}{{ item.version }}
+{%- endmacro %}
+
+{% macro badges(key, item, canViewUpdates = false, attentionOnly = false) %}
+    {% import 'freeform/_components/status-icon' as statusIcon %}
+    {% set statuses = {
+        checking: {label: 'Checking...', style: '', icon: 'notice'},
+        critical: {label: 'Critical update available ({version})', style: 'is-critical', icon: 'error'},
+        update: {label: 'Update available ({version})', style: 'is-enabled', icon: 'warning'},
+        current: {label: 'Latest version', style: 'is-clear', icon: 'success'},
+        active: {label: 'Active support', style: 'is-clear', icon: 'success'},
+        healthy: {label: 'No critical updates found', style: 'is-clear', icon: 'success'},
+        security: {label: 'Security support only', style: '', icon: 'shield'},
+        supported: {label: 'Upstream supported', style: 'is-clear', icon: 'shield'},
+        unsupported: {label: 'Upstream support ended', style: 'is-critical', icon: 'warning'},
+        unknown: {label: 'Status unavailable', style: '', icon: 'notice'},
+        unknownSupport: {label: 'Support status unavailable', style: '', icon: 'notice'},
+        noCritical: {label: 'No critical updates found', style: '', icon: 'notice'},
+        updateAccess: {label: 'Update access active', style: '', icon: 'success'},
+        expiredAccess: {label: 'Update access expired', style: 'is-enabled', icon: 'warning'},
+        reviewAccess: {label: 'Review update eligibility', style: 'is-enabled', icon: 'warning'},
+        unknownAccess: {label: 'Update access unconfirmed', style: '', icon: 'notice'},
+        tested: {label: 'Tested release line', style: 'is-clear', icon: 'success'},
+        compatible: {label: 'Meets requirements', style: '', icon: 'success'},
+        untested: {label: 'Compatibility not yet confirmed', style: 'is-enabled', icon: 'warning'},
+        incompatible: {label: 'Outside requirements', style: 'is-critical', icon: 'warning'},
+        unverified: {label: 'Compatibility unavailable', style: '', icon: 'notice'},
+    } %}
+    {% set state = item.status ?? '' %}
+    {% set status = statuses[state] ?? null %}
+    {% set patch = item.criticalPatch ?? null %}
+    {% set support = item.support ?? '' %}
+    {% set compatibility = item.compatibility ?? '' %}
+    {% set attentionStyles = ['is-critical', 'is-enabled'] %}
+    {% if patch %}
+        <a class="ff-checkup-status is-critical" href="{{ patch.advisory }}" data-version-result>
+            {{ statusIcon.icon('error') }}
+            <span>{{ key == 'php'
+                ? 'Critical fix in PHP {version}'|t('freeform', {version: patch.version})
+                : (patch.version is defined
+                    ? 'Critical update available ({version})'|t('freeform', {version: patch.version})
+                    : 'Critical update available'|t('freeform')) }}</span>
+        </a>
+    {% endif %}
+    {% if status and (not patch or state == 'unsupported') %}
+        {% set content %}
+            {{ statusIcon.icon(status.icon) }}
+            <span data-version-label>{{ status.label|t('freeform', {version: item.available ?? ''}) }}</span>
+        {% endset %}
+        {% if canViewUpdates and key in ['freeform', 'craft'] and state in ['critical', 'update'] %}
+            <a class="ff-checkup-status {{ status.style }}" href="{{ cpUrl('utilities/updates') }}" data-version-result>{{ content }}</a>
+        {% else %}
+            <span class="ff-checkup-status {{ status.style }}" data-version-result{% if attentionOnly and status.style not in attentionStyles and state != 'unknown' %} hidden{% endif %}>{{ content }}</span>
+        {% endif %}
+    {% endif %}
+    {% for kind in [support, compatibility] %}
+        {% if statuses[kind] is defined %}
+            {% set detail = statuses[kind] %}
+            <span class="ff-checkup-status {{ detail.style }}"{% if kind == support %} data-version-result{% endif %}{% if attentionOnly and detail.style not in attentionStyles and kind not in ['unknownSupport', 'unverified'] %} hidden{% endif %}>
+                {{ statusIcon.icon(detail.icon) }}
+                <span>{{ kind == 'tested' and (item.tested ?? false)
+                    ? 'Tested with {versions}'|t('freeform', {versions: item.tested})
+                    : detail.label|t('freeform') }}</span>
+            </span>
+        {% endif %}
+    {% endfor %}
+{% endmacro %}
+
+{% macro notes(item, showTested = false, showRequirement = true) %}
+    {% set compatibility = item.compatibility ?? '' %}
+    {% set notes = [] %}
+    {% if showRequirement and (item.requirement ?? false) %}
+        {% set notes = notes|merge(['Requires {requirement}'|t('freeform', {requirement: item.requirement})]) %}
+    {% endif %}
+    {% if (showTested or compatibility != 'tested') and (item.tested ?? false) %}
+        {% set label = item.testedLabel ?? (compatibility == 'tested' ? 'Tested with {versions}' : 'Tested release lines {versions}') %}
+        {% set notes = notes|merge([label|t('freeform', {versions: item.tested})]) %}
+    {% endif %}
+    {% if notes %}
+        <p class="ff-checkup-version-note">{{ notes|join(' · ') }}</p>
+    {% endif %}
+{% endmacro %}

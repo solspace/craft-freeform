@@ -8,6 +8,8 @@ class PdfTemplateEditorBundle extends AbstractFreeformAssetBundle
     {
         return [
             'css/cp/notifications/editor.css',
+            'css/cp/admin-toggle.css',
+            'css/cp/twig-diagnostics.css',
         ];
     }
 
@@ -17,6 +19,7 @@ class PdfTemplateEditorBundle extends AbstractFreeformAssetBundle
             'js/external/ace@1.4.12/ace.min.js',
             'js/external/ace@1.4.12/mode-html.min.js',
             'js/external/ace@1.4.12/theme-github.min.js',
+            'js/scripts/cp/twig-diagnostics.js',
         ];
     }
 }

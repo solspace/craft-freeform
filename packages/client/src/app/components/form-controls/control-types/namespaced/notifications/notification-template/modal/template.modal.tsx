@@ -62,7 +62,12 @@ export const EditNotificationModal: React.FC<
   );
   const mutation = useNotificationTemplateMutation(formId, currentSite?.handle);
 
-  const [activeTab, setActiveTab] = useState<NotificationTabs>(firstTab);
+  const [activeTab, setActiveTab] = useState<NotificationTabs>(
+    () =>
+      configuration.find((tab) =>
+        tab.rows.flat().some((field) => field.handle === data?.focusField),
+      )?.name ?? firstTab,
+  );
   const [state, setState] = useState<PushState>();
   const [errors, setErrors] = useState<Record<string, string[]>>({});
 
@@ -193,6 +198,11 @@ export const EditNotificationModal: React.FC<
                         {...field}
                         context={context}
                         inView={tab.name === activeTab}
+                        twigDiagnosticsContext={
+                          formId !== undefined && tab.name === activeTab
+                            ? `notification:${field.handle}`
+                            : undefined
+                        }
                         value={state?.[field.handle] || ""}
                         errors={errors?.[field.handle]}
                         onChange={(value: GenericValue) => {

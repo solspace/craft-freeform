@@ -2,6 +2,7 @@
 {% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
+{% import 'freeform/_components/env-fields' as envFields %}
 {% import 'freeform/_components/settings-cards' as cards %}
 
 {% set crumbs = [
@@ -245,14 +246,17 @@
 
         <div id="files-directory" class="field {{ settings.emailTemplateStorageType not in ["files", "files_database"] ? "hidden" }}">
 
+            {% set adminOnlyBadge %}<span class="ff-admin-toggle-label">{{ 'Admin only'|t('freeform') }}</span>{% endset %}
             {{ forms.lightswitchField({
                 label: "Control Panel Management for File-based Email Templates"|t('freeform'),
-                instructions: "Allows users to create and edit file-based email templates from the Notifications area and form builder."|t('freeform'),
-                name: "settings[allowFileTemplateEdit]",
+                labelExtra: adminOnlyBadge,
+                fieldClass: ['ff-admin-toggle', 'ff-admin-toggle-native'],
+                instructions: "Allows users with Manage Email Templates permission to create and edit file-based email templates in the control panel. These files run full Craft Twig. Turn this off when templates are managed through version control."|t('freeform'),
+                id: 'allowFileTemplateEdit',
+                name: currentUser.admin ? 'settings[allowFileTemplateEdit]' : null,
                 on: settings.allowFileTemplateEdit,
                 errors: settings.errors("allowFileTemplateEdit"),
-                disabled: readOnly,
-                tip: "Managing template files from inside the Control Panel may not be suitable for workflows that rely on external file management or version control."|t('freeform'),
+                disabled: readOnly or not currentUser.admin,
             }) }}
 
             {% set suggestionsData = [] %}
@@ -313,7 +317,7 @@
         </div>
     </div>
 
-    {{ forms.autosuggestField({
+    {{ envFields.autosuggestField({
         label: "Default From Email for New Templates"|t('freeform'),
         id: "defaultFromEmail",
         class: "code",
@@ -327,7 +331,7 @@
         instructions: "The default email address to be included in the 'From Email' setting of new email notification templates."|t('freeform'),
     }) }}
 
-    {{ forms.autosuggestField({
+    {{ envFields.autosuggestField({
         label: "Default From Name for New Templates"|t('freeform'),
         id: "defaultFromName",
         class: "code",
@@ -344,13 +348,14 @@
     {% if
         not readOnly
         and settings.allowFileTemplateEdit
+        and freeform.canEditAdvancedTwig
         and currentUser.can('freeform-notificationsManage')
         and craft.freeform.notifications.databaseNotificationCount > 0
         and settings.emailTemplateStorageType in ['files', 'files_database']
         and settings.emailTemplateMethod != 'form'
     %}
 
-        <div class="pane">
+        <div class="pane ff-template-conversion">
 
             <h2>{{ heading.label("Template Conversion Utility"|t('freeform'), 'arrows-rotate') }}</h2>
 
@@ -395,14 +400,22 @@
 {% endblock %}
 
 {% css %}
+    .ff-template-manager { --ff-template-control-width: 900px; }
     .ff-template-manager > hr { margin-inline: calc(var(--padding, var(--pane-padding, 24px)) * -1); }
 
     .ff-template-manager #formTemplateDirectory,
     .ff-template-manager #successTemplateDirectory,
-    .ff-template-manager #emailTemplateDirectory { max-width: 900px; }
+    .ff-template-manager #emailTemplateDirectory,
+    .ff-template-manager :is(#defaultFromEmail-field, #defaultFromName-field) .freeform-env-control {
+        max-inline-size: var(--ff-template-control-width);
+    }
 
+    .ff-template-conversion,
     .ff-template-directory-preview {
-        width: min(100%, 900px);
+        box-sizing: border-box;
+        inline-size: min(100%, var(--ff-template-control-width));
+    }
+    .ff-template-directory-preview {
         margin: 14px 0 4px;
         border: 1px solid var(--hairline-color, #dce3eb);
         border-radius: 8px;

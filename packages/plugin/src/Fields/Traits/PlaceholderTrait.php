@@ -13,14 +13,17 @@
 
 namespace Solspace\Freeform\Fields\Traits;
 
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Section;
 use Solspace\Freeform\Attributes\Property\Translatable;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 
 trait PlaceholderTrait
 {
     #[Translatable]
     #[Section('general')]
+    #[Flag(FormTwigScope::FIELD_ATTRIBUTE_DIAGNOSTIC)]
     #[Input\Text(
         instructions: 'The text that will be shown if the field doesn\'t have a value',
         order: 4,

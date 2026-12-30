@@ -62,12 +62,26 @@ export const useQuerySingleForm = (
   });
 };
 
+type TwigFieldVariantLocks = {
+  placeholder?: boolean;
+  content?: boolean;
+  attributes?: Record<string, string[]>;
+};
+
 export type FormBuilderData = {
   form: ExtendedFormType;
   rules: FormRules;
   notificationRules: NotificationRule[];
   notifications: Notification[];
   integrations: Integration[];
+  twigFieldLocks?: Record<
+    string,
+    TwigFieldVariantLocks & {
+      twig: boolean;
+      translations: Record<number, TwigFieldVariantLocks>;
+    }
+  >;
+  twigMappingLocks?: Record<number, Record<string, string[]>>;
 };
 
 export const useQueryFormBuilder = (

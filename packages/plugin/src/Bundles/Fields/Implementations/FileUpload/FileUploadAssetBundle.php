@@ -168,6 +168,7 @@ class FileUploadAssetBundle extends FeatureBundle
                             $form,
                             $folderConfig['sourceId'],
                             $folderConfig['uploadLocation'],
+                            $tableField->allowsAdvancedUploadLocationTwig(),
                         );
 
                         if ($response->getAssetIds()) {

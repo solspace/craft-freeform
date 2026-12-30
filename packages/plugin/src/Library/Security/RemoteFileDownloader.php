@@ -28,18 +28,6 @@ final class RemoteFileDownloader
         }
 
         $address = $target['addresses'][0];
-        $curlOptions = [
-            \CURLOPT_PROTOCOLS => \CURLPROTO_HTTP | \CURLPROTO_HTTPS,
-            \CURLOPT_PROXY => '',
-        ];
-
-        if (!$target['isIpAddress']) {
-            $resolveAddress = str_contains($address, ':') ? "[{$address}]" : $address;
-            $curlOptions[\CURLOPT_RESOLVE] = [
-                "{$target['host']}:{$target['port']}:{$resolveAddress}",
-            ];
-        }
-
         $expectedAddress = inet_pton($address);
         $destinationStream = new SizeLimitedStream(
             Utils::streamFor(Utils::tryFopen($destination, 'w+b')),
@@ -53,7 +41,7 @@ final class RemoteFileDownloader
                 RequestOptions::SINK => $destinationStream,
                 RequestOptions::TIMEOUT => 30,
                 RequestOptions::VERSION => 1.1,
-                'curl' => $curlOptions,
+                'curl' => RemoteUrlValidator::getPinnedCurlOptions($target),
                 RequestOptions::ON_STATS => static function (TransferStats $stats) use ($expectedAddress): void {
                     $connectedAddress = $stats->getHandlerStat('primary_ip');
                     if (!$connectedAddress || inet_pton($connectedAddress) !== $expectedAddress) {

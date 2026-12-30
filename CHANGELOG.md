@@ -1,9 +1,44 @@
 # Solspace Freeform Changelog
 
+## 5.19.14 - Unreleased
+
+> [!IMPORTANT]
+> AI tools can make it easier for attackers to find and exploit weaknesses in software. We're taking a more proactive approach to Freeform's security by reviewing features more closely, addressing potential security issues early, and improving the defaults for new setups.
+>
+> This release keeps compatibility settings for existing forms, templates, and integrations so they can keep working after the update. You can review which settings your site still needs and tighten them on your own schedule. See the [5.19.14 release notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/#v5-19-14) for compatibility details.
+>
+> After upgrading, review your enabled settings and run **Twig Scan** from [**Freeform → Settings → Security Checkup**](https://docs.solspace.com/craft/freeform/v5/security/security-checkup/).
+
+### Added
+- Added **Security Checkup** with version and support status, filterable security settings, and links to affected forms and templates. **Twig Scan** flags saved Twig that needs review and identifies where restricted Twig may be enough.
+- Added live warnings for unsupported Twig in form-specific notification templates and scheduled exports. Scheduled exports now use the HTML and Twig editor for the email message.
+
+### Changed
+- Generated PDFs attach directly to notification emails using their rendered filenames.
+- Moved the per-form Save & Continue Later Twig switch to **Settings → Advanced Twig** and updated the Security Checkup and Twig Scan links.
+
+### Fixed
+- Restored form creation from Quick Setup presets. Builder saves that fail validation now roll back changes to saved form settings and layouts.
+- Edits made while a builder save is in progress remain available to Undo and Redo. Switching success behaviors preserves the configured Return URL, and form previews show sample values for supported picker defaults.
+- Fixed the builder to show valid button orders and preserve the selected order when toggling Save or Back.
+- Queued xAI requests now retry once on a `429 slow_down` response with a `Retry-After` of 30 seconds or less.
+
+### Security
+- **Advanced Twig** editing is admin-only by default. Admins can let trusted editors with the relevant permissions edit advanced source. New shared database notifications, wrappers, PDF templates, and Slack messages use restricted Twig. Existing templates and integrations keep their rendering, and file-based notifications continue to use full Craft Twig. [Template upgrade notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/#pdf-template-upgrade)
+- **Form Twig** defaults to restricted mode on new forms for HTML blocks, field attributes, manual notification recipients, and integration mappings. New upload, Stripe, and Mollie fields also start in restricted mode. Upgrades preserve existing settings, including translated upload paths and Table file columns. New Save & Continue Later builder redirects use standard placeholders unless an admin enables advanced Twig. Legacy redirects that need it keep their compatibility settings. The HTML block setting is now `defaults.allowAdvancedHtmlBlockTwig` and inverts the older `defaults.twigIsolation` value.
+- **Return URLs** on new forms use restricted Twig. New or edited URLs that use Twig to choose the website require administrator-approved origins. Freeform validates rendered destinations and retains compatibility for unchanged legacy dynamic URLs that pass basic validation. [Return URL upgrade notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/#return-url-twig-upgrade)
+- **Post Forwarding** uses a fixed public HTTP(S) origin by default for new destinations, with Twig allowed in the path and query string. Standard forwarding requires PHP cURL and stops at HTTP redirects. Existing advanced destinations retain compatibility, and editing their URLs requires an admin.
+- **Uploads and imports** enforce upload size and count checks across concurrent requests. Classic drag-and-drop has configurable 10-minute limits per signed-in user or guest IP, defaulting to 300 files and 1,024 MiB. Freeform Data imports limit ZIPs to 10,000 entries and 1 GB unpacked, and JSONL records to 4 MiB each.
+- Only Craft admins can change **Allowed Upload Volumes** and the Drag & Drop upload limits in Freeform's control panel settings.
+- **Exports** protect text values from being interpreted as spreadsheet formulas in standard CSV and Excel. **Raw CSV (for integrations)** preserves literal values for trusted consumers. Export profiles and schedules enforce form and site access. New schedules use restricted Twig by default. Upgrades turn **Allow advanced Craft Twig** on for existing schedules and preserve their site ownership. [Scheduled export upgrade notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/#scheduled-export-upgrade)
+- **Payments** tie Stripe customers and payment updates to the current checkout. Separate purchases can create separate Stripe customers with the same email. PayPal verifies the order, checkout, amount, and currency before capture, checks the same payment on retry, and keeps entered values if checkout needs to restart. Custom payment clients should review the updated checkout requirements in the upgrade notes.
+- **Headless and MCP** safeguards now require signed context to load and submit forms through named headless profiles with `requiresSignedToken` enabled. MCP keeps destructive-action confirmation on by default and preserves the existing approval policy when migrating to `allowMcpDestructiveActionsWithoutConfirmation`. Security Checkup shows the MCP controls for destructive actions and access to submission answers.
+- Tightened permissions for shared favorite fields, notification templates, and advanced settings changed through Freeform Data imports or MCP workflows.
+
 ## 5.19.13 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]
-> This release fixes a critical security vulnerability in Freeform. **Update as soon as possible if you’re running an affected version, even if none of your forms have the Save button enabled.**
+> This release fixes a critical security vulnerability in Freeform. **Update as soon as possible if you're running an affected version, even if none of your forms have the Save button enabled.**
 >
 > If you use the Save & Continue Later feature, see the [Release Notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/) for details on custom redirects and any template changes you may need.
 
@@ -61,11 +96,11 @@
 - Mollie still saves pending submissions. Freeform's built-in notifications, webhooks, and integrations wait until payment is confirmed and any required spam checks pass. Repeated payment webhooks no longer rerun those actions.
 
 ### Security
-- Raised the minimum Craft version to 5.12.6 to pick up Craft’s security fix. [Craft security advisory](https://github.com/craftcms/cms/security/advisories/GHSA-vr5f-x4ch-vcpx)
+- Raised the minimum Craft version to 5.12.6 to pick up Craft's security fix. [Craft security advisory](https://github.com/craftcms/cms/security/advisories/GHSA-vr5f-x4ch-vcpx)
 - Raised the minimum versions of Guzzle, Guzzle PSR-7, FPDI, PhpSpreadsheet, Symfony Filesystem, ExpressionLanguage, and Serializer to patched releases on their supported branches. The development requirements now also use patched versions of PHPUnit and PHP_CodeSniffer.
 - Enforced the relevant permissions for opening forms in the builder, previewing assets, running saved exports, viewing survey results, and managing A/B tests and email templates.
 - Restricted sensitive integration settings and account changes to staff with **Manage Integrations**. Form editors can still load field mappings for forms they can manage.
-- Enforced permissions for data included in Freeform Data transfers and restricted archived template files to their configured directories. Full-site backups and restores require a Craft administrator. Express Forms and Formie migrations require **Create Forms**.
+- Enforced permissions for data included in Freeform Data transfers and restricted archived template files to their configured directories. Full-site backups and restores require an admin. Express Forms and Formie migrations require **Create Forms**.
 - Limited headless drag-and-drop uploads per requester and form field. Fields marked hidden or locked in a headless profile use server-side defaults.
 - Strengthened Save & Continue Later resume validation and removed resume credentials from recorded submission source URLs.
 - Updated the `semver` build dependencies to 6.3.2 and 7.8.6 to address two Dependabot alerts.
@@ -153,9 +188,9 @@
 
 ### Fixed
 - Restored File Upload and File Drag & Drop attachments in notification emails when **Include attachments** is enabled. [#2730](https://github.com/solspace/craft-freeform/issues/2730)
-- Fixed headless File Drag & Drop so visitors can remove uploaded files and submit the files they keep. Headless projects using Freeform’s client need the updated `@solspace/freeform-core` and `@solspace/freeform-extensions` packages.
+- Fixed headless File Drag & Drop so visitors can remove uploaded files and submit the files they keep. Headless projects using Freeform's client need the updated `@solspace/freeform-core` and `@solspace/freeform-extensions` packages.
 - Removed a legacy index from the shared CRM field cache that caused Salesforce Lead fields to disappear from **Field Mapping**. [#2725](https://github.com/solspace/craft-freeform/issues/2725)
-- Fixed a regression from 5.13.6 that prevented custom submission attributes registered through Craft’s search events from being indexed. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
+- Fixed a regression from 5.13.6 that prevented custom submission attributes registered through Craft's search events from being indexed. [#2722](https://github.com/solspace/craft-freeform/issues/2722)
 - Improved the contrast of read-only text areas in the form builder in dark mode.
 - Aligned the **No results found** message with the template list when a search returns no matches.
 
@@ -171,7 +206,7 @@
 
 ### Added
 - Added **Reply to submission** in Freeform Pro.
-  - Staff with permission can send plain-text replies from a submission, use Cc and Bcc, and insert saved field values. Sent replies are saved in the submission’s history.
+  - Staff with permission can send plain-text replies from a submission, use Cc and Bcc, and insert saved field values. Sent replies are saved in the submission's history.
   - Admins can set a default subject, greeting, and signature in **Submission Replies**. Existing Pro installs can opt in there.
   - Choose from three reply workflows.
     - **Replies are optional** lets staff reply as needed without flags. This is the default for new Pro installs.
@@ -218,7 +253,7 @@
 ## 5.18.13 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]
-> This release fixes a critical security vulnerability in Freeform. **Update as soon as possible if you’re running an affected version, even if none of your forms have the Save button enabled.**
+> This release fixes a critical security vulnerability in Freeform. **Update as soon as possible if you're running an affected version, even if none of your forms have the Save button enabled.**
 >
 > If you use the Save & Continue Later feature, see the [Release Notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/) for details on custom redirects and any template changes you may need.
 

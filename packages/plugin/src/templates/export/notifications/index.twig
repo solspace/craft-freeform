@@ -53,10 +53,11 @@
                 </tr></thead>
                 <tbody>
                 {% for notification in exportNotifications %}
+                    {% set statusLabel = (notification.enabled ? 'Enabled' : 'Disabled')|t('app') %}
                     <tr data-id="{{ notification.id }}" data-name="{{ notification.name|t('freeform') }}">
                         <th scope="row" class="ff-export-name-cell">
                             <div class="ff-export-heading">
-                            <span class="status {{ notification.enabled ? 'enabled' : 'disabled' }}" role="img" aria-label="{{ (notification.enabled ? 'Enabled' : 'Disabled')|t('app') }}" title="{{ (notification.enabled ? 'Enabled' : 'Disabled')|t('app') }}"></span>
+                            <span class="status {{ notification.enabled ? 'enabled' : 'disabled' }}" role="img" aria-label="{{ statusLabel }}" title="{{ statusLabel }}"></span>
                             {% if currentUser.can("freeform-pro-exportNotificationsManage") %}
                                 <a href="{{ url('freeform/export/notifications/' ~ notification.id) }}">
                                     {{ notification.name }}

@@ -1,3 +1,7 @@
+$pending-accent: var(--fg-warning, light-dark(#b45309, #e3b341));
+$pending-background: var(--bg-warning, light-dark(#fff7e8, #3c3020));
+$pending-border: var(--border-warning, light-dark(#e4bc73, #937246));
+
 .ff-submission-replied {
   display: inline-flex;
   align-items: center;
@@ -15,12 +19,16 @@
   &--neutral { color: var(--fg-subtle); }
 
   &--pending {
-    color: light-dark(#755c00, var(--yellow-300, #fde047));
-    background: color-mix(in srgb, var(--yellow-400, #facc15) 25%, transparent);
+    padding: 2px 8px;
+    border: 1px solid $pending-border;
+    border-radius: var(--radius-sm, 4px);
+    color: $pending-accent;
+    background: $pending-background;
 
-    &:hover {
-      color: light-dark(#755c00, var(--yellow-300, #fde047));
-      background: color-mix(in srgb, var(--yellow-400, #facc15) 38%, transparent);
+    &:hover,
+    &:focus-visible {
+      color: $pending-accent;
+      background: color-mix(in srgb, $pending-background 80%, var(--pane-bg, #fff));
     }
   }
 

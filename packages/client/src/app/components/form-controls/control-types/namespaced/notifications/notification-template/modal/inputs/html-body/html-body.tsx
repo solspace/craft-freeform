@@ -2,11 +2,16 @@ import { editorColorMap } from "@ff-client/utils/color-palette";
 import "@components/form-controls/control-types/wysiwyg/tinymce-chrome.css";
 
 import { ControlBlock } from "@components/form-controls/control.block";
+import {
+  TwigWarningMessages,
+  useTwigWarnings,
+} from "@components/form-controls/twig-warnings";
 import config from "@config/freeform/freeform.config";
 import { useAppStore } from "@editor/store";
 import { useQueryClient } from "@tanstack/react-query";
 import { Editor } from "@tinymce/tinymce-react";
-import type { FC } from "react";
+import { type FC, useEffect, useMemo, useState } from "react";
+import type { Editor as TinyMceEditor } from "tinymce";
 import tinymce from "tinymce/tinymce";
 
 import "tinymce/tinymce";
@@ -28,15 +33,35 @@ import "tinymce/plugins/table";
 
 import type { InputControl } from "../../template.modal.types";
 
-import { setupNotificationEditorAppearance } from "./editor-appearance";
+import {
+  setNotificationTwigHighlights,
+  setupNotificationEditorAppearance,
+} from "./editor-appearance";
 import { registerFormTokens } from "./tokens/tokens.plugin";
+import { getTwigDiagnosticSource } from "./twig-source";
 
 registerFormTokens(tinymce);
 
 export const HtmlBodyInput: FC<InputControl> = (props) => {
-  const { value, onChange } = props;
+  const { value, onChange, twigDiagnosticsContext } = props;
   const store = useAppStore();
   const queryClient = useQueryClient();
+  const [editor, setEditor] = useState<TinyMceEditor>();
+  const { source, fragments } = useMemo(
+    () => getTwigDiagnosticSource(value ?? ""),
+    [value],
+  );
+  const warnings = useTwigWarnings(source, twigDiagnosticsContext);
+
+  useEffect(() => {
+    if (!editor || !warnings.length) return;
+
+    const flaggedFragments = fragments.filter(({ start, end }) =>
+      warnings.some(({ line }) => line >= start && line <= end),
+    );
+
+    return setNotificationTwigHighlights(editor, flaggedFragments);
+  }, [editor, fragments, warnings]);
 
   const {
     templates: { toolbar },
@@ -63,12 +88,14 @@ export const HtmlBodyInput: FC<InputControl> = (props) => {
             queryClient,
           }}
           value={value}
+          onInit={(_event, instance) => setEditor(instance)}
           onEditorChange={onChange}
           plugins={plugins}
           toolbar={toolbar}
           licenseKey="gpl"
         />
       </div>
+      {twigDiagnosticsContext && <TwigWarningMessages warnings={warnings} />}
     </ControlBlock>
   );
 };

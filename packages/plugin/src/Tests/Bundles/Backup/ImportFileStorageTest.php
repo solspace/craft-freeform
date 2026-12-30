@@ -6,9 +6,11 @@ use craft\behaviors\CustomFieldBehavior;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
+use Solspace\Freeform\Bundles\Backup\BatchProcessing\FileLineProcessor;
 use Solspace\Freeform\Bundles\Backup\Export\FileExportReader;
 use Solspace\Freeform\Bundles\Backup\Export\FreeformFormsExporter;
 use Solspace\Freeform\Bundles\Backup\Import\ImportFileStorage;
+use Solspace\Freeform\Bundles\Backup\Import\JsonLineReader;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
@@ -70,6 +72,7 @@ class ImportFileStorageTest extends TestCase
             'favorites.jsonl' => json_encode($favorite)."\n",
             'templates/formatting/custom/index.twig' => $template,
             'submissions-form-uid.jsonl' => "{\"title\":\"Submission\"}\n",
+            './empty.txt' => '',
             'large.bin' => random_bytes(1100000),
         ]));
         $metadata = $this->cache->get('freeform-import-file-token');
@@ -97,6 +100,7 @@ class ImportFileStorageTest extends TestCase
         self::assertStringStartsWith($this->root.'/import/', $path);
         self::assertSame($template, file_get_contents($path.'/templates/formatting/custom/index.twig'));
         self::assertSame("{\"title\":\"Submission\"}\n", file_get_contents($path.'/submissions-form-uid.jsonl'));
+        self::assertSame('', file_get_contents($path.'/empty.txt'));
 
         $reader->destruct();
         self::assertDirectoryDoesNotExist($path);
@@ -279,6 +283,105 @@ class ImportFileStorageTest extends TestCase
         $this->useInstance('import');
         $path = $this->storage->restore('token');
         self::assertSame('{}', file_get_contents($path.'/forms.jsonl'));
+    }
+
+    public function testZipEntryLimitIncludesDirectoriesAndRejectsBeforeCaching(): void
+    {
+        $files = array_fill_keys(range(1, 10_000), '');
+        $archive = $this->createZip($files);
+        $this->storage->store('at-limit', $archive);
+
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($archive));
+        $zip->addEmptyDir('templates');
+        $zip->close();
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('10,000 ZIP entries');
+            $this->storage->store('over-limit', $archive);
+        } finally {
+            self::assertFalse($this->cache->get('freeform-import-file-over-limit-0'));
+        }
+    }
+
+    public function testCollectionRejectsAnOversizedJsonLineBeforeDecodingIt(): void
+    {
+        $this->storage->store('token', $this->createZip([
+            'favorites.jsonl' => '"'.str_repeat('a', JsonLineReader::MAX_LINE_BYTES - 1).'"',
+        ]));
+        $reader = $this->reader();
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('Line 1 in favorites.jsonl exceeds the 4 MiB import limit.');
+            $this->invoke($reader, 'collectFavorites');
+        } finally {
+            $reader->destruct();
+        }
+    }
+
+    public function testSubmissionCountingRejectsAnOversizedJsonLine(): void
+    {
+        $path = $this->root.'/submissions-form-uid.jsonl';
+        file_put_contents($path, "{}\n".'"'.str_repeat('a', JsonLineReader::MAX_LINE_BYTES - 1)."\"\r\n");
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Line 2 in submissions-form-uid.jsonl exceeds the 4 MiB import limit.');
+        (new FileLineProcessor($path))->total();
+    }
+
+    public function testSubmissionBatchesAcceptExactLimitWithCrlfAndWithoutAFinalNewline(): void
+    {
+        $path = $this->root.'/submissions-form-uid.jsonl';
+        $line = '"'.str_repeat('a', JsonLineReader::MAX_LINE_BYTES - 2).'"';
+        file_put_contents($path, $line."\r\n".$line);
+        $processor = new FileLineProcessor($path);
+
+        self::assertSame(2, $processor->total());
+        $batches = iterator_to_array($processor->batch(100));
+        self::assertCount(2, $batches);
+        self::assertCount(1, $batches[0]);
+        self::assertCount(1, $batches[1]);
+        self::assertSame(JsonLineReader::MAX_LINE_BYTES - 2, \strlen($batches[0][0]));
+        self::assertSame($batches[0], $batches[1]);
+    }
+
+    public function testExpandedLimitCountsAllEntriesAndAcceptsTheExactLimit(): void
+    {
+        $archive = $this->createZip([
+            'submissions-form-uid.jsonl' => "{}\n",
+            'templates/formatting/custom/index.twig' => 'Contact form',
+        ]);
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($archive));
+        $getExpandedSize = new \ReflectionMethod(ImportFileStorage::class, 'getExpandedSize');
+
+        try {
+            self::assertSame(15, $getExpandedSize->invoke($this->storage, $zip, 15));
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('unpacked size limit');
+            $getExpandedSize->invoke($this->storage, $zip, 14);
+        } finally {
+            $zip->close();
+        }
+    }
+
+    public function testExtractionWritesOnlyTheCheckedNumberOfBytes(): void
+    {
+        $archive = $this->createZip(['forms.jsonl' => "{}\n"]);
+        $destination = $this->root.'/extracted.jsonl';
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($archive));
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('incomplete or corrupted');
+            (new \ReflectionMethod(ImportFileStorage::class, 'extractFile'))->invoke($this->storage, $zip, 0, $destination, 2);
+        } finally {
+            $zip->close();
+            self::assertSame('{}', file_get_contents($destination));
+        }
     }
 
     public function testIncorrectPasswordReportsAnErrorAndRemovesWorkingFiles(): void

@@ -12,6 +12,7 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Bundles\Rules\Types\IntegrationRuleValidator;
 use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
 use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use yii\base\Event;
@@ -119,6 +120,18 @@ class IntegrationsServiceTest extends TestCase
 
         self::assertFalse($disabledResult[0]->enabled);
         self::assertTrue($enabledResult[0]->enabled);
+    }
+
+    public function testPostForwardingApprovalIsBoundToTheSavedFormAndIntegration(): void
+    {
+        $setting = PostForwarding::ADVANCED_DESTINATIONS;
+        $shared = $this->createModel(2, true, ['enabledByDefault' => true, $setting => true]);
+        $shared->class = PostForwarding::class;
+        $override = (object) ['id' => 4, 'uid' => 'c', 'enabled' => true, 'metadata' => json_encode([$setting => true])];
+
+        self::assertTrue($this->service->applyFormOverrides([$shared], [], 2)[0]->metadata[$setting]);
+        self::assertFalse($this->service->applyFormOverrides([$shared], [2 => $override])[0]->metadata[$setting]);
+        self::assertFalse($this->service->applyFormOverrides([$shared], [2 => $override], 3)[0]->metadata[$setting]);
     }
 
     public function testAiOptionsOnlyIncludeEnabledAiIntegrations(): void

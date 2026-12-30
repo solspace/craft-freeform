@@ -24,6 +24,7 @@ use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
+use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
@@ -79,6 +80,8 @@ class Settings extends Model
     public const DEFAULT_SESSION_ENTRY_TTL = 10800; // 3 hours
 
     public const DEFAULT_UNFINALIZED_ASSET_AGE_MINUTES = 180;
+    public const DEFAULT_CLASSIC_UPLOAD_MAX_FILES = 300;
+    public const DEFAULT_CLASSIC_UPLOAD_MAX_MIB = 1024;
 
     public const SAVE_FORM_TTL = 30;
     public const SAVE_FORM_SESSION_LIMIT = 10;
@@ -109,9 +112,11 @@ class Settings extends Model
     public array|string $formCreationOptions = self::FORM_CREATION_OPTIONS;
     public bool $allowQuickSetupStartingPoints = true;
     public string $defaultAiIntegration = '';
-    public bool $requireMcpDestructiveConfirmation = true;
+    public bool $allowMcpDestructiveActionsWithoutConfirmation = false;
     public bool $allowMcpSubmissionValues = false;
     public bool $headlessEnabled = false;
+    public ?bool $allowAdvancedSaveRedirectTwig = null;
+    public bool $allowDelegatedAdvancedTwigEditing = false;
     public bool $allowEmailResponses = false;
     public string $emailResponseWorkflow = self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL;
     public string $emailResponseSubject = '';
@@ -121,6 +126,8 @@ class Settings extends Model
 
     /** '*' allows all volumes, 'none' allows none, and arrays contain volume handles. */
     public array|string $allowedUploadVolumes = '*';
+    public int|string $classicUploadMaxFiles = self::DEFAULT_CLASSIC_UPLOAD_MAX_FILES;
+    public int|string $classicUploadMaxMiB = self::DEFAULT_CLASSIC_UPLOAD_MAX_MIB;
 
     public string $removeNewlines = 'false';
     public string $exportLabels = 'false';
@@ -255,7 +262,7 @@ class Settings extends Model
         if (isset($config['allowedUploadVolumes']) && \in_array($config['allowedUploadVolumes'], ['', []], true)) {
             $config['allowedUploadVolumes'] = 'none';
         }
-        $config = $this->normalizeQuickSetupStartingPoints($config);
+        $config = $this->normalizeMcpConfirmation($this->normalizeQuickSetupStartingPoints($config));
         $this->defaults = new Defaults($config['defaults'] ?? []);
         unset($config['defaults']);
 
@@ -296,7 +303,7 @@ class Settings extends Model
         if (isset($values['allowedUploadVolumes']) && \in_array($values['allowedUploadVolumes'], ['', []], true)) {
             $values['allowedUploadVolumes'] = 'none';
         }
-        $values = $this->normalizeQuickSetupStartingPoints($values);
+        $values = $this->normalizeMcpConfirmation($this->normalizeQuickSetupStartingPoints($values));
         if (\array_key_exists('defaults', $values)) {
             $values['defaults'] = new Defaults($values['defaults']);
         }
@@ -314,7 +321,7 @@ class Settings extends Model
             ['formTemplateDirectory', 'folderExists'],
             ['formCreationOptions', 'validateFormCreationOptions', 'skipOnEmpty' => false],
             ['defaultAiIntegration', 'string', 'max' => 64],
-            [['requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues', 'headlessEnabled'], 'boolean'],
+            [['allowMcpDestructiveActionsWithoutConfirmation', 'allowMcpSubmissionValues', 'headlessEnabled', 'allowAdvancedSaveRedirectTwig', 'allowDelegatedAdvancedTwigEditing'], 'boolean'],
             ['allowEmailResponses', 'boolean'],
             ['emailResponseWorkflow', 'in', 'range' => [
                 self::EMAIL_RESPONSE_WORKFLOW_OPTIONAL,
@@ -325,6 +332,9 @@ class Settings extends Model
             [['emailResponseGreeting', 'emailResponseSignature'], 'string', 'max' => 2000],
             ['emailReplyRetentionDays', 'integer', 'min' => 1, 'max' => 36500],
             ['allowedUploadVolumes', 'validateAllowedUploadVolumes', 'skipOnEmpty' => false],
+            [['classicUploadMaxFiles', 'classicUploadMaxMiB'], 'required'],
+            ['classicUploadMaxFiles', 'integer', 'min' => 1, 'max' => 1000000],
+            ['classicUploadMaxMiB', 'integer', 'min' => 1, 'max' => 1048576],
             ['activityMode', 'in', 'range' => ActivityPolicy::MODES, 'skipOnEmpty' => false],
             ['loggingStyle', 'in', 'range' => ['activity', 'classic', 'none'], 'skipOnEmpty' => false],
             ['activityRetentionDays', 'integer', 'min' => 1, 'max' => 365],
@@ -394,6 +404,13 @@ class Settings extends Model
         if (!\in_array($value, ['*', 'none'], true) && (!\is_array($value) || array_filter($value, static fn ($handle) => !\is_string($handle) || !preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/D', $handle)))) {
             $this->addError($attribute, Freeform::t('Choose valid upload volumes.'));
         }
+    }
+
+    public function getAdvancedSaveRedirectTwigEnabled(): bool
+    {
+        // Upgrade compatibility also works on deployments with read-only Project Config.
+        return $this->allowAdvancedSaveRedirectTwig
+            ?? FormRecord::find()->where(['allowAdvancedSaveRedirectTwig' => true])->exists();
     }
 
     public function getEnabledFormCreationOptions(): array
@@ -631,6 +648,19 @@ class Settings extends Model
         }
 
         return $values;
+    }
+
+    private function normalizeMcpConfirmation(array $settings): array
+    {
+        // Legacy PHP config or deployed YAML may still use the original setting.
+        if (\array_key_exists('requireMcpDestructiveConfirmation', $settings)) {
+            if (!\array_key_exists('allowMcpDestructiveActionsWithoutConfirmation', $settings)) {
+                $settings['allowMcpDestructiveActionsWithoutConfirmation'] = false === $settings['requireMcpDestructiveConfirmation'];
+            }
+            unset($settings['requireMcpDestructiveConfirmation']);
+        }
+
+        return $settings;
     }
 
     private function normalizeBooleanStrings(): void

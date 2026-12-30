@@ -74,6 +74,21 @@ class HeadlessResponseHelperTest extends TestCase
         self::assertSame('Origin', $response->getHeaders()->get('Vary'));
     }
 
+    public function testSignedProfileManifestCannotBePubliclyCached(): void
+    {
+        $response = new Response();
+        $profile = new HeadlessProfile(
+            name: 'event-registration',
+            formHandle: 'contactForm',
+            requiresSignedToken: true,
+            cache: 'public, max-age=300',
+        );
+
+        $this->helper->applyProfileManifestCache($response, $profile);
+
+        self::assertSame('private, no-store', $response->getHeaders()->get('Cache-Control'));
+    }
+
     public function testBuildManifestEtagIncludesUidAndUpdatedTimestamp(): void
     {
         $form = $this->createMock(Form::class);

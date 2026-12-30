@@ -7,6 +7,7 @@ use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTemplateProvid
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\Notifications\NotificationFilesService;
@@ -25,7 +26,8 @@ class FormWizardNotificationService
         $scope = Settings::EMAIL_TEMPLATE_METHOD_GLOBAL === $settings->emailTemplateMethod ? 'global' : 'form';
         $storage = 'form' === $scope ? Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE : $settings->getEmailTemplateDefault();
         $directory = Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES === $storage ? $settings->getAbsoluteEmailTemplateDirectory() : null;
-        $canWrite = Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE === $storage || ($settings->allowFileTemplateEdit && $directory && is_writable($directory));
+        $canWrite = Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE === $storage
+            || ($settings->allowFileTemplateEdit && $directory && is_writable($directory) && AdvancedTwig::canEditSource($settings));
 
         return [
             'notificationTemplateMode' => $settings->emailTemplateMethod,

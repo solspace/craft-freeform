@@ -1,0 +1,300 @@
+{% import 'freeform/_components/status-icon' as statusIcon %}
+{% import 'freeform/_components/settings-heading' as heading %}
+
+{% macro countBadge(key, count) %}
+    {% import 'freeform/_components/status-icon' as statusIcon %}
+    <span class="ff-checkup-status{{ key == 'attention' ? ' is-enabled' : (key == 'unneeded' ? ' is-info' : '') }}">
+        {% if key == 'attention' %}
+            {{ statusIcon.icon('warning') }}
+        {% elseif key == 'unneeded' %}
+            {{ statusIcon.icon('shield') }}
+        {% endif %}
+        {{ count|number_format }}
+    </span>
+{% endmacro %}
+
+{% macro itemLink(item, path) %}
+    {% if item.formName is defined %}
+        <a class="ff-checkup-field-link" href="{{ cpUrl(path, item.params ?? {}) }}">
+            <span>{{ item.fieldName ?? item.integrationName ?? item.notificationName ?? item.name }}</span>
+            <span class="ff-checkup-form-chip">
+                {% include 'freeform/_components/form-color-dot' with {color: item.formColor} only %}
+                <span>{{ item.formName }}</span>
+            </span>
+        </a>
+    {% elseif item.formColor is defined %}
+        <a class="ff-checkup-form-name" href="{{ cpUrl(path, item.params ?? {}) }}">
+            {% include 'freeform/_components/form-color-dot' with {color: item.formColor} only %}
+            <span>{{ item.name }}</span>
+        </a>
+    {% else %}
+        <a href="{{ cpUrl(path, item.params ?? {}) }}">{{ item.name }}</a>
+    {% endif %}
+{% endmacro %}
+
+{% macro checkedFieldList(fields, label = null) %}
+    {% set visibleFields = fields|slice(0, 10)|map(label => label|t('freeform')) %}
+    {% set remaining = fields|length - visibleFields|length %}
+    {% set fieldNames = visibleFields|join(', ') %}
+    {% if remaining > 0 %}
+        {% set fieldNames = '{fields}, and {count} more.'|t('freeform', {fields: fieldNames, count: remaining|number}) %}
+    {% endif %}
+    {{ label ? label|t('freeform', {fields: fieldNames}) : fieldNames }}
+{% endmacro %}
+
+{% macro suggestedAction(item, category, categories) %}
+    {% set actionPath = item.policyParams is defined ? (item.policyPath ?? item.path) : item.path %}
+    {% set actionParams = item.policyParams ?? item.params ?? {} %}
+    {% if category in [categories['database-notifications'], categories['pdf-templates']] %}
+        {% set guidance = 'Preview or test the template with advanced Twig off.' %}
+    {% elseif category == categories['wrappers'] %}
+        {% set guidance = 'Test a notification that uses this wrapper with advanced Twig off.' %}
+    {% elseif category == categories['slack-webhooks'] %}
+        {% set guidance = 'Test the Slack notification with advanced Twig off.' %}
+    {% elseif item.path == 'freeform/settings/form-builder' %}
+        {% set guidance = 'Test forms that use Twig in HTML blocks with advanced Craft Twig off.' %}
+    {% else %}
+        {% set guidance = 'Test the form with advanced Twig off.' %}
+    {% endif %}
+    <div>{{ guidance|t('freeform') }}</div>
+    <a href="{{ cpUrl(actionPath, actionParams) }}">{{ 'Review Twig setting'|t('freeform') }}</a>
+{% endmacro %}
+
+{% macro attentionAction(item, category, categories) %}
+    {% set guidance = item.guidance ?? null %}
+    {% set settingAnchors = {
+        (categories['database-notifications']): 'notification-advanced-twig',
+        (categories['pdf-templates']): 'pdf-advanced-twig',
+        (categories['wrappers']): 'wrapper-advanced-twig',
+    } %}
+    <div class="ff-twig-scan-attention-action">
+        <strong>{{ 'Suggested action'|t('freeform') }}</strong>
+        {% if item.details|filter(detail => detail.suggestSenderDefault ?? false) %}
+            <p>{{ 'Use a literal value or the Freeform sender default.'|t('freeform') }}</p>
+        {% else %}
+            <p>{{ 'Use Twig that works in restricted mode or a literal value.'|t('freeform') }}</p>
+        {% endif %}
+        {% set fieldLinks = [] %}
+        <div class="ff-twig-scan-action-links">
+            {% for detail in item.details %}
+                {% if detail.target is defined %}
+                    {% set fieldUrl = cpUrl(detail.target.path, detail.target.params) %}
+                    {% if fieldUrl not in fieldLinks %}
+                        {% set fieldLinks = fieldLinks|merge([fieldUrl]) %}
+                        <a href="{{ fieldUrl }}" aria-label="{{ 'Open {field}'|t('freeform', {field: detail.label|t('freeform')}) }}{% if detail.site %} ({{ detail.site }}){% endif %}{% if detail.line %} {{ 'Line {line}'|t('freeform', {line: detail.line}) }}{% endif %}">
+                            <span>{{ detail.label|t('freeform') }}{% if detail.site %} ({{ detail.site }}){% endif %}</span>
+                            {% if detail.line and (detail.line > 1 or item.details|length > 1) %}<span class="light">{{ 'Line {line}'|t('freeform', {line: detail.line}) }}</span>{% endif %}
+                        </a>
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+            {% if item.details|filter(detail => detail.target is not defined) %}
+                <a href="{{ cpUrl(item.path, item.params ?? {}) }}">{{ (category == categories['integration-mapping-twig'] ? 'Open integration mapping' : 'Open editor')|t('freeform') }}</a>
+            {% endif %}
+        </div>
+        {% if item.suggestWrapper ?? false %}
+            <p>{{ 'Move shared headers, footers, or layouts into a notification wrapper.'|t('freeform') }} <a href="{{ cpUrl('freeform/notifications/wrappers') }}">{{ 'Open Notification Wrappers'|t('freeform') }}</a></p>
+        {% endif %}
+        {% if item.suggestPlainText ?? false %}
+            <p>{{ 'Replace the template reference in the plain-text body with text or supported variables. If Freeform generates the plain-text body, update the HTML body.'|t('freeform') }}</p>
+        {% endif %}
+        {% if guidance == 'restricted' %}
+            <p>{{ 'This area always uses restricted Twig.'|t('freeform') }}</p>
+        {% elseif guidance == 'saveRedirectTwig' %}
+            <p>{{ 'The site-wide switch in Form Behavior makes the per-form switch available under Settings → Advanced Twig.'|t('freeform') }} <a href="{{ cpUrl('freeform/settings/form-behavior', {setting: 'Allow advanced Twig in Save & Continue redirects'|t('freeform')}) }}">{{ 'Review Twig setting'|t('freeform') }}</a></p>
+        {% else %}
+            {% set settingUrl = null %}
+            {% if item.policyParams is defined %}
+                {% set settingUrl = cpUrl(item.policyPath ?? item.path, item.policyParams) %}
+            {% elseif category in [categories['return-urls'], categories['save-and-continue']] and item.params is defined %}
+                {% set settingUrl = cpUrl(item.path, item.params) %}
+            {% elseif settingAnchors[category] is defined %}
+                {% set settingUrl = cpUrl(item.path, {ffFocus: settingAnchors[category]}) %}
+            {% endif %}
+            {% if settingUrl %}
+                <p><a href="{{ settingUrl }}">{{ 'Review Twig setting'|t('freeform') }}</a>
+                    <span>{{ (guidance == 'htmlBlockTwig' ? 'Craft functions and queries also need site-wide approval.' : 'For trusted content that needs it.')|t('freeform') }}</span>
+                </p>
+            {% endif %}
+        {% endif %}
+    </div>
+{% endmacro %}
+
+<section id="ff-twig-scan" class="ff-twig-scan ff-status-theme" aria-labelledby="ff-twig-scan-title">
+    <div class="ff-twig-scan-header">
+        <div class="ff-twig-scan-title">
+            <h2 id="ff-twig-scan-title">
+                {{ heading.label('Twig usage scan'|t('freeform'), 'code') }}
+            </h2>
+            <p>{{ 'Scan saved templates and form settings for code that needs advanced Twig and opportunities to use restricted Twig.'|t('freeform') }}</p>
+        </div>
+        <div class="ff-twig-scan-actions">
+            <form method="post" action="{{ scanUrl }}" data-twig-scan-form>
+                {{ csrfInput() }}
+                {{ actionInput('freeform/settings/scan-security-twig') }}
+                <button type="submit" class="btn submit" aria-describedby="ff-twig-scan-title">
+                    <span class="inline-flex">
+                        <span class="cp-icon" data-icon="refresh" aria-hidden="true"></span>
+                        <span class="label">{{ (twigScan ? 'Scan again' : 'Scan Twig usage')|t('freeform') }}</span>
+                    </span>
+                </button>
+                <span class="spinner" aria-hidden="true" hidden></span>
+            </form>
+        </div>
+    </div>
+
+    <div class="ff-twig-scan-body">
+        <p class="ff-twig-scan-description">{{ 'This scan checks source only. Confirm behavior in a preview or a test submission before changing a setting.'|t('freeform') }}</p>
+        <div class="ff-twig-scan-feedback ff-status-surface" data-status="info" data-twig-scan-running role="status" hidden>
+            <progress aria-label="{{ 'Twig usage scan'|t('freeform') }}"></progress>
+            <p>{{ statusIcon.icon('notice') }} {{ 'Scanning saved templates and form settings…'|t('freeform') }}</p>
+        </div>
+        <div class="ff-twig-scan-feedback ff-status-surface" data-status="error" data-twig-scan-error role="alert" hidden>
+            <p>{{ statusIcon.icon('error') }} {{ 'The scan could not be completed. Try again.'|t('freeform') }}</p>
+        </div>
+
+        {% if twigScan %}
+            {% set resultTypes = {
+                attention: {label: 'Needs attention', description: 'These items use Twig or environment variable references that Freeform’s restricted mode does not support.'},
+                review: {label: 'Review manually', description: 'Check syntax, template dependencies, redirect and forwarding destinations, or source the scan could not read.'},
+                unneeded: {label: 'Opportunities to restrict Twig', description: 'The scan found no code that needs advanced Twig in these items. Test each item with advanced Twig off before relying on restricted mode.'},
+                file: {label: 'File templates using advanced Twig', description: 'Freeform runs file-based notifications with full Craft Twig.'},
+            } %}
+            <div class="ff-twig-scan-results" data-twig-scan-results>
+                {% set hasFindings = twigScan.groups.attention or twigScan.groups.review or twigScan.groups.unneeded or twigScan.groups.file %}
+                <div role="status">
+                    <p class="ff-twig-scan-meta">
+                        <strong>{{ '{count, plural, one{# saved item scanned.} other{# saved items scanned.}}'|t('freeform', {count: twigScan.scanned}) }}</strong>
+                        {% if twigScan.scannedAt ?? false %}
+                            <time datetime="{{ twigScan.scannedAt|date('c') }}">{{ 'Last scanned {time}'|t('freeform', {time: twigScan.scannedAt|datetime('short')}) }}</time>
+                        {% endif %}
+                    </p>
+                    {% if not hasFindings %}
+                        <p>{{ 'No items to review.'|t('freeform') }}</p>
+                    {% endif %}
+                </div>
+                {% for key, type in resultTypes %}
+                    {% if twigScan.groups[key] %}
+                        {% set count = 0 %}
+                        {% for items in twigScan.groups[key] %}
+                            {% set count = count + items|length %}
+                        {% endfor %}
+                        <details class="ff-checkup-group" data-checkup-group="scan:{{ key }}"{% if key in ['attention', 'unneeded'] %} open data-reset-on-scan{% endif %}>
+                            <summary class="ff-checkup-group-summary">
+                                <span class="ff-checkup-group-copy">
+                                    <span class="ff-checkup-group-title">{{ type.label|t('freeform') }}</span>
+                                    <span class="ff-checkup-group-description">{{ type.description|t('freeform') }}</span>
+                                </span>
+                                {{ _self.countBadge(key, count) }}
+                            </summary>
+                            <div class="ff-checkup-disclosure-content">
+                                <div class="ff-twig-scan-groups">
+                                    {% for categoryLabel, items in twigScan.groups[key] %}
+                                        <details class="ff-twig-scan-category" data-checkup-group="scan:{{ key }}:{{ categoryLabel }}"{% if key in ['attention', 'unneeded'] %} data-reset-on-scan{% endif %}{% if key == 'attention' %} open{% endif %}>
+                                            <summary>
+                                                <span>{{ categoryLabel|t('freeform') }}</span>
+                                                {{ _self.countBadge(key, items|length) }}
+                                            </summary>
+                                            <div class="ff-checkup-disclosure-content">
+                                                {% if key == 'unneeded' %}
+                                                    {% set isTemplate = categoryLabel in [categories['database-notifications'], categories['pdf-templates'], categories['wrappers']] %}
+                                                    <table class="data fullwidth ff-twig-scan-table" aria-label="{{ categoryLabel|t('freeform') }}">
+                                                        <thead>
+                                                            <tr>
+                                                                <th scope="col">{{ (isTemplate ? 'Template Name' : 'Name')|t('freeform') }}</th>
+                                                                <th scope="col">{{ 'Checked'|t('freeform') }}</th>
+                                                                <th scope="col">{{ 'Suggested action'|t('freeform') }}</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% for item in items %}
+                                                                <tr>
+                                                                    <th scope="row">{{ _self.itemLink(item, item.path) }}</th>
+                                                                    <td>
+                                                                        {% if item.checkedFields is not defined %}
+                                                                            —
+                                                                        {% elseif item.checkedFields %}
+                                                                            {% if item.hasTwig is defined or item.noTwigFound is defined %}
+                                                                                <div class="ff-twig-scan-checked-status">{{ ((item.hasTwig ?? (not item.noTwigFound)) ? 'No advanced Twig detected' : 'No Twig found in scanned settings.')|t('freeform') }}</div>
+                                                                            {% endif %}
+                                                                            {% set twigFields = item.twigFields ?? ((item.noTwigFound ?? true) ? [] : item.checkedFields) %}
+                                                                            {% if twigFields %}
+                                                                                <div>{{ _self.checkedFieldList(twigFields, 'Twig in {fields} is compatible with restricted mode') }}</div>
+                                                                            {% endif %}
+                                                                            {% if categoryLabel != categories['upload-locations'] and twigFields|length != item.checkedFields|length %}
+                                                                                {{ _self.checkedFieldList(item.checkedFields, 'Checked {fields}') }}
+                                                                            {% endif %}
+                                                                        {% elseif item.noTwigFound ?? false %}
+                                                                            {{ 'No Twig found in scanned settings.'|t('freeform') }}
+                                                                        {% else %}
+                                                                            {{ 'No saved content to scan.'|t('freeform') }}
+                                                                        {% endif %}
+                                                                    </td>
+                                                                    <td>{{ _self.suggestedAction(item, categoryLabel, categories) }}</td>
+                                                                </tr>
+                                                            {% endfor %}
+                                                        </tbody>
+                                                    </table>
+                                                {% else %}
+                                                    <ul class="ff-twig-scan-items">
+                                                        {% for item in items %}
+                                                            {% set fileEditorUnavailable = item.path starts with 'freeform/notifications/files/' and item.path not in fileTemplateEditorPaths %}
+                                                            <li>
+                                                                <div{% if key == 'attention' %} class="ff-twig-scan-attention-content"{% endif %}>
+                                                                    <div>
+                                                                        <div class="ff-twig-scan-item-heading">
+                                                                            {{ _self.itemLink(item, fileEditorUnavailable ? 'freeform/settings/template-manager' : item.path) }}
+                                                                        </div>
+                                                                        {% if item.details %}
+                                                                            <ul class="ff-twig-scan-findings">
+                                                                                {% for detail in item.details %}
+                                                                                    <li>
+                                                                                        <div class="ff-twig-scan-finding-heading">
+                                                                                            <strong>{{ detail.label|t('freeform') }}{% if detail.site %} ({{ detail.site }}){% endif %}</strong>
+                                                                                            {% if detail.line %}<span>{{ 'Line {line}'|t('freeform', {line: detail.line}) }}</span>{% endif %}
+                                                                                            {% if key != 'attention' and detail.target is defined and not fileEditorUnavailable %}
+                                                                                                <a href="{{ cpUrl(detail.target.path, detail.target.params) }}">{{ 'Open field'|t('freeform') }}</a>
+                                                                                            {% endif %}
+                                                                                        </div>
+                                                                                        {% set messageParts = detail.message|split('`') %}
+                                                                                        <p class="ff-twig-scan-finding-message">
+                                                                                            {%- if messageParts|length is odd -%}
+                                                                                                {%- for part in messageParts -%}
+                                                                                                    {%- if loop.index is even -%}
+                                                                                                        <code>{{ part }}</code>
+                                                                                                    {%- else -%}
+                                                                                                        {{ part }}
+                                                                                                    {%- endif -%}
+                                                                                                {%- endfor -%}
+                                                                                            {%- else -%}
+                                                                                                {{ detail.message }}
+                                                                                            {%- endif -%}
+                                                                                        </p>
+                                                                                        {% if key == 'attention' and detail.excerpt is defined and detail.excerpt != '' %}
+                                                                                            <code class="ff-twig-scan-excerpt">{{ detail.excerpt }}</code>
+                                                                                        {% endif %}
+                                                                                    </li>
+                                                                                {% endfor %}
+                                                                            </ul>
+                                                                        {% endif %}
+                                                                    </div>
+                                                                    {% if key == 'attention' %}
+                                                                        {{ _self.attentionAction(item, categoryLabel, categories) }}
+                                                                    {% endif %}
+                                                                </div>
+                                                            </li>
+                                                        {% endfor %}
+                                                    </ul>
+                                                {% endif %}
+                                            </div>
+                                        </details>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </details>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</section>

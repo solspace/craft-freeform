@@ -5,8 +5,12 @@ namespace Solspace\Freeform\Bundles\Fields;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Events\Fields\FieldPropertiesEvent;
 use Solspace\Freeform\Fields\FieldInterface;
+use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentTwigFieldInterface;
 use Solspace\Freeform\Library\Cache\Memo;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Records\FavoriteFieldRecord;
@@ -222,6 +226,12 @@ class FieldProvider
 
         $this->cache->set($this->getFormFieldKey($form, $row['uid']), $field, self::PREFIX_BY_FORM_UID);
         $this->propertyProvider->setObjectProperties($field, $properties, null, $form);
+        if ($field instanceof FileUploadField || $field instanceof TableField) {
+            $field->setAdvancedUploadLocationTwigEnabled((bool) ($row['allowAdvancedUploadLocationTwig'] ?? false));
+        }
+        if ($field instanceof PaymentTwigFieldInterface) {
+            $field->setAdvancedPaymentTwigEnabled((bool) ($row[PaymentFieldTwig::SETTING] ?? false));
+        }
 
         if ($cacheGlobally) {
             $this->cacheFieldInForm($field, $form);

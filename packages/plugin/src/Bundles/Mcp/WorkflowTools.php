@@ -10,6 +10,7 @@ use Mcp\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTemplateProvider;
+use Solspace\Freeform\Bundles\Persistence\FormTwigEditing;
 use Solspace\Freeform\Fields\Implementations\EmailField;
 use Solspace\Freeform\Fields\Interfaces\NoEmailPresenceInterface;
 use Solspace\Freeform\Form\Form;
@@ -152,8 +153,11 @@ final class WorkflowTools
                 $metadata->behavior->returnUrl = $url;
                 $metadata->behavior->successBehavior = '' === $url ? BehaviorSettings::SUCCESS_BEHAVIOR_RELOAD : BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL;
             }
+            FormTwigEditing::requireAccess($record, (object) [
+                'form' => (object) ['settings' => $metadata],
+            ]);
             $record->replaceSettingsMetadata(json_encode($metadata, \JSON_THROW_ON_ERROR));
-            if (!$record->save(false, ['metadata'])) {
+            if (!$record->save(false, ['metadata', 'legacyReturnUrlSource'])) {
                 throw new ToolCallException('The success settings could not be saved.');
             }
 
@@ -232,6 +236,9 @@ final class WorkflowTools
                 $metadata = (array) JsonHelper::decode($record->metadata);
             }
 
+            FormTwigEditing::requireAccess(FormRecord::findOne($target->getId()), (object) [
+                'notifications' => [(object) (['uid' => $record->uid] + $delivery + $metadata)],
+            ]);
             $template = self::resolveTemplate($target, $name, $templateId, $subject, $body);
             $rule = $conditions ? NotificationDelivery::saveRule($target, $record, $conditions, $combinator) : null;
             if ($rule) {

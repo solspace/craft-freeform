@@ -1,8 +1,12 @@
+import { Tooltip } from "@components/elements/tooltip/tooltip";
 import { useCellNavigation } from "@components/form-controls/hooks/use-cell-navigation";
+import { useTwigWarnings } from "@components/form-controls/twig-warnings";
 import CrossIcon from "@ff-client/assets/icons/delete";
+import { useCodeblockText } from "@ff-client/hooks/use-codeblock-text";
 import type { Recipient } from "@ff-client/types/notifications";
 import classes from "@ff-client/utils/classes";
-import React from "react";
+import translate from "@ff-client/utils/translations";
+import React, { useId } from "react";
 
 import MailIcon from "./mail-icon";
 import {
@@ -18,7 +22,38 @@ import {
   RecipientItem,
   RecipientList,
   RecipientWrapper,
+  WarningButton,
 } from "./recipients.styles";
+
+const RecipientTwigIndicator = ({ source }: { source: string }) => {
+  const warnings = useTwigWarnings(source, "sandbox");
+  const message = warnings.map(({ message }) => message).join(" ");
+  const content = useCodeblockText(message);
+  const descriptionId = useId();
+
+  return (
+    <Icon data-ff-twig-warning={message ? "" : undefined}>
+      {message ? (
+        <>
+          <Tooltip title={content} theme="light" arrow>
+            <WarningButton
+              type="button"
+              aria-label={translate("Twig warning")}
+              aria-describedby={descriptionId}
+            >
+              <span aria-hidden="true">alert</span>
+            </WarningButton>
+          </Tooltip>
+          <span id={descriptionId} className="visually-hidden">
+            {message.replaceAll("`", "")}
+          </span>
+        </>
+      ) : (
+        <MailIcon />
+      )}
+    </Icon>
+  );
+};
 
 type Props = {
   value: Recipient[];
@@ -54,9 +89,7 @@ const RecipientsController: React.FC<Props> = React.memo(
           )}
           {value?.map((recipient, index) => (
             <RecipientItem key={index}>
-              <Icon>
-                <MailIcon />
-              </Icon>
+              <RecipientTwigIndicator source={recipient.email} />
               <EmailInput
                 type="text"
                 data-1p-ignore
@@ -87,7 +120,6 @@ const RecipientsController: React.FC<Props> = React.memo(
                   )
                 }
               />
-
               <Button
                 tabIndex={-1}
                 onClick={() => {

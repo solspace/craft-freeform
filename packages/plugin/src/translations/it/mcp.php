@@ -2,8 +2,9 @@
 
 return [
     'MCP' => 'MCP',
-    'Require confirmation for destructive MCP actions' => 'Richiedi conferma per le azioni MCP distruttive',
-    'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type. Turning this off allows authorized clients to apply these changes after preparing an impact preview.' => 'Richiedi l’approvazione in Craft prima che un client MCP possa rimuovere un campo o le sue opzioni, cambiare la fonte delle opzioni o modificare il tipo di campo. Se disattivi questa impostazione, i client autorizzati possono applicare le modifiche dopo aver preparato un’anteprima dell’impatto.',
+    'Allow destructive MCP actions without confirmation' => 'Consenti le azioni MCP distruttive senza conferma',
+    'Lets authorized MCP clients remove fields or choices, switch choice sources, or change field types after an impact preview. Leave this off to require approval in Craft.' => 'Consente ai client MCP autorizzati di rimuovere campi o opzioni, cambiare la fonte delle opzioni o modificare il tipo di campo dopo un’anteprima dell’impatto. Lascia disattivata questa opzione per richiedere l’approvazione in Craft.',
+    'This switch is read-only because it is set in {configFile}.' => 'Questa opzione è di sola lettura perché è impostata in {configFile}.',
     'Allow MCP clients to read submission answers' => 'Consenti ai client MCP di leggere le risposte inviate',
     'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.' => 'I conteggi e i metadati degli invii restano disponibili quando l’impostazione è disattivata. Se la attivi, i client MCP, incluse le connessioni di sola lettura con le autorizzazioni Craft necessarie, possono recuperare risposte selezionate che potrebbero contenere dati personali.',
     'Invalid MCP security setting.' => 'Impostazione di sicurezza MCP non valida.',

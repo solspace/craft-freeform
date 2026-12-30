@@ -5,6 +5,7 @@ namespace Solspace\Freeform\controllers\api\fields;
 use craft\helpers\StringHelper;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\FavoritesProvider;
+use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\controllers\BaseCpApiController;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\Api\ApiException;
@@ -12,6 +13,7 @@ use Solspace\Freeform\Library\Exceptions\Api\ErrorCollection;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Records\FavoriteFieldRecord;
 use yii\base\Response;
+use yii\web\ForbiddenHttpException;
 
 class FavoritesController extends BaseCpApiController
 {
@@ -23,13 +25,14 @@ class FavoritesController extends BaseCpApiController
         $config,
         private FavoritesProvider $favoritesProvider,
         private PropertyProvider $propertyProvider,
+        private LimitedUserChecker $limitedUserChecker,
     ) {
         parent::__construct($id, $module, $config);
     }
 
     public function actionUpdate(): Response
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $this->requireFavoritePermission('layout.favoritesManager');
 
         $post = $this->request->post();
 
@@ -75,7 +78,7 @@ class FavoritesController extends BaseCpApiController
 
     public function actionDelete(): ?bool
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $this->requireFavoritePermission('layout.favoritesManager');
 
         $this->requirePostRequest();
         $id = $this->request->post('id');
@@ -99,7 +102,7 @@ class FavoritesController extends BaseCpApiController
 
     protected function post(int|string|null $id = null): array|object|null
     {
-        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $this->requireFavoritePermission('layout.favorite');
 
         $request = $this->request;
 
@@ -148,6 +151,18 @@ class FavoritesController extends BaseCpApiController
         $this->response->statusCode = 201;
 
         return null;
+    }
+
+    private function requireFavoritePermission(string $setting): void
+    {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $permission = Freeform::PERMISSION_FORMS_MANAGE;
+        if (
+            !$this->limitedUserChecker->can($setting)
+            || (!PermissionHelper::checkPermission($permission) && !PermissionHelper::checkPermission($permission.':', true))
+        ) {
+            throw new ForbiddenHttpException('User is not permitted to change favorite fields.');
+        }
     }
 
     private function getValidatedMetadata(FavoriteFieldRecord $record, array $values): array

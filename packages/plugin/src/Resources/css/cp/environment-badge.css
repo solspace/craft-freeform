@@ -1,0 +1,73 @@
+.freeform-env-control {
+    --ff-env-inset: 7px;
+    --ff-env-space: calc(var(--ff-env-inset) + 2.75rem);
+    position: relative;
+    min-inline-size: 0;
+}
+
+.freeform-env-tooltip {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--ff-env-inset);
+    transform: translateY(-50%);
+    display: inline-flex;
+    z-index: 1;
+}
+
+.freeform-env-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 18px;
+    padding: 0 5px;
+    border: 0;
+    border-radius: 4px;
+    background: light-dark(#e5ebf2, #303b49);
+    color: light-dark(#4a5a6c, #c4cdd7);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: help;
+}
+
+.freeform-env-badge:focus-visible {
+    outline: 2px solid var(--link-color, #2768af);
+    outline-offset: 2px;
+}
+
+.freeform-env-control input.text,
+.freeform-measurement-input .freeform-env-control input.text {
+    padding-inline-end: var(--ff-env-space);
+}
+
+.freeform-env-control--measurement {
+    --ff-env-inset: calc(var(--unit-space) + 2px);
+}
+
+.freeform-env-control--select {
+    --ff-env-inset: 27px;
+    --ff-dropdown-end-padding: var(--ff-env-space);
+}
+
+.freeform-env-control--boolean {
+    inline-size: 50%;
+    min-inline-size: min(100%, 280px);
+    max-inline-size: 100%;
+}
+
+#content .freeform-env-control--boolean > .select:has(> select[data-boolean-menu]) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+.freeform-env-control--boolean .selectize-input {
+    padding-inline-end: var(--ff-env-space);
+}
+
+@media (max-width: 900px) {
+    .freeform-env-control--boolean {
+        inline-size: 100%;
+    }
+}

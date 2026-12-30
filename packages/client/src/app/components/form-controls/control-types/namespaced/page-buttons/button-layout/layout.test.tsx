@@ -44,12 +44,19 @@ function render(
     property: { handle: "layout", label: "Button Layout", layouts },
     context: { order, buttons: { back, save } },
   } as unknown as ComponentProps<typeof PageButtonLayout>;
-  act(() => root.render(<PageButtonLayout {...props} />));
+  const setButtons = (back: boolean, save: boolean) => {
+    const page = {
+      ...props.context,
+      buttons: { ...props.context.buttons, back, save },
+    };
+    act(() => root.render(<PageButtonLayout {...props} context={page} />));
+  };
+  setButtons(back, save);
   dispose = () => {
     act(() => root.unmount());
     element.remove();
   };
-  return { element, updateValue };
+  return { element, updateValue, setButtons };
 }
 it("preserves the button order and the exact persisted layout string when changing alignment", () => {
   const { element, updateValue } = render("save|back|submit ");
@@ -137,15 +144,99 @@ it("uses the same default as the builder preview when a new page has no explicit
   expect(updateValue).not.toHaveBeenCalled();
 });
 
-it("keeps an existing submit-only layout accurate even if optional buttons were later enabled", () => {
-  const { element, updateValue } = render("submit", true, true);
+const radioLabels = (element: HTMLElement) =>
+  Array.from(element.querySelectorAll('input[type="radio"]'), (radio) =>
+    radio.getAttribute("aria-label"),
+  );
+
+it("offers only complete orders when Save is enabled on a submit-only page", () => {
+  const { element, setButtons, updateValue } = render(
+    "submit",
+    false,
+    false,
+    0,
+  );
+  expect(radioLabels(element)).toEqual([]);
+  setButtons(false, true);
+  expect(radioLabels(element)).toEqual([
+    "Left: Save, Submit",
+    "Left: Submit, Save",
+  ]);
+  expect(
+    element.querySelector("input:checked")?.getAttribute("aria-label"),
+  ).toBe("Left: Save, Submit");
+  expect(
+    getButtonGroups({
+      order: 0,
+      buttons: { layout: "submit", back: false, save: true },
+    } as Page)
+      .flat()
+      .map(({ handle }) => handle),
+  ).toEqual(["save", "submit"]);
+  expect(updateValue).not.toHaveBeenCalled();
+});
+
+it("restores the chosen Submit then Save order when Save is turned back on", () => {
+  const { element, setButtons, updateValue } = render(
+    "submit|back|save ",
+    false,
+    true,
+    0,
+  );
+  expect(
+    element.querySelector("input:checked")?.getAttribute("aria-label"),
+  ).toBe("Left: Submit, Save");
+  setButtons(false, false);
+  expect(radioLabels(element)).toEqual([]);
   expect(element.querySelector('[aria-pressed="true"]')?.textContent).toBe(
     "Left",
   );
+  setButtons(false, true);
+  expect(radioLabels(element)).toEqual([
+    "Left: Save, Submit",
+    "Left: Submit, Save",
+  ]);
   expect(
-    element
-      .querySelector<HTMLInputElement>("input:checked")
-      ?.getAttribute("aria-label"),
-  ).toBe("Left: Submit");
+    element.querySelector("input:checked")?.getAttribute("aria-label"),
+  ).toBe("Left: Submit, Save");
   expect(updateValue).not.toHaveBeenCalled();
+});
+
+it("preserves the order across Back and Save toggles on a later page", () => {
+  const { element, setButtons, updateValue } = render("back|submit|save ");
+  const selectedOrder = () =>
+    element.querySelector("input:checked")?.getAttribute("aria-label");
+
+  expect(selectedOrder()).toBe("Left: Back, Submit, Save");
+  setButtons(true, false);
+  expect(radioLabels(element)).toEqual([
+    "Left: Back, Submit",
+    "Left: Submit, Back",
+  ]);
+  expect(selectedOrder()).toBe("Left: Back, Submit");
+  setButtons(false, true);
+  expect(radioLabels(element)).toEqual([
+    "Left: Save, Submit",
+    "Left: Submit, Save",
+  ]);
+  expect(selectedOrder()).toBe("Left: Submit, Save");
+  setButtons(false, false);
+  expect(radioLabels(element)).toEqual([]);
+  setButtons(true, true);
+  expect(selectedOrder()).toBe("Left: Back, Submit, Save");
+  expect(updateValue).not.toHaveBeenCalled();
+});
+
+it("adds Back to a Submit-only layout only on later pages", () => {
+  const first = getButtonGroups({
+    order: 0,
+    buttons: { layout: "submit", back: true },
+  } as Page);
+  const later = getButtonGroups({
+    order: 1,
+    buttons: { layout: "submit", back: true },
+  } as Page);
+
+  expect(first.flat().map(({ handle }) => handle)).toEqual(["submit"]);
+  expect(later.flat().map(({ handle }) => handle)).toEqual(["back", "submit"]);
 });

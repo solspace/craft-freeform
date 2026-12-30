@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Form\Layout\Page\Buttons;
 use craft\helpers\Html;
 use craft\helpers\Template;
 use Solspace\Freeform\Attributes\Property\Edition;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\PageButtonAttributesTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\Field\FieldTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\NotificationTemplates\NotificationTemplateTransformer;
@@ -123,9 +124,10 @@ class PageButtons
     #[Limitation('layout.buttons')]
     #[VisibilityFilter('Boolean(buttons.save)')]
     #[Translatable]
+    #[Flag('twig-diagnostics:resume')]
     #[Input\Text(
         label: 'Redirect URL',
-        instructions: 'Specify the redirect URL when saving a form. You can use `token` and `key` variables to pass the submission token and key to the URL.',
+        instructions: 'Specify the redirect URL when saving a draft. Use `{token}` and `{key}` for the resume credentials. If the URL needs advanced Craft Twig, an admin can enable it for this form.',
         placeholder: 'https://example.com',
     )]
     private string $saveRedirectUrl = '';
@@ -300,20 +302,35 @@ class PageButtons
     }
 
     /**
-     * @return array<array<Button>>
+     * @return string[][]
      */
     public function getParsedLayout(): array
     {
         $layout = $this->getLayout();
         $layout = preg_replace('/\s+/', ' ', $layout);
-        $groups = explode(' ', $layout);
-
-        $parsedLayout = [];
-        foreach ($groups as $group) {
-            $parsedLayout[] = explode('|', $group);
+        $groups = array_map(static fn (string $group): array => explode('|', $group), explode(' ', $layout));
+        $stored = array_merge(...$groups);
+        $missing = [];
+        if ($this->isSave() && !\in_array(self::ACTION_SAVE, $stored, true)) {
+            $missing[] = self::ACTION_SAVE;
+        }
+        if ($this->isBack() && !\in_array(self::ACTION_BACK, $stored, true)) {
+            $missing[] = self::ACTION_BACK;
         }
 
-        return $parsedLayout;
+        // Submit-only presets and imported layouts can omit enabled buttons.
+        if ($missing) {
+            foreach ($groups as $index => $group) {
+                $submitIndex = array_search(self::ACTION_SUBMIT, $group, true);
+                if (false !== $submitIndex) {
+                    array_splice($groups[$index], $submitIndex, 0, $missing);
+
+                    break;
+                }
+            }
+        }
+
+        return $groups;
     }
 
     public function getAttributes(): ButtonAttributesCollection

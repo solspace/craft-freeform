@@ -11,6 +11,7 @@ use Mcp\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Persistence\FieldMetadata;
+use Solspace\Freeform\Bundles\Persistence\FormTwigEditing;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Fields\FieldInterface;
@@ -270,6 +271,7 @@ final class FormTools
                 foreach ($changes as $key => $value) {
                     $metadata->{FieldSettings::propertyName($key)} = $value;
                 }
+                self::requireTwigEditingAccess($form, $record->uid, $record->type, $metadata);
 
                 \Craft::$app->getDb()->transaction(static function () use ($record, $metadata, $form): void {
                     $record->metadata = $metadata;
@@ -350,7 +352,7 @@ final class FormTools
         return FieldRemoval::request($form, $site, $field);
     }
 
-    #[McpTool(name: 'freeform.fields.remove', title: 'Remove Freeform field', description: 'Remove the exact field in a current removal preview, using its reviewId. Available when a Craft admin has disabled destructive MCP confirmation. Otherwise approval is required via the Craft review link.', annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, openWorldHint: false))]
+    #[McpTool(name: 'freeform.fields.remove', title: 'Remove Freeform field', description: 'Remove the exact field in a current removal preview, using its reviewId. Available when an admin has disabled destructive MCP confirmation. Otherwise approval is required via the Craft review link.', annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, openWorldHint: false))]
     #[RequiresPermission('accessCp')]
     #[RequiresPermission('accessPlugin-freeform')]
     #[RequiresPermission(Freeform::PERMISSION_FORMS_ACCESS)]
@@ -383,6 +385,7 @@ final class FormTools
         $record->type = $field->typeClass;
         $record->order = 0;
         $record->metadata = (object) $metadata;
+        self::requireTwigEditingAccess($form, $record->uid, $record->type, $record->metadata);
         $record->setLayoutHandles($handles);
         if (!$record->validate()) {
             throw new ToolCallException(implode(' ', $record->getFirstErrors()));
@@ -407,6 +410,13 @@ final class FormTools
 
             throw $exception;
         }
+    }
+
+    private static function requireTwigEditingAccess(Form $form, string $uid, string $type, object $properties): void
+    {
+        FormTwigEditing::requireAccess(FormRecord::findOne($form->getId()), (object) [
+            'layout' => (object) ['fields' => [(object) ['uid' => $uid, 'typeClass' => $type, 'properties' => $properties]]],
+        ]);
     }
 
     private static function prepareFields(array $fields, Site $site, ?int $uploadVolumeId, int $pageCount = 1): array

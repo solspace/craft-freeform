@@ -9,15 +9,20 @@ use Solspace\Freeform\Models\Settings;
 #[CoversClass(Settings::class)]
 class SettingsTest extends TestCase
 {
-    public function testDestructiveMcpConfirmationDefaultsToOnAndAcceptsAnExplicitOptOut(): void
+    public function testDestructiveMcpActionsRequireConfirmationByDefaultAndPreserveTheLegacySetting(): void
     {
         $settings = $this->normalize([]);
-        self::assertTrue($settings->requireMcpDestructiveConfirmation);
+        self::assertFalse($settings->allowMcpDestructiveActionsWithoutConfirmation);
         $settings->setAttributes(['requireMcpDestructiveConfirmation' => false]);
-        self::assertFalse($settings->requireMcpDestructiveConfirmation);
-        self::assertTrue($settings->validate(['requireMcpDestructiveConfirmation']));
+        self::assertTrue($settings->allowMcpDestructiveActionsWithoutConfirmation);
+        self::assertTrue($settings->validate(['allowMcpDestructiveActionsWithoutConfirmation']));
         $settings->setAttributes(['requireMcpDestructiveConfirmation' => true]);
-        self::assertTrue($settings->requireMcpDestructiveConfirmation);
+        self::assertFalse($settings->allowMcpDestructiveActionsWithoutConfirmation);
+        $settings->setAttributes([
+            'requireMcpDestructiveConfirmation' => true,
+            'allowMcpDestructiveActionsWithoutConfirmation' => true,
+        ]);
+        self::assertTrue($settings->allowMcpDestructiveActionsWithoutConfirmation);
     }
 
     public function testMcpSubmissionValuesDefaultToOffAndAcceptAnExplicitOptIn(): void

@@ -4,6 +4,9 @@ namespace Solspace\Freeform\Services;
 
 use craft\web\View;
 use Solspace\Freeform\Bundles\Rules\RuleValidator;
+use Solspace\Freeform\Bundles\Translations\TranslationProvider;
+use Solspace\Freeform\Fields\BaseOptionsField;
+use Solspace\Freeform\Fields\Interfaces\DefaultValueInterface;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PreviewAssetHelper;
@@ -37,7 +40,9 @@ class FormPreviewService
 
         $available = $form->isAvailable();
         $form->setPreview();
-        $handles = PreviewState::apply($form, PreviewState::validateValues($values));
+        $values = PreviewState::validateValues($values);
+        $this->applySampleDefaults($form, $values);
+        $handles = PreviewState::apply($form, $values);
         $form->getProperties()->set(Form::PROPERTY_PAGE_INDEX, $page);
         $pages->setCurrent($page);
         $form->getSettings()->getBehavior()->ajax = false;
@@ -208,6 +213,23 @@ class FormPreviewService
         $head->insertBefore($meta, $head->firstChild);
 
         return $document->saveHTML();
+    }
+
+    private function applySampleDefaults(Form $form, array $values): void
+    {
+        $translations = \Craft::$container->get(TranslationProvider::class);
+        $samples = new SampleDataService();
+        $locale = \Craft::$app->getLocale()->id;
+        foreach ($form->getLayout()->getFields(DefaultValueInterface::class) as $field) {
+            if ($field instanceof BaseOptionsField || $field->getParentField() || \array_key_exists($field->getHandle(), $values)) {
+                continue;
+            }
+
+            $source = $translations->getTranslation($field, $field->getUid(), 'defaultValue', $field->getDefaultValue());
+            if (\is_string($source) && null !== ($sample = $samples->renderPickerDefault($source, $locale))) {
+                $field->setValue($sample);
+            }
+        }
     }
 
     private function getDatepickerSources(\DOMXPath $xpath): array

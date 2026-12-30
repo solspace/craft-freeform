@@ -13,9 +13,19 @@ class ImportFileStorage
     private const CACHE_PREFIX = 'freeform-import-file-';
     private const CACHE_DURATION = 3600;
     private const CHUNK_SIZE = 524288;
+    private const MAX_ENTRIES = 10_000;
+    private const MAX_EXPANDED_SIZE = 1_000_000_000;
 
     public function store(string $token, string $file, ?string $password = null): void
     {
+        $zip = $this->openArchive($file);
+
+        try {
+            $this->getExpandedSize($zip, self::MAX_EXPANDED_SIZE);
+        } finally {
+            $zip->close();
+        }
+
         $handle = fopen($file, 'r');
         if (false === $handle) {
             throw new \RuntimeException('Could not read the uploaded import file.');
@@ -100,19 +110,20 @@ class ImportFileStorage
                 throw new \RuntimeException('Import file is incomplete or corrupted. Please upload it again.');
             }
 
-            $zip = new \ZipArchive();
-            if (true !== $zip->open($archive)) {
-                throw new \RuntimeException('Failed to open ZIP file.');
-            }
+            $zip = $this->openArchive($archive);
 
             try {
                 if ($metadata['password']) {
                     $zip->setPassword($metadata['password']);
                 }
 
-                if (!@$zip->extractTo($path) || \ZipArchive::ER_OK !== $zip->status) {
-                    throw new \RuntimeException('Failed to extract ZIP file: '.$zip->getStatusString(), 403);
+                $expandedSize = $this->getExpandedSize($zip, self::MAX_EXPANDED_SIZE);
+                $freeSpace = @disk_free_space($path);
+                if (false !== $freeSpace && $expandedSize > $freeSpace) {
+                    throw new \RuntimeException('There is not enough temporary disk space to unpack this backup.');
                 }
+
+                $this->extractArchive($zip, $path);
             } finally {
                 $zip->close();
             }
@@ -142,5 +153,84 @@ class ImportFileStorage
         }
 
         $cache->delete($key);
+    }
+
+    private function openArchive(string $file): \ZipArchive
+    {
+        $zip = new \ZipArchive();
+        if (true !== $zip->open($file, \ZipArchive::RDONLY)) {
+            throw new \RuntimeException('Failed to open ZIP file.');
+        }
+
+        return $zip;
+    }
+
+    private function getExpandedSize(\ZipArchive $zip, int $maxBytes): int
+    {
+        if ($zip->numFiles > self::MAX_ENTRIES) {
+            throw new \RuntimeException('This backup exceeds the limit of 10,000 ZIP entries. Export fewer forms or templates and try again.');
+        }
+
+        $total = 0;
+        for ($index = 0; $index < $zip->numFiles; ++$index) {
+            $size = $zip->statIndex($index)['size'] ?? null;
+            if (!\is_int($size) || $size < 0) {
+                throw new \RuntimeException('Failed to read the expanded size of a ZIP entry.');
+            }
+            if ($size > $maxBytes - $total) {
+                throw new \RuntimeException('This backup exceeds the 1 GB unpacked size limit. Export fewer forms or submissions and try again.');
+            }
+            $total += $size;
+        }
+
+        return $total;
+    }
+
+    private function extractArchive(\ZipArchive $zip, string $path): void
+    {
+        for ($index = 0; $index < $zip->numFiles; ++$index) {
+            $entry = $zip->statIndex($index);
+            $name = $entry['name'];
+            if (str_starts_with($name, '/') || false !== strpbrk($name, "\\:\0") || preg_match('~(?:^|/)\.\.[ ]*(?:/|$)~D', $name)) {
+                throw new \RuntimeException('The ZIP file contains an invalid entry path.', 403);
+            }
+
+            $destination = $path.'/'.FileHelper::normalizePath($name, '/');
+            $isDirectory = str_ends_with($name, '/');
+            if (!FileHelper::createDirectory($isDirectory ? $destination : \dirname($destination), 0700)) {
+                throw new \RuntimeException('Could not create the import working directory.');
+            }
+            if ($isDirectory) {
+                continue;
+            }
+
+            $this->extractFile($zip, $index, $destination, $entry['size']);
+        }
+    }
+
+    private function extractFile(\ZipArchive $zip, int $index, string $destination, int $size): void
+    {
+        $input = @$zip->getStreamIndex($index);
+        if (false === $input) {
+            throw new \RuntimeException('Failed to extract ZIP file: '.$zip->getStatusString(), 403);
+        }
+
+        try {
+            $output = @fopen($destination, 'w');
+            if (false === $output) {
+                throw new \RuntimeException('Could not create the extracted import file.');
+            }
+
+            try {
+                // Preflight verifies the sum. Copy at most the checked size of each entry.
+                if ($size !== @stream_copy_to_stream($input, $output, $size) || '' !== @fread($input, 1)) {
+                    throw new \RuntimeException('Failed to extract ZIP file. The archive is incomplete or corrupted.', 403);
+                }
+            } finally {
+                fclose($output);
+            }
+        } finally {
+            fclose($input);
+        }
     }
 }

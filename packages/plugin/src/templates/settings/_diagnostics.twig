@@ -34,8 +34,19 @@
     </div>
 {% endmacro %}
 
-{% macro renderItems(items, sectionKey) %}
-    <ul class="ff-diag-items">
+{% macro renderItems(items, sectionKey, versions = [], canViewUpdates = false) %}
+    <ul class="ff-diag-items"{% if versions %}
+        data-version-action="freeform/diagnostics/check-versions"
+        data-unavailable="{{ 'Status unavailable'|t('freeform') }}"
+        data-report-id="freeform-diagnostic-report"
+        data-report-heading="{{ 'Version updates and support'|t('freeform') }}" aria-live="polite"
+    {% endif %}>
+        {% if versions %}
+            {% include 'freeform/settings/_diagnostics-version-items' with {
+                versions: versions|map(item => item|merge({status: 'checking'})),
+                canViewUpdates: canViewUpdates,
+            } only %}
+        {% endif %}
         {% for key, item in items %}
             {% if item is iterable or item.markup %}
                 <li class="{{ item is iterable ? 'ff-diag-group' : 'ff-diag-row' }}">
@@ -43,7 +54,7 @@
                         <h3>{{ key }}</h3>
                         {{ _self.renderItems(item, sectionKey) }}
                     {% else %}
-                        <div class="ff-diag-item {{ item.validationClasses|join(' ') }}{{ sectionKey == 'server' and loop.index <= 2 ? ' is-product' }}">
+                        <div class="ff-diag-item {{ item.validationClasses|join(' ') }}">
                             {% if item.warnings %}<span class="visually-hidden">{{ 'Potential issue'|t('freeform') }}</span>{% elseif item.suggestions %}<span class="visually-hidden">{{ 'Warning'|t('freeform') }}</span>{% elseif item.notices %}<span class="visually-hidden">{{ 'Notice'|t('freeform') }}</span>{% endif %}
                             {% if sectionKey == 'modules' %}
                                 <code>{{ item.markup }}</code>
@@ -69,10 +80,12 @@
 
 {% block content %}
     {{ parent() }}
+    {% include 'freeform/settings/_version-status-styles' %}
+    {% include 'freeform/settings/_version-status-loader' %}
     {% set databaseGuideLink %}<a href="https://docs.solspace.com/craft/freeform/v5/configuration/console-commands/#check-database-integrity" target="_blank" rel="noopener">{{ 'database integrity guide'|t('freeform') }}</a>{% endset %}
     <div id="freeform-diagnostics" class="ff-status-theme" data-copy-success="{{ 'Diagnostic report copied.'|t('freeform')|e('html_attr') }}" data-copy-fallback="{{ 'Copy the selected report using your keyboard.'|t('freeform')|e('html_attr') }}">
         <div id="freeform-diagnostics-overview" role="tabpanel" aria-labelledby="tab-freeform-diagnostics-overview">
-            {% include 'freeform/settings/_diagnostics-banner' with {counts:bannerCounts} only %}
+            {% include 'freeform/settings/_diagnostics-banner' with {counts:bannerCounts, configurationOnly: true} only %}
             <div class="ff-diag-grid">
                 {% set configurationSections = [] %}
                 {% for heading, items in configurations %}
@@ -96,10 +109,11 @@
                 {% for column in columns %}
                     <div>
                         {% for section in column %}
-                            {% if section.items|length %}
+                            {% set versions = section.key == 'server' ? installedVersions : [] %}
+                            {% if section.items|length or versions %}
                                 <section class="ff-diag-section">
                                     <h2>{{ heading.label(section.title, section.icon) }}</h2>
-                                    {{ _self.renderItems(section.items, section.key) }}
+                                    {{ _self.renderItems(section.items, section.key, versions, canViewUpdates) }}
                                 </section>
                             {% endif %}
                         {% endfor %}
@@ -285,8 +299,10 @@
                     failed: 'The scan could not be completed. Check the Craft logs or ask your developer to investigate.'|t('freeform')
                 }|json_encode|raw }};
                 const initialDatabaseReport = '\n\n' + messages.heading + '\n' + messages.notChecked;
-                const overviewReport = report.value.endsWith(initialDatabaseReport) ? report.value.slice(0, -initialDatabaseReport.length) : report.value;
-                const updateReport = (text) => { report.value = overviewReport + '\n\n' + messages.heading + '\n' + text; };
+                const versionReport = report.dataset.versionReport;
+                const initialReport = versionReport ? report.value.slice(0, -versionReport.length) : report.value;
+                const overviewReport = initialReport.endsWith(initialDatabaseReport) ? initialReport.slice(0, -initialDatabaseReport.length) : initialReport;
+                const updateReport = (text) => { report.value = overviewReport + '\n\n' + messages.heading + '\n' + text + (report.dataset.versionReport ?? ''); };
                 button.addEventListener('click', async () => {
                     button.disabled = true;
                     spinner.classList.remove('hidden');
@@ -536,3 +552,27 @@
         })();
     {% endjs %}
 {% endblock %}
+
+{% css %}
+    #freeform-diagnostics .ff-diag-version-badges {
+        display: none;
+    }
+    #freeform-diagnostics .ff-diag-version-badges:has(.ff-checkup-status:not([hidden])) {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        margin-block-start: 4px;
+    }
+    #freeform-diagnostics .ff-diag-version-badges .ff-checkup-status {
+        min-width: 0;
+        white-space: normal;
+    }
+    #freeform-diagnostics .ff-diag-version-badges .ff-checkup-status[hidden] {
+        display: none;
+    }
+    #freeform-diagnostics .ff-diag-version-row .ff-checkup-version-note {
+        margin-block-start: 4px;
+        font-style: italic;
+    }
+{% endcss %}

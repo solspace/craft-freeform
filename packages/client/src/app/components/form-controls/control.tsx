@@ -43,6 +43,8 @@ export const Control: React.FC<PropsWithChildren<Props>> = ({
 
   const { edition, translatable, messages } = property || {};
   const resolvedHandle = property?.handle || handle;
+  const canRemoveTranslation =
+    resolvedHandle && !property?.flags?.includes("twig-lock-translation");
 
   return (
     <ControlBlock
@@ -58,8 +60,12 @@ export const Control: React.FC<PropsWithChildren<Props>> = ({
       translatable={isTranslationsEnabled && translatable}
       hasTranslation={resolvedHandle ? hasTranslation(resolvedHandle) : false}
       isEncrypted={property?.flags?.includes("encrypted")}
-      removeTranslation={() =>
-        resolvedHandle && removeTranslation(resolvedHandle)
+      adminSensitive={property?.flags?.includes("admin-sensitive")}
+      showReadOnlyBadge={property?.flags?.includes("read-only-badge")}
+      removeTranslation={
+        canRemoveTranslation
+          ? () => removeTranslation(resolvedHandle)
+          : undefined
       }
       preContent={preContent}
       extraContent={extraContent}

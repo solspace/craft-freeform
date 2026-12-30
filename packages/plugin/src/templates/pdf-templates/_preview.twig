@@ -17,7 +17,7 @@
     <div class="pdf-preview-header">
         <div>
             <h2 id="pdf-preview-heading">{{ 'Preview PDF'|t('freeform') }}</h2>
-            <p class="light">{{ 'Preview your current template, including unsaved changes, with an existing submission.'|t('freeform') }}</p>
+            <p class="light">{{ 'Preview your template with an existing submission. Save changes before previewing with advanced Twig.'|t('freeform') }}</p>
         </div>
         <button type="button" class="btn" id="pdf-preview-close">{{ 'Close'|t('freeform') }}</button>
     </div>
@@ -262,6 +262,8 @@
                     submissionId: submission.value,
                     fileName: document.getElementById('fileName').value,
                     body: ace.edit('editor').getValue(),
+                    advancedTwig: document.getElementById('pdf-advanced-twig')?.getAttribute('aria-checked') === 'true',
+                    templateId: document.getElementById('pdf-template-id').value,
                 },
             });
             if (version !== previewVersion || !dialog.open) return;

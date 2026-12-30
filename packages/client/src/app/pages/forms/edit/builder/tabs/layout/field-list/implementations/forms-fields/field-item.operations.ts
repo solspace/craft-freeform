@@ -12,7 +12,7 @@ export const cloneFieldTypeFromForm = (
       (property) => property.handle === name,
     );
 
-    if (property) {
+    if (property && !property.flags?.includes("admin-sensitive")) {
       property.value = value;
     }
   });

@@ -1,7 +1,9 @@
-import type { Integration } from "@ff-client/types/integrations";
+import { saveCompleted } from "@editor/store/history";
+import type { FieldMapping, Integration } from "@ff-client/types/integrations";
 import type { GenericValue } from "@ff-client/types/properties";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
+import isEqual from "lodash/isEqual";
 
 import "./integrations.persistence";
 
@@ -67,16 +69,22 @@ export const integrationsSlice = createSlice({
       const { id, key, value } = action.payload;
       const integration = findIntegration(state, id);
 
+      const prefix = `${key}.`;
+      const previous = integration.values[key] as FieldMapping | undefined;
+      const next = value as FieldMapping | undefined;
+      for (const errorKey of Object.keys(integration.errors ?? {})) {
+        if (!errorKey.startsWith(prefix)) continue;
+        const row = errorKey.slice(prefix.length);
+        if (!isEqual(previous?.[row], next?.[row])) {
+          delete integration.errors?.[errorKey];
+        }
+      }
+
       integration.values[key] = value;
       integration.dirtyValues = {
         ...integration.dirtyValues,
         [key]: value,
       };
-    },
-    cleanDirtyValues: (state) => {
-      state.forEach((integration) => {
-        integration.dirtyValues = {};
-      });
     },
     emptyIntegrations: (state) => {
       state.length = 0;
@@ -97,6 +105,20 @@ export const integrationsSlice = createSlice({
         }
       });
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(saveCompleted, (state, { payload }) => {
+      for (const submitted of payload.submitted.integrations) {
+        const current = findIntegration(state, submitted.id);
+        if (!current || current.instanceUid !== submitted.instanceUid) continue;
+
+        for (const [key, value] of Object.entries(submitted.dirtyValues)) {
+          if (isEqual(current.dirtyValues[key], value)) {
+            delete current.dirtyValues[key];
+          }
+        }
+      }
+    });
   },
 });
 

@@ -123,7 +123,7 @@ export const mergeWidgetCards = (
     ),
   ];
 };
-export const useDashboardWidgets = () => {
+export const useDashboardWidgets = (enabled = true) => {
   const { current } = useSiteContext();
   const siteId = current?.id;
   const isPro = config.editions.isAtLeast(Edition.Pro);
@@ -139,13 +139,18 @@ export const useDashboardWidgets = () => {
           types: { type: string; name: string }[];
         }>("/api/forms/widgets", { params: { siteId }, signal })
         .then((r) => r.data),
-    enabled: !!siteId && isPro,
+    enabled: enabled && !!siteId && isPro,
     retry: false,
   });
+  const accessDenied =
+    query.isError &&
+    axios.isAxiosError(query.error) &&
+    query.error.response?.status === 403;
+  const canUseWidgets = isPro && !accessDenied && !!query.data;
   const reload = () =>
     client.invalidateQueries({ queryKey: widgetKey(siteId) });
   const mutate = async (path: string, values: object) => {
-    if (!isPro || busy.current) return;
+    if (!canUseWidgets || busy.current) return;
     busy.current = true;
     setSaving(true);
     const key = widgetKey(siteId);
@@ -168,7 +173,9 @@ export const useDashboardWidgets = () => {
   return {
     ...query,
     siteId,
-    items: isPro ? (query.data?.items ?? emptyWidgets) : emptyWidgets,
+    canUseWidgets,
+    couldNotLoad: query.isError && !accessDenied,
+    items: canUseWidgets ? (query.data?.items ?? emptyWidgets) : emptyWidgets,
     isSaving,
     reload,
     save,

@@ -1,5 +1,6 @@
 {% extends "freeform/export/_layout" %}
 {% import "_includes/forms" as forms %}
+{% import 'freeform/_components/template-read-only' as readOnly %}
 
 {% set saveShortcutRedirect = 'freeform/export/notifications/{id}' %}
 {% set fullPageForm = true %}
@@ -46,7 +47,7 @@
         {{ forms.lightswitchField({
             first: true,
             label: "Enabled"|t('freeform'),
-            instructions: "Controls whether this notification is currently active."|t('freeform'),
+            instructions: "Send exports automatically on this schedule."|t('freeform'),
             id: 'enabled',
             name: 'enabled',
             on: (notification.id ? notification.enabled : true),
@@ -72,7 +73,7 @@
             value: notification.profileId,
             errors: notification.getErrors("profileId"),
             required: true,
-            options: craft.freeformServices.exportProfiles.allNamesById,
+            options: profileOptions,
         })}}
 
         <div data-export-profile-formats="{{ profileExporterTypes|json_encode }}" data-export-format-placeholder="{{ 'Choose a file type'|t('freeform') }}">
@@ -134,13 +135,30 @@
 
         <hr>
 
+        {% set hasReadOnlyFields = true in advancedTwigReadOnly %}
+        {% include 'freeform/_components/advanced-twig' with {
+            id: 'export-notification-advanced-twig',
+            enabled: notification.allowAdvancedTwig,
+            canChange: canChangeAdvancedTwig,
+            explainDelegatedEditing: true,
+            hasReadOnlyFields: hasReadOnlyFields,
+            instructions: 'Use full Craft Twig in the export filename, email subject, and message. Enable only for trusted schedules that need Craft functions, queries, or includes.'|t('freeform'),
+        } only %}
+        {% if hasReadOnlyFields %}
+            {{ readOnly.notice() }}
+        {% endif %}
+
         {{ forms.textField({
             label: "File Name"|t('freeform'),
-            instructions: "The file name to be generated for the export. You can use the `form`, `profile` and `date` objects as a Twig template here to name your file. (e.g. `{{ form.handle }}-{{ date.toDateString }}` which would generate a filename of `some-form-handle-2025-01-01.csv`). The extension will be added automatically."|t('freeform'),
+            instructions: "Use Twig values such as `{{ form.handle }}-{{ date.toDateString }}` or `{{ profile.name }}` to name the export. The extension is added automatically."|t('freeform'),
+            id: 'fileName',
             name: 'fileName',
             placeholder: '{{ form.handle }}-{{ date.toDateString }}',
-            value: notification.fileName ?? '{{ form.handle }}-{{ date.toDateString }}',
+            value: twigSource.fileName ?? '{{ form.handle }}-{{ date.toDateString }}',
             errors: notification.getErrors('fileName'),
+            readonly: advancedTwigReadOnly.fileName,
+            headingSuffix: advancedTwigReadOnly.fileName ? readOnly.badge() : null,
+            class: advancedTwigReadOnly.fileName ? 'ff-template-read-only-control' : null,
         }) }}
 
         <hr>
@@ -148,19 +166,39 @@
         {{ forms.textField({
             label: "Email Subject"|t('freeform'),
             instructions: "The subject line for the email notification."|t('freeform'),
+            id: 'subject',
             name: 'subject',
-            value: notification.subject,
+            value: twigSource.subject,
             errors: notification.getErrors('subject'),
+            readonly: advancedTwigReadOnly.subject,
+            headingSuffix: advancedTwigReadOnly.subject ? readOnly.badge() : null,
+            class: advancedTwigReadOnly.subject ? 'ff-template-read-only-control' : null,
         }) }}
 
-        {{ forms.textareaField({
-            label: "Email Message"|t('freeform'),
-            instructions: "The text content of the email notification."|t('freeform'),
-            name: "message",
-            value: notification.message,
-            errors: notification.getErrors("message"),
-            rows: 4,
-        })}}
+        {% set messageField = {
+            label: 'Email Message (HTML)'|t('freeform'),
+            instructions: 'Use text or HTML for the email message. Freeform generates the plain-text version automatically.'|t('freeform'),
+            id: 'message',
+            name: 'message',
+            value: twigSource.message,
+            errors: notification.getErrors('message'),
+            rows: 8,
+            readonly: advancedTwigReadOnly.message,
+            headingSuffix: advancedTwigReadOnly.message ? readOnly.badge() : null,
+        } %}
+        {% set messageEditor %}
+            <div id="editor" hidden{% if advancedTwigReadOnly.message %} class="ff-template-read-only-editor"{% endif %}></div>
+        {% endset %}
+        {{ forms.field(messageField, forms.textarea(messageField) ~ messageEditor) }}
+
+        {% css %}
+            #editor {
+                width: 100%;
+                height: 16rem;
+                border: 1px solid var(--input-border-color, #e0e5ea);
+                border-radius: var(--radius-sm, 3px);
+            }
+        {% endcss %}
 
     {% else %}
         {{ "Upgrade to the Pro edition of Freeform to get access to Export Notifications."|t('freeform') }}
@@ -169,6 +207,32 @@
 {% endblock %}
 
 {% js %}
+    const message = document.getElementById('message');
+    const messageEditor = document.getElementById('editor');
+    if (message && messageEditor) {
+        const editor = ace.edit(messageEditor);
+        const readOnly = message.readOnly;
+        editor.setReadOnly(readOnly);
+        editor.setHighlightActiveLine(!readOnly);
+        editor.setHighlightGutterLine(!readOnly);
+        editor.setShowPrintMargin(false);
+        editor.setTheme('ace/theme/textmate');
+        editor.textInput.getElement().setAttribute('aria-labelledby', 'message-label');
+        editor.getSession().setUseWorker(false);
+        editor.getSession().setMode('ace/mode/twig');
+        editor.getSession().setValue(message.value);
+        editor.getSession().on('change', () => { message.value = editor.getSession().getValue(); });
+        message.style.display = 'none';
+        messageEditor.hidden = false;
+        editor.resize();
+
+        const diagnostics = {};
+        {% for field, locked in advancedTwigReadOnly %}
+            {% if not locked %}diagnostics[{{ field|json_encode|raw }}] = 'export';{% endif %}
+        {% endfor %}
+        window.FreeformTwigDiagnostics.attach(diagnostics, {input: 'message', instance: editor}, {{ canEditAdvancedTwig ? "'export-notification-advanced-twig'"|raw : 'null' }}, {{ canEditAdvancedTwig and notification.allowAdvancedTwig ? 'true' : 'false' }});
+    }
+
     const frequency = document.getElementById('frequency');
     const cronExpression = document.getElementById('cronExpression');
     const cronExpressionField = document.getElementById('cron-expression-field');

@@ -39,7 +39,10 @@ export const PageButtons: React.FC<Props> = ({ page }) => {
     return active && contextType === FocusType.Page && contextUid === page.uid;
   }, [active, contextType, contextUid, page.uid]);
 
-  const buttonGroups = getButtonGroups(page);
+  const buttonGroups = getButtonGroups(
+    page,
+    getTranslation("layout", page.buttons?.layout),
+  );
 
   const assetIds = buttonGroups
     .flat()

@@ -14,7 +14,6 @@
 namespace Solspace\Freeform\Services;
 
 use craft\helpers\App;
-use craft\helpers\Assets;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
 use craft\mail\Message;
@@ -44,9 +43,12 @@ use Solspace\Freeform\Library\Helpers\TwigHelper;
 use Solspace\Freeform\Library\Mailing\MailHandlerInterface;
 use Solspace\Freeform\Library\Mailing\MailTransportFailure;
 use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
+use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
+use Solspace\Freeform\Records\PdfTemplateRecord;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mime\Address;
@@ -170,7 +172,7 @@ class MailerService extends BaseService implements MailHandlerInterface
         ?LoggerInterface $logger = null,
         ?Form $form = null
     ): Message {
-        $sandboxed = null !== $notification->getFormId();
+        $sandboxed = $notification->usesRestrictedTwig();
         $templateValues = $sandboxed ? FormTemplateTwig::prepareContext($values) : $values;
         $render = fn (string $source, string $field, bool $escapeHtml = false): string => $this->renderNotificationString(
             $source,
@@ -202,6 +204,8 @@ class MailerService extends BaseService implements MailHandlerInterface
                         ['emailBody' => new Markup($html, 'UTF-8')],
                     ),
                     'Wrapper',
+                    sandboxed: !(bool) $wrapper->getAttribute(AdvancedTwig::ATTRIBUTE),
+                    escapeHtml: true,
                 );
             }
         }
@@ -235,7 +239,7 @@ class MailerService extends BaseService implements MailHandlerInterface
             $cc = $render($notification->getCc(), 'CC');
             $cc = StringHelper::extractSeparatedValues($cc);
             if (!empty($cc)) {
-                $message->setCc($sandboxed ? $cc : $this->parseEnvInArray($cc));
+                $message->setCc($sandboxed || BasicTwig::isBasic($notification->getCc()) ? $cc : $this->parseEnvInArray($cc));
             }
         }
 
@@ -243,13 +247,13 @@ class MailerService extends BaseService implements MailHandlerInterface
             $bcc = $render($notification->getBcc(), 'BCC');
             $bcc = StringHelper::extractSeparatedValues($bcc);
             if (!empty($bcc)) {
-                $message->setBcc($sandboxed ? $bcc : $this->parseEnvInArray($bcc));
+                $message->setBcc($sandboxed || BasicTwig::isBasic($notification->getBcc()) ? $bcc : $this->parseEnvInArray($bcc));
             }
         }
 
         if ($notification->getReplyToEmail()) {
             $replyToName = $render($notification->getReplyToName() ?? '', 'Reply-To Name');
-            $replyToName = trim($sandboxed ? $replyToName : App::parseEnv($replyToName));
+            $replyToName = trim($sandboxed || BasicTwig::isBasic($notification->getReplyToName() ?? '') ? $replyToName : App::parseEnv($replyToName));
             $replyToName = htmlspecialchars_decode($replyToName, \ENT_QUOTES);
             $replyTo = $this->getSystemDefault('replyToEmail', $notification->getReplyToEmail(), $templateValues, $sandboxed);
             if (!empty($replyTo)) {
@@ -265,8 +269,9 @@ class MailerService extends BaseService implements MailHandlerInterface
 
         if ($presetAssets && Freeform::getInstance()->isPro()) {
             if (!\is_array($presetAssets) && TwigHelper::isTwigValue($presetAssets)) {
+                $basic = $sandboxed || BasicTwig::isBasic($presetAssets);
                 $presetAssets = $render($presetAssets, 'Predefined Assets');
-                $presetAssets = trim($sandboxed ? $presetAssets : App::parseEnv($presetAssets));
+                $presetAssets = trim($basic ? $presetAssets : App::parseEnv($presetAssets));
 
                 $delimiters = [',', '.', '|', '!', '?'];
 
@@ -290,22 +295,13 @@ class MailerService extends BaseService implements MailHandlerInterface
         $pdfTemplates = $notification->getPdfTemplateRecords();
         if ($pdfTemplates) {
             foreach ($pdfTemplates as $pdfTemplate) {
-                $pdf = $this->renderPdf($pdfTemplate->getBody(), $pdfTemplate->fileName, $values);
-                $fileName = $pdf['fileName'];
-
-                $pdfPath = Assets::tempFilePath('pdf');
-                file_put_contents($pdfPath, $pdf['content']);
-
-                $message->attach($pdfPath, [
-                    'fileName' => $fileName,
+                $pdf = $this->renderSavedPdf($pdfTemplate, $values);
+                $message->attachContent($pdf['content'], [
+                    'fileName' => $pdf['fileName'],
                     'contentType' => 'application/pdf',
                 ]);
 
                 $logger?->debug('Attached PDF to email');
-
-                if (file_exists($pdfPath)) {
-                    unset($pdfPath);
-                }
             }
         }
 
@@ -375,18 +371,17 @@ class MailerService extends BaseService implements MailHandlerInterface
      */
     public function renderPdf(string $body, string $fileName, array $variables): array
     {
-        $fileName = $this->renderNotificationString($fileName, $variables, 'PDF attachment filename');
-        $body = $this->renderNotificationString($body, $variables, 'PDF attachment body');
+        return $this->renderPdfContent($body, $fileName, $variables, sandboxed: true);
+    }
 
-        if (!preg_match('/\.pdf$/i', $fileName)) {
-            $fileName .= '.pdf';
+    /** @return array{fileName: string, content: string} */
+    public function renderSavedPdf(PdfTemplateRecord $template, array $variables): array
+    {
+        if (!$template->isAdvancedTwigApproved()) {
+            return $this->renderPdf($template->getBody(), $template->fileName, $variables);
         }
 
-        $pdf = new Dompdf();
-        $pdf->loadHtml($body);
-        $pdf->render();
-
-        return ['fileName' => $fileName, 'content' => $pdf->output()];
+        return $this->renderPdfContent($template->getBody(), $template->fileName, $variables, sandboxed: false);
     }
 
     public function compileTwigVariables(Form $form, NotificationTemplate $template, ?Submission $submission = null): array
@@ -448,6 +443,11 @@ class MailerService extends BaseService implements MailHandlerInterface
         $this->trigger(self::EVENT_BEFORE_RENDER, $renderEvent);
 
         return $renderEvent->getTwigVariables();
+    }
+
+    public static function usesCraftSenderDefault(string $key, string $address): bool
+    {
+        return null !== self::getCraftSenderDefaultParts($key, $address);
     }
 
     protected function recordActivity(string $event, ?int $formId, ?int $submissionId, array $metadata): void
@@ -719,23 +719,47 @@ class MailerService extends BaseService implements MailHandlerInterface
         $logger?->debug('Attached signature to email');
     }
 
+    /** @return null|array{string, string} Literal text before and after the configured default. */
+    private static function getCraftSenderDefaultParts(string $key, string $address): ?array
+    {
+        $generalKey = match ($key) {
+            'fromName' => 'systemName',
+            'fromEmail' => 'systemEmail',
+            'replyToEmail' => 'systemReplyToEmail',
+        };
+
+        if (preg_match('/\A{{\s*(?:general\.'.$generalKey.'|craft\.app\.projectConfig\.get\([\'"]email\.'.$key.'[\'"]\))\s*}}\z/', $address)) {
+            return ['', ''];
+        }
+
+        if ('fromName' !== $key) {
+            return null;
+        }
+
+        $parts = preg_split('/(?<!\{){{\s*general\.systemName\s*}}(?!\})/', $address, 2);
+        if (false === $parts || 2 !== \count($parts) || preg_match('/\{[{%#]/', $parts[0]) || preg_match('/\{[{%#]/', $parts[1])) {
+            return null;
+        }
+
+        return $parts;
+    }
+
     private function getSystemDefault(string $key, string $address, array $twigVariables, bool $sandboxed): string
     {
+        if (BasicTwig::isBasic($address)) {
+            $address = BasicTwig::editorSource($address);
+            $sandboxed = true;
+        }
         $currentSiteUid = \Craft::$app->getSites()->getCurrentSite()->uid;
         $mailSettings = App::mailSettings();
         $overrides = $mailSettings->siteOverrides[$currentSiteUid] ?? null;
         if ($sandboxed) {
-            $generalKey = match ($key) {
-                'fromName' => 'systemName',
-                'fromEmail' => 'systemEmail',
-                'replyToEmail' => 'systemReplyToEmail',
-            };
-            $isSystemDefault = preg_match(
-                '/\A{{\s*(?:general\.'.$generalKey.'|craft\.app\.projectConfig\.get\([\'"]email\.'.$key.'[\'"]\))\s*}}\z/',
-                $address,
-            );
-            if ($isSystemDefault) {
-                return trim((string) App::parseEnv($overrides[$key] ?? $mailSettings->{$key}));
+            $parts = self::getCraftSenderDefaultParts($key, $address);
+            if (null !== $parts) {
+                [$prefix, $suffix] = $parts;
+                $default = trim((string) App::parseEnv($overrides[$key] ?? $mailSettings->{$key}));
+
+                return trim($prefix.$default.$suffix);
             }
 
             if (str_starts_with($address, '$') && 'replyToEmail' !== $key) {
@@ -765,10 +789,26 @@ class MailerService extends BaseService implements MailHandlerInterface
         return trim($sandboxed ? $address : App::parseEnv($address));
     }
 
+    private function renderPdfContent(string $body, string $fileName, array $variables, bool $sandboxed): array
+    {
+        $fileName = $this->renderNotificationString($fileName, $variables, 'PDF attachment filename', $sandboxed);
+        $body = $this->renderNotificationString($body, $variables, 'PDF attachment body', $sandboxed, escapeHtml: true);
+
+        if (!preg_match('/\.pdf$/i', $fileName)) {
+            $fileName .= '.pdf';
+        }
+
+        $pdf = new Dompdf();
+        $pdf->loadHtml($body);
+        $pdf->render();
+
+        return ['fileName' => $fileName, 'content' => $pdf->output()];
+    }
+
     private function renderNotificationString(string $template, array $variables, string $field, bool $sandboxed = false, bool $escapeHtml = false): string
     {
         try {
-            return $sandboxed
+            return $sandboxed || BasicTwig::isBasic($template)
                 ? FormTemplateTwig::render($template, $variables, $escapeHtml)
                 : $this->renderString($template, $variables);
         } catch (TwigError $exception) {

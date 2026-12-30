@@ -115,6 +115,7 @@ export const EditorInput: React.FC<EditorInputProps> = ({
 
   const context = {
     ...integration,
+    errors: errors?.metadata,
     disclosureStorageKey:
       hasDisclosure && handle === "showAdvanced"
         ? `freeform:integration:${integration.type.class}:${integration.id ?? "new"}:${handle}:expanded`

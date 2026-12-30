@@ -108,7 +108,7 @@ type BaseProperty<T, PT extends PropertyType> = {
 };
 
 export type Message = {
-  type: "error" | "warning" | "info";
+  type: "error" | "warning" | "info" | "notice";
   message: string;
 };
 
@@ -150,6 +150,7 @@ export type HiddenProperty = BaseProperty<string, PropertyType.Hidden>;
 export type TextareaProperty = BaseProperty<string, PropertyType.Textarea> & {
   rows: number;
   focus?: boolean;
+  readOnlyMessage?: string;
 };
 export type BooleanProperty = BaseProperty<boolean, PropertyType.Boolean>;
 export type BooleanEnvProperty = BaseProperty<string, PropertyType.BooleanEnv>;

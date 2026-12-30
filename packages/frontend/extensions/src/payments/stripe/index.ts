@@ -9,6 +9,7 @@ import {
   loadStripe,
   type Stripe,
   type StripeElements,
+  type StripePaymentElement,
 } from "@stripe/stripe-js";
 import { PACKAGE_VERSION } from "../../version.js";
 
@@ -29,6 +30,10 @@ type PaymentState = {
   stripe: Stripe;
   elements: StripeElements;
   paymentIntentId: string;
+  clientSecret: string;
+  intentUrl: string;
+  mountPayment: (id: string, secret: string) => StripeElements;
+  pendingAmount: Promise<unknown>;
   integration: string;
   checkpointUrl: string;
   amountUrlTemplate?: string;
@@ -36,7 +41,6 @@ type PaymentState = {
   baseUrl: string;
   site?: string;
   csrfToken?: string;
-  required: boolean;
   getValues: () => Record<string, unknown>;
 };
 
@@ -97,20 +101,27 @@ async function readCsrfToken(
   return json.csrf?.value ? { value: json.csrf.value } : null;
 }
 
-async function updatePaymentAmount(
-  state: PaymentState,
+type PaymentResponse = {
+  id?: string;
+  secret?: string;
+  client_secret?: string;
+  restart?: boolean;
+  recovered?: boolean;
+  message?: string;
+  errors?: string[];
+};
+
+async function paymentRequest(
+  state: Pick<PaymentState, "baseUrl" | "site" | "integration" | "csrfToken">,
+  url: string,
   values: Record<string, unknown>,
-): Promise<void> {
-  if (!state.amountUrlTemplate || state.amountFields.length === 0) {
-    return;
+  clientSecret?: string,
+) {
+  const requestUrl = new URL(resolveUrl(state.baseUrl, url));
+  if (state.site) {
+    requestUrl.searchParams.set("site", state.site);
   }
-
-  const amountUrl = state.amountUrlTemplate.replace(
-    "{paymentIntentId}",
-    encodeURIComponent(state.paymentIntentId),
-  );
-
-  const response = await fetch(resolveUrl(state.baseUrl, amountUrl), {
+  const response = await fetch(requestUrl.toString(), {
     method: "POST",
     credentials: "include",
     headers: {
@@ -123,34 +134,95 @@ async function updatePaymentAmount(
       values,
       integration: state.integration,
       site: state.site ?? "",
+      ...(clientSecret ? { paymentIntentClientSecret: clientSecret } : {}),
     }),
   });
-
-  const updated = (await response.json()) as {
-    id?: string;
-    client_secret?: string;
-    message?: string;
-    errors?: string[];
-    amount?: number;
+  return {
+    ok: response.ok,
+    payment: (await response.json()) as PaymentResponse,
   };
+}
 
-  if (!response.ok) {
+async function createPayment(
+  state: Pick<
+    PaymentState,
+    "baseUrl" | "site" | "integration" | "csrfToken" | "intentUrl"
+  >,
+  values: Record<string, unknown>,
+) {
+  const { ok, payment } = await paymentRequest(state, state.intentUrl, values);
+  if (!ok || !payment.id || !payment.secret) {
     throw new Error(
-      updated.errors?.[0] ??
-        updated.message ??
-        "Unable to update the payment amount.",
+      payment.errors?.[0] ??
+        payment.message ??
+        "Unable to create Stripe payment.",
     );
   }
 
-  // Subscription amount changes recreate the PaymentIntent. Force the user to
-  // remount payment details against the new client secret.
-  if (updated.client_secret) {
-    throw new Error(
-      "Your payment amount changed. Please re-enter your payment details.",
-    );
+  return { id: payment.id, secret: payment.secret };
+}
+
+function updatePaymentAmount(
+  state: PaymentState,
+  values: Record<string, unknown>,
+  force = false,
+): Promise<boolean> {
+  if (!state.amountUrlTemplate || (!force && state.amountFields.length === 0)) {
+    return Promise.resolve(false);
   }
 
-  await state.elements.fetchUpdates();
+  const update = state.pendingAmount
+    .catch(() => {})
+    .then(async () => {
+      let remounted = false;
+      for (;;) {
+        const amountUrl = state.amountUrlTemplate!.replace(
+          "{paymentIntentId}",
+          encodeURIComponent(state.paymentIntentId),
+        );
+        const { ok, payment } = await paymentRequest(
+          state,
+          amountUrl,
+          values,
+          state.clientSecret,
+        );
+        let replacement: { id: string; secret: string } | undefined;
+        if (payment.restart) {
+          replacement = await createPayment(state, values);
+        } else if (!ok) {
+          throw new Error(
+            payment.errors?.[0] ??
+              payment.message ??
+              "Unable to update the payment amount.",
+          );
+        } else if (payment.id && payment.client_secret) {
+          replacement = { id: payment.id, secret: payment.client_secret };
+        }
+
+        if (replacement) {
+          state.elements = state.mountPayment(
+            replacement.id,
+            replacement.secret,
+          );
+          state.paymentIntentId = replacement.id;
+          state.clientSecret = replacement.secret;
+          remounted = true;
+          if (payment.recovered) {
+            continue;
+          }
+        } else {
+          const { error } = await state.elements.fetchUpdates();
+          if (error) {
+            throw new Error(
+              error.message ?? "Unable to update the payment amount.",
+            );
+          }
+        }
+        return remounted;
+      }
+    });
+  state.pendingAmount = update;
+  return update;
 }
 
 /**
@@ -194,64 +266,55 @@ export function createStripePaymentExtension(): FreeformExtension {
 
       const csrf = await readCsrfToken(context);
       const formValues = context.getValues?.() ?? {};
-      const response = await fetch(
-        resolveUrl(context.baseUrl ?? "", options.intentUrl),
-        {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            "FF-STRIPE-INTEGRATION": options.integration,
-            ...(csrf ? { "X-CSRF-Token": csrf.value } : {}),
-          },
-          body: JSON.stringify({
-            values: formValues,
-            integration: options.integration,
-            site: options.site ?? "",
-          }),
-        },
-      );
-      const payment = (await response.json()) as {
-        id?: string;
-        secret?: string;
-        errors?: string[];
-        message?: string;
-      };
-      if (!response.ok || !payment.id || !payment.secret) {
-        context.element.textContent =
-          payment.errors?.[0] ??
-          payment.message ??
-          "Unable to create Stripe payment.";
-        return;
-      }
-
-      const elements = stripe.elements({
-        clientSecret: payment.secret,
-        appearance: {
-          theme: options.theme ?? "stripe",
-          labels: options.floatingLabels ? "floating" : "above",
-        },
-      });
-      const paymentElement = elements.create("payment", {
-        layout: paymentLayout(options.layout),
-      });
-      context.element.replaceChildren();
-      paymentElement.mount(context.element);
-      context.setValue(payment.id);
-
-      const state: PaymentState = {
-        stripe,
-        elements,
-        paymentIntentId: payment.id,
+      const requestConfig = {
         integration: options.integration,
-        checkpointUrl: options.checkpointUrl,
-        amountUrlTemplate: options.amountUrlTemplate,
-        amountFields: options.amountFields ?? [],
+        intentUrl: options.intentUrl,
         baseUrl: context.baseUrl ?? context.manifest.site.baseUrl,
         site: options.site,
         csrfToken: csrf?.value,
-        required: context.field.required,
+      };
+
+      let payment: Awaited<ReturnType<typeof createPayment>>;
+      try {
+        payment = await createPayment(requestConfig, formValues);
+      } catch (error) {
+        context.element.textContent =
+          error instanceof Error
+            ? error.message
+            : "Unable to create Stripe payment.";
+        return;
+      }
+
+      let paymentElement: StripePaymentElement | undefined;
+      const mountPayment = (id: string, secret: string) => {
+        paymentElement?.destroy();
+        const elements = stripe.elements({
+          clientSecret: secret,
+          appearance: {
+            theme: options.theme ?? "stripe",
+            labels: options.floatingLabels ? "floating" : "above",
+          },
+        });
+        paymentElement = elements.create("payment", {
+          layout: paymentLayout(options.layout),
+        });
+        context.element.replaceChildren();
+        paymentElement.mount(context.element);
+        context.setValue(id);
+        return elements;
+      };
+
+      const state: PaymentState = {
+        ...requestConfig,
+        stripe,
+        elements: mountPayment(payment.id, payment.secret),
+        mountPayment,
+        paymentIntentId: payment.id,
+        clientSecret: payment.secret,
+        pendingAmount: Promise.resolve(),
+        checkpointUrl: options.checkpointUrl,
+        amountUrlTemplate: options.amountUrlTemplate,
+        amountFields: options.amountFields ?? [],
         getValues: () => context.getValues?.() ?? {},
       };
       states.set(context.field.handle, state);
@@ -299,7 +362,7 @@ export function createStripePaymentExtension(): FreeformExtension {
             });
         }
         states.delete(context.field.handle);
-        paymentElement.unmount();
+        paymentElement?.destroy();
         context.element.replaceChildren();
       };
     },
@@ -326,48 +389,53 @@ export function createStripePaymentExtension(): FreeformExtension {
           continue;
         }
 
-        try {
-          await updatePaymentAmount(state, context.values);
-        } catch (error) {
+        if (await updatePaymentAmount(state, context.values)) {
           throw new Error(
-            error instanceof Error
-              ? error.message
-              : "Unable to update the payment amount.",
+            "Please re-enter your payment details. Your form values have been kept.",
           );
         }
 
-        const checkpoint = await fetch(
+        const checkpointUrl = new URL(
           resolveUrl(state.baseUrl, state.checkpointUrl),
-          {
-            method: "POST",
-            credentials: "include",
-            headers: {
-              Accept: "application/json",
-              "Content-Type": "application/json",
-              ...(state.csrfToken ? { "X-CSRF-Token": state.csrfToken } : {}),
-            },
-            body: JSON.stringify({
-              values: context.values,
-              intent: context.intent,
-              context: context.context,
-              meta: context.meta,
-              integration: state.integration,
-              paymentIntentId: state.paymentIntentId,
-            }),
-          },
+          state.baseUrl,
         );
+        if (state.site) {
+          checkpointUrl.searchParams.set("site", state.site);
+        }
+        const checkpoint = await fetch(checkpointUrl.toString(), {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            ...(state.csrfToken ? { "X-CSRF-Token": state.csrfToken } : {}),
+          },
+          body: JSON.stringify({
+            values: context.values,
+            intent: context.intent,
+            context: context.context,
+            meta: context.meta,
+            integration: state.integration,
+            paymentIntentId: state.paymentIntentId,
+            paymentIntentClientSecret: state.clientSecret,
+          }),
+        });
 
         if (!checkpoint.ok) {
           let message =
             "Unable to prepare the payment. Please review the form and try again.";
-          try {
-            const body = (await checkpoint.json()) as {
-              message?: string;
-              errors?: { form?: string[] };
-            };
-            message = body.errors?.form?.[0] ?? body.message ?? message;
-          } catch {
-            // Keep the generic message when the body is not JSON.
+          const body = (await checkpoint.json().catch(() => null)) as {
+            message?: string;
+            errors?: { form?: string[] };
+            paymentUpdateRequired?: boolean;
+          } | null;
+          message = body?.errors?.form?.[0] ?? body?.message ?? message;
+          if (
+            body?.paymentUpdateRequired &&
+            (await updatePaymentAmount(state, context.values, true))
+          ) {
+            message =
+              "Please re-enter your payment details. Your form values have been kept.";
           }
           throw new Error(message);
         }
@@ -397,6 +465,14 @@ export function createStripePaymentExtension(): FreeformExtension {
         });
 
         if (confirmation.error) {
+          if (
+            confirmation.error.payment_intent?.status === "canceled" &&
+            (await updatePaymentAmount(state, context.values, true))
+          ) {
+            throw new Error(
+              "Please re-enter your payment details. Your form values have been kept.",
+            );
+          }
           // Declined cards, authentication failures, etc.
           throw new Error(
             confirmation.error.message ?? "Unable to confirm the payment.",

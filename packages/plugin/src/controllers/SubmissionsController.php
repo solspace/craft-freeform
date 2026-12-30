@@ -18,6 +18,7 @@ use craft\models\Site;
 use craft\records\Asset;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
+use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportRawCsv;
 use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
@@ -144,7 +145,12 @@ class SubmissionsController extends BaseController
             $fieldDescriptors->add(new FieldDescriptor($field->getId(), $field->getLabel()));
         }
 
-        $exporter = new ExportCsv($form, $query, $fieldDescriptors, $exportProfilesService->getExportSettings());
+        $exportType = \Craft::$app->request->getBodyParam('exportType', ExportCsv::TYPE);
+        if (!\in_array($exportType, [ExportCsv::TYPE, ExportRawCsv::TYPE], true)) {
+            throw new BadRequestHttpException(Freeform::t('Select a valid CSV export type.'));
+        }
+
+        $exporter = $exportProfilesService->createExporter($exportType, $form, $query, $fieldDescriptors);
 
         $exportProfilesService->export($exporter, $form);
     }
@@ -764,7 +770,8 @@ class SubmissionsController extends BaseController
                             $uploadedFile,
                             $form,
                             (int) $metadata['assetSourceId'],
-                            $metadata['uploadLocation'] ?? null
+                            $metadata['uploadLocation'] ?? null,
+                            $tableField->allowsAdvancedUploadLocationTwig(),
                         );
 
                         if ($response->getAssetIds()) {

@@ -6,7 +6,7 @@ type ConfigItem<T = string> = {
 export type Defaults = {
   previewHtml: boolean;
   twigInHtml: boolean;
-  twigIsolation: boolean;
+  allowAdvancedHtmlBlockTwig: boolean;
   includeSampleTemplates: boolean;
 
   notifications: {

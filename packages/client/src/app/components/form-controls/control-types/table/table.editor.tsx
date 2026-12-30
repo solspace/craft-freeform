@@ -414,6 +414,7 @@ export const TableEditor: React.FC<Props> = ({
             (col: ColumnDescription) =>
               updateValue(updateColumn(tabIndex, col, columnValues)),
             property,
+            context?.properties?.allowAdvancedUploadLocationTwig === true,
           )}
         </ColumnEditor>
       </TableContainer>
@@ -425,6 +426,7 @@ const renderCellEditor = (
   column: ColumnDescription,
   update: (col: ColumnDescription) => void,
   property: TableProperty,
+  allowAdvancedUploadLocationTwig: boolean,
 ): ReactNode => {
   if (!column) {
     return null;
@@ -444,7 +446,12 @@ const renderCellEditor = (
 
   if (column.type === "file") {
     return (
-      <TableFileEditor column={column} onUpdate={update} property={property} />
+      <TableFileEditor
+        column={column}
+        onUpdate={update}
+        property={property}
+        allowAdvancedUploadLocationTwig={allowAdvancedUploadLocationTwig}
+      />
     );
   }
 

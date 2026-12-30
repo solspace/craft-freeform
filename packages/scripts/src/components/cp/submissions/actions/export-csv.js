@@ -1,6 +1,6 @@
 let pending = false;
 
-export async function exportSubmissions(ids) {
+export async function exportSubmissions(ids, exportType = "csv") {
   if (pending) {
     return;
   }
@@ -25,6 +25,7 @@ export async function exportSubmissions(ids) {
     for (const [name, value] of Object.entries({
       action: "freeform/submissions/export",
       submissionIds: ids.join(","),
+      exportType,
       [Craft.csrfTokenName]: Craft.csrfTokenValue,
     })) {
       const input = document.createElement("input");

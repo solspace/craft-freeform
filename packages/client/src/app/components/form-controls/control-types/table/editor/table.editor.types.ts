@@ -6,4 +6,5 @@ export type TableEditorProps = {
   column: ColumnDescription;
   onUpdate: (column: ColumnDescription) => void;
   property?: TableProperty;
+  allowAdvancedUploadLocationTwig?: boolean;
 };

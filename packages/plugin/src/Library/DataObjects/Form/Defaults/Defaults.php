@@ -14,7 +14,7 @@ class Defaults implements \IteratorAggregate, \JsonSerializable, CustomNormalize
 
     public bool $previewHtml = false;
     public bool $twigInHtml = false;
-    public bool $twigIsolation = true;
+    public bool $allowAdvancedHtmlBlockTwig = false;
     public string $richTextFieldToolbarConfiguration;
     public bool $includeSampleTemplates = true;
 
@@ -26,7 +26,8 @@ class Defaults implements \IteratorAggregate, \JsonSerializable, CustomNormalize
     {
         $this->previewHtml = (bool) ($config['previewHtml'] ?? true);
         $this->twigInHtml = (bool) ($config['twigInHtml'] ?? true);
-        $this->twigIsolation = (bool) ($config['twigIsolation'] ?? true);
+        // Older PHP config overrides and deployed project config can still use the original key.
+        $this->allowAdvancedHtmlBlockTwig = (bool) ($config['allowAdvancedHtmlBlockTwig'] ?? !(bool) ($config['twigIsolation'] ?? true));
         $this->includeSampleTemplates = (bool) ($config['includeSampleTemplates'] ?? true);
         $this->richTextFieldToolbarConfiguration = $config['richTextFieldToolbarConfiguration'] ?? self::DEFAULT_TOOLBAR_CONFIGURATION;
 
@@ -66,7 +67,7 @@ class Defaults implements \IteratorAggregate, \JsonSerializable, CustomNormalize
         return [
             'previewHtml' => $this->previewHtml,
             'twigInHtml' => $this->twigInHtml,
-            'twigIsolation' => $this->twigIsolation,
+            'allowAdvancedHtmlBlockTwig' => $this->allowAdvancedHtmlBlockTwig,
             'richTextFieldToolbarConfiguration' => $this->richTextFieldToolbarConfiguration,
             'includeSampleTemplates' => $this->includeSampleTemplates,
             'notifications' => $this->notifications->jsonSerialize(),

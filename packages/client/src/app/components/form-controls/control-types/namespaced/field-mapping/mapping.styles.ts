@@ -34,6 +34,21 @@ export const MappingWrapper = styled.div`
   > div:last-child {
     flex-basis: 300px;
   }
+
+  &[data-mapping-error],
+  &:has(> div > .ff-twig-warning:not(:empty), > div > [data-ff-twig-read-only]) {
+    align-items: start;
+
+    > div:first-child {
+      display: flex;
+      align-items: center;
+      min-height: 34px;
+    }
+
+    > div:nth-child(2) {
+      margin-top: 3px;
+    }
+  }
 `;
 
 export const MappingContainer = styled.div`
@@ -120,6 +135,11 @@ export const TypeButton = styled.button`
     background-color: light-dark(${colors.gray550}, var(--bg-selection-dark));
   }
 
+  &:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+
   &:first-child {
     border-top-left-radius: ${radius};
     border-bottom-left-radius: ${radius};
@@ -137,6 +157,10 @@ export const TypeButton = styled.button`
 `;
 
 export const TwigInput = styled.input`
+  &[aria-invalid='true'] {
+    border-color: ${colors.error};
+  }
+
   &::placeholder {
     color: light-dark(${colors.gray250}, ${colors.muted});
   }

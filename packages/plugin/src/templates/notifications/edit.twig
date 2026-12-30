@@ -1,5 +1,7 @@
-{% extends "freeform/_layouts/main" %}
+{% extends "freeform/notifications/_layout" %}
 {% import "_includes/forms" as forms %}
+{% import 'freeform/_components/status-icon.twig' as statusIcon %}
+{% import 'freeform/_components/template-read-only' as readOnly %}
 
 {% set selectedSubnavItem = "notifications" %}
 {% set saveShortcutRedirect = 'freeform/notifications/'~type~'/{id}' %}
@@ -104,109 +106,152 @@
 
         <hr>
 
-        {{ forms.textField({
+        {% set restrictedTwig = type == 'database' and not notification.allowAdvancedTwig %}
+        {% set advancedEnvHelp = restrictedTwig ? 'This field can use environment variables when advanced Twig is enabled.'|t('freeform') : null %}
+        {% set senderEnvHelp = restrictedTwig ? 'With advanced Twig off, this field can use the environment variable configured as the Freeform sender default.'|t('freeform') : null %}
+
+        {% if type == 'files' %}
+            <div class="ff-notification-twig-setting">
+                <div class="ff-file-template-warning">
+                    {{ statusIcon.icon('warning') }}
+                    <div>
+                        <strong>{{ 'Full Craft Twig is enabled'|t('freeform') }}</strong>
+                        <p>{{ 'File-based templates can use Craft functions, queries, and includes. Only give trusted users permission to edit these templates.'|t('freeform') }}</p>
+                    </div>
+                </div>
+            </div>
+        {% elseif type == 'database' and notification.formId is null %}
+            {% set hasReadOnlyFields = true in advancedTwigReadOnly %}
+            {% set wrapperLink = '[' ~ 'notification wrapper'|t('freeform') ~ '](' ~ cpUrl('freeform/notifications/wrappers') ~ ')' %}
+            {% set advancedInstructions = 'Use full Craft Twig in the subject, message bodies, and other fields that support Twig, such as sender and CC addresses. Enable only for trusted templates that need Craft queries, includes, or custom Twig functions.'|t('freeform') ~ ' ' ~ 'For a shared email layout, use a {wrapperLink} in place of a Twig include or embed.'|t('freeform', { wrapperLink: wrapperLink }) %}
+            <div class="ff-notification-twig-setting ff-notification-database-twig-setting">
+                {% include 'freeform/_components/advanced-twig' with {
+                    id: 'notification-advanced-twig',
+                    enabled: notification.allowAdvancedTwig,
+                    canChange: canChangeAdvancedTwig,
+                    explainDelegatedEditing: true,
+                    hasReadOnlyFields: hasReadOnlyFields,
+                    instructions: advancedInstructions,
+                } only %}
+                {% if hasReadOnlyFields %}
+                    {{ readOnly.notice() }}
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {{ readOnly.autosuggestField({
             label: "Subject"|t('freeform'),
             instructions: "The subject line for the email notification."|t('freeform'),
             id: 'subject',
+            envHelp: advancedEnvHelp,
+            suggestEnvVars: true,
             name: 'subject',
-            value: notification.subject,
+            value: twigSource.subject,
             errors: notification.getErrors('subject'),
             required: true
-        }) }}
+        }, advancedTwigReadOnly.subject) }}
 
-        {{ forms.autosuggestField({
+        {{ readOnly.autosuggestField({
             label: "From Email"|t('freeform'),
             instructions: "The email address that the email will appear from in your email notification."|t('freeform'),
             id: 'fromEmail',
+            envHelp: senderEnvHelp,
             name: 'fromEmail',
-            value: notification.fromEmail,
+            value: twigSource.fromEmail,
             errors: notification.getErrors('fromEmail'),
             required: true,
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        }, advancedTwigReadOnly.fromEmail) }}
 
-        {{ forms.autosuggestField({
+        {{ readOnly.autosuggestField({
             label: "From Name"|t('freeform'),
             instructions: "The name that the email will appear from in your email notification."|t('freeform'),
             id: 'fromName',
+            envHelp: senderEnvHelp,
             name: 'fromName',
-            value: notification.fromName,
+            value: twigSource.fromName,
             errors: notification.getErrors('fromName'),
             required: true,
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        }, advancedTwigReadOnly.fromName) }}
 
-        {{ forms.autosuggestField({
+        {{ readOnly.autosuggestField({
             label: "Reply-To Email"|t('freeform'),
             instructions: "The reply-to email address for your email notification. Leave blank to use 'From Email' address."|t('freeform'),
             id: 'replyToEmail',
+            envHelp: advancedEnvHelp,
             name: 'replyToEmail',
-            value: notification.replyToEmail,
+            value: twigSource.replyToEmail,
             errors: notification.getErrors('replyToEmail'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        }, advancedTwigReadOnly.replyToEmail) }}
 
-        {{ forms.autosuggestField({
+        {{ readOnly.autosuggestField({
             label: "Reply-To Name"|t('freeform'),
             instructions: "The reply-to name that the email will appear from in your email notification."|t('freeform'),
             id: 'replyToName',
+            envHelp: advancedEnvHelp,
             name: 'replyToName',
-            value: notification.replyToName,
+            value: twigSource.replyToName,
             errors: notification.getErrors('replyToName'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        }, advancedTwigReadOnly.replyToName) }}
 
-        {{ forms.autosuggestField({
+        {{ readOnly.autosuggestField({
             label: "CC"|t('freeform'),
             instructions: "The email address(es) you would like to be CC'd in the email notification. Separate multiples with commas. Leave blank to not use."|t('freeform'),
             id: 'cc',
+            envHelp: advancedEnvHelp,
             name: 'cc',
-            value: notification.cc,
+            value: twigSource.cc,
             errors: notification.getErrors('cc'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        }, advancedTwigReadOnly.cc) }}
 
-        {{ forms.autosuggestField({
+        {{ readOnly.autosuggestField({
             label: "BCC"|t('freeform'),
             instructions: "The email address(es) you would like to be BCC'd in the email notification. Separate multiples with commas. Leave blank to not use."|t('freeform'),
             id: 'bcc',
+            envHelp: advancedEnvHelp,
             name: 'bcc',
-            value: notification.bcc,
+            value: twigSource.bcc,
             errors: notification.getErrors('bcc'),
             suggestEnvVars: true,
             fieldClass: 'width-50',
-        }) }}
+        }, advancedTwigReadOnly.bcc) }}
 
-        {{ forms.textareaField({
+        {% set htmlBodyField = {
             label: "Email Body (HTML)"|t('freeform'),
+            headingSuffix: advancedTwigReadOnly.bodyHtml ? readOnly.badge() : null,
             instructions: "The HTML content of the email notification. If you wish to use Text only, leave this empty and fill out the Text body (below). See documentation for availability of variables."|t('freeform'),
             id: "emailBody",
             name: "bodyHtml",
-            value: notification.bodyHtml,
+            value: twigSource.bodyHtml,
             errors: notification.getErrors("bodyHtml"),
+            readonly: advancedTwigReadOnly.bodyHtml,
             required: false,
-        }) }}
+        } %}
+        {% set htmlBodyEditor %}
+            <div id="editor"{% if advancedTwigReadOnly.bodyHtml %} class="ff-template-read-only-editor"{% endif %}>{{ twigSource.bodyHtml }}</div>
+        {% endset %}
+        {{ forms.field(htmlBodyField, forms.textarea(htmlBodyField) ~ htmlBodyEditor) }}
 
         <style>
-            #emailBody-field {
-                margin-bottom: 10px !important;
-            }
-
             #editor {
                 display: none;
                 overflow: hidden;
+                box-sizing: border-box;
 
                 width: 100%;
                 height: 400px;
 
                 border: 1px solid #e0e5ea;
-                border-left: none;
-                border-right: none;
+                border-radius: var(--radius-sm, 3px);
             }
 
             .ace_gutter-layer, .ace_gutter-cell {
@@ -221,7 +266,6 @@
                 display: none;
             }
         </style>
-        <div id="editor">{{ notification.bodyHtml }}</div>
 
 
         {{ forms.lightswitchField({
@@ -233,15 +277,17 @@
             reverseToggle: 'text-body',
         }) }}
 
-        <div id="text-body" class="field {{ notification.autoText ? ' hidden' }}">
+        <div id="text-body" class="field{{ notification.autoText and not notification.hasErrors('bodyText') ? ' hidden' }}">
             {{ forms.textareaField({
                 label: "Email Body (Text)"|t('freeform'),
+                headingSuffix: advancedTwigReadOnly.bodyText ? readOnly.badge() : null,
                 instructions: "The text content of the email notification. If you wish to send out both HTML and Text options, fill out both the HTML and Text body fields. See documentation for availability of variables."|t('freeform'),
                 id: "emailBodyText",
                 name: "bodyText",
-                class: "code",
-                value: notification.bodyText,
+                class: advancedTwigReadOnly.bodyText ? 'code ff-template-read-only-control' : 'code',
+                value: twigSource.bodyText,
                 errors: notification.getErrors("bodyText"),
+                readonly: advancedTwigReadOnly.bodyText,
                 required: false,
                 rows: 20,
             }) }}
@@ -259,14 +305,35 @@
 
             {% set presetAssetsLabel = 'Predefined Assets' %}
             {% set presetAssetsInstructions = 'Select any Assets you wish to include as attachments on all email notifications using this template.' %}
+            {% set presetAssets = notification.getPresetAssets() %}
 
-            {% if showPresetAssets %}
+            {% if advancedTwigReadOnly.presetAssets %}
+                {% set assetNames = presetAssets %}
+                {% if presetAssets is iterable %}
+                    {% set assetNames = presetAssets|length
+                        ? craft.assets.id(presetAssets).all()|map(asset => asset.filename)|join(', ')
+                        : '' %}
+                {% endif %}
+                {{ forms.textField({
+                    id: 'preset-assets',
+                    label: presetAssetsLabel|t('freeform'),
+                    headingSuffix: readOnly.badge(),
+                    instructions: presetAssetsInstructions|t('freeform'),
+                    value: assetNames,
+                    errors: notification.getErrors('presetAssets'),
+                    placeholder: 'No predefined assets'|t('freeform'),
+                    class: 'ff-template-read-only-control',
+                    readonly: true,
+                }) }}
+                {{ forms.hidden({name: 'presetAssets', value: notification.presetAssets}) }}
+            {% elseif showPresetAssets %}
                 {{ forms.elementSelectField({
                     id: "preset-assets",
                     name: "presetAssets",
                     label: presetAssetsLabel|t('freeform'),
                     instructions: presetAssetsInstructions|t('freeform'),
-                    elements: notification.getPresetAssets() ? craft.assets.id(notification.getPresetAssets()).all : [],
+                    elements: presetAssets is iterable and presetAssets ? craft.assets.id(presetAssets).all : [],
+                    errors: notification.getErrors('presetAssets'),
                     selectionLabel: "Choose assets"|t('freeform'),
                     elementType: "craft\\elements\\Asset",
                     sources: "*",
@@ -332,6 +399,7 @@
             options: wrappers,
             required: false
         }) }}
+
     </div>
 
 {% endblock %}
@@ -340,6 +408,12 @@
     {% if not notification.handle %}new Craft.HandleGenerator('#name', '#handle');{% endif %}
 
     var editor = ace.edit("editor");
+    editor.setReadOnly({{ advancedTwigReadOnly.bodyHtml ? 'true' : 'false' }});
+    {% if advancedTwigReadOnly.bodyHtml %}
+        editor.setHighlightActiveLine(false);
+        editor.setHighlightGutterLine(false);
+        editor.setShowPrintMargin(false);
+    {% endif %}
     editor.setTheme("ace/theme/textmate");
     var textarea = $('textarea[name="bodyHtml"]').hide();
 
@@ -352,4 +426,25 @@
     editor.getSession().setMode("ace/mode/twig");
 
     document.getElementById("editor").style.display = "block";
+    const twigFields = ['subject', 'fromEmail', 'fromName', 'replyToEmail', 'replyToName', 'cc', 'bcc', 'bodyHtml', 'bodyText', 'presetAssets'];
+    {% if type == 'database' %}
+        const diagnostics = {
+            subject: 'sandbox',
+            fromEmail: 'fromEmail',
+            fromName: 'fromName',
+            replyToEmail: 'replyToEmail',
+            replyToName: 'sandbox',
+            cc: 'sandbox',
+            bcc: 'sandbox',
+            bodyHtml: 'sandbox',
+            bodyText: 'sandbox',
+        };
+        {% for field, locked in advancedTwigReadOnly %}
+            {% if locked %}delete diagnostics[{{ field|json_encode|raw }}];{% endif %}
+        {% endfor %}
+        window.FreeformTwigDiagnostics.attach(diagnostics, {input: 'bodyHtml', instance: editor}, {{ canEditAdvancedTwig ? "'notification-advanced-twig'"|raw : 'null' }}, {{ canEditAdvancedTwig and notification.allowAdvancedTwig ? 'true' : 'false' }});
+        window.FreeformTwigDiagnostics.focusField(['presetAssets']);
+    {% else %}
+        window.FreeformTwigDiagnostics.focusField(twigFields, {input: 'bodyHtml', instance: editor});
+    {% endif %}
 {% endjs %}

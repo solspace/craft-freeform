@@ -26,10 +26,12 @@ import {
 } from "./list-view.styles";
 import { useAddFormModal } from "./modals/hooks/use-add-form-modal";
 import { useEditGroupModal } from "./modals/hooks/use-edit-group-modal";
+import { SecurityCheckupTip } from "./security-checkup-tip";
 import { useWelcomeFormStart } from "./use-welcome-form-start";
 import { InsertWidgetMenu } from "./views/grid/card/card.widget";
 import { FormGrid } from "./views/grid/grid";
 import { GroupsButton } from "./views/grid/grid.styles";
+import { useDashboardWidgets } from "./views/grid/grid.widgets";
 import { FormList } from "./views/list/list";
 
 enum View {
@@ -45,6 +47,7 @@ export const ListProvider: React.FC = () => {
   const [search, setSearch] = useState("");
   const [periodHost, setPeriodHost] = useState<HTMLDivElement | null>(null);
   const [view, setView] = useLocalStorage("forms-list-view", View.Grid);
+  const widgets = useDashboardWidgets(view === View.Grid);
   const { canCreate } = config.metadata.freeform;
   useWelcomeFormStart(canCreate, openAddForm);
 
@@ -108,7 +111,7 @@ export const ListProvider: React.FC = () => {
                   {translate("Groups")}
                 </GroupsButton>
               )}
-            {view === View.Grid && config.editions.isAtLeast(Edition.Pro) && (
+            {view === View.Grid && widgets.canUseWidgets && (
               <InsertWidgetMenu />
             )}
           </ViewControls>
@@ -127,9 +130,10 @@ export const ListProvider: React.FC = () => {
         </Header>
       </HeaderContainer>
 
+      <SecurityCheckupTip />
       {view === View.List && <FormList search={search} />}
       {view === View.Grid && (
-        <FormGrid search={search} periodHost={periodHost} />
+        <FormGrid search={search} periodHost={periodHost} widgets={widgets} />
       )}
       <DarkModeTip />
     </>

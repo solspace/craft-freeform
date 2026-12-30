@@ -27,6 +27,7 @@ use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\ErrorCollection;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Services\FormsService;
@@ -149,6 +150,19 @@ class NotificationsController extends BaseCpApiController
         } else {
             $database = $this->notificationTemplateProvider->getDatabaseTemplates();
             $file = $this->notificationTemplateProvider->getFileTemplates();
+
+            $summarize = static fn (NotificationTemplate $template) => ['id' => $template->getId(), 'name' => $template->getName()];
+
+            if (
+                !PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS)
+                && !PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE)
+            ) {
+                PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_ACCESS);
+                $database = array_map($summarize, $database);
+                $file = array_map($summarize, $file);
+            } elseif (!AdvancedTwig::canEditSource($settings)) {
+                $file = array_map($summarize, $file);
+            }
 
             $templates = array_merge($database, $file);
         }

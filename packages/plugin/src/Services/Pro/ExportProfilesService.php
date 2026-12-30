@@ -6,6 +6,7 @@ use craft\db\Query;
 use JetBrains\PhpStorm\NoReturn;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
+use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportRawCsv;
 use Solspace\Freeform\Bundles\Export\Implementations\Excel\ExportExcel;
 use Solspace\Freeform\Bundles\Export\Implementations\Json\ExportJson;
 use Solspace\Freeform\Bundles\Export\Implementations\Text\ExportText;
@@ -20,11 +21,13 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Records\Pro\ExportProfileRecord;
 use yii\base\Component;
 use yii\web\BadRequestHttpException;
+use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
 
 class ExportProfilesService extends Component
@@ -47,7 +50,8 @@ class ExportProfilesService extends Component
 
             $event
                 ->addExporter('excel', ExportExcel::class)
-                ->addExporter('csv', ExportCsv::class)
+                ->addExporter(ExportCsv::TYPE, ExportCsv::class)
+                ->addExporter(ExportRawCsv::TYPE, ExportRawCsv::class)
                 ->addExporter('json', ExportJson::class)
                 ->addExporter('xml', ExportXml::class)
                 ->addExporter('text', ExportText::class)
@@ -157,6 +161,35 @@ class ExportProfilesService extends Component
             ->indexBy('id')
             ->column()
         ;
+    }
+
+    public function getReadableFormIds(): array
+    {
+        $forms = Freeform::getInstance()->forms;
+        $allowedIds = array_map('intval', $forms->getAllowedReadFormIds());
+        if (!SitesHelper::isEnabled()) {
+            return $allowedIds;
+        }
+
+        $sites = SitesHelper::getEditableSiteHandles();
+        if (!$sites) {
+            return [];
+        }
+
+        $siteFormIds = array_map(static fn (Form $form) => $form->getId(), $forms->getAllForms(sites: $sites));
+
+        return array_intersect($allowedIds, $siteFormIds);
+    }
+
+    public function requireReadableForm(?int $formId, bool $currentSite = false): void
+    {
+        if (!\in_array($formId, $this->getReadableFormIds(), true)) {
+            throw new ForbiddenHttpException('User is not permitted to read submissions for this form.');
+        }
+
+        if ($currentSite && SitesHelper::isEnabled() && !\in_array(SitesHelper::getCurrentCpSite()?->handle, SitesHelper::getEditableSiteHandles(), true)) {
+            throw new ForbiddenHttpException('User is not permitted to export submissions for this site.');
+        }
     }
 
     public function getProfileById(int $id): ?ExportProfileModel

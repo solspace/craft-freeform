@@ -48,6 +48,7 @@ export type FreeformResponse = {
 
 export type FreeformResponseWithToken = FreeformResponse & {
   storageToken: string;
+  paymentUpdateRequired?: boolean;
 };
 
 export type FreeformResponseEvent = FreeformEvent & {

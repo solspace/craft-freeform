@@ -26,8 +26,10 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
+use Solspace\Freeform\Records\NotificationTemplateRecord;
 use yii\base\Event;
 use yii\queue\RetryableJobInterface;
 
@@ -154,6 +156,15 @@ class SendNotificationsJob extends BaseJob implements NotificationJobInterface, 
             Event::trigger(FormJobInterface::class, FormJobInterface::EVENT_PROCESS_POSTED_DATA, $event);
 
             $form->valuesFromSubmission($event->getSubmission());
+
+            if (!$this->template->usesRestrictedTwig() && is_numeric($this->template->id ?? null)
+                && !NotificationTemplateRecord::find()->where([
+                    'id' => (int) $this->template->id,
+                    'formId' => null,
+                    AdvancedTwig::ATTRIBUTE => true,
+                ])->exists()) {
+                $this->template->restrictTwig();
+            }
 
             $freeform->mailer->sendEmailForJob(
                 $form,

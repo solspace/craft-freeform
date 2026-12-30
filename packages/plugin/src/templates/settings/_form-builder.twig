@@ -2,6 +2,7 @@
 {% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
+{% import 'freeform/_components/env-fields' as envFields %}
 {% import "freeform/_components/measurement" as measurement %}
 
 {% set crumbs = [
@@ -19,51 +20,38 @@
     {{ redirectInput('freeform/settings/form-builder') }}
     {{ csrfInput() }}
 
-    <div class="field smart-switch first">
-        <div>
-            {{ forms.lightswitch({
-                name: "settings[defaults][previewHtml]",
-                on: settings.defaults.previewHtml,
-                disabled: readOnly,
-            }) }}
-        </div>
-        <div>
-            {{ forms.field({
-                label: "Live Render HTML Markup"|t('freeform'),
-                instructions: "Live rendering HTML markup in field labels, option labels and HTML blocks inside the Form Builder interface can sometimes conflict with Freeform's display of the form preview inside the control panel. In cases like these, you'll need to disable this setting to prevent HTML from rendering automatically."|t('freeform'),
-            }) }}
-        </div>
-    </div>
+    <div class="ff-form-builder-switches">
+        {{ forms.lightswitchField({
+            id: 'preview-html',
+            label: 'Live Render HTML Markup'|t('freeform'),
+            instructions: "Live rendering HTML markup in field labels, option labels and HTML blocks inside the Form Builder interface can sometimes conflict with Freeform's display of the form preview inside the control panel. In cases like these, you'll need to disable this setting to prevent HTML from rendering automatically."|t('freeform'),
+            name: 'settings[defaults][previewHtml]',
+            on: settings.defaults.previewHtml,
+            disabled: readOnly,
+        }) }}
 
-    <div class="field smart-switch">
-        <div>
-            {{ forms.lightswitch({
-                name: "settings[defaults][twigInHtml]",
-                on: settings.defaults.twigInHtml,
-                disabled: readOnly,
-            }) }}
-        </div>
-        <div>
-            {{ forms.field({
-                label: "Allow Twig to be enabled in HTML blocks"|t('freeform'),
-                instructions: "A toggle will appear for each HTML block field inside the form builder, allowing the use of Twig code."|t('freeform'),
-            }) }}
-        </div>
-    </div>
+        {% set adminOnlyBadge %}<span class="ff-admin-toggle-label">{{ 'Admin only'|t('freeform') }}</span>{% endset %}
+        {{ forms.lightswitchField({
+            id: 'enable-html-block-twig',
+            label: 'Allow Twig to be enabled in HTML blocks'|t('freeform'),
+            labelExtra: adminOnlyBadge,
+            fieldClass: ['ff-admin-toggle', 'ff-admin-toggle-native'],
+            instructions: 'Admins can let form editors turn on restricted Twig for individual HTML blocks. Broader Twig access is managed per form.'|t('freeform'),
+            name: currentUser.admin ? 'settings[defaults][twigInHtml]' : null,
+            toggle: 'advanced-html-block-twig-setting',
+            on: settings.defaults.twigInHtml,
+            disabled: readOnly or not currentUser.admin or htmlBlockTwigConfigManaged,
+        }) }}
 
-    <div class="field smart-switch">
-        <div>
-            {{ forms.lightswitch({
-                name: "settings[defaults][twigIsolation]",
-                on: settings.defaults.twigIsolation,
-                disabled: readOnly,
-            }) }}
-        </div>
-        <div>
-            {{ forms.field({
-                label: "Render HTML block Twig in Isolated Mode"|t('freeform'),
-                instructions: "When enabled, only the Freeform 'form' and 'fields' variables will be available. If disabled, Craft's variables will be included as well."|t('freeform'),
-            }) }}
+        <div id="advanced-html-block-twig-setting"{% if not settings.defaults.twigInHtml %} class="hidden"{% endif %}>
+            {% include 'freeform/_components/advanced-twig' with {
+                id: 'allowAdvancedHtmlBlockTwig',
+                name: 'settings[defaults][allowAdvancedHtmlBlockTwig]',
+                enabled: settings.defaults.allowAdvancedHtmlBlockTwig,
+                canChange: currentUser.admin and not readOnly and not htmlBlockTwigConfigManaged,
+                instructions: 'Lets HTML blocks access Craft functions and queries on forms where advanced HTML Block Twig is enabled. Leave this off unless trusted form editors need that access.'|t('freeform'),
+                tip: htmlBlockTwigConfigManaged ? 'This switch is read-only because {setting} is set in {configFile}.'|t('freeform', {setting: '`defaults`', configFile: '`config/freeform.php`'}) : null,
+            } only %}
         </div>
     </div>
 
@@ -105,7 +93,7 @@
         ]) %}
 
         <div class="ff-toolbar-setting" data-toolbar-editor>
-            {{ forms.autosuggestField({
+            {{ envFields.autosuggestField({
                 id: 'rich-text-toolbar',
                 class: "code",
                 label: "Rich Text Field Toolbar Configuration"|t('freeform'),
@@ -119,7 +107,7 @@
         </div>
 
         <div class="ff-toolbar-setting" data-toolbar-editor>
-            {{ forms.autosuggestField({
+            {{ envFields.autosuggestField({
                 id: 'notification-toolbar',
                 class: "code",
                 label: "Email Notification Template Toolbar Configuration"|t('freeform'),
@@ -252,3 +240,40 @@
     {% endfor %}
 
 {% endblock %}
+
+{% css %}
+    .ff-form-builder-switches {
+        display: grid;
+        gap: 24px;
+        margin-block-end: 24px;
+    }
+
+    .ff-form-builder-switches > .field {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        align-items: center;
+        column-gap: 16px;
+        margin-block: 0;
+    }
+
+    .ff-form-builder-switches > .field > .heading {
+        grid-area: 1 / 2;
+        margin: 0;
+    }
+
+    .ff-form-builder-switches > .field > .heading + .instructions {
+        grid-area: 2 / 2;
+        margin: 3px 0 0;
+    }
+
+    .ff-form-builder-switches > .field > .input {
+        grid-area: 1 / 1;
+        margin: 0;
+    }
+
+    .ff-form-builder-switches > .ff-admin-toggle-native.field,
+    #advanced-html-block-twig-setting:not(.hidden) {
+        /* Keep the shared highlight padding inside the spacing between rows. */
+        margin-block: -9px;
+    }
+{% endcss %}

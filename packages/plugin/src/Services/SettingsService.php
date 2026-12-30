@@ -13,13 +13,17 @@
 
 namespace Solspace\Freeform\Services;
 
+use craft\helpers\ProjectConfig as ProjectConfigHelper;
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveRedirectTwig;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
+use Solspace\Freeform\Bundles\Mcp\SecurityPolicy;
 use Solspace\Freeform\Events\Freeform\RegisterSettingsNavigationEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
 use Solspace\Freeform\Integrations\Single\Honeypot\Honeypot;
 use Solspace\Freeform\Library\Configuration\SettingsSearchIndex;
+use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
 use Solspace\Freeform\Library\DataObjects\FormTemplate;
 use Solspace\Freeform\Library\Helpers\BooleanHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
@@ -49,8 +53,7 @@ class SettingsService extends BaseService
 
     public function showMcpSettings(): bool
     {
-        return \Craft::$app->getUser()->getIsAdmin()
-            && \Craft::$app->get('mcp')->getSettings()->enabled;
+        return \Craft::$app->get('mcp')->getSettings()->enabled;
     }
 
     public function isFreeformHoneypotEnabled(?Form $form = null): bool
@@ -340,6 +343,7 @@ class SettingsService extends BaseService
             'ai' => $solspaceAiNavItem,
             'hdalerts' => ['heading' => Freeform::t('System Health')],
             'notices-and-alerts' => ['title' => Freeform::t('Notices & Alerts')],
+            'security-checkup' => \Craft::$app->getUser()->getIsAdmin() ? ['title' => Freeform::t('Security Checkup')] : null,
             'diagnostics' => ['title' => Freeform::t('Diagnostics')],
             'activity' => ['title' => Freeform::t('Logging')],
         ];
@@ -378,6 +382,7 @@ class SettingsService extends BaseService
             'surveys' => ['chart', 'Set default chart types and reporting preferences for surveys and polls.'],
             'notices-and-alerts' => ['bell', 'Set up update notices, error alerts, and scheduled digest emails.'],
             'form-monitor' => ['pulse', 'Set up Form Monitor to check that your forms can be submitted.'],
+            'security-checkup' => ['shield', 'Review advanced Twig, public HTML embeds, and advanced forwarding destinations.'],
             'diagnostics' => ['pulse', 'Check Freeform’s configuration, database, and system health.'],
             'activity' => ['list', 'Configure which events Freeform records and how long it keeps them.'],
             'error-log' => ['shield', 'Review errors recorded in Freeform’s technical log.'],
@@ -416,14 +421,12 @@ class SettingsService extends BaseService
             [$icon, $description] = $details[$handle] ?? ['settings', null];
             $additionalLabels = [];
             if ('general' === $handle) {
-                if (PermissionHelper::isAdmin()) {
-                    $additionalLabels[] = 'Enable Headless API';
-                }
+                $additionalLabels[] = 'Enable Headless API';
                 if (Freeform::getInstance()->isPro()) {
                     $additionalLabels[] = 'Control Panel Icon';
                 }
                 if ($this->showMcpSettings()) {
-                    $additionalLabels[] = 'Require confirmation for destructive MCP actions';
+                    $additionalLabels[] = 'Allow destructive MCP actions without confirmation';
                     $additionalLabels[] = 'Allow MCP clients to read submission answers';
                 }
             }
@@ -433,6 +436,9 @@ class SettingsService extends BaseService
                     Settings::CONTEXT_TYPE_PAYLOAD => ['Secret key'],
                     default => ['Freeform Session Context'],
                 };
+                if (Freeform::getInstance()->isPro()) {
+                    $additionalLabels[] = SaveRedirectTwig::LABEL;
+                }
             }
             if ('queue-processing' === $handle && $this->isFormMonitorEnabledAndAuthorized()) {
                 $additionalLabels = ['Use Queue Pinging Service', 'Pinging Interval'];
@@ -591,17 +597,53 @@ class SettingsService extends BaseService
         return $total;
     }
 
+    public function isHtmlBlockTwigConfigManaged(): bool
+    {
+        // Craft replaces the entire defaults section when it is supplied by the PHP config file.
+        $config = \Craft::$app->getConfig()->getConfigFromFile('freeform');
+
+        return \is_array($config) && \array_key_exists('defaults', $config);
+    }
+
     public function saveSettings(array $data): bool
     {
         // Normalize pinging-related settings before saving
         $data = $this->normalizePingingSettings($data);
 
         $plugin = Freeform::getInstance();
+        $configuredValue = $this->isHtmlBlockTwigConfigManaged() ? $plugin->getSettings()->defaults->allowAdvancedHtmlBlockTwig : null;
         $plugin->setSettings($data);
 
         $allSettings = $plugin->getSettings()->toArray();
+        $mcpOverrides = SecurityPolicy::getConfigOverrides();
+        if (null !== $configuredValue || $mcpOverrides) {
+            // Saving other settings must not copy file overrides into Project Config.
+            $stored = \Craft::$app->getProjectConfig()->get('plugins.freeform.settings') ?? [];
+            if (null !== $configuredValue) {
+                $storedDefaults = new Defaults(ProjectConfigHelper::unpackAssociativeArray($stored['defaults'] ?? []));
+                $allSettings['defaults']['allowAdvancedHtmlBlockTwig'] = $storedDefaults->allowAdvancedHtmlBlockTwig;
+            }
 
-        return \Craft::$app->plugins->savePluginSettings($plugin, $allSettings);
+            if ($mcpOverrides) {
+                $allSettings = array_replace($allSettings, array_intersect_key([
+                    SecurityPolicy::ALLOW_WITHOUT_CONFIRMATION => \array_key_exists(SecurityPolicy::ALLOW_WITHOUT_CONFIRMATION, $stored)
+                        ? true === $stored[SecurityPolicy::ALLOW_WITHOUT_CONFIRMATION]
+                        : false === ($stored['requireMcpDestructiveConfirmation'] ?? null),
+                    SecurityPolicy::ALLOW_SUBMISSION_VALUES => true === ($stored[SecurityPolicy::ALLOW_SUBMISSION_VALUES] ?? null),
+                ], $mcpOverrides));
+            }
+        }
+
+        try {
+            return \Craft::$app->plugins->savePluginSettings($plugin, $allSettings);
+        } finally {
+            if (null !== $configuredValue) {
+                $plugin->getSettings()->defaults->allowAdvancedHtmlBlockTwig = $configuredValue;
+            }
+            foreach ($mcpOverrides as $setting => $value) {
+                $plugin->getSettings()->{$setting} = $value;
+            }
+        }
     }
 
     public function getPluginJsPath(): string

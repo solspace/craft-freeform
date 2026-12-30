@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields;
 
 use Solspace\Freeform\Attributes\Field\Type;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Field\FieldTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\Integrations\IntegrationTransformer;
 use Solspace\Freeform\Attributes\Property\Input;
@@ -19,7 +20,8 @@ use Solspace\Freeform\Fields\Interfaces\OptionsInterface;
 use Solspace\Freeform\Fields\Interfaces\SkipGibberishCheckInterface;
 use Solspace\Freeform\Fields\Interfaces\TextInterface;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\Currency\CurrencyOptionsGenerator;
-use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldInterface;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentTwigFieldInterface;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentTwigFieldTrait;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Helpers\HashHelper;
@@ -30,8 +32,10 @@ use Solspace\Freeform\Library\Helpers\HashHelper;
     iconPath: __DIR__.'/../icon.svg',
     previewTemplatePath: __DIR__.'/../Templates/stripe-field-preview.ejs',
 )]
-class StripeField extends AbstractField implements PaymentFieldInterface, SkipGibberishCheckInterface
+class StripeField extends AbstractField implements PaymentTwigFieldInterface, SkipGibberishCheckInterface
 {
+    use PaymentTwigFieldTrait;
+
     public const PAYMENT_TYPE_SINGLE = 'single';
     public const PAYMENT_TYPE_SUBSCRIPTION = 'subscription';
 
@@ -61,8 +65,9 @@ class StripeField extends AbstractField implements PaymentFieldInterface, SkipGi
     protected ?Stripe $integration = null;
 
     #[Translatable]
+    #[Flag('twig-diagnostics:payment')]
     #[Input\TextArea(
-        instructions: 'Enter a description for this payment. You can use the `form` object in twig.',
+        instructions: 'Enter a description for this payment. You can use standard Twig variables such as `form.name`.',
     )]
     protected string $description = 'Payment from "{{ form.name }}" form';
 
@@ -76,6 +81,7 @@ class StripeField extends AbstractField implements PaymentFieldInterface, SkipGi
 
     #[VisibilityFilter('properties.paymentType === "subscription"')]
     #[Translatable]
+    #[Flag('twig-diagnostics:payment')]
     #[Input\Text(
         label: 'Subscription Product Name',
         instructions: 'Enter the name of the product you want to subscribe to. You can use the `form` and `integration` objects in twig.',
@@ -204,6 +210,7 @@ class StripeField extends AbstractField implements PaymentFieldInterface, SkipGi
         order: 3,
     )]
     #[Translatable]
+    #[Flag('twig-diagnostics:payment')]
     #[Input\Text(
         label: 'Successful Payment Redirect',
         instructions: 'Enter a URL to redirect to after a successful payment. You can use the `form`, `submission` and `paymentIntent` objects in twig.',
@@ -212,6 +219,7 @@ class StripeField extends AbstractField implements PaymentFieldInterface, SkipGi
 
     #[Section('redirect')]
     #[Translatable]
+    #[Flag('twig-diagnostics:payment')]
     #[Input\Text(
         label: 'Failed Payment Redirect',
         instructions: 'Enter a URL to redirect to after a failed payment. You can use the `form` and `paymentIntent` objects in twig.',

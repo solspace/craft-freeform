@@ -387,7 +387,9 @@ class FreeformImporter
                     }
                 }
                 $formIntegration->metadata = json_encode((object) $metadata);
-                $formIntegration->save();
+                if (!$formIntegration->save() && $formIntegration->hasErrors('url')) {
+                    throw new \RuntimeException($formIntegration->getFirstError('url'));
+                }
 
                 $this->formIntegrationRecords[$formIntegration->uid] = $formIntegration;
             }
@@ -680,8 +682,11 @@ class FreeformImporter
 
             $record = $existingTemplates[$template->uid] ?? null;
             if ($record) {
-                if (ImportStrategy::TYPE_SKIP === $strategy) {
-                    $this->pdfTemplateTransferIdMap[$template->id] = $record->id;
+                if (ImportStrategy::TYPE_SKIP === $strategy || $record->hasAdvancedTwigApproval()) {
+                    $this->pdfTemplateTransferIdMap[$template->uid] = $record->id;
+                    if ($record->hasAdvancedTwigApproval() && ImportStrategy::TYPE_SKIP !== $strategy) {
+                        $this->sse->message('info', 'Keeping the existing advanced PDF template: '.$record->name);
+                    }
                     $this->sse->message('progress', 1);
 
                     continue;
@@ -807,12 +812,17 @@ class FreeformImporter
             $record->uid = $integration->uid;
             $record->name = $integration->name;
             $record->handle = $integration->handle;
+            if (!$record->isNewRecord && $record->class !== $integration->class) {
+                $record->allowAdvancedSlackTwig = false;
+            }
             $record->class = $integration->class;
             $record->metadata = $metadata;
             $record->type = $integration->type;
             $record->enabled = $integration->enabled;
 
-            $record->save();
+            if (!$record->save() && $record->hasErrors('url')) {
+                throw new \RuntimeException($record->getFirstError('url'));
+            }
 
             $this->integrationRecords[$integration->uid] = $record;
 

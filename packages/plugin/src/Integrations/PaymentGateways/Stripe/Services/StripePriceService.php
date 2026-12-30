@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services;
 
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\DynamicAmountService;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
@@ -101,13 +102,7 @@ class StripePriceService
             $productName = StripeField::DEFAULT_PRODUCT_NAME;
         }
 
-        $productName = $this->isolatedTwig->render(
-            $productName,
-            [
-                'form' => $form,
-                'integration' => $integration,
-            ],
-        );
+        $productName = PaymentFieldTwig::render($form, $field, $this->isolatedTwig, $productName, ['integration' => $integration], fallback: null);
 
         $product = $stripe
             ->products
@@ -119,15 +114,19 @@ class StripePriceService
         ;
 
         if (!$product) {
-            $product = $stripe->products->create(['name' => $productName]);
+            $product = $stripe->products->create(
+                ['name' => $productName],
+                ['idempotency_key' => 'freeform-product-'.hash('sha256', $productName)],
+            );
         }
 
         $lookupKey = "[{$product->id}]{$amount}{$currency}-{$interval}:{$intervalCount}";
 
         $price = $stripe
             ->prices
-            ->search([
-                'query' => "product: '{$product->id}' and lookup_key: '{$lookupKey}'",
+            ->all([
+                'product' => $product->id,
+                'lookup_keys' => [$lookupKey],
                 'limit' => 1,
             ])
             ->first()
@@ -136,16 +135,19 @@ class StripePriceService
         if (!$price) {
             $price = $stripe
                 ->prices
-                ->create([
-                    'product' => $product->id,
-                    'unit_amount' => $amount,
-                    'lookup_key' => "{$lookupKey}",
-                    'currency' => $currency,
-                    'recurring' => [
-                        'interval' => $interval,
-                        'interval_count' => $intervalCount,
+                ->create(
+                    [
+                        'product' => $product->id,
+                        'unit_amount' => $amount,
+                        'lookup_key' => $lookupKey,
+                        'currency' => $currency,
+                        'recurring' => [
+                            'interval' => $interval,
+                            'interval_count' => $intervalCount,
+                        ],
                     ],
-                ])
+                    ['idempotency_key' => 'freeform-price-'.hash('sha256', $lookupKey)],
+                )
             ;
         }
 

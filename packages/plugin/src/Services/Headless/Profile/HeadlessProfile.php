@@ -57,6 +57,11 @@ class HeadlessProfile
         throw new \Error('Cannot unset readonly property '.self::class.'::$'.$name);
     }
 
+    public function getCacheControl(): string
+    {
+        return $this->requiresSignedToken ? 'private, no-store' : $this->cache;
+    }
+
     /**
      * @param array<string, mixed> $config
      */

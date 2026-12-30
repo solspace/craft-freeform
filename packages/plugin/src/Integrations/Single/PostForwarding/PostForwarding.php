@@ -26,15 +26,26 @@ class PostForwarding extends BaseIntegration implements SingletonIntegrationInte
     use EnabledByDefaultTrait;
 
     public const EVENT_POST_FORWARDING = 'post-forwarding';
+    public const ADVANCED_DESTINATIONS = 'allowAdvancedPostForwardingDestinations';
 
     #[VisibilityFilter('enabled')]
     #[Flag(self::FLAG_ENV_SUGGEST)]
+    #[Flag('twig-diagnostics:post-forwarding')]
     #[Text(
         label: 'URL',
-        instructions: 'Enter the URL where the POST request should be sent. You can use Twig variables for `form` and `submission` to process the URL.',
+        instructions: 'Enter the URL that should receive the submission. Use `form` and `submission` Twig variables in the path or query string.',
         placeholder: 'https://example.com',
     )]
     protected string $url = '';
+
+    #[VisibilityFilter('enabled || values.allowAdvancedPostForwardingDestinations === true')]
+    #[Flag(self::FLAG_INSTANCE_ONLY)]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: 'Allow advanced forwarding destinations',
+        instructions: 'Allows private destinations and URLs whose host is set by Twig. Enable only for trusted forwarding setups. Standard Twig variables in the path and query string work with either setting.',
+    )]
+    protected bool $allowAdvancedPostForwardingDestinations = false;
 
     #[VisibilityFilter('enabled')]
     #[TextArea(
@@ -58,6 +69,11 @@ class PostForwarding extends BaseIntegration implements SingletonIntegrationInte
     public function getErrorTrigger(): string
     {
         return $this->getProcessedValue($this->errorTrigger);
+    }
+
+    public function allowsAdvancedDestinations(): bool
+    {
+        return $this->allowAdvancedPostForwardingDestinations;
     }
 
     public function isSendFiles(): bool

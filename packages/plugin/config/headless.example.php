@@ -43,11 +43,18 @@ return [
          */
 
         // Named manifest profiles (explicit, never inferred from integrations).
+        // After authorizing access, trusted Craft PHP code can issue a token for
+        // the current site with Craft::$container->get(
+        //     \Solspace\Freeform\Services\Headless\Profile\ProfileContextToken::class,
+        // )->issue('event-edit', ['eventId' => 42]);
+        // Send the token as X-Freeform-Context when loading and submitting the
+        // form. Use the same properties for both requests and renew the token
+        // from the trusted backend after 30 minutes if the form is still open.
         'profiles' => [
             'event-edit' => [
                 'form' => 'event',
                 'requiresAuth' => true,
-                'requiresSignedToken' => false, // When true, requires X-Freeform-Context / context.token (crypto verify Phase 2)
+                'requiresSignedToken' => false, // Require a valid 30-minute token issued by trusted server code.
                 'contextProvider' => null, // EventEditContext::class
                 'allowSubmit' => true,
                 'cache' => 'private, no-store',

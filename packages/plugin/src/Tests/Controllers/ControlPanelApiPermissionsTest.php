@@ -8,14 +8,19 @@ use craft\web\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Controllers\ExportController as BackupExportController;
 use Solspace\Freeform\Bundles\Export\SubmissionExportInterface;
+use Solspace\Freeform\Bundles\Fields\FavoritesProvider;
+use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\controllers\AbTestsController;
 use Solspace\Freeform\controllers\api\AutosuggestController;
+use Solspace\Freeform\controllers\api\fields\FavoritesController;
 use Solspace\Freeform\controllers\api\fields\GroupsController;
 use Solspace\Freeform\controllers\api\forms\LayoutController;
 use Solspace\Freeform\controllers\api\integrations\BaseBuilderIntegrationController;
 use Solspace\Freeform\controllers\BaseCpApiController;
+use Solspace\Freeform\controllers\export\NotificationsController as ExportNotificationsController;
 use Solspace\Freeform\controllers\export\ProfilesController;
 use Solspace\Freeform\controllers\export\QuickExportController;
 use Solspace\Freeform\controllers\SubmissionsController;
@@ -25,10 +30,13 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\Types\CRM\CRMIntegrationInterface;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
+use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
+use Solspace\Freeform\Services\Pro\ExportNotificationsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
 use yii\base\Action;
+use yii\base\Module;
 use yii\caching\ArrayCache;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
@@ -42,6 +50,9 @@ use yii\web\Response;
 #[CoversClass(LayoutController::class)]
 #[CoversClass(BackupExportController::class)]
 #[CoversClass(ProfilesController::class)]
+#[CoversClass(ExportNotificationsController::class)]
+#[CoversClass(ExportProfilesService::class)]
+#[CoversClass(FavoritesController::class)]
 #[CoversClass(QuickExportController::class)]
 #[CoversClass(SubmissionsController::class)]
 #[CoversClass(ExportCSVAction::class)]
@@ -246,9 +257,12 @@ class ControlPanelApiPermissionsTest extends TestCase
         $profile = $this->createPartialMock(ExportProfileModel::class, ['getForm']);
         $profile->formId = 42;
         $profile->method('getForm')->willReturn($form);
-        $forms = $this->createConfiguredMock(FormsService::class, ['getAllowedReadFormIds' => $canRead ? ['42'] : [12]]);
         $service = $this->createMock(ExportProfilesService::class);
         $service->method('getProfileById')->with(7)->willReturn($profile);
+        $guard = $service->expects(self::once())->method('requireReadableForm')->with(42, true);
+        if (!$canRead) {
+            $guard->willThrowException(new ForbiddenHttpException());
+        }
         $exporter = $this->createStub(SubmissionExportInterface::class);
         $service->expects($canRead ? self::once() : self::never())
             ->method('createProfileExporter')->with('csv', $profile)->willReturn($exporter)
@@ -256,11 +270,10 @@ class ControlPanelApiPermissionsTest extends TestCase
         $service->expects($canRead ? self::once() : self::never())->method('export')->with($exporter, $form);
         $controller = $this->getMockBuilder(ProfilesController::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getFormsService', 'getExportProfileService'])
+            ->onlyMethods(['getExportProfileService'])
             ->getMock()
         ;
         $controller->request = $request;
-        $controller->method('getFormsService')->willReturn($forms);
         $controller->method('getExportProfileService')->willReturn($service);
 
         if (!$canRead) {
@@ -268,6 +281,103 @@ class ControlPanelApiPermissionsTest extends TestCase
         }
 
         $controller->actionExport();
+    }
+
+    #[TestWith(['actionEdit'])]
+    #[TestWith(['actionSave'])]
+    #[TestWith(['actionDelete'])]
+    public function testProfileManagementRejectsProfilesForOtherForms(string $action): void
+    {
+        $request = $this->configureApp(true, [strtolower(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE)]);
+        $request->method('post')->willReturnMap([[null, null, []], ['profileId', null, 7]]);
+        $request->method('getRequiredBodyParam')->willReturnMap([['id', 7], ['formId', 12]]);
+        $profile = new ExportProfileModel(['id' => 7, 'formId' => 42]);
+        $service = $this->createPartialMock(ExportProfilesService::class, ['getProfileById', 'getReadableFormIds', 'save', 'deleteById']);
+        $service->method('getProfileById')->with(7)->willReturn($profile);
+        $service->method('getReadableFormIds')->willReturn([12]);
+        $service->expects(self::never())->method('save');
+        $service->expects(self::never())->method('deleteById');
+        $forms = $this->createStub(FormsService::class);
+        $forms->method('getFormById')->with(12)->willReturn($this->createStub(Form::class));
+        $controller = $this->createPartialMock(ProfilesController::class, ['getFormsService', 'getExportProfileService']);
+        $controller->method('getFormsService')->willReturn($forms);
+        $controller->method('getExportProfileService')->willReturn($service);
+        $controller->request = $request;
+
+        $this->expectException(ForbiddenHttpException::class);
+        'actionEdit' === $action ? $controller->actionEdit(7) : $controller->{$action}();
+    }
+
+    #[TestWith(['actionEdit'])]
+    #[TestWith(['actionSave'])]
+    #[TestWith(['actionDelete'])]
+    public function testExportNotificationManagementRejectsExistingSchedulesForOtherForms(string $action): void
+    {
+        $request = $this->configureApp(true, [strtolower(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE)]);
+        $request->method('post')->willReturnMap([[null, null, []], ['notificationId', null, 7]]);
+        $request->method('getRequiredBodyParam')->with('id')->willReturn(7);
+        $profile = new ExportProfileModel(['id' => 7, 'formId' => 42]);
+        $record = $this->createStub(ExportNotificationRecord::class);
+        $record->method('getProfile')->willReturn($profile);
+        $notifications = $this->createMock(ExportNotificationsService::class);
+        $notifications->expects(self::once())->method('getById')->with(7, 'actionSave' === $action)->willReturn($record);
+        $notifications->expects(self::never())->method('save');
+        $notifications->expects(self::never())->method('deleteById');
+        $profiles = $this->createPartialMock(ExportProfilesService::class, ['getReadableFormIds']);
+        $profiles->method('getReadableFormIds')->willReturn([12]);
+        $controller = $this->createPartialMock(ExportNotificationsController::class, ['getExportNotificationsService', 'getExportProfileService']);
+        $controller->method('getExportNotificationsService')->willReturn($notifications);
+        $controller->method('getExportProfileService')->willReturn($profiles);
+        $controller->request = $request;
+
+        $this->expectException(ForbiddenHttpException::class);
+        'actionEdit' === $action ? $controller->actionEdit(7) : $controller->{$action}();
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['recipients' => ['qa@example.test']]])]
+    public function testExportNotificationSaveRejectsMissingOrNonTextRecipients(array $post): void
+    {
+        $request = $this->configureApp(true, [strtolower(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE)]);
+        $request->method('post')->willReturnMap([[null, null, $post], ['notificationId', null, 7]]);
+        $profile = new ExportProfileModel(['id' => 7, 'formId' => 42]);
+        $record = $this->createStub(ExportNotificationRecord::class);
+        $record->method('getProfile')->willReturn($profile);
+        $notifications = $this->createMock(ExportNotificationsService::class);
+        $notifications->expects(self::once())->method('getById')->with(7, true)->willReturn($record);
+        $notifications->expects(self::never())->method('save');
+        $profiles = $this->createPartialMock(ExportProfilesService::class, ['getReadableFormIds']);
+        $profiles->method('getReadableFormIds')->willReturn([42]);
+        $controller = $this->createPartialMock(ExportNotificationsController::class, ['getExportNotificationsService', 'getExportProfileService']);
+        $controller->method('getExportNotificationsService')->willReturn($notifications);
+        $controller->method('getExportProfileService')->willReturn($profiles);
+        $controller->request = $request;
+
+        $this->expectException(BadRequestHttpException::class);
+        $controller->actionSave();
+    }
+
+    #[TestWith(['actionIndex', 'layout.favorite'])]
+    #[TestWith(['actionUpdate', 'layout.favoritesManager'])]
+    #[TestWith(['actionDelete', 'layout.favoritesManager'])]
+    public function testRestrictedFormEditorsCannotChangeSharedFavorites(string $action, string $setting): void
+    {
+        $request = $this->configureApp(true, [strtolower(Freeform::PERMISSION_FORMS_ACCESS)]);
+        $request->method('__get')->with('method')->willReturn('POST');
+        $request->expects(self::never())->method('post');
+        $limitedUser = $this->createMock(LimitedUserChecker::class);
+        $limitedUser->expects(self::once())->method('can')->with($setting)->willReturn(false);
+        $controller = $this->getMockBuilder(FavoritesController::class)->setConstructorArgs([
+            'favorites',
+            $this->createStub(Module::class),
+            ['request' => $request],
+            $this->createStub(FavoritesProvider::class),
+            $this->createStub(PropertyProvider::class),
+            $limitedUser,
+        ])->onlyMethods(['init'])->getMock();
+
+        $this->expectException(ForbiddenHttpException::class);
+        $controller->{$action}();
     }
 
     #[TestWith(['freeform', false])]
@@ -340,6 +450,16 @@ class ControlPanelApiPermissionsTest extends TestCase
             public function getUser(): User
             {
                 return $this->user;
+            }
+
+            public function getDb(): object
+            {
+                return new class {
+                    public function transaction(callable $callback): mixed
+                    {
+                        return $callback();
+                    }
+                };
             }
 
             public function getIsLive(): bool

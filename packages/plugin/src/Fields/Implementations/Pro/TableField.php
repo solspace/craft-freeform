@@ -26,6 +26,7 @@ use Solspace\Freeform\Fields\Interfaces\TableInterface;
 use Solspace\Freeform\Fields\Properties\Table\TableLayout;
 use Solspace\Freeform\Fields\Traits\EncryptionTrait;
 use Solspace\Freeform\Fields\Traits\MultipleValueTrait;
+use Solspace\Freeform\Fields\Traits\UploadLocationTwigTrait;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Attributes\TableAttributesCollection;
@@ -42,6 +43,7 @@ class TableField extends AbstractField implements MultiValueInterface, MultiDime
 {
     use EncryptionTrait;
     use MultipleValueTrait;
+    use UploadLocationTwigTrait;
 
     public const EVENT_COMPILE_TABLE_ATTRIBUTES = 'compile-table-attributes';
 

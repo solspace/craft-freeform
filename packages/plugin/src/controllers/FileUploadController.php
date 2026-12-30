@@ -4,6 +4,7 @@ namespace Solspace\Freeform\controllers;
 
 use craft\db\Query;
 use craft\elements\Asset;
+use craft\web\UploadedFile;
 use Solspace\Freeform\Bundles\Form\Context\Request\EditSubmissionContext;
 use Solspace\Freeform\Bundles\Form\Context\Session\SessionContext;
 use Solspace\Freeform\Bundles\Form\Security\FormSecret;
@@ -11,8 +12,11 @@ use Solspace\Freeform\Fields\Implementations\Pro\FileDragAndDropField;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\FileUploads\ClassicUploadQuota;
+use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
 use yii\web\BadRequestHttpException;
+use yii\web\HttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -64,56 +68,23 @@ class FileUploadController extends BaseController
             return $this->createErrorResponse(['Invalid file upload field used']);
         }
 
-        $parent = $field->getParentField();
-        if ($parent instanceof RepeaterField) {
-            if (!$token) {
-                return $this->createErrorResponse(['Invalid form used']);
-            }
-
-            $field->validate($form);
-            $pattern = addcslashes($parent->getHandle().'[rows][', '%_'.\chr(92))
-                .'%'.addcslashes(']['.$field->getUid().']', '%_'.\chr(92));
-            $total = (int) (new Query())
-                ->from(UnfinalizedFileRecord::TABLE)
-                ->where(['formToken' => $token])
-                ->andWhere(['like', 'fieldHandle', $pattern, false])
-                ->count()
-            ;
-            if ($total >= $parent->getMaximum() * $field->getFileCount()) {
-                return $this->createErrorResponse(['Too many files uploaded']);
-            }
+        if (!$token) {
+            return $this->createErrorResponse(['Invalid form used']);
         }
 
-        $totalUploaded = (int) (new Query())
-            ->select('id')
-            ->from(UnfinalizedFileRecord::TABLE)
-            ->where([
-                'fieldHandle' => $handle,
-                'formToken' => $token,
-            ])
-            ->count()
-        ;
-
-        if ($totalUploaded >= $field->getFileCount()) {
-            return $this->createErrorResponse(['Too many files uploaded']);
+        // A repeater's upload allowance spans every row, so lock the entire form token.
+        $app = \Craft::$app;
+        $lock = 'freeform-classic-file-token-'.hash('sha256', $token);
+        $mutex = $app->getMutex();
+        if (!$mutex->acquire($lock, 5)) {
+            return $this->createErrorResponse(['Another file upload is in progress. Please try again.'], 429);
         }
 
-        if (!$field->isValid()) {
-            return $this->createErrorResponse($field->getErrors());
+        try {
+            return $app->getDb()->useMaster(fn () => $this->storeUpload($form, $field, $token, $handle));
+        } finally {
+            $mutex->release($lock);
         }
-
-        $asset = $this->getFilesService()->uploadDragAndDropFile($field, $form);
-        if (!$asset) {
-            return $this->createErrorResponse($field->getErrors());
-        }
-
-        return $this->asJson([
-            'id' => $asset->uid,
-            'name' => $asset->getFilename(),
-            'extension' => $asset->getExtension(),
-            'size' => $asset->getFormattedSize(1),
-            'preview' => $this->getFilesService()->getOptimizedPhotoPreview($asset, $field),
-        ]);
     }
 
     public function actionDelete(): Response
@@ -195,6 +166,93 @@ class FileUploadController extends BaseController
         }
 
         return $this->createErrorResponse(['File doesn\'t exist.']);
+    }
+
+    private function storeUpload(Form $form, FileDragAndDropField $field, string $token, string $handle): Response
+    {
+        $parent = $field->getParentField();
+        if ($parent instanceof RepeaterField) {
+            $field->validate($form);
+            $pattern = addcslashes($parent->getHandle().'[rows][', '%_'.\chr(92))
+                .'%'.addcslashes(']['.$field->getUid().']', '%_'.\chr(92));
+            $total = (int) (new Query())
+                ->from(UnfinalizedFileRecord::TABLE)
+                ->where(['formToken' => $token])
+                ->andWhere(['like', 'fieldHandle', $pattern, false])
+                ->noCache()
+                ->count()
+            ;
+            if ($total >= $parent->getMaximum() * $field->getFileCount()) {
+                return $this->createErrorResponse(['Too many files uploaded']);
+            }
+        }
+
+        $totalUploaded = (int) (new Query())
+            ->select('id')
+            ->from(UnfinalizedFileRecord::TABLE)
+            ->where([
+                'fieldHandle' => $handle,
+                'formToken' => $token,
+            ])
+            ->noCache()
+            ->count()
+        ;
+
+        if ($totalUploaded >= $field->getFileCount()) {
+            return $this->createErrorResponse(['Too many files uploaded']);
+        }
+
+        if (!$field->isValid()) {
+            return $this->createErrorResponse($field->getErrors());
+        }
+
+        $upload = UploadedFile::getInstanceByName($field->getHandle(), ensureTempFileExists: false);
+        if ($upload && !$upload->getHasError() && ($limited = $this->checkUploadQuota((int) $upload->size))) {
+            return $limited;
+        }
+
+        $asset = $this->getFilesService()->uploadDragAndDropFile($field, $form);
+        if (!$asset) {
+            return $this->createErrorResponse($field->getErrors());
+        }
+
+        return $this->asJson([
+            'id' => $asset->uid,
+            'name' => $asset->getFilename(),
+            'extension' => $asset->getExtension(),
+            'size' => $asset->getFormattedSize(1),
+            'preview' => $this->getFilesService()->getOptimizedPhotoPreview($asset, $field),
+        ]);
+    }
+
+    private function checkUploadQuota(int $bytes): ?Response
+    {
+        $app = \Craft::$app;
+        $userId = $app->getUser()->getId();
+        $requester = $userId ? 'user-'.$userId : 'ip-'.$app->getRequest()->getUserIP();
+        $settings = $this->getSettingsService()->getSettingsModel();
+        $fileLimit = max(1, (int) $settings->classicUploadMaxFiles ?: Settings::DEFAULT_CLASSIC_UPLOAD_MAX_FILES);
+        $sizeLimitMiB = min(1048576, max(1, (int) $settings->classicUploadMaxMiB ?: Settings::DEFAULT_CLASSIC_UPLOAD_MAX_MIB));
+        $byteLimit = $sizeLimitMiB * 1048576;
+
+        if ($bytes > $byteLimit) {
+            return $this->createErrorResponse([Freeform::t('This file exceeds the upload size limit.')], 413);
+        }
+
+        try {
+            $retryAfter = (new ClassicUploadQuota($app->getCache(), $app->getMutex()))->reserve($requester, $bytes, $fileLimit, $byteLimit);
+        } catch (HttpException $exception) {
+            return $this->createErrorResponse([Freeform::t('File uploads are temporarily unavailable.')], $exception->statusCode);
+        }
+
+        if (!$retryAfter) {
+            return null;
+        }
+
+        $response = $this->createErrorResponse([Freeform::t('Upload limit reached. Please try again later.')], 429);
+        $response->getHeaders()->set('Retry-After', (string) $retryAfter);
+
+        return $response;
     }
 
     private function getUploadField(Form $form, mixed $handle): ?FileDragAndDropField

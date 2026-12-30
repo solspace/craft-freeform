@@ -67,7 +67,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
     #[Input\Checkboxes(
         label: 'File Kinds',
         instructions: 'Select the file kinds that are allowed to be uploaded.',
-        order: 3,
+        order: 4,
         selectAll: true,
         columns: 2,
         options: FileKindsOptionsGenerator::class,
@@ -78,7 +78,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
     #[DefaultValue('props.file.maxFileSizeKB')]
     #[Input\Integer(
         label: 'Maximum File Size',
-        order: 4,
+        order: 5,
         unit: 'KB',
     )]
     protected int $maxFileSizeKB = self::DEFAULT_MAX_FILESIZE_KB;
@@ -87,6 +87,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
     #[DefaultValue('props.file.count')]
     #[Input\Integer(
         label: 'Max Files',
+        order: 3,
         unit: 'files',
     )]
     protected int $fileCount = self::DEFAULT_FILE_COUNT;
@@ -96,7 +97,7 @@ class FileUploadField extends AbstractField implements MultiValueInterface, File
     #[Input\Boolean(
         label: 'Show Upload Requirements',
         instructions: 'Display the allowed file kinds, maximum number of files, and maximum size beneath the upload field.',
-        order: 5,
+        order: 6,
     )]
     protected bool $showUploadRequirements = false;
 

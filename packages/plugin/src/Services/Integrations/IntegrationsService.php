@@ -35,6 +35,8 @@ use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Jobs\FormJobInterface;
 use Solspace\Freeform\Library\Cache\Memo;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
@@ -349,7 +351,7 @@ class IntegrationsService extends BaseService
         $record->save();
     }
 
-    public function save(IntegrationModel $model, IntegrationInterface $integration, bool $triggerEvents = false): bool
+    public function save(IntegrationModel $model, IntegrationInterface $integration, bool $triggerEvents = false, ?bool $allowAdvancedSlackTwig = null): bool
     {
         try {
             $integration->onBeforeSave();
@@ -404,6 +406,11 @@ class IntegrationsService extends BaseService
         $record->name = $model->name;
         $record->handle = $model->handle;
         $record->type = $model->type;
+        if ($integration instanceof Slack && null !== $allowAdvancedSlackTwig) {
+            $record->allowAdvancedSlackTwig = $allowAdvancedSlackTwig;
+        } elseif (!$isNew && $record->class !== $model->class) {
+            $record->allowAdvancedSlackTwig = false;
+        }
         $record->class = $model->class;
         $record->metadata = $model->metadata;
 
@@ -427,6 +434,7 @@ class IntegrationsService extends BaseService
 
                 if (!$record->save(false)) {
                     $transaction?->rollBack();
+                    $model->addErrors($record->getErrors());
 
                     return false;
                 }
@@ -447,7 +455,12 @@ class IntegrationsService extends BaseService
                     $this->trigger(self::EVENT_AFTER_SAVE, new SaveEvent($model, $integration, $isNew));
                 }
 
-                $this->cacheIntegrationModel($model);
+                if ($integration instanceof Slack) {
+                    // A normal edit can overlap an administrator changing the separate approval column.
+                    $this->clearIntegrationModelCache();
+                } else {
+                    $this->cacheIntegrationModel($model);
+                }
 
                 return true;
             } catch (\Exception $e) {
@@ -545,6 +558,11 @@ class IntegrationsService extends BaseService
             }
 
             $handle = $property->handle;
+            if ($integration instanceof Slack && Slack::ADVANCED_TWIG === $handle) {
+                unset($model->metadata[$handle]);
+
+                continue;
+            }
             $instanceProperty = $reflection->getProperty($handle);
 
             $value = $instanceProperty->getValue($integration);
@@ -651,7 +669,7 @@ class IntegrationsService extends BaseService
             /** @var FormIntegrationRecord[] $formIntegrationRecords */
             $formIntegrationRecords = $query->all();
 
-            $integrations = $this->applyFormOverrides($integrations, $formIntegrationRecords);
+            $integrations = $this->applyFormOverrides($integrations, $formIntegrationRecords, $form?->getAdvancedPostForwardingIntegrationId());
 
             $integrationObjects = array_map(
                 static fn (IntegrationModel $record) => $record->getIntegrationObject(),
@@ -694,7 +712,7 @@ class IntegrationsService extends BaseService
      *
      * @throws \Exception
      */
-    public function applyFormOverrides(array $integrations, array $formIntegrationRecords): array
+    public function applyFormOverrides(array $integrations, array $formIntegrationRecords, ?int $advancedPostForwardingIntegrationId = null): array
     {
         foreach ($integrations as $key => $integration) {
             $integration = clone $integration;
@@ -724,6 +742,9 @@ class IntegrationsService extends BaseService
                 $integration->metadata,
                 $metadata,
             );
+            if (is_a($integration->class, PostForwarding::class, true)) {
+                $integration->metadata[PostForwarding::ADVANCED_DESTINATIONS] = (int) $integration->id === $advancedPostForwardingIntegrationId;
+            }
         }
 
         return $integrations;
@@ -821,6 +842,7 @@ class IntegrationsService extends BaseService
                     'integration.handle',
                     'integration.type',
                     'integration.class',
+                    'integration.allowAdvancedSlackTwig',
                     'integration.metadata',
                 ]
             )

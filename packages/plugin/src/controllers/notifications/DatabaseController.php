@@ -4,6 +4,7 @@ namespace Solspace\Freeform\controllers\notifications;
 
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Resources\Bundles\NotificationIndexBundle;
 use Solspace\Freeform\Services\Notifications\NotificationDatabaseService;
@@ -35,9 +36,14 @@ class DatabaseController extends AbstractNotificationsController
         );
     }
 
-    public function actionCreate(): Response
+    public function actionCreate(?NotificationTemplateRecord $notification = null): Response
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
+
+        $title = Freeform::t('Create a new email notification template');
+        if (null !== $notification) {
+            return $this->renderEditForm($notification, $title);
+        }
 
         $settingsModel = Freeform::getInstance()->settings->getSettingsModel();
 
@@ -50,16 +56,14 @@ class DatabaseController extends AbstractNotificationsController
         $record->fromEmail = $settingsModel->defaultFromEmail ?: '{{ general.systemEmail }}';
         $record->fromName = $settingsModel->defaultFromName ?: '{{ general.systemName }}';
 
-        $title = Freeform::t('Create a new email notification template');
-
         return $this->renderEditForm($record, $title);
     }
 
-    public function actionEdit(string $id): Response
+    public function actionEdit(string $id, ?NotificationTemplateRecord $notification = null): Response
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
 
-        $record = $this->getService()->getById($id);
+        $record = $notification ?? $this->getService()->getById($id);
 
         if (!$record) {
             throw new HttpException(
@@ -91,6 +95,7 @@ class DatabaseController extends AbstractNotificationsController
         $record->dateCreated = null;
         $record->dateUpdated = null;
         $record->uid = null;
+        $record->setAttribute(AdvancedTwig::ATTRIBUTE, false);
 
         while (true) {
             $handle = $record->handle;

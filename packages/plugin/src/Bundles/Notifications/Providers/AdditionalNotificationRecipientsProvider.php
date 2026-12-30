@@ -10,6 +10,7 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
@@ -45,7 +46,7 @@ class AdditionalNotificationRecipientsProvider
         }
 
         foreach ($this->getConfigurations($form) as $configuration) {
-            $keys = $this->addChoices($choices, $configuration['recipients'], $configuration['notification']->getName(), $variables);
+            $keys = $this->addChoices($choices, $configuration['recipients'], $configuration['notification']->getName(), $variables, form: $form);
             if ($configuration['template']) {
                 $templateName = $configuration['template']->getName();
                 $formPrefix = $form->getName().' - ';
@@ -75,7 +76,7 @@ class AdditionalNotificationRecipientsProvider
         $notifications = [];
         foreach ($this->getConfigurations($form) as $configuration) {
             $choices = [];
-            $this->addChoices($choices, $configuration['recipients'], '', $variables);
+            $this->addChoices($choices, $configuration['recipients'], '', $variables, form: $form);
             if (!array_intersect_key($choices, $selected)) {
                 continue;
             }
@@ -88,7 +89,7 @@ class AdditionalNotificationRecipientsProvider
             }
 
             $choices = [];
-            $this->addChoices($choices, $event->getRecipients(), '', $variables);
+            $this->addChoices($choices, $event->getRecipients(), '', $variables, form: $form);
             $emails = array_column(array_intersect_key($choices, $selected), 'email');
             if ($emails) {
                 $notifications[] = [
@@ -180,7 +181,11 @@ class AdditionalNotificationRecipientsProvider
 
     private function getVariables(Form $form): array
     {
-        $variables = ['form' => $form, 'allFields' => $form->getLayout()->getFields()];
+        $fields = $form->getLayout()->getFields();
+        $variables = [
+            'form' => $form,
+            'allFields' => $form->allowsLegacyTwig(FormTwigScope::ManualRecipients) ? $fields : iterator_to_array($fields),
+        ];
         foreach ($form->getLayout()->getFields() as $field) {
             $variables[$field->getHandle()] = $field;
         }
@@ -188,15 +193,15 @@ class AdditionalNotificationRecipientsProvider
         return $variables;
     }
 
-    private function addChoices(array &$choices, RecipientCollection $recipients, string $source, array $variables = [], string $sourceType = 'notification'): array
+    private function addChoices(array &$choices, RecipientCollection $recipients, string $source, array $variables = [], string $sourceType = 'notification', ?Form $form = null): array
     {
         $keys = [];
         $sourceDetail = ['label' => $source, 'type' => $sourceType];
         foreach ($recipients as $recipient) {
             $email = $recipient->getEmail();
-            if ($recipient->isTemplate() && $variables) {
+            if ($recipient->isTemplate() && $form) {
                 try {
-                    $email = $this->twig->render($email, $variables);
+                    $email = FormTwigScope::ManualRecipients->render($form, $this->twig, $email, $variables);
                 } catch (Error) {
                     // An invalid configured template should not prevent manual sending.
                     continue;

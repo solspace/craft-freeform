@@ -106,13 +106,10 @@ class FileUploadValidation extends FeatureBundle
     private function validateGQL(Form $form, FileUploadField $field): void
     {
         $uploadedFiles = 0;
-        $uploadErrors = [];
-
         $handle = $field->getHandle();
 
         $validExtensions = $this->filesService->getValidExtensions($field);
         $arguments = $form->getGraphQLArguments();
-        $filesService = $this->filesService;
 
         if (isset($arguments[$handle])) {
             $fileCount = \count($arguments[$handle]);
@@ -126,65 +123,54 @@ class FileUploadValidation extends FeatureBundle
                 );
             }
 
-            foreach ($arguments[$handle] as &$fileUpload) {
+            foreach ($fileCount <= $field->getFileCount() ? $arguments[$handle] : [] as $index => $fileUpload) {
                 if (!empty($fileUpload['fileData'])) {
-                    $matches = $filesService->extractBase64String($fileUpload);
-                    $fileData = base64_decode($matches['data']);
+                    $matches = $this->filesService->extractBase64String($fileUpload);
 
-                    if ($fileData) {
-                        if (empty($fileUpload['filename'])) {
-                            // Make up a filename
-                            $extension = null;
+                    try {
+                        $this->filesService->decodeBase64Upload($matches['data'] ?? '', $field->getMaxFileSizeBytes());
+                    } catch (\InvalidArgumentException $exception) {
+                        $field->addError($exception->getMessage());
 
-                            if (FileHelper::isMimeTypeCheckEnabled() && !empty($matches['type'])) {
-                                try {
-                                    $extension = FileHelper::getExtensionByMimeType($matches['type']);
-                                } catch (InvalidArgumentException) {
-                                }
+                        continue;
+                    }
 
-                                if (!$extension) {
-                                    $field->addError(
-                                        Freeform::t(
-                                            'Unknown file type provided: {type}',
-                                            ['type' => $matches['type']]
-                                        )
-                                    );
-                                }
+                    if (empty($fileUpload['filename'])) {
+                        // Make up a filename
+                        $extension = null;
+
+                        if (FileHelper::isMimeTypeCheckEnabled() && !empty($matches['type'])) {
+                            try {
+                                $extension = FileHelper::getExtensionByMimeType($matches['type']);
+                            } catch (InvalidArgumentException) {
                             }
 
-                            $fileUpload['filename'] = 'Upload.'.$extension;
+                            if (!$extension) {
+                                $field->addError(
+                                    Freeform::t(
+                                        'Unknown file type provided: {type}',
+                                        ['type' => $matches['type']]
+                                    )
+                                );
+                            }
                         }
 
-                        $filename = Assets::prepareAssetName($fileUpload['filename']);
-                        $extension = pathinfo($filename, \PATHINFO_EXTENSION);
-
-                        // Valid the extension
-                        if (!\in_array(strtolower($extension), $validExtensions, true)) {
-                            $field->addError(
-                                Freeform::t(
-                                    "'{extension}' is not an allowed file extension",
-                                    ['extension' => $extension]
-                                )
-                            );
-                        }
-
-                        // Cannot get the file size without moving to temp folder
-                        $tempPath = $filesService->moveToBase64FileTempFolder($fileUpload, $extension);
-                        $fileSizeKB = ceil(filesize($tempPath) / 1024);
-
-                        if ($fileSizeKB > $field->getMaxFileSizeKB()) {
-                            $field->addError(
-                                Freeform::t(
-                                    'You tried uploading {fileSize}KB, but the maximum file upload size is {maxFileSize}KB',
-                                    ['fileSize' => $fileSizeKB, 'maxFileSize' => $field->getMaxFileSizeKB()]
-                                )
-                            );
-                        }
-
-                        ++$uploadedFiles;
-                    } else {
-                        $field->addError(Freeform::t('Invalid file data provided'));
+                        $fileUpload['filename'] = 'Upload.'.$extension;
                     }
+
+                    $filename = Assets::prepareAssetName($fileUpload['filename']);
+                    $extension = pathinfo($filename, \PATHINFO_EXTENSION);
+
+                    if (!\in_array(strtolower($extension), $validExtensions, true)) {
+                        $field->addError(
+                            Freeform::t(
+                                "'{extension}' is not an allowed file extension",
+                                ['extension' => $extension]
+                            )
+                        );
+                    }
+
+                    ++$uploadedFiles;
                 } elseif (!empty($fileUpload['url'])) {
                     try {
                         $this->remoteUrlValidator->validate($fileUpload['url']);
@@ -217,6 +203,8 @@ class FileUploadValidation extends FeatureBundle
 
                     ++$uploadedFiles;
                 }
+
+                $arguments[$handle][$index] = $fileUpload;
             }
         }
 
@@ -224,11 +212,11 @@ class FileUploadValidation extends FeatureBundle
             $field->addError(Freeform::t('This field is required'));
         }
 
-        if ($uploadErrors) {
+        if ($field->hasErrors()) {
             FileUploadAssetBundle::$filesUploaded[$handle] = null;
         }
 
-        FileUploadAssetBundle::$filesUploadedErrors[$handle] = $uploadErrors;
+        FileUploadAssetBundle::$filesUploadedErrors[$handle] = $field->hasErrors();
 
         $form->setGraphQLArguments($arguments);
     }

@@ -1,7 +1,5 @@
 import { Breadcrumb } from "@components/breadcrumbs/breadcrumbs";
 import { useQueryFormSettings } from "@ff-client/queries/forms";
-import type { FormSettingNamespace } from "@ff-client/types/forms";
-import type { Section } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
 import { lazy, Suspense } from "react";
@@ -29,18 +27,11 @@ export const SettingsEditor: React.FC = () => {
     return null;
   }
 
-  let selectedNamespace: FormSettingNamespace;
-  let selectedSection: Section;
-  data.forEach((namespace) => {
-    namespace.sections.forEach((section) => {
-      if (section.handle === sectionHandle) {
-        selectedNamespace = namespace;
-        selectedSection = section;
-      }
-    });
-  });
+  const selectedSection = data
+    .flatMap((namespace) => namespace.sections)
+    .find((section) => section.handle === sectionHandle);
 
-  if (!selectedNamespace || !selectedSection) {
+  if (!selectedSection) {
     if (sectionHandle === TAB_EMBED) {
       return <FormEmbed />;
     }
@@ -58,8 +49,6 @@ export const SettingsEditor: React.FC = () => {
     return null;
   }
 
-  const { properties } = selectedNamespace;
-
   return (
     <FormSettingsContainer>
       <Breadcrumb
@@ -67,20 +56,22 @@ export const SettingsEditor: React.FC = () => {
         label={selectedSection.label}
         url={currentPath.pathname}
       />
-      <SectionHeader>{translate(selectedSection?.label)}</SectionHeader>
+      <SectionHeader>{translate(selectedSection.label)}</SectionHeader>
 
       <SectionContainer>
-        {properties
-          .filter((property) => property.section === selectedSection?.handle)
-          .filter((property) => property.handle !== "allowHtmlEmbeds")
-          .filter((property) => property.visible)
-          .map((property) => (
-            <FieldComponent
-              key={property.handle}
-              namespace={selectedNamespace.handle}
-              property={property}
-            />
-          ))}
+        {data.flatMap((namespace) =>
+          namespace.properties
+            .filter((property) => property.section === selectedSection.handle)
+            .filter((property) => property.handle !== "allowHtmlEmbeds")
+            .filter((property) => property.visible)
+            .map((property) => (
+              <FieldComponent
+                key={`${namespace.handle}.${property.handle}`}
+                namespace={namespace.handle}
+                property={property}
+              />
+            )),
+        )}
       </SectionContainer>
     </FormSettingsContainer>
   );

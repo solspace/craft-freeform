@@ -2,10 +2,17 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\Controllers;
 
+use craft\helpers\UrlHelper;
+use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCallbackService;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Records\SavedFormRecord;
 use Stripe\PaymentIntent;
+use Twig\Error\Error as TwigError;
+use yii\web\ConflictHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -57,7 +64,7 @@ class CallbackController extends BaseStripeController
             'formId' => $form->getId(),
         ]);
 
-        $this->callbackService->handleSavedForm(
+        $finalized = $this->callbackService->handleSavedForm(
             $form,
             $integration,
             $field,
@@ -65,25 +72,39 @@ class CallbackController extends BaseStripeController
             $savedForm,
         );
 
-        $defaultUrl = $form->getSettings()->getBehavior()->returnUrl;
-        $successUrl = $field->getRedirectSuccess() ?: $defaultUrl;
-        $failedUrl = $field->getRedirectFailed() ?: $defaultUrl;
-
         if (PaymentIntent::STATUS_SUCCEEDED === $paymentIntent->status) {
-            return $this->redirect(
-                $this->isolatedTwig->render($successUrl, [
-                    'form' => $form,
-                    'submission' => $form->getSubmission(),
-                    'paymentIntent' => $paymentIntent,
-                ])
-            );
+            if (!$finalized) {
+                throw new ConflictHttpException(Freeform::t('Your payment was received and needs review. Please contact the site owner before trying again.'));
+            }
+
+            return $this->redirect($this->resolveRedirect($form, $field, $field->getRedirectSuccess(), [
+                'submission' => $form->getSubmission(),
+                'paymentIntent' => $paymentIntent,
+            ]));
         }
 
-        return $this->redirect(
-            $this->isolatedTwig->render($failedUrl, [
-                'form' => $form,
-                'paymentIntent' => $paymentIntent,
-            ])
-        );
+        if (\in_array($paymentIntent->status, [PaymentIntent::STATUS_PROCESSING, PaymentIntent::STATUS_REQUIRES_CAPTURE], true)) {
+            throw new ConflictHttpException(Freeform::t('Your payment is still pending. Please contact the site owner before trying again.'));
+        }
+
+        return $this->redirect($this->resolveRedirect($form, $field, $field->getRedirectFailed(), ['paymentIntent' => $paymentIntent]));
+    }
+
+    private function resolveRedirect(Form $form, StripeField $field, string $override, array $variables): string
+    {
+        if ('' !== trim($override)) {
+            $url = trim(PaymentFieldTwig::render($form, $field, $this->isolatedTwig, $override, $variables));
+            if ('' !== $url) {
+                return $url;
+            }
+        }
+
+        try {
+            $url = $this->getFormsService()->renderReturnUrlTwig($form, $form->getReturnUrl(), PaymentFieldTwig::publicVariables($variables));
+        } catch (TwigError) {
+            $url = null;
+        }
+
+        return $url ?? UrlHelper::siteUrl(siteId: $form->getSiteId());
     }
 }

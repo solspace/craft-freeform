@@ -8,6 +8,8 @@ class NotificationEditorBundle extends AbstractFreeformAssetBundle
     {
         return [
             'css/cp/notifications/editor.css',
+            'css/cp/admin-toggle.css',
+            'css/cp/twig-diagnostics.css',
         ];
     }
 
@@ -17,6 +19,7 @@ class NotificationEditorBundle extends AbstractFreeformAssetBundle
             'js/external/ace@1.41.0/ace.min.js',
             'js/external/ace@1.41.0/mode-twig.min.js',
             'js/external/ace@1.41.0/theme-textmate.min.js',
+            'js/scripts/cp/twig-diagnostics.js',
         ];
     }
 }

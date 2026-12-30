@@ -3,8 +3,10 @@
 namespace Solspace\Freeform\Tests\Library\Export;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
+use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportRawCsv;
 use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Implementations\TextareaField;
@@ -13,8 +15,41 @@ use Solspace\Freeform\Fields\Properties\Table\TableLayout;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
 
 #[CoversClass(ExportCsv::class)]
+#[CoversClass(ExportRawCsv::class)]
 class ExportCsvTest extends BaseExportTestingCase
 {
+    #[TestWith(['=Report', "\t=Report"])]
+    #[TestWith(['+1 204 555 0110', "\t+1 204 555 0110"])]
+    #[TestWith(['-contract', "\t-contract"])]
+    #[TestWith(['@name', "\t@name"])]
+    #[TestWith(["\u{FEFF} ＝Report", "\t\u{FEFF} ＝Report"])]
+    #[TestWith(["\r\nNotes", "'\r\nNotes"])]
+    #[TestWith(['Ordinary; "quoted" text', 'Ordinary; "quoted" text'])]
+    #[TestWith([-42, "\t-42"])]
+    public function testDefaultCsvProtectsSpreadsheetTextAndRawCsvKeepsTheOriginalValue(mixed $value, string $protected): void
+    {
+        $descriptors = (new FieldDescriptorCollection())->add(new FieldDescriptor('title', '=Heading'));
+        $this->generateSubmissions([['title' => $value]]);
+
+        $exporter = new ExportCsv($this->formMock, $this->queryMock, $descriptors);
+        $exporter->export($this->resourceMock);
+        rewind($this->resourceMock);
+        self::assertSame("\"\t=Heading\"\n", fgets($this->resourceMock));
+        self::assertSame([$protected], fgetcsv($this->resourceMock, escape: ''));
+        if (\is_string($value) && str_contains($value, ';')) {
+            rewind($this->resourceMock);
+            fgets($this->resourceMock);
+            self::assertSame([$protected], fgetcsv($this->resourceMock, separator: ';', escape: ''));
+        }
+
+        rewind($this->resourceMock);
+        ftruncate($this->resourceMock, 0);
+        (new ExportRawCsv($this->formMock, $this->queryMock, $descriptors))->export($this->resourceMock);
+        rewind($this->resourceMock);
+        self::assertSame(['=Heading'], fgetcsv($this->resourceMock, escape: '\\'));
+        self::assertSame([(string) $value], fgetcsv($this->resourceMock, escape: '\\'));
+    }
+
     public function testEmptyExport(): void
     {
         $exporter = new ExportCsv($this->formMock, $this->queryMock, new FieldDescriptorCollection());

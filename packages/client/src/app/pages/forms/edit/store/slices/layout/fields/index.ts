@@ -79,6 +79,9 @@ export const fieldsSlice = createSlice({
       fieldType.properties.forEach((prop) => {
         properties[prop.handle] = prop.value;
       });
+      if (Object.hasOwn(properties, "allowAdvancedPaymentTwig")) {
+        properties.allowAdvancedPaymentTwig = false;
+      }
 
       if (!properties.label) {
         const count = state.filter(
@@ -138,6 +141,8 @@ export const fieldsSlice = createSlice({
       );
 
       const properties = { ...field.properties };
+      delete properties.allowAdvancedUploadLocationTwig;
+      delete properties.allowAdvancedPaymentTwig;
 
       const originalHandle = String(properties.handle || "field").replace(
         /_\d+$/,

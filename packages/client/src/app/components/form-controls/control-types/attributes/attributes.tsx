@@ -1,6 +1,8 @@
 import { useRenderContext } from "@components/form-controls/context/render.context";
 import { Control } from "@components/form-controls/control";
+import { FormErrorList } from "@components/form-controls/error-list";
 import { PreviewableComponent } from "@components/form-controls/preview/previewable-component";
+import { TwigReadOnly } from "@components/form-controls/twig-read-only";
 import type { ControlType } from "@components/form-controls/types";
 import { useDebounce } from "@ff-client/hooks/use-debounce";
 import type { AttributeProperty } from "@ff-client/types/properties";
@@ -13,6 +15,7 @@ import { cleanAttributes } from "./attributes.operations";
 import { AttributePreview } from "./attributes.preview";
 import type {
   AttributeCollection,
+  AttributeTwigEditing,
   EditableAttributeCollection,
 } from "./attributes.types";
 
@@ -43,9 +46,14 @@ const convertFromEditable = (
 const Attributes: React.FC<ControlType<AttributeProperty>> = ({
   value: attributes,
   property,
+  errors,
   updateValue,
+  context,
 }) => {
   const { size } = useRenderContext();
+  const twigEditing = (
+    context as { attributeTwigEditing?: AttributeTwigEditing }
+  )?.attributeTwigEditing;
   const [editableAttributes, setEditableAttributes] = useState(
     convertToEditable(attributes),
   );
@@ -69,33 +77,52 @@ const Attributes: React.FC<ControlType<AttributeProperty>> = ({
   }, [attributes]);
 
   const preview = (
-    <PreviewableComponent
-      preview={
-        <AttributePreview property={property} attributes={editableAttributes} />
-      }
-      onAfterEdit={() => {
-        const cleaned = convertFromEditable(
-          cleanAttributes(editableAttributes),
-        );
-
-        if (!isEqual(cleaned, attributes)) {
-          updateValue(cleaned);
+    <div>
+      <PreviewableComponent
+        preview={
+          <AttributePreview
+            property={property}
+            attributes={editableAttributes}
+          />
         }
-      }}
-    >
-      <AttributesEditor
-        property={property}
-        attributes={editableAttributes}
-        updateValue={setEditableAttributes}
-      />
-    </PreviewableComponent>
+        onAfterEdit={() => {
+          const cleaned = convertFromEditable(
+            cleanAttributes(editableAttributes),
+          );
+
+          if (!isEqual(cleaned, attributes)) {
+            updateValue(cleaned);
+          }
+        }}
+      >
+        <AttributesEditor
+          property={property}
+          attributes={editableAttributes}
+          updateValue={setEditableAttributes}
+          errors={errors}
+          twigEditing={twigEditing}
+        />
+      </PreviewableComponent>
+      {Object.keys(twigEditing?.locked ?? {}).length > 0 && (
+        <TwigReadOnly message="Attributes with advanced Twig are read only. Ask an admin to make changes." />
+      )}
+    </div>
   );
 
   if (size === "small") {
-    return preview;
+    return (
+      <>
+        {preview}
+        <FormErrorList errors={errors} role="alert" />
+      </>
+    );
   }
 
-  return <Control property={property}>{preview}</Control>;
+  return (
+    <Control property={property} errors={errors}>
+      {preview}
+    </Control>
+  );
 };
 
 export default Attributes;

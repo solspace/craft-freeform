@@ -44,4 +44,16 @@ class SampleDataServiceTest extends TestCase
         self::assertSame('Sentences', $byId['sentences']['label']);
         self::assertSame(3, preg_match_all('/[.!?](?:\s|$)/u', $byId['sentences']['value']));
     }
+
+    public function testPreviewResolvesPickerTokensAndKeepsSurroundingText(): void
+    {
+        $samples = new SampleDataService();
+
+        self::assertMatchesRegularExpression('/^Hello .+!$/u', $samples->renderPickerDefault('Hello {{ faker.firstName|raw }}!', 'en-US'));
+        self::assertSame(3, preg_match_all('/[.!?](?:\s|$)/u', $samples->renderPickerDefault('{{ faker.sentences(3, true) }}', 'en-US')));
+        self::assertNull($samples->renderPickerDefault('Hello', 'en-US'));
+        self::assertNull($samples->renderPickerDefault('{{ faker.numberBetween(1, 10) }}', 'en-US'));
+        self::assertNull($samples->renderPickerDefault('{{ faker.firstName }} {{ form.name }}', 'en-US'));
+        self::assertNull($samples->renderPickerDefault('{{ faker.firstName(3, true) }}', 'en-US'));
+    }
 }

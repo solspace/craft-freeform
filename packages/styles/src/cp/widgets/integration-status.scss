@@ -30,6 +30,10 @@
   overflow-wrap: anywhere;
 }
 
+p.ff-integration-widget-metric {
+  align-items: flex-start;
+}
+
 a.ff-integration-widget-metric {
   color: var(--ff-status-fg);
   text-decoration: none;

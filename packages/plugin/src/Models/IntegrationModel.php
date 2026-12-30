@@ -21,6 +21,7 @@ use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundException;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
@@ -32,6 +33,7 @@ class IntegrationModel extends Model
     public ?string $uid = null;
     public ?string $instanceUid = null;
     public bool $enabled = false;
+    public bool $allowAdvancedSlackTwig = false;
     public bool $legacy = false;
     public bool $connectionEstablished = false;
     public ?string $name = null;
@@ -119,7 +121,14 @@ class IntegrationModel extends Model
             }
         }
 
-        $propertyProvider->setObjectProperties($object, $this->metadata, [$this, 'propertyUpdateCallback']);
+        $metadata = $this->metadata;
+        if ($object instanceof Slack) {
+            unset($metadata[Slack::ADVANCED_TWIG]);
+        }
+        $propertyProvider->setObjectProperties($object, $metadata, [$this, 'propertyUpdateCallback']);
+        if ($object instanceof Slack) {
+            $object->setAdvancedTwigEnabled($this->allowAdvancedSlackTwig);
+        }
 
         return $object;
     }

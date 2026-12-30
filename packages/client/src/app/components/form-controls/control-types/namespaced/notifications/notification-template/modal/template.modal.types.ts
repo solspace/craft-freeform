@@ -28,6 +28,7 @@ export type InputControl = ControlProps & {
   value?: GenericValue;
   emptyOption?: string;
   inView?: boolean;
+  twigDiagnosticsContext?: string;
   minEdition?: Edition;
   context?: PushState;
   optionDefinition?: OptionCollection | (() => Promise<OptionCollection>);

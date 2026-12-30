@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Bundles\Persistence;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
@@ -75,6 +76,7 @@ class IntegrationPersistence extends FeatureBundle
             $event->addIntegrationRecord($record);
 
             $metadata = array_merge($metadata, $values);
+            unset($metadata[PostForwarding::ADVANCED_DESTINATIONS]);
 
             $properties = $this->propertyProvider->getEditableProperties($integrationRecord->class);
             foreach ($properties as $property) {

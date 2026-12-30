@@ -46,6 +46,10 @@ export const PreviewEditor = styled.div`
   flex-direction: column;
   gap: ${spacings.lg};
 
+  &:has(> [data-ff-twig-read-only]) {
+    row-gap: 0;
+  }
+
   padding: ${spacings.lg};
 
   box-shadow: ${shadows.box};

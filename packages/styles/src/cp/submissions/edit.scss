@@ -332,7 +332,6 @@ label.required:after {
   --ff-reply-summary-icon-size: 24px;
   --ff-reply-summary-gap: 8px;
   --ff-reply-summary-indent: calc(var(--ff-reply-summary-icon-size) + var(--ff-reply-summary-gap));
-  // The v6 quiet reply-card colors, with Craft 5 surfaces for untracked replies.
   --ff-reply-neutral-accent: light-dark(#3a4754, #c9d5e1);
   --ff-reply-neutral-fill: light-dark(#e8eef5, #36434f);
   --ff-reply-neutral-border: light-dark(#84909d66, #7e899799);
@@ -358,11 +357,13 @@ label.required:after {
   }
 
   &[data-reply-tracking][data-reply-state="pending"]:has([data-compose-reply]) {
-    --ff-reply-panel-accent: light-dark(#633d12, #f6d054);
-    --ff-reply-panel-border: light-dark(#be832d66, #b77c2a99);
-    --ff-reply-panel-bg: light-dark(#fcef90, #5e3911);
-    --ff-reply-action-fill: light-dark(#713511, #fff);
-    --ff-reply-action-ink: light-dark(#fff, #6b3110);
+    --ff-reply-panel-accent: #{submission-replied.$pending-accent};
+    --ff-reply-panel-border: #{submission-replied.$pending-border};
+    --ff-reply-panel-bg: #{submission-replied.$pending-background};
+    --ff-reply-summary-detail: var(--fg-subtle, var(--light-text-color));
+    --ff-reply-action-fill: light-dark(#91500c, #d59743);
+    --ff-reply-action-ink: light-dark(#fff, #2c1b09);
+    border-radius: 7px;
   }
 
   &[data-reply-tracking][data-reply-state="dismissed"] {
@@ -454,6 +455,14 @@ label.required:after {
     }
   }
 
+  &[data-reply-tracking][data-reply-state="pending"] &__tracking-action.btn {
+    border-color: var(--ff-reply-panel-border);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--ff-reply-panel-bg) 80%, var(--pane-bg));
+    }
+  }
+
   [data-reply-state="dismissed"] &__tracking-action.btn {
     border-color: light-dark(#84909d, #7e8997);
   }
@@ -482,7 +491,7 @@ label.required:after {
 
   &__summary-date {
     margin-inline-start: var(--ff-reply-summary-indent);
-    color: var(--ff-reply-panel-accent);
+    color: var(--ff-reply-summary-detail, var(--ff-reply-panel-accent));
     font-size: 12px;
     line-height: 18px;
     overflow-wrap: anywhere;

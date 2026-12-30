@@ -10,7 +10,7 @@
 {% endif %}
 
 {% if suggestEnvVars ?? false %}
-    {% include "_includes/forms/autosuggest" %}
+    {% include 'freeform/_components/env-input' with {envKind: unit ? 'measurement' : 'text'} %}
 {% else %}
     {{ forms.text(_context|merge({unit: null, suffix: false})) }}
 {% endif %}

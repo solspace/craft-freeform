@@ -112,4 +112,31 @@ class SampleDataService
 
         return $catalog;
     }
+
+    public function renderPickerDefault(string $source, string $locale): ?string
+    {
+        $faker = null;
+        $value = preg_replace_callback(
+            '/\{\{\s*faker\.([a-zA-Z]\w*)\s*(?:\(\s*(3\s*,\s*true)?\s*\))?\s*(?:\|\s*raw\s*)?\}\}/',
+            static function (array $match) use (&$faker, $locale): string {
+                $id = $match[1];
+                if (!isset(self::GENERATORS[$id]) || ('sentences' === $id) !== isset($match[2])) {
+                    return $match[0];
+                }
+
+                try {
+                    $faker ??= Factory::create(str_replace('-', '_', $locale));
+                    $sample = $faker->format($id, self::GENERATOR_ARGUMENTS[$id] ?? []);
+
+                    return \is_scalar($sample) ? (string) $sample : $match[0];
+                } catch (\Throwable) {
+                    return $match[0];
+                }
+            },
+            $source,
+            count: $count,
+        );
+
+        return $count && null !== $value && !preg_match('/\{[{%#]/', $value) ? $value : null;
+    }
 }

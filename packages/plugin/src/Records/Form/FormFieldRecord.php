@@ -24,6 +24,8 @@ use yii\db\ActiveQuery;
  * @property int           $order
  * @property string        $type
  * @property string        $metadata
+ * @property bool          $allowAdvancedUploadLocationTwig
+ * @property bool          $allowAdvancedPaymentTwig
  * @property \DateTime     $dateCreated
  * @property \DateTime     $dateUpdated
  * @property string        $uid

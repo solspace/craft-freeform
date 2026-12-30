@@ -1,7 +1,11 @@
 import type { Editor } from "tinymce";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { setupNotificationEditorAppearance } from "./editor-appearance";
+import {
+  setNotificationTwigHighlights,
+  setupNotificationEditorAppearance,
+} from "./editor-appearance";
+import { getTwigDiagnosticSource } from "./twig-source";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -41,6 +45,76 @@ function expectLightCanvas(doc: Document) {
 }
 
 describe("notification editing appearance", () => {
+  it("isolates and highlights only the flagged code without changing the email HTML", () => {
+    const { doc } = fixture();
+    const html =
+      '<p><code>{{ form.name }}</code> <code dir="ltr">{{ max(1, 2) }}</code></p>';
+    doc.body.innerHTML = html;
+    const { source, fragments } = getTwigDiagnosticSource(html);
+    const lines = source.split("\n");
+    expect(fragments).toEqual([
+      { kind: "code", index: 0, start: 2, end: 2 },
+      { kind: "code", index: 1, start: 4, end: 4 },
+    ]);
+    expect(lines[3]).toBe('<code dir="ltr">{{ max(1, 2) }}</code>');
+
+    const editor = {
+      getBody: () => doc.body,
+      getDoc: () => doc,
+    } as Editor;
+    const removeHighlight = setNotificationTwigHighlights(editor, [
+      fragments[1],
+    ]);
+    const [supported, warned] = doc.body.querySelectorAll("code");
+    expect(
+      doc.defaultView!.getComputedStyle(supported).backgroundColor,
+    ).not.toBe("rgb(255, 233, 190)");
+    expect(doc.defaultView!.getComputedStyle(warned).backgroundColor).toBe(
+      "rgb(255, 233, 190)",
+    );
+    expect(doc.body.innerHTML).toBe(html);
+
+    removeHighlight();
+    expect(doc.head.querySelector("style")).toBeNull();
+    expect(doc.body.innerHTML).toBe(html);
+  });
+
+  it("colors the flagged plain-text expressions without adding elements to the email", () => {
+    const { doc } = fixture();
+    const html = "<p>{{ form.name }} {{ max(1, 2) }} {{ firstName|raw }}</p>";
+    doc.body.innerHTML = html;
+    const registry = new Map<string, Set<Range>>();
+    Object.defineProperties(doc.defaultView, {
+      CSS: { value: { highlights: registry } },
+      Highlight: {
+        value: class extends Set<Range> {
+          constructor(...ranges: Range[]) {
+            super(ranges);
+          }
+        },
+      },
+    });
+    const { source, fragments } = getTwigDiagnosticSource(html);
+    const lines = source.split("\n");
+    const flagged = fragments.filter(
+      ({ start }) =>
+        lines[start - 1].includes("max(") || lines[start - 1].includes("|raw"),
+    );
+    const editor = { getBody: () => doc.body, getDoc: () => doc } as Editor;
+    const removeHighlight = setNotificationTwigHighlights(editor, flagged);
+    const ranges = registry.get("freeform-notification-twig") ?? [];
+    expect(Array.from(ranges, (range) => range.toString()).sort()).toEqual([
+      "{{ firstName|raw }}",
+      "{{ max(1, 2) }}",
+    ]);
+    expect(doc.body.innerHTML).toBe(html);
+    expect(doc.body.querySelector("code")).toBeNull();
+
+    removeHighlight();
+    expect(registry.size).toBe(0);
+    expect(doc.body.innerHTML).toBe(html);
+  });
+
   it.each(["dark", "light"])(
     "keeps a light email canvas and authored colors in Craft %s mode",
     (mode) => {

@@ -8,14 +8,19 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\controllers\pdf\PdfTemplatesController;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Records\PdfTemplateRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\MailerService;
 use Twig\Environment;
 use Twig\Error\SyntaxError;
 use Twig\Lexer;
 use Twig\Loader\ArrayLoader;
+use Twig\Sandbox\SecurityNotAllowedFunctionError;
 use Twig\Source;
 use Twig\TokenStream;
+use Twig\TwigFunction;
+use yii\db\ColumnSchema;
+use yii\db\TableSchema;
 use yii\web\ForbiddenHttpException;
 
 #[CoversClass(MailerService::class)]
@@ -56,6 +61,133 @@ class PdfTemplatePreviewTest extends TestCase
 
         $this->expectException(SyntaxError::class);
         $mailer->renderPdf("<h1>Draft</h1>\n{% if %}", 'draft.pdf', []);
+    }
+
+    public function testRestrictedBodySupportsStandardTwigAndEscapesFieldContent(): void
+    {
+        $mailer = (new \ReflectionClass(MailerService::class))->newInstanceWithoutConstructor();
+        $pdf = $mailer->renderPdf(
+            '<h1>{{ form.name }}</h1>{% for item in items %}{% if item %}<p>{{ item }}</p>{% endif %}{% endfor %}',
+            '{{ form.handle }}-{{ submission.id }}',
+            ['form' => ['name' => 'Receipt', 'handle' => 'test'], 'submission' => ['id' => 42], 'items' => ['<b>Literal text</b>', '']],
+        );
+
+        self::assertSame('test-42.pdf', $pdf['fileName']);
+        self::assertStringContainsString('(<b>Literal text</b>)', $this->pdfStreams($pdf['content']));
+    }
+
+    #[TestWith(['body', 'PDF attachment body'])]
+    #[TestWith(['fileName', 'PDF attachment filename'])]
+    public function testRestrictedDraftAndSavedTemplateBothDenyCraftTwigFunctions(string $field, string $sourceName): void
+    {
+        $this->useTwig();
+        $mailer = (new \ReflectionClass(MailerService::class))->newInstanceWithoutConstructor();
+        $record = $this->createTemplateRecord();
+        $record->{$field} = '{{ max(1, 2) }}';
+
+        foreach ([
+            static fn () => $mailer->renderPdf($record->getBody(), $record->fileName, []),
+            static fn () => $mailer->renderSavedPdf($record, []),
+        ] as $render) {
+            try {
+                $render();
+                self::fail('Restricted PDF rendered a disallowed Twig function.');
+            } catch (SecurityNotAllowedFunctionError $error) {
+                self::assertSame('max', $error->getFunctionName());
+                self::assertSame('Notification: '.$sourceName, $error->getSourceContext()->getName());
+            }
+        }
+    }
+
+    #[TestWith(['body'])]
+    #[TestWith(['fileName'])]
+    public function testAdvancedRendererRequiresApprovalForBothPartsOfTheSavedSource(string $changedField): void
+    {
+        $this->useTwig();
+        $mailer = (new \ReflectionClass(MailerService::class))->newInstanceWithoutConstructor();
+        $record = $this->createTemplateRecord();
+        $record->fileName = 'receipt-{{ pdf_test_label(submission.id) }}';
+        $record->body = '<h1>Advanced receipt {{ pdf_test_label(submission.id) }}</h1>';
+        $record->setAdvancedTwigApproval(true);
+
+        $variables = ['submission' => ['id' => 42]];
+        $pdf = $mailer->renderSavedPdf($record, $variables);
+        self::assertSame('receipt-test-42.pdf', $pdf['fileName']);
+        self::assertStringContainsString('Advanced receipt test-42', $this->pdfStreams($pdf['content']));
+
+        $record->{$changedField} .= ' (updated)';
+        self::assertFalse($record->isAdvancedTwigApproved());
+        $this->expectException(SyntaxError::class);
+        $mailer->renderSavedPdf($record, $variables);
+    }
+
+    public function testApprovalCannotBeMassAssignedAndCanBeRevoked(): void
+    {
+        $record = $this->createTemplateRecord();
+        $record->setAdvancedTwigApproval(true);
+        self::assertTrue($record->isAdvancedTwigApproved());
+        $approval = $record->getAttribute('advancedTwigFingerprint');
+        $record->setAdvancedTwigApproval(false);
+        $record->setAttributes(['advancedTwigFingerprint' => $approval]);
+
+        self::assertFalse($record->hasAdvancedTwigApproval());
+    }
+
+    #[TestWith([true, false, true], 'delegated manager enabling advanced Twig')]
+    #[TestWith([true, true, false], 'delegated manager turning advanced Twig off')]
+    #[TestWith([false, false, true], 'administrator enabling advanced Twig outside the control panel')]
+    public function testSaveRejectsUnauthorizedChangesToAdvancedTwig(bool $cpRequest, bool $approved, bool $enableAdvanced): void
+    {
+        $record = $this->createTemplateRecord();
+        $record->setAdvancedTwigApproval($approved);
+        $request = $this->createStub(Request::class);
+        $request->method('getIsPost')->willReturn(true);
+        $request->method('getIsCpRequest')->willReturn($cpRequest);
+        $request->method('post')->willReturn(['fileName' => 'replacement', 'advancedTwig' => $enableAdvanced]);
+
+        \Craft::$app = new class($request, !$cpRequest) {
+            public function __construct(public Request $request, private bool $admin) {}
+
+            public function getUser(): object
+            {
+                return new class($this->admin) {
+                    public function __construct(private bool $admin) {}
+
+                    public function getIsAdmin(): bool
+                    {
+                        return $this->admin;
+                    }
+
+                    public function checkPermission(string $permission): bool
+                    {
+                        return strtolower(Freeform::PERMISSION_PDF_TEMPLATES_MANAGE) === $permission;
+                    }
+                };
+            }
+
+            public function getI18n(): object
+            {
+                return new class {
+                    public function translate(string $category, string $message): string
+                    {
+                        return $message;
+                    }
+                };
+            }
+        };
+
+        $controller = $this->getMockBuilder(PdfTemplatesController::class)->disableOriginalConstructor()->onlyMethods(['getNewOrExistingRecord'])->getMock();
+        $controller->method('getNewOrExistingRecord')->willReturn($record);
+        $controller->request = $request;
+
+        $this->expectException(ForbiddenHttpException::class);
+        $this->expectExceptionMessage('Only admins can change advanced Twig.');
+
+        try {
+            $controller->actionSave();
+        } finally {
+            self::assertSame('receipt', $record->fileName);
+        }
     }
 
     public function testFilenameHighlightingScriptDoesNotBreakTheSurroundingTwigTemplate(): void
@@ -111,6 +243,7 @@ class PdfTemplatePreviewTest extends TestCase
     private function useTwig(): void
     {
         $twig = new Environment(new ArrayLoader());
+        $twig->addFunction(new TwigFunction('pdf_test_label', static fn (int $id): string => 'test-'.$id));
         \Craft::$app = (object) ['view' => new class($twig) {
             public function __construct(private Environment $twig) {}
 
@@ -119,6 +252,25 @@ class PdfTemplatePreviewTest extends TestCase
                 return $this->twig;
             }
         }];
+    }
+
+    private function createTemplateRecord(): PdfTemplateRecord
+    {
+        $record = new class extends PdfTemplateRecord {
+            public static function getTableSchema(): TableSchema
+            {
+                $schema = new TableSchema();
+                foreach (['body', 'fileName', 'advancedTwigFingerprint'] as $column) {
+                    $schema->columns[$column] = new ColumnSchema(['name' => $column, 'dbType' => 'text']);
+                }
+
+                return $schema;
+            }
+        };
+        $record->body = '<h1>Receipt</h1>';
+        $record->fileName = 'receipt';
+
+        return $record;
     }
 
     private function pdfStreams(string $content): string

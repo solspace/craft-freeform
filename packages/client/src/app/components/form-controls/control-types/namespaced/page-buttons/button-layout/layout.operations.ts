@@ -1,3 +1,4 @@
+import type { Page } from "@editor/builder/types/layout";
 import type { LayoutElement } from "./layout.types";
 
 export const extractElements = (layout: string): LayoutElement[] => {
@@ -29,26 +30,42 @@ export const layoutAlignment = (groups: string[][]) =>
           ? "left"
           : "split";
 
+export const defaultPageButtonLayout = "save back|submit";
+
+export function getPageButtonHandles(
+  page: Pick<Page, "order" | "buttons">,
+  layout = page.buttons?.layout,
+): string[][] {
+  const groups = (layout || defaultPageButtonLayout)
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .map((group) => group.split("|"));
+  const enabled: string[] = [
+    page.buttons?.save && "save",
+    page.order !== 0 && page.buttons?.back && "back",
+    "submit",
+  ].filter((button) => typeof button === "string");
+  const submitGroup = groups.find((group) => group.includes("submit"));
+  if (submitGroup) {
+    // Submit-only presets and imported layouts can omit optional buttons.
+    const missing = enabled.filter(
+      (button) => !groups.some((group) => group.includes(button)),
+    );
+    submitGroup.splice(submitGroup.indexOf("submit"), 0, ...missing);
+  }
+
+  return groups.map((group) =>
+    group.filter((button) => enabled.includes(button)),
+  );
+}
+
 /** Resolve the stored layout before collapsing visually equivalent choices. */
 export function pageButtonLayoutChoices(
   layouts: string[],
   value: string | undefined,
-  page: { order: number; buttons?: { back?: boolean; save?: boolean } },
+  page: Pick<Page, "order" | "buttons">,
 ) {
-  const currentLayout = value || "save back|submit";
-  const parse = (layout: string) =>
-    layout
-      .split(" ")
-      .map((group) =>
-        group
-          .split("|")
-          .filter(
-            (button) =>
-              button === "submit" ||
-              (button === "save" && page.buttons?.save) ||
-              (button === "back" && page.order !== 0 && page.buttons?.back),
-          ),
-      );
+  const currentLayout = value || defaultPageButtonLayout;
   const key = (groups: string[][]) =>
     JSON.stringify([
       layoutAlignment(groups),
@@ -59,7 +76,7 @@ export function pageButtonLayoutChoices(
   if (!candidates.includes(currentLayout)) candidates.push(currentLayout);
   const items: { layout: string; groups: string[][] }[] = [];
   for (const layout of candidates) {
-    const groups = parse(layout);
+    const groups = getPageButtonHandles(page, layout);
     const existing = items.findIndex(
       (item) => key(item.groups) === key(groups),
     );

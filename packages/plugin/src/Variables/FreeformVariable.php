@@ -31,6 +31,7 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\Editors\EditorFormRenderer;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
 use Solspace\Freeform\Library\Integrations\Links\FormLinkProvider;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Models\Payments\PaymentModel;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
@@ -231,6 +232,23 @@ class FreeformVariable
     public function getSettings(): Settings
     {
         return $this->getSettingsService()->getSettingsModel();
+    }
+
+    public function canEditAdvancedTwig(): bool
+    {
+        return AdvancedTwig::canEditSource($this->getSettings());
+    }
+
+    public function hasControlPanelUserGroups(): bool
+    {
+        $permissions = \Craft::$app->getUserPermissions();
+        foreach (\Craft::$app->getUserGroups()->getAllGroups() as $group) {
+            if ($permissions->doesGroupHavePermission($group->id, 'accessCp')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function name(): string

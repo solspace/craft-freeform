@@ -5,10 +5,17 @@ namespace Solspace\Freeform\Bundles\Backup;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\DTO\Form;
 use Solspace\Freeform\Bundles\Backup\DTO\FreeformDataset;
+use Solspace\Freeform\Bundles\Backup\DTO\ImportStrategy;
 use Solspace\Freeform\Bundles\Backup\DTO\Layout;
+use Solspace\Freeform\Bundles\Persistence\FormTwigEditing;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingUrlPolicy;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
+use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\Form\FormLayoutRecord;
@@ -18,6 +25,8 @@ use Solspace\Freeform\Records\Form\FormRowRecord;
 use Solspace\Freeform\Records\Form\FormTranslationRecord;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Records\IntegrationRecord;
+use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
+use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\Rules\ButtonRuleRecord;
 use Solspace\Freeform\Records\Rules\FieldRuleRecord;
 use Solspace\Freeform\Records\Rules\IntegrationRuleRecord;
@@ -32,10 +41,13 @@ final class BackupImportPermissions
     public static function requireImportAccess(FreeformDataset $dataset): void
     {
         $formsToImport = [];
+        $canEditAdvancedTwig = AdvancedTwig::canEditSource();
+        $isAdmin = PermissionHelper::isAdmin();
         foreach ($dataset->getForms() ?? [] as $form) {
             $existing = FormRecord::findOne(['uid' => $form->uid]);
             if ($existing) {
                 PermissionHelper::requireFormManagePermission((int) $existing->id);
+                AdvancedTwig::requireSourceAccess(!$canEditAdvancedTwig && FormTwigEditing::hasAdvancedSources($existing));
             } else {
                 PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_CREATE);
             }
@@ -46,6 +58,9 @@ final class BackupImportPermissions
 
             if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
                 self::requireIntegrationPropertiesInScope($form);
+            }
+            if (!$isAdmin) {
+                self::requireForwardingUrlsInScope($form, (int) ($existing?->id ?? 0));
             }
 
             $formsToImport[$form->uid] = $existing;
@@ -77,6 +92,20 @@ final class BackupImportPermissions
 
         if ($dataset->getIntegrations()?->count()) {
             PermissionHelper::requirePermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE);
+            if (!$isAdmin && ImportStrategy::TYPE_SKIP !== $dataset->getStrategy()?->integrations) {
+                foreach ($dataset->getIntegrations() as $integration) {
+                    $record = IntegrationRecord::findOne(['uid' => $integration->uid]);
+                    if (!$record) {
+                        continue;
+                    }
+
+                    $record->class = $integration->class;
+                    $record->metadata = $integration->metadata;
+                    if (!PostForwardingUrlPolicy::allowsDefaultSave($record)) {
+                        throw new ForbiddenHttpException(Freeform::t(PostForwardingUrlPolicy::EDIT_DENIED));
+                    }
+                }
+            }
         }
         if ($dataset->getFavorites()?->count() || $dataset->getFormGroups()?->count()) {
             PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_MANAGE);
@@ -91,6 +120,31 @@ final class BackupImportPermissions
         foreach ($templates?->getNotification() ?? [] as $template) {
             if ($template->isFile && !PermissionHelper::isAdmin() && !Freeform::getInstance()->getSettings()->allowFileTemplateEdit) {
                 throw new ForbiddenHttpException('You do not have permission to import file-based notification templates.');
+            }
+            if (!$canEditAdvancedTwig) {
+                AdvancedTwig::requireSourceAccess($template->isFile || NotificationTemplateRecord::find()->where([
+                    'uid' => $template->uid,
+                    'formId' => null,
+                    AdvancedTwig::ATTRIBUTE => true,
+                ])->exists());
+            }
+        }
+        if (!$canEditAdvancedTwig) {
+            foreach ($templates?->getWrapper() ?? [] as $template) {
+                AdvancedTwig::requireSourceAccess(NotificationWrapperRecord::find()->where(['uid' => $template->uid, AdvancedTwig::ATTRIBUTE => true])->exists());
+            }
+            foreach ($dataset->getIntegrations() ?? [] as $integration) {
+                $saved = IntegrationRecord::findOne(['uid' => $integration->uid]);
+                $before = (array) JsonHelper::decode($saved->metadata ?? null, true);
+                $next = (array) $integration->metadata;
+                AdvancedTwig::requireSourceAccess(
+                    $saved && Slack::class === $saved->class && $saved->allowAdvancedSlackTwig
+                    && AdvancedTwig::sourceChanged($before['message'] ?? null, $next['message'] ?? null),
+                );
+                AdvancedTwig::requireSourceAccess(
+                    AdvancedTwig::sourceChanged(FormTwigEditing::mappingSources($before), FormTwigEditing::mappingSources($next))
+                    && FormTwigScope::IntegrationMappings->anyEnabled(),
+                );
             }
         }
     }
@@ -108,6 +162,24 @@ final class BackupImportPermissions
                 if ($property->hasFlag(IntegrationInterface::FLAG_ENCRYPTED) && property_exists($integration->metadata, $property->handle)) {
                     throw new ForbiddenHttpException('You do not have permission to import integration credentials.');
                 }
+            }
+        }
+    }
+
+    private static function requireForwardingUrlsInScope(Form $form, int $formId): void
+    {
+        foreach ($form->integrations as $integration) {
+            $target = IntegrationRecord::findOne(['uid' => $integration->integrationUid]);
+            if (!$target) {
+                continue;
+            }
+
+            $record = FormIntegrationRecord::findOne(['uid' => $integration->uid]) ?? new FormIntegrationRecord();
+            $record->formId = $formId;
+            $record->integrationId = $target->id;
+            $record->metadata = $integration->metadata;
+            if (!PostForwardingUrlPolicy::allowsFormSave($record)) {
+                throw new ForbiddenHttpException(Freeform::t(PostForwardingUrlPolicy::EDIT_DENIED));
             }
         }
     }

@@ -36,6 +36,7 @@ use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
 use Twig\Loader\ArrayLoader;
+use Twig\TwigFunction;
 
 #[CoversClass(MailerService::class)]
 class MailerTemplateErrorsTest extends TestCase
@@ -77,6 +78,7 @@ class MailerTemplateErrorsTest extends TestCase
             public Request $request;
             public object $mailer;
             public string $templateMode = 'cp';
+            public array $mailSettings = [];
 
             public function __construct(private Environment $twig)
             {
@@ -125,7 +127,7 @@ class MailerTemplateErrorsTest extends TestCase
 
             public function get(string $path): array
             {
-                return [];
+                return 'email' === $path ? $this->mailSettings : [];
             }
 
             public function getSites(): self
@@ -392,6 +394,76 @@ class MailerTemplateErrorsTest extends TestCase
             Last Name: Doe
             Submitted: December 1, 2026 12:00:00
             TEXT, $email->getTextBody());
+    }
+
+    #[TestWith(['{{ general.systemName }} Test', 'Craft Sender Test', false])]
+    #[TestWith(['QA · {{ general.systemName }}', 'QA · Site Sender', true])]
+    #[TestWith(['QA · {{ general.systemName }} Test', 'QA · Site Sender Test', true])]
+    #[TestWith(['QA · {{ general.systemName }} ${SENDER_SUFFIX}', 'QA · Craft Sender ${SENDER_SUFFIX}', false])]
+    #[TestWith(['{{ craft.app.projectConfig.get("email.fromName") }}', 'Site Sender', true])]
+    public function testRestrictedSenderNameCanWrapCraftDefaultInLiteralText(string $source, string $expected, bool $siteOverride): void
+    {
+        \Craft::$app->mailSettings = ['fromName' => 'Craft Sender'];
+        if ($siteOverride) {
+            \Craft::$app->mailSettings['siteOverrides'] = ['qa' => ['fromName' => 'Site Sender']];
+        }
+
+        $notification = $this->notification();
+        $notification->fromName = $source;
+        $notification->restrictTwig();
+
+        $email = $this->mailer->compileMessage($notification, [])->getSymfonyEmail();
+        self::assertSame($expected, $email->getFrom()[0]->getName());
+    }
+
+    #[TestWith(['subject', 'Subject'])]
+    #[TestWith(['fromEmail', 'From Email'])]
+    #[TestWith(['fromName', 'From Name'])]
+    #[TestWith(['cc', 'CC'])]
+    #[TestWith(['bcc', 'BCC'])]
+    #[TestWith(['replyToEmail', 'Reply-To Email'])]
+    #[TestWith(['body', 'HTML body'])]
+    #[TestWith(['textBody', 'Plain-text body'])]
+    public function testRestrictedSharedNotificationChecksEveryTwigField(string $property, string $field): void
+    {
+        $notification = $this->notification();
+        $notification->{$property} = '{{ qa_address() }}';
+        $this->twig->addFunction(new TwigFunction('qa_address', static fn (): string => 'qa@example.test'));
+
+        $this->mailer->compileMessage($notification, []);
+
+        $notification->restrictTwig();
+
+        try {
+            $this->mailer->compileMessage($notification, []);
+            self::fail('Restricted template rendered an advanced Twig function.');
+        } catch (SyntaxError $error) {
+            self::assertStringContainsString('qa_address', $error->getRawMessage());
+            self::assertSame('Notification: '.$field, $error->getSourceContext()->getName());
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testWrapperUsesItsOwnTwigMode(bool $allowAdvancedTwig): void
+    {
+        $notification = $this->notification();
+        $notification->wrapperId = 1;
+        $wrapper = $this->createStub(NotificationWrapperRecord::class);
+        $wrapper->method('getAttribute')->with('allowAdvancedTwig')->willReturn($allowAdvancedTwig);
+        $wrapper->method('__get')->with('content')->willReturn('<main>{{ emailBody }}: {{ qa_footer() }}</main>');
+        $this->wrappers->method('getById')->willReturn($wrapper);
+        $this->twig->addFunction(new TwigFunction('qa_footer', static fn (): string => 'Footer'));
+
+        if ($allowAdvancedTwig) {
+            $notification->restrictTwig();
+            self::assertSame('<main>Body: Footer</main>', $this->mailer->compileMessage($notification, [])->getSymfonyEmail()->getHtmlBody());
+
+            return;
+        }
+
+        $this->expectException(SyntaxError::class);
+        $this->mailer->compileMessage($notification, []);
     }
 
     #[TestWith(['{% set address = person@example.com %}', null, ActivityContext::MAIL_TEMPLATE_SYNTAX])]

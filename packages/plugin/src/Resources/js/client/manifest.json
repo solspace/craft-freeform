@@ -1,6 +1,6 @@
 {
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js": {
-    "file": "assets/de-BLpPXTHm.js",
+    "file": "assets/de-CKSPbYuC.js",
     "name": "de",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/de.js",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js": {
-    "file": "assets/fr-BuAB9L9t.js",
+    "file": "assets/fr-Dra7cgTP.js",
     "name": "fr",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/fr.js",
     "isDynamicEntry": true,
@@ -18,7 +18,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js": {
-    "file": "assets/it-qzNi7CkP.js",
+    "file": "assets/it-DUCnwPA7.js",
     "name": "it",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/it.js",
     "isDynamicEntry": true,
@@ -27,7 +27,7 @@
     ]
   },
   "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js": {
-    "file": "assets/nl-BG5j67z6.js",
+    "file": "assets/nl-DdhE9w_9.js",
     "name": "nl",
     "src": "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
     "isDynamicEntry": true,
@@ -36,11 +36,11 @@
     ]
   },
   "../plugin/src/Resources/icons/status.svg": {
-    "file": "assets/status-DQ2TQNLb.svg",
+    "file": "assets/status-D-JVscSF.svg",
     "src": "../plugin/src/Resources/icons/status.svg"
   },
-  "_confirm-submissions.modal-BIPZSOoB.js": {
-    "file": "assets/confirm-submissions.modal-BIPZSOoB.js",
+  "_confirm-submissions.modal-BiCRoYtN.js": {
+    "file": "assets/confirm-submissions.modal-BiCRoYtN.js",
     "name": "confirm-submissions.modal",
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
@@ -59,7 +59,7 @@
     "name": "rolldown-runtime"
   },
   "src/app/pages/ai/ai.usage-chart.tsx": {
-    "file": "assets/ai.usage-chart-DfoPURXg.js",
+    "file": "assets/ai.usage-chart-BbV0s_K5.js",
     "name": "ai.usage-chart",
     "src": "src/app/pages/ai/ai.usage-chart.tsx",
     "isDynamicEntry": true,
@@ -70,26 +70,26 @@
     ]
   },
   "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx": {
-    "file": "assets/settings.usage-fQVr_mhw.js",
+    "file": "assets/settings.usage-BVNxMqG2.js",
     "name": "settings.usage",
     "src": "src/app/pages/forms/edit/builder/tabs/form-settings/settings.usage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "src/index.tsx",
-      "_confirm-submissions.modal-BIPZSOoB.js",
+      "_confirm-submissions.modal-BiCRoYtN.js",
       "_react-redux-D-X0GSqR.js"
     ]
   },
   "src/app/pages/forms/list/modals/wizard/wizard.tsx": {
-    "file": "assets/wizard-DZ-0IWET.js",
+    "file": "assets/wizard-BCm16M5P.js",
     "name": "wizard",
     "src": "src/app/pages/forms/list/modals/wizard/wizard.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "src/index.tsx",
-      "_confirm-submissions.modal-BIPZSOoB.js",
+      "_confirm-submissions.modal-BiCRoYtN.js",
       "_react-redux-D-X0GSqR.js"
     ]
   },
@@ -98,14 +98,14 @@
     "src": "src/assets/icons/formatting-templates/daisyui.svg"
   },
   "src/index.tsx": {
-    "file": "assets/index-CAvGtlee.js",
+    "file": "assets/index-DV2bvnDn.js",
     "name": "index",
     "src": "src/index.tsx",
     "isEntry": true,
     "imports": [
       "_rolldown-runtime-BWaJ3C7D.js",
       "_react-redux-D-X0GSqR.js",
-      "_confirm-submissions.modal-BIPZSOoB.js"
+      "_confirm-submissions.modal-BiCRoYtN.js"
     ],
     "dynamicImports": [
       "../../node_modules/.pnpm/date-fns@4.4.0/node_modules/date-fns/locale/nl.js",
@@ -117,11 +117,11 @@
       "src/app/pages/forms/list/modals/wizard/wizard.tsx"
     ],
     "css": [
-      "assets/index-CN9bXGHo.css"
+      "assets/index-CSSjBISw.css"
     ],
     "assets": [
       "assets/daisyui-Bb46CV6P.svg",
-      "assets/status-DQ2TQNLb.svg"
+      "assets/status-D-JVscSF.svg"
     ]
   }
 }

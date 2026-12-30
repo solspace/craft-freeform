@@ -43,6 +43,7 @@ use Solspace\Freeform\Services\ActivityService;
 use Stripe\PaymentIntent;
 use Stripe\Service\PaymentIntentService;
 use Stripe\StripeClient;
+use yii\mutex\Mutex;
 use yii\web\Request;
 use yii\web\Response;
 
@@ -248,33 +249,95 @@ class PaymentStorageTest extends TestCase
         self::assertSame($response, $controller->actionCreate());
     }
 
-    #[DataProvider('allowedStorage')]
-    public function testAllowedStorageCanUpdateAStripePayment(bool $configureCheckbox): void
-    {
+    #[DataProvider('stripeCheckoutUpdates')]
+    public function testAllowedStorageCanUpdateOnlyTheCurrentUnpaidStripeCheckout(
+        bool $configureCheckbox,
+        ?string $postedSecret,
+        string $scope,
+        string $status,
+        ?int $responseStatus,
+    ): void {
         $this->general->optInCheckbox = $configureCheckbox ? 'consent' : null;
         $this->consent->setValue($configureCheckbox ? 'yes' : '');
         $this->activity->expects($this->never())->method('record');
         $this->loggers->expects($this->never())->method('getLogger');
         $controller = $this->getMockBuilder(PaymentIntentsController::class)->disableOriginalConstructor()
-            ->onlyMethods(['getRequestItems', 'asSerializedJson'])->getMock()
+            ->onlyMethods(['getRequestItems', 'asSerializedJson', 'checkoutScope'])->getMock()
         ;
         $field = $this->createStub(StripeField::class);
+        $field->method('getCurrency')->willReturn('USD');
+        $field->method('getPaymentType')->willReturn(StripeField::PAYMENT_TYPE_SINGLE);
         $integration = $this->createMock(Stripe::class);
         $stripe = $this->createMock(StripeClient::class);
         $intents = $this->createMock(PaymentIntentService::class);
-        $intent = PaymentIntent::constructFrom(['id' => 'pi_existing', 'invoice' => null]);
+        $intent = PaymentIntent::constructFrom([
+            'id' => 'pi_existing',
+            'invoice' => null,
+            'client_secret' => 'checkout-secret',
+            'status' => $status,
+            'amount' => 1000,
+            'currency' => 'usd',
+            'metadata' => ['freeform_checkout' => $scope],
+        ]);
         $intents->expects($this->once())->method('retrieve')->with('pi_existing', ['expand' => ['invoice.subscription']])->willReturn($intent);
-        $intents->expects($this->once())->method('update')->with('pi_existing', ['amount' => 2500])->willReturn($intent);
+        if (null === $responseStatus) {
+            $intents->expects($this->once())->method('update')->with('pi_existing', ['amount' => 2500])->willReturn($intent);
+        } else {
+            $intents->expects($this->never())->method('update');
+        }
         $stripe->method('__get')->with('paymentIntents')->willReturn($intents);
         $integration->expects($this->once())->method('getStripeClient')->willReturn($stripe);
-        $controller->method('getRequestItems')->willReturn([$this->form, $integration, $field]);
+        $controller->method('getRequestItems')->willReturn([$this->form, $integration, $field, 'hash']);
+        $controller->method('checkoutScope')->willReturn('11:1:22:33');
+        $request = $this->createStub(Request::class);
+        $request->method('getBodyParam')->with('paymentIntentClientSecret')->willReturn($postedSecret);
+        $controller->request = $request;
         $prices = $this->createMock(StripePriceService::class);
         $prices->expects($this->once())->method('getAmount')->with($this->form, $field)->willReturn(2500);
         $this->inject($controller, 'amountService', $prices);
         $this->inject($controller, 'storageService', $this->storage);
         $response = $this->createStub(Response::class);
-        $controller->expects($this->once())->method('asSerializedJson')->with(['amount' => 2500])->willReturn($response);
-        self::assertSame($response, $controller->actionUpdateAmount('pi_existing'));
+        $expected = match ($responseStatus) {
+            404 => ['errors' => ['Payment checkout not found.']],
+            409 => ['errors' => ['This payment can no longer be changed. Check its status before trying again.']],
+            default => ['amount' => 2500],
+        };
+        $controller->expects($this->once())->method('asSerializedJson')->with($expected, $responseStatus)->willReturn($response);
+        $mutex = $this->createMock(Mutex::class);
+        $mutex->expects($this->once())->method('acquire')->willReturn(true);
+        $mutex->expects($this->once())->method('release');
+        $previousApp = \Craft::$app;
+        \Craft::$app = new class($mutex) {
+            public function __construct(private Mutex $mutex) {}
+
+            public function getMutex(): Mutex
+            {
+                return $this->mutex;
+            }
+        };
+
+        try {
+            self::assertSame($response, $controller->actionUpdateAmount('pi_existing'));
+        } finally {
+            \Craft::$app = $previousApp;
+        }
+    }
+
+    public static function stripeCheckoutUpdates(): iterable
+    {
+        yield 'no opt in configured' => [false, 'checkout-secret', '11:1:22:33', PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, null];
+
+        yield 'configured opt in checked' => [true, 'checkout-secret', '11:1:22:33', PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, null];
+
+        yield 'missing checkout secret' => [false, null, '11:1:22:33', PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, 404];
+
+        yield 'wrong checkout secret' => [false, 'other-checkout', '11:1:22:33', PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, 404];
+
+        yield 'checkout scoped to another site' => [false, 'checkout-secret', '11:2:22:33', PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, 404];
+
+        yield 'authentication pending' => [false, 'checkout-secret', '11:1:22:33', PaymentIntent::STATUS_REQUIRES_ACTION, 409];
+
+        yield 'payment completed' => [false, 'checkout-secret', '11:1:22:33', PaymentIntent::STATUS_SUCCEEDED, 409];
     }
 
     public function testLoggingFailuresCannotBypassTheStorageCheck(): void

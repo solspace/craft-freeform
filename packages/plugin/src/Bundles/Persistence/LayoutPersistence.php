@@ -9,7 +9,9 @@ use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Fields\RemoveFieldRecordEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\FileUploads\UploadLocationTwig;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormLayoutRecord;
 use Solspace\Freeform\Records\Form\FormPageRecord;
@@ -55,10 +57,21 @@ class LayoutPersistence extends FeatureBundle
         $rows = $payload->rows;
         $fields = $payload->fields;
 
+        $metadata = [];
+        foreach ($fields as $index => $field) {
+            if (!empty($field->typeClass)) {
+                $field->uid ??= StringHelper::UUID();
+                $metadata[$index] = FieldMetadata::validate($this->propertyProvider, $field, $event);
+            }
+        }
+        if ($event->hasErrors()) {
+            return;
+        }
+
         $this->saveLayouts($form, $layouts);
         $this->savePages($form, $pages, $event);
         $this->saveRows($form, $rows);
-        $this->saveFields($form, $fields, $event);
+        $this->saveFields($form, $fields, $metadata, $event);
 
         $this->cleanupOrphans();
     }
@@ -140,7 +153,7 @@ class LayoutPersistence extends FeatureBundle
         }
     }
 
-    private function saveFields(Form $form, array $data, $event): void
+    private function saveFields(Form $form, array $data, array $metadata, PersistFormEvent $event): void
     {
         [$existingRecords, $staleUids] = $this->getStarterPack($form, $data, FormFieldRecord::class);
 
@@ -151,7 +164,7 @@ class LayoutPersistence extends FeatureBundle
             }
         }
 
-        foreach ($data as $item) {
+        foreach ($data as $index => $item) {
             $uid = $item->uid;
             $type = $item->typeClass ?? null;
             if (!$type) {
@@ -167,8 +180,30 @@ class LayoutPersistence extends FeatureBundle
 
             $record->rowId = $this->getRecordId($form, FormRowRecord::class, $item->rowUid);
             $record->order = $item->order ?? 0;
+            if (UploadLocationTwig::supports($type)) {
+                $requested = $item->properties->{UploadLocationTwig::SETTING} ?? null;
+                if (\is_bool($requested) && UploadLocationTwig::canChangeSetting()) {
+                    $record->allowAdvancedUploadLocationTwig = $requested;
+                } elseif (!$record->getIsNewRecord() && $record->type !== $type) {
+                    $record->allowAdvancedUploadLocationTwig = false;
+                }
+            } elseif (!$record->getIsNewRecord() && $record->allowAdvancedUploadLocationTwig) {
+                $record->allowAdvancedUploadLocationTwig = false;
+            }
+            if (PaymentFieldTwig::supports($type)) {
+                $requested = $item->properties->{PaymentFieldTwig::SETTING} ?? null;
+                if (\is_bool($requested) && PaymentFieldTwig::canChangeSetting()) {
+                    $record->allowAdvancedPaymentTwig = $requested;
+                } elseif (!$record->getIsNewRecord() && $record->type !== $type) {
+                    $record->allowAdvancedPaymentTwig = false;
+                }
+            } elseif (!$record->getIsNewRecord() && $record->allowAdvancedPaymentTwig) {
+                $record->allowAdvancedPaymentTwig = false;
+            }
             $record->type = $item->typeClass;
-            $record->metadata = FieldMetadata::validate($this->propertyProvider, $item, $event);
+            $properties = $metadata[$index];
+            unset($properties[UploadLocationTwig::SETTING], $properties[PaymentFieldTwig::SETTING]);
+            $record->metadata = $properties;
             $record->setLayoutHandles($handles);
             $record->save();
 

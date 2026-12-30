@@ -6,15 +6,18 @@ use Carbon\Carbon;
 use craft\helpers\StringHelper;
 use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\CronExpressionHelper;
+use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\NotificationLogRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
+use Twig\Error\Error as TwigError;
 use Twig\Error\LoaderError;
 use Twig\Error\SyntaxError;
 use yii\base\Event;
@@ -83,7 +86,8 @@ class ExportNotifications extends FeatureBundle
                 'notification' => $notification,
             ]);
 
-            if (!$this->isExportAllowed($notification, $logger) || !$this->checkLock($notification, $logger)) {
+            $export = $this->getScheduledExport($notification, $logger);
+            if (!$export || !$this->checkLock($notification, $logger)) {
                 $logger->info("ExportNotifications handleNotifications - {$notification->name} - Finished processing", [
                     'notification' => $notification,
                 ]);
@@ -91,7 +95,7 @@ class ExportNotifications extends FeatureBundle
                 continue;
             }
 
-            $this->sendNotification($notification, $logger, 'handleNotifications');
+            $this->sendNotification($notification, $logger, 'handleNotifications', ...$export);
         }
 
         $logger->info('ExportNotifications handleNotifications - Finished processing');
@@ -124,48 +128,74 @@ class ExportNotifications extends FeatureBundle
         ;
 
         foreach ($notifications as $notification) {
-            if (!$this->isExportAllowed($notification, $logger) || !$this->checkLockWithCustomCronSchedule($notification, $logger)) {
+            $export = $this->getScheduledExport($notification, $logger);
+            if (!$export || !$this->checkLockWithCustomCronSchedule($notification, $logger)) {
                 continue;
             }
 
             $logger->info("ExportNotifications handleNotificationsWithCustomCronSchedule - {$notification->name} - Started processing");
 
-            $this->sendNotification($notification, $logger, 'handleNotificationsWithCustomCronSchedule');
+            $this->sendNotification($notification, $logger, 'handleNotificationsWithCustomCronSchedule', ...$export);
 
             $logger->info("ExportNotifications handleNotificationsWithCustomCronSchedule - {$notification->name} - Finished processing");
         }
     }
 
-    private function isExportAllowed(ExportNotificationRecord $notification, LoggerInterface $logger): bool
+    /** @return null|array{ExportProfileModel, Form} */
+    private function getScheduledExport(ExportNotificationRecord $notification, LoggerInterface $logger): ?array
     {
+        $freeform = Freeform::getInstance();
         $profile = $notification->getProfile();
-        if ($profile && Freeform::getInstance()->exportProfiles->isExportTypeAllowed($profile, (string) $notification->fileType)) {
-            return true;
+        if (!$profile || !$freeform->exportProfiles->isExportTypeAllowed($profile, (string) $notification->fileType)) {
+            $logger->warning('Export notification skipped because its profile or allowed file type is unavailable.', [
+                'notificationId' => $notification->id,
+                'profileId' => $notification->profileId,
+                'fileType' => $notification->fileType,
+            ]);
+
+            return null;
         }
 
-        $logger->warning('Export notification skipped because its profile or allowed file type is unavailable.', [
-            'notificationId' => $notification->id,
-            'profileId' => $notification->profileId,
-            'fileType' => $notification->fileType,
-        ]);
+        $form = $profile->getForm();
+        if (!$form) {
+            $logger->warning('Export notification skipped because the form associated with its export profile is unavailable.', [
+                'notificationId' => $notification->id,
+                'profileId' => $notification->profileId,
+            ]);
 
-        return false;
+            return null;
+        }
+
+        return [$profile, $form];
     }
 
-    private function sendNotification(ExportNotificationRecord $notification, LoggerInterface $logger, string $logMethod): void
-    {
+    private function sendNotification(
+        ExportNotificationRecord $notification,
+        LoggerInterface $logger,
+        string $logMethod,
+        ExportProfileModel $profile,
+        Form $form,
+    ): void {
         $freeform = Freeform::getInstance();
         $mailer = $freeform->mailer;
         $exportService = $freeform->exportProfiles;
 
-        $profile = $notification->getProfile();
-        $form = $profile->getForm();
+        $render = $freeform->exportNotifications->getTemplateRenderer($notification, $profile, $form);
 
-        $variables = [
-            'form' => $form,
-            'profile' => $profile,
-            'date' => new Carbon(),
-        ];
+        try {
+            $variables = [
+                'exportSubject' => $render($notification->subject),
+                'exportHtml' => $render($notification->message, true),
+                'exportText' => strip_tags($render($notification->message)),
+            ];
+            $fileName = $render($notification->fileName);
+        } catch (TwigError) {
+            $logger->warning('Export notification skipped because a template could not be rendered. Review and save the schedule.', [
+                'notificationId' => $notification->id,
+            ]);
+
+            return;
+        }
 
         $record = NotificationTemplateRecord::create();
         $record->id = 0;
@@ -174,12 +204,10 @@ class ExportNotifications extends FeatureBundle
         $record->handle = 'export-notification';
         $record->fromName = \Craft::$app->projectConfig->get('email.fromName');
         $record->fromEmail = \Craft::$app->projectConfig->get('email.fromEmail');
-        $record->subject = $mailer->renderString($notification->subject, $variables);
-
-        $body = $mailer->renderString($notification->message, $variables);
-
-        $record->bodyHtml = $body;
-        $record->bodyText = $body;
+        $record->subject = '{{ exportSubject }}';
+        $record->bodyHtml = '{{ exportHtml|raw }}';
+        $record->bodyText = '{{ exportText|raw }}';
+        $record->autoText = false;
 
         $template = NotificationTemplate::fromRecord($record);
         $recipients = RecipientCollection::fromArray(json_decode($notification->recipients), isTemplate: true);
@@ -205,8 +233,6 @@ class ExportNotifications extends FeatureBundle
         $message->setTo($processedRecipients);
 
         $exporter = $exportService->createProfileExporter($notification->fileType, $profile);
-
-        $fileName = $mailer->renderString($notification->fileName ?? '', $variables);
 
         $exportFile = tmpfile();
         $exporter->export($exportFile);

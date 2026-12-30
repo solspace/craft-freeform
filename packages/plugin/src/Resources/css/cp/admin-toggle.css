@@ -1,0 +1,210 @@
+:is(.ff-admin-toggle, .ff-admin-upload-setting) {
+    --ff-admin-inline-inset: 11px;
+    --ff-admin-column-gap: 16px;
+    --ff-admin-bg: var(--bg-warning, light-dark(#fff7e8, #3c3020));
+    --ff-admin-border: var(--border-warning, light-dark(#e4bc73, #937246));
+    --ff-admin-text: var(--fg-warning, light-dark(#b45309, #e3b341));
+    --ff-admin-switch-on: light-dark(#aa6514, #d59743);
+    --ff-admin-switch-icon: light-dark(#784712, #61400f);
+    --ff-admin-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M6 .9 11 2.9v3.4c0 3.1-2 5.1-5 6.8-3-1.7-5-3.7-5-6.8V2.9L6 .9Z' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M6 .9v12.2c-3-1.7-5-3.7-5-6.8V2.9L6 .9Z'/%3E%3C/svg%3E");
+    --ff-admin-title-icon: "";
+    --ff-admin-title-icon-mask: var(--ff-admin-shield);
+    --ff-admin-title-icon-bg: var(--ff-admin-text);
+}
+
+.ff-admin-toggle:is(.ff-admin-toggle-native, :has(.ff-admin-switch)) {
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 8px calc(var(--ff-admin-inline-inset) - 1px);
+    margin-inline: calc(-1 * var(--ff-admin-inline-inset));
+}
+
+.ff-admin-toggle:has(.ff-admin-switch.on, .lightswitch.on) {
+    --ff-admin-title-icon: "alert";
+    --ff-admin-title-icon-mask: none;
+    --ff-admin-title-icon-bg: transparent;
+    background: var(--ff-admin-bg);
+    border-color: var(--ff-admin-border);
+}
+
+.ff-admin-toggle-label {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 1px 4px;
+    border: 1px solid var(--border-hairline, light-dark(#dce3ea, #445162));
+    border-radius: 4px;
+    background: var(--gray-050, light-dark(#f4f6f8, #293543));
+    color: var(--fg-subtle, light-dark(#4d5d6e, #cbd5e1));
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.ff-admin-toggle label,
+.ff-admin-toggle-native > .heading {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-wrap: anywhere;
+}
+
+.ff-admin-toggle label {
+    line-height: 22px;
+}
+
+.ff-admin-toggle-native > .heading > label,
+.ff-admin-upload-setting > .heading > :is(label, legend),
+.ff-admin-toggle label:has(> .ff-admin-toggle-label) > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    color: var(--ff-admin-text);
+}
+
+.ff-admin-toggle-native > .heading > label::after,
+.ff-admin-upload-setting > .heading > :is(label, legend)::after,
+.ff-admin-toggle label:has(> .ff-admin-toggle-label) > span:first-child::after {
+    content: var(--ff-admin-title-icon) / "";
+    display: inline-grid;
+    place-items: center;
+    width: 12px;
+    height: 14px;
+    flex: none;
+    background: var(--ff-admin-title-icon-bg);
+    font: 400 12px/1 Craft;
+    font-feature-settings: "liga", "dlig";
+    text-rendering: optimizeLegibility;
+    mask: var(--ff-admin-title-icon-mask) center / contain no-repeat;
+}
+
+.ff-admin-toggle.size-small {
+    --ff-admin-column-gap: 12px;
+}
+
+.ff-admin-toggle.size-small label:has(> .ff-admin-toggle-label) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.ff-admin-toggle.size-small label:has(> .ff-admin-toggle-label) > span:first-child {
+    align-items: flex-start;
+}
+
+.ff-admin-toggle.size-small label:has(> .ff-admin-toggle-label) > span:first-child::after {
+    margin-block-start: 4px;
+}
+
+.ff-admin-toggle > :first-child:has(.ff-admin-switch) {
+    align-items: flex-start;
+    column-gap: var(--ff-admin-column-gap);
+    margin-block-end: 0;
+}
+
+.ff-admin-toggle .ff-admin-switch {
+    display: block;
+    box-sizing: border-box;
+    height: 22px;
+}
+
+.ff-admin-toggle .ff-admin-switch.on,
+.ff-admin-toggle .lightswitch.on {
+    --bg-enabled: var(--ff-admin-switch-on);
+    --enabled-color: var(--ff-admin-switch-icon);
+}
+
+.ff-admin-toggle-native.field {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--ff-admin-column-gap);
+    margin-inline: calc(-1 * var(--ff-admin-inline-inset));
+}
+
+.ff-admin-toggle-native > .heading {
+    display: flex;
+    grid-area: 1 / 2;
+    margin: 0;
+    justify-content: flex-start;
+}
+
+.ff-admin-upload-setting > .heading {
+    align-items: center;
+    gap: 6px;
+}
+
+:is(.ff-admin-toggle-native, .ff-admin-upload-setting) > .heading > .flex-grow {
+    display: none;
+}
+
+.ff-admin-toggle-native.field > .heading + .instructions {
+    grid-area: 2 / 2;
+    margin: 3px 0 0;
+}
+
+.ff-admin-toggle-native > :is(.notice, .warning) {
+    grid-column: 2;
+    margin: 6px 0 0;
+}
+
+.ff-admin-toggle-native > .notice[id$='-delegated-editing-tip'] {
+    --fg-notice: var(--ff-admin-text);
+}
+
+.ff-admin-toggle-native:not(:has(.lightswitch[aria-checked='true'])) > .notice[id$='-delegated-editing-tip'] {
+    display: none;
+}
+
+.ff-admin-toggle-native > .input {
+    grid-area: 1 / 1;
+    margin: 0;
+}
+
+.ff-admin-toggle-native > .input .lightswitch {
+    display: block;
+}
+
+.ff-notification-twig-setting {
+    margin-block-end: 16px;
+}
+
+.ff-notification-database-twig-setting {
+    display: grid;
+    gap: 12px;
+}
+
+.ff-notification-database-twig-setting > :is(.ff-admin-toggle-native.field, .ff-template-read-only-message) {
+    margin: 0;
+}
+
+.ff-file-template-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 10px;
+    margin-inline: -11px;
+    border: 1px solid var(--border-warning, light-dark(#e4bc73, #937246));
+    border-radius: 7px;
+    background: var(--bg-warning, light-dark(#fff7e8, #3c3020));
+}
+
+.ff-file-template-warning .ff-status-icon {
+    flex: 0 0 16px;
+    inline-size: 16px;
+    block-size: 20px;
+    color: var(--fg-warning, light-dark(#b45309, #e3b341));
+}
+
+.ff-file-template-warning strong {
+    display: block;
+    line-height: 20px;
+    color: var(--fg-warning, light-dark(#b45309, #e3b341));
+}
+
+.ff-file-template-warning p {
+    margin: 3px 0 0;
+    color: var(--light-text-color);
+}

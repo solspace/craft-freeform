@@ -11,8 +11,12 @@ class ReadinessLinks
     private \Closure $can;
     private \Closure $url;
 
-    public function __construct(?\Closure $can = null, ?\Closure $url = null, private bool $allowFileTemplateEdit = true)
-    {
+    public function __construct(
+        ?\Closure $can = null,
+        ?\Closure $url = null,
+        private bool $allowFileTemplateEdit = true,
+        private bool $canAccessFileTemplates = true,
+    ) {
         $this->can = $can ?? \Closure::fromCallable([PermissionHelper::class, 'checkPermission']);
         $this->url = $url ?? \Closure::fromCallable([UrlHelper::class, 'cpUrl']);
     }
@@ -86,6 +90,10 @@ class ReadinessLinks
 
         $identifier = (string) $template['id'];
         $database = ctype_digit($identifier);
+        if (!$database && !$this->canAccessFileTemplates) {
+            return $links;
+        }
+
         $path = 'freeform/notifications/'.($database ? 'database' : 'files');
         $editable = ($this->can)(Freeform::PERMISSION_NOTIFICATIONS_MANAGE) && ($database || $this->allowFileTemplateEdit);
         if (!empty($template['exists']) && $editable && !str_contains($identifier, '/') && !str_contains($identifier, '\\')) {

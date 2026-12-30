@@ -3,9 +3,10 @@
 namespace Solspace\Freeform\controllers\api\headless;
 
 use craft\web\Response;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCheckoutService;
 use Solspace\Freeform\Library\Helpers\HashHelper;
-use Solspace\Freeform\Services\Headless\HeadlessDraftService;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
@@ -17,7 +18,8 @@ class StripePaymentController extends BaseHeadlessController
         $this->requirePostRequest();
         $this->getHeadlessAccessService()->requireEnabled();
 
-        $form = $this->getFormsService()->getFormByHandle($handle);
+        $site = $this->request->getQueryParam('site');
+        $form = $this->getFormsService()->getFormByHandle($handle, \is_string($site) && '' !== $site ? $site : null);
         if (!$form) {
             throw new NotFoundHttpException(\sprintf('Form "%s" not found.', $handle));
         }
@@ -61,26 +63,25 @@ class StripePaymentController extends BaseHeadlessController
             return $response;
         }
 
-        $paymentIntent = $field->getIntegration()
-            ->getStripeClient()
-            ->paymentIntents
-            ->retrieve($paymentIntentId)
-        ;
-        if (($paymentIntent->metadata->hash ?? null) !== $integrationHash || !$paymentIntent->client_secret) {
-            throw new ForbiddenHttpException('Stripe payment could not be verified.');
+        // Older headless clients do not include the secret in this request.
+        $secret = $payload['paymentIntentClientSecret'] ?? null;
+        if (null !== $secret && (!\is_string($secret) || '' === $secret)) {
+            throw new BadRequestHttpException('Invalid Stripe payment checkpoint details.');
         }
 
-        $saved = \Craft::$container
-            ->get(HeadlessDraftService::class)
-            ->savePaymentCheckpoint($form, $paymentIntent->id, $paymentIntent->client_secret)
-        ;
-        if (!$saved) {
-            throw new BadRequestHttpException('Unable to save the payment checkpoint.');
+        $saved = \Craft::$container->get(StripeCheckoutService::class)->save($form, $field, $paymentIntentId, $secret);
+        if ($saved) {
+            $response = $this->asJson($this->getResponseHelper()->success([
+                'paymentIntentId' => $paymentIntentId,
+            ]));
+        } else {
+            $response = $this->asJson([
+                'success' => false,
+                'paymentUpdateRequired' => true,
+                'message' => Freeform::t('The payment details need to be refreshed. Your form values have been kept.'),
+            ]);
+            $response->setStatusCode(409);
         }
-
-        $response = $this->asJson($this->getResponseHelper()->success([
-            'paymentIntentId' => $paymentIntent->id,
-        ]));
         $this->getResponseHelper()->applyNoStore($response);
 
         return $response;

@@ -2,8 +2,9 @@
 
 return [
     'MCP' => 'MCP',
-    'Require confirmation for destructive MCP actions' => 'Bestätigung für destruktive MCP-Aktionen verlangen',
-    'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type. Turning this off allows authorized clients to apply these changes after preparing an impact preview.' => 'Eine Genehmigung in Craft verlangen, bevor ein MCP-Client ein Feld oder seine Auswahloptionen entfernt, die Optionsquelle wechselt oder den Feldtyp ändert. Ist dies deaktiviert, können berechtigte Clients diese Änderungen nach einer Vorschau der Auswirkungen anwenden.',
+    'Allow destructive MCP actions without confirmation' => 'Destruktive MCP-Aktionen ohne Bestätigung erlauben',
+    'Lets authorized MCP clients remove fields or choices, switch choice sources, or change field types after an impact preview. Leave this off to require approval in Craft.' => 'Erlaubt berechtigten MCP-Clients, nach einer Vorschau der Auswirkungen Felder oder Auswahloptionen zu entfernen, die Optionsquelle zu wechseln oder Feldtypen zu ändern. Lassen Sie diese Option deaktiviert, wenn eine Bestätigung in Craft erforderlich sein soll.',
+    'This switch is read-only because it is set in {configFile}.' => 'Dieser Schalter ist schreibgeschützt, weil er in {configFile} festgelegt ist.',
     'Allow MCP clients to read submission answers' => 'MCP-Clients das Lesen von Antworten erlauben',
     'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.' => 'Anzahlen und Metadaten der Einsendungen bleiben bei deaktivierter Einstellung verfügbar. Wenn sie aktiviert ist, können MCP-Clients, auch Verbindungen mit reinem Lesezugriff und den entsprechenden Craft-Berechtigungen, ausgewählte Antworten abrufen, die personenbezogene Daten enthalten können.',
     'Invalid MCP security setting.' => 'Ungültige MCP-Sicherheitseinstellung.',

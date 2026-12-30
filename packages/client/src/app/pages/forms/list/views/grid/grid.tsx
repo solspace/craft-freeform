@@ -35,19 +35,21 @@ import {
   type DashboardWidget,
   hasVisibleHealthWidget,
   mergeWidgetCards,
-  useDashboardWidgets,
+  type useDashboardWidgets,
 } from "./grid.widgets";
 
 export const FormGrid: React.FC<
-  FormSearchProps & { periodHost?: HTMLElement | null }
-> = ({ search = "", periodHost }) => {
+  FormSearchProps & {
+    periodHost?: HTMLElement | null;
+    widgets: ReturnType<typeof useDashboardWidgets>;
+  }
+> = ({ search = "", periodHost, widgets }) => {
   const openFormLimit = useFormLimitModal();
   const isProEdition = config.editions.isAtLeast(Edition.Pro);
   const { data, isFetching } = useFetchFormGroups();
   const isSearching = search.trim().length > 0;
   const sizing = useCardSizing();
   const range = useCardRange(data?.cardRange);
-  const widgets = useDashboardWidgets();
   const [failedHealthWidgets, setFailedHealthWidgets] = useState<Set<string>>(
     () => new Set(),
   );
@@ -202,7 +204,7 @@ export const FormGrid: React.FC<
               />,
               periodHost,
             )}
-          {isProEdition && widgets.isError && (
+          {isProEdition && widgets.couldNotLoad && (
             <p role="status">
               {translate("Could not load widgets.")}{" "}
               <button

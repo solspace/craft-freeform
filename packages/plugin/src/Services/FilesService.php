@@ -18,7 +18,6 @@ use craft\elements\Asset;
 use craft\errors\InvalidFsException;
 use craft\errors\InvalidSubpathException;
 use craft\errors\UploadFailedException;
-use craft\helpers\ArrayHelper;
 use craft\helpers\Assets;
 use craft\helpers\Assets as AssetsHelper;
 use craft\helpers\ConfigHelper;
@@ -41,6 +40,7 @@ use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FileUploads\FileUploadResponse;
 use Solspace\Freeform\Library\FileUploads\ImageUploadProcessor;
+use Solspace\Freeform\Library\FileUploads\UploadLocationTwig;
 use Solspace\Freeform\Library\Security\RemoteFileDownloader;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
 use yii\base\ErrorException;
@@ -101,7 +101,11 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        $folder = $this->getFileUploadFolder($form, $field);
+        try {
+            $folder = $this->getFileUploadFolder($form, $field);
+        } catch (InvalidSubpathException $exception) {
+            return new FileUploadResponse(null, [$exception->getMessage()]);
+        }
 
         $uploadedAssetIds = $errors = [];
         foreach (array_keys($posted['name']) as $i) {
@@ -194,10 +198,11 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         UploadedFile $uploadedFile,
         Form $form,
         int $assetSourceId,
-        ?string $uploadLocation
+        ?string $uploadLocation,
+        bool $allowAdvancedTwig = false,
     ): FileUploadResponse {
         try {
-            $folder = $this->getFolderBySourceAndPath($assetSourceId, $uploadLocation, $form);
+            $folder = $this->getFolderBySourceAndPath($assetSourceId, $uploadLocation, $form, $allowAdvancedTwig);
             if (!$folder) {
                 return new FileUploadResponse(null, []);
             }
@@ -236,13 +241,26 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
+        if (\count($arguments[$handle]) > $field->getFileCount()) {
+            return new FileUploadResponse(null, [
+                Freeform::t('Tried uploading {count} files. Maximum {max} files allowed.', [
+                    'max' => $field->getFileCount(),
+                    'count' => \count($arguments[$handle]),
+                ]),
+            ]);
+        }
+
         $beforeUploadEvent = new UploadEvent($field);
         $this->trigger(self::EVENT_BEFORE_UPLOAD, $beforeUploadEvent);
         if (!$beforeUploadEvent->isValid) {
             return null;
         }
 
-        $folder = $this->getFileUploadFolder($form, $field);
+        try {
+            $folder = $this->getFileUploadFolder($form, $field);
+        } catch (InvalidSubpathException $exception) {
+            return new FileUploadResponse(null, [$exception->getMessage()]);
+        }
         $validExtensions = array_map('strtolower', $this->getValidExtensions($field));
         $remoteFileDownloader = new RemoteFileDownloader();
 
@@ -294,7 +312,10 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
                 }
 
                 if (!empty($fileUpload['fileData'])) {
-                    $tempPath = $this->moveToBase64FileTempFolder($fileUpload, $extension);
+                    $matches = $this->extractBase64String($fileUpload);
+                    $fileData = $this->decodeBase64Upload($matches['data'] ?? '', $field->getMaxFileSizeBytes());
+                    $tempPath = $this->writeBase64Upload($fileData, $extension);
+                    unset($fileData, $matches);
                 } else {
                     $tempPath = AssetsHelper::tempFilePath($extension);
                     $remoteFileDownloader->download(
@@ -352,9 +373,9 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
     public function extractBase64String(array $fileUpload): ?array
     {
-        $fileDataString = ArrayHelper::remove($fileUpload, 'fileData');
+        $fileDataString = $fileUpload['fileData'] ?? null;
 
-        if (preg_match('/^data:((?<type>[a-z0-9]+\/[a-z0-9\+\.\-]+);)?base64,(?<data>.+)/i', $fileDataString, $matches)) {
+        if (\is_string($fileDataString) && preg_match('/^data:((?<type>[a-z0-9]+\/[a-z0-9\+\.\-]+);)?base64,(?<data>.+)$/isD', $fileDataString, $matches)) {
             return $matches;
         }
 
@@ -370,10 +391,11 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             $field->getAssetSourceId(),
             $field->getDefaultUploadLocation(),
             $form,
+            $field instanceof FileUploadField && $field->allowsAdvancedUploadLocationTwig(),
         );
     }
 
-    public function getFolderBySourceAndPath(?int $assetSourceId, ?string $uploadLocation, Form $form): ?VolumeFolder
+    public function getFolderBySourceAndPath(?int $assetSourceId, ?string $uploadLocation, Form $form, bool $allowAdvancedTwig = false): ?VolumeFolder
     {
         if (!$assetSourceId) {
             return null;
@@ -384,7 +406,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return $assetService->getRootFolderByVolumeId($assetSourceId);
         }
 
-        return $this->getFolder($assetSourceId, $uploadLocation, $form);
+        return $this->getFolder($assetSourceId, $uploadLocation, $form, $allowAdvancedTwig);
     }
 
     /**
@@ -394,13 +416,35 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
     {
         $matches = $this->extractBase64String($fileUpload);
 
-        $fileData = base64_decode($matches['data']);
+        return $this->writeBase64Upload($this->decodeBase64Upload($matches['data'] ?? ''), $extension);
+    }
 
-        $tempPath = AssetsHelper::tempFilePath($extension);
+    public function decodeBase64Upload(string $encoded, ?int $maxBytes = null): string
+    {
+        if (null !== $maxBytes) {
+            $encodedLimit = (int) ceil($maxBytes / 3) * 4;
+            if (\strlen($encoded) > $encodedLimit) {
+                $encoded = str_replace([' ', "\t", "\r", "\n"], '', $encoded);
+            }
+            if (\strlen($encoded) > $encodedLimit) {
+                throw new \InvalidArgumentException(Freeform::t('File exceeds the maximum upload size of {maxFileSize}KB.', [
+                    'maxFileSize' => $maxBytes / 1024,
+                ]));
+            }
+        }
 
-        file_put_contents($tempPath, $fileData);
+        $data = base64_decode($encoded, true);
+        if (false === $data || '' === $data) {
+            throw new \InvalidArgumentException(Freeform::t('Invalid file data provided'));
+        }
 
-        return $tempPath;
+        if (null !== $maxBytes && \strlen($data) > $maxBytes) {
+            throw new \InvalidArgumentException(Freeform::t('File exceeds the maximum upload size of {maxFileSize}KB.', [
+                'maxFileSize' => $maxBytes / 1024,
+            ]));
+        }
+
+        return $data;
     }
 
     /**
@@ -443,7 +487,13 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
-        $folder = $this->getFileUploadFolder($form, $field);
+        try {
+            $folder = $this->getFileUploadFolder($form, $field);
+        } catch (InvalidSubpathException $exception) {
+            $field->addError($exception->getMessage());
+
+            return null;
+        }
 
         $errors = [];
         $uploadedFile = UploadedFile::getInstanceByName($field->getHandle());
@@ -719,6 +769,25 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
     }
 
+    private function writeBase64Upload(string $fileData, string $extension): string
+    {
+        $tempPath = AssetsHelper::tempFilePath($extension);
+
+        try {
+            if (file_put_contents($tempPath, $fileData) !== \strlen($fileData)) {
+                throw new \RuntimeException(Freeform::t('Could not write the temporary upload file.'));
+            }
+        } catch (\Throwable $exception) {
+            if (is_file($tempPath)) {
+                @unlink($tempPath);
+            }
+
+            throw $exception;
+        }
+
+        return $tempPath;
+    }
+
     private function getUnfinalizedAssetQuery(): Query
     {
         return (new Query())->select(['assetId'])->from(UnfinalizedFileRecord::TABLE);
@@ -809,12 +878,12 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
     }
 
-    private function getFolder($volumeId, string $subpath, Form $form): ?VolumeFolder
+    private function getFolder(int $volumeId, string $subpath, Form $form, bool $allowAdvancedTwig): ?VolumeFolder
     {
         $assetsService = \Craft::$app->getAssets();
 
         $rootFolder = $assetsService->getRootFolderByVolumeId($volumeId);
-        if (null === $volumeId || null === $rootFolder) {
+        if (null === $rootFolder) {
             throw new InvalidFsException();
         }
 
@@ -824,9 +893,9 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
 
         try {
-            $renderedSubpath = \Craft::$app->view->renderString($subpath, ['form' => $form]);
+            $renderedSubpath = UploadLocationTwig::render($subpath, $form, $allowAdvancedTwig);
         } catch (\Throwable $e) {
-            throw new InvalidSubpathException($subpath, null, 0, $e);
+            throw new InvalidSubpathException($subpath, Freeform::t('The upload folder is unavailable. Contact the site administrator.'), 0, $e);
         }
 
         if (

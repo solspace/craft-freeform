@@ -3,9 +3,12 @@
 namespace Solspace\Freeform\Tests\Integrations\PaymentGateways;
 
 use craft\db\Connection;
+use craft\services\Security;
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,6 +29,7 @@ use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Controllers\OrdersCont
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\EventListeners\FinalizePayment;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalCheckoutException;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalOrderService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPaymentService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPriceService;
@@ -41,6 +45,7 @@ use yii\mutex\Mutex;
 use yii\web\Request;
 
 #[CoversClass(PayPalPaymentService::class)]
+#[CoversClass(PayPalOrderService::class)]
 #[CoversClass(FinalizePayment::class)]
 #[CoversClass(OrdersController::class)]
 class PayPalPaymentTest extends TestCase
@@ -260,6 +265,133 @@ class PayPalPaymentTest extends TestCase
         self::assertSame(1, (int) PaymentRecord::find()->count());
     }
 
+    public function testCaptureRejectsMalformedIdsBeforeResolvingAnIntegration(): void
+    {
+        $controller = $this->getMockBuilder(OrdersController::class)->disableOriginalConstructor()
+            ->onlyMethods(['getRequestItems', 'asSerializedJson'])->getMock()
+        ;
+        $controller->expects(self::never())->method('getRequestItems');
+        $response = $this->createStub(\yii\web\Response::class);
+        $controller->expects(self::once())->method('asSerializedJson')
+            ->with(['errors' => ['Invalid PayPal order ID.']], 400)->willReturn($response)
+        ;
+
+        self::assertSame($response, $controller->actionCapture('invalid order'));
+    }
+
+    public function testCaptureServiceChecksTheIdBeforeRequestingAProviderClient(): void
+    {
+        $clients = $this->createMock(IntegrationClientProvider::class);
+        $clients->expects(self::never())->method('getAuthorizedClient');
+        $orders = new PayPalOrderService($clients, $this->createStub(IntegrationLoggerProvider::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $orders->captureOrder($this->form, $this->integration, $this->field, 'invalid order');
+    }
+
+    public function testValidCaptureUsesTheProviderOrderEndpoint(): void
+    {
+        $history = [];
+        $orders = $this->ordersService($history);
+        $token = $this->newCheckout($orders);
+        $this->queueApprovedOrder();
+        $this->queueOrder();
+
+        self::assertSame(['status' => 'COMPLETED', 'id' => 'ORDER123'], $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $token));
+        self::assertSame(['POST', 'GET', 'POST'], array_map(static fn ($entry) => $entry['request']->getMethod(), $history));
+        self::assertSame('POST', $this->http->getLastRequest()->getMethod());
+        self::assertSame('https://api-m.sandbox.paypal.com/v2/checkout/orders/ORDER123/capture', (string) $this->http->getLastRequest()->getUri());
+        self::assertNotSame('', $this->http->getLastRequest()->getHeaderLine('PayPal-Request-Id'));
+    }
+
+    public function testUnboundApprovedOrderRequiresRestartAndIsNeverCaptured(): void
+    {
+        $history = [];
+        $orders = $this->ordersService($history);
+        $otherToken = $this->newCheckout($orders, 'OTHERORDER');
+        $this->queueApprovedOrder();
+
+        try {
+            $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $otherToken);
+            self::fail('The checkout must be restarted.');
+        } catch (PayPalCheckoutException $exception) {
+            self::assertTrue($exception->restart);
+        }
+        self::assertSame(['POST', 'GET'], array_map(static fn ($entry) => $entry['request']->getMethod(), $history));
+    }
+
+    public function testCaptureRevalidatesTheOrderAmountBeforeCharging(): void
+    {
+        $history = [];
+        $orders = $this->ordersService($history);
+        $token = $this->newCheckout($orders);
+        $this->queueApprovedOrder(['purchase_units.0.amount.value' => '20.00']);
+
+        try {
+            $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $token);
+            self::fail('The order amount must be checked before capture.');
+        } catch (PayPalCheckoutException $exception) {
+            self::assertTrue($exception->restart);
+        }
+        self::assertSame('GET', $this->http->getLastRequest()->getMethod());
+    }
+
+    public function testLostCaptureResponseReconcilesWithoutPostingAgain(): void
+    {
+        $history = [];
+        $orders = $this->ordersService($history);
+        $token = $this->newCheckout($orders);
+        $this->queueApprovedOrder();
+        $this->http->append(new ConnectException('Timed out', new \GuzzleHttp\Psr7\Request('POST', 'https://example.test')));
+        $this->queueOrder();
+        $this->queueOrder();
+
+        $expected = ['status' => 'COMPLETED', 'id' => 'ORDER123'];
+        self::assertSame($expected, $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $token));
+        self::assertSame($expected, $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $token));
+        self::assertSame(['POST', 'GET', 'POST', 'GET', 'GET'], array_map(static fn ($entry) => $entry['request']->getMethod(), $history));
+    }
+
+    public function testRetryReusesTheSamePayPalRequestId(): void
+    {
+        $history = [];
+        $orders = $this->ordersService($history);
+        $token = $this->newCheckout($orders);
+        $this->queueApprovedOrder();
+        $this->http->append(new Response(503));
+        $this->queueApprovedOrder();
+        $this->queueApprovedOrder();
+        $this->queueOrder();
+
+        try {
+            $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $token);
+            self::fail('The buyer must be able to retry an uncertain capture.');
+        } catch (PayPalCheckoutException $exception) {
+            self::assertFalse($exception->restart);
+        }
+
+        self::assertSame('COMPLETED', $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $token)['status']);
+        self::assertSame($history[2]['request']->getHeaderLine('PayPal-Request-Id'), $history[5]['request']->getHeaderLine('PayPal-Request-Id'));
+    }
+
+    public function testDeclinedFundingWithNoCaptureCanRestart(): void
+    {
+        $history = [];
+        $orders = $this->ordersService($history);
+        $token = $this->newCheckout($orders);
+        $this->queueApprovedOrder();
+        $this->http->append(new Response(422, [], '{"details":[{"issue":"INSTRUMENT_DECLINED"}]}'));
+        $this->queueApprovedOrder();
+
+        try {
+            $orders->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $token);
+            self::fail('PayPal declined the payment method.');
+        } catch (PayPalCheckoutException $exception) {
+            self::assertTrue($exception->restart);
+        }
+        self::assertSame(['POST', 'GET', 'POST', 'GET'], array_map(static fn ($entry) => $entry['request']->getMethod(), $history));
+    }
+
     public function testDynamicAmountUsesTheFinalSubmittedValues(): void
     {
         $source = new TextField($this->form);
@@ -451,6 +583,28 @@ class PayPalPaymentTest extends TestCase
         Event::trigger(Form::class, Form::EVENT_AFTER_SUBMIT_ATTEMPT, $event);
     }
 
+    private function ordersService(array &$history): PayPalOrderService
+    {
+        $provider = $this->createStub(IntegrationClientProvider::class);
+        $handler = HandlerStack::create($this->http);
+        $handler->push(Middleware::history($history));
+        $provider->method('getAuthorizedClient')->willReturn(new Client(['handler' => $handler]));
+
+        return new PayPalOrderService($provider, $this->createStub(IntegrationLoggerProvider::class));
+    }
+
+    private function newCheckout(PayPalOrderService $orders, string $orderId = 'ORDER123'): string
+    {
+        $this->http->append(new Response(201, [], json_encode(['id' => $orderId, 'status' => 'CREATED'])));
+
+        return $orders->createOrder($this->form, $this->integration, $this->field, 'Test payment', HashHelper::hash([11, 22, 33]), 50000, 'USD')['checkoutToken'];
+    }
+
+    private function queueApprovedOrder(array $changes = []): void
+    {
+        $this->queueOrder($changes + ['status' => 'APPROVED', 'purchase_units.0.payments.captures' => []]);
+    }
+
     private function queueOrder(array $changes = []): void
     {
         $order = [
@@ -497,6 +651,11 @@ class PayPalPaymentApp
         return $this->mutex;
     }
 
+    public function getSecurity(): Security
+    {
+        return new Security();
+    }
+
     public function getConfig(): self
     {
         return $this;
@@ -504,6 +663,6 @@ class PayPalPaymentApp
 
     public function getGeneral(): object
     {
-        return (object) ['securityKey' => 'paypal-payment-regression'];
+        return (object) ['securityKey' => 'paypal-payment-regression', 'blowfishHashCost' => 13];
     }
 }

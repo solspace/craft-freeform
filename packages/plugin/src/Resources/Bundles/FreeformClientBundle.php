@@ -8,13 +8,15 @@ class FreeformClientBundle extends AbstractFreeformAssetBundle
 {
     public function getScripts(): array
     {
-        return [];
+        return ['js/scripts/cp/twig-diagnostics.js'];
     }
 
     public function getStylesheets(): array
     {
         return [
             'css/shared/fonts.css',
+            'css/cp/admin-toggle.css',
+            'css/cp/twig-diagnostics.css',
         ];
     }
 

@@ -8,6 +8,7 @@ use craft\models\Site;
 use Mcp\Exception\ToolCallException;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\DuplicateCheckScope;
+use Solspace\Freeform\Bundles\Persistence\FormTwigEditing;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Interfaces\EncryptionInterface;
@@ -86,6 +87,13 @@ final class FieldChange
             if ($viaMcp && (($review['confirmationRequired'] ?? true) || SecurityPolicy::requiresDestructiveConfirmation())) {
                 throw new ToolCallException('Open the private review link and confirm the change in Craft.');
             }
+            FormTwigEditing::requireAccess(FormRecord::findOne($form->getId()), (object) [
+                'layout' => (object) ['fields' => [(object) [
+                    'uid' => $record->uid,
+                    'typeClass' => $changes['type'],
+                    'properties' => $changes['metadata'],
+                ]]],
+            ]);
             if (!$cache->delete($key)) {
                 throw new ToolCallException('The review expired. Request a fresh review.');
             }

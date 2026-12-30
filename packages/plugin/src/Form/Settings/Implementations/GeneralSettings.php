@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Form\Settings\Implementations;
 
 use Solspace\Freeform\Attributes\Form\SettingNamespace;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\FormAttributesTransformer;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Limitation;
@@ -32,6 +33,8 @@ use Solspace\Freeform\Library\Attributes\FormAttributesCollection;
 )]
 class GeneralSettings extends SettingsNamespace
 {
+    public const SECTION_ADVANCED_TWIG = 'advanced-twig';
+
     private const SECTION_GENERAL = 'general';
     private const SECTION_DATA_STORAGE = 'data-storage';
 
@@ -107,7 +110,9 @@ class GeneralSettings extends SettingsNamespace
 
     #[Section(self::SECTION_GENERAL)]
     #[Limitation('settings.tab.general.submissionTitle')]
+    #[Flag('twig-diagnostics:sandbox')]
     #[Validators\Required]
+    #[Validators\RestrictedTwig]
     #[DefaultValue('settings.general.submissionTitle')]
     #[Input\Text(
         instructions: 'How the titles of submissions should be auto-generated for this form.',
@@ -156,7 +161,7 @@ class GeneralSettings extends SettingsNamespace
     public string $icon = '';
 
     #[Section(self::SECTION_GENERAL)]
-    #[VisibilityFilter('Boolean(context.config.metadata.freeform.canManageHtmlEmbeds)')]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
     #[Input\Boolean(
         label: 'Allow HTML Embeds',
         instructions: 'Allow this form to be loaded from a public embed URL. Save the form to apply changes. Enable only for forms intended to be publicly accessible.',
@@ -187,6 +192,42 @@ class GeneralSettings extends SettingsNamespace
         placeholder: 'https://example.com/assets/site.js',
     )]
     public string $previewJsUrls = '';
+
+    #[Section(self::SECTION_ADVANCED_TWIG, label: 'Advanced Twig', icon: __DIR__.'/Icons/advanced-twig.svg', order: 3)]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in HTML blocks',
+        instructions: 'Lets HTML blocks on this form use the broader Twig renderer when Twig is enabled site-wide. Full Craft Twig also requires the advanced setting in Form Builder settings.',
+        order: 1,
+    )]
+    public bool $allowLegacyHtmlBlockTwig = false;
+
+    #[Section(self::SECTION_ADVANCED_TWIG)]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig for manual notification recipients',
+        instructions: 'Allows advanced Twig in recipient address expressions when you use Send Additional Notification from Submissions. Fixed email addresses and recipients taken directly from an Email field work with either setting. Automatic notifications always use restricted Twig for recipient addresses.',
+        order: 2,
+    )]
+    public bool $allowLegacyManualRecipientTwig = false;
+
+    #[Section(self::SECTION_ADVANCED_TWIG)]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in field attributes',
+        instructions: 'Lets field placeholders and custom field attributes use the broader Twig renderer. Standard field values work with either setting.',
+        order: 3,
+    )]
+    public bool $allowLegacyFieldAttributeTwig = false;
+
+    #[Section(self::SECTION_ADVANCED_TWIG)]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in integration mappings',
+        instructions: 'Lets Twig expressions in integration mappings use broader access to form and submission data. Direct field mappings and fixed values work with either setting.',
+        order: 4,
+    )]
+    public bool $allowLegacyIntegrationMappingTwig = false;
 
     #[Section(self::SECTION_GENERAL)]
     #[Limitation('settings.tab.general.attributes')]

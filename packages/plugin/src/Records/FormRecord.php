@@ -16,6 +16,8 @@ namespace Solspace\Freeform\Records;
 use craft\db\ActiveRecord;
 use Solspace\Freeform\Bundles\Permissions\FormPermissionCleanup;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 
 /**
  * Class Freeform_FormRecord.
@@ -23,6 +25,9 @@ use Solspace\Freeform\Library\Helpers\JsonHelper;
  * @property int       $id
  * @property string    $type
  * @property string    $metadata
+ * @property bool      $allowAdvancedReturnUrlTwig
+ * @property bool      $allowAdvancedSaveRedirectTwig
+ * @property null|int  $advancedPostForwardingIntegrationId
  * @property string    $name
  * @property string    $handle
  * @property int       $order
@@ -36,6 +41,7 @@ class FormRecord extends ActiveRecord
     public const TABLE = '{{%freeform_forms}}';
     public const TABLE_STD = 'freeform_forms';
     public const RETAINED_FIELD_IDS = 'retainedFieldIds';
+    public const ADVANCED_POST_FORWARDING = 'advancedPostForwardingIntegrationId';
 
     public static function tableName(): string
     {
@@ -58,10 +64,30 @@ class FormRecord extends ActiveRecord
         $retained = $this->getIsNewRecord() ? [] : JsonHelper::decode($this->metadata)->{self::RETAINED_FIELD_IDS} ?? [];
         $settings = (array) JsonHelper::decode($metadata);
         unset($settings[self::RETAINED_FIELD_IDS]);
+        $general = $settings['general'] ?? null;
+        if (\is_object($general)) {
+            foreach (FormTwigScope::cases() as $scope) {
+                unset($general->{$scope->setting()});
+            }
+        }
+        $behavior = $settings['behavior'] ?? null;
+        if (\is_object($behavior)) {
+            unset($behavior->allowAdvancedReturnUrlTwig, $behavior->allowAdvancedSaveRedirectTwig, $behavior->{ReturnUrlPolicy::ALLOWED_ORIGINS});
+        }
+        if ($this->getAttribute(ReturnUrlPolicy::LEGACY_SOURCE) && ($behavior->returnUrl ?? '') !== $this->getStoredReturnUrl()) {
+            $this->setAttribute(ReturnUrlPolicy::LEGACY_SOURCE, null);
+        }
         if ($retained) {
             $settings[self::RETAINED_FIELD_IDS] = $retained;
         }
         $this->metadata = $settings;
+    }
+
+    public function getStoredReturnUrl(): string
+    {
+        $url = JsonHelper::decode($this->getAttribute('metadata'))->behavior->returnUrl ?? '';
+
+        return \is_string($url) ? $url : '';
     }
 
     public function transactions(): array

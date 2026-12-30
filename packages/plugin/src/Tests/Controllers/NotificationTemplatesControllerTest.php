@@ -14,6 +14,7 @@ use Solspace\Freeform\Bundles\Notifications\Providers\NotificationTypesProvider;
 use Solspace\Freeform\controllers\api\NotificationsController;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Settings;
@@ -129,7 +130,38 @@ class NotificationTemplatesControllerTest extends TestCase
         }, [strtolower(Freeform::PERMISSION_FORMS_MANAGE).':1']);
     }
 
-    private function controller(array $params = [], bool $post = false, bool $notificationsTab = true, bool $allowCreation = true): NotificationsController
+    #[TestWith([false, false])]
+    #[TestWith([false, true])]
+    #[TestWith([true, false])]
+    #[TestWith([true, true])]
+    public function testGlobalTemplatesExposeDetailsAccordingToPermission(bool $hasNotificationPermission, bool $canEditSource): void
+    {
+        $provider = $this->createStub(NotificationTemplateProvider::class);
+        $controller = $this->controller(provider: $provider, canEditSource: $canEditSource);
+        $database = NotificationTemplate::fromRecord(NotificationTemplateRecord::findOne(10));
+        $file = clone $database;
+        $file->id = 'news.twig';
+        $file->name = 'File template';
+        $file->templateData = 'File source';
+        $provider->method('getDatabaseTemplates')->willReturn([$database]);
+        $provider->method('getFileTemplates')->willReturn([$file]);
+        $permissions = $hasNotificationPermission ? [strtolower(Freeform::PERMISSION_NOTIFICATIONS_ACCESS)] : [];
+
+        $response = PermissionHelper::asAuthenticatedUser($controller->actionGetTemplates(...), $permissions);
+        $templates = json_decode($response->content, true)['templates'];
+        if ($hasNotificationPermission) {
+            self::assertSame('<p>News</p>', $templates[0]['body']);
+            if ($canEditSource) {
+                self::assertSame('File source', $templates[1]['templateData']);
+            } else {
+                self::assertSame(['id' => 'news.twig', 'name' => 'File template'], $templates[1]);
+            }
+        } else {
+            self::assertSame([['id' => 10, 'name' => 'Global'], ['id' => 'news.twig', 'name' => 'File template']], $templates);
+        }
+    }
+
+    private function controller(array $params = [], bool $post = false, bool $notificationsTab = true, bool $allowCreation = true, ?NotificationTemplateProvider $provider = null, bool $canEditSource = false): NotificationsController
     {
         $params += [
             'formId' => 1,
@@ -153,6 +185,7 @@ class NotificationTemplatesControllerTest extends TestCase
         $model = $this->createStub(Settings::class);
         $model->emailTemplateMethod = Settings::EMAIL_TEMPLATE_METHOD_ALL;
         $model->allowBuilderTemplateCreation = $allowCreation;
+        $model->allowDelegatedAdvancedTwigEditing = $canEditSource;
         $settings->method('getSettingsModel')->willReturn($model);
         $settings->method('isSitesEnabled')->willReturn(true);
         $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get', 'edition'])->getMock();
@@ -169,6 +202,7 @@ class NotificationTemplatesControllerTest extends TestCase
             public array $loadedModules;
             public string $language = 'en-US';
             public string $sourceLanguage = 'en-US';
+            public string $charset = 'UTF-8';
 
             public function __construct(public Request $request, private Connection $db, Freeform $plugin, public object $sites)
             {
@@ -213,7 +247,7 @@ class NotificationTemplatesControllerTest extends TestCase
             $this->createStub(Module::class),
             ['request' => $request, 'response' => new Response(['charset' => 'UTF-8'])],
             $this->createStub(NotificationTypesProvider::class),
-            $this->createStub(NotificationTemplateProvider::class),
+            $provider ?? $this->createStub(NotificationTemplateProvider::class),
             $settings,
             $serializer,
             $parser,

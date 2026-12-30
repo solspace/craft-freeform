@@ -38,11 +38,13 @@ use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\PreviewState;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Records\Form\FormSiteRecord;
 use Solspace\Freeform\Records\FormRecord;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
-use Twig\Error\LoaderError;
-use Twig\Error\SyntaxError;
+use Twig\Error\Error as TwigError;
 use Twig\Markup;
 use yii\base\Exception;
 use yii\base\InvalidConfigException;
@@ -59,6 +61,8 @@ class FormsService extends BaseService implements FormHandlerInterface
         'forms.handle',
         'forms.order',
         'forms.metadata',
+        'forms.allowAdvancedReturnUrlTwig',
+        'forms.allowAdvancedSaveRedirectTwig',
         'forms.spamBlockCount',
         'forms.createdByUserId',
         'forms.dateCreated',
@@ -144,6 +148,11 @@ class FormsService extends BaseService implements FormHandlerInterface
                 'forms.name',
                 'forms.handle',
                 'forms.metadata',
+                'forms.legacyTwigScopes',
+                'forms.allowAdvancedReturnUrlTwig',
+                'forms.'.ReturnUrlPolicy::ALLOWED_ORIGINS,
+                'forms.'.ReturnUrlPolicy::LEGACY_SOURCE,
+                'forms.advancedPostForwardingIntegrationId',
                 'forms.spamBlockCount',
                 'forms.createdByUserId',
                 'forms.dateCreated',
@@ -652,36 +661,44 @@ class FormsService extends BaseService implements FormHandlerInterface
             $request = \Craft::$app->getRequest();
 
             $postedReturnUrl = $request->post(Form::RETURN_URI_KEY);
-            if ($postedReturnUrl) {
-                $returnUrl = \Craft::$app->security->validateData($postedReturnUrl);
-                if (false === $returnUrl) {
-                    $returnUrl = $form->getReturnUrl();
-                }
-            } else {
-                $returnUrl = $form->getReturnUrl();
-            }
+            $override = \is_string($postedReturnUrl) && '' !== $postedReturnUrl
+                ? \Craft::$app->security->validateData($postedReturnUrl)
+                : false;
 
-            $returnUrl = \Craft::$app->view->renderString(
-                $returnUrl,
-                [
-                    'form' => $form,
-                    'submission' => $submission,
-                ]
-            );
+            $source = false === $override ? $form->getReturnUrl() : $override;
+
+            try {
+                // A site template can supply its own destination via the authenticated override.
+                $returnUrl = false !== $override && $source !== $form->getReturnUrl()
+                    ? ReturnUrlPolicy::validateDestination($this->renderReturnUrlSource($form, $source))
+                    : $this->renderReturnUrlTwig($form, $source);
+            } catch (TwigError) {
+                $returnUrl = null;
+            }
 
             $event = new ReturnUrlEvent($form, $submission, $returnUrl);
             Event::trigger(Form::class, Form::EVENT_GENERATE_RETURN_URL, $event);
             $returnUrl = $event->getReturnUrl();
 
-            if (!$returnUrl) {
+            if (!$returnUrl && '' === trim($source)) {
                 $returnUrl = $request->getUrl();
             }
 
-            return $returnUrl;
-        } catch (Exception|InvalidConfigException|LoaderError|SyntaxError) {
+            return ReturnUrlPolicy::validateDestination($returnUrl);
+        } catch (Exception|InvalidConfigException|TwigError) {
         }
 
         return null;
+    }
+
+    public function renderReturnUrlTwig(Form $form, string $url, array $variables = []): ?string
+    {
+        return ReturnUrlPolicy::validateRendered(
+            $this->renderReturnUrlSource($form, $url, $variables),
+            $url,
+            $form->getReturnUrlAllowedOrigins(),
+            $form->getLegacyReturnUrlSource(),
+        );
     }
 
     public function getFormsFromQuery(Query $query): array
@@ -721,6 +738,12 @@ class FormsService extends BaseService implements FormHandlerInterface
                     'forms.name',
                     'forms.handle',
                     'forms.metadata',
+                    'forms.allowAdvancedReturnUrlTwig',
+                    'forms.'.ReturnUrlPolicy::ALLOWED_ORIGINS,
+                    'forms.'.ReturnUrlPolicy::LEGACY_SOURCE,
+                    'forms.allowAdvancedSaveRedirectTwig',
+                    'forms.legacyTwigScopes',
+                    'forms.advancedPostForwardingIntegrationId',
                     'forms.spamBlockCount',
                     'forms.createdByUserId',
                     'forms.dateCreated',
@@ -778,6 +801,15 @@ class FormsService extends BaseService implements FormHandlerInterface
         }
 
         return [$name, $uniqueHandle];
+    }
+
+    private function renderReturnUrlSource(Form $form, string $url, array $variables = []): string
+    {
+        $context = ['form' => $form, 'submission' => $form->getSubmission()] + $variables;
+
+        return $form->allowsAdvancedReturnUrlTwig($url) && !BasicTwig::isBasic($url)
+            ? \Craft::$app->view->renderString($url, $context)
+            : FormTemplateTwig::render($url, $context);
     }
 
     private function attachSitesToQuery(Query $query, array|string|null $sites = null): void

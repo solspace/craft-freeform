@@ -7,6 +7,7 @@ use Solspace\Freeform\Events\Forms\SubmitResponseEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 use yii\base\Event;
 
 class SuccessBehaviorBundle extends FeatureBundle
@@ -32,12 +33,13 @@ class SuccessBehaviorBundle extends FeatureBundle
         $request = \Craft::$app->request;
 
         $behaviorSettings = $form->getSettings()->getBehavior();
+        $reload = ReturnUrlPolicy::validateDestination($request->getUrl()) ?? '/';
 
         switch ($behaviorSettings->successBehavior) {
             case BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL:
                 $returnUrl = $this->plugin()->forms->getReturnUrl($form);
 
-                $event->getResponse()->redirect($returnUrl);
+                $event->getResponse()->redirect($returnUrl ?? $reload);
 
                 break;
 
@@ -53,15 +55,14 @@ class SuccessBehaviorBundle extends FeatureBundle
                     return;
                 }
 
-                $event->getResponse()->redirect($entry->getUrl());
+                $event->getResponse()->redirect(ReturnUrlPolicy::validateDestination($entry->getUrl()) ?? $reload);
 
                 break;
 
             case BehaviorSettings::SUCCESS_BEHAVIOR_LOAD_SUCCESS_TEMPLATE:
             case BehaviorSettings::SUCCESS_BEHAVIOR_RELOAD:
             default:
-                $url = $request->getUrl();
-                $event->getResponse()->redirect($url);
+                $event->getResponse()->redirect($reload);
 
                 break;
         }

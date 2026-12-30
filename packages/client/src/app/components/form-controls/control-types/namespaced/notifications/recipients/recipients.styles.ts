@@ -42,9 +42,6 @@ export const Icon = styled.div`
   justify-content: center;
   align-items: center;
 
-  flex-shrink: 0;
-  flex-basis: 40px;
-
   border-inline-end: 1px solid ${colors.inputBorder};
   background-color: ${colors.gray050};
 
@@ -54,6 +51,26 @@ export const Icon = styled.div`
   svg {
     width: 16px;
     height: 16px;
+  }
+`;
+
+export const WarningButton = styled.button`
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: ${borderRadius.sm};
+  background: transparent;
+  color: var(--fg-warning);
+  cursor: help;
+  font: 400 14px/1 Craft;
+  font-feature-settings: 'liga', 'dlig';
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring-color, ${colors.link});
+    outline-offset: -2px;
   }
 `;
 
@@ -105,9 +122,8 @@ export const Button = styled.button`
 `;
 
 export const RecipientItem = styled.li`
-  display: flex;
-  justify-content: space-between;
-  gap: 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
 
   overflow: hidden;
   background-color: ${colors.inputBackground};

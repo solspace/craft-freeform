@@ -21,11 +21,14 @@ class NotificationEmptyStateTest extends TestCase
     #[TestWith(['form', 'database', 'wrappers'])]
     #[TestWith(['global', 'database', 'database'])]
     #[TestWith(['all', 'files', 'files'])]
-    public function testNotificationsEntryRouteUsesAnEnabledDestination(string $method, string $storage, string $destination): void
+    #[TestWith(['global', 'files_database', 'database', false])]
+    #[TestWith(['global', 'files', 'wrappers', false])]
+    public function testNotificationsEntryRouteUsesAnEnabledDestination(string $method, string $storage, string $destination, bool $canEditSource = true): void
     {
         $settings = (new \ReflectionClass(Settings::class))->newInstanceWithoutConstructor();
         $settings->emailTemplateMethod = $method;
         $settings->emailTemplateStorageType = $storage;
+        $settings->allowDelegatedAdvancedTwigEditing = $canEditSource;
         $service = $this->createStub(SettingsService::class);
         $service->method('getSettingsModel')->willReturn($settings);
         $controller = $this->getMockBuilder(FilesController::class)->disableOriginalConstructor()->onlyMethods(['getSettingsService', 'redirect'])->getMock();
@@ -137,7 +140,19 @@ class NotificationEmptyStateTest extends TestCase
         self::assertStringNotContainsString('btn submit', $html);
     }
 
-    private function navigation(string $method, string $storage, array $permissions = ['freeform-notificationsAccess', 'freeform-pdfTemplatesAccess'], bool $pro = true): string
+    #[TestWith(['files_database', true])]
+    #[TestWith(['files', false])]
+    public function testRestrictedNotificationEditorsCannotNavigateToFiles(string $storage, bool $hasDatabase): void
+    {
+        $html = $this->navigation('global', $storage, canEditSource: false);
+
+        self::assertStringNotContainsString('/notifications/files', $html);
+        self::assertStringContainsString('/notifications/wrappers', $html);
+        self::assertSame($hasDatabase, str_contains($html, '/notifications/database'));
+        self::assertSame($hasDatabase, str_contains($html, '>Templates<'));
+    }
+
+    private function navigation(string $method, string $storage, array $permissions = ['freeform-notificationsAccess', 'freeform-pdfTemplatesAccess'], bool $pro = true, bool $canEditSource = true): string
     {
         $layout = preg_replace('/{%\s*hook\b.*?%}/s', '', file_get_contents(__DIR__.'/../../templates/notifications/_layout.twig'));
         $twig = new Environment(new ArrayLoader([
@@ -150,7 +165,10 @@ class NotificationEmptyStateTest extends TestCase
         $twig->addFunction(new TwigFunction('url', static fn ($value) => '/admin/'.$value));
 
         $context = [
-            'freeform' => ['settings' => ['emailTemplateMethod' => $method, 'emailTemplateStorageType' => $storage]],
+            'freeform' => [
+                'settings' => ['emailTemplateMethod' => $method, 'emailTemplateStorageType' => $storage],
+                'canEditAdvancedTwig' => $canEditSource,
+            ],
             'currentUser' => new class($permissions) {
                 public function __construct(private array $permissions) {}
 

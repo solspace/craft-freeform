@@ -14,6 +14,7 @@
 namespace Solspace\Freeform\controllers;
 
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Configuration\VersionStatus;
 use Solspace\Freeform\Library\Database\IntegrityScan;
 use Solspace\Freeform\Library\Database\OrphanedSubmissionScanner;
 use Solspace\Freeform\Library\Diagnostics\IntegrationReadinessScan;
@@ -23,6 +24,7 @@ use Solspace\Freeform\Library\Diagnostics\ReadinessLinks;
 use Solspace\Freeform\Library\Diagnostics\UploadIntegrityScan;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Resources\Bundles\DiagnosticsBundle;
 use yii\web\BadRequestHttpException;
 use yii\web\Response;
@@ -36,6 +38,8 @@ class DiagnosticsController extends BaseController
 
         $diagnostics = Freeform::getInstance()->diagnostics;
 
+        $versions = $diagnostics->getVersionChecks();
+        $versionItems = $diagnostics->getVersionReportItems($versions);
         $server = $diagnostics->getServerChecks();
         $site = $diagnostics->getSiteChecks();
         $stats = $diagnostics->getFreeformStats();
@@ -44,12 +48,12 @@ class DiagnosticsController extends BaseController
         $formType = $diagnostics->getFreeformFormType();
         $modules = $diagnostics->getCraftModules();
 
-        $combined = array_merge($server, $site, $stats, $configurations, $integrations, $formType, $modules);
+        $combined = array_merge($versionItems, $server, $site, $stats, $configurations, $integrations, $formType, $modules);
         [$warnings, $suggestions, $notices] = $this->compileBanners($combined);
         $bannerCounts = ['error' => \count($warnings), 'warning' => \count($suggestions), 'notice' => \count($notices)];
 
         $report = $this->compileReport([
-            Freeform::t('Server Checks') => $server,
+            Freeform::t('Server Checks') => array_merge($versionItems, $server),
             Freeform::t('Site Settings') => $site,
             ...$configurations,
             Freeform::t('Statistics') => $stats,
@@ -61,6 +65,8 @@ class DiagnosticsController extends BaseController
         return $this->renderTemplate(
             'freeform/settings/_diagnostics',
             [
+                'installedVersions' => $versions,
+                'canViewUpdates' => $versions && VersionStatus::canViewUpdates(),
                 'server' => $server,
                 'site' => $site,
                 'stats' => $stats,
@@ -76,6 +82,31 @@ class DiagnosticsController extends BaseController
                 'readOnly' => false,
             ]
         );
+    }
+
+    public function actionCheckVersions(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireCpRequest();
+        $this->requireAcceptsJson();
+        PermissionHelper::requirePermission(Freeform::PERMISSION_SETTINGS_ACCESS);
+
+        $this->response->getHeaders()->set('Cache-Control', 'private, no-store');
+        \Craft::$app->getSession()->close();
+        $versions = VersionStatus::getGroup($this->request->getBodyParam('group'), diagnostics: true)
+            ?? throw new BadRequestHttpException('Unknown diagnostics version group.');
+        $installed = Freeform::getInstance()->diagnostics->getVersionChecks();
+        foreach ($versions as $key => &$version) {
+            $version += $installed[$key];
+        }
+        unset($version);
+
+        return $this->asJson([
+            'html' => $this->view->renderTemplate('freeform/settings/_diagnostics-version-items', [
+                'versions' => $versions,
+                'canViewUpdates' => VersionStatus::canViewUpdates(),
+            ]),
+        ]);
     }
 
     public function actionCheckDatabaseIntegrity(): Response
@@ -277,7 +308,11 @@ class DiagnosticsController extends BaseController
                 return $this->asFailure(Freeform::t('The scan progress could not be saved. Check the Craft cache configuration.'));
             }
 
-            $links = new ReadinessLinks(allowFileTemplateEdit: Freeform::getInstance()->settings->getSettingsModel()->allowFileTemplateEdit);
+            $settings = $this->getSettingsService()->getSettingsModel();
+            $links = new ReadinessLinks(
+                allowFileTemplateEdit: $settings->allowFileTemplateEdit,
+                canAccessFileTemplates: AdvancedTwig::canEditSource($settings),
+            );
 
             return $this->asJson([
                 'scanId' => $scanId,

@@ -42,8 +42,8 @@ export const FormMessageList: React.FC<Props> = ({ messages, ...props }) => {
           key={idx}
           className={classes(`message-type-${type}`, type, "has-icon")}
         >
-          <span className="icon"></span>
-          {translate(message)}
+          <span className="icon" aria-hidden="true" />
+          <span>{translate(message)}</span>
         </li>
       ))}
     </MessageListComponent>

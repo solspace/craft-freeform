@@ -26,6 +26,13 @@ class FormContentTable extends FeatureBundle
 
     public function createContentTable(PersistFormEvent $event): void
     {
+        if (!$event->deferContentTableChanges) {
+            self::sync($event);
+        }
+    }
+
+    public static function sync(PersistFormEvent $event): void
+    {
         $form = $event->getForm();
         if (!$form || !$form->getId() || $event->hasErrors()) {
             return;

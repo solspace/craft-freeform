@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Bundles\Export\Implementations\Excel;
 
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -40,9 +42,19 @@ class ExportExcel extends ExportCsv
 
     protected function writeToFile($resource, array $values): void
     {
-        $this->sheet->fromArray(
-            $values,
-            startCell: 'A'.$this->row++,
-        );
+        $row = $this->row++;
+        foreach (array_values($values) as $index => $value) {
+            // Preserve the same empty-cell behavior as Worksheet::fromArray().
+            if (null == $value) {
+                continue;
+            }
+
+            $coordinate = [$index + 1, $row];
+            if (\is_string($value) && DataType::TYPE_FORMULA === DefaultValueBinder::dataTypeForValue($value)) {
+                $this->sheet->setCellValueExplicit($coordinate, $value, DataType::TYPE_STRING);
+            } else {
+                $this->sheet->setCellValue($coordinate, $value);
+            }
+        }
     }
 }

@@ -21,9 +21,13 @@ use Solspace\Freeform\Events\Forms\PrepareAjaxResponsePayloadEvent;
 use Solspace\Freeform\Events\Forms\SubmitResponseEvent;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCheckoutService;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 use Solspace\Freeform\Records\SavedFormRecord;
 use yii\base\Event;
 use yii\filters\Cors;
@@ -77,8 +81,11 @@ class SubmitController extends BaseController
 
         $token = $request->post('token', 'qs-'.CryptoHelper::getUniqueToken(30));
         $secret = $request->post('storage-secret');
-        if (!$secret) {
+        if (!\is_string($secret) || '' === $secret) {
             throw new NotFoundHttpException('No secret provided');
+        }
+        if (!\is_string($token)) {
+            throw new NotFoundHttpException('Invalid storage token');
         }
 
         $form = $this->getFormFromRequest();
@@ -88,24 +95,60 @@ class SubmitController extends BaseController
             throw new HttpException(417, 'Form is invalid');
         }
 
-        $bag = new SessionBag($form->getId(), $form->getProperties()->toArray(), $form->getAttributes()->toArray());
+        $stripeFields = $form->getLayout()->getFields(StripeField::class);
+        if (str_starts_with($token, 'pi_') && \count($stripeFields)) {
+            if ($form->hasErrors() || $form->getFieldErrors() || $form->getActions()) {
+                return $this->toAjaxResponse($form);
+            }
 
-        $serialized = json_encode($bag);
-        $payload = base64_encode(\Craft::$app->security->encryptByKey($serialized, $secret));
+            $record = null;
+            foreach ($stripeFields as $field) {
+                if ($request->getBodyParam($field->getHandle()) !== $token) {
+                    continue;
+                }
 
-        $record = SavedFormRecord::findOne(['token' => $token, 'formId' => $form->getId()]);
-        if (!$record) {
-            $record = new SavedFormRecord();
-            $record->formId = $form->getId();
-            $record->token = $token;
-        }
+                try {
+                    $record = \Craft::$container->get(StripeCheckoutService::class)->save($form, $field, $token, $secret);
+                } catch (HttpException $exception) {
+                    $form->addError($exception->getMessage());
 
-        $session = \Craft::$app->getSession();
-        $session->open();
-        $record->sessionId = $session->getId();
-        $record->payload = $payload;
-        if (!$record->save()) {
-            throw new HttpException(500, 'Could not save the form.');
+                    return $this->toAjaxResponse($form);
+                }
+
+                if (!$record) {
+                    $form->addError(Freeform::t('The payment details need to be refreshed. Your form values have been kept.'));
+
+                    return $this->toAjaxResponse($form, ['paymentUpdateRequired' => true]);
+                }
+
+                break;
+            }
+
+            if (!$record) {
+                $form->addError(Freeform::t('Payment checkout not found.'));
+
+                return $this->toAjaxResponse($form);
+            }
+        } else {
+            $bag = new SessionBag($form->getId(), $form->getProperties()->toArray(), $form->getAttributes()->toArray());
+
+            $serialized = json_encode($bag);
+            $payload = base64_encode(\Craft::$app->security->encryptByKey($serialized, $secret));
+
+            $record = SavedFormRecord::findOne(['token' => $token, 'formId' => $form->getId()]);
+            if (!$record) {
+                $record = new SavedFormRecord();
+                $record->formId = $form->getId();
+                $record->token = $token;
+            }
+
+            $session = \Craft::$app->getSession();
+            $session->open();
+            $record->sessionId = $session->getId();
+            $record->payload = $payload;
+            if (!$record->save()) {
+                throw new HttpException(500, 'Could not save the form.');
+            }
         }
 
         $limit = (int) Freeform::getInstance()->settings->getSettingsModel()->saveFormSessionLimit;
@@ -158,7 +201,7 @@ class SubmitController extends BaseController
         ];
     }
 
-    private function toAjaxResponse(Form $form): Response
+    private function toAjaxResponse(Form $form, array $extra = []): Response
     {
         $submission = $form->getSubmission();
         $returnUrl = $this->getFormsService()->getReturnUrl($form);
@@ -199,10 +242,19 @@ class SubmitController extends BaseController
             'duplicate' => $form->isDuplicate(),
         ];
 
-        $event = new PrepareAjaxResponsePayloadEvent($form, $payload);
+        $event = new PrepareAjaxResponsePayloadEvent($form, $payload + $extra);
         Event::trigger(Form::class, Form::EVENT_PREPARE_AJAX_RESPONSE_PAYLOAD, $event);
 
-        return $this->asJson($event->getPayload());
+        $payload = $event->getPayload();
+        $payload['returnUrl'] = ReturnUrlPolicy::validateDestination($payload['returnUrl'] ?? null);
+        if (null === $payload['returnUrl'] && \in_array($payload['onSuccess'], [
+            BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL,
+            BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_ENTRY,
+        ], true)) {
+            $payload['onSuccess'] = BehaviorSettings::SUCCESS_BEHAVIOR_RELOAD;
+        }
+
+        return $this->asJson($payload);
     }
 
     private function getFormFromRequest(): Form

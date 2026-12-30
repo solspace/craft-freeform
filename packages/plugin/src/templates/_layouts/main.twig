@@ -1,5 +1,7 @@
 {% extends "_layouts/cp" %}
 
+{% do view.registerAssetBundle('Solspace\\Freeform\\Resources\\Bundles\\EnvironmentBadgeBundle') %}
+
 {% block body %}
     {{ parent() }}
     {% hook 'freeform-beta-widget' %}

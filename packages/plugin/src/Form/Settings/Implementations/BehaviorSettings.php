@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Form\Settings\Implementations;
 use Solspace\Freeform\Attributes\Form\SettingNamespace;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
 use Solspace\Freeform\Attributes\Property\Edition;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Date\DateTimeTransformer;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Limitation;
@@ -16,12 +17,14 @@ use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Bundles\Form\Limiting\DuplicateCheckScope;
 use Solspace\Freeform\Bundles\Form\Limiting\FormLimiting;
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveRedirectTwig;
 use Solspace\Freeform\Bundles\Form\SuccessBehavior\SuccessBehaviorOptionsGenerator;
 use Solspace\Freeform\Form\Settings\Implementations\Options\FormLimitingOptions;
 use Solspace\Freeform\Form\Settings\Implementations\Options\SubmissionLimitPeriods;
 use Solspace\Freeform\Form\Settings\Implementations\Options\SuccessTemplateOptions;
 use Solspace\Freeform\Form\Settings\Implementations\ValueGenerators\SuccessTemplateGenerator;
 use Solspace\Freeform\Form\Settings\SettingsNamespace;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\BannerColorHelper;
 
 #[SettingNamespace(
@@ -131,14 +134,46 @@ class BehaviorSettings extends SettingsNamespace
     public ?string $successTemplate;
 
     #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
-    #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL.'"')]
+    #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL.'" || (typeof allowAdvancedReturnUrlTwig !== "undefined" && allowAdvancedReturnUrlTwig)')]
+    #[Flag('twig-diagnostics:sandbox')]
     #[DefaultValue('settings.successAndErrors.returnUrl')]
     #[Input\Text(
         label: 'Return URL',
-        instructions: 'Set a URL for the form to be redirected to after successful submit.',
+        instructions: 'Redirect after a successful submission. Supports variables such as `form.handle`, `submission.id`, and `submission.token`.',
         order: 3,
     )]
     public string $returnUrl = '';
+
+    #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\TextArea(
+        label: 'Allowed Return URL Origins',
+        instructions: 'When Twig builds the website address, enter each allowed website on its own line, such as `https://events.example.com`. Include a port if needed. Leave this blank when the Return URL spells out the website address or uses a path on this site.',
+        order: 4,
+        placeholder: 'https://events.example.com',
+    )]
+    public string $returnUrlAllowedOrigins = '';
+
+    #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
+    #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL.'" || (typeof allowAdvancedReturnUrlTwig !== "undefined" && allowAdvancedReturnUrlTwig)')]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: 'Allow advanced Craft Twig',
+        instructions: 'Lets the Return URL use Craft functions and queries that can access site data. Freeform’s General Settings control whether editors can use advanced Twig. Standard Freeform variables work with either setting.',
+        order: 4,
+    )]
+    public bool $allowAdvancedReturnUrlTwig = false;
+
+    #[Section(GeneralSettings::SECTION_ADVANCED_TWIG)]
+    #[Edition(Freeform::EDITION_PRO)]
+    #[VisibilityFilter('Boolean(context.config.metadata.freeform.advancedSaveRedirectTwigEnabled)')]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: SaveRedirectTwig::LABEL,
+        instructions: 'Lets Save & Continue redirects on this form use Craft functions and queries that can access site data. Enable only if needed. Standard resume placeholders work with either setting.',
+        order: 5,
+    )]
+    public bool $allowAdvancedSaveRedirectTwig = false;
 
     #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
     #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_ENTRY.'"')]

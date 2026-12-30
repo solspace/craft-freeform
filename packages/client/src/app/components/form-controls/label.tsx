@@ -5,13 +5,14 @@ import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import TranslateIcon from "@ff-icons/translate.icon";
 import type React from "react";
-
 import {
   Label,
   LabelText,
+  ReadOnlyBadge,
   RequiredStar,
   TranslateIconWrapper,
 } from "./label.styles";
+import { TwigLock } from "./twig-read-only";
 
 type Props = {
   label: string;
@@ -20,6 +21,8 @@ type Props = {
   translatable?: boolean;
   hasTranslation?: boolean;
   isEncrypted?: boolean;
+  adminSensitive?: boolean;
+  showReadOnlyBadge?: boolean;
   removeTranslation?: () => void;
 };
 
@@ -30,6 +33,8 @@ const FormLabel: React.FC<Props> = ({
   translatable,
   hasTranslation,
   isEncrypted,
+  adminSensitive,
+  showReadOnlyBadge,
   removeTranslation,
 }) => {
   const { confirmDelete } = useModal();
@@ -40,7 +45,16 @@ const FormLabel: React.FC<Props> = ({
   return (
     <Label className={classes(required && "is-required")} htmlFor={handle}>
       <LabelText>{translate(label)}</LabelText>
+      {adminSensitive && (
+        <span className="ff-admin-toggle-label">{translate("Admin only")}</span>
+      )}
       {required && <RequiredStar />}
+      {showReadOnlyBadge && (
+        <ReadOnlyBadge>
+          <TwigLock />
+          {translate("Read Only")}
+        </ReadOnlyBadge>
+      )}
       {isEncrypted && (
         <InlineIcon
           name="shield"
@@ -51,9 +65,13 @@ const FormLabel: React.FC<Props> = ({
       {translatable && (
         <TranslateIconWrapper
           className={classes(hasTranslation && "active")}
-          title={hasTranslation ? translate("Remove translation") : undefined}
+          title={
+            hasTranslation && removeTranslation
+              ? translate("Remove translation")
+              : undefined
+          }
           onClick={(event) => {
-            if (!hasTranslation) return;
+            if (!hasTranslation || !removeTranslation) return;
             event.preventDefault();
             event.stopPropagation();
             confirmDelete({
@@ -62,7 +80,7 @@ const FormLabel: React.FC<Props> = ({
                 "Are you sure you want to remove the translation?",
               ),
               confirmLabel: translate("Remove translation"),
-              onConfirm: () => removeTranslation?.(),
+              onConfirm: removeTranslation,
             });
           }}
         >

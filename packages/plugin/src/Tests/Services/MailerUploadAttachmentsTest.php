@@ -17,6 +17,7 @@ use Solspace\Freeform\Form\Bags\PropertyBag;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\FormLayout;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Records\PdfTemplateRecord;
 use Solspace\Freeform\Services\MailerService;
 use Symfony\Component\Mime\Part\DataPart;
 use yii\base\Event;
@@ -26,6 +27,59 @@ use yii\base\Event;
 #[CoversClass(FileUploadBundle::class)]
 class MailerUploadAttachmentsTest extends TestCase
 {
+    public function testGeneratedPdfIsAttachedWithItsNameAndBytes(): void
+    {
+        $record = $this->createStub(PdfTemplateRecord::class);
+        $record->method('getBody')->willReturn('<p>PDF</p>');
+        $record->method('__get')->with('fileName')->willReturn('receipt.pdf');
+        $template = $this->createPartialMock(NotificationTemplate::class, ['getPdfTemplateRecords']);
+        $template->method('getPdfTemplateRecords')->willReturn([$record]);
+        $template->fromName = 'Sender';
+        $template->fromEmail = 'sender@example.test';
+        $template->subject = 'New submission';
+        $template->body = $template->textBody = 'Receipt attached.';
+        $template->includeAttachments = false;
+
+        $mailer = $this->createPartialMock(MailerService::class, ['renderPdf', 'renderString']);
+        $mailer->method('renderString')->willReturnArgument(0);
+        $pdf = '%PDF-1.4 receipt';
+        $mailer->expects(self::once())->method('renderPdf')->with('<p>PDF</p>', 'receipt.pdf', [])
+            ->willReturn(['fileName' => 'receipt.pdf', 'content' => $pdf])
+        ;
+
+        $previousApp = \Craft::$app;
+        \Craft::$app = new class {
+            public function getSites(): self
+            {
+                return $this;
+            }
+
+            public function getCurrentSite(): object
+            {
+                return (object) ['uid' => 'test-site'];
+            }
+
+            public function getProjectConfig(): self
+            {
+                return $this;
+            }
+
+            public function get(string $path): array
+            {
+                return [];
+            }
+        };
+
+        try {
+            [$part] = $mailer->compileMessage($template, [])->getSymfonyEmail()->getAttachments();
+            self::assertSame('receipt.pdf', $part->getFilename());
+            self::assertSame($pdf, $part->getBody());
+            self::assertSame('pdf', $part->getMediaSubtype());
+        } finally {
+            \Craft::$app = $previousApp;
+        }
+    }
+
     #[TestWith([123, true], 'stored submission')]
     #[TestWith([0, true], 'notification job snapshot when storage is disabled')]
     #[TestWith([123, false], 'attachments disabled')]

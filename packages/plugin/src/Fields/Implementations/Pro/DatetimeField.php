@@ -9,6 +9,7 @@ use craft\helpers\Html;
 use GraphQL\Type\Definition\Type as GQLType;
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Limitation;
 use Solspace\Freeform\Attributes\Property\Section;
@@ -24,6 +25,7 @@ use Solspace\Freeform\Fields\Interfaces\SkipGibberishCheckInterface;
 use Solspace\Freeform\Fields\Traits\EncryptionTrait;
 use Solspace\Freeform\Fields\Traits\MaxLengthTrait;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 
 #[Type(
     name: 'Date & Time',
@@ -129,6 +131,7 @@ class DatetimeField extends AbstractField implements PlaceholderInterface, DateP
 
     #[VisibilityFilter('properties.picker !== "browser"')]
     #[VisibilityFilter('properties.generatePlaceholder === false')]
+    #[Flag(FormTwigScope::FIELD_ATTRIBUTE_DIAGNOSTIC)]
     #[Input\Text(
         instructions: "The text that will be shown if the field doesn't have a value.",
         order: 4,

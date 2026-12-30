@@ -35,7 +35,8 @@ class PersistFormEvent extends Event
 
     public function __construct(
         private \stdClass $payload,
-        private ?int $formId = null
+        private ?int $formId = null,
+        public readonly bool $deferContentTableChanges = false,
     ) {
         parent::__construct([]);
     }

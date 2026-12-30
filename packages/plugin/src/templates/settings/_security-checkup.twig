@@ -1,0 +1,834 @@
+{% extends "freeform/_layouts/settings" %}
+
+{% set title = 'Security Checkup'|t('freeform') %}
+{% set fullPageForm = false %}
+{% set crumbs = [
+    { label: craft.freeform.name, url: cpUrl('freeform') },
+    { label: 'Settings'|t('freeform'), url: cpUrl('freeform/settings') },
+    { label: title, url: cpUrl('freeform/settings/security-checkup') },
+] %}
+
+{% set selectedTab = checkupTab %}
+{% set tablistLabel = title %}
+{% set tabs = {
+    overview: {label: 'Overview'|t('freeform'), url: cpUrl(path, tabFilters)},
+    'twig-scan': {label: 'Twig Scan'|t('freeform'), url: scanUrl},
+} %}
+
+{% block actionButton %}{% endblock %}
+
+{% block content %}
+    {% include 'freeform/settings/_version-status-styles' %}
+    <div class="ff-security-checkup ff-status-theme" id="{{ selectedTab }}" role="tabpanel" aria-labelledby="tab-{{ selectedTab }}">
+        {% if selectedTab == 'twig-scan' %}
+            {% include 'freeform/settings/_security-twig-scan' %}
+        {% else %}
+            {{ block('overview') }}
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block overview %}
+        {% include 'freeform/settings/_security-checkup-versions' %}
+        <hr class="ff-checkup-divider">
+        {% include 'freeform/settings/_security-checkup-filters' %}
+        {% include 'freeform/settings/_security-checkup-results' %}
+{% endblock %}
+
+{% js %}
+    (() => {
+        const root = document.querySelector('.ff-security-checkup');
+        const storageKey = 'freeform.securityCheckup.groups.{{ currentUser.id }}';
+        const persistGroups = root.id === 'twig-scan';
+        let groups = {};
+        if (persistGroups) {
+            try {
+                groups = JSON.parse(sessionStorage.getItem(storageKey)) || {};
+            } catch {
+                // The scan still works without browser storage.
+            }
+        }
+        const saveGroups = () => {
+            if (!persistGroups) return;
+            try {
+                sessionStorage.setItem(storageKey, JSON.stringify(groups));
+            } catch {
+                // The current page still works without browser storage.
+            }
+        };
+        const restoreGroups = (container) => {
+            container.querySelectorAll('details[data-checkup-group]').forEach((group) => {
+                const key = group.dataset.checkupGroup;
+                if (!group.hasAttribute('data-keep-open') && typeof groups[key] === 'boolean') {
+                    group.open = groups[key];
+                }
+            });
+        };
+        restoreGroups(root);
+        root.addEventListener('toggle', (event) => {
+            const group = event.target;
+            if (group.matches('details[data-checkup-group]')) {
+                groups[group.dataset.checkupGroup] = group.open;
+                saveGroups();
+            }
+        }, true);
+
+        const filterForm = root.querySelector('[data-checkup-filters]');
+        if (filterForm) {
+            const search = filterForm.elements.q;
+            const clear = filterForm.querySelector('[data-checkup-clear]');
+            const announcement = root.querySelector('[data-checkup-announcement]');
+            const filterError = root.querySelector('[data-checkup-filter-error]');
+            const syncPickers = [];
+            let results = root.querySelector('[data-checkup-results]');
+            let pendingSearch;
+            let activeRequest;
+
+            const loadGroup = async (placeholder) => {
+                if (!placeholder) return;
+
+                const loading = placeholder.querySelector('[data-checkup-group-loading]');
+                if (!loading.hidden) return;
+
+                const error = placeholder.querySelector('[data-checkup-group-error]');
+                const retryHasFocus = error.contains(document.activeElement);
+                const summary = placeholder.closest('details').querySelector('summary');
+                loading.hidden = false;
+                error.hidden = true;
+                try {
+                    const response = await fetch(placeholder.dataset.checkupGroupUrl, {headers: {Accept: 'application/json'}});
+                    if (!response.ok) throw new Error('Could not load Security Checkup group');
+                    const {html} = await response.json();
+                    if (typeof html !== 'string') throw new Error('Missing Security Checkup group');
+                    if (!placeholder.isConnected) return;
+
+                    const fragment = document.createElement('template');
+                    fragment.innerHTML = html;
+                    placeholder.replaceWith(fragment.content);
+                    if (retryHasFocus && document.activeElement === document.body) summary.focus();
+                } catch {
+                    error.hidden = false;
+                    if (retryHasFocus && document.activeElement === document.body && placeholder.isConnected) {
+                        error.querySelector('button').focus();
+                    }
+                } finally {
+                    loading.hidden = true;
+                }
+            };
+
+            const loadOpenGroups = () => {
+                results.querySelectorAll('.ff-checkup-overview-card[open] [data-checkup-group-url]').forEach(loadGroup);
+            };
+            root.addEventListener('toggle', (event) => {
+                const group = event.target;
+                if (group.matches('.ff-checkup-overview-card[open]')) loadGroup(group.querySelector('[data-checkup-group-url]'));
+            }, true);
+            root.addEventListener('click', (event) => {
+                const retry = event.target.closest('[data-checkup-group-retry]');
+                if (retry) loadGroup(retry.closest('[data-checkup-group-url]'));
+            });
+
+            const syncFilters = () => {
+                const counts = JSON.parse(results.dataset.counts);
+                syncPickers.forEach(sync => sync(counts));
+            };
+
+            const updateResults = async () => {
+                const request = new AbortController();
+                activeRequest = request;
+                const url = new URL(filterForm.action);
+                for (const [key, value] of new FormData(filterForm)) {
+                    if (value.trim()) url.searchParams.set(key, value.trim());
+                }
+
+                filterError.hidden = true;
+                results.setAttribute('aria-busy', 'true');
+                try {
+                    const response = await fetch(url, {headers: {Accept: 'application/json'}, signal: request.signal});
+                    if (!response.ok) throw new Error('Security Checkup filters failed');
+                    const {html} = await response.json();
+                    if (request.signal.aborted) return;
+
+                    const fragment = document.createElement('template');
+                    fragment.innerHTML = html;
+                    const updated = fragment.content.querySelector('[data-checkup-results]');
+                    if (!updated) throw new Error('Missing Security Checkup results');
+
+                    restoreGroups(updated);
+                    results.replaceWith(updated);
+                    results = updated;
+                    loadOpenGroups();
+                    syncFilters();
+                    announcement.textContent = results.dataset.announcement;
+                    history.replaceState(history.state, '', url);
+                    const overviewTab = document.getElementById('tab-overview');
+                    const scanTab = document.getElementById('tab-twig-scan');
+                    if (overviewTab) overviewTab.href = url.href;
+                    if (scanTab) scanTab.href = results.dataset.scanUrl;
+                } catch {
+                    if (!request.signal.aborted) filterError.hidden = false;
+                } finally {
+                    if (activeRequest === request) {
+                        results.removeAttribute('aria-busy');
+                        activeRequest = null;
+                    }
+                }
+            };
+
+            const applyFilters = (delay = 0) => {
+                clearTimeout(pendingSearch);
+                activeRequest?.abort();
+                syncFilters();
+                if (delay) pendingSearch = setTimeout(updateResults, delay);
+                else updateResults();
+            };
+
+            if (window.Garnish?.MenuBtn) {
+                for (const picker of filterForm.querySelectorAll('[data-checkup-picker]')) {
+                    const select = picker.querySelector('select');
+                    const dropdown = picker.querySelector('[data-checkup-dropdown]');
+                    const trigger = dropdown.querySelector('[data-checkup-trigger]');
+                    const selection = trigger.querySelector('[data-checkup-selection]');
+                    const options = [...dropdown.querySelectorAll('[data-checkup-option]')];
+
+                    syncPickers.push((counts) => {
+                        for (const option of options) {
+                            const count = option.querySelector('[data-checkup-option-count]');
+                            if (count) count.textContent = counts[option.dataset.checkupOption];
+                            option.classList.toggle('sel', option.dataset.checkupOption === select.value);
+                            option.setAttribute('aria-selected', String(option.dataset.checkupOption === select.value));
+                        }
+                        const selected = options.find(option => option.dataset.checkupOption === select.value);
+                        selection.replaceChildren(selected.querySelector('[data-checkup-option-copy]').cloneNode(true));
+                    });
+
+                    const menu = new Garnish.MenuBtn(trigger, {
+                        onOptionSelect(option) {
+                            select.value = option.dataset.checkupOption;
+                            applyFilters();
+                        },
+                    });
+                    trigger.addEventListener('click', (event) => {
+                        if (event.detail === 0 && !menu.showingMenu) menu.showMenu();
+                    });
+                    picker.querySelector('[data-checkup-native]').hidden = true;
+                    dropdown.hidden = false;
+                }
+            }
+
+            search.addEventListener('input', (event) => {
+                if (!event.isComposing) applyFilters(250);
+            });
+            search.addEventListener('compositionend', () => applyFilters(250));
+            filterForm.addEventListener('change', (event) => {
+                if (event.target.matches('select')) applyFilters();
+            });
+            filterForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                applyFilters();
+            });
+            clear.addEventListener('click', (event) => {
+                event.preventDefault();
+                search.value = '';
+                filterForm.elements.category.value = '';
+                filterForm.elements.status.value = 'all';
+                search.focus();
+                applyFilters();
+            });
+            root.querySelector('[data-checkup-retry]').addEventListener('click', () => applyFilters());
+            syncFilters();
+            loadOpenGroups();
+        }
+
+        root.addEventListener('submit', async (event) => {
+            if (!event.target.matches('[data-twig-scan-form]')) return;
+            event.preventDefault();
+
+            const form = event.target;
+            const button = form.querySelector('button');
+            if (button.disabled) return;
+
+            const scan = form.closest('#ff-twig-scan');
+            const running = scan.querySelector('[data-twig-scan-running]');
+            const error = scan.querySelector('[data-twig-scan-error]');
+            const results = scan.querySelector('[data-twig-scan-results]');
+            const spinner = form.querySelector('.spinner');
+            const shouldRestoreFocus = document.activeElement === button;
+
+            button.disabled = true;
+            spinner.hidden = false;
+            running.hidden = false;
+            error.hidden = true;
+            if (results) results.hidden = true;
+            const minimumScanAnimation = new Promise((resolve) => setTimeout(resolve, 3000));
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {Accept: 'application/json'},
+                    body: new FormData(form),
+                });
+                if (!response.ok) throw new Error('Twig scan failed');
+                const {html} = await response.json();
+                const fragment = document.createElement('template');
+                fragment.innerHTML = html;
+                const completed = fragment.content.querySelector('#ff-twig-scan');
+                if (!completed?.querySelector('[data-twig-scan-results]')) throw new Error('Missing scan results');
+
+                await minimumScanAnimation;
+                completed.querySelectorAll('details[data-reset-on-scan]').forEach((group) => {
+                    groups[group.dataset.checkupGroup] = group.open;
+                });
+                saveGroups();
+                restoreGroups(completed);
+                scan.replaceWith(completed);
+                if (shouldRestoreFocus && document.activeElement === document.body) {
+                    completed.querySelector('[data-twig-scan-form] button').focus({preventScroll: true});
+                }
+            } catch {
+                await minimumScanAnimation;
+                running.hidden = true;
+                error.hidden = false;
+                if (results) results.hidden = false;
+                spinner.hidden = true;
+                button.disabled = false;
+                if (shouldRestoreFocus && document.activeElement === document.body) button.focus({preventScroll: true});
+            }
+        });
+    })();
+{% endjs %}
+
+{% css %}
+    .ff-security-checkup {
+        --ff-disclosure-duration: 280ms;
+        --ff-disclosure-easing: cubic-bezier(.22, 1, .36, 1);
+        --ff-disclosure-chevron-easing: cubic-bezier(.22, 1.24, .4, 1);
+    }
+    .ff-checkup-disclosure-content {
+        min-block-size: 0;
+        min-inline-size: 0;
+        overflow: clip;
+    }
+    @supports selector(details::details-content) and (transition-behavior: allow-discrete) {
+        .ff-security-checkup details[data-checkup-group]::details-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows var(--ff-disclosure-duration) var(--ff-disclosure-easing),
+                content-visibility var(--ff-disclosure-duration) allow-discrete;
+        }
+        .ff-security-checkup details[data-checkup-group][open]::details-content { grid-template-rows: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ff-security-checkup { --ff-disclosure-duration: 0ms; }
+    }
+    .ff-twig-scan {
+        border: 1px solid var(--hairline-color);
+        border-radius: var(--large-border-radius, 5px);
+    }
+    .ff-twig-scan-header {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+        padding: 16px;
+    }
+    .ff-twig-scan-title { flex: 1 1 300px; min-width: 0; }
+    .ff-twig-scan-title h2 { margin: 0; font-size: 16px; }
+    .ff-twig-scan-title p { margin: 6px 0 0; color: var(--light-text-color); }
+    .ff-twig-scan-actions form {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .ff-twig-scan-actions .inline-flex { gap: 6px; }
+    .ff-twig-scan-actions .cp-icon { margin: 0; }
+    .ff-twig-scan-actions .spinner { flex: 0 0 20px; width: 20px; height: 20px; margin: 0; padding: 0; }
+    .ff-twig-scan [hidden] { display: none; }
+    .ff-twig-scan-body { padding: 16px; border-top: 1px solid var(--hairline-color); }
+    .ff-twig-scan-description { margin: 0; color: var(--light-text-color); }
+    .ff-twig-scan-feedback { display: block; margin-block: 16px; }
+    .ff-twig-scan-feedback p { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+    .ff-twig-scan-meta {
+        padding-block: 8px 16px;
+        color: var(--light-text-color);
+        font-size: 13px;
+    }
+    .ff-twig-scan-feedback progress {
+        display: block;
+        appearance: none;
+        width: 100%;
+        height: 6px;
+        margin-block-end: 12px;
+        border: 0;
+        border-radius: 6px;
+        background: linear-gradient(to right, var(--ff-status-notice-fg) 30%, var(--ff-scan-track-color, var(--gray-200)) 30%);
+        background-size: 200% 100%;
+        animation: ff-twig-scan-progress 1.2s linear infinite;
+    }
+    .ff-twig-scan-feedback progress::-webkit-progress-bar { background: transparent; }
+    .ff-twig-scan-feedback progress::-moz-progress-bar { background: transparent; }
+    @keyframes ff-twig-scan-progress {
+        from { background-position: 100% 0; }
+        to { background-position: -100% 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ff-twig-scan-feedback progress { animation: none; }
+    }
+    .ff-security-checkup .ff-twig-scan-results > details + details { margin-block-start: 8px; }
+    .ff-security-checkup .ff-twig-scan-groups { padding: 6px 16px; }
+    .ff-security-checkup .ff-twig-scan-category + .ff-twig-scan-category { border-block-start: 1px solid var(--border-hairline); }
+    .ff-security-checkup .ff-twig-scan-category > summary {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding-block: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        line-height: 22px;
+        list-style: none;
+    }
+    .ff-twig-scan-category > summary .ff-checkup-status { flex: none; margin-inline-start: auto; }
+    .ff-checkup-dependencies summary {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        width: fit-content;
+        cursor: pointer;
+        font-weight: 600;
+        list-style: none;
+    }
+    .ff-checkup-dependencies summary::-webkit-details-marker { display: none; }
+    .ff-checkup-dependencies summary::before {
+        content: "";
+        flex: 0 0 6px;
+        block-size: 6px;
+        box-sizing: border-box;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: translateY(-1px) rotate(-45deg);
+        transition: transform var(--ff-disclosure-duration) var(--ff-disclosure-chevron-easing);
+    }
+    .ff-checkup-dependencies summary:dir(rtl)::before { transform: translateY(-1px) rotate(135deg); }
+    .ff-checkup-dependencies[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+    .ff-checkup-dependency-forms,
+    .ff-checkup-dependency-links {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .ff-checkup-dependency-forms {
+        margin-block-start: 6px;
+        padding-inline-start: 10px;
+        border-inline-start: 2px solid var(--border-hairline);
+    }
+    .ff-checkup-dependency-forms > li,
+    .ff-checkup-dependency-links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 12px;
+    }
+    .ff-checkup-dependency-forms > li { padding-block: 4px; }
+    .ff-security-checkup .ff-twig-scan-items { padding: 0 0 8px 16px; overflow-wrap: anywhere; }
+    .ff-security-checkup .ff-twig-scan-items > li + li { margin-block-start: 8px; }
+    .ff-twig-scan-item-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+    .ff-security-checkup .ff-twig-scan-table { table-layout: fixed; margin-block-end: 8px; }
+    .ff-security-checkup .ff-twig-scan-table thead th { font-weight: 500; }
+    .ff-security-checkup .ff-twig-scan-table thead th:first-child { width: 29%; }
+    .ff-security-checkup .ff-twig-scan-table thead th:last-child { width: 30%; }
+    .ff-security-checkup .ff-twig-scan-table tbody :is(th, td) { vertical-align: top; overflow-wrap: anywhere; }
+    .ff-security-checkup .ff-twig-scan-table tbody th { font-weight: 400; }
+    .ff-security-checkup .ff-twig-scan-table tbody td { color: var(--light-text-color); }
+    .ff-twig-scan-checked-status { margin-block-end: 2px; color: var(--text-color); font-weight: 500; }
+    .ff-checkup-field-link {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 3px 8px;
+        max-inline-size: 100%;
+    }
+    .ff-checkup-form-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        box-sizing: border-box;
+        max-inline-size: 100%;
+        padding: 1px 6px;
+        border: 1px solid var(--border-hairline);
+        border-radius: 4px;
+        background: var(--gray-050, light-dark(#f3f6f9, #252c35));
+        color: var(--light-text-color);
+        font-size: 12px;
+        line-height: 1.25;
+    }
+    .ff-security-checkup .ff-twig-scan-findings {
+        margin-block-start: 4px;
+        padding-inline-start: 16px;
+        font-size: 13px;
+        color: var(--light-text-color);
+    }
+    .ff-twig-scan-findings > li + li { margin-block-start: 8px; }
+    .ff-twig-scan-finding-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+    .ff-twig-scan-finding-message { margin: 2px 0 0; }
+    .ff-twig-scan-attention-content {
+        display: grid;
+        align-items: start;
+        gap: 8px 20px;
+        padding-block-end: 10px;
+        overflow-wrap: anywhere;
+    }
+    @media (min-width: 950px) {
+        .ff-twig-scan-attention-content { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    }
+    .ff-twig-scan-attention-action {
+        padding-inline-start: 12px;
+        border-inline-start: 1px solid var(--border-hairline);
+        font-size: 13px;
+        color: var(--light-text-color);
+    }
+    .ff-twig-scan-attention-action > strong { color: var(--text-color); font-weight: 500; }
+    .ff-twig-scan-attention-action p { margin-block: 3px; }
+    .ff-twig-scan-attention-action p > a + span { margin-inline-start: 4px; }
+    .ff-twig-scan-action-links {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        margin-block-start: 6px;
+    }
+    .ff-twig-scan-action-links a {
+        display: inline-flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 2px 6px;
+        padding: 2px 6px;
+        border: 1px solid var(--border-hairline);
+        border-radius: 4px;
+        font-size: 12px;
+    }
+    .ff-twig-scan-action-links + p { margin-block-start: 8px; }
+    .ff-security-checkup .ff-twig-scan-excerpt {
+        display: block;
+        box-sizing: border-box;
+        width: fit-content;
+        max-width: 100%;
+        margin-block: 3px 7px;
+        padding: 4px 8px;
+        border-inline-start: 2px solid var(--border-warning, light-dark(#e4bc73, #937246));
+        border-radius: 3px;
+        background: var(--bg-warning, light-dark(#fff7e8, #3c3020));
+        color: var(--text-color);
+        font-size: inherit;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+    .ff-security-checkup .ff-checkup-divider {
+        margin: 20px 0 16px;
+        border: 0;
+        border-block-start: 1px solid var(--border-hairline);
+    }
+    .ff-checkup-search {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(15rem, 22%) minmax(11rem, 16%);
+        align-items: start;
+        gap: 8px;
+        margin-block-start: 16px;
+    }
+    .ff-checkup-search [hidden],
+    [data-checkup-filter-error][hidden] { display: none !important; }
+    .ff-checkup-search input[type='search'],
+    .ff-checkup-filter-button.btn { min-block-size: 34px; }
+    .ff-checkup-clear {
+        display: inline-block;
+        margin: 5px 0 0 2px;
+        font-size: 12px;
+    }
+    .ff-checkup-filter :is(.select, select, .ff-checkup-filter-button) { inline-size: 100%; }
+    .ff-checkup-filter-button.btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .ff-checkup-filter-button [data-checkup-selection] { flex: 1; min-inline-size: 0; }
+    .ff-checkup-filter-button .ff-checkup-option-label {
+        min-inline-size: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+    .ff-checkup-filter-option {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: 8px;
+    }
+    .ff-checkup-filter-icon {
+        flex: 0 0 16px;
+        display: grid;
+        place-items: center;
+        color: var(--light-text-color);
+    }
+    .ff-checkup-filter-icon.is-enabled { color: var(--fg-warning, light-dark(#b45309, #e3b341)); }
+    .ff-checkup-filter-icon.is-disabled { color: var(--ff-status-notice-fg); }
+    .ff-checkup-filter-icon svg { display: block; inline-size: 14px; block-size: 14px; fill: currentColor; }
+    .ff-checkup-filter-count {
+        flex: none;
+        margin-inline-start: auto;
+        padding: 1px 5px;
+        border: 1px solid var(--border-hairline);
+        border-radius: 5px;
+        background: var(--gray-050);
+        color: var(--text-color);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
+        font-variant-numeric: tabular-nums;
+    }
+    .ff-checkup-filter-menu { max-inline-size: min(26rem, calc(100vw - 24px)); }
+    .ff-checkup-filter-menu ul.padded li a[data-checkup-option] { position: relative; white-space: normal; }
+    .ff-checkup-filter-menu ul.padded li a[data-checkup-option].sel::before {
+        position: absolute;
+        inset-block-start: 50%;
+        inset-inline-start: 8px;
+        margin: 0 !important;
+        transform: translateY(-50%);
+    }
+    .ff-checkup-filter-menu a:hover .ff-checkup-filter-icon,
+    .ff-checkup-filter-menu:not(:hover) a.hover .ff-checkup-filter-icon {
+        --pane-bg: var(--bg-selection-dark);
+        color: inherit;
+    }
+    #ff-checkup-results { margin-block-start: 18px; }
+    #ff-checkup-results[aria-busy='true'] { opacity: .65; }
+    @media (max-width: 700px) {
+        .ff-checkup-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ff-checkup-search-field { grid-column: 1 / -1; }
+    }
+    .ff-security-checkup .ff-checkup-section + .ff-checkup-section { margin-block-start: 24px; }
+    .ff-security-checkup .ff-checkup-section > h2 {
+        margin: 0 0 4px;
+        font-size: 16px;
+    }
+    .ff-checkup-section-description {
+        margin: 0 0 12px;
+        color: var(--light-text-color);
+    }
+    .ff-security-checkup .ff-checkup-groups {
+        display: grid;
+        gap: 12px;
+    }
+    .ff-security-checkup .ff-checkup-group {
+        min-width: 0;
+        border: 1px solid var(--border-hairline, light-dark(#d5dee8, #495665));
+        border-radius: 9px;
+        background: var(--pane-bg, light-dark(#fff, #1c2530));
+        box-shadow: 0 1px 2px light-dark(#15273b12, #0003);
+    }
+    .ff-security-checkup .ff-checkup-group-summary {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        min-height: 44px;
+        box-sizing: border-box;
+        padding: 12px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        list-style: none;
+    }
+    .ff-security-checkup :is(.ff-checkup-group-summary, .ff-twig-scan-category > summary)::-webkit-details-marker { display: none; }
+    .ff-security-checkup :is(.ff-checkup-group-summary, .ff-twig-scan-category > summary)::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        margin-block-start: 7px;
+        box-sizing: border-box;
+        flex: none;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(-45deg);
+        transition: transform var(--ff-disclosure-duration) var(--ff-disclosure-chevron-easing);
+    }
+    .ff-security-checkup :is(.ff-checkup-group-summary, .ff-twig-scan-category > summary):dir(rtl)::before { transform: rotate(135deg); }
+    .ff-security-checkup .ff-checkup-group[open] > .ff-checkup-group-summary {
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+        border-block-end: 1px solid var(--border-hairline, light-dark(#d5dee8, #495665));
+    }
+    .ff-security-checkup :is(.ff-checkup-group, .ff-twig-scan-category)[open] > summary::before { transform: rotate(45deg); }
+    .ff-security-checkup .ff-checkup-group-summary:hover,
+    .ff-security-checkup .ff-checkup-group[open] > .ff-checkup-group-summary {
+        background: var(--gray-050, light-dark(#f4f7fa, #293543));
+    }
+    .ff-security-checkup .ff-checkup-group[data-checkup-group='scan:attention'] {
+        --ff-twig-group-border: var(--border-warning, light-dark(#e4bc73, #937246));
+        border-color: var(--ff-twig-group-border);
+    }
+    .ff-security-checkup .ff-checkup-group[data-checkup-group='scan:attention'] > .ff-checkup-group-summary {
+        border-block-end-color: var(--ff-twig-group-border);
+        background: color-mix(in srgb, var(--bg-warning, light-dark(#fff7e8, #3c3020)), var(--pane-bg, light-dark(#fff, #1c2530)) 30%);
+        color: var(--fg-warning, light-dark(#b45309, #e3b341));
+    }
+    .ff-security-checkup .ff-checkup-group[data-checkup-group='scan:unneeded'] {
+        border-color: var(--ff-status-notice-border);
+    }
+    .ff-security-checkup .ff-checkup-group[data-checkup-group='scan:unneeded'] > .ff-checkup-group-summary {
+        border-block-end-color: var(--ff-status-notice-border);
+        background: color-mix(in srgb, var(--ff-status-notice-bg), var(--pane-bg, light-dark(#fff, #1c2530)) 30%);
+        color: var(--ff-status-notice-fg);
+    }
+    :is(.ff-twig-scan, .ff-checkup-overview-card) .ff-checkup-status.is-info {
+        border-color: var(--ff-status-notice-border);
+        background: var(--ff-status-notice-bg);
+        color: var(--ff-status-notice-fg);
+    }
+    .ff-security-checkup .ff-checkup-group-summary:focus-visible {
+        outline: 2px solid var(--focus-outline-medium, light-dark(#2563eb, #82b2e2));
+        outline-offset: 2px;
+    }
+    .ff-security-checkup .ff-checkup-group-copy {
+        display: grid;
+        gap: 2px;
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .ff-security-checkup .ff-checkup-group-title {
+        font-weight: 600;
+        line-height: 22px;
+    }
+    .ff-security-checkup .ff-checkup-group-description {
+        color: var(--light-text-color, light-dark(#546273, #b4c2d2));
+        font-size: 13px;
+        line-height: 1.4;
+    }
+    .ff-security-checkup .ff-checkup-overview-card > .ff-checkup-group-summary {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px 14px;
+    }
+    .ff-security-checkup .ff-checkup-overview-card > .ff-checkup-group-summary::before {
+        margin: 0 2px;
+        color: var(--light-text-color);
+    }
+    .ff-checkup-category-icon {
+        display: grid;
+        place-items: center;
+        inline-size: 34px;
+        block-size: 34px;
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        background: var(--gray-050);
+        color: var(--light-text-color);
+    }
+    .ff-checkup-category-icon svg {
+        inline-size: 16px;
+        block-size: 16px;
+        fill: currentColor;
+    }
+    .ff-checkup-card-meta {
+        margin-block-start: 2px;
+        color: var(--light-text-color);
+        font-size: 12px;
+    }
+    .ff-checkup-card-items { list-style: none; margin: 0; padding: 0; }
+    .ff-checkup-card-items > li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        overflow-wrap: anywhere;
+    }
+    .ff-checkup-card-items > li + li { border-block-start: 1px solid var(--border-hairline); }
+    .ff-checkup-global-list > li {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        padding: 9px 14px;
+    }
+    .ff-checkup-global-list .ff-checkup-category-icon {
+        align-self: start;
+        inline-size: 32px;
+        block-size: 32px;
+        border-radius: 9px;
+        background: linear-gradient(145deg, var(--gray-050), var(--gray-100));
+        box-shadow: inset 0 1px 0 var(--pane-bg);
+        color: var(--text-color);
+    }
+    .ff-checkup-global-list .ff-checkup-category-icon svg {
+        inline-size: 15px;
+        block-size: 15px;
+    }
+    .ff-checkup-global-list > li > .ff-checkup-status {
+        align-self: start;
+        margin-block-start: 5px;
+    }
+    .ff-checkup-global-title { justify-self: start; font-weight: 600; }
+    @media (max-width: 500px) {
+        .ff-checkup-global-list > li {
+            grid-template-columns: auto minmax(0, 1fr);
+            align-items: start;
+        }
+        .ff-checkup-global-list > li > .ff-checkup-status {
+            grid-area: 2 / 2;
+            justify-self: start;
+            margin-block-start: 0;
+        }
+    }
+    @media (max-width: 600px) {
+        .ff-security-checkup .ff-checkup-overview-card > .ff-checkup-group-summary {
+            grid-template-columns: auto auto minmax(0, 1fr);
+            align-items: start;
+            row-gap: 6px;
+        }
+        .ff-checkup-overview-card .ff-checkup-group-summary > .ff-checkup-status {
+            grid-area: 2 / 3;
+            justify-self: start;
+        }
+        .ff-security-checkup .ff-checkup-overview-card > .ff-checkup-group-summary::before {
+            margin-block-start: 13px;
+        }
+    }
+    .ff-security-checkup .ff-checkup-group-footer { padding: 8px 12px 12px; }
+    .ff-security-checkup .ff-checkup-group-progress {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-block-size: 22px;
+    }
+    .ff-security-checkup .ff-checkup-group-progress .spinner {
+        flex: none;
+        inline-size: 16px;
+        block-size: 16px;
+        margin: 0;
+        padding: 0;
+    }
+    .ff-checkup-form-name {
+        display: inline-flex;
+        align-items: flex-start;
+        gap: 7px;
+        max-inline-size: 100%;
+    }
+    :is(.ff-checkup-form-name, .ff-checkup-form-chip) .ff-merge-chip-dot {
+        flex: 0 0 8px;
+        block-size: 8px;
+        border-radius: 50%;
+        background: var(--merge-accent, var(--gray-400, #64748b));
+    }
+    .ff-checkup-form-name .ff-merge-chip-dot { margin-block-start: calc((1lh - 8px) / 2); }
+    .ff-security-checkup .ff-checkup-field {
+        display: block;
+        font-size: .875em;
+    }
+    .ff-security-checkup .ff-checkup-lifecycle {
+        margin-inline-start: 4px;
+        padding: 0 6px;
+        font-size: 11px;
+        translate: 0 -1px;
+    }
+    .ff-security-checkup .ff-checkup-group-summary .ff-checkup-status { flex: none; }
+    .ff-security-checkup .ff-checkup-status.is-disabled .ff-status-icon {
+        color: var(--ff-status-notice-fg);
+    }
+{% endcss %}

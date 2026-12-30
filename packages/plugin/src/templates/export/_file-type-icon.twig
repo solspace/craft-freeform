@@ -1,4 +1,5 @@
+{% set iconType = type == 'csv-raw' ? 'csv' : type %}
 {% set fileIcons = {excel: 'file-excel', csv: 'file-csv', json: 'file-code', xml: 'file-xml', text: 'file-lines'} %}
-<span class="ff-export-file-icon ff-export-file-icon--{{ type }}" aria-hidden="true">
-    {{ svg('@app/icons/solid/' ~ (fileIcons[type] ?? 'file') ~ '.svg')|attr({focusable: 'false'}) }}
+<span class="ff-export-file-icon ff-export-file-icon--{{ iconType }}" aria-hidden="true">
+    {{ svg('@app/icons/solid/' ~ (fileIcons[iconType] ?? 'file') ~ '.svg')|attr({focusable: 'false'}) }}
 </span>

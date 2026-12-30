@@ -10,7 +10,11 @@ import { createRoot, type Root } from "react-dom/client";
 import Sortable, { type SortableEvent } from "sortablejs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FormGrid } from "./grid";
-import { type DashboardWidget, widgetKey } from "./grid.widgets";
+import {
+  type DashboardWidget,
+  useDashboardWidgets,
+  widgetKey,
+} from "./grid.widgets";
 
 const fixture = vi.hoisted(() => ({
   canMove: true,
@@ -60,7 +64,14 @@ vi.mock("@ff-client/utils/translations", () => ({
 vi.mock("@ff-client/utils/notifications", () => ({
   notifications: { success: vi.fn(), error: vi.fn() },
 }));
-vi.mock("axios", () => ({ default: { post: fixture.post, get: fixture.get } }));
+vi.mock("axios", () => ({
+  default: {
+    post: fixture.post,
+    get: fixture.get,
+    isAxiosError: (error: { isAxiosError?: boolean } | null) =>
+      error?.isAxiosError === true,
+  },
+}));
 vi.mock("../../notices/notices.queries", () => ({
   useNoticesQuery: () => ({
     data: {
@@ -137,11 +148,14 @@ afterEach(async () => {
   host.remove();
   vi.unstubAllGlobals();
 });
+const GridFixture = ({ search }: { search: string }) => (
+  <FormGrid search={search} widgets={useDashboardWidgets()} />
+);
 const render = async (search = "") => {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <FormGrid search={search} />
+        <GridFixture search={search} />
       </QueryClientProvider>,
     ),
   );
@@ -258,6 +272,45 @@ it.each(["empty", "failed"])(
     expect(banner()?.textContent).toContain("5 errors");
   },
 );
+
+it("hides cached widgets and the retry message when widget access is denied", async () => {
+  fixture.errors = 5;
+  client.setQueryData(widgetKey(2), { items: [health], types: [] });
+  await render();
+  expect(host.querySelector("iframe")).not.toBeNull();
+
+  fixture.get.mockRejectedValue({
+    isAxiosError: true,
+    response: { status: 403 },
+  });
+  await act(async () => client.invalidateQueries({ queryKey: widgetKey(2) }));
+  await settle();
+
+  expect(host.querySelector("iframe")).toBeNull();
+  expect(host.textContent).not.toContain("Could not load widgets.");
+  expect(host.textContent).not.toContain("Try again");
+  expect(banner()?.textContent).toContain("5 errors");
+});
+
+it("offers a retry for a widget loading failure and clears it after recovery", async () => {
+  client.removeQueries({ queryKey: widgetKey(2) });
+  fixture.get.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 500 },
+  });
+  await render();
+  await settle();
+
+  const message = Array.from(host.querySelectorAll('[role="status"]')).find(
+    (element) => element.textContent?.includes("Could not load widgets."),
+  );
+  const retry = message?.querySelector("button");
+  expect(retry?.textContent).toBe("Try again");
+  await act(async () => retry?.click());
+  await settle();
+
+  expect(host.textContent).not.toContain("Could not load widgets.");
+});
 
 it("restores alerts for a failed health document, hides them during a replacement load, and restores them when removed", async () => {
   fixture.errors = 5;

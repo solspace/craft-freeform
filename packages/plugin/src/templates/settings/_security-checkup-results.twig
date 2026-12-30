@@ -1,0 +1,95 @@
+{% import 'freeform/_components/status-icon' as statusIcon %}
+{% import 'freeform/settings/_security-checkup-icons' as checkupIcons %}
+
+<div id="ff-checkup-results" data-checkup-results
+     data-counts="{{ report.counts|map(count => count|number_format)|json_encode|e('html_attr') }}"
+     data-announcement="{{ '{count, plural, one{# setting found.} other{# settings found.}}'|t('freeform', {count: report.matched}) }}"
+     data-scan-url="{{ scanUrl }}">
+    {% if report.sections %}
+        {% if report.sections.global is defined %}
+            {% include 'freeform/settings/_security-checkup-global' with {groups: report.sections.global} %}
+        {% endif %}
+
+        {% set groupDescriptions = {
+            (categories['database-notifications']): 'Craft functions and queries in notification subjects, messages, and sender fields.',
+            (categories['scheduled-exports']): 'Craft functions, queries, and includes in the export filename, email subject, and HTML message.',
+            (categories['file-notifications']): 'Full Craft Twig in file-based notification templates.',
+            (categories['field-attribute-twig']): 'Broader Twig access in custom field attributes.',
+            (categories['headless']): 'Forms that are publicly accessible through the Headless API.',
+            (categories['html-block-twig']): 'Per-form Twig access in HTML blocks. Craft functions and queries also require the site-wide advanced Twig switch.',
+            (categories['html-embeds']): 'Public links that let visitors load forms outside their usual pages.',
+            (categories['integration-mapping-twig']): 'Broader Twig access when mapping submission values to integrations.',
+            (categories['manual-recipient-twig']): 'Broader Twig access when choosing recipients for manually sent notifications.',
+            (categories['payment-field-twig']): 'Broader Twig access in Stripe and Mollie descriptions, product names, and redirects.',
+            (categories['pdf-templates']): 'Craft functions and queries in PDF bodies and filenames, including emailed attachments.',
+            (categories['post-forwarding']): 'Forwarding submissions to private destinations or URLs with a dynamic host.',
+            (categories['return-url-destinations']): 'These existing Return URLs choose their host at runtime. Review each form and approve the intended origins or use fixed destinations.',
+            (categories['return-urls']): 'Craft functions and queries in the URL visitors land on after submitting a form.',
+            (categories['save-and-continue']): 'Craft functions and queries in redirects after saving a draft.',
+            (categories['slack-webhooks']): 'Craft functions and queries in Slack webhook messages.',
+            (categories['upload-locations']): 'Craft functions and queries that choose where uploaded files are stored.',
+            (categories['wrappers']): 'Craft functions and queries in shared email layouts.',
+        } %}
+        {% if report.sections.items is defined %}
+            <section class="ff-checkup-section" aria-labelledby="ff-checkup-section-items">
+                <h2 id="ff-checkup-section-items">{{ 'Forms, templates, and integrations'|t('freeform') }}</h2>
+                <p class="ff-checkup-section-description">{{ 'Some forms, templates, and integrations rely on these settings. Enabling them can increase security risk, so leave them on only where needed. Expand a group and select an item to review its settings.'|t('freeform') }}</p>
+                <div class="ff-checkup-groups">
+                    {% for setting, group in report.sections.items %}
+                        {% set type = report.groupCategories[setting] %}
+                        <details class="ff-checkup-group ff-checkup-overview-card" data-checkup-group="items:{{ type }}"{% if expandGroup %} open data-keep-open{% endif %}>
+                            <summary class="ff-checkup-group-summary">
+                                <span class="ff-checkup-category-icon" aria-hidden="true">
+                                    {{ checkupIcons.category(type) }}
+                                </span>
+                                <span class="ff-checkup-group-copy">
+                                    <span class="ff-checkup-group-title">
+                                        {{ setting|t('freeform') }}
+                                    </span>
+                                    {% if groupDescriptions[setting] is defined %}
+                                        <span class="ff-checkup-group-description">{{ groupDescriptions[setting]|t('freeform') }}</span>
+                                    {% endif %}
+                                </span>
+                                {% if status == 'disabled' %}
+                                    <span class="ff-checkup-status is-info">
+                                        {{ statusIcon.icon('shield') }}
+                                        {{ '{count} disabled'|t('freeform', {count: group.count|number_format}) }}
+                                    </span>
+                                {% else %}
+                                    <span class="ff-checkup-status {{ group.enabledCount ? 'is-enabled' : 'is-info' }}">
+                                        {{ statusIcon.icon(group.enabledCount ? 'warning' : 'shield') }}
+                                        {% if status == 'all' %}
+                                            {{ '{enabled} of {total} enabled'|t('freeform', {enabled: group.enabledCount|number_format, total: group.count|number_format}) }}
+                                        {% else %}
+                                            {{ '{count} enabled'|t('freeform', {count: group.enabledCount|number_format}) }}
+                                        {% endif %}
+                                    </span>
+                                {% endif %}
+                            </summary>
+                            <div class="ff-checkup-disclosure-content">
+                                {% if group.rows is defined %}
+                                    {% include 'freeform/settings/_security-checkup-rows' with {setting: setting, status: status, rows: group.rows} only %}
+                                {% else %}
+                                    <div class="ff-checkup-group-footer" data-checkup-group-url="{{ cpUrl(path, currentFilters|merge({category: type, groupScope: 'items'})) }}">
+                                        <div role="status" class="light" data-checkup-group-loading hidden>
+                                            <span class="ff-checkup-group-progress"><span class="spinner" aria-hidden="true"></span>{{ 'Loading…'|t('freeform') }}</span>
+                                        </div>
+                                        <div class="error" role="alert" data-checkup-group-error hidden>
+                                            {{ 'Could not update the results.'|t('freeform') }}
+                                            <button type="button" class="btn small" data-checkup-group-retry>{{ 'Try again'|t('freeform') }}</button>
+                                        </div>
+                                        <noscript><a href="{{ cpUrl(path, currentFilters|merge({category: type, expand: '1'})) }}">{{ 'View settings'|t('freeform') }}</a></noscript>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </details>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+    {% elseif not criteria and status == 'enabled' %}
+        <p class="light">{{ 'No advanced settings are enabled.'|t('freeform') }}</p>
+    {% else %}
+        <p class="light">{{ (criteria or status != 'all' ? 'No settings match these filters.' : 'There are no security settings to review.')|t('freeform') }}</p>
+    {% endif %}
+</div>

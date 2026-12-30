@@ -8,6 +8,7 @@ use Solspace\Freeform\Events\Forms\GenerateLinksEvent;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 use Solspace\Freeform\Services\ChartsService;
 use Solspace\Freeform\Services\Form\LayoutsService;
 use Solspace\Freeform\Services\Form\TranslationsService;
@@ -96,6 +97,9 @@ class FormTransformer
         $fields = $this->fieldProvider->getFields($form);
 
         $transformed = $this->transformBasic($form);
+        if (ReturnUrlPolicy::legacySourceMatches($form->getReturnUrl(), $form->getLegacyReturnUrlSource()) && !PermissionHelper::isAdmin()) {
+            $transformed->returnUrlReviewMessage = Freeform::t('The existing redirect keeps working as long as the saved Return URL stays unchanged. Ask an admin if you need to change where Twig sends visitors.');
+        }
         $transformed->translations = $this->translationsService->getFormTranslations($form);
         $transformed->layout = (object) [
             'fields' => array_map([$this->fieldTransformer, 'transform'], $fields),

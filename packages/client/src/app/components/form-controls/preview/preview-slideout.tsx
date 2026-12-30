@@ -57,6 +57,7 @@ type Props = {
   preview: ReactNode;
   children: ReactNode;
   fillEditor?: boolean;
+  readOnly?: boolean;
   onEdit?: () => void;
   onAfterEdit?: () => void;
   onCancel?: () => void;
@@ -67,6 +68,7 @@ export const PreviewSlideout: React.FC<Props> = ({
   preview,
   children,
   fillEditor = true,
+  readOnly = false,
   onEdit,
   onAfterEdit,
   onCancel,
@@ -97,16 +99,17 @@ export const PreviewSlideout: React.FC<Props> = ({
   const open = () => {
     cancelled.current = false;
     setEditing(true);
-    onEdit?.();
+    if (!readOnly) onEdit?.();
   };
 
   return (
     <>
       <Trigger
+        data-property-editor-trigger
         ref={trigger}
         role="button"
         tabIndex={0}
-        aria-label={translate("Click to edit data")}
+        aria-label={translate(readOnly ? "View code" : "Click to edit data")}
         aria-haspopup="dialog"
         aria-expanded={editing}
         onClick={open}
@@ -124,8 +127,10 @@ export const PreviewSlideout: React.FC<Props> = ({
           title={title}
           onClose={() => {
             setEditing(false);
-            if (cancelled.current) onCancel?.();
-            else onAfterEdit?.();
+            if (!readOnly) {
+              if (cancelled.current) onCancel?.();
+              else onAfterEdit?.();
+            }
             trigger.current?.focus();
           }}
         >
@@ -150,18 +155,20 @@ export const PreviewSlideout: React.FC<Props> = ({
                 {children}
               </EditorBody>
               <SlideoutFooter>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    cancelled.current = true;
-                    close();
-                  }}
-                >
-                  {translate("Cancel")}
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      cancelled.current = true;
+                      close();
+                    }}
+                  >
+                    {translate("Cancel")}
+                  </button>
+                )}
                 <FinishButton onClick={close}>
-                  {translate("Finish & Close")}
+                  {translate(readOnly ? "Close" : "Finish & Close")}
                 </FinishButton>
               </SlideoutFooter>
             </SlideoutContainer>

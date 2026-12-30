@@ -19,15 +19,19 @@
     {% set items = [] %}
     {% if currentUser.can('freeform-notificationsAccess') %}
         {% if settings.emailTemplateMethod != 'form' %}
-            {% set items = items|merge([{heading: 'Templates'|t('freeform')}]) %}
-            {% if settings.emailTemplateStorageType in ['files_database', 'files'] %}
+            {% set canViewFiles = settings.emailTemplateStorageType in ['files_database', 'files'] and freeform.canEditAdvancedTwig %}
+            {% set canViewDatabase = settings.emailTemplateStorageType in ['files_database', 'database'] %}
+            {% if canViewFiles or canViewDatabase %}
+                {% set items = items|merge([{heading: 'Templates'|t('freeform')}]) %}
+            {% endif %}
+            {% if canViewFiles %}
                 {% set items = items|merge([{
                     title: 'Files'|t('freeform'),
                     url: url('freeform/notifications/files'),
                     selected: segment == 'files',
                 }]) %}
             {% endif %}
-            {% if settings.emailTemplateStorageType in ['files_database', 'database'] %}
+            {% if canViewDatabase %}
                 {% set items = items|merge([{
                     title: 'Database'|t('freeform'),
                     url: url('freeform/notifications/database'),

@@ -5,9 +5,11 @@ namespace Solspace\Freeform\Tests\Bundles\Form\SaveForm;
 use craft\web\twig\Environment;
 use craft\web\View;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Bundles\Form\SaveForm\SaveForm;
 use Solspace\Freeform\Bundles\Form\SaveForm\SaveFormsHelper;
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveRedirectTwig;
 use Solspace\Freeform\Events\Forms\HandleRequestEvent;
 use Solspace\Freeform\Form\Bags\PropertyBag;
 use Solspace\Freeform\Form\Form;
@@ -19,6 +21,7 @@ use yii\web\Request;
 
 #[CoversClass(SaveForm::class)]
 #[CoversClass(SaveFormsHelper::class)]
+#[CoversClass(SaveRedirectTwig::class)]
 class SaveFormRedirectTest extends TestCase
 {
     private mixed $previousApp;
@@ -63,9 +66,42 @@ class SaveFormRedirectTest extends TestCase
             $view,
             '/forms/contact',
             '/resume/{{ form.handle|upper }}?session-token={token}&key={{ key }}',
+            advanced: true,
         );
 
         self::assertSame('/resume/CONTACT?session-token=draft-token&key=draft-key', $url);
+    }
+
+    public function testRestrictedRedirectSupportsResumePlaceholdersInBothStyles(): void
+    {
+        $view = $this->createMock(View::class);
+        $view->expects(self::never())->method('renderObjectTemplate');
+
+        $url = $this->redirectUrl($view, '/forms/contact', ' /resume/{form.handle}?session-token={token}&key={{ object.key }}#details ');
+
+        self::assertSame('/resume/contact?session-token=draft-token&key=draft-key#details', $url);
+    }
+
+    #[DataProvider('unsupportedRedirects')]
+    public function testRestrictedRedirectFallsBackToTheFormPage(string $template): void
+    {
+        $view = $this->createMock(View::class);
+        $view->expects(self::never())->method('renderObjectTemplate');
+
+        $url = $this->redirectUrl($view, '/forms/contact?step=2#details', $template);
+
+        self::assertSame('/forms/contact?step=2&session-token=draft-token&key=draft-key#details', $url);
+    }
+
+    public static function unsupportedRedirects(): iterable
+    {
+        yield 'filter' => ['/resume/{{ form.handle|upper }}'];
+
+        yield 'legacy property' => ['/resume/{form.name}'];
+
+        yield 'control flow' => ['{% if token %}/resume/{key}{% endif %}'];
+
+        yield 'comment' => ['/resume/{# comment #}'];
     }
 
     public function testTemplateOverrideSubstitutesSupportedPlaceholdersWithoutRenderingTwig(): void
@@ -112,7 +148,7 @@ class SaveFormRedirectTest extends TestCase
         self::assertSame('/resume/contact?session-token=draft-token&key=draft-key&copy=contact&label={form.handle|upper}', $url);
     }
 
-    private function redirectUrl(View $view, string $requestUrl, string $builderTemplate = '', string $override = ''): string
+    private function redirectUrl(View $view, string $requestUrl, string $builderTemplate = '', string $override = '', bool $advanced = false): string
     {
         $request = new Request();
         $request->setUrl($requestUrl);
@@ -131,8 +167,9 @@ class SaveFormRedirectTest extends TestCase
             }
         };
 
-        $form = $this->createPartialMock(Form::class, ['getHandle', 'getProperties', 'getCurrentPage']);
+        $form = $this->createPartialMock(Form::class, ['getHandle', 'getProperties', 'getCurrentPage', 'allowsAdvancedSaveRedirectTwig']);
         $form->method('getHandle')->willReturn('contact');
+        $form->method('allowsAdvancedSaveRedirectTwig')->willReturn($advanced);
         $properties = new PropertyBag($form);
         $properties->set(SaveFormsHelper::BAG_REDIRECT, $override);
         $form->method('getProperties')->willReturn($properties);

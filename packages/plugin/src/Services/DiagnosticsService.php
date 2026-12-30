@@ -14,6 +14,7 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationLoggerProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
+use Solspace\Freeform\Library\Configuration\VersionCompatibility;
 use Solspace\Freeform\Library\Database\DatabaseIntegrity;
 use Solspace\Freeform\Library\Database\ForeignKeyRepair;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\DiagnosticItem;
@@ -46,123 +47,61 @@ class DiagnosticsService extends BaseService
         return [$this->getForeignKeyCheck(), $this->getSchemaCheck()];
     }
 
+    public function getVersionChecks(): array
+    {
+        $versions = VersionCompatibility::getInstalledChecks();
+        $versions['freeform']['edition'] = ucfirst(Freeform::getInstance()->edition);
+        $versions['craft']['edition'] = \Craft::$app->edition->name;
+
+        return $versions;
+    }
+
+    /** @return DiagnosticItem[] */
+    public function getVersionReportItems(array $versions): array
+    {
+        $labels = ['freeform' => 'Freeform', 'craft' => 'Craft CMS', 'php' => 'PHP', 'database' => Freeform::t('Database')];
+        $compatibility = [
+            'tested' => Freeform::t('Tested release line'),
+            'compatible' => Freeform::t('Meets requirements'),
+            'untested' => Freeform::t('Compatibility not yet confirmed'),
+            'incompatible' => Freeform::t('Outside requirements'),
+            'unverified' => Freeform::t('Compatibility unavailable'),
+        ];
+
+        $items = [];
+        foreach ($versions as $key => $version) {
+            $version['label'] = $labels[$key];
+            $version['compatibilityLabel'] = $compatibility[$version['compatibility']];
+            $validators = 'freeform' === $key ? [] : [
+                new WarningValidator(
+                    static fn (array $version) => 'incompatible' !== $version['compatibility'],
+                    'Version compatibility issue',
+                    'This version falls outside the requirements for the installed Freeform release.',
+                ),
+                new SuggestionValidator(
+                    static fn (array $version) => 'untested' !== $version['compatibility'],
+                    'Compatibility not yet confirmed',
+                    'Freeform has not yet confirmed compatibility with this version.',
+                ),
+            ];
+            $items[] = new DiagnosticItem(
+                '{{ value.label }} {% if value.edition ?? false %}{{ value.edition }} {% endif %}{% if value.engine ?? false %}{{ value.engine }} {% endif %}{{ value.version }} ({{ value.compatibilityLabel }}){% if value.requirement ?? false %} · {{ "Requires {requirement}"|t("freeform", {requirement: value.requirement}) }}{% endif %}{% if value.tested ?? false %} · {{ (value.testedLabel ?? "Tested release lines {versions}")|t("freeform", {versions: value.tested}) }}{% endif %}',
+                $version,
+                $validators,
+            );
+        }
+
+        return $items;
+    }
+
     /**
      * @return DiagnosticItem[]
      */
     public function getServerChecks(): array
     {
         $trueOrFalse = static function ($value) { return (bool) $value; };
-        $system = $this->getSummary()->statistics->system;
-        $minCraftVersion = '4.0.0';
-        $maxCraftVersion = '5.13.0';
-        $minPhpVersion = '8.0.2';
-        $maxPhpVersion = '8.5.99';
-        $latestVersion = $this->getLatestFreeformVersion();
-        $hasUpdate = version_compare($this->getLatestFreeformVersion(), Freeform::getInstance()->version, '>');
-
-        $driver = $system->databaseDriver;
-        $version = \Craft::$app->db->getServerVersion();
-
-        $isCompatible = match ($driver) {
-            'mysql' => version_compare($version, '5.5', '>='),
-            'pgsql' => version_compare($version, '9.5', '>='),
-            default => true,
-        };
-
-        $isMariaDb = 'mysql' === $driver && stripos($version, 'mariadb') !== false;
 
         return [
-            new DiagnosticItem(
-                '<span class="diag-check diag-{{ value.hasUpdate ? \'info\' : \'enabled\' }}"></span><span class="item-inline">Freeform <b>{{ value.edition|title }} {{ value.version }}</b></span>',
-                [
-                    'edition' => Freeform::getInstance()->edition,
-                    'version' => Freeform::getInstance()->getVersion(),
-                    'latestVersion' => $latestVersion,
-                    'hasUpdate' => $hasUpdate,
-                ],
-                [
-                    new NoticeValidator(
-                        static fn ($value) => !$value['hasUpdate'],
-                        'Version Outdated',
-                        Freeform::t(
-                            'An update is available for Freeform. Please update to <b><a href="{url}">v{latestVersion}</a></b> now for access to the latest features, bug fixes, and improvements.',
-                            [
-                                'latestVersion' => $latestVersion,
-                                'url' => UrlHelper::cpUrl('utilities/updates'),
-                            ]
-                        ),
-                    ),
-                ]
-            ),
-            new DiagnosticItem(
-                '<span class="diag-check diag-{{ (value.version <= "'.$maxCraftVersion.'" and value.version >= "'.$minCraftVersion.'") ? "enabled" : (value.version >= "'.$maxCraftVersion.'" ? "info" : "warning") }}"></span><span class="item-inline">Craft <b>{{ value.edition|title }} {{ value.version }}</b></span>',
-                [
-                    'version' => $system->craftVersion,
-                    'edition' => $system->craftEdition,
-                ],
-                [
-                    new WarningValidator(
-                        static fn ($value) => version_compare($value['version'], $minCraftVersion, '>='),
-                        'Craft compatibility issue',
-                        'The current minimum Craft version Freeform supports is '.$minCraftVersion.' or greater.'
-                    ),
-                    new SuggestionValidator(
-                        static fn ($value) => version_compare($value['version'], $maxCraftVersion, '<'),
-                        'Potential Craft Compatibility issue',
-                        'This version of Freeform may not be fully compatible with your version of Craft CMS and could cause issues. Please check for available updates.'
-                    ),
-                ]
-            ),
-            new DiagnosticItem(
-                '<span class="diag-check diag-{{ (value < "'.$maxPhpVersion.'" and value > "'.$minPhpVersion.'") ? "enabled" : (value > "'.$minPhpVersion.'" ? "info" : "warning") }}"></span><span class="item-inline">PHP <b>{{ value }}</b></span>',
-                $system->phpVersion,
-                [
-                    new WarningValidator(
-                        static fn ($value) => version_compare($value, $minPhpVersion, '>='),
-                        'PHP Compatibility issue',
-                        'The current minimum PHP version Freeform supports is '.$minPhpVersion.' or greater.'
-                    ),
-                    new SuggestionValidator(
-                        static fn ($value) => version_compare($value, $maxPhpVersion, '<='),
-                        'Potential PHP Compatibility issue',
-                        'This version of Freeform may not be fully compatible with this version of PHP and may encounter issues. Please check if there are any updates available.'
-                    ),
-                ]
-            ),
-
-            new DiagnosticItem(
-                '<span class="diag-check diag-{{ value.compatible ? "enabled" : "warning" }}"></span><span class="item-inline">'.Freeform::t('Database Driver').': <b>{{ value.label }} {{ value.version }}</b></span>',
-                [
-                    'driver' => $driver,
-                    'version' => $version,
-                    'compatible' => $isCompatible,
-                    'label' => $isMariaDb ? 'MariaDB' : ($driver === 'pgsql' ? 'PostgreSQL' : 'MySQL'),
-                ],
-                [
-                    new WarningValidator(
-                        static function ($value) {
-                            if ('mysql' !== $value['driver']) {
-                                return true;
-                            }
-
-                            return version_compare($value['version'], '5.5', '>=');
-                        },
-                        'MySQL Compatibility issue',
-                        'The current minimum MySQL version Freeform supports is 5.5.x or greater.'
-                    ),
-                    new WarningValidator(
-                        static function ($value) {
-                            if ('pgsql' !== $value['driver']) {
-                                return true;
-                            }
-
-                            return version_compare($value['version'], '9.5', '>=');
-                        },
-                        'PostgreSQL Compatibility issue',
-                        'The current minimum PostgreSQL version Freeform supports is 9.5.x or greater.'
-                    ),
-                ]
-            ),
             new DiagnosticItem(
                 '<span class="diag-check diag-spacer"></span><span class="item-inline">'.Freeform::t('OS').': <b>{{ value }}</b></span>',
                 \sprintf('%s %s', \PHP_OS, php_uname('r')),
@@ -984,26 +923,6 @@ class DiagnosticsService extends BaseService
         );
     }
 
-    private function getLatestFreeformVersion(): ?string
-    {
-        $updates = \Craft::$app->updates->getUpdates();
-        $freeform = $updates->plugins['freeform'];
-        $latestVersion = null;
-
-        try {
-            $releases = $freeform->releases;
-            foreach ($releases as $release) {
-                if (!$latestVersion || version_compare($latestVersion, $release->version, '<')) {
-                    $latestVersion = $release->version;
-                }
-            }
-        } catch (\Exception) {
-            return null;
-        }
-
-        return $latestVersion;
-    }
-
     private static function convertBytesToMB(int|string $size): float
     {
         return round((int) $size / (1024 * 1024), 2);
@@ -1164,29 +1083,6 @@ class DiagnosticsService extends BaseService
         // Check for ModSecurity headers in $_SERVER
         foreach (['MOD_SECURITY', 'HTTP_MOD_SECURITY'] as $key) {
             if (!empty($_SERVER[$key])) {
-                return true;
-            }
-        }
-
-        // Construct a safe URL for cURL (avoid missing REQUEST_SCHEME)
-        $scheme = (!empty($_SERVER['HTTPS']) && 'off' !== $_SERVER['HTTPS']) ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $uri = $_SERVER['REQUEST_URI'] ?? '/';
-
-        $url = $scheme.'://'.$host.$uri;
-
-        // Check using cURL (if available)
-        if (\function_exists('curl_init')) {
-            $ch = curl_init($url);
-            curl_setopt($ch, \CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, \CURLOPT_HEADER, true);
-            curl_setopt($ch, \CURLOPT_NOBODY, true);
-            $response = curl_exec($ch);
-            $curlInfo = curl_getinfo($ch);
-            curl_close($ch);
-
-            // ModSecurity often returns a 403 Forbidden or modifies headers
-            if (403 === $curlInfo['http_code'] || str_contains($response, 'Mod_Security')) {
                 return true;
             }
         }

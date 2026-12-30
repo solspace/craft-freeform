@@ -2,8 +2,9 @@
 
 return [
     'MCP' => 'MCP',
-    'Require confirmation for destructive MCP actions' => 'Exiger une confirmation pour les actions MCP destructives',
-    'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type. Turning this off allows authorized clients to apply these changes after preparing an impact preview.' => 'Exigez une approbation dans Craft avant qu’un client MCP puisse supprimer un champ ou ses options, changer la source des options ou modifier le type du champ. Si vous désactivez ce réglage, les clients autorisés peuvent appliquer ces modifications après avoir préparé un aperçu de leur impact.',
+    'Allow destructive MCP actions without confirmation' => 'Autoriser les actions MCP destructives sans confirmation',
+    'Lets authorized MCP clients remove fields or choices, switch choice sources, or change field types after an impact preview. Leave this off to require approval in Craft.' => 'Permet aux clients MCP autorisés de supprimer des champs ou des options, de changer la source des options ou de modifier le type d’un champ après un aperçu de l’impact. Laissez ce réglage désactivé pour exiger une approbation dans Craft.',
+    'This switch is read-only because it is set in {configFile}.' => 'Ce réglage est en lecture seule, car il est défini dans {configFile}.',
     'Allow MCP clients to read submission answers' => 'Autoriser les clients MCP à lire les réponses aux formulaires',
     'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.' => 'Les décomptes et les métadonnées des soumissions restent disponibles lorsque ce réglage est désactivé. S’il est activé, les clients MCP, y compris les connexions en lecture seule disposant des autorisations Craft nécessaires, peuvent récupérer des réponses sélectionnées susceptibles de contenir des données personnelles.',
     'Invalid MCP security setting.' => 'Paramètre de sécurité MCP non valide.',

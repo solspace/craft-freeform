@@ -1,65 +1,35 @@
+import { getPageButtonHandles } from "@components/form-controls/control-types/namespaced/page-buttons/button-layout/layout.operations";
 import type { Page, PageButton } from "@editor/builder/types/layout";
 
 type ButtonGroups = Array<Array<PageButton>>;
 
-export const getButtonGroups = (page: Page): ButtonGroups => {
-  const layout = page.buttons?.layout || "save back|submit";
-  const groups = layout.split(" ");
+export const getButtonGroups = (page: Page, layout?: string): ButtonGroups => {
+  const buttons = page.buttons;
+  const settings: Record<string, PageButton> = {
+    submit: {
+      handle: "submit",
+      label: buttons?.submitLabel || "Submit",
+      enabled: true,
+      assetId: buttons?.submitIcon?.[0] || undefined,
+      iconPosition: buttons?.submitIconPosition || "left",
+    },
+    back: {
+      handle: "back",
+      label: buttons?.backLabel || "Back",
+      enabled: true,
+      assetId: buttons?.backIcon?.[0] || undefined,
+      iconPosition: buttons?.backIconPosition || "left",
+    },
+    save: {
+      handle: "save",
+      label: buttons?.saveLabel || "Save",
+      enabled: true,
+      assetId: buttons?.saveIcon?.[0] || undefined,
+      iconPosition: buttons?.saveIconPosition || "left",
+    },
+  };
 
-  const buttonGroups: Array<Array<PageButton>> = [];
-  groups.forEach((group) => {
-    const buttons = group.split("|");
-    const buttonGroup: PageButton[] = [];
-    buttons.forEach((buttonHandle) => {
-      if (buttonHandle === "back" && page.order === 0) {
-        return;
-      }
-
-      switch (buttonHandle) {
-        case "submit":
-          buttonGroup.push({
-            handle: "submit",
-            label: page.buttons?.submitLabel || "Submit",
-            enabled: true,
-            assetId: page.buttons?.submitIcon?.[0] || undefined,
-            iconPosition: page.buttons?.submitIconPosition || "left",
-          });
-
-          break;
-
-        case "back":
-          if (page.buttons?.back) {
-            buttonGroup.push({
-              handle: "back",
-              label: page.buttons?.backLabel || "Back",
-              enabled: page.buttons?.back || false,
-              assetId: page.buttons?.backIcon?.[0] || undefined,
-              iconPosition: page.buttons?.backIconPosition || "left",
-            });
-          }
-
-          break;
-
-        case "save":
-          if (page.buttons?.save) {
-            buttonGroup.push({
-              handle: "save",
-              label: page.buttons?.saveLabel || "Save",
-              enabled: page.buttons?.save || false,
-              assetId: page.buttons?.saveIcon?.[0] || undefined,
-              iconPosition: page.buttons?.saveIconPosition || "left",
-            });
-          }
-
-          break;
-
-        default:
-          return;
-      }
-    });
-
-    buttonGroups.push(buttonGroup);
-  });
-
-  return buttonGroups;
+  return getPageButtonHandles(page, layout).map((group) =>
+    group.map((handle) => settings[handle]),
+  );
 };

@@ -2,15 +2,20 @@
 
 namespace Solspace\Freeform\Integrations\PaymentGateways\PayPal\Controllers;
 
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalCheckoutException;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalOrderService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPriceService;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use yii\filters\VerbFilter;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 class OrdersController extends BasePayPalController
 {
+    private const SESSION_TOKENS = 'freeformPayPalCheckoutTokens';
+
     public $enableCsrfValidation = false;
     protected array|bool|int $allowAnonymous = true;
 
@@ -24,6 +29,16 @@ class OrdersController extends BasePayPalController
         private PaymentStorageService $storageService,
     ) {
         parent::__construct($id, $module, $config);
+    }
+
+    public function behaviors(): array
+    {
+        return parent::behaviors() + [
+            'paypalOrderMethods' => [
+                'class' => VerbFilter::class,
+                'actions' => ['create' => ['POST'], 'capture' => ['POST']],
+            ],
+        ];
     }
 
     public function actionCreate(): Response
@@ -50,18 +65,8 @@ class OrdersController extends BasePayPalController
             )
         ;
 
-        // Allow dynamic amount: merge posted values (from client) into form before calculating
-        $raw = $this->request->getRawBody();
-        $json = json_decode($raw, true);
-        $values = $json['values'] ?? null;
-        if (\is_array($values)) {
-            foreach ($form->getLayout()->getFields() as $formField) {
-                $handle = $formField->getHandle();
-                if (\array_key_exists($handle, $values)) {
-                    $formField->setValue($values[$handle]);
-                }
-            }
-        }
+        $json = json_decode($this->request->getRawBody(), true);
+        $this->applyValues($form, $json['values'] ?? null);
 
         try {
             $this->storageService->assertCanStore($form, $integration, 'PayPal');
@@ -73,21 +78,27 @@ class OrdersController extends BasePayPalController
 
         try {
             $order = $this->orderService->createOrder($form, $integration, $field, $description, $hash, $amount, $currency);
-        } catch (\Throwable $e) {
-            return $this->asSerializedJson(['errors' => ['Order creation failed: '.$e->getMessage()]], 500);
-        } catch (\Exception $e) {
-            return $this->asSerializedJson(['errors' => ['Order creation failed: '.$e->getMessage()]], 500);
+        } catch (\Throwable) {
+            return $this->asSerializedJson(['errors' => ['Unable to create a PayPal order. Please try again.']], 503);
         }
 
-        return $this->asSerializedJson([
-            'id' => $order['id'] ?? null,
-            'status' => $order['status'] ?? null,
-            'approve' => $order['approve'] ?? null,
-        ], 201);
+        // Pages already open during an upgrade can finish newly created orders
+        // using the same browser session, even with an older payment script.
+        $session = \Craft::$app->getSession();
+        $tokens = $session->get(self::SESSION_TOKENS, []);
+        $tokens[$order['id']] = $order['checkoutToken'];
+        $session->set(self::SESSION_TOKENS, \array_slice($tokens, -12, preserve_keys: true));
+        $this->response->getHeaders()->set('Cache-Control', 'no-store');
+
+        return $this->asSerializedJson($order, 201);
     }
 
     public function actionCapture(string $orderId): Response
     {
+        if (!PayPalOrderService::isValidOrderId($orderId)) {
+            return $this->asSerializedJson(['errors' => ['Invalid PayPal order ID.']], 400);
+        }
+
         try {
             [$form, $integration, $field] = $this->getRequestItems();
         } catch (NotFoundHttpException $exception) {
@@ -96,17 +107,38 @@ class OrdersController extends BasePayPalController
             return $this->asSerializedJson(['errors' => [$exception->getMessage()]], 500);
         }
 
-        // Read optional latest form values sent from frontend to merge before finalize
-        $raw = $this->request->getRawBody();
-        $json = json_decode($raw, true);
-        $values = $json['values'] ?? null;
+        $json = json_decode($this->request->getRawBody(), true);
+        $this->applyValues($form, $json['values'] ?? null);
+        $token = $json['checkoutToken'] ?? (\Craft::$app->getSession()->get(self::SESSION_TOKENS, [])[$orderId] ?? null);
 
         try {
-            $result = $this->orderService->captureOrder($form, $integration, $field, $orderId, $values);
+            $this->storageService->assertCanStore($form, $integration, 'PayPal');
+            $result = $this->orderService->captureOrder($form, $integration, $field, $orderId, \is_string($token) ? $token : null);
 
             return $this->asSerializedJson($result);
-        } catch (\Throwable $e) {
-            return $this->asSerializedJson(['errors' => ['Order capture failed: '.$e->getMessage()]], 500);
+        } catch (PayPalCheckoutException $exception) {
+            return $this->asSerializedJson([
+                'errors' => [$exception->getMessage()],
+                'restart' => $exception->restart,
+            ], 409);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->asSerializedJson(['errors' => [$exception->getMessage()]], 400);
+        } catch (\Throwable) {
+            return $this->asSerializedJson(['errors' => ['Unable to confirm your PayPal payment. Retry the confirmation before paying again.']], 503);
+        }
+    }
+
+    private function applyValues(Form $form, mixed $values): void
+    {
+        if (!\is_array($values)) {
+            return;
+        }
+
+        foreach ($form->getLayout()->getFields() as $field) {
+            $handle = $field->getHandle();
+            if (\array_key_exists($handle, $values)) {
+                $field->setValue($values[$handle]);
+            }
         }
     }
 }

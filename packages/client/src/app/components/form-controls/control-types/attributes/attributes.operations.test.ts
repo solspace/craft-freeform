@@ -1,7 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { attributesToString, cleanAttributes } from "./attributes.operations";
+import {
+  attributesToString,
+  attributeTwigChanges,
+  cleanAttributes,
+} from "./attributes.operations";
 
 describe("attributes -> operations", () => {
+  describe("attributeTwigChanges()", () => {
+    it("ignores plain edits and unchanged Twig", () => {
+      expect(
+        attributeTwigChanges(
+          [
+            ["class", "new"],
+            ["title", "{{ form.name }}"],
+          ],
+          { class: "old", title: "{{ form.name }}" },
+        ),
+      ).toEqual({
+        changed: false,
+        cells: [
+          { name: false, value: false },
+          { name: false, value: false },
+        ],
+      });
+    });
+
+    it("identifies edited Twig in either cell and detects removed Twig", () => {
+      const saved = { title: "{{ form.name }}" };
+      expect(
+        attributeTwigChanges(
+          [
+            ["{{ form.handle }}", ""],
+            ["title", "Text"],
+          ],
+          saved,
+        ),
+      ).toEqual({
+        changed: true,
+        cells: [
+          { name: true, value: false },
+          { name: false, value: true },
+        ],
+      });
+      expect(attributeTwigChanges([], saved).changed).toBe(true);
+    });
+  });
+
   describe("attributesToString()", () => {
     it("converts filled string attributes", () => {
       expect(

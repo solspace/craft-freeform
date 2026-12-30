@@ -36,7 +36,7 @@ final class SubmissionTools
         FieldInterface::TYPE_OPINION_SCALE,
     ];
 
-    #[McpTool(name: 'freeform.submissions.forms', description: 'List permitted forms and, if a Craft admin has enabled MCP access to submission answers, the field handles available to select.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    #[McpTool(name: 'freeform.submissions.forms', description: 'List permitted forms and, if an admin has enabled MCP access to submission answers, the field handles available to select.', annotations: new ToolAnnotations(readOnlyHint: true))]
     #[RequiresPermission('accessCp')]
     #[RequiresPermission('accessPlugin-freeform')]
     #[RequiresPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS)]

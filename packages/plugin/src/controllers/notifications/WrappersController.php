@@ -2,9 +2,12 @@
 
 namespace Solspace\Freeform\controllers\notifications;
 
+use craft\web\Request;
 use Solspace\Freeform\controllers\BaseController;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
+use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
 use Solspace\Freeform\Resources\Bundles\NotificationEditorBundle;
 use Solspace\Freeform\Resources\Bundles\NotificationIndexBundle;
@@ -87,6 +90,7 @@ class WrappersController extends BaseController
         $clone->dateCreated = null;
         $clone->dateUpdated = null;
         $clone->uid = null;
+        $clone->setAttribute(AdvancedTwig::ATTRIBUTE, false);
 
         while (true) {
             $handle = $clone->handle;
@@ -111,20 +115,15 @@ class WrappersController extends BaseController
 
     public function actionSave(): Response
     {
+        $this->requirePostRequest();
         PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
         $request = \Craft::$app->request;
         $post = $request->post();
 
-        $id = $post['id'] ?? null;
-        $record = NotificationWrapperRecord::findOne(['id' => $id]);
-        if (!$record) {
-            $record = new NotificationWrapperRecord();
-        }
+        [$record, $saved] = \Craft::$app->getDb()->transaction(fn (): array => $this->savePostedWrapper($request, $post));
 
-        $record->setAttributes($post);
-
-        if (Freeform::getInstance()->notificationWrappers->save($record)) {
+        if ($saved) {
             // Return JSON response if the request is an AJAX request
             if ($request->isAjax) {
                 return $this->asJson(['success' => true]);
@@ -148,6 +147,44 @@ class WrappersController extends BaseController
         return $this->renderEditForm($record, $record->name);
     }
 
+    private function savePostedWrapper(Request $request, array $post): array
+    {
+        $id = $post['id'] ?? null;
+        $record = $id
+            ? NotificationWrapperRecord::findBySql(
+                'SELECT * FROM '.NotificationWrapperRecord::TABLE.' WHERE [[id]] = :id FOR UPDATE',
+                [':id' => $id],
+            )->one()
+            : new NotificationWrapperRecord();
+        if (!$record) {
+            throw new NotFoundHttpException(Freeform::t('Notification wrapper not found.'));
+        }
+
+        $advancedTwig = AdvancedTwig::requestedChange($request, $post);
+        if ((bool) $record->getAttribute(AdvancedTwig::ATTRIBUTE) && \array_key_exists('content', $post)) {
+            try {
+                $post['content'] = BasicTwig::prepare($record->content, $post['content'], AdvancedTwig::canEditSource(), templateContext: 'sandbox');
+            } catch (\DomainException|\TypeError $exception) {
+                if (!AdvancedTwig::canEditSource() && BasicTwig::requiresAdvancedTemplateEditing($record->content)) {
+                    unset($post['content']);
+                }
+                $record->addError('content', Freeform::t($exception instanceof \TypeError ? AdvancedTwig::EDIT_DENIED : $exception->getMessage()));
+            }
+        }
+        $record->setAttributes($post);
+        if (null !== $advancedTwig) {
+            $record->setAttribute(AdvancedTwig::ATTRIBUTE, $advancedTwig);
+        }
+        if (!$record->getAttribute(AdvancedTwig::ATTRIBUTE) && null !== $record->content) {
+            $errors = \is_string($record->content)
+                ? BasicTwig::getSandboxErrors($record->content)
+                : [Freeform::t('Enter the wrapper HTML as text.')];
+            $record->addErrors(['content' => $errors]);
+        }
+
+        return [$record, !$record->hasErrors() && Freeform::getInstance()->notificationWrappers->save($record)];
+    }
+
     private function renderEditForm(NotificationWrapperRecord $record, string $title): Response
     {
         $this->view->registerAssetBundle(NotificationEditorBundle::class);
@@ -155,6 +192,10 @@ class WrappersController extends BaseController
         return $this->renderTemplate('freeform/notifications/wrappers/edit', [
             'wrapper' => $record,
             'title' => $title,
+            'canChangeAdvancedTwig' => AdvancedTwig::canChange($this->request),
+            'canEditAdvancedTwig' => AdvancedTwig::canEditSource(),
+            'advancedTwigSourceReadOnly' => (bool) $record->getAttribute(AdvancedTwig::ATTRIBUTE) && !AdvancedTwig::canEditSource() && BasicTwig::requiresAdvancedTemplateEditing($record->getOldAttribute('content')),
+            'twigSource' => BasicTwig::editorSource($record->content),
         ]);
     }
 }

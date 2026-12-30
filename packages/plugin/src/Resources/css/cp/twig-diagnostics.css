@@ -1,0 +1,124 @@
+.ff-twig-warning {
+    color: var(--fg-warning, light-dark(#a44b0a, #efb85c));
+    margin-block-start: 6px;
+}
+
+.ff-twig-warning:empty {
+    display: none;
+}
+
+div:has(> :is(.ff-notification-twig-text, .ff-tinymce-editor) + .ff-twig-warning) {
+    row-gap: 0;
+}
+
+:is(input, textarea).ff-twig-read-only-input[readonly] {
+    background: light-dark(#e5ebf1, #323c47);
+    cursor: not-allowed;
+}
+
+textarea.ff-twig-read-only-input[readonly] {
+    color: var(--text-color);
+}
+
+button.ff-twig-read-only-row-lock:disabled {
+    color: var(--fg-warning, light-dark(#a44b0a, #efb85c));
+}
+
+.flex-fields > .ace_editor:has(+ .ff-twig-warning:not(:empty)) {
+    margin-block-end: 6px !important;
+}
+
+.flex-fields > .ace_editor + .ff-twig-warning:not(:empty) {
+    margin-block-end: 16px !important;
+}
+
+.ff-twig-warning p {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+}
+
+.ff-twig-warning p::before {
+    content: 'alert' / '';
+    flex: 0 0 13px;
+    font: 400 13px/1.5 Craft;
+    font-feature-settings: 'liga', 'dlig';
+    text-rendering: optimizeLegibility;
+}
+
+.ff-twig-warning code {
+    padding-inline: 3px;
+    border-radius: 3px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
+    font-size: inherit;
+}
+
+.size-small .ff-twig-warning {
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.size-small .ff-twig-warning p::before {
+    line-height: 16px;
+}
+
+.field:has(> .ff-twig-warning:not(:empty)) > .input input.text[type='text'],
+div:has(+ .ff-twig-warning:not(:empty)) > input.text[type='text'],
+.ff-notification-twig-text:has(+ .ff-twig-warning:not(:empty)) > .text,
+input.text[type='text']:has(+ .ff-twig-warning:not(:empty)),
+input[data-ff-attribute-warning],
+[data-ff-twig-warning] + input.text[type='text'] {
+    --ff-twig-accent: var(--fg-warning, light-dark(#b45309, #e3b341));
+    background-color: light-dark(rgb(255 191 54 / 34%), rgb(255 171 54 / 27%));
+    background-image: linear-gradient(var(--ff-twig-accent), var(--ff-twig-accent));
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: 2px 100%;
+}
+
+.ff-tinymce-editor:has(+ .ff-twig-warning:not(:empty)) .tox-tinymce {
+    border-color: var(--fg-warning, light-dark(#b45309, #e3b341));
+}
+
+.ace_marker-layer .ff-twig-warning-line {
+    position: absolute;
+    box-sizing: border-box;
+}
+
+.ff-twig-textarea-wrapper {
+    position: relative;
+}
+
+.ff-twig-textarea-mirror {
+    position: absolute;
+    box-sizing: border-box;
+    overflow: hidden;
+    pointer-events: none;
+    margin: 0;
+    border-style: solid;
+    border-color: transparent;
+    border-radius: var(--input-border-radius, 4px);
+    background: var(--input-bg, light-dark(#f8f9fa, #222932));
+    color: transparent;
+    text-align: start;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.ff-twig-textarea-mirror span {
+    display: block;
+}
+
+.ace_marker-layer .ff-twig-warning-line,
+.monaco-editor .ff-twig-warning-line,
+.ff-twig-textarea-line {
+    background: light-dark(rgb(255 191 54 / 34%), rgb(255 171 54 / 27%));
+    box-shadow: inset 2px 0 var(--fg-warning, light-dark(#b45309, #e3b341));
+}
+
+textarea.ff-twig-textarea-marked {
+    position: relative;
+    background-color: transparent;
+}

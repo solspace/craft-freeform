@@ -1,0 +1,46 @@
+{% js %}
+    (() => {
+        const section = document.querySelector('[data-version-action]');
+        if (!section) return;
+
+        async function check(group) {
+            const items = Array.from(section.querySelectorAll(`[data-version-group="${group}"]`));
+            if (!items.length) return;
+            try {
+                const {data} = await Craft.sendActionRequest('POST', section.dataset.versionAction, {
+                    data: {group},
+                    timeout: 15000,
+                });
+                const fragment = document.createElement('template');
+                fragment.innerHTML = data.html;
+                const replacements = items.map((item) =>
+                    fragment.content.querySelector(`[data-version-item="${item.dataset.versionItem}"]`));
+                if (replacements.some((item) => !item)) {
+                    throw new Error('Version status response is incomplete.');
+                }
+                items.forEach((item, index) => item.replaceWith(replacements[index]));
+            } catch {
+                items.forEach((item) => {
+                    const status = item.querySelector('[data-version-label]');
+                    status.textContent = section.dataset.unavailable;
+                    status.closest('[data-version-result]').hidden = false;
+                    item.removeAttribute('aria-busy');
+                });
+            }
+        }
+
+        Promise.all([check('craft'), check('php'), check('database')]).then(() => {
+            const report = document.getElementById(section.dataset.reportId ?? '');
+            if (!report) return;
+
+            const lines = Array.from(section.querySelectorAll('[data-version-item]'), (item) => {
+                const heading = item.querySelector('[data-version-title]').textContent.trim();
+                const statuses = Array.from(item.querySelectorAll('[data-version-result]'), (badge) => badge.textContent.trim());
+                return `${heading} ${statuses.join(' · ')}`.trim();
+            });
+            const block = '\n\n' + section.dataset.reportHeading + '\n' + lines.join('\n');
+            report.dataset.versionReport = block;
+            report.value += block;
+        });
+    })();
+{% endjs %}

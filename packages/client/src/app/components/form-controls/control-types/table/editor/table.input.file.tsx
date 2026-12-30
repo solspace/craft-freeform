@@ -2,6 +2,7 @@ import { Checkbox } from "@components/elements/checkbox/checkbox";
 import { Dropdown } from "@components/elements/custom-dropdown/dropdown";
 import { NumberInput } from "@components/elements/number-input/number-input";
 import { Control } from "@components/form-controls/control";
+import { TwigWarnings } from "@components/form-controls/twig-warnings";
 import { FlexColumn, FlexRow } from "@components/layout/blocks/flex";
 import { spacings } from "@ff-client/styles/variables";
 import type { Option, OptionCollection } from "@ff-client/types/properties";
@@ -45,6 +46,7 @@ export const TableFileEditor: React.FC<TableEditorProps> = ({
   column,
   onUpdate,
   property,
+  allowAdvancedUploadLocationTwig,
 }) => {
   const metadata = {
     ...DEFAULTS,
@@ -162,6 +164,10 @@ export const TableFileEditor: React.FC<TableEditorProps> = ({
             onChange={(event) =>
               updateMetadata({ uploadLocation: event.target.value || null })
             }
+          />
+          <TwigWarnings
+            source={metadata.uploadLocation ?? ""}
+            context={allowAdvancedUploadLocationTwig ? undefined : "upload"}
           />
         </Control>
       </FlexRow>

@@ -47,6 +47,10 @@ export const FormField = styled.div`
   margin: 0;
   padding: 0;
 
+  &:has(> [data-ff-twig-read-only]) {
+    row-gap: 0;
+  }
+
   &.disabled {
     user-select: none;
     pointer-events: none;
@@ -90,6 +94,36 @@ export const ControlWrapper = styled.div<ControlWrapperProps>`
   justify-content: flex-start;
 
   width: ${({ $width }) => ($width ? `${$width}%` : "100%")};
+
+  &.ff-admin-toggle:has(.ff-admin-switch) {
+    box-sizing: border-box;
+    width: calc(
+      ${({ $width }) => ($width ? `${$width}%` : "100%")} + 2 * var(--ff-admin-inline-inset)
+    );
+
+    &[data-ff-review-focus]:focus-within,
+    &:has([role='switch']:focus-visible) {
+      outline: 2px solid var(--focus-ring-color, var(--link-color, #3476b8));
+      outline-offset: 2px;
+    }
+
+    &:not(.size-small) ${Instructions} {
+      margin-block: 3px 0;
+      color: var(--fg-subtle, var(--light-text-color));
+      font-size: 14px;
+      font-style: normal;
+      line-height: 1.42;
+    }
+
+    .ff-admin-toggle-messages {
+      --fg-notice: var(--ff-admin-text);
+      margin: 6px 0 0;
+    }
+
+    ${Instructions}:has(+ .ff-admin-toggle-messages) {
+      padding-block-end: 0;
+    }
+  }
 
   &.disabled {
     opacity: 0.5;
@@ -185,6 +219,14 @@ export const LabelGroup = styled.div`
 
   &:has(${Label}) {
     margin-bottom: 3px;
+  }
+
+  &:has(+ ${FormField} > [data-ff-twig-read-only]:only-child) {
+    margin-bottom: 0;
+
+    ${Instructions} {
+      margin-block-end: 0;
+    }
   }
 `;
 

@@ -41,6 +41,8 @@ class FormWizardNotificationServiceTest extends TestCase
         $settings->allowFileTemplateEdit = false;
         self::assertFalse(FormWizardNotificationService::policy($settings, true, true)['canCreateNotificationTemplates']);
         $settings->allowFileTemplateEdit = true;
+        self::assertFalse(FormWizardNotificationService::policy($settings, true, true)['canCreateNotificationTemplates']);
+        $settings->allowDelegatedAdvancedTwigEditing = true;
         $policy = FormWizardNotificationService::policy($settings, true, true);
         self::assertTrue($policy['canCreateNotificationTemplates']);
         self::assertSame('global', $policy['notificationTemplateScope']);

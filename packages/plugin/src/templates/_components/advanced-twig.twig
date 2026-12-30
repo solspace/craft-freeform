@@ -1,0 +1,28 @@
+{% import '_includes/forms' as forms %}
+
+{% set badge %}<span class="ff-admin-toggle-label">{{ 'Admin only'|t('freeform') }}</span>{% endset %}
+{% set delegationTip = null %}
+{% if explainDelegatedEditing ?? false %}
+    {% if currentUser.admin %}
+        {% if freeform.hasControlPanelUserGroups %}
+            {% set delegationTip = 'To give editors access, turn on “{setting}” in Freeform’s General Settings.'|t('freeform', {
+                setting: 'Allow editors to use advanced Twig'|t('freeform'),
+            }) %}
+        {% endif %}
+    {% elseif not (hasReadOnlyFields ?? false) and not freeform.settings.allowDelegatedAdvancedTwigEditing %}
+        {% set delegationTip = 'You can use basic Twig in editable fields. Ask an admin if you need to edit advanced Twig.'|t('freeform') %}
+    {% endif %}
+{% endif %}
+{{ forms.lightswitchField({
+    label: label ?? 'Allow advanced Craft Twig'|t('freeform'),
+    labelExtra: badge,
+    instructions: instructions,
+    tip: delegationTip ?? tip ?? null,
+    tipId: delegationTip ? id ~ '-delegated-editing-tip' : null,
+    describedBy: delegationTip ? id ~ '-instructions' : null,
+    fieldClass: ['ff-admin-toggle', 'ff-admin-toggle-native'],
+    id: id,
+    name: canChange ? (name ?? 'advancedTwig') : null,
+    on: enabled,
+    disabled: not canChange,
+}) }}

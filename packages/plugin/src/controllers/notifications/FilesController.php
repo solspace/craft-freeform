@@ -4,6 +4,7 @@ namespace Solspace\Freeform\controllers\notifications;
 
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Resources\Bundles\NotificationIndexBundle;
 use Solspace\Freeform\Services\Notifications\NotificationFilesService;
@@ -16,18 +17,18 @@ class FilesController extends AbstractNotificationsController
     public function actionIndex(): Response
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_ACCESS);
+        $settings = $this->getSettingsService()->getSettingsModel();
+        if (!AdvancedTwig::canEditSource($settings)) {
+            throw new ForbiddenHttpException(Freeform::t('You don’t have permission to access file-based email templates.'));
+        }
 
         $this->view->registerAssetBundle(NotificationIndexBundle::class);
-
-        $notificationFilesService = \Craft::$container->get(NotificationFilesService::class);
-
-        $notifications = $notificationFilesService->getAll(true);
 
         return $this->renderTemplate(
             'freeform/notifications/files',
             [
-                'notifications' => $notifications,
-                'settings' => Freeform::getInstance()->settings->getSettingsModel(),
+                'notifications' => $this->getService()->getAll(true),
+                'settings' => $settings,
                 'isFiles' => true,
                 'type' => $this->getType(),
             ]
@@ -59,6 +60,7 @@ class FilesController extends AbstractNotificationsController
 
     public function actionEdit(string $id): Response
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
         if (!$this->isEditable()) {
             throw new ForbiddenHttpException(Freeform::t('Editing file based notifications is prohibited'));
         }
@@ -134,6 +136,8 @@ class FilesController extends AbstractNotificationsController
 
     private function isEditable(): bool
     {
-        return $this->getSettingsService()->getSettingsModel()->allowFileTemplateEdit;
+        $settings = $this->getSettingsService()->getSettingsModel();
+
+        return $settings->allowFileTemplateEdit && AdvancedTwig::canEditSource($settings);
     }
 }

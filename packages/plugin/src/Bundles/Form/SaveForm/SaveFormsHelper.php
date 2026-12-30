@@ -3,6 +3,8 @@
 namespace Solspace\Freeform\Bundles\Form\SaveForm;
 
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Records\SavedFormRecord;
 use yii\base\Exception;
 
@@ -34,7 +36,25 @@ class SaveFormsHelper
         }
 
         $template = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
-        if (empty($template)) {
+        if ('' === trim($template)) {
+            return null;
+        }
+
+        if (BasicTwig::isBasic($template)) {
+            $values = ['token' => $token, 'key' => $key, 'form.handle' => $form->getHandle()];
+
+            return FormTemplateTwig::render(SaveRedirectTwig::render($template, $values), [
+                'form' => $form,
+                'token' => rawurlencode($token),
+                'key' => rawurlencode($key),
+            ]);
+        }
+
+        if (!SaveRedirectTwig::requiresAdvancedTwig($template)) {
+            return SaveRedirectTwig::render($template, ['token' => $token, 'key' => $key, 'form.handle' => $form->getHandle()]);
+        }
+
+        if (!$form->allowsAdvancedSaveRedirectTwig()) {
             return null;
         }
 

@@ -83,6 +83,12 @@ class Install extends StreamlinedInstallMigration
                 ->addField('handle', $this->string(100)->notNull()->unique())
                 ->addField('spamBlockCount', $this->integer()->unsigned()->notNull()->defaultValue(0))
                 ->addField('metadata', $this->longText())
+                ->addField('allowAdvancedReturnUrlTwig', $this->boolean()->notNull()->defaultValue(false))
+                ->addField('returnUrlAllowedOrigins', $this->text())
+                ->addField('legacyReturnUrlSource', $this->char(64))
+                ->addField('allowAdvancedSaveRedirectTwig', $this->boolean()->notNull()->defaultValue(false))
+                ->addField('legacyTwigScopes', $this->smallInteger()->notNull()->defaultValue(0))
+                ->addField('advancedPostForwardingIntegrationId', $this->integer())
                 ->addField('order', $this->integer())
                 ->addIndex(['order'])
                 ->addField('createdByUserId', $this->integer())
@@ -144,6 +150,8 @@ class Install extends StreamlinedInstallMigration
                 ->addField('formId', $this->integer()->notNull())
                 ->addField('type', $this->string(255)->notNull())
                 ->addField('metadata', $this->longText())
+                ->addField('allowAdvancedUploadLocationTwig', $this->boolean()->notNull()->defaultValue(false))
+                ->addField('allowAdvancedPaymentTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('rowId', $this->integer())
                 ->addField('order', $this->integer())
                 ->addIndex(['rowId', 'order'])
@@ -180,6 +188,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('formId', $this->integer())
                 ->addField('wrapperId', $this->integer()->null())
                 ->addField('pdfTemplateIds', $this->text())
+                ->addField('allowAdvancedTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('name', $this->string(255)->notNull())
                 ->addField('handle', $this->string(255)->notNull())
                 ->addField('subject', $this->string(255)->notNull())
@@ -206,6 +215,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('handle', $this->string()->notNull())
                 ->addField('description', $this->text())
                 ->addField('content', $this->longText()->notNull())
+                ->addField('allowAdvancedTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addIndex(['handle'], true, name: 'handle'),
 
             (new Table('freeform_integrations'))
@@ -218,6 +228,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('type', $this->string(50)->notNull())
                 ->addField('class', $this->string(255))
                 ->addField('metadata', $this->longText())
+                ->addField('allowAdvancedSlackTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addIndex(['type']),
 
             (new Table('freeform_email_marketing_lists'))
@@ -337,6 +348,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('id', $this->primaryKey())
                 ->addField('profileId', $this->integer()->notNull())
                 ->addField('enabled', $this->boolean()->defaultValue(true))
+                ->addField('allowAdvancedTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('name', $this->string(255)->notNull()->unique())
                 ->addField('fileType', $this->string(30)->notNull())
                 ->addField('fileName', $this->string(255))
@@ -537,6 +549,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('description', $this->text())
                 ->addField('fileName', $this->text()->notNull())
                 ->addField('body', $this->longText()->notNull())
+                ->addField('advancedTwigFingerprint', $this->string(64))
                 ->addField('sortOrder', $this->integer()->notNull()->defaultValue(0)),
 
             (new Table('freeform_ab_tests'))

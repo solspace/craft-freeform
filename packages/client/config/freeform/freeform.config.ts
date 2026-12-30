@@ -44,14 +44,25 @@ type Config = {
       defaultAiIntegration?: string;
       canDelete: boolean;
       canOrganizeForms: boolean;
+      canChangeAdminSettings: boolean;
       canManageHtmlEmbeds: boolean;
       canManageHeadlessAccess: boolean;
+      advancedTwigEditWarning?: string | null;
+      advancedSaveRedirectTwigEnabled?: boolean;
+      htmlBlockTwigEnabled?: boolean;
+      advancedHtmlBlockTwigEnabled?: boolean;
       configuredHeadlessForms: Record<
         string,
         { exposeManifest: boolean; allowSubmit: boolean }
       >;
       canUseSetupGuide?: boolean;
       darkModeTip?: { visible: boolean; userKey: string; dismissUrl: string };
+      securityCheckupTip?: {
+        userKey: string;
+        dismissUrl: string;
+        checkupUrl: string;
+        scanUrl: string;
+      } | null;
       canViewActivity?: boolean;
     };
     tinymce: {

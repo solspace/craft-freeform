@@ -1,0 +1,17 @@
+{% set kind = envKind ?? 'text' %}
+{% set help = envHelp ?? (kind == 'boolean'
+    ? 'Choose an environment variable with a boolean value: yes/no, true/false, on/off, or 0/1.'|t('freeform')
+    : 'Type $ to choose an environment variable.'|t('freeform')) %}
+{% set helpId = (id ~ '-env-help')|namespaceInputId %}
+
+<div class="freeform-env-control{{ kind == 'boolean' ? ' freeform-env-control--select freeform-env-control--boolean' : (kind == 'measurement' ? ' freeform-env-control--measurement' : '') }}">
+    {% if kind == 'boolean' %}
+        {% include '_includes/forms/booleanMenu' %}
+    {% else %}
+        {% include '_includes/forms/autosuggest' %}
+    {% endif %}
+    <craft-tooltip class="freeform-env-tooltip" text="{{ help }}" placement="top" max-width="260px">
+        <button type="button" class="freeform-env-badge" aria-label="{{ 'Environment variable support'|t('freeform') }}" aria-describedby="{{ helpId }}">.ENV</button>
+    </craft-tooltip>
+    <span id="{{ helpId }}" class="visually-hidden">{{ help }}</span>
+</div>

@@ -1,3 +1,4 @@
+import { saveCompleted } from "@editor/store/history";
 import type { FormSettingNamespace } from "@ff-client/types/forms";
 import { generateUuid } from "@ff-client/utils/uuid";
 import type { PayloadAction } from "@reduxjs/toolkit";
@@ -75,6 +76,32 @@ export const formSlice = createSlice({
     clearErrors: (state) => {
       state.errors = undefined;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(saveCompleted, (state, { payload }) => {
+      const { submitted, returnUrlSettings } = payload;
+      const currentBehavior = state.settings.behavior;
+      const submittedBehavior = submitted.form.settings.behavior;
+      if (
+        !returnUrlSettings ||
+        !currentBehavior ||
+        !submittedBehavior ||
+        state.uid !== submitted.form.uid ||
+        currentBehavior.successBehavior !== submittedBehavior.successBehavior
+      ) {
+        return;
+      }
+
+      for (const key of [
+        "returnUrl",
+        "returnUrlAllowedOrigins",
+        "allowAdvancedReturnUrlTwig",
+      ] as const) {
+        if (currentBehavior[key] === submittedBehavior[key]) {
+          currentBehavior[key] = returnUrlSettings[key];
+        }
+      }
+    });
   },
 });
 

@@ -5,7 +5,6 @@ return [
     'Add detailed diagnostics. Use temporarily when troubleshooting.' => 'Voeg gedetailleerde diagnosegegevens toe. Gebruik dit tijdelijk bij het oplossen van problemen.',
     'Add honeypot, captcha, or other spam checks in Integrations. You can connect these after finishing this guide.' => 'Voeg een honeypot, captcha of andere spamcontroles toe onder Integraties. Je kunt ze na deze handleiding verbinden.',
     'After setup, explore Integrations for spam checks, connected services, Form Monitor, and SolspaceAI.' => 'Bekijk na de installatie Integraties voor spamcontroles, gekoppelde diensten, Form Monitor en SolspaceAI.',
-    'All settings' => 'Alle instellingen',
     'Also record informational messages and warnings.' => 'Leg ook informatieve berichten en waarschuwingen vast.',
     'Also record warnings and key submission, email, and integration outcomes.' => 'Leg ook waarschuwingen en belangrijke resultaten van inzendingen, e-mails en integraties vast.',
     'Changes to' => 'Wordt',

@@ -1,0 +1,20 @@
+{% import 'freeform/settings/_version-status-parts' as versionStatus %}
+
+{% for key, item in versions %}
+    {% set state = item.status ?? '' %}
+    {% set patch = item.criticalPatch ?? null %}
+    {% set compatibilityWarning = key in ['craft', 'php'] and (item.compatibility ?? '') == 'untested' %}
+    {% set cardTone = state in ['critical', 'unsupported'] or patch ? ' is-critical' : (state == 'update' or compatibilityWarning ? ' is-warning' : '') %}
+    {% set badges = compatibilityWarning ? item : item|merge({compatibility: null}) %}
+    {% if compatibilityWarning and state in ['current', 'active', 'healthy'] %}
+        {% set badges = badges|merge({status: null}) %}
+    {% endif %}
+    {% set engine = key == 'database' ? item.engine ?? null : null %}
+    <article class="ff-checkup-version-card{{ cardTone }}" data-version-card="{{ key }}" {{ versionStatus.attributes(key, item) }}>
+        <h3 class="ff-checkup-version-title" data-version-title>{{ engine ?: versionStatus.label(key) }} <span>{{ versionStatus.installedVersion(engine ? item|merge({engine: null}) : item) }}</span></h3>
+        {{ versionStatus.badges(key, badges, canViewUpdates ?? false) }}
+        {% if compatibilityWarning %}
+            {{ versionStatus.notes(item, showRequirement: false) }}
+        {% endif %}
+    </article>
+{% endfor %}

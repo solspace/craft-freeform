@@ -4,10 +4,25 @@ import {
   isDarkModeTipDismissed,
   subscribeDarkModeTip,
 } from "./dark-mode-tip";
+import { createTipDismissal } from "./tip-dismissal";
 
 afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+});
+
+it("keeps Security Checkup and dark mode dismissals independent", async () => {
+  const security = createTipDismissal("security-checkup-tip");
+  const hideDarkMode = vi.fn();
+  const stop = subscribeDarkModeTip("same-account", hideDarkMode);
+  try {
+    await security.dismiss("same-account", () => Promise.resolve());
+    expect(security.isDismissed("same-account")).toBe(true);
+    expect(isDarkModeTipDismissed("same-account")).toBe(false);
+    expect(hideDarkMode).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
 });
 
 it("hides every placement only after the account preference has saved, including later mounts", async () => {

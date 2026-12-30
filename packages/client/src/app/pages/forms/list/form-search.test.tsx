@@ -12,6 +12,7 @@ import type { DashboardWidget } from "./views/grid/grid.widgets";
 const fixture = vi.hoisted(() => ({
   edition: "pro",
   widgets: [] as DashboardWidget[],
+  canUseWidgets: true,
   groups: {} as FormWithGroup,
   forms: [] as FormWithStats[],
 }));
@@ -66,6 +67,7 @@ vi.mock("./views/grid/grid.widgets", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./views/grid/grid.widgets")>()),
   useDashboardWidgets: () => ({
     items: fixture.widgets,
+    canUseWidgets: fixture.edition === "pro" && fixture.canUseWidgets,
     isSaving: false,
     isError: false,
     siteId: 1,
@@ -176,6 +178,7 @@ beforeEach(async () => {
   localStorage.clear();
   fixture.edition = "pro";
   fixture.widgets = [];
+  fixture.canUseWidgets = true;
   const contact = form(1, "Contact Us", "contactUs", "Main enquiries");
   const quote = form(2, "Get a Quote", "quoteRequest", "Sales estimates");
   const survey = form(3, "Survey", "customerFeedback");
@@ -237,6 +240,22 @@ const listView = async () => {
     host.querySelector<HTMLButtonElement>('[title="Display as list"]')!.click(),
   );
 };
+
+it("hides the widget menu when widgets are unavailable", async () => {
+  const menu = () => host.querySelector('[aria-label="Insert widget"]');
+  expect(menu()).not.toBeNull();
+  fixture.canUseWidgets = false;
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ListProvider />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  );
+  expect(menu()).toBeNull();
+});
 
 it("places search, view, chart period, and Groups in toolbar order", () => {
   expect(input().getAttribute("aria-label")).toBe("Search forms");

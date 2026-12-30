@@ -2,11 +2,16 @@
 
 namespace Solspace\Freeform\Library\Attributes;
 
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Helpers\ReflectionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Symfony\Component\Serializer\Annotation\Ignore;
+use Twig\Error\Error as TwigError;
 
 class Attributes implements \Stringable, CustomNormalizerInterface, \Countable, \JsonSerializable, \IteratorAggregate
 {
@@ -286,22 +291,51 @@ class Attributes implements \Stringable, CustomNormalizerInterface, \Countable, 
         return $array;
     }
 
-    public function toHtmlTagArray(?array $properties = null): array
+    public function toHtmlTagArray(?array $properties = null, ?FieldInterface $basicTwigField = null): array
     {
-        $twig = empty($properties) ? null : new IsolatedTwig();
+        $render = static function (string $source) use ($properties, $basicTwigField): ?string {
+            $basic = BasicTwig::isBasic($source);
+            if (!$basic && (!$properties || !preg_match('/\{[{%#]/', $source))) {
+                return $source;
+            }
+
+            $field = $properties['field'] ?? null;
+            if (!$basic && $field instanceof FieldInterface && $field->getForm()->allowsLegacyTwig(FormTwigScope::FieldAttributes)) {
+                static $twig;
+
+                return ($twig ??= new IsolatedTwig())->render($source, $properties);
+            }
+
+            try {
+                $context = $properties ?? [];
+                if ($basic && ($field ?? $basicTwigField) instanceof FieldInterface) {
+                    $context += ['field' => $field ?? $basicTwigField, 'form' => ($field ?? $basicTwigField)->getForm()];
+                }
+
+                return FormTemplateTwig::render($source, $context);
+            } catch (TwigError) {
+                return null;
+            }
+        };
         $array = [];
         foreach ($this->attributes as $key => $value) {
             if (empty($key) || \in_array($key, self::EXCLUDED_ATTRIBUTES, true)) {
                 continue;
             }
 
-            $key = self::normalizeHtmlAttributeName($twig?->render($key, $properties) ?? (string) $key);
+            $renderedKey = $render((string) $key);
+            $key = null === $renderedKey ? null : self::normalizeHtmlAttributeName($renderedKey);
             if (null === $key) {
                 continue;
             }
 
-            if ($twig && !empty($value) && !\in_array($key, self::EXCLUDED_TWIG_ATTRIBUTES, true)) {
-                $value = $twig->render($value, $properties);
+            if (\is_string($value) && !\in_array($key, self::EXCLUDED_TWIG_ATTRIBUTES, true)) {
+                $value = $render($value);
+                if (null === $value) {
+                    continue;
+                }
+            } elseif (\is_string($value)) {
+                $value = BasicTwig::editorSource($value);
             }
 
             $array[$key] = $value ?? true;

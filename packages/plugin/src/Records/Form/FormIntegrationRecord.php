@@ -14,6 +14,8 @@
 namespace Solspace\Freeform\Records\Form;
 
 use craft\db\ActiveRecord;
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingUrlPolicy;
 
 /**
  * @property int       $id
@@ -40,6 +42,17 @@ class FormIntegrationRecord extends ActiveRecord
             [['formId', 'integrationId'], 'unique', 'targetAttribute' => ['formId', 'integrationId']],
             [['formId', 'integrationId'], 'required'],
         ];
+    }
+
+    public function beforeSave($insert): bool
+    {
+        if (!PostForwardingUrlPolicy::allowsFormSave($this)) {
+            $this->addError('url', Freeform::t(PostForwardingUrlPolicy::EDIT_DENIED));
+
+            return false;
+        }
+
+        return parent::beforeSave($insert);
     }
 
     public function safeAttributes(): array

@@ -25,6 +25,17 @@ export const snapshot = (state: RootState): BuilderSnapshot => ({
 
 export const restore = createAction<BuilderSnapshot>("history/restore");
 
+export const saveStarted = createAction("history/saveStarted");
+export const saveFailed = createAction("history/saveFailed");
+export const saveCompleted = createAction<{
+  submitted: Pick<BuilderSnapshot, "form" | "integrations">;
+  returnUrlSettings?: {
+    returnUrl: string;
+    returnUrlAllowedOrigins: string;
+    allowAdvancedReturnUrlTwig: boolean;
+  };
+}>("history/saveCompleted");
+
 const historySlice = createSlice({
   name: "history",
   initialState: { undoCount: 0, redoCount: 0 },

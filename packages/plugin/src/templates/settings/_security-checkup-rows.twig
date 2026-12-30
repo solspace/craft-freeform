@@ -1,0 +1,45 @@
+{% macro status(row) %}
+    {% import 'freeform/_components/status-icon' as statusIcon %}
+    {% set inactive = row.inactive ?? false %}
+    {% set statusLabel = (row.alwaysEnabled ?? false) ? 'Always on' : (inactive ? 'Inactive' : (row.enabled ? 'Enabled' : 'Disabled')) %}
+    <span class="ff-checkup-status{% if row.enabled %} is-enabled{% elseif not inactive %} is-disabled{% endif %}">
+        {% if row.enabled %}
+            {{ statusIcon.icon('warning') }}
+        {% elseif not inactive %}
+            {{ statusIcon.icon('shield') }}
+        {% endif %}
+        {{ statusLabel|t('freeform') }}
+    </span>
+{% endmacro %}
+
+{% if rows %}
+    <ul class="ff-checkup-card-items" role="list" aria-label="{{ setting|t('freeform') }}">
+        {% for row in rows %}
+            {% set fieldFirst = setting in ['Upload Location Twig', 'Payment Field Twig'] and row.field is defined %}
+            <li>
+                <div>
+                    <a href="{{ cpUrl(row.path, row.params) }}"{% if fieldFirst %} class="ff-checkup-field-link"{% endif %}>
+                        {% if fieldFirst %}<span>{{ row.field }}</span>{% endif %}
+                        <span{% if fieldFirst %} class="ff-checkup-form-chip"{% elseif row.formColor is defined %} class="ff-checkup-form-name"{% endif %}>
+                            {% if row.formColor is defined %}
+                                {% include 'freeform/_components/form-color-dot' with {color: row.formColor} only %}
+                            {% endif %}
+                            <span>
+                                {{ row.name }}
+                                {% if (row.trashed ?? false) or (row.archived ?? false) %}
+                                    <span class="ff-checkup-status ff-checkup-lifecycle">{{ ((row.trashed ?? false) ? 'Trashed' : 'Archived')|t('freeform') }}</span>
+                                {% endif %}
+                                {% if row.field is defined and not fieldFirst %}<span class="ff-checkup-field">{{ row.field }}</span>{% endif %}
+                            </span>
+                        </span>
+                    </a>
+                </div>
+                {% if status == 'all' or (row.inactive ?? false) or (row.alwaysEnabled ?? false) %}
+                    {{ _self.status(row) }}
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p class="light ff-checkup-group-footer">{{ 'No settings match these filters.'|t('freeform') }}</p>
+{% endif %}

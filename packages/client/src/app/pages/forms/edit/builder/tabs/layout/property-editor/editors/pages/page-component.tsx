@@ -1,7 +1,8 @@
 import type * as ControlTypes from "@components/form-controls";
 import { FormComponent } from "@components/form-controls";
 import type { Page } from "@editor/builder/types/layout";
-import { useAppDispatch } from "@editor/store";
+import { useAppDispatch, useAppSelector } from "@editor/store";
+import { formSelectors } from "@editor/store/slices/form/form.selectors";
 import { pageActions } from "@editor/store/slices/layout/pages";
 import { useTranslations } from "@editor/store/slices/translations/translations.hooks";
 import type { GenericValue, Property } from "@ff-client/types/properties";
@@ -14,6 +15,12 @@ type Props = {
 
 export const PageComponent: React.FC<Props> = ({ property, page }) => {
   const dispatch = useAppDispatch();
+  const allowAdvancedSaveRedirectTwig = useAppSelector(
+    formSelectors.settings.namespaces.one(
+      "behavior",
+      "allowAdvancedSaveRedirectTwig",
+    ),
+  );
   const { getTranslation, updateTranslation } = useTranslations(page);
 
   const handle = property.handle;
@@ -33,7 +40,7 @@ export const PageComponent: React.FC<Props> = ({ property, page }) => {
       value={translatedValue}
       property={property}
       updateValue={updateValue}
-      context={page}
+      context={{ ...page, allowAdvancedSaveRedirectTwig }}
     />
   );
 };

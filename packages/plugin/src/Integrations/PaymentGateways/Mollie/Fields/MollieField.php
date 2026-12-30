@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields;
 
 use Solspace\Freeform\Attributes\Field\Type;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Field\FieldTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\Integrations\IntegrationTransformer;
 use Solspace\Freeform\Attributes\Property\Input;
@@ -17,7 +18,8 @@ use Solspace\Freeform\Fields\Interfaces\OptionsInterface;
 use Solspace\Freeform\Fields\Interfaces\SkipGibberishCheckInterface;
 use Solspace\Freeform\Fields\Interfaces\TextInterface;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\Currency\CurrencyOptionsGenerator;
-use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldInterface;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentTwigFieldInterface;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentTwigFieldTrait;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
 use Solspace\Freeform\Library\Attributes\Attributes;
 use Solspace\Freeform\Library\Helpers\HashHelper;
@@ -28,8 +30,10 @@ use Solspace\Freeform\Library\Helpers\HashHelper;
     iconPath: __DIR__.'/../icon.svg',
     previewTemplatePath: __DIR__.'/../Templates/mollie-field-preview.ejs',
 )]
-class MollieField extends AbstractField implements PaymentFieldInterface, SkipGibberishCheckInterface, InputOnlyInterface
+class MollieField extends AbstractField implements PaymentTwigFieldInterface, SkipGibberishCheckInterface, InputOnlyInterface
 {
+    use PaymentTwigFieldTrait;
+
     public const AMOUNT_TYPE_FIXED = 'fixed';
     public const AMOUNT_TYPE_DYNAMIC = 'dynamic';
 
@@ -50,8 +54,9 @@ class MollieField extends AbstractField implements PaymentFieldInterface, SkipGi
     )]
     protected ?Mollie $integration = null;
 
+    #[Flag('twig-diagnostics:payment')]
     #[Input\TextArea(
-        instructions: 'Enter a description for this payment. You can use the `form` object in twig.',
+        instructions: 'Enter a description for this payment. You can use standard Twig variables such as `form.name`.',
     )]
     protected string $description = 'Payment from "{{ form.name }}" form';
 
@@ -94,6 +99,7 @@ class MollieField extends AbstractField implements PaymentFieldInterface, SkipGi
     )]
     protected string $currency = 'EUR';
 
+    #[Flag('twig-diagnostics:payment')]
     #[Input\Text(
         label: 'Successful Redirect URL',
         instructions: 'Optional. URL to redirect to after successful Mollie checkout. Falls back to the form Return URL, and then to the page the form was submitted from.',

@@ -1,0 +1,65 @@
+{% import 'freeform/settings/_security-checkup-icons' as checkupIcons %}
+{% import 'freeform/settings/_security-checkup-rows' as checkupRows %}
+
+{% set descriptions = {
+    'file-notifications': 'Lets permitted users edit file-based email templates that run full Craft Twig.',
+    'headless': 'Lets visitors view or submit forms through the public API when each form’s access settings allow it.',
+    'save-and-continue': 'Craft functions and queries in redirects after saving a draft.',
+} %}
+
+<section class="ff-checkup-section" aria-labelledby="ff-checkup-section-global">
+    <h2 id="ff-checkup-section-global">{{ 'Global settings'|t('freeform') }}</h2>
+    <p class="ff-checkup-section-description">{{ 'These settings apply across Freeform and can increase security risk. Enable them only when your site needs the extra access.'|t('freeform') }}</p>
+    <ul class="ff-checkup-group ff-checkup-card-items ff-checkup-global-list" role="list">
+        {% for setting, group in groups %}
+            {% set type = report.groupCategories[setting] %}
+            {% set twigDependency = type in ['html-block-twig', 'save-and-continue'] %}
+            {% set dependentForms = twigScan.dependencies[type] ?? [] %}
+            {% set relatedCount = report.dependencies[type] ?? 0 %}
+            {% for row in group.rows %}
+                <li>
+                    <span class="ff-checkup-category-icon" aria-hidden="true">{{ checkupIcons.category(type) }}</span>
+                    <div class="ff-checkup-group-copy">
+                        <a class="ff-checkup-global-title" href="{{ cpUrl(row.path, row.params) }}">{{ type == 'html-block-twig' ? 'Advanced Twig in HTML blocks'|t('freeform') : (twigDependency ? setting|t('freeform') : row.name) }}</a>
+                        {% if type == 'html-block-twig' %}
+                            <span class="ff-checkup-group-description">{{ (row.enabled
+                                ? 'Full Craft Twig can run in HTML blocks on forms that allow it.'
+                                : 'Full Craft Twig is off for HTML blocks. Forms with legacy HTML Block Twig enabled can still use built-in Twig features. Craft-specific functions require full Craft Twig.')|t('freeform') }}</span>
+                        {% elseif row.description is defined %}
+                            <span class="ff-checkup-group-description">{{ row.description|t('freeform') }}</span>
+                        {% elseif descriptions[type] is defined %}
+                            <span class="ff-checkup-group-description">{{ descriptions[type]|t('freeform') }}</span>
+                        {% endif %}
+                        {% if twigDependency and dependentForms %}
+                            <details class="ff-checkup-dependencies ff-checkup-card-meta" data-checkup-group="dependencies:{{ type }}">
+                                <summary>{{ '{count, plural, one{# form with saved advanced Twig} other{# forms with saved advanced Twig}}'|t('freeform', {count: dependentForms|length}) }}</summary>
+                                <div class="ff-checkup-disclosure-content">
+                                    <ul class="ff-checkup-dependency-forms" role="list">
+                                        {% for form in dependentForms %}
+                                            <li>
+                                                <strong>{{ form.name }}</strong>
+                                                <ul class="ff-checkup-dependency-links" role="list">
+                                                    {% for finding in form.findings %}
+                                                        <li><a href="{{ cpUrl(finding.target.path, finding.target.params) }}">{{ finding.label|t('freeform') }}{% if finding.site %} ({{ finding.site }}){% endif %}</a></li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </details>
+                        {% elseif twigDependency and not twigScan %}
+                            <span class="ff-checkup-card-meta"><a href="{{ scanUrl }}">{{ 'Go to Twig usage scan'|t('freeform') }}</a></span>
+                        {% elseif relatedCount and (status != 'all' or category != type or criteria.q is defined or not expandGroup) %}
+                            {% set relatedLabel = type == 'headless'
+                                ? '{count, plural, one{# form configured for public access} other{# forms configured for public access}}'
+                                : '{count, plural, one{# file-based template} other{# file-based templates}}' %}
+                            <span class="ff-checkup-card-meta"><a href="{{ cpUrl(path, siteParams|merge({status: 'all', category: type, expand: '1'})) }}">{{ relatedLabel|t('freeform', {count: relatedCount}) }}</a></span>
+                        {% endif %}
+                    </div>
+                    {{ checkupRows.status(row) }}
+                </li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</section>

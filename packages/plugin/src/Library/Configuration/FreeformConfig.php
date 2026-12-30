@@ -8,7 +8,9 @@ use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\DarkModeTipHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Helpers\SecurityCheckupTipHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Services\ActivityHealthService;
 use Solspace\Freeform\Services\Headless\HeadlessAccessService;
 use Solspace\Freeform\Services\SettingsService;
@@ -27,6 +29,7 @@ class FreeformConfig implements \JsonSerializable
         $plugin = Freeform::getInstance();
         $settingsModel = $settings->getSettingsModel();
         $edition = $plugin->edition();
+        $advancedSaveRedirectTwigEnabled = $plugin->isPro() && $settingsModel->getAdvancedSaveRedirectTwigEnabled();
         $canOrganizeForms = PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE);
         $headless = \Craft::$container->get(HeadlessAccessService::class);
         $canManageHeadlessAccess = $headless->isEnabled() && PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_MANAGE_HEADLESS_ACCESS);
@@ -55,7 +58,7 @@ class FreeformConfig implements \JsonSerializable
                 'canCreate' => $settingsModel->allowBuilderTemplateCreation,
                 'toolbar' => $settingsModel->emailNotificationToolbarConfiguration,
                 'method' => $settingsModel->emailTemplateMethod,
-                'allowFileTemplateEdit' => $settingsModel->allowFileTemplateEdit,
+                'allowFileTemplateEdit' => $settingsModel->allowFileTemplateEdit && AdvancedTwig::canEditSource($settingsModel),
             ],
             'feed' => $settings->isDisplayFeed(),
             'limits' => [
@@ -74,11 +77,20 @@ class FreeformConfig implements \JsonSerializable
                     'defaultAiIntegration' => $settingsModel->defaultAiIntegration,
                     'canOrganizeForms' => $canOrganizeForms,
                     'canDelete' => PermissionHelper::checkPermission(Freeform::PERMISSION_FORMS_DELETE),
+                    'canChangeAdminSettings' => PermissionHelper::isAdmin(),
                     'canManageHtmlEmbeds' => PermissionHelper::isAdmin(),
+                    'canManageLegacyFormTwig' => PermissionHelper::isAdmin(),
+                    'advancedTwigEditWarning' => AdvancedTwig::canEditSource($settingsModel) ? null : Freeform::t(AdvancedTwig::EDIT_DENIED),
+                    'advancedSaveRedirectTwigEnabled' => $advancedSaveRedirectTwigEnabled,
+                    'htmlBlockTwigEnabled' => $settingsModel->defaults->twigInHtml,
+                    'advancedHtmlBlockTwigEnabled' => $settingsModel->defaults->allowAdvancedHtmlBlockTwig,
+                    'canManageAdvancedUploadLocationTwig' => \Craft::$app->getUser()->getIsAdmin(),
+                    'canManageAdvancedSlackTwig' => PermissionHelper::isAdmin(),
                     'canManageHeadlessAccess' => $canManageHeadlessAccess,
                     'configuredHeadlessForms' => (object) ($canManageHeadlessAccess ? $headless->getConfiguredFormAccess() : []),
                     'canUseSetupGuide' => $settings->canUseSetupGuide(),
                     'darkModeTip' => DarkModeTipHelper::getConfig(),
+                    'securityCheckupTip' => SecurityCheckupTipHelper::getConfig(),
                     'canViewActivity' => ActivityHealthService::canAccess($settingsModel->getEffectiveLoggingStyle()),
                 ],
                 'tinymce' => [

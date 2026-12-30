@@ -43,6 +43,7 @@ export type Form = {
   description?: string;
   iconSvg?: string | null;
   isNew: boolean;
+  returnUrlReviewMessage?: string;
   settings: SettingCollection;
   ownership?: FormOwnership;
   dateArchived: string | null;

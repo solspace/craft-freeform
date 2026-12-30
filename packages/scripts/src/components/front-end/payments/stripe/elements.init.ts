@@ -1,5 +1,5 @@
 import { dispatchCustomEvent } from "@lib/plugin/helpers/event-handling";
-import type { Stripe } from "@stripe/stripe-js";
+import type { Stripe, StripePaymentElement } from "@stripe/stripe-js";
 
 import { generateElementOptions } from "./elements.appearance";
 import config from "./elements.config";
@@ -11,7 +11,6 @@ import type { StripeFunctionConstructorProps } from "./elements.types";
 
 const intentSelector = "[data-freeform-stripe-intent]";
 
-const workers: string[] = [];
 const initializedContainers = new WeakSet<HTMLDivElement>();
 
 export const initStripe =
@@ -69,11 +68,6 @@ export const initStripe =
     queries.paymentIntents
       .create(integration, form, site)
       .then(({ data: { id, secret } }) => {
-        // Set the PaymentIntent ID as the field value
-        field.parentElement!.querySelector<HTMLInputElement>(
-          intentSelector,
-        )!.value = id;
-
         const { elementOptions, paymentOptions } = generateElementOptions({
           theme,
           layout,
@@ -91,107 +85,135 @@ export const initStripe =
           [field],
         );
 
-        let elements = stripe.elements({
-          ...event.elementOptions,
-          clientSecret: secret,
-        });
+        const intentInput =
+          field.parentElement!.querySelector<HTMLInputElement>(intentSelector)!;
+        const submitLock = `stripe.amount.${intentInput.name}`;
+        let elements: ReturnType<Stripe["elements"]>;
+        let paymentElement: StripePaymentElement | undefined;
+        const mount = (intentId: string, clientSecret: string) => {
+          paymentElement?.destroy();
+          elements = stripe.elements({ ...event.elementOptions, clientSecret });
+          paymentElement = elements.create("payment", event.paymentOptions);
+          paymentElement.mount(field);
+          paymentElement.on("change", (event) => {
+            elementMap.get(field).empty = event.empty && !event.complete;
+          });
 
-        let paymentElement = elements.create("payment", event.paymentOptions);
-        paymentElement.mount(field);
+          intentInput.value = intentId;
+          elementMap.set(field, {
+            empty: true,
+            elements,
+            stripe,
+            refreshPayment: () => updateAmount(intentInput.name),
+            paymentIntent: { id: intentId, secret: clientSecret },
+          });
+        };
 
-        // Store state of the element emptiness
-        // Non-required, empty elements will not prevent form from submitting
-        paymentElement.on("change", (event) => {
-          elementMap.get(field).empty = event.empty && !event.complete;
-        });
+        const retryButton = document.createElement("button");
+        retryButton.type = "button";
+        retryButton.textContent = "Retry payment update";
+        let pending = Promise.resolve();
+        let latestUpdate = 0;
 
-        // Listen for changes to the amount, interval and interval count fields
-        amountFields.forEach((handle) => {
-          const namedElement: Element | RadioNodeList =
-            form.elements.namedItem(handle);
-          let elementList: Array<Element | Node> = [];
-          if (namedElement instanceof RadioNodeList) {
-            elementList = Array.from(namedElement);
-          } else {
-            elementList.push(namedElement);
-          }
-
-          elementList.forEach((element) => {
-            (element as HTMLInputElement)?.addEventListener("change", () => {
-              workers.push(handle);
-
-              form.freeform.disableSubmit("stripe.working");
-              form.freeform.disableForm();
-              const paymentIntentId = elementMap.get(field).paymentIntent.id;
-
-              queries.paymentIntents
-                .updateAmount(integration, form, paymentIntentId, site)
-                .then(({ id, client_secret }) => {
-                  // If a client_secret is returned - we need to recreate the Stripe element
-                  if (client_secret) {
-                    paymentElement.unmount();
-                    elements = stripe.elements({
-                      ...event.elementOptions,
-                      clientSecret: client_secret,
-                    });
-
-                    paymentElement = elements.create(
-                      "payment",
-                      event.paymentOptions,
+        const updateAmount = (handle: string) => {
+          const update = ++latestUpdate;
+          form.freeform.disableSubmit(submitLock);
+          pending = pending.then(async () => {
+            retryButton.remove();
+            try {
+              // A lost response can leave the browser pointing at an older
+              // intent. Recover its replacement, then reapply the current values.
+              for (;;) {
+                const intent = elementMap.get(field).paymentIntent;
+                const updated = await queries.paymentIntents
+                  .updateAmount(
+                    integration,
+                    form,
+                    intent.id,
+                    intent.secret,
+                    site,
+                  )
+                  .catch(async (error) => {
+                    if (!error?.response?.data?.restart) {
+                      throw error;
+                    }
+                    const { data } = await queries.paymentIntents.create(
+                      integration,
+                      form,
+                      site,
                     );
-                    paymentElement.mount(field);
-                    paymentElement.on("change", (event) => {
-                      elementMap.get(field).empty =
-                        event.empty && !event.complete;
-                    });
-
-                    elementMap.set(field, {
-                      empty: true,
-                      elements,
-                      stripe,
-                      paymentIntent: {
-                        id,
-                        secret: client_secret,
-                      },
-                    });
-                  } else {
-                    elements.fetchUpdates();
-                  }
-                })
-                .catch((error) => {
-                  form.freeform._renderFieldErrors({
-                    [handle]: error?.response?.data?.errors ?? [
-                      error?.response?.data?.message ??
-                        "Could not update payment amount.",
-                    ],
+                    return {
+                      id: data.id,
+                      client_secret: data.secret,
+                      recovered: false,
+                    };
                   });
-                })
-                .finally(() => {
-                  workers.pop();
-                  if (!workers.length) {
-                    form.freeform.enableSubmit("stripe.working");
-                    form.freeform.enableForm();
+                if (updated.id && updated.client_secret) {
+                  mount(updated.id, updated.client_secret);
+                  if (updated.recovered) {
+                    continue;
                   }
-                });
+                } else {
+                  const { error } = await elements.fetchUpdates();
+                  if (error) {
+                    throw new Error(error.message);
+                  }
+                }
+                break;
+              }
+              if (update === latestUpdate) {
+                form.freeform.enableSubmit(submitLock);
+              }
+            } catch (error) {
+              const errors = error?.response?.data?.errors ?? [
+                error?.response?.data?.message ??
+                  "Could not update payment amount.",
+              ];
+              if (handle === intentInput.name) {
+                form.freeform._renderFormErrors(errors);
+              } else {
+                form.freeform._renderFieldErrors({ [handle]: errors });
+              }
+              retryButton.onclick = () => updateAmount(handle);
+              field.after(retryButton);
+            }
+          });
+          return pending;
+        };
+        mount(id, secret);
+
+        for (const handle of amountFields) {
+          const input =
+            form.elements.namedItem(handle) ??
+            form.elements.namedItem(`${handle}[]`);
+          const inputs =
+            input instanceof RadioNodeList ? Array.from(input) : [input];
+          inputs.forEach((input) => {
+            input?.addEventListener("change", () => {
+              void updateAmount(handle);
             });
           });
-        });
+        }
 
         // Listen for changes to any mapped fields which affect the Customer
         const hasCustomMapping = fieldMapping.some(
           ({ target }) => target === undefined,
         );
-        const listener = (source: string) => (event: Event) => {
-          const value = (event.target as HTMLInputElement).value;
-
-          queries.customers.update({
-            integration,
-            form,
-            paymentIntentId: id,
-            key: source,
-            value,
-            site,
-          });
+        const listener = () => {
+          void pending
+            .then(() => {
+              const intent = elementMap.get(field).paymentIntent;
+              return queries.customers.update({
+                integration,
+                form,
+                paymentIntentId: intent.id,
+                secret: intent.secret,
+                site,
+              });
+            })
+            .catch(() => {
+              // A later field change can retry the customer update.
+            });
         };
 
         // If there's a custom mapping present, we need to listen to all input changes
@@ -201,25 +223,15 @@ export const initStripe =
           );
 
           allFields.forEach((field) => {
-            field.addEventListener("change", listener(field.name));
+            field.addEventListener("change", listener);
           });
         } else {
-          fieldMapping.forEach(({ source, target }) => {
+          fieldMapping.forEach(({ target }) => {
             (
               form.elements.namedItem(target) as HTMLInputElement
-            )?.addEventListener("change", listener(source));
+            )?.addEventListener("change", listener);
           });
         }
-
-        elementMap.set(field, {
-          empty: true,
-          stripe,
-          elements,
-          paymentIntent: {
-            id,
-            secret,
-          },
-        });
       })
       .catch((error) => {
         initializedContainers.delete(container);

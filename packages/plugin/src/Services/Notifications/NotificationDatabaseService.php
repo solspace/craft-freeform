@@ -44,7 +44,9 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
 
         // Replace all &nbsp; occurrences with a blank space, since it might mess up
         // Twig parsing. These non-breakable spaces are caused by the HTML editor
-        $record->bodyHtml = str_replace('&nbsp;', ' ', $record->bodyHtml);
+        if ($isNew || $record->isAttributeChanged('bodyHtml')) {
+            $record->bodyHtml = str_replace('&nbsp;', ' ', $record->bodyHtml);
+        }
 
         $event = new SaveEvent($record, $isNew);
         Event::trigger(NotificationsService::class, self::EVENT_BEFORE_SAVE, $event);
@@ -53,7 +55,7 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
         $record->validate();
 
         if (!$record->hasErrors()) {
-            $transaction = \Craft::$app->getDb()->getTransaction() ?? \Craft::$app->getDb()->beginTransaction();
+            $transaction = \Craft::$app->getDb()->beginTransaction();
 
             try {
                 $record->save(false);

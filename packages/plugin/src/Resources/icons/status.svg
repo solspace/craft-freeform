@@ -15,4 +15,8 @@
     <circle cx="12" cy="12" r="10" fill="currentColor"/>
     <path d="m7.5 12 3 3 6-6" fill="none" stroke="var(--pane-bg, #fff)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
+  <symbol id="shield" viewBox="0 0 24 24">
+    <path d="m12 2 8 3.2v5.4c0 5-3.2 8.2-8 10.9-4.8-2.7-8-5.9-8-10.9V5.2L12 2Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M12 2v19.5c-4.8-2.7-8-5.9-8-10.9V5.2L12 2Z" fill="currentColor"/>
+  </symbol>
 </svg>

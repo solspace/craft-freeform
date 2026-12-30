@@ -7,9 +7,13 @@ use Solspace\Freeform\Controllers\BaseController;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Templates\AdvancedTwig;
+use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Resources\Bundles\ExportProfileBundle;
+use Solspace\Freeform\Resources\Bundles\NotificationEditorBundle;
 use Solspace\Freeform\Resources\Bundles\SettingsBundle;
+use yii\web\BadRequestHttpException;
 use yii\web\HttpException;
 use yii\web\Response;
 
@@ -20,7 +24,11 @@ class NotificationsController extends BaseController
         PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_ACCESS);
         $this->view->registerAssetBundle(SettingsBundle::class);
 
-        $notifications = $this->getExportNotificationsService()->getAll();
+        $profiles = $this->getReadableProfiles();
+        $notifications = array_filter(
+            $this->getExportNotificationsService()->getAll(),
+            static fn (ExportNotificationRecord $notification) => isset($profiles[$notification->profileId]),
+        );
 
         return $this->renderTemplate(
             'freeform/export/notifications',
@@ -41,15 +49,7 @@ class NotificationsController extends BaseController
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
-        $notification = $this->getExportNotificationsService()->getById($id);
-
-        if (!$notification) {
-            throw new HttpException(
-                404,
-                Freeform::t('Notification with ID {id} not found'),
-                ['id' => $id]
-            );
-        }
+        $notification = $this->getReadableNotification($id);
 
         return $this->renderEditForm($notification, $notification->name);
     }
@@ -57,17 +57,34 @@ class NotificationsController extends BaseController
     public function actionSave(): Response
     {
         PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
+        $this->requirePostRequest();
 
-        $post = \Craft::$app->request->post();
-        $post['recipients'] = StringHelper::extractSeparatedValues($post['recipients']);
-        $post['recipients'] = json_encode($post['recipients']);
+        $post = $this->request->post();
+        $id = $this->request->post('notificationId');
+        $advancedTwig = AdvancedTwig::requestedChange($this->request, $post);
+        $recipients = $post['recipients'] ?? null;
+        unset($post['recipients']);
 
-        $id = \Craft::$app->request->post('notificationId');
-        $record = $this->getNewOrExistingNotification($id);
+        [$record, $saved] = \Craft::$app->getDb()->transaction(function () use ($id, $post, $advancedTwig, $recipients): array {
+            $record = null === $id ? new ExportNotificationRecord() : $this->getReadableNotification((int) $id, forUpdate: true);
+            $record->setAttributes($post);
+            if (null !== $advancedTwig) {
+                $record->allowAdvancedTwig = $advancedTwig;
+            }
 
-        $record->setAttributes($post);
+            if ($profile = $record->getProfile()) {
+                $this->getExportProfileService()->requireReadableForm($profile->formId);
+            }
 
-        if ($this->getExportNotificationsService()->save($record)) {
+            if (!\is_string($recipients)) {
+                throw new BadRequestHttpException(Freeform::t('Enter the email addresses to notify as text.'));
+            }
+            $record->recipients = json_encode(StringHelper::extractSeparatedValues($recipients));
+
+            return [$record, $this->getExportNotificationsService()->save($record)];
+        });
+
+        if ($saved) {
             // Return JSON response if the request is an AJAX request
             if (\Craft::$app->request->isAjax) {
                 return $this->asJson(['success' => true]);
@@ -94,9 +111,8 @@ class NotificationsController extends BaseController
         $this->requirePostRequest();
         PermissionHelper::requirePermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
-        $id = \Craft::$app->request->post('id');
-
-        $this->getExportNotificationsService()->deleteById($id);
+        $notification = $this->getReadableNotification((int) \Craft::$app->request->getRequiredBodyParam('id'));
+        $this->getExportNotificationsService()->deleteById($notification->id);
 
         return $this->asJson(['success' => true]);
     }
@@ -104,23 +120,38 @@ class NotificationsController extends BaseController
     private function renderEditForm(ExportNotificationRecord $record, string $title): Response
     {
         $this->view->registerAssetBundle(ExportProfileBundle::class);
+        $this->view->registerAssetBundle(NotificationEditorBundle::class);
 
         $service = $this->getExportProfileService();
-        $profiles = $service->getAllProfiles();
+        $profiles = $this->getReadableProfiles();
         $profileExporterTypes = [];
+        $profileOptions = [];
         foreach ($profiles as $profile) {
+            $profileOptions[$profile->id] = $profile->name;
             $profileExporterTypes[$profile->id] = $service->getAllowedExporterTypes($profile);
         }
         $selectedProfile = $profiles[$record->profileId] ?? (reset($profiles) ?: null);
         $fileTypeOptions = ['' => Freeform::t('Choose a file type')]
             + ($selectedProfile ? $service->getAllowedExporterTypes($selectedProfile) : []);
 
+        $canEditAdvancedTwig = AdvancedTwig::canEditSource();
+        $advancedTwigReadOnly = [];
+        foreach (ExportNotificationRecord::TEMPLATE_FIELDS as $field) {
+            $advancedTwigReadOnly[$field] = $record->allowAdvancedTwig && !$canEditAdvancedTwig
+                && BasicTwig::requiresAdvancedTemplateEditing($record->getOldAttribute($field), 'export');
+        }
+
         return $this->renderTemplate(
             'freeform/export/notifications/edit',
             [
                 'notification' => $record,
+                'profileOptions' => $profileOptions,
                 'profileExporterTypes' => $profileExporterTypes,
                 'fileTypeOptions' => $fileTypeOptions,
+                'canChangeAdvancedTwig' => AdvancedTwig::canChange($this->request),
+                'canEditAdvancedTwig' => $canEditAdvancedTwig,
+                'advancedTwigReadOnly' => $advancedTwigReadOnly,
+                'twigSource' => BasicTwig::editorValues($record->getAttributes(ExportNotificationRecord::TEMPLATE_FIELDS)),
                 'title' => $title,
                 'continueEditingUrl' => 'freeform/export/notifications/{id}',
                 'crumbs' => [
@@ -134,12 +165,25 @@ class NotificationsController extends BaseController
         );
     }
 
-    private function getNewOrExistingNotification(?int $id = null): ExportNotificationRecord
+    private function getReadableProfiles(): array
     {
-        $record = $this->getExportNotificationsService()->getById($id);
+        $service = $this->getExportProfileService();
+        $formIds = $service->getReadableFormIds();
+
+        return array_filter(
+            $service->getAllProfiles(),
+            static fn ($profile) => \in_array($profile->formId, $formIds, true),
+        );
+    }
+
+    private function getReadableNotification(int $id, bool $forUpdate = false): ExportNotificationRecord
+    {
+        $record = $this->getExportNotificationsService()->getById($id, $forUpdate);
         if (!$record) {
-            $record = new ExportNotificationRecord();
+            throw new HttpException(404, Freeform::t('Notification with ID {id} not found', ['id' => $id]));
         }
+
+        $this->getExportProfileService()->requireReadableForm($record->getProfile()?->formId);
 
         return $record;
     }

@@ -1,0 +1,20 @@
+{% macro category(key) %}
+    {% set categoryIcons = {
+        'database-notifications': 'envelope',
+        'file-notifications': 'file-code',
+        'headless': 'code',
+        'html-block-twig': 'square-code',
+        'html-embeds': 'window-maximize',
+        'mcp': 'robot',
+        'pdf-templates': 'file-pdf',
+        'post-forwarding': 'share',
+        'return-urls': 'arrow-turn-up',
+        'return-url-destinations': 'arrow-turn-up',
+        'save-and-continue': 'bookmark',
+        'slack-webhooks': 'comments',
+        'scheduled-exports': 'clock',
+        'upload-locations': 'cloud-arrow-up',
+        'wrappers': 'layer-group',
+    } %}
+    {{ svg('@app/icons/solid/' ~ (categoryIcons[key] ?? 'sliders') ~ '.svg')|attr({focusable: 'false'}) }}
+{% endmacro %}

@@ -21,6 +21,10 @@ const PortalElement = styled.div`
   right: 0;
   top: 0;
   z-index: 1005;
+
+  body:has(> .login-modal:not(.hidden)) & {
+    display: none;
+  }
 `;
 
 export const PortalProvider: React.FC<PropsWithChildren> = ({ children }) => {

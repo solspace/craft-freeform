@@ -5,7 +5,6 @@ return [
     'Add detailed diagnostics. Use temporarily when troubleshooting.' => 'Add detailed diagnostics. Use temporarily when troubleshooting.',
     'Add honeypot, captcha, or other spam checks in Integrations. You can connect these after finishing this guide.' => 'Add honeypot, captcha, or other spam checks in Integrations. You can connect these after finishing this guide.',
     'After setup, explore Integrations for spam checks, connected services, Form Monitor, and SolspaceAI.' => 'After setup, explore Integrations for spam checks, connected services, Form Monitor, and SolspaceAI.',
-    'All settings' => 'All settings',
     'Also record informational messages and warnings.' => 'Also record informational messages and warnings.',
     'Also record warnings and key submission, email, and integration outcomes.' => 'Also record warnings and key submission, email, and integration outcomes.',
     'Changes to' => 'Changes to',

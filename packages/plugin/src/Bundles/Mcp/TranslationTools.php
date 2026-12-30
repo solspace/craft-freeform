@@ -9,6 +9,7 @@ use Mcp\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
+use Solspace\Freeform\Bundles\Persistence\FormTwigEditing;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
@@ -132,6 +133,10 @@ final class TranslationTools
                         $target->{$property} = $text;
                     }
                 }
+
+                FormTwigEditing::requireAccess(FormRecord::findOne($form->getId()), (object) [
+                    'translations' => (object) [$site->id => $stored],
+                ]);
 
                 \Craft::$app->getDb()->transaction(static function () use ($form, $site, $stored, $enabled): void {
                     if (!$enabled) {

@@ -29,7 +29,6 @@ const handleErrors: ErrorsSubscriber = (_, { dispatch, response }) => {
 };
 
 const handleUpsert: UpdatedSubscriber = (_, { dispatch }) => {
-  dispatch(integrationActions.cleanDirtyValues());
   dispatch(integrationActions.clearErrors());
 };
 

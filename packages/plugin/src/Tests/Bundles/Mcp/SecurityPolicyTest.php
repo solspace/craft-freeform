@@ -47,6 +47,13 @@ class SecurityPolicyTest extends TestCase
             self::assertFalse(SecurityPolicy::requiresDestructiveConfirmation());
             self::assertTrue(SecurityPolicy::allowsSubmissionValues());
 
+            $allowWithoutConfirmation = 'plugins.freeform.settings.allowMcpDestructiveActionsWithoutConfirmation';
+            $db->createCommand()->insert(Table::PROJECTCONFIG, ['path' => $allowWithoutConfirmation, 'value' => 'false'])->execute();
+            self::assertTrue(SecurityPolicy::requiresDestructiveConfirmation());
+            $db->createCommand()->update(Table::PROJECTCONFIG, ['value' => 'true'], ['path' => $allowWithoutConfirmation])->execute();
+            self::assertFalse(SecurityPolicy::requiresDestructiveConfirmation());
+
+            $db->createCommand()->delete(Table::PROJECTCONFIG, ['path' => $allowWithoutConfirmation])->execute();
             $db->createCommand()->update(Table::PROJECTCONFIG, ['value' => 'true'], ['path' => $confirmation])->execute();
             $db->createCommand()->update(Table::PROJECTCONFIG, ['value' => 'false'], ['path' => $values])->execute();
             self::assertTrue(SecurityPolicy::requiresDestructiveConfirmation());

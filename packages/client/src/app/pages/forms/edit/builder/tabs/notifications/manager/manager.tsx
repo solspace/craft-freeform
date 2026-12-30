@@ -6,7 +6,8 @@ import { NotificationTemplateSelector } from "@components/form-controls/control-
 import config, { TemplateMethod } from "@config/freeform/freeform.config";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
-import { useResolvedPath } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { useResolvedPath, useSearchParams } from "react-router-dom";
 
 import {
   PropertyEditorWrapper,
@@ -17,6 +18,21 @@ export const NotificationManager: FC = () => {
   const currentPath = useResolvedPath("");
   const openModal = useNotificationEditModal();
   const { templates } = useNotificationTemplates("");
+  const [params] = useSearchParams();
+  const templateId = params.get("ffTemplate");
+  const followed = useRef<string>(undefined);
+  const target = templates.form?.find(({ id }) => String(id) === templateId);
+
+  useEffect(() => {
+    if (!target || followed.current === templateId) return;
+
+    followed.current = templateId;
+    openModal({
+      type: "form",
+      id: target.id,
+      focusField: params.get("ffFocus"),
+    });
+  }, [openModal, params, target, templateId]);
 
   const {
     templates: { canCreate, method },

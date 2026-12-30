@@ -9,6 +9,7 @@ class Flag implements CustomNormalizerInterface
 {
     public const PRO = 'pro';
     public const LOCKED = 'locked';
+    public const ADMIN_SENSITIVE = 'admin-sensitive';
 
     public function __construct(public string $name) {}
 

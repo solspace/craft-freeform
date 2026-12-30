@@ -2,6 +2,8 @@
 {% import "freeform/_components/settings-heading" as heading %}
 
 {% import "_includes/forms" as forms %}
+{% import 'freeform/_components/env-fields' as envFields %}
+{% import "freeform/_components/measurement" as measurement %}
 {% import "freeform/_components/settings-cards" as cards %}
 
 {% set crumbs = [
@@ -173,7 +175,7 @@
 
 	{% if craft.freeform.pro %}
 
-		{{ forms.booleanMenuField({
+		{{ envFields.booleanMenuField({
             includeEnvVars: true,
             label: "Site-Aware Forms"|t('freeform'),
             instructions: "When enabled, forms become aware of the currently active Site when loaded on the front end. In the control panel, you can filter form lists by Site and prevent other admins from accessing forms that belong to Sites they don't have access to. By default, any new forms created will be visible for the Site they were created on (with the ability to enable additional sites)."|t('freeform'),
@@ -184,7 +186,7 @@
             tip: "To enable translations on forms per Site, go to the form builder and enable the 'Translatable' setting under the 'Settings' tab."|t('freeform'),
         }) }}
 
-		{{ forms.booleanMenuField({
+		{{ envFields.booleanMenuField({
             includeEnvVars: true,
             label: "A/B Testing"|t('freeform'),
             instructions: "When enabled, the `A/B Tests` section appears in the Freeform navigation and allows you to create A/B tests for your forms. Disable this to hide the section if you do not plan to use this feature."|t('freeform'),
@@ -219,14 +221,32 @@
         </aside>
     {% endif %}
 
-	<hr>
+    <hr class="ff-access-settings-divider">
 
-    {% if currentUser.admin %}
+    {% set securitySettingsReadOnly = readOnly or not currentUser.admin %}
+    {% set adminOnlyBadge %}<span class="ff-admin-toggle-label">{{ 'Admin only'|t('freeform') }}</span>{% endset %}
+    <section class="ff-access-settings-group">
+        <h2>{{ heading.label('Advanced Twig'|t('freeform'), 'code') }}</h2>
+        {{ forms.lightswitchField({
+            label: 'Allow editors to use advanced Twig'|t('freeform'),
+            labelExtra: adminOnlyBadge,
+            fieldClass: ['ff-admin-toggle', 'ff-admin-toggle-native'],
+            instructions: 'Starting in Freeform 5.19.14, only admins can edit advanced Twig by default. Editors with permission to change a form, template, or integration can still enter basic Twig in editable fields. Turn this on to give those editors access wherever advanced Twig is enabled.'|t('freeform'),
+            id: 'allowDelegatedAdvancedTwigEditing',
+            name: currentUser.admin ? 'settings[allowDelegatedAdvancedTwigEditing]' : null,
+            on: settings.allowDelegatedAdvancedTwigEditing,
+            disabled: securitySettingsReadOnly,
+        }) }}
+    </section>
+    <hr class="ff-access-settings-divider">
+    <section class="ff-access-settings-group">
         <h2>{{ heading.label('Headless Forms'|t('freeform'), 'code') }}</h2>
         {% set headlessConfigManaged = headlessConfigOverride is not null %}
         {{ forms.lightswitchField({
             label: 'Enable Headless API'|t('freeform'),
-            instructions: 'Let trusted editors enable public headless access for individual forms.'|t('freeform'),
+            labelExtra: adminOnlyBadge,
+            fieldClass: ['ff-admin-toggle', 'ff-admin-toggle-native'],
+            instructions: 'Lets visitors view or submit forms through the public API, depending on each form’s access settings. Enable only if you use headless forms.'|t('freeform'),
             tip: headlessConfigManaged
                 ? 'This switch is read-only because {setting} is set in {configFile}.'|t('freeform', {setting: '`headless.enabled`', configFile: '`config/freeform.php`'})
                 : null,
@@ -235,32 +255,41 @@
                 : null,
             warningId: 'headless-enable-warning',
             id: 'headlessEnabled',
-            name: 'settings[headlessEnabled]',
+            name: currentUser.admin ? 'settings[headlessEnabled]' : null,
             on: headlessConfigManaged ? headlessConfigOverride : settings.headlessEnabled,
-            disabled: readOnly or headlessConfigManaged,
+            disabled: securitySettingsReadOnly or headlessConfigManaged,
         }) }}
-        <hr>
-    {% endif %}
+    </section>
+    <hr class="ff-access-settings-divider">
 
-    {% if craft.freeformServices.settings.showMcpSettings() %}
-        <h2 class="ff-settings-mcp-heading">{{ heading.label('MCP'|t('freeform'), '@app/icons/light/robot.svg') }}</h2>
-        {{ forms.lightswitchField({
-            label: 'Require confirmation for destructive MCP actions'|t('freeform'),
-            instructions: 'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type. Turning this off allows authorized clients to apply these changes after preparing an impact preview.'|t('freeform'),
-            id: 'requireMcpDestructiveConfirmation',
-            name: 'settings[requireMcpDestructiveConfirmation]',
-            on: settings.requireMcpDestructiveConfirmation,
-            disabled: readOnly,
-        }) }}
-        {{ forms.lightswitchField({
-            label: 'Allow MCP clients to read submission answers'|t('freeform'),
-            instructions: 'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.'|t('freeform'),
-            id: 'allowMcpSubmissionValues',
-            name: 'settings[allowMcpSubmissionValues]',
-            on: settings.allowMcpSubmissionValues,
-            disabled: readOnly,
-        }) }}
-        <hr>
+    {% if mcpPolicy %}
+        <section class="ff-access-settings-group">
+            <h2 class="ff-settings-mcp-heading">{{ heading.label('MCP'|t('freeform'), '@app/icons/light/robot.svg') }}</h2>
+            {% for setting, option in {
+                allowMcpDestructiveActionsWithoutConfirmation: {
+                    label: 'Allow destructive MCP actions without confirmation',
+                    instructions: 'Lets authorized MCP clients remove fields or choices, switch choice sources, or change field types after an impact preview. Leave this off to require approval in Craft.',
+                },
+                allowMcpSubmissionValues: {
+                    label: 'Allow MCP clients to read submission answers',
+                    instructions: 'Counts and submission metadata remain available when this is off. Turning it on allows MCP clients, including read-only connections with the right Craft permissions, to retrieve selected answers that may contain personal information.',
+                },
+            } %}
+                {% set configManaged = mcpConfigOverrides[setting] is defined %}
+                {{ forms.lightswitchField({
+                    label: option.label|t('freeform'),
+                    labelExtra: adminOnlyBadge,
+                    fieldClass: ['ff-admin-toggle', 'ff-admin-toggle-native'],
+                    instructions: option.instructions|t('freeform'),
+                    tip: configManaged ? 'This switch is read-only because it is set in {configFile}.'|t('freeform', {configFile: '`config/freeform.php`'}) : null,
+                    id: setting,
+                    name: currentUser.admin ? 'settings[' ~ setting ~ ']' : null,
+                    on: mcpPolicy[setting],
+                    disabled: securitySettingsReadOnly or configManaged,
+                }) }}
+            {% endfor %}
+        </section>
+        <hr class="ff-access-settings-divider">
     {% endif %}
 
     <h2>{{ heading.label("File Uploads"|t('freeform'), 'file-arrow-up') }}</h2>
@@ -280,21 +309,55 @@
     {% endif %}
     {{ forms.checkboxSelectField({
         label: "Allowed Upload Volumes"|t('freeform'),
+        labelExtra: adminOnlyBadge,
+        fieldClass: 'ff-admin-upload-setting',
         instructions: "Choose which volumes can be selected as upload destinations in the form builder, including File Upload columns in Table fields. Users must also have permission to view the volume. Select All to allow current and future volumes, or clear every option to allow none. Existing forms keep their saved destinations; saving a form requires an allowed destination."|t('freeform'),
         id: 'allowedUploadVolumes',
-        name: 'settings[allowedUploadVolumes]',
+        name: securitySettingsReadOnly ? null : 'settings[allowedUploadVolumes]',
         values: settings.allowedUploadVolumes == 'none' ? [] : settings.allowedUploadVolumes,
         options: uploadVolumeOptions,
         showAllOption: true,
         errors: settings.errors('allowedUploadVolumes'),
-        disabled: readOnly,
+        disabled: securitySettingsReadOnly,
+    }) }}
+
+    {{ measurement.field({
+        label: "Drag & Drop file limit"|t('freeform'),
+        labelExtra: adminOnlyBadge,
+        fieldClass: 'ff-admin-upload-setting',
+        instructions: "Caps the number of files an account or guest IP can upload across regular forms in 10 minutes to help prevent upload abuse. Start with the default and adjust for typical file counts."|t('freeform'),
+        unit: "files"|t('freeform'),
+        name: securitySettingsReadOnly ? null : 'settings[classicUploadMaxFiles]',
+        value: settings.classicUploadMaxFiles,
+        type: 'number',
+        min: 1,
+        max: 1000000,
+        required: true,
+        errors: settings.errors('classicUploadMaxFiles'),
+        disabled: securitySettingsReadOnly,
+    }) }}
+
+    {{ measurement.field({
+        label: "Drag & Drop size limit"|t('freeform'),
+        labelExtra: adminOnlyBadge,
+        fieldClass: 'ff-admin-upload-setting',
+        instructions: "Caps the total data an account or guest IP can upload across regular forms in 10 minutes to help prevent upload abuse. Start with the default and adjust for typical upload sizes."|t('freeform'),
+        unit: "MB"|t('freeform'),
+        name: securitySettingsReadOnly ? null : 'settings[classicUploadMaxMiB]',
+        value: settings.classicUploadMaxMiB,
+        type: 'number',
+        min: 1,
+        max: 1048576,
+        required: true,
+        errors: settings.errors('classicUploadMaxMiB'),
+        disabled: securitySettingsReadOnly,
     }) }}
 
     <hr>
 
 	<h2>{{ heading.label("Element Field Type"|t('freeform'), 'link') }}</h2>
 
-	{{ forms.booleanMenuField({
+	{{ envFields.booleanMenuField({
         includeEnvVars: true,
         label: "Restrict Form options in Form Field Type to User permissions"|t('freeform'),
         instructions: "Enable this to only show forms the user or group has permissions to manage in the list of options for the Form Element Field Type (relating forms in Entries, etc)."|t('freeform'),
@@ -308,7 +371,7 @@
 
 	<h2>{{ heading.label("Exporting"|t('freeform'), 'file-export') }}</h2>
 
-	{{ forms.booleanMenuField({
+	{{ envFields.booleanMenuField({
         includeEnvVars: true,
         label: "Remove Newlines from Textareas for Exporting"|t('freeform'),
         instructions: "Enable this to have newlines removed from Textarea fields in submissions when exporting."|t('freeform'),
@@ -318,7 +381,7 @@
         disabled: readOnly,
     }) }}
 
-	{{ forms.booleanMenuField({
+	{{ envFields.booleanMenuField({
         includeEnvVars: true,
         label: "Use Option Labels when Exporting"|t('freeform'),
         instructions: "Enable this to have fields with options use the submission's option labels instead of values when exporting."|t('freeform'),
@@ -328,7 +391,7 @@
         disabled: readOnly,
     }) }}
 
-	{{ forms.booleanMenuField({
+	{{ envFields.booleanMenuField({
         includeEnvVars: true,
         label: "Use Field Handles for Headings when Exporting"|t('freeform'),
         instructions: "Enable this to use field handles as headings instead of field labels when exporting submissions."|t('freeform'),
@@ -340,7 +403,7 @@
 
 	{% if craft.freeform.pro %}
 
-		{{ forms.booleanMenuField({
+		{{ envFields.booleanMenuField({
             includeEnvVars: true,
             label: "Include Tracked URL Parameters when Exporting"|t('freeform'),
             instructions: "Enable this to include tracked URL parameter values (e.g. UTM campaign data) in exported submission data."|t('freeform'),
@@ -356,7 +419,7 @@
 
 	<h2>{{ heading.label("Fields"|t('freeform'), 'table-list') }}</h2>
 
-	{{ forms.booleanMenuField({
+	{{ envFields.booleanMenuField({
         includeEnvVars: true,
         label: "Fill Form Values from the GET Query String"|t('freeform'),
         instructions: "Enable this to be able to fill form field values from a GET query string in URI."|t('freeform'),
@@ -366,7 +429,7 @@
         disabled: readOnly,
     }) }}
 
-	{{ forms.booleanMenuField({
+	{{ envFields.booleanMenuField({
         includeEnvVars: true,
         label: "Allow Dashes in Field Handles"|t('freeform'),
         instructions: "Enable this to be able to allow users to include dashes in field handle names in the form builder."|t('freeform'),
@@ -381,7 +444,7 @@
 
 	<h2>{{ heading.label("Submission Data"|t('freeform'), 'database') }}</h2>
 
-	{{ forms.booleanMenuField({
+	{{ envFields.booleanMenuField({
         includeEnvVars: true,
         label: "Enable Search Index Updating on New Submissions"|t('freeform'),
         instructions: "Enable this to have Craft update search indexes whenever a new submission is created."|t('freeform'),
@@ -485,6 +548,19 @@
 {% endblock %}
 
 {% css %}
+    .ff-access-settings-group {
+        display: grid;
+        gap: 12px;
+    }
+
+    .ff-access-settings-group > :is(h2, .field) {
+        margin-block: 0;
+    }
+
+    .ff-access-settings-divider {
+        margin-block: 16px;
+    }
+
     #headlessEnabled-field:has(#headlessEnabled[aria-checked="false"]) #headless-enable-warning {
         display: none;
     }

@@ -1,4 +1,5 @@
 import { FormComponent } from "@components/form-controls";
+import { useTwigWarnings } from "@components/form-controls/twig-warnings";
 import config from "@config/freeform/freeform.config";
 import { useAppDispatch } from "@editor/store";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
@@ -7,7 +8,7 @@ import { formSelectors } from "@editor/store/slices/form/form.selectors";
 import { useTranslations } from "@editor/store/slices/translations/translations.hooks";
 import { useQueryFormSettings } from "@ff-client/queries/forms";
 import type { SettingsNamespace } from "@ff-client/types/forms";
-import type { Property } from "@ff-client/types/properties";
+import { type Property, PropertyType } from "@ff-client/types/properties";
 import type React from "react";
 import { useSelector } from "react-redux";
 
@@ -60,6 +61,29 @@ export const FieldComponent: React.FC<Props> = ({ namespace, property }) => {
   const errors: string[] | undefined =
     formErrors?.[namespace]?.[property.handle];
 
+  const isOriginSetting =
+    namespace === "behavior" && property.handle === "returnUrlAllowedOrigins";
+  const usesReturnUrl = context.successBehavior === "redirect-return-url";
+  const readOnlyOrigins =
+    isOriginSetting &&
+    property.type === PropertyType.Textarea &&
+    !config.metadata.freeform.canChangeAdminSettings;
+  const hasOrigins = typeof value === "string" && !!value.trim();
+  const keepOriginsVisible = hasOrigins || !!errors?.length;
+  const inspectOrigin = isOriginSetting && usesReturnUrl && !keepOriginsVisible;
+  const originWarnings = useTwigWarnings(
+    inspectOrigin && typeof context.returnUrl === "string"
+      ? context.returnUrl
+      : null,
+    inspectOrigin ? "return-url-origins" : undefined,
+  );
+  if (
+    isOriginSetting &&
+    (!usesReturnUrl || (!keepOriginsVisible && !originWarnings.length))
+  ) {
+    return null;
+  }
+
   if (namespace === "general" && property.handle === "allowHeadlessAccess") {
     const { canManageHeadlessAccess, configuredHeadlessForms } =
       config.metadata.freeform;
@@ -81,10 +105,38 @@ export const FieldComponent: React.FC<Props> = ({ namespace, property }) => {
     }
   }
 
+  const reviewMessage =
+    namespace === "behavior" &&
+    property.handle === "returnUrl" &&
+    !errors?.length
+      ? form.returnUrlReviewMessage
+      : undefined;
+  let fieldProperty = property;
+  if (readOnlyOrigins) {
+    fieldProperty = {
+      ...property,
+      readOnlyMessage:
+        "Only admins can edit this list. Ask an admin if you need to add or remove a website.",
+      flags: [
+        ...(property.flags ?? []),
+        "as-readonly-in-instance",
+        "read-only-badge",
+      ],
+    };
+  } else if (reviewMessage) {
+    fieldProperty = {
+      ...property,
+      messages: [
+        ...(property.messages ?? []),
+        { type: "warning", message: reviewMessage },
+      ],
+    };
+  }
+
   return (
     <FormComponent
       value={value}
-      property={property}
+      property={fieldProperty}
       updateValue={generateUpdateHandler(property)}
       errors={errors}
       context={context}

@@ -29,6 +29,7 @@ const settle = async () => {
 function fixture() {
   document.body.innerHTML = `
     <form id="save"><button type="button" id="pdf-preview-open">Preview PDF</button>
+      <input id="pdf-template-id" value="56">
       <input id="fileName" value="unsaved-{{ submission.id }}.pdf">
       <dialog id="pdf-preview-dialog">
         <button type="button" id="pdf-preview-close">Close</button>
@@ -111,6 +112,8 @@ describe("PDF template preview", () => {
           submissionId: "101",
           fileName: "unsaved-{{ submission.id }}.pdf",
           body: "<h1>Changed again without saving</h1>",
+          advancedTwig: false,
+          templateId: "56",
         },
       },
     );
@@ -123,6 +126,22 @@ describe("PDF template preview", () => {
     );
     expect(f.element("filename").textContent).toBe("unsaved-101.pdf");
     expect(document.getElementById("save")!.contains(f.dialog)).toBe(false);
+  });
+
+  it("includes the saved template ID when an administrator requests advanced Twig", async () => {
+    const f = fixture();
+    const toggle = document.createElement("button");
+    toggle.id = "pdf-advanced-twig";
+    toggle.setAttribute("aria-checked", "true");
+    document.getElementById("save")!.append(toggle);
+    await f.ready();
+    f.request.mockResolvedValueOnce(pdf);
+    f.generate();
+    await settle();
+    expect(f.request.mock.lastCall?.[2].data).toMatchObject({
+      advancedTwig: true,
+      templateId: "56",
+    });
   });
 
   it("ignores a delayed submission list after switching to another form", async () => {

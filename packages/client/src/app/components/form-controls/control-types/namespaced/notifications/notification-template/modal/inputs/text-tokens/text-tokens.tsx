@@ -1,4 +1,5 @@
 import { ControlBlock } from "@components/form-controls/control.block";
+import { TwigWarnings } from "@components/form-controls/twig-warnings";
 import { useAppStore } from "@editor/store";
 import { InlineIcon } from "@ff-client/assets/icons/inline-icon";
 import type { Suggestion } from "@ff-client/types/notifications";
@@ -235,7 +236,7 @@ export const TextTokens: FC<InputControl> = (props) => {
 
   return (
     <ControlBlock {...props}>
-      <TextTokenWrapper>
+      <TextTokenWrapper className="ff-notification-twig-text">
         <TextTokenContainer
           className="text fullwidth"
           ref={wrapperRef}
@@ -258,6 +259,7 @@ export const TextTokens: FC<InputControl> = (props) => {
           <InlineIcon name="plus" />
         </AddButton>
       </TextTokenWrapper>
+      <TwigWarnings source={value} context={props.twigDiagnosticsContext} />
     </ControlBlock>
   );
 };

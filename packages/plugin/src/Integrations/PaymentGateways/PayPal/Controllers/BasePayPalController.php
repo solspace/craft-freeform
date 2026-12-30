@@ -4,6 +4,8 @@ namespace Solspace\Freeform\Integrations\PaymentGateways\PayPal\Controllers;
 
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\controllers\BaseApiController;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
 use Solspace\Freeform\Library\Helpers\HashHelper;
 use yii\web\NotFoundHttpException;
 
@@ -47,12 +49,12 @@ abstract class BasePayPalController extends BaseApiController
             filter: static fn ($integration) => $integration->getId() === $integrationId,
         );
 
-        if (null === $integration) {
+        if (!$integration instanceof PayPal) {
             throw new NotFoundHttpException('Integration not found');
         }
 
         $field = $form->getLayout()->getFields()->get($fieldId);
-        if (null === $field) {
+        if (!$field instanceof PayPalField || $field->getIntegration()?->getId() !== $integration->getId()) {
             throw new NotFoundHttpException('Field Not Found');
         }
 

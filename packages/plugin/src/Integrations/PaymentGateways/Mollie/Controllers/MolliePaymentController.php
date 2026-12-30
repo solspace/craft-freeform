@@ -6,6 +6,7 @@ use craft\helpers\UrlHelper;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Mollie;
@@ -18,6 +19,7 @@ use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Services\Headless\HeadlessAccessService;
+use Twig\Error\Error as TwigError;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -156,21 +158,11 @@ class MolliePaymentController extends BaseMollieController
 
     /**
      * The description supports the `form` object in Twig (e.g. 'Payment from "{{ form.name }}"').
-     * It is rendered from the field's own (trusted) setting rather than the client-supplied
-     * body to avoid rendering arbitrary posted Twig. Falls back to the raw string on error.
+     * The saved setting supplies the template source.
      */
     private function resolveDescription(MollieField $field, Form $form): string
     {
-        $description = $field->getDescription();
-
-        try {
-            return $this->isolatedTwig->render($description, [
-                'form' => $form,
-                'field' => $field,
-            ]);
-        } catch (\Throwable) {
-            return $description;
-        }
+        return PaymentFieldTwig::render($form, $field, $this->isolatedTwig, $field->getDescription(), ['field' => $field], fallback: null);
     }
 
     /**
@@ -181,13 +173,16 @@ class MolliePaymentController extends BaseMollieController
     {
         $fieldRedirect = trim((string) $field->getRedirectUrl());
         if ('' !== $fieldRedirect) {
-            return $this->renderTwig($fieldRedirect, $form) ?: $this->appendStatus($fallbackUrl, 'paid');
+            $destination = trim(PaymentFieldTwig::render($form, $field, $this->isolatedTwig, $fieldRedirect, ['submission' => $form->getSubmission()]));
+            if ('' !== $destination) {
+                return $destination;
+            }
         }
 
         $behavior = $form->getSettings()->getBehavior();
 
         return match ($behavior->successBehavior) {
-            BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL => $this->renderTwig($behavior->returnUrl, $form) ?: $this->appendStatus($fallbackUrl, 'paid'),
+            BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL => $this->renderReturnUrl($form) ?: $this->appendStatus($fallbackUrl, 'paid'),
             BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_ENTRY => $this->resolveEntryUrl($behavior) ?: $this->appendStatus($fallbackUrl, 'paid'),
             default => $this->appendStatus($fallbackUrl, 'paid'),
         };
@@ -310,19 +305,12 @@ class MolliePaymentController extends BaseMollieController
         return $payment['status'] ?? null;
     }
 
-    private function renderTwig(string $template, Form $form): string
+    private function renderReturnUrl(Form $form): ?string
     {
-        if ('' === trim($template)) {
-            return '';
-        }
-
         try {
-            return $this->isolatedTwig->render($template, [
-                'form' => $form,
-                'submission' => $form->getSubmission(),
-            ]);
-        } catch (\Throwable) {
-            return $template;
+            return $this->getFormsService()->renderReturnUrlTwig($form, $form->getReturnUrl());
+        } catch (TwigError) {
+            return null;
         }
     }
 

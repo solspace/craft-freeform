@@ -22,12 +22,14 @@ type PayPalConfig = {
 
 type CreateOrderResult = {
   id: string;
-  status?: string;
+  checkoutToken?: string;
 };
 
 type CaptureOrderResult = {
-  status: string;
-  id: string;
+  status?: string;
+  id?: string;
+  restart?: boolean;
+  errors?: string[];
 };
 
 const sdkCache = new Map<string, PayPalSDK>();
@@ -44,6 +46,7 @@ function showNotice(
   root: HTMLElement,
   text: string,
   tone: "muted" | "success" | "error" = "success",
+  retry?: () => void,
 ): void {
   let notice = root.querySelector(
     "[data-ff-paypal-notice]",
@@ -51,6 +54,7 @@ function showNotice(
   if (!notice) {
     notice = document.createElement("div");
     notice.setAttribute("data-ff-paypal-notice", "true");
+    notice.setAttribute("role", "status");
     notice.style.marginTop = "8px";
     notice.style.fontSize = "0.95em";
     root.append(notice);
@@ -58,6 +62,14 @@ function showNotice(
   const colors = { muted: "#555", success: "#0a7", error: "#b00020" };
   notice.style.color = colors[tone];
   notice.textContent = text;
+  if (retry) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.style.marginInlineStart = "8px";
+    button.textContent = "Retry PayPal confirmation";
+    button.addEventListener("click", retry, { once: true });
+    notice.append(button);
+  }
 }
 
 async function getPayPalSdk(
@@ -105,7 +117,7 @@ async function createOrder(
 
   const data = (await response.json()) as {
     id?: string;
-    status?: string;
+    checkoutToken?: string;
     errors?: Array<string | { message?: string }>;
   };
 
@@ -118,7 +130,7 @@ async function createOrder(
     );
   }
 
-  return { id: String(data.id), status: data.status };
+  return { id: String(data.id), checkoutToken: data.checkoutToken };
 }
 
 async function captureOrder(
@@ -126,6 +138,7 @@ async function captureOrder(
   integration: string,
   orderId: string,
   values: Record<string, unknown>,
+  checkoutToken?: string,
 ): Promise<CaptureOrderResult> {
   const response = await fetch(`${orderUrl}/${orderId}/capture`, {
     method: "POST",
@@ -135,25 +148,11 @@ async function captureOrder(
       "Content-Type": "application/json",
       "FF-PAYPAL-INTEGRATION": integration,
     },
-    body: JSON.stringify({ values }),
+    body: JSON.stringify({ values, checkoutToken }),
   });
 
-  const data = (await response.json()) as {
-    id?: string;
-    status?: string;
-    errors?: Array<string | { message?: string }>;
-  };
-
-  if (!response.ok || !data.id || !data.status) {
-    const error = data.errors?.[0];
-    throw new Error(
-      typeof error === "string"
-        ? error
-        : (error?.message ?? "PayPal capture failed."),
-    );
-  }
-
-  return { id: String(data.id), status: String(data.status) };
+  const data = (await response.json()) as CaptureOrderResult;
+  return response.ok ? data : { restart: data.restart, errors: data.errors };
 }
 
 /**
@@ -199,6 +198,65 @@ export function createPayPalPaymentExtension(): FreeformExtension {
       buttonsHost.setAttribute("data-freeform-paypal-buttons", "true");
       context.element.append(buttonsHost);
 
+      let pendingOrder: CreateOrderResult | null = null;
+      let confirming = false;
+      let paid = false;
+      const confirm = async (
+        orderId: string,
+        values: Record<string, unknown>,
+      ): Promise<void> => {
+        if (confirming || paid) return;
+        confirming = true;
+        buttonsHost.hidden = true;
+        showNotice(context.element, "Processing your payment…", "muted");
+
+        const checkoutToken =
+          pendingOrder?.id === orderId ? pendingOrder.checkoutToken : undefined;
+        const result = await captureOrder(
+          orderUrl,
+          config.integration as string,
+          orderId,
+          values,
+          checkoutToken,
+        ).catch((): CaptureOrderResult => ({}));
+        confirming = false;
+
+        if (result.status === "COMPLETED" && result.id === orderId) {
+          paid = true;
+          context.setValue(orderId);
+          showNotice(
+            context.element,
+            context.requestSubmit
+              ? "Payment complete. Your form is being submitted automatically."
+              : "Payment completed with PayPal. Click Submit to finish.",
+          );
+          await context.requestSubmit?.();
+          return;
+        }
+
+        if (result.restart) {
+          pendingOrder = null;
+          context.setValue("");
+          buttonsHost.hidden = false;
+          showNotice(
+            context.element,
+            "Select PayPal to restart checkout. Your form values are still here.",
+            "error",
+          );
+          return;
+        }
+
+        showNotice(
+          context.element,
+          result.errors?.[0] ??
+            "PayPal did not confirm the payment. Retry the confirmation before paying again.",
+          "error",
+          () => {
+            void confirm(orderId, values);
+          },
+        );
+      };
+
       const buttons = paypal.Buttons({
         style: {
           layout: "vertical",
@@ -213,60 +271,13 @@ export function createPayPalPaymentExtension(): FreeformExtension {
             config.integration as string,
             values,
           );
-          context.setValue(order.id);
+          pendingOrder = order;
           return order.id;
         },
-        onApprove: async (data) => {
-          const orderId = String(data.orderID ?? "");
-          context.setValue(orderId);
-          showNotice(context.element, "Processing your payment…", "muted");
-
-          try {
-            const values = context.getValues?.() ?? {};
-            const capture = await captureOrder(
-              orderUrl,
-              config.integration as string,
-              orderId,
-              values,
-            );
-
-            if (capture.status !== "COMPLETED") {
-              showNotice(
-                context.element,
-                "PayPal capture failed. Please try again.",
-                "error",
-              );
-              return;
-            }
-
-            context.setValue(orderId);
-
-            if (context.requestSubmit) {
-              showNotice(
-                context.element,
-                "Payment complete. Your form is being submitted automatically.",
-                "success",
-              );
-              await context.requestSubmit();
-              return;
-            }
-
-            showNotice(
-              context.element,
-              "Payment completed with PayPal. Click Submit to finish.",
-              "success",
-            );
-          } catch (error) {
-            showNotice(
-              context.element,
-              error instanceof Error
-                ? error.message
-                : "PayPal capture error. Please try again.",
-              "error",
-            );
-          }
-        },
+        onApprove: (data) =>
+          confirm(String(data.orderID ?? ""), context.getValues?.() ?? {}),
         onError: () => {
+          if (buttonsHost.hidden) return;
           showNotice(
             context.element,
             "PayPal reported an error. Please try again.",

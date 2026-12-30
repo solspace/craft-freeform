@@ -161,31 +161,30 @@
                 file: {label: 'File templates using advanced Twig', description: 'Freeform runs file-based notifications with full Craft Twig.'},
             } %}
             <div class="ff-twig-scan-results" data-twig-scan-results>
-                {% set hasFindings = twigScan.groups.attention or twigScan.groups.review or twigScan.groups.unneeded or twigScan.groups.file %}
+                {% set groupCounts = {} %}
+                {% set findingCount = 0 %}
+                {% for key in resultTypes|keys %}
+                    {% set count = (twigScan.groups[key] ?? [])|reduce((total, items) => total + items|length, 0) %}
+                    {% set groupCounts = groupCounts|merge({(key): count}) %}
+                    {% set findingCount = findingCount + count %}
+                {% endfor %}
                 <div role="status">
                     <p class="ff-twig-scan-meta">
-                        <strong>{{ '{count, plural, one{# saved item scanned.} other{# saved items scanned.}}'|t('freeform', {count: twigScan.scanned}) }}</strong>
+                        <strong>{{ '{checked, plural, one{# item checked} other{# items checked}} and {findings, plural, one{# finding} other{# findings}}.'|t('freeform', {checked: twigScan.scanned, findings: findingCount}) }}</strong>
                         {% if twigScan.scannedAt ?? false %}
                             <time datetime="{{ twigScan.scannedAt|date('c') }}">{{ 'Last scanned {time}'|t('freeform', {time: twigScan.scannedAt|datetime('short')}) }}</time>
                         {% endif %}
                     </p>
-                    {% if not hasFindings %}
-                        <p>{{ 'No items to review.'|t('freeform') }}</p>
-                    {% endif %}
                 </div>
                 {% for key, type in resultTypes %}
-                    {% if twigScan.groups[key] %}
-                        {% set count = 0 %}
-                        {% for items in twigScan.groups[key] %}
-                            {% set count = count + items|length %}
-                        {% endfor %}
+                    {% if groupCounts[key] %}
                         <details class="ff-checkup-group" data-checkup-group="scan:{{ key }}"{% if key in ['attention', 'unneeded'] %} open data-reset-on-scan{% endif %}>
                             <summary class="ff-checkup-group-summary">
                                 <span class="ff-checkup-group-copy">
                                     <span class="ff-checkup-group-title">{{ type.label|t('freeform') }}</span>
                                     <span class="ff-checkup-group-description">{{ type.description|t('freeform') }}</span>
                                 </span>
-                                {{ _self.countBadge(key, count) }}
+                                {{ _self.countBadge(key, groupCounts[key]) }}
                             </summary>
                             <div class="ff-checkup-disclosure-content">
                                 <div class="ff-twig-scan-groups">

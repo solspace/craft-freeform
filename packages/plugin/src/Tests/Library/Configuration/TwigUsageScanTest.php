@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Library\Configuration;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
 use Solspace\Freeform\Library\Configuration\SecurityCheckup;
@@ -11,6 +12,7 @@ use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
 use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Models\Settings;
+use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Services\FormsService;
 
@@ -139,6 +141,38 @@ class TwigUsageScanTest extends TestCase
             'params' => ['ffFocus' => ReturnUrlPolicy::ALLOWED_ORIGINS],
             'path' => 'freeform/forms/7/settings/success-and-errors',
         ], $review[0]['details'][0]['target']);
+    }
+
+    #[TestWith([['recipients' => 'qa@example.test'], 'Recipients', 'recipients'])]
+    #[TestWith([['recipients' => [['email' => null]]], 'Recipients', 'recipients'])]
+    #[TestWith([['recipientMapping' => 'invalid'], 'Recipient Mapping', 'recipientMapping'])]
+    #[TestWith([['recipientMapping' => ['invalid']], 'Recipient Mapping', 'recipientMapping'])]
+    #[TestWith([['recipientMapping' => [['recipients' => 'qa@example.test']]], 'Recipient Mapping', 'recipientMapping'])]
+    #[TestWith(['invalid JSON', 'Recipients', 'recipients'])]
+    public function testMalformedFormNotificationNeedsReviewWithoutStoppingTheScan(array|string $metadata, string $label, string $field): void
+    {
+        $forms = [7 => ['name' => 'Contact form', FormTwigScope::COLUMN => 0]];
+        $notifications = [
+            ['formId' => 7, 'class' => Admin::class, 'uid' => 'malformed', 'metadata' => \is_array($metadata) ? json_encode(['name' => 'Malformed notification'] + $metadata, \JSON_THROW_ON_ERROR) : $metadata],
+            ['formId' => 7, 'class' => Admin::class, 'uid' => 'next', 'metadata' => json_encode([
+                'name' => 'Next notification',
+                'recipients' => [['email' => '{{ craft.app.name }}']],
+            ], \JSON_THROW_ON_ERROR)],
+        ];
+        $scan = $this->scan();
+        $items = (new \ReflectionMethod(TwigUsageScan::class, 'formNotificationItems'))->invoke($scan, $forms, $notifications);
+        $report = $this->report($forms, $items);
+        $category = 'Form notification recipients';
+        $review = $report['groups']['review'][$category];
+
+        self::assertSame(2, $report['scanned']);
+        self::assertSame([\is_array($metadata) ? 'Malformed notification' : 'Notification'], array_column($review, 'notificationName'));
+        self::assertSame($label, $review[0]['details'][0]['label']);
+        self::assertSame([
+            'params' => ['ffFocus' => $field],
+            'path' => 'freeform/forms/7/notifications/malformed',
+        ], $review[0]['details'][0]['target']);
+        self::assertSame(['Next notification'], array_column($report['groups']['attention'][$category], 'notificationName'));
     }
 
     private function report(array $forms, iterable $items): array

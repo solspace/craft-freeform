@@ -519,24 +519,45 @@ final class TwigUsageScan
 
         yield from $this->integrationItems($forms);
 
-        foreach (FormNotificationRecord::find()->where(['formId' => $formIds])->asArray()->each() as $row) {
-            $metadata = self::metadata($row['metadata']);
-            $recipientLabel = is_a($row['class'], Dynamic::class, true) ? 'Default Recipients' : 'Recipients';
-            $sources = $this->recipientSources($metadata['recipients'] ?? [], $recipientLabel, 'recipients');
-            foreach ($metadata['recipientMapping'] ?? [] as $mapping) {
-                $sources = array_merge($sources, $this->recipientSources($mapping['recipients'] ?? [], 'Recipient Mapping', 'recipientMapping'));
-            }
-            if ($sources) {
-                $form = $forms[$row['formId']];
-                $notificationName = ($metadata['name'] ?? '') ?: Freeform::t('Notification');
-                $name = $form['name'].' · '.$notificationName;
-                $path = 'freeform/forms/'.$row['formId'].'/notifications/'.$row['uid'];
-                $display = self::notificationDisplay($form, $notificationName);
+        yield from $this->formNotificationItems(
+            $forms,
+            FormNotificationRecord::find()->where(['formId' => $formIds])->asArray()->each(),
+        );
+    }
 
-                yield ['Form notification recipients', $name, $path, false, $sources, null, $display];
-                if (FormTwigScope::ManualRecipients->isEnabled((int) $form[FormTwigScope::COLUMN])) {
-                    yield [$categories[FormTwigScope::ManualRecipients->category()], $name, $path, true, $sources, $row['formId'], $display];
-                }
+    private function formNotificationItems(array $forms, iterable $notifications): iterable
+    {
+        $categories = SecurityCheckup::CATEGORIES;
+        foreach ($notifications as $row) {
+            $metadata = json_decode($row['metadata'] ?? '[]', true);
+            $recipientLabel = is_a($row['class'], Dynamic::class, true) ? 'Default Recipients' : 'Recipients';
+            if (\is_array($metadata)) {
+                $sources = $this->recipientSources($metadata['recipients'] ?? [], $recipientLabel, 'recipients');
+            } else {
+                $sources = [$this->source($recipientLabel, null, 'unreadable', target: self::fieldTarget('recipients'))];
+                $metadata = [];
+            }
+            $mappings = $metadata['recipientMapping'] ?? [];
+            foreach (\is_array($mappings) ? $mappings : [$mappings] as $mapping) {
+                $recipients = \is_array($mapping) ? ($mapping['recipients'] ?? []) : $mapping;
+                $sources = array_merge($sources, $this->recipientSources($recipients, 'Recipient Mapping', 'recipientMapping'));
+            }
+            if (!$sources) {
+                continue;
+            }
+
+            $form = $forms[$row['formId']];
+            $notificationName = $metadata['name'] ?? '';
+            if (!\is_string($notificationName) || '' === $notificationName) {
+                $notificationName = Freeform::t('Notification');
+            }
+            $name = $form['name'].' · '.$notificationName;
+            $path = 'freeform/forms/'.$row['formId'].'/notifications/'.$row['uid'];
+            $display = self::notificationDisplay($form, $notificationName);
+
+            yield ['Form notification recipients', $name, $path, false, $sources, null, $display];
+            if (FormTwigScope::ManualRecipients->isEnabled((int) $form[FormTwigScope::COLUMN])) {
+                yield [$categories[FormTwigScope::ManualRecipients->category()], $name, $path, true, $sources, $row['formId'], $display];
             }
         }
     }
@@ -708,14 +729,25 @@ final class TwigUsageScan
         return $sources;
     }
 
-    private function recipientSources(array $recipients, string $label, string $field): array
+    private function recipientSources(mixed $recipients, string $label, string $field): array
     {
+        $target = self::fieldTarget($field);
+        if (!\is_array($recipients)) {
+            return [$this->source($label, null, 'unreadable', target: $target)];
+        }
+
         $sources = [];
+        $unreadable = false;
         foreach ($recipients as $recipient) {
             $email = \is_array($recipient) ? ($recipient['email'] ?? null) : $recipient;
-            if (\is_string($email) && (str_contains($email, '{{') || str_contains($email, '{%'))) {
-                $sources[] = $this->source($label, $email, target: self::fieldTarget($field));
+            if (!\is_string($email)) {
+                $unreadable = true;
+            } elseif (str_contains($email, '{{') || str_contains($email, '{%')) {
+                $sources[] = $this->source($label, $email, target: $target);
             }
+        }
+        if ($unreadable) {
+            $sources[] = $this->source($label, null, 'unreadable', target: $target);
         }
 
         return $sources;

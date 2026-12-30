@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Library\Configuration;
 
+use craft\db\Connection;
 use craft\helpers\App;
 use craft\models\Update;
 use GuzzleHttp\Client;
@@ -148,37 +149,53 @@ final class VersionStatus
             return ['engine' => '', 'version' => ''];
         }
 
-        $version = self::normalizeDatabaseVersion($connectionVersion, $engine);
-        if ('MySQL' === $engine || ('MariaDB' === $engine && substr_count($version, '.') < 2)) {
+        $server = [];
+        if ('MySQL' === $engine || ('MariaDB' === $engine && substr_count(self::normalizeDatabaseVersion($connectionVersion, $engine), '.') < 2)) {
             try {
                 // MySQL-compatible connections can omit the vendor or truncate the version in their handshake.
                 $server = $db->createCommand('SELECT VERSION() AS version, @@version_comment AS versionComment')->queryOne();
-                $serverVersion = $server['version'] ?? '';
-                if (false !== stripos($serverVersion.' '.($server['versionComment'] ?? ''), 'mariadb')) {
-                    $engine = 'MariaDB';
-                    $version = self::normalizeDatabaseVersion($connectionVersion, $engine);
-                }
-
-                $reportedVersion = self::normalizeDatabaseVersion($serverVersion, $engine);
-                if ('' !== $reportedVersion && substr_count($reportedVersion, '.') >= substr_count($version, '.')) {
-                    $version = $reportedVersion;
-                }
             } catch (DbException|\PDOException) {
                 // Keep the connection's metadata when the server query is unavailable.
             }
         }
 
+        $serverVersion = $server['version'] ?? '';
+        if ('MySQL' === $engine) {
+            $metadata = $connectionVersion.' '.$serverVersion.' '.($server['versionComment'] ?? '');
+            $engine = match (true) {
+                false !== stripos($metadata, 'mariadb') => 'MariaDB',
+                false !== stripos($metadata, 'percona'), self::hasPerconaBackupLocks($db) => 'Percona',
+                default => 'MySQL',
+            };
+        }
+
+        $version = self::normalizeDatabaseVersion($connectionVersion, $engine);
+        $reportedVersion = self::normalizeDatabaseVersion($serverVersion, $engine);
+        $separator = 'Percona' === $engine ? '/[.-]/' : '/\./';
+        if ('' !== $reportedVersion && preg_match_all($separator, $reportedVersion) >= preg_match_all($separator, $version)) {
+            $version = $reportedVersion;
+        }
+
         return ['engine' => $engine, 'version' => $version];
+    }
+
+    private static function hasPerconaBackupLocks(Connection $db): bool
+    {
+        try {
+            // Managed Percona servers can omit the vendor from both version strings.
+            return 'have_backup_locks' === $db->createCommand("SHOW GLOBAL VARIABLES WHERE Variable_name = 'have_backup_locks'")->queryScalar();
+        } catch (DbException|\PDOException) {
+            return false;
+        }
     }
 
     private static function normalizeDatabaseVersion(string $version, string $engine): string
     {
-        // MySQL distributions can append a numeric build suffix, such as 8.4.11-12.
-        if ('MySQL' === $engine
-            && false === stripos($version, 'mariadb')
-            && preg_match('/^(?:v|version\s*)?(\d+(?:\.\d+)+)(?=-\d)/i', $version, $matches)
+        // Percona includes the numeric build suffix in its release version.
+        if (\in_array($engine, ['MySQL', 'Percona'], true)
+            && preg_match('/^(?:v|version\s*)?(\d+(?:\.\d+)+)(-\d+)/i', $version, $matches)
         ) {
-            return $matches[1];
+            return 'Percona' === $engine ? $matches[1].$matches[2] : $matches[1];
         }
 
         return rtrim(App::normalizeVersion($version), '.');

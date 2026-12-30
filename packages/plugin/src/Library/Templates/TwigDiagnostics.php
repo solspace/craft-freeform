@@ -23,6 +23,7 @@ use Twig\Template;
 
 final class TwigDiagnostics
 {
+    public const NOTIFICATION = 'notification';
     public const CONTEXTS = ['sandbox', 'export', 'upload', 'isolated', 'resume', 'fromEmail', 'fromName', 'replyToEmail', 'post-forwarding', 'return-url-origins'];
     public const EXPORT_PROFILE_PROPERTIES = ['id', 'name', 'formId', 'limit', 'dateRange'];
 
@@ -99,7 +100,10 @@ final class TwigDiagnostics
             }
         }
 
-        $unavailableGlobals = ['craft', 'currentSite', 'primarySite', 'siteName', 'siteUrl', 'systemName', 'view', 'devMode', 'loginUrl', 'logoutUrl', 'now', 'today', 'general'];
+        $unavailableGlobals = ['craft', 'currentSite', 'primarySite', 'siteName', 'siteUrl', 'systemName', 'view', 'devMode', 'loginUrl', 'logoutUrl', 'now', 'today'];
+        if (self::NOTIFICATION !== $context) {
+            $unavailableGlobals[] = 'general';
+        }
         if ('upload' !== $context) {
             $unavailableGlobals[] = 'currentUser';
         }

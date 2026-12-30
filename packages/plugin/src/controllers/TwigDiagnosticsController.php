@@ -23,7 +23,7 @@ class TwigDiagnosticsController extends BaseController
         }
 
         $notificationContext = match ($context) {
-            'notification:subject', 'notification:body', 'notification:replyToName', 'notification:cc', 'notification:bcc' => 'sandbox',
+            'notification:subject', 'notification:body', 'notification:replyToName', 'notification:cc', 'notification:bcc' => TwigDiagnostics::NOTIFICATION,
             'notification:fromName' => 'fromName',
             'notification:fromEmail' => 'fromEmail',
             'notification:replyToEmail' => 'replyToEmail',

@@ -11,6 +11,7 @@ use Solspace\Freeform\Library\Configuration\TwigUsageScan;
 use Solspace\Freeform\Library\DataObjects\Form\Defaults\Defaults;
 use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 use Solspace\Freeform\Library\Templates\FormTwigScope;
+use Solspace\Freeform\Library\Templates\TwigDiagnostics;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
 use Solspace\Freeform\Records\FormRecord;
@@ -69,7 +70,7 @@ class TwigUsageScanTest extends TestCase
     {
         $category = SecurityCheckup::CATEGORIES['database-notifications'];
         $sources = static fn (string $subject): array => [
-            ['Subject', $subject, 'mail', '', []],
+            ['Subject', $subject, TwigDiagnostics::NOTIFICATION, '', []],
             ['From Email', 'sender@example.test', 'fromEmail', '', []],
         ];
         $report = $this->report([], [
@@ -81,6 +82,33 @@ class TwigUsageScanTest extends TestCase
         self::assertSame([false, true], array_column($items, 'hasTwig'));
         self::assertSame([[], ['Subject']], array_column($items, 'twigFields'));
         self::assertSame([['Subject', 'From Email'], ['Subject', 'From Email']], array_column($items, 'checkedFields'));
+    }
+
+    public function testNotificationBodiesCanUseGeneralVariablesInRestrictedTwig(): void
+    {
+        $category = 'Form notification templates';
+        $exportCategory = SecurityCheckup::CATEGORIES['scheduled-exports'];
+        $timestamp = "Submitted on {{ submission.dateCreated.format('F j, Y') }} at {{ general.time12 }}";
+        $sources = [
+            ['Subject', 'New submission on {{ general.siteName }}', TwigDiagnostics::NOTIFICATION, '', []],
+            ['Email Body (HTML)', '<p>'.$timestamp.'</p>', 'emailHtml', '', []],
+            ['Generated plain-text body', $timestamp, 'emailText', '', []],
+        ];
+        $report = $this->report([], [
+            [$category, 'Timestamp', 'freeform/forms/1/notifications/manager', false, $sources],
+            [$category, 'Unsupported global', 'freeform/forms/2/notifications/manager', false, [
+                ...$sources,
+                ['CC', '{{ currentSite.name }}', 'addressList', '', []],
+            ]],
+            [$exportCategory, 'Scheduled export', 'freeform/export/notifications/1', false, [
+                ['Message', '{{ general.time12 }}', 'export', '', []],
+            ]],
+        ]);
+
+        $items = $report['groups']['attention'][$category];
+        self::assertSame(['Unsupported global'], array_column($items, 'name'));
+        self::assertSame(['CC'], array_column($items[0]['details'], 'label'));
+        self::assertSame(['Scheduled export'], array_column($report['groups']['attention'][$exportCategory], 'name'));
     }
 
     public function testPostForwardingReportsDestinationsThatNeedReview(): void

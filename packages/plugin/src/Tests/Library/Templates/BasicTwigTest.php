@@ -10,6 +10,7 @@ use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Library\Templates\FormTwigScope;
+use Solspace\Freeform\Library\Templates\TwigDiagnostics;
 
 #[CoversClass(BasicTwig::class)]
 class BasicTwigTest extends TestCase
@@ -105,6 +106,14 @@ class BasicTwigTest extends TestCase
         self::assertSame([], BasicTwig::getSandboxErrors('{{ craft.app.projectConfig.get("email.fromEmail") }}', 'fromEmail'));
         self::assertSame([], BasicTwig::getSandboxErrors('Support · {{ general.systemName }}', 'fromName'));
         self::assertCount(1, BasicTwig::getSandboxErrors('{{ general.systemEmail }}', 'sandbox'));
+    }
+
+    public function testRestrictedNotificationValidationAcceptsGeneralVariables(): void
+    {
+        $source = 'Submitted at {{ general.time12 }}';
+
+        self::assertSame([], BasicTwig::getSandboxErrors($source, TwigDiagnostics::NOTIFICATION));
+        self::assertSame($source, BasicTwig::editorSource(BasicTwig::prepare(null, $source, false, templateContext: TwigDiagnostics::NOTIFICATION)));
     }
 
     public function testAnEmptyStringIsPreservedForNewProperties(): void

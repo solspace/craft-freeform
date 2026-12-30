@@ -100,6 +100,12 @@ class TwigDiagnosticsTest extends TestCase
 
         yield 'default notification data' => ['sandbox', '{% for field in allFields %}{{ field.valueAsString }}{% endfor %}', []];
 
+        yield 'notification general variables' => [TwigDiagnostics::NOTIFICATION, '{{ general.time12 }} {{ general.time24 }} {{ general.dateLong }} {{ general.siteName }} {{ general.systemName }}', []];
+
+        yield 'notification general variables do not make Craft globals available' => [TwigDiagnostics::NOTIFICATION, '{{ general.siteName }} {{ currentSite.name }}', ['blocked']];
+
+        yield 'notification general variables are unavailable to scheduled exports' => ['export', '{{ general.time12 }}', ['blocked']];
+
         yield 'blocked field method' => ['sandbox', '{% for field in allFields %}{{ field.getValue() }}{% endfor %}', ['blocked']];
 
         yield 'only the user ID is available for uploads' => ['upload', '{{ currentUser.username }}', ['blocked']];

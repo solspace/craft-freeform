@@ -8,6 +8,7 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Templates\AdvancedTwig;
 use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\TwigDiagnostics;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
@@ -22,12 +23,12 @@ abstract class AbstractNotificationsController extends BaseController
         'fromEmail' => 'fromEmail',
         'fromName' => 'fromName',
         'replyToEmail' => 'replyToEmail',
-        'replyToName' => 'sandbox',
-        'cc' => 'sandbox',
-        'bcc' => 'sandbox',
-        'subject' => 'sandbox',
-        'bodyHtml' => 'sandbox',
-        'bodyText' => 'sandbox',
+        'replyToName' => TwigDiagnostics::NOTIFICATION,
+        'cc' => TwigDiagnostics::NOTIFICATION,
+        'bcc' => TwigDiagnostics::NOTIFICATION,
+        'subject' => TwigDiagnostics::NOTIFICATION,
+        'bodyHtml' => TwigDiagnostics::NOTIFICATION,
+        'bodyText' => TwigDiagnostics::NOTIFICATION,
         'presetAssets' => null,
     ];
 
@@ -243,7 +244,7 @@ abstract class AbstractNotificationsController extends BaseController
                     $errors = !$canEditAdvanced && !$locked && \is_string($value)
                         ? BasicTwig::getSandboxErrors(
                             $value,
-                            $context ?? 'sandbox',
+                            $context ?? TwigDiagnostics::NOTIFICATION,
                             includeLineNumbers: \in_array($attribute, self::MULTILINE_TWIG_FIELDS, true),
                         )
                         : [];
@@ -275,7 +276,7 @@ abstract class AbstractNotificationsController extends BaseController
             $errors = \is_string($source)
                 ? BasicTwig::getSandboxErrors(
                     $source,
-                    $context ?? 'sandbox',
+                    $context ?? TwigDiagnostics::NOTIFICATION,
                     includeLineNumbers: \in_array($attribute, self::MULTILINE_TWIG_FIELDS, true),
                 )
                 : [Freeform::t('Enter the notification field as text.')];

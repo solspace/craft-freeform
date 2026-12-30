@@ -702,7 +702,7 @@ final class TwigUsageScan
         $params = $formSpecific ? ['ffTemplate' => $template->id] : [];
         $bodyField = $formSpecific ? 'body' : 'bodyHtml';
         $sources = [
-            $this->source('Subject', $template->getSubject(), 'mail', target: self::fieldTarget('subject', $params)),
+            $this->source('Subject', $template->getSubject(), TwigDiagnostics::NOTIFICATION, target: self::fieldTarget('subject', $params)),
             $this->source('From Email', $template->getFromEmail(), 'fromEmail', target: self::fieldTarget('fromEmail', $params)),
             $this->source('From Name', $template->getFromName(), 'fromName', target: self::fieldTarget('fromName', $params)),
             $this->source('CC', $template->getCc(), 'addressList', target: self::fieldTarget('cc', $params)),
@@ -797,10 +797,14 @@ final class TwigUsageScan
             return null === $message ? [] : [['line' => 0, 'kind' => 'review', 'message' => $message]];
         }
 
-        $mailSource = \in_array($context, ['mail', 'emailHtml', 'emailText'], true);
+        $mailSource = \in_array($context, ['mail', TwigDiagnostics::NOTIFICATION, 'emailHtml', 'emailText'], true);
         $warnings = TwigDiagnostics::analyze(
             $source,
-            $mailSource || \in_array($context, ['env', 'addressList'], true) ? 'sandbox' : $context,
+            match ($context) {
+                'emailHtml', 'emailText', 'env', 'addressList' => TwigDiagnostics::NOTIFICATION,
+                'mail' => 'sandbox',
+                default => $context,
+            },
             checkDependencies: true,
         );
         $configuredDefault = match ($context) {

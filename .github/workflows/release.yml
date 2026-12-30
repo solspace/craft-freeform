@@ -1,0 +1,69 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  client-assets:
+    name: Check packaged client assets
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download the Composer distribution ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Composer downloads GitHub's source archive for the tagged commit.
+          curl --fail --silent --show-error --location --retry 3 \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --output "$RUNNER_TEMP/freeform-release.zip" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/zipball/$GITHUB_SHA"
+
+      - name: Verify the archived client manifest
+        run: |
+          python3 - "$RUNNER_TEMP/freeform-release.zip" <<'PY'
+          import json
+          import stat
+          import sys
+          from zipfile import ZipFile
+
+          manifest_path = "packages/plugin/src/Resources/js/client/manifest.json"
+          with ZipFile(sys.argv[1]) as archive:
+              # GitHub wraps the package in a single top-level directory.
+              archived_files = {
+                  entry.filename
+                  for entry in archive.infolist()
+                  if not entry.is_dir() and not stat.S_ISLNK(entry.external_attr >> 16)
+              }
+              manifests = [
+                  path for path in archived_files
+                  if path.partition("/")[2] == manifest_path
+              ]
+              if len(manifests) != 1:
+                  sys.exit(f"Expected one client manifest at {manifest_path} in the release ZIP.")
+              archived_manifest = manifests[0]
+              manifest = json.loads(archive.read(archived_manifest))
+
+          if "src/index.tsx" not in manifest:
+              sys.exit("The packaged client manifest is missing the src/index.tsx entry.")
+
+          client_dir = archived_manifest.rsplit("/", 1)[0]
+          assets = set()
+          for chunk in manifest.values():
+              assets.add(chunk["file"])
+              assets.update(chunk.get("css", []))
+              assets.update(chunk.get("assets", []))
+
+          missing = sorted(asset for asset in assets if f"{client_dir}/{asset}" not in archived_files)
+          if missing:
+              print("Client assets missing from the release ZIP:", file=sys.stderr)
+              for asset in missing:
+                  print(f"  {asset}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Verified all {len(assets)} client assets in the release ZIP.")
+          PY

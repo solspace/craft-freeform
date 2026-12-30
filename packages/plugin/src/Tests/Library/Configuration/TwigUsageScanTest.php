@@ -25,14 +25,15 @@ class TwigUsageScanTest extends TestCase
         $report = $this->report([
             1 => ['name' => 'Upgraded form', FormTwigScope::COLUMN => FormTwigScope::EXISTING_SCOPES],
             2 => ['name' => 'Restricted form', FormTwigScope::COLUMN => 0],
+            3 => ['name' => 'Archived form', 'dateArchived' => '2026-12-29 10:00:00', FormTwigScope::COLUMN => FormTwigScope::EXISTING_SCOPES],
         ], []);
 
-        self::assertSame(4, $report['scanned']);
+        self::assertSame(8, $report['scanned']);
         foreach (FormTwigScope::cases() as $scope) {
             $items = $report['groups']['unneeded'][SecurityCheckup::CATEGORIES[$scope->category()]];
-            self::assertCount(1, $items);
-            self::assertSame('Upgraded form', $items[0]['name']);
-            self::assertTrue($items[0]['noTwigFound']);
+            self::assertSame(['Upgraded form', 'Archived form'], array_column($items, 'name'));
+            self::assertSame([false, true], array_column($items, 'archived'));
+            self::assertSame([true, true], array_column($items, 'noTwigFound'));
             self::assertSame(['ffFocus' => $scope->setting()], $items[0]['params']);
         }
     }
@@ -79,6 +80,7 @@ class TwigUsageScanTest extends TestCase
         ]);
 
         $items = $report['groups']['unneeded'][$category];
+        self::assertSame([false, false], array_column($items, 'archived'));
         self::assertSame([false, true], array_column($items, 'hasTwig'));
         self::assertSame([[], ['Subject']], array_column($items, 'twigFields'));
         self::assertSame([['Subject', 'From Email'], ['Subject', 'From Email']], array_column($items, 'checkedFields'));
@@ -179,7 +181,7 @@ class TwigUsageScanTest extends TestCase
     #[TestWith(['invalid JSON', 'Recipients', 'recipients'])]
     public function testMalformedFormNotificationNeedsReviewWithoutStoppingTheScan(array|string $metadata, string $label, string $field): void
     {
-        $forms = [7 => ['name' => 'Contact form', FormTwigScope::COLUMN => 0]];
+        $forms = [7 => ['name' => 'Contact form', 'dateArchived' => '2026-12-29 10:00:00', FormTwigScope::COLUMN => 0]];
         $notifications = [
             ['formId' => 7, 'class' => Admin::class, 'uid' => 'malformed', 'metadata' => \is_array($metadata) ? json_encode(['name' => 'Malformed notification'] + $metadata, \JSON_THROW_ON_ERROR) : $metadata],
             ['formId' => 7, 'class' => Admin::class, 'uid' => 'next', 'metadata' => json_encode([
@@ -195,12 +197,15 @@ class TwigUsageScanTest extends TestCase
 
         self::assertSame(2, $report['scanned']);
         self::assertSame([\is_array($metadata) ? 'Malformed notification' : 'Notification'], array_column($review, 'notificationName'));
+        self::assertSame([true], array_column($review, 'archived'));
         self::assertSame($label, $review[0]['details'][0]['label']);
         self::assertSame([
             'params' => ['ffFocus' => $field],
             'path' => 'freeform/forms/7/notifications/malformed',
         ], $review[0]['details'][0]['target']);
-        self::assertSame(['Next notification'], array_column($report['groups']['attention'][$category], 'notificationName'));
+        $attention = $report['groups']['attention'][$category];
+        self::assertSame(['Next notification'], array_column($attention, 'notificationName'));
+        self::assertSame([true], array_column($attention, 'archived'));
     }
 
     private function report(array $forms, iterable $items): array

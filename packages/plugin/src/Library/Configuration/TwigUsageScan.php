@@ -158,7 +158,12 @@ final class TwigUsageScan
                 default => null,
             };
             if (null !== $group) {
-                $item = ['name' => $name, 'path' => $path, 'details' => $details] + ($entry[6] ?? []);
+                $item = [
+                    'name' => $name,
+                    'path' => $path,
+                    'details' => $details,
+                    'archived' => null !== $formId && null !== ($forms[$formId]['dateArchived'] ?? null),
+                ] + ($entry[6] ?? []);
                 if ('unneeded' === $group) {
                     $item['hasTwig'] = (bool) $twigFields;
                     $item['twigFields'] = array_values($twigFields);
@@ -202,6 +207,7 @@ final class TwigUsageScan
                 $report['groups']['unneeded'][$category][] = [
                     'name' => $form['name'],
                     'formColor' => $formColor,
+                    'archived' => null !== ($form['dateArchived'] ?? null),
                     'path' => 'freeform/forms/'.$formId.'/settings/advanced-twig',
                     'params' => ['ffFocus' => $scope->setting()],
                     'details' => [],
@@ -253,7 +259,7 @@ final class TwigUsageScan
                 $form ? $form['name'].' · '.$record->name : $record->name,
                 $form ? 'freeform/forms/'.$record->formId.'/notifications/manager' : 'freeform/notifications/database/'.$record->id,
                 !$form && (bool) $record->getAttribute(AdvancedTwig::ATTRIBUTE),
-                $sources, null, $form ? self::notificationDisplay($form, $record->name) : [],
+                $sources, $form ? $record->formId : null, $form ? self::notificationDisplay($form, $record->name) : [],
             ];
         }
 
@@ -349,7 +355,7 @@ final class TwigUsageScan
                 'freeform/forms/'.$form['id'].'/settings/success-and-errors',
                 true,
                 [$this->source('Return URL', $source, 'legacyReturnUrlDestination', target: $target)],
-                null,
+                $form['id'],
                 ['formColor' => self::formColor($form), 'params' => $target['params']],
             ];
         }
@@ -379,7 +385,7 @@ final class TwigUsageScan
                 yield [
                     $categories['return-urls'], $form['name'], 'freeform/forms/'.$form['id'].'/settings/success-and-errors',
                     $enabled, [$this->source('Return URL', $behavior['returnUrl'] ?? null, target: self::fieldTarget('returnUrl'))],
-                    null, ['formColor' => self::formColor($form), 'params' => ['ffFocus' => 'allowAdvancedReturnUrlTwig']],
+                    $form['id'], ['formColor' => self::formColor($form), 'params' => ['ffFocus' => 'allowAdvancedReturnUrlTwig']],
                 ];
             }
         }
@@ -478,7 +484,7 @@ final class TwigUsageScan
             if ($paymentProperties) {
                 $paymentDisplay = ['policyPath' => $path, 'policyParams' => ['ffFocus' => PaymentFieldTwig::SETTING] + $focus] + $fieldDisplay;
 
-                yield [$categories['payment-field-twig'], $name, $path, (bool) $field[PaymentFieldTwig::SETTING], $paymentSources, null, $paymentDisplay];
+                yield [$categories['payment-field-twig'], $name, $path, (bool) $field[PaymentFieldTwig::SETTING], $paymentSources, $formId, $paymentDisplay];
             }
 
             if (is_a($fieldType, HtmlField::class, true)) {
@@ -513,7 +519,7 @@ final class TwigUsageScan
             if ($sources || $field[UploadLocationTwig::SETTING]) {
                 $uploadDisplay = ['policyPath' => $path, 'policyParams' => ['ffFocus' => UploadLocationTwig::SETTING] + $focus] + $fieldDisplay;
 
-                yield [$categories['upload-locations'], $name, $path, (bool) $field[UploadLocationTwig::SETTING], $sources, null, $uploadDisplay];
+                yield [$categories['upload-locations'], $name, $path, (bool) $field[UploadLocationTwig::SETTING], $sources, $formId, $uploadDisplay];
             }
         }
 
@@ -555,7 +561,7 @@ final class TwigUsageScan
             $path = 'freeform/forms/'.$row['formId'].'/notifications/'.$row['uid'];
             $display = self::notificationDisplay($form, $notificationName);
 
-            yield ['Form notification recipients', $name, $path, false, $sources, null, $display];
+            yield ['Form notification recipients', $name, $path, false, $sources, $row['formId'], $display];
             if (FormTwigScope::ManualRecipients->isEnabled((int) $form[FormTwigScope::COLUMN])) {
                 yield [$categories[FormTwigScope::ManualRecipients->category()], $name, $path, true, $sources, $row['formId'], $display];
             }
@@ -615,7 +621,7 @@ final class TwigUsageScan
                 $sources[0][2] = 'advancedForwardingUrl';
             }
 
-            return [SecurityCheckup::CATEGORIES['post-forwarding'], $label, $integrationPath, $advanced, $sources, null, $display];
+            return [SecurityCheckup::CATEGORIES['post-forwarding'], $label, $integrationPath, $advanced, $sources, $form['id'], $display];
         }
 
         return [

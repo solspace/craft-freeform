@@ -13,19 +13,28 @@
     </span>
 {% endmacro %}
 
+{% macro formLabel(name, archived) %}
+    <span>
+        {{ name }}
+        {% if archived %}
+            <span class="ff-checkup-status ff-checkup-lifecycle">{{ 'Archived'|t('freeform') }}</span>
+        {% endif %}
+    </span>
+{% endmacro %}
+
 {% macro itemLink(item, path) %}
     {% if item.formName is defined %}
         <a class="ff-checkup-field-link" href="{{ cpUrl(path, item.params ?? {}) }}">
             <span>{{ item.fieldName ?? item.integrationName ?? item.notificationName ?? item.name }}</span>
             <span class="ff-checkup-form-chip">
                 {% include 'freeform/_components/form-color-dot' with {color: item.formColor} only %}
-                <span>{{ item.formName }}</span>
+                {{ _self.formLabel(item.formName, item.archived ?? false) }}
             </span>
         </a>
     {% elseif item.formColor is defined %}
         <a class="ff-checkup-form-name" href="{{ cpUrl(path, item.params ?? {}) }}">
             {% include 'freeform/_components/form-color-dot' with {color: item.formColor} only %}
-            <span>{{ item.name }}</span>
+            {{ _self.formLabel(item.name, item.archived ?? false) }}
         </a>
     {% else %}
         <a href="{{ cpUrl(path, item.params ?? {}) }}">{{ item.name }}</a>
@@ -158,7 +167,7 @@
                 attention: {label: 'Needs attention', description: 'These items use Twig or environment variable references that Freeform’s restricted mode does not support.'},
                 review: {label: 'Review manually', description: 'Check syntax, template dependencies, redirect and forwarding destinations, or source the scan could not read.'},
                 unneeded: {label: 'Opportunities to restrict Twig', description: 'The scan found no code that needs advanced Twig in these items. Test each item with advanced Twig off before relying on restricted mode.'},
-                file: {label: 'File templates using advanced Twig', description: 'Freeform runs file-based notifications with full Craft Twig.'},
+                file: {label: 'Restricted Twig compatibility for file templates', description: 'Freeform runs these file templates with full Craft Twig. The findings below apply only if you move a template to restricted Twig.'},
             } %}
             <div class="ff-twig-scan-results" data-twig-scan-results>
                 {% set groupCounts = {} %}
@@ -247,6 +256,9 @@
                                                                             {{ _self.itemLink(item, fileEditorUnavailable ? 'freeform/settings/template-manager' : item.path) }}
                                                                         </div>
                                                                         {% if item.details %}
+                                                                            {% if key == 'file' %}
+                                                                                <div><strong>{{ 'If you move this template to restricted Twig'|t('freeform') }}</strong></div>
+                                                                            {% endif %}
                                                                             <ul class="ff-twig-scan-findings">
                                                                                 {% for detail in item.details %}
                                                                                     <li>

@@ -44,7 +44,7 @@ final class VersionCompatibility
             $database['tested'] = $info['engine'].' '.implode(', ', $tested);
         }
 
-        $checks = [$craft['compatibility'], $php['compatibility'], $database['compatibility']];
+        $checks = [$craft['compatibility'], $php['compatibility']];
         $versions['freeform']['compatibility'] = match (true) {
             \in_array('incompatible', $checks, true) => 'incompatible',
             \in_array('unverified', $checks, true) => 'unverified',

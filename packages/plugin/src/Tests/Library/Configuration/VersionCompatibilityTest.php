@@ -73,6 +73,19 @@ final class VersionCompatibilityTest extends TestCase
         self::assertSame($expected, $this->assess('5.12.6', '8.2.0', $engine, $version)['database']['compatibility']);
     }
 
+    #[TestWith(['5.12.6', '8.4.29', 'Percona', '8.4.11-12', 'compatible', 'unverified'])]
+    #[TestWith(['5.12.6', '8.4.29', 'MySQL', '8.0.16', 'compatible', 'incompatible'])]
+    #[TestWith(['5.12.5', '8.4.29', 'Percona', '8.4.11-12', 'incompatible', 'unverified'])]
+    #[TestWith(['5.12.6', '8.1.34', 'Percona', '8.4.11-12', 'incompatible', 'unverified'])]
+    #[TestWith(['', '8.4.29', 'MySQL', '8.4.13', 'unverified', 'tested'])]
+    public function testFreeformCompatibilityUsesCraftAndPhp(string $craft, string $php, string $engine, string $database, string $freeformStatus, string $databaseStatus): void
+    {
+        $checks = $this->assess($craft, $php, $engine, $database);
+
+        self::assertSame($freeformStatus, $checks['freeform']['compatibility']);
+        self::assertSame($databaseStatus, $checks['database']['compatibility']);
+    }
+
     private function assess(string $craft, string $php, string $engine, string $database): array
     {
         return VersionCompatibility::assess([

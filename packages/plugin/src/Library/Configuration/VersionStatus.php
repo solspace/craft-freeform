@@ -142,10 +142,31 @@ final class VersionStatus
         $db = \Craft::$app->getDb();
 
         try {
-            return ['engine' => $db->getDriverLabel(), 'version' => rtrim(App::normalizeVersion($db->getServerVersion()), '.')];
+            $engine = $db->getDriverLabel();
+            $version = rtrim(App::normalizeVersion($db->getServerVersion()), '.');
         } catch (DbException|\PDOException) {
             return ['engine' => '', 'version' => ''];
         }
+
+        if ('MySQL' === $engine || ('MariaDB' === $engine && substr_count($version, '.') < 2)) {
+            try {
+                // MySQL-compatible connections can omit the vendor or truncate the version in their handshake.
+                $server = $db->createCommand('SELECT VERSION() AS version, @@version_comment AS versionComment')->queryOne();
+                $serverVersion = $server['version'] ?? '';
+                if (false !== stripos($serverVersion.' '.($server['versionComment'] ?? ''), 'mariadb')) {
+                    $engine = 'MariaDB';
+                }
+
+                $reportedVersion = rtrim(App::normalizeVersion($serverVersion), '.');
+                if ('' !== $reportedVersion && substr_count($reportedVersion, '.') >= substr_count($version, '.')) {
+                    $version = $reportedVersion;
+                }
+            } catch (DbException|\PDOException) {
+                // Keep the connection's metadata when the server query is unavailable.
+            }
+        }
+
+        return ['engine' => $engine, 'version' => $version];
     }
 
     private static function updateStatus(string $version, ?Update $update, bool $hasUpdateInfo): array

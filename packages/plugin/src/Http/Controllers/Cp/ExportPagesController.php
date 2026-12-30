@@ -72,16 +72,16 @@ final class ExportPagesController
 
         $freeform = Freeform::getInstance();
         $site = SitesHelper::getCurrentCpSite();
-        $formIds = $freeform->forms->getAllowedReadFormIds();
+        $formIds = $freeform->exportProfiles->getReadableFormIds();
 
         $forms = array_filter(
             $freeform->forms->getAllForms(sites: $site?->handle),
-            static fn (Form $form) => \in_array($form->getId(), $formIds),
+            static fn (Form $form) => \in_array($form->getId(), $formIds, true),
         );
 
         $exportProfiles = array_filter(
             $freeform->exportProfiles->getAllProfiles(),
-            static fn (ExportProfileModel $profile) => \in_array($profile->formId, $formIds),
+            static fn (ExportProfileModel $profile) => \in_array($profile->formId, $formIds, true),
         );
 
         if ($site) {
@@ -103,6 +103,7 @@ final class ExportPagesController
         if (!$form) {
             throw new NotFoundHttpException(Freeform::t('Form with handle {handle} not found', ['handle' => $formHandle]));
         }
+        Freeform::getInstance()->exportProfiles->requireReadableForm($form->getId());
 
         return $this->profileForm(ExportProfileModel::create($form), Freeform::t('Create a new Export Profile'));
     }
@@ -111,10 +112,7 @@ final class ExportPagesController
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
 
-        $profile = Freeform::getInstance()->exportProfiles->getProfileById($id);
-        if (!$profile) {
-            throw new NotFoundHttpException(Freeform::t('Profile with ID {id} not found', ['id' => $id]));
-        }
+        $profile = $this->requireReadableProfile($id);
 
         return $this->profileForm($profile, $profile->name);
     }
@@ -128,8 +126,14 @@ final class ExportPagesController
             ExportIndexLegacyAsset::class,
         );
 
+        $profileIds = array_fill_keys(array_keys($this->readableProfiles()), true);
+        $notifications = Freeform::getInstance()->exportNotifications->getAll();
+
         return $this->renderCpScreen('freeform/export/notifications', [
-            'exportNotifications' => Freeform::getInstance()->exportNotifications->getAll(),
+            'exportNotifications' => array_filter(
+                $notifications,
+                static fn (ExportNotificationRecord $notification) => isset($profileIds[$notification->profileId]),
+            ),
         ]);
     }
 
@@ -147,10 +151,7 @@ final class ExportPagesController
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
-        $notification = Freeform::getInstance()->exportNotifications->getById($id);
-        if (!$notification) {
-            throw new NotFoundHttpException(Freeform::t('Notification with ID {id} not found', ['id' => $id]));
-        }
+        $notification = $this->requireReadableNotification($id);
 
         return $this->notificationForm($notification, $notification->name);
     }
@@ -165,10 +166,12 @@ final class ExportPagesController
         if (!$form) {
             throw new NotFoundHttpException(Freeform::t('Form with ID {id} not found', ['id' => $formId]));
         }
+        Freeform::getInstance()->exportProfiles->requireReadableForm($form->getId());
 
         $profileId = $post['profileId'] ?? null;
-        $profile = Freeform::getInstance()->exportProfiles->getProfileById((int) $profileId)
-            ?? ExportProfileModel::create($form);
+        $profile = null === $profileId || '' === $profileId
+            ? ExportProfileModel::create($form)
+            : $this->requireReadableProfile((int) $profileId);
 
         if (\array_key_exists('allowedExportTypes', $post) && !\is_array($post['allowedExportTypes'])) {
             $post['allowedExportTypes'] = [];
@@ -230,8 +233,8 @@ final class ExportPagesController
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_PROFILES_MANAGE);
 
-        $profileId = $this->body($request)['id'] ?? null;
-        Freeform::getInstance()->exportProfiles->deleteById($profileId);
+        $profile = $this->requireReadableProfile((int) ($this->body($request)['id'] ?? 0));
+        Freeform::getInstance()->exportProfiles->deleteById($profile->id);
 
         return $this->jsonPayload(['success' => true]);
     }
@@ -245,15 +248,10 @@ final class ExportPagesController
         $type = $post['type'] ?? null;
 
         $exportProfilesService = Freeform::getInstance()->exportProfiles;
-        $profile = $exportProfilesService->getProfileById($profileId);
-        if (!$profile) {
-            throw new NotFoundHttpException(Freeform::t('Profile with ID {id} not found', ['id' => $profileId]));
-        }
-
+        $profile = $this->requireReadableProfile((int) $profileId, currentSite: true);
         $form = $profile->getForm();
-        $allowed = Freeform::getInstance()->forms->getAllowedReadFormIds();
-        if (!$form || !\in_array((int) $form->getId(), array_map('intval', $allowed), true)) {
-            abort(403);
+        if (!$form) {
+            throw new NotFoundHttpException(Freeform::t('Form not found.'));
         }
 
         $exporter = $exportProfilesService->createProfileExporter((string) $type, $profile);
@@ -271,8 +269,11 @@ final class ExportPagesController
         $post['enabled'] = (bool) ($post['enabled'] ?? false);
 
         $id = $post['notificationId'] ?? null;
-        $record = Freeform::getInstance()->exportNotifications->getById($id) ?? new ExportNotificationRecord();
+        $record = null === $id || '' === $id ? new ExportNotificationRecord() : $this->requireReadableNotification((int) $id);
         $record->setAttributes($post);
+        if ($record->profileId) {
+            $this->requireReadableProfile((int) $record->profileId);
+        }
 
         if (Freeform::getInstance()->exportNotifications->save($record)) {
             if ($request->ajax()) {
@@ -299,10 +300,47 @@ final class ExportPagesController
     {
         $this->requireFreeformPermission(Freeform::PERMISSION_EXPORT_NOTIFICATIONS_MANAGE);
 
-        $id = $this->body($request)['id'] ?? null;
-        Freeform::getInstance()->exportNotifications->deleteById($id);
+        $notification = $this->requireReadableNotification((int) ($this->body($request)['id'] ?? 0));
+        Freeform::getInstance()->exportNotifications->deleteById($notification->id);
 
         return $this->jsonPayload(['success' => true]);
+    }
+
+    /** @return array<int, ExportProfileModel> */
+    private function readableProfiles(): array
+    {
+        $service = Freeform::getInstance()->exportProfiles;
+        $formIds = array_fill_keys($service->getReadableFormIds(), true);
+
+        return array_filter(
+            $service->getAllProfiles(),
+            static fn (ExportProfileModel $profile) => isset($formIds[$profile->formId]),
+        );
+    }
+
+    private function requireReadableProfile(int $id, bool $currentSite = false): ExportProfileModel
+    {
+        $service = Freeform::getInstance()->exportProfiles;
+        $profile = $service->getProfileById($id);
+        if (!$profile) {
+            throw new NotFoundHttpException(Freeform::t('Profile with ID {id} not found', ['id' => $id]));
+        }
+
+        $service->requireReadableForm($profile->formId, $currentSite);
+
+        return $profile;
+    }
+
+    private function requireReadableNotification(int $id): ExportNotificationRecord
+    {
+        $notification = Freeform::getInstance()->exportNotifications->getById($id);
+        if (!$notification) {
+            throw new NotFoundHttpException(Freeform::t('Notification with ID {id} not found', ['id' => $id]));
+        }
+
+        Freeform::getInstance()->exportProfiles->requireReadableForm($notification->getProfile()?->formId);
+
+        return $notification;
     }
 
     private function profileForm(ExportProfileModel $model, string $title): CpScreenResponse|Response
@@ -319,7 +357,10 @@ final class ExportPagesController
         return $this->renderCpScreen('freeform/export/profiles/edit', [
             'profile' => $model,
             'title' => $title,
-            'formOptionList' => $freeform->forms->getAllFormNames(),
+            'formOptionList' => array_intersect_key(
+                $freeform->forms->getAllFormNames(),
+                array_fill_keys($freeform->exportProfiles->getReadableFormIds(), true),
+            ),
             'statuses' => $freeform->statuses->getAllStatuses(),
             'continueEditingUrl' => 'freeform/export/profiles/{id}',
         ]);
@@ -339,7 +380,7 @@ final class ExportPagesController
         );
 
         $service = Freeform::getInstance()->exportProfiles;
-        $profiles = $service->getAllProfiles();
+        $profiles = $this->readableProfiles();
         $profileExporterTypes = [];
         foreach ($profiles as $profile) {
             $profileExporterTypes[$profile->id] = $service->getAllowedExporterTypes($profile);
@@ -351,6 +392,7 @@ final class ExportPagesController
 
         return $this->renderCpScreen('freeform/export/notifications/edit', [
             'notification' => $record,
+            'profileNames' => array_map(static fn (ExportProfileModel $profile) => $profile->name, $profiles),
             'profileExporterTypes' => $profileExporterTypes,
             'fileTypeOptions' => $fileTypeOptions,
             'markdownLinkTypes' => [(new UrlLinkType())->pickerConfig()],

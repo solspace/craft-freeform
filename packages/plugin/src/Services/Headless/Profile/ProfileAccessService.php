@@ -27,6 +27,7 @@ class ProfileAccessService
     public function __construct(
         private HeadlessProfileRegistry $registry,
         private ProfilePropertyExtractor $propertyExtractor,
+        private ProfileContextToken $contextToken,
     ) {}
 
     public function getProfile(string $profileName): HeadlessProfile
@@ -46,8 +47,8 @@ class ProfileAccessService
     {
         $profile = $this->getProfile($profileName);
         $this->rejectUnsafeRequestParameters();
-        $this->requireSignedTokenWhenConfigured($profile);
         $properties = $this->propertyExtractor->extract($profile->properties);
+        $this->requireSignedTokenWhenConfigured($profile, $properties);
         $user = $this->resolveUser($profile);
         $provider = $this->resolveProvider($profile);
 
@@ -100,22 +101,16 @@ class ProfileAccessService
         }
     }
 
-    /**
-     * When a profile opts into signed context, require a token via
-     * X-Freeform-Context or context.token. Cryptographic verification of the
-     * token payload is; until then this fails closed on absence so the
-     * flag is not a silent no-op.
-     */
-    private function requireSignedTokenWhenConfigured(HeadlessProfile $profile): void
+    private function requireSignedTokenWhenConfigured(HeadlessProfile $profile, array $properties): void
     {
         if (!$profile->requiresSignedToken) {
             return;
         }
 
         $token = $this->resolveSignedContextToken();
-        if (null === $token || '' === $token) {
+        if (null === $token || !$this->contextToken->matches($token, $profile, $properties)) {
             throw new AccessDeniedHttpException(
-                'A signed context token is required for this profile (X-Freeform-Context or context.token).'
+                'A valid signed context token is required for this profile. Request a new token and try again.'
             );
         }
     }

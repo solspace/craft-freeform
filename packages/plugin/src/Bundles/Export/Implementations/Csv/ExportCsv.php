@@ -11,6 +11,8 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 
 class ExportCsv extends AbstractSubmissionExport implements StringValueExportInterface
 {
+    public const TYPE = 'csv';
+
     public static function getLabel(): string
     {
         return 'CSV';
@@ -90,7 +92,32 @@ class ExportCsv extends AbstractSubmissionExport implements StringValueExportInt
 
     protected function writeToFile($resource, array $values): void
     {
-        fputcsv($resource, $values, escape: '\\');
+        $cells = array_map($this->encodeCell(...), $values);
+        fwrite($resource, implode(',', $cells)."\n");
+    }
+
+    private function encodeCell(mixed $value): string
+    {
+        $cell = (string) $value;
+        if (\is_string($value)) {
+            $startsWithFormula = preg_match('/\A[\p{Z}\p{C}]*[=+@＝＋－＠-]/u', $cell);
+            if (false === $startsWithFormula) {
+                $startsWithFormula = preg_match('/\A[\x00-\x20]*[=+@-]/', $cell);
+            }
+
+            if ($startsWithFormula) {
+                // Excel treats a tab inside a quoted field as text.
+                $cell = "\t".$cell;
+            } elseif ('' !== $cell && str_contains("\0\t\r\n", $cell[0])) {
+                $cell = "'".$cell;
+            }
+        }
+
+        if (false !== strpbrk($cell, "\",;\t\r\n ")) {
+            return '"'.str_replace('"', '""', $cell).'"';
+        }
+
+        return $cell;
     }
 
     private function extractTableRow(int $rowIndex, array $tableValues, TableField $field): array

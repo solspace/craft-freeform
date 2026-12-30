@@ -35,6 +35,11 @@ class ProfilePropertyExtractor
             }
         }
 
+        return $this->normalize($raw, $propertyConfig);
+    }
+
+    public function normalize(array $raw, array $propertyConfig): array
+    {
         $extracted = [];
         foreach ($propertyConfig as $key => $definition) {
             if (!\array_key_exists($key, $raw)) {

@@ -2,6 +2,8 @@
 
 namespace Solspace\Freeform\Tests\Services;
 
+use CraftCms\Cms\Site\Data\Site;
+use CraftCms\Cms\Site\Sites;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -9,11 +11,17 @@ use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\ExportPagesController;
 use Solspace\Freeform\Library\Configuration\ExportFormatting;
+use Solspace\Freeform\Library\Helpers\EditionHelper;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
+use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
+use Solspace\Freeform\Services\SettingsService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[CoversClass(ExportProfilesService::class)]
@@ -29,6 +37,39 @@ class ExportProfileFormatsTest extends TestCase
         self::assertSame(['excel', 'csv', 'json', 'xml', 'text', 'custom'], array_keys($service->getAllowedExporterTypes($profile)));
         self::assertTrue($service->validateAllowedExportTypes($profile));
         self::assertFalse($service->isExportTypeAllowed($profile, 'unknown'));
+    }
+
+    public function testProfileEditingRequiresBothFormAndSiteAccess(): void
+    {
+        $allowedSite = new Site(['id' => 1, 'handle' => 'default']);
+        $sites = $this->createStub(Sites::class);
+        $sites->method('getEditableSites')->willReturn(collect([$allowedSite]));
+        app()->instance(Sites::class, $sites);
+        $settings = $this->createStub(SettingsService::class);
+        $settings->method('isSitesEnabled')->willReturn(true);
+        $form = $this->createStub(Form::class);
+        $form->method('getId')->willReturn(11);
+        $forms = $this->createMock(FormsService::class);
+        $forms->method('getAllowedReadFormIds')->willReturn(['11', '22']);
+        $forms->method('getAllForms')->with(false, ['default'])->willReturn([$form]);
+        $profile = new ExportProfileModel(['id' => 4, 'formId' => 22]);
+        $exports = $this->getMockBuilder(ExportProfilesService::class)->onlyMethods(['getProfileById'])->getMock();
+        $exports->method('getProfileById')->with(4)->willReturn($profile);
+        $plugin = $this->getMockBuilder(Freeform::class)->disableOriginalConstructor()->onlyMethods(['__get', 'edition'])->getMock();
+        $plugin->method('edition')->willReturn(new EditionHelper(Freeform::EDITION_PRO, [Freeform::EDITION_PRO]));
+        $plugin->method('__get')->willReturnMap([
+            ['settings', $settings],
+            ['forms', $forms],
+            ['exportProfiles', $exports],
+        ]);
+        app()->instance(Freeform::class, $plugin);
+
+        self::assertSame([11], $exports->getReadableFormIds());
+        $this->expectException(AccessDeniedHttpException::class);
+        PermissionHelper::asAuthenticatedUser(
+            static fn () => (new ExportPagesController())->editProfile(4),
+            [Freeform::PERMISSION_EXPORT_PROFILES_MANAGE],
+        );
     }
 
     public function testRestrictedProfilesOnlyOfferSelectedFormatsInRegisteredOrder(): void

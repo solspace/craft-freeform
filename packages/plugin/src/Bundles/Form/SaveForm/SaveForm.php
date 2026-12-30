@@ -26,8 +26,6 @@ use Solspace\Freeform\Models\Eloquent\SavedFormRepository;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\SavedFormRecord;
 
-use function CraftCms\Cms\renderString;
-
 class SaveForm extends FeatureBundle
 {
     public const SAVE_ACTION = 'save';
@@ -211,22 +209,11 @@ class SaveForm extends FeatureBundle
 
     private function redirectRequest(HandleRequestEvent $event, Form $form, string $token, string $key): void
     {
-        $returnUrl = $form->getProperties()->get(SaveFormsHelper::BAG_REDIRECT, '');
-        if (empty($returnUrl)) {
-            $returnUrl = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
-            if (empty($returnUrl)) {
-                $currentUrl = request()->url();
-                $returnUrl = Url::url($currentUrl, ['session-token' => '{token}', 'key' => '{key}']);
-            }
-        }
-
-        $variables = [
-            'form' => $form,
-            'token' => $token,
-            'key' => $key,
-        ];
-
-        $returnUrl = renderString($returnUrl, $variables);
+        $returnUrl = SaveFormsHelper::renderConfiguredRedirectUrl($form, $token, $key)
+            ?? Url::url($event->getRequest()->url(), [
+                SaveFormsHelper::QUERY_TOKEN => $token,
+                SaveFormsHelper::QUERY_KEY => $key,
+            ]);
 
         if ($event->getRequest()->ajax()) {
             $form->addAction(

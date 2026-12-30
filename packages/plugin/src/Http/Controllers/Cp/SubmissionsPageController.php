@@ -37,7 +37,6 @@ use Solspace\Freeform\Events\Submissions\BeforeUpdateEvent;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Fields\Interfaces\FileUploadInterface;
-use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Form\Layout\Page;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
@@ -376,11 +375,13 @@ final class SubmissionsPageController
 
     public function export(Request $request): StreamedResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
+
         $query = $this->exportQuery($request);
         $submission = $this->exportProfiles->getSubmissionForExport($query);
         $form = $submission->getForm();
 
-        $this->checkExportPermissions($form);
+        $this->exportProfiles->requireReadableForm($form?->getId(), currentSite: true);
 
         $fieldDescriptors = (new FieldDescriptorCollection())
             ->add(new FieldDescriptor('id', Freeform::t('ID')))
@@ -403,13 +404,15 @@ final class SubmissionsPageController
 
     public function validateExport(Request $request): JsonResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
+
         try {
             $submission = $this->exportProfiles->getSubmissionForExport($this->exportQuery($request));
         } catch (BadRequestHttpException|FreeformException $exception) {
             return $this->jsonPayload(['success' => false, 'message' => $exception->getMessage()]);
         }
 
-        $this->checkExportPermissions($submission->getForm());
+        $this->exportProfiles->requireReadableForm($submission->getForm()?->getId(), currentSite: true);
 
         return $this->jsonPayload(['success' => true]);
     }
@@ -752,29 +755,6 @@ final class SubmissionsPageController
         $submissionIds = explode(',', \is_string($raw) ? $raw : '');
 
         return Submission::find()->id($submissionIds);
-    }
-
-    private function checkExportPermissions(Form $form): void
-    {
-        $canManage = PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_MANAGE);
-        $canManageSpecific = PermissionHelper::checkPermission(
-            PermissionHelper::prepareNestedPermission(
-                Freeform::PERMISSION_SUBMISSIONS_MANAGE,
-                $form->getId()
-            )
-        );
-
-        $canRead = PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_READ);
-        $canReadSpecific = PermissionHelper::checkPermission(
-            PermissionHelper::prepareNestedPermission(
-                Freeform::PERMISSION_SUBMISSIONS_READ,
-                $form->getId()
-            )
-        );
-
-        if (!$canRead && !$canReadSpecific && !$canManage && !$canManageSpecific) {
-            throw new AccessDeniedHttpException('User is not permitted to perform this action');
-        }
     }
 
     private function requireSubmissionManagePermission(Submission $submission): void

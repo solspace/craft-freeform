@@ -63,7 +63,6 @@
             required: true
         })|raw }}
 
-        {% set profileNames = craft.freeformServices.exportProfiles.allNamesById %}
         {% set profileValue = notification.getAttribute('profileId') ?? (profileNames|keys|first) %}
         {% set profileOptions = [] %}
         {% for id, name in profileNames %}

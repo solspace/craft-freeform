@@ -112,6 +112,8 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
 
     /** '*' allows all volumes, 'none' allows none, and arrays contain volume handles. */
     public array|string $allowedUploadVolumes = '*';
+    public int $classicUploadMaxFiles = 300;
+    public int $classicUploadMaxMiB = 1024;
 
     public string $scriptInsertLocation = self::SCRIPT_INSERT_LOCATION_FOOTER;
 
@@ -318,6 +320,8 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
                 }
             }],
             'defaultAiIntegration' => ['nullable', 'string', 'max:64'],
+            'classicUploadMaxFiles' => ['integer', 'min:1'],
+            'classicUploadMaxMiB' => ['integer', 'min:1', 'max:1048576'],
             'allowedUploadVolumes' => [static function (string $attribute, mixed $value, \Closure $fail): void {
                 if (!\in_array($value, ['*', 'none'], true) && (!\is_array($value) || array_filter($value, static fn ($handle) => !\is_string($handle) || !preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/D', $handle)))) {
                     $fail(Freeform::t('Choose valid upload volumes.'));

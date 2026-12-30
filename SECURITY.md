@@ -16,6 +16,19 @@ To help us investigate the issue efficiently, please include as much of the foll
 - The affected product and version
 - Any relevant screenshots, logs, or code samples
 
+## Severity and Remediation
+
+When an advisory reports a CVSS score, we use the [CVSS v3.1 severity scale](https://www.first.org/cvss/v3.1/specification-document#5-Qualitative-Severity-Rating-Scale) to describe its severity.
+
+| Severity | CVSS score |
+| --- | --- |
+| Critical | 9.0–10.0 |
+| High | 7.0–8.9 |
+| Moderate | 4.0–6.9 |
+| Low | 0.1–3.9 |
+
+Install critical security updates as soon as possible. Check the advisory for affected versions, patched versions, and any steps you can take while preparing the update.
+
 ## Responsible Disclosure Guidelines
 
 When reporting vulnerabilities, we ask that you:

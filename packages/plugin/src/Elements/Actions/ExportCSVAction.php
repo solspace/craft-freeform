@@ -11,6 +11,7 @@ use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Library\Resources\SubmissionIndexLegacyAsset;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -55,6 +56,8 @@ class ExportCSVAction extends ElementAction
 
     public function performAction(ElementQueryInterface $query): bool
     {
+        PermissionHelper::requirePermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
+
         $exportProfilesService = Freeform::getInstance()->exportProfiles;
 
         try {
@@ -68,6 +71,7 @@ class ExportCSVAction extends ElementAction
         $descriptors = new FieldDescriptorCollection();
 
         $form = $submission->getForm();
+        $exportProfilesService->requireReadableForm($form?->getId(), currentSite: true);
         foreach ($submission as $key => $value) {
             if (!$value instanceof FieldInterface) {
                 $descriptors->add(new FieldDescriptor($key, ucfirst($key)));

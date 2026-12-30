@@ -209,6 +209,14 @@ final class SettingsPageController
             $postData = [];
         }
 
+        if (!PermissionHelper::isAdmin() && array_intersect(array_keys($postData), [
+            'allowedUploadVolumes',
+            'classicUploadMaxFiles',
+            'classicUploadMaxMiB',
+        ])) {
+            throw new AccessDeniedHttpException();
+        }
+
         $this->validateEditionSettings($postData);
         foreach (['headlessEnabled', 'requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'] as $setting) {
             if (!\array_key_exists($setting, $postData)) {

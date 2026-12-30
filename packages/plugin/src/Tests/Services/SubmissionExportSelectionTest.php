@@ -10,8 +10,10 @@ use Solspace\Freeform\Elements\Actions\ExportCSVAction;
 use Solspace\Freeform\Elements\Db\SubmissionQuery;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Http\Controllers\Cp\QuickExportPageController;
 use Solspace\Freeform\Http\Controllers\Cp\SubmissionsPageController;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
@@ -20,14 +22,41 @@ use Solspace\Freeform\Services\StatusesService;
 use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Services\SubmissionUndoService;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[CoversClass(ExportProfilesService::class)]
 #[CoversClass(ExportCSVAction::class)]
+#[CoversClass(QuickExportPageController::class)]
 #[CoversClass(SubmissionsPageController::class)]
 class SubmissionExportSelectionTest extends TestCase
 {
     use UsesCraft6Container;
+
+    #[TestWith(['dialogue'])]
+    #[TestWith(['quickExport'])]
+    #[TestWith(['export'])]
+    #[TestWith(['validateExport'])]
+    #[TestWith(['elementAction'])]
+    public function testQuickExportRequiresItsOwnPermission(string $entryPoint): void
+    {
+        $forms = $this->createMock(FormsService::class);
+        $forms->expects(self::never())->method('getAllForms');
+        $service = $this->createMock(ExportProfilesService::class);
+        $service->expects(self::never())->method('getSubmissionForExport');
+        $controller = new QuickExportPageController($forms, $service);
+        $request = Request::create('/');
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        PermissionHelper::asAuthenticatedUser(fn () => match ($entryPoint) {
+            'dialogue' => $controller->dialogue($request),
+            'quickExport' => $controller->export($request),
+            'export' => $this->pageController($service)->export($request),
+            'validateExport' => $this->pageController($service)->validateExport($request),
+            'elementAction' => (new ExportCSVAction())->performAction($this->queryWithFormIds(['12'])),
+        }, [Freeform::PERMISSION_SUBMISSIONS_ACCESS, Freeform::PERMISSION_SUBMISSIONS_READ]);
+    }
 
     public function testMixedFormSelectionIsRejectedBeforeContentCanDropSubmissions(): void
     {

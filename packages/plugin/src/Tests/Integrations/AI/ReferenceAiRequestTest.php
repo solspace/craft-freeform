@@ -33,7 +33,7 @@ class ReferenceAiRequestTest extends TestCase
         $integration = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
         $response = match ($class) {
             OpenAIV1::class, SolspaceAIV1::class => ['choices' => [['finish_reason' => 'length', 'message' => ['content' => '{"fields":[]}']]]],
-            AnthropicV1::class => ['stop_reason' => 'max_tokens', 'content' => [['text' => '{"fields":[]}']]],
+            AnthropicV1::class => ['stop_reason' => 'max_tokens', 'content' => [['type' => 'text', 'text' => '{"fields":[]}']]],
             default => ['candidates' => [['finishReason' => 'MAX_TOKENS', 'content' => ['parts' => [['text' => '{"fields":[]}']]]]]],
         };
         $client = new Client(['handler' => HandlerStack::create(new MockHandler([
@@ -43,6 +43,28 @@ class ReferenceAiRequestTest extends TestCase
         $this->expectException(FormGenerationException::class);
         $this->expectExceptionMessage('output limit');
         $integration->processAiRequest($client, 'system', 'user', ['model' => 'model', 'max_tokens' => 12000, 'require_complete' => true]);
+    }
+
+    #[TestWith(['claude-sonnet-5-6'])]
+    #[TestWith(['claude-opus-5-6'])]
+    public function testClaude56ReadsTextBlocksInOrder(string $model): void
+    {
+        $integration = (new \ReflectionClass(AnthropicV1::class))->newInstanceWithoutConstructor();
+        $response = [
+            'model' => $model,
+            'stop_reason' => 'end_turn',
+            'content' => [
+                ['type' => 'thinking', 'thinking' => '', 'signature' => 'signature'],
+                ['type' => 'text', 'text' => '{"fields":'],
+                ['type' => 'redacted_thinking', 'data' => 'redacted'],
+                ['type' => 'text', 'text' => '[]}'],
+            ],
+        ];
+        $handler = new MockHandler([new Response(200, [], json_encode($response))]);
+        $client = new Client(['handler' => HandlerStack::create($handler)]);
+
+        self::assertSame('{"fields":[]}', $integration->processAiRequest($client, 'system', 'user', ['model' => $model, 'require_complete' => true]));
+        self::assertSame($model, json_decode((string) $handler->getLastRequest()->getBody(), true)['model']);
     }
 
     #[TestWith(['gpt-5.6-luna', true])]
@@ -94,7 +116,7 @@ class ReferenceAiRequestTest extends TestCase
         unlink($path);
         $response = match ($class) {
             OpenAIV1::class, SolspaceAIV1::class => ['choices' => [['message' => ['content' => '{"fields":[]}']]]],
-            AnthropicV1::class => ['content' => [['text' => '{"fields":[]}']]],
+            AnthropicV1::class => ['content' => [['type' => 'text', 'text' => '{"fields":[]}']]],
             default => ['candidates' => [['content' => ['parts' => [['text' => '{"fields":[]}']]]]]],
         };
         $history = [];

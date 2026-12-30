@@ -13,13 +13,11 @@ use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Cp\Concerns\RendersCpTemplates;
 use Solspace\Freeform\Library\Configuration\ExportFormatting;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
-use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Models\Eloquent\ExportSettingRepository;
 use Solspace\Freeform\Records\Pro\ExportSettingRecord;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Pro\ExportProfilesService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 use function CraftCms\Cms\craftAuth;
@@ -43,14 +41,16 @@ final class QuickExportPageController
 
     public function dialogue(Request $request): Response
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
+
         $formId = $request->input('formId');
         $isSpam = 'true' === $request->input('isSpam');
 
-        $allowedFormIds = $this->forms->getAllowedReadFormIds();
+        $allowedFormIds = $this->exportProfiles->getReadableFormIds();
 
         $forms = $fields = [];
         foreach ($this->forms->getAllForms() as $form) {
-            if (null !== $allowedFormIds && !\in_array($form->getId(), $allowedFormIds)) {
+            if (!\in_array($form->getId(), $allowedFormIds, true)) {
                 continue;
             }
 
@@ -180,6 +180,7 @@ final class QuickExportPageController
 
     public function export(Request $request): Response|StreamedResponse
     {
+        $this->requireFreeformPermission(Freeform::PERMISSION_ACCESS_QUICK_EXPORT);
         $this->requireFreeformPermission(Freeform::PERMISSION_SUBMISSIONS_ACCESS);
 
         $post = $this->body($request);
@@ -199,25 +200,7 @@ final class QuickExportPageController
             return response()->noContent();
         }
 
-        $canManage = PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_MANAGE);
-        $canManageSpecific = PermissionHelper::checkPermission(
-            PermissionHelper::prepareNestedPermission(
-                Freeform::PERMISSION_SUBMISSIONS_MANAGE,
-                $formId
-            )
-        );
-
-        $canRead = PermissionHelper::checkPermission(Freeform::PERMISSION_SUBMISSIONS_READ);
-        $canReadSpecific = PermissionHelper::checkPermission(
-            PermissionHelper::prepareNestedPermission(
-                Freeform::PERMISSION_SUBMISSIONS_READ,
-                $formId
-            )
-        );
-
-        if (!$canRead && !$canReadSpecific && !$canManage && !$canManageSpecific) {
-            throw new AccessDeniedHttpException('User is not permitted to perform this action');
-        }
+        $this->exportProfiles->requireReadableForm($form->getId(), currentSite: true);
 
         $formatting = $post['formatting'] ?? ExportFormatting::normalize($settings->formatting);
         if (!ExportFormatting::isValid($formatting)) {

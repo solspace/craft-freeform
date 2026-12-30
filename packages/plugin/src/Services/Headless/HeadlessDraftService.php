@@ -15,8 +15,6 @@ use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Records\SavedFormRecord;
 
-use function CraftCms\Cms\renderString;
-
 /**
  * Headless save-and-continue using the same encrypted SavedFormRecord storage
  * as classic Freeform Save Form.
@@ -116,7 +114,7 @@ class HeadlessDraftService
         return [
             'token' => $token,
             'key' => $key,
-            'resumeUrl' => $this->buildResumeUrl($form, $token, $key),
+            'resumeUrl' => SaveFormsHelper::renderConfiguredRedirectUrl($form, $token, $key),
         ];
     }
 
@@ -192,26 +190,6 @@ class HeadlessDraftService
         }
 
         return true;
-    }
-
-    private function buildResumeUrl(Form $form, string $token, string $key): ?string
-    {
-        $returnUrl = $form->getProperties()->get(SaveFormsHelper::BAG_REDIRECT, '');
-        if (empty($returnUrl)) {
-            $returnUrl = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
-        }
-
-        if (empty($returnUrl)) {
-            return null;
-        }
-
-        $variables = [
-            'form' => $form,
-            'token' => $token,
-            'key' => $key,
-        ];
-
-        return renderString($returnUrl, $variables);
     }
 
     private function cleanupForSession(?string $sessionId): void

@@ -2,7 +2,7 @@
 
 namespace Solspace\Freeform\Bundles\Backup\BatchProcessing;
 
-use Solspace\Freeform\Library\Helpers\FileHelper;
+use Solspace\Freeform\Bundles\Backup\Import\JsonLineReader;
 
 class FileLineProcessor implements BatchProcessInterface
 {
@@ -10,30 +10,26 @@ class FileLineProcessor implements BatchProcessInterface
 
     public function batch(int $size): \Generator
     {
-        $file = fopen($this->filePath, 'r');
-
         $batch = [];
-        $counter = 0;
-        while (($line = fgets($file)) !== false) {
+        $batchBytes = 0;
+        foreach (JsonLineReader::read($this->filePath) as $line) {
             $batch[] = json_decode($line, true);
-            ++$counter;
+            $batchBytes += \strlen($line);
 
-            if ($counter >= $size) {
+            if (\count($batch) >= $size || $batchBytes >= JsonLineReader::MAX_LINE_BYTES) {
                 yield $batch;
                 $batch = [];
-                $counter = 0;
+                $batchBytes = 0;
             }
         }
 
         if (\count($batch)) {
             yield $batch;
         }
-
-        fclose($file);
     }
 
     public function total(): int
     {
-        return FileHelper::countLines($this->filePath);
+        return iterator_count(JsonLineReader::read($this->filePath));
     }
 }

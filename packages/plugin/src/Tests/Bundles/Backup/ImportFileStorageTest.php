@@ -12,6 +12,7 @@ use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Export\FileExportReader;
 use Solspace\Freeform\Bundles\Backup\Export\FreeformFormsExporter;
 use Solspace\Freeform\Bundles\Backup\Import\ImportFileStorage;
+use Solspace\Freeform\Bundles\Backup\Import\JsonLineReader;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Bundles\Notifications\Providers\NotificationsProvider;
 use Solspace\Freeform\Bundles\Rules\RuleProvider;
@@ -108,6 +109,22 @@ class ImportFileStorageTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Import file is missing or expired');
         $this->invoke($this->reader(), 'collectFavorites');
+    }
+
+    public function testOversizedJsonLineIsReportedDuringImport(): void
+    {
+        $line = json_encode(['notes' => str_repeat('a', JsonLineReader::MAX_LINE_BYTES)], \JSON_THROW_ON_ERROR);
+        $this->storage->store('token', $this->createZip(['favorites.jsonl' => $line]));
+        $reader = $this->reader();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Line 1 in favorites.jsonl exceeds the 4 MiB import limit.');
+
+        try {
+            $this->invoke($reader, 'collectFavorites');
+        } finally {
+            $reader->destruct();
+        }
     }
 
     public function testSubmissionExportIncludesSourceMetadataAndReaderAcceptsBothFormats(): void

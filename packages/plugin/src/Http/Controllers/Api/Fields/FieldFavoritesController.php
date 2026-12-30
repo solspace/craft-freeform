@@ -5,17 +5,21 @@ namespace Solspace\Freeform\Http\Controllers\Api\Fields;
 use Illuminate\Http\Request;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Fields\FavoritesProvider;
+use Solspace\Freeform\Bundles\Form\Limiting\LimitedUsers\LimitedUserChecker;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\ErrorCollection;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Persistence\SoftRecord;
 use Solspace\Freeform\Models\Eloquent\FavoriteFieldRepository;
 use Solspace\Freeform\Records\FavoriteFieldRecord;
 use Solspace\Freeform\Records\SoftFavoriteFieldRecord;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 use function CraftCms\Cms\craftAuth;
 
@@ -28,9 +32,7 @@ use function CraftCms\Cms\craftAuth;
  *  `POST freeform/api/native/fields/favorites/delete` → {@see self::destroy()} body `{id}` 204
  *
  * Mirror Yii {@see FavoritesController}: same validation messages, handle derivation, per-property
- * validators and `{errors}` bodies (update 400, create 405 — kept for parity). No permission gate beyond CP
- * access, as legacy (the builder hides the UI behind the `layout.favoritesManager` limited-user flag) —
- * **decide on a real gate **.
+ * validators and error responses. Writes require form management and the matching Limited Users setting.
  *
  * Behaviour differences vs Yii:
  *  `delete` answers 204 (Yii returned the bare `true` from the action — a `1` body the client ignores);
@@ -50,6 +52,7 @@ final class FieldFavoritesController
     public function __construct(
         private readonly FavoritesProvider $favoritesProvider,
         private readonly PropertyProvider $propertyProvider,
+        private readonly LimitedUserChecker $limitedUsers,
     ) {}
 
     public function index(): Response
@@ -59,6 +62,7 @@ final class FieldFavoritesController
 
     public function store(Request $request): Response
     {
+        $this->requireFavoritePermission('layout.favorite');
         $body = $this->body($request);
 
         $type = $body['typeClass'] ?? null;
@@ -93,6 +97,7 @@ final class FieldFavoritesController
 
     public function update(Request $request): Response
     {
+        $this->requireFavoritePermission('layout.favoritesManager');
         $post = self::parseUpdatePayload($this->body($request));
 
         /** @var array<int, FavoriteFieldRecord|SoftFavoriteFieldRecord> $records */
@@ -132,6 +137,7 @@ final class FieldFavoritesController
 
     public function destroy(Request $request): Response
     {
+        $this->requireFavoritePermission('layout.favoritesManager');
         $id = $this->body($request)['id'] ?? null;
 
         if (is_numeric($id)) {
@@ -214,6 +220,18 @@ final class FieldFavoritesController
         }
 
         return $payload;
+    }
+
+    private function requireFavoritePermission(string $setting): void
+    {
+        $this->requireFreeformPermission(Freeform::PERMISSION_FORMS_ACCESS);
+        $permission = Freeform::PERMISSION_FORMS_MANAGE;
+        if (
+            !$this->limitedUsers->can($setting)
+            || (!PermissionHelper::checkPermission($permission) && !PermissionHelper::checkPermission($permission.':', true))
+        ) {
+            throw new AccessDeniedHttpException('User is not permitted to change favorite fields.');
+        }
     }
 
     /**

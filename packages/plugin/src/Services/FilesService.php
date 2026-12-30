@@ -35,7 +35,6 @@ use CraftCms\Cms\Support\PHP;
 use CraftCms\Cms\Support\Query;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -289,6 +288,15 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return null;
         }
 
+        if (\count($arguments[$handle]) > $field->getFileCount()) {
+            return new FileUploadResponse(null, [
+                Freeform::t('Tried uploading {count} files. Maximum {max} files allowed.', [
+                    'count' => \count($arguments[$handle]),
+                    'max' => $field->getFileCount(),
+                ]),
+            ]);
+        }
+
         $beforeUploadEvent = app(FreeformDispatcher::class)->dispatch(new BeforeUploadEvent($field));
         if (!$beforeUploadEvent->isValid) {
             return null;
@@ -346,7 +354,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
                 }
 
                 if (!empty($fileUpload['fileData'])) {
-                    $tempPath = $this->moveToBase64FileTempFolder($fileUpload, $extension);
+                    $tempPath = $this->moveToBase64FileTempFolder($fileUpload, $extension, $field->getMaxFileSizeBytes());
                 } else {
                     $tempPath = AssetsHelper::tempFilePath($extension);
                     $remoteFileDownloader->download(
@@ -404,9 +412,9 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
 
     public function extractBase64String(array $fileUpload): ?array
     {
-        $fileDataString = Arr::pull($fileUpload, 'fileData');
+        $fileDataString = $fileUpload['fileData'] ?? null;
 
-        if (preg_match('/^data:((?<type>[a-z0-9]+\/[a-z0-9\+\.\-]+);)?base64,(?<data>.+)/i', $fileDataString, $matches)) {
+        if (\is_string($fileDataString) && preg_match('/^data:((?<type>[a-z0-9]+\/[a-z0-9\+\.\-]+);)?base64,(?<data>.+)$/isD', $fileDataString, $matches)) {
             return $matches;
         }
 
@@ -441,17 +449,50 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
     /**
      * @throws Exception
      */
-    public function moveToBase64FileTempFolder(array $fileUpload, string $extension): string
+    public function moveToBase64FileTempFolder(array $fileUpload, string $extension, ?int $maxBytes = null): string
     {
         $matches = $this->extractBase64String($fileUpload);
 
-        $fileData = base64_decode($matches['data']);
+        $fileData = $this->decodeBase64Upload($matches['data'] ?? '', $maxBytes);
 
         $tempPath = AssetsHelper::tempFilePath($extension);
 
-        file_put_contents($tempPath, $fileData);
+        if (\strlen($fileData) !== @file_put_contents($tempPath, $fileData)) {
+            if (is_file($tempPath)) {
+                unlink($tempPath);
+            }
+
+            throw new \RuntimeException(Freeform::t('Could not write the uploaded file.'));
+        }
 
         return $tempPath;
+    }
+
+    public function decodeBase64Upload(string $encoded, ?int $maxBytes = null): string
+    {
+        if (null !== $maxBytes) {
+            $encodedLimit = (int) ceil($maxBytes / 3) * 4;
+            if (\strlen($encoded) > $encodedLimit) {
+                $encoded = str_replace([' ', "\t", "\r", "\n"], '', $encoded);
+            }
+            if (\strlen($encoded) > $encodedLimit) {
+                throw new \InvalidArgumentException(Freeform::t('File exceeds the maximum upload size of {maxFileSize}KB.', [
+                    'maxFileSize' => $maxBytes / 1024,
+                ]));
+            }
+        }
+
+        $data = base64_decode($encoded, true);
+        if (false === $data || '' === $data) {
+            throw new \InvalidArgumentException(Freeform::t('Invalid file data provided'));
+        }
+        if (null !== $maxBytes && \strlen($data) > $maxBytes) {
+            throw new \InvalidArgumentException(Freeform::t('File exceeds the maximum upload size of {maxFileSize}KB.', [
+                'maxFileSize' => $maxBytes / 1024,
+            ]));
+        }
+
+        return $data;
     }
 
     /**

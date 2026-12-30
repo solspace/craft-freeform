@@ -72,7 +72,7 @@ class HeadlessResponseHelper
     public function profileManifestCacheHeaders(HeadlessProfile $profile): array
     {
         return [
-            'Cache-Control' => $profile->cache,
+            'Cache-Control' => $profile->getCacheControl(),
             'Vary' => 'Origin',
         ];
     }

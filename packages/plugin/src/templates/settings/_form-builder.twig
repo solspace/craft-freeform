@@ -134,12 +134,12 @@
         label: "Allowed Upload Volumes"|t('freeform'),
         instructions: "Choose the volumes available as upload destinations in the form builder."|t('freeform'),
         id: 'allowedUploadVolumes',
-        name: 'settings[allowedUploadVolumes]',
+        name: currentUser.admin ? 'settings[allowedUploadVolumes]' : null,
         values: settings.allowedUploadVolumes == 'none' ? [] : settings.allowedUploadVolumes,
         options: uploadVolumeOptions,
         showAllOption: true,
         errors: settings.errors().get('allowedUploadVolumes'),
-        disabled: readOnly,
+        disabled: readOnly or not currentUser.admin,
     }) }}
 
     <craft-callout variant="info" appearance="plain" inline>

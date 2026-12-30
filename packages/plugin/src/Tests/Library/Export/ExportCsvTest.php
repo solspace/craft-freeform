@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Tests\Library\Export;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
+use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportRawCsv;
 use Solspace\Freeform\Bundles\Export\Objects\FieldDescriptor;
 use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Fields\Implementations\TextareaField;
@@ -13,8 +14,28 @@ use Solspace\Freeform\Fields\Properties\Table\TableLayout;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
 
 #[CoversClass(ExportCsv::class)]
+#[CoversClass(ExportRawCsv::class)]
 class ExportCsvTest extends BaseExportTestingCase
 {
+    public function testStandardCsvProtectsSpreadsheetTextAndRawCsvKeepsLiteralValues(): void
+    {
+        $descriptors = (new FieldDescriptorCollection())->add(new FieldDescriptor('title', 'Contact'));
+        $value = '+1 204 555 0110';
+        $this->generateSubmissions([['title' => $value]]);
+
+        (new ExportCsv($this->formMock, $this->queryMock, $descriptors))->export($this->resourceMock);
+        rewind($this->resourceMock);
+        self::assertSame(['Contact'], fgetcsv($this->resourceMock, escape: ''));
+        self::assertSame(["\t".$value], fgetcsv($this->resourceMock, escape: ''));
+
+        ftruncate($this->resourceMock, 0);
+        rewind($this->resourceMock);
+        (new ExportRawCsv($this->formMock, $this->queryMock, $descriptors))->export($this->resourceMock);
+        rewind($this->resourceMock);
+        self::assertSame(['Contact'], fgetcsv($this->resourceMock, escape: '\\'));
+        self::assertSame([$value], fgetcsv($this->resourceMock, escape: '\\'));
+    }
+
     public function testEmptyExport(): void
     {
         $exporter = new ExportCsv($this->formMock, $this->queryMock, new FieldDescriptorCollection());

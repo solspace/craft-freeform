@@ -69,10 +69,8 @@ class ManifestService
             ];
         }
 
-        $manifest['cache'] = [
-            'visibility' => str_contains($profile->cache, 'no-store') ? 'private' : 'public',
-            'maxAge' => str_contains($profile->cache, 'no-store') ? 0 : 300,
-        ];
+        $noStore = str_contains($profile->getCacheControl(), 'no-store');
+        $manifest['cache'] = ['visibility' => $noStore ? 'private' : 'public', 'maxAge' => $noStore ? 0 : 300];
 
         return $manifest;
     }

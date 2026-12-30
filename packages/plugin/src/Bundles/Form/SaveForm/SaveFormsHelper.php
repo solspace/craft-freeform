@@ -6,6 +6,8 @@ use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Records\SavedFormRecord;
 
+use function CraftCms\Cms\renderString;
+
 class SaveFormsHelper
 {
     public const BAG_KEY_LOADED = 'savedSessionLoaded';
@@ -18,6 +20,28 @@ class SaveFormsHelper
 
     public const QUERY_TOKEN = 'session-token';
     public const QUERY_KEY = 'key';
+
+    public static function renderConfiguredRedirectUrl(Form $form, string $token, string $key): ?string
+    {
+        $override = $form->getProperties()->get(self::BAG_REDIRECT, '');
+        if (\is_string($override) && '' !== trim($override)) {
+            // A runtime override can include request data, so expand only the supported placeholders.
+            $values = ['token' => $token, 'key' => $key, 'form.handle' => $form->getHandle()];
+
+            return preg_replace_callback(
+                '/(?<!\{)(?:\{\s*(token|key|form\.handle)\s*\}|\{\{\s*(token|key|form\.handle)\s*\}\})(?!\})/',
+                static fn (array $match): string => rawurlencode($values[$match[2] ?? $match[1]]),
+                trim($override),
+            );
+        }
+
+        $template = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
+        if ('' === trim($template)) {
+            return null;
+        }
+
+        return renderString($template, ['form' => $form, 'token' => $token, 'key' => $key]);
+    }
 
     public static function isLoaded(Form $form): bool
     {

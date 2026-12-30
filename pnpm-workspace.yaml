@@ -7,14 +7,16 @@ engineStrict: true
 
 overrides:
   "monaco-editor>dompurify": "3.5.0"
-  "brace-expansion": "5.0.12"
+  "brace-expansion": "5.1.6"
   "immutable": "5.1.9"
   "shell-quote": "1.11.0"
   "source-map-js": "1.2.2"
   "follow-redirects": "1.16.2"
   "glob": "14.0.6"
-  "minimatch": "11.0.10"
+  "minimatch": "11.0.25"
   "undici": "8.12.2"
+  "jsdom>parse5": "8.1.1"
+  "recharts>es-toolkit": "1.53.1"
 
 onlyBuiltDependencies:
   - "@parcel/watcher"

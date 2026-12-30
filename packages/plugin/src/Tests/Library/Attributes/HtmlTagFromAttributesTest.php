@@ -11,6 +11,38 @@ use Solspace\Freeform\Library\Attributes\Attributes;
 #[CoversClass(Attributes::class)]
 class HtmlTagFromAttributesTest extends TestCase
 {
+    public function testRendersLegacyCustomAttributeNames(): void
+    {
+        $attributes = new Attributes([
+            ' data-example ' => 'demo',
+            'invalid name' => 'ignored',
+            '   ' => 'ignored',
+            ':class' => 'binding',
+        ]);
+
+        self::assertSame(' data-example="demo" :class="binding"', (string) $attributes);
+        self::assertSame(
+            '<input data-example="demo" :class="binding">',
+            Html::tag('input', '', $attributes->toHtmlTagArray()),
+        );
+    }
+
+    public function testNormalizesAttributeNamesAfterTwigRendering(): void
+    {
+        $attributes = new Attributes([
+            ' {{ attributeName }} ' => 'demo',
+            '{{ invalidName }}' => 'ignored',
+        ]);
+
+        self::assertSame(
+            ['data-example' => 'demo'],
+            $attributes->toHtmlTagArray([
+                'attributeName' => 'data-example',
+                'invalidName' => 'invalid name',
+            ]),
+        );
+    }
+
     public function testConvertsAttributesWhenUsingToHtmlTag(): void
     {
         $attributes = new Attributes();

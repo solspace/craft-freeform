@@ -35,6 +35,15 @@ class FilesServiceTest extends TestCase
         $_POST = $this->originalPost;
     }
 
+    public function testBase64UploadHonorsTheDecodedSizeLimit(): void
+    {
+        $files = new FilesService();
+        self::assertSame('ab', $files->decodeBase64Upload('YWI=', 2));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $files->decodeBase64Upload('YWJj', 2);
+    }
+
     #[DataProvider('uploadProvider')]
     public function testUploadRestrictionsWithoutFormValidation(
         string $name,

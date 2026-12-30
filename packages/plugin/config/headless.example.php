@@ -40,11 +40,16 @@ return [
          */
 
         // Named manifest profiles (explicit, never inferred from integrations).
+        // After authorizing the caller, trusted Craft server code can use
+        // app(\Solspace\Freeform\Services\Headless\Profile\ProfileContextToken::class)
+        //     ->issue('event-edit', ['eventId' => 42]).
+        // Send the result as X-Freeform-Context with the same site and properties
+        // for manifest and submit requests. The token expires after 30 minutes.
         'profiles' => [
             'event-edit' => [
                 'form' => 'event',
                 'requiresAuth' => true,
-                'requiresSignedToken' => false, // When true, requires X-Freeform-Context / context.token (crypto verify Phase 2)
+                'requiresSignedToken' => false,
                 'contextProvider' => null, // EventEditContext::class
                 'allowSubmit' => true,
                 'cache' => 'private, no-store',

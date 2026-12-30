@@ -7,6 +7,7 @@ use CraftCms\Cms\Support\Facades\ProjectConfig;
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Export\Collections\FieldDescriptorCollection;
 use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportCsv;
+use Solspace\Freeform\Bundles\Export\Implementations\Csv\ExportRawCsv;
 use Solspace\Freeform\Bundles\Export\Implementations\Excel\ExportExcel;
 use Solspace\Freeform\Bundles\Export\Implementations\Json\ExportJson;
 use Solspace\Freeform\Bundles\Export\Implementations\Text\ExportText;
@@ -25,6 +26,7 @@ use Solspace\Freeform\Library\Configuration\ExportFormatting;
 use Solspace\Freeform\Library\DataObjects\ExportSettings;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
+use Solspace\Freeform\Library\Helpers\SitesHelper;
 use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
 use Solspace\Freeform\Models\Eloquent\ExportProfileRepository;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
@@ -32,6 +34,7 @@ use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Records\Pro\ExportProfileRecord;
 use Solspace\Freeform\Records\Pro\ExportSettingRecord;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -80,7 +83,8 @@ class ExportProfilesService
 
             $event
                 ->addExporter('excel', ExportExcel::class)
-                ->addExporter('csv', ExportCsv::class)
+                ->addExporter(ExportCsv::TYPE, ExportCsv::class)
+                ->addExporter(ExportRawCsv::TYPE, ExportRawCsv::class)
                 ->addExporter('json', ExportJson::class)
                 ->addExporter('xml', ExportXml::class)
                 ->addExporter('text', ExportText::class)
@@ -102,6 +106,36 @@ class ExportProfilesService
         }
 
         return $types;
+    }
+
+    /** @return list<int> */
+    public function getReadableFormIds(): array
+    {
+        $forms = Freeform::getInstance()->forms;
+        $allowed = array_map('intval', $forms->getAllowedReadFormIds());
+        if (!SitesHelper::isEnabled()) {
+            return array_values($allowed);
+        }
+
+        $sites = SitesHelper::getEditableSiteHandles();
+        if (!$sites) {
+            return [];
+        }
+
+        $formIds = array_map(static fn (Form $form) => $form->getId(), $forms->getAllForms(sites: $sites));
+
+        return array_values(array_intersect($allowed, $formIds));
+    }
+
+    public function requireReadableForm(?int $formId, bool $currentSite = false): void
+    {
+        if (!\in_array($formId, $this->getReadableFormIds(), true)) {
+            throw new AccessDeniedHttpException('User is not permitted to read submissions for this form.');
+        }
+
+        if ($currentSite && SitesHelper::isEnabled() && !\in_array(SitesHelper::getCurrentCpPageSiteHandle(), SitesHelper::getEditableSiteHandles() ?? [], true)) {
+            throw new AccessDeniedHttpException('User is not permitted to export submissions for this site.');
+        }
     }
 
     public function getAllowedExporterTypes(ExportProfileModel $profile): array

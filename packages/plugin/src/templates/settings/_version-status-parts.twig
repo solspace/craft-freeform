@@ -40,6 +40,7 @@
     {% set patch = item.criticalPatch ?? null %}
     {% set support = item.support ?? '' %}
     {% set compatibility = item.compatibility ?? '' %}
+    {% set useGenericDatabaseStatus = key == 'database' and not patch and state in ['checking', 'unknown'] %}
     {% set attentionStyles = ['is-critical', 'is-enabled'] %}
     {% if patch %}
         <a class="ff-checkup-status is-critical" href="{{ patch.advisory }}" data-version-result>
@@ -63,7 +64,7 @@
         {% endif %}
     {% endif %}
     {% for kind in [support, compatibility] %}
-        {% if statuses[kind] is defined %}
+        {% if statuses[kind] is defined and not (useGenericDatabaseStatus and kind in ['unknownSupport', 'unverified']) %}
             {% set detail = statuses[kind] %}
             <span class="ff-checkup-status {{ detail.style }}"{% if kind == support %} data-version-result{% endif %}{% if attentionOnly and detail.style not in attentionStyles and kind not in ['unknownSupport', 'unverified'] %} hidden{% endif %}>
                 {{ statusIcon.icon(detail.icon) }}

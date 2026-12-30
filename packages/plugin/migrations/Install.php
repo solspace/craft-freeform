@@ -83,6 +83,10 @@ class Install extends StreamlinedInstallMigration
                 ->addField('handle', $this->string(100)->notNull()->unique())
                 ->addField('spamBlockCount', $this->integer()->unsigned()->notNull()->defaultValue(0))
                 ->addField('metadata', $this->longText())
+                ->addField('returnUrlAllowedOrigins', $this->text())
+                ->addField('legacyReturnUrlSource', $this->char(64))
+                ->addField('allowAdvancedReturnUrlTwig', $this->boolean()->notNull()->defaultValue(false))
+                ->addField('allowAdvancedSaveRedirectTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('order', $this->integer())
                 ->addIndex(['order'])
                 ->addField('createdByUserId', $this->integer())
@@ -195,6 +199,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('autoText', $this->boolean()->notNull()->defaultValue(true))
                 ->addField('includeAttachments', $this->boolean()->defaultValue(true))
                 ->addField('presetAssets', $this->string(255))
+                ->addField('allowAdvancedTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('sortOrder', $this->integer())
                 ->addIndex(['formId'], false, name: 'formId')
                 ->addForeignKey('formId', 'freeform_forms', 'id', ForeignKey::CASCADE)
@@ -206,6 +211,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('handle', $this->string()->notNull())
                 ->addField('description', $this->text())
                 ->addField('content', $this->longText()->notNull())
+                ->addField('allowAdvancedTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addIndex(['handle'], true, name: 'handle'),
 
             (new Table('freeform_integrations'))
@@ -514,6 +520,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('description', $this->text())
                 ->addField('fileName', $this->text()->notNull())
                 ->addField('body', $this->longText()->notNull())
+                ->addField('advancedTwigFingerprint', $this->string(64))
                 ->addField('sortOrder', $this->integer()->notNull()->defaultValue(0)),
 
             (new Table('freeform_ab_tests'))

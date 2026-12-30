@@ -148,8 +148,8 @@ class MailerTemplateErrorsTest extends TestCase
     {
         $notification = $this->notification();
         $notification->wrapperId = 1;
-        $wrapper = $this->createStub(NotificationWrapperRecord::class);
-        $wrapper->method('__get')->with('content')->willReturn('{% set address = person@example.com %}');
+        $wrapper = new NotificationWrapperRecord();
+        $wrapper->content = '{% set address = person@example.com %}';
         $this->wrappers->method('getById')->with(1)->willReturn($wrapper);
 
         $this->expectException(SyntaxError::class);
@@ -202,8 +202,8 @@ class MailerTemplateErrorsTest extends TestCase
         $notification->body = 'Contact: person@example.com';
         $notification->textBody = 'Contact: person@example.com';
         $notification->wrapperId = 1;
-        $wrapper = $this->createStub(NotificationWrapperRecord::class);
-        $wrapper->method('__get')->with('content')->willReturn('<main>{{ emailBody }}</main>');
+        $wrapper = new NotificationWrapperRecord();
+        $wrapper->content = '<main>{{ emailBody }}</main>';
         $this->wrappers->method('getById')->willReturn($wrapper);
 
         $message = $this->mailer->compileMessage($notification, []);

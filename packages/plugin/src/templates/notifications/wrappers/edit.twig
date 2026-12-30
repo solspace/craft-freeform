@@ -66,6 +66,15 @@
 
         <hr>
 
+        {% include 'freeform/_components/admin-security-switch' with {
+            label: 'Allow advanced Twig'|t('freeform'),
+            instructions: 'Enable full Craft Twig for this email wrapper.'|t('freeform'),
+            id: 'allowAdvancedTwig',
+            name: 'allowAdvancedTwig',
+            enabled: allowAdvancedTwig,
+            canChange: canChangeAdvancedTwig,
+        } only %}
+
         {{ forms.textareaFieldHtml({
             label: "HTML Content"|t('freeform'),
             instructions: "The HTML content that wraps the email notification. Include `{{ emailBody }}` where you want the notification content to appear."|t('freeform'),
@@ -73,12 +82,15 @@
             class: "code",
             rows: 14,
             name: "content",
-            value: wrapper.getAttribute('content'),
+            value: twigSource.content,
+            readonly: twigReadOnly.content,
             errors: wrapper.getErrors("content"),
             required: true,
         })|raw }}
 
-        <div id="editor" data-freeform-template-editor data-input="content" data-ace-mode="twig" data-ace-theme="textmate" data-ace-block-padding="10" data-ace-wrap data-label="{{ "HTML Content"|t('freeform') }}" hidden></div>
+        {% if not twigReadOnly.content %}
+            <div id="editor" data-freeform-template-editor data-input="content" data-ace-mode="twig" data-ace-theme="textmate" data-ace-block-padding="10" data-ace-wrap data-label="{{ "HTML Content"|t('freeform') }}" hidden></div>
+        {% endif %}
 
     </div>
 

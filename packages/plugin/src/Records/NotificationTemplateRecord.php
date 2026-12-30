@@ -185,7 +185,7 @@ class NotificationTemplateRecord extends Record
 
     public function isFileBasedTemplate(): bool
     {
-        return (bool) $this->getAttribute('filepath');
+        return null !== $this->filepath && '' !== $this->filepath;
     }
 
     public function getFromName(): string
@@ -250,6 +250,9 @@ class NotificationTemplateRecord extends Record
     public function getPresetAssets(): array|string|null
     {
         $presetAssets = $this->getAttribute('presetAssets');
+        if (\is_array($presetAssets)) {
+            return $presetAssets;
+        }
         if ($presetAssets) {
             if (TwigHelper::isTwigValue($presetAssets)) {
                 return $presetAssets;

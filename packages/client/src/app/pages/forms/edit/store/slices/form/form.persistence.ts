@@ -31,8 +31,14 @@ const persist: SaveSubscriber = (_, data) => {
 
 const handleErrors: ErrorsSubscriber = (_, { dispatch, response }) => {
   const errors = response.errors?.form as FormErrors;
+  const pageErrors = Object.fromEntries(
+    Object.entries(response.errors?.pages ?? {}).map(([uid, fields]) => [
+      `page:${uid}`,
+      fields,
+    ]),
+  ) as FormErrors;
   dispatch(formActions.clearErrors());
-  dispatch(formActions.setErrors(errors));
+  dispatch(formActions.setErrors({ ...errors, ...pageErrors }));
 
   const permissions = response.errors?.permissions as
     | { allowHeadlessAccess?: string[] }

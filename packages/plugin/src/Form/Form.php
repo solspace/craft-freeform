@@ -329,6 +329,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     private ?string $siteUid = null;
     private ?string $siteName = null;
     private ?string $siteHandle = null;
+    private ?string $legacyReturnUrlSource = null;
 
     public function __construct(
         array $config,
@@ -356,6 +357,11 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         $this->siteUid = $config['siteUid'] ?? null;
         $this->siteName = $config['siteName'] ?? null;
         $this->siteHandle = $config['siteHandle'] ?? null;
+        $this->legacyReturnUrlSource = $config['legacyReturnUrlSource'] ?? null;
+        $behavior = $settings->getBehavior();
+        $behavior->returnUrlAllowedOrigins = (string) ($config['returnUrlAllowedOrigins'] ?? '');
+        $behavior->allowAdvancedReturnUrlTwig = (bool) ($config['allowAdvancedReturnUrlTwig'] ?? false);
+        $behavior->allowAdvancedSaveRedirectTwig = (bool) ($config['allowAdvancedSaveRedirectTwig'] ?? false);
 
         $this->dispatcher()->dispatch(new FormLoadedEvent($this));
     }
@@ -516,6 +522,19 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     public function getReturnUrl(): string
     {
         return $this->getSettings()->getBehavior()->returnUrl;
+    }
+
+    #[Ignore]
+    public function getLegacyReturnUrlSource(): ?string
+    {
+        return $this->legacyReturnUrlSource;
+    }
+
+    #[Ignore]
+    public function allowsAdvancedSaveRedirectTwig(): bool
+    {
+        return $this->settings->getBehavior()->allowAdvancedSaveRedirectTwig
+            && Freeform::getInstance()->settings->getSettingsModel()->getAdvancedSaveRedirectTwigEnabled();
     }
 
     public function getAnchor(): string

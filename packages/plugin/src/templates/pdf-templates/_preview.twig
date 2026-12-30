@@ -16,6 +16,8 @@
 {% endfor %}
 <dialog id="pdf-preview-dialog"
     data-translations="{{ previewMessages|json_encode }}"
+    data-template-id="{{ template.getAttribute('id') }}"
+    data-advanced-twig="{{ template.isAdvancedTwigApproved() ? '1' : '0' }}"
     data-token-name="{{ config('session.csrf_token_name', '_token') }}"
     data-token="{{ csrf_token() }}"
     data-submissions-url="{{ cpUrl('freeform/notifications/pdf-templates/preview-submissions') }}"
@@ -23,7 +25,7 @@
     <div class="pdf-preview-header">
         <div>
             <h2 id="pdf-preview-heading">{{ 'Preview PDF'|t('freeform') }}</h2>
-            <p class="light">{{ 'Preview your current template, including unsaved changes, with an existing submission.'|t('freeform') }}</p>
+            <p class="light">{{ 'Preview this template with an existing submission. Save changes before previewing advanced Twig.'|t('freeform') }}</p>
         </div>
         <craft-button type="button" variant="outline" id="pdf-preview-close">{{ 'Close'|t('freeform') }}</craft-button>
     </div>
@@ -286,6 +288,8 @@
             const previewBody = new URLSearchParams();
             previewBody.set('formId', form.value);
             previewBody.set('submissionId', submission.value);
+            previewBody.set('templateId', dialog.dataset.templateId);
+            previewBody.set('advancedTwig', document.querySelector('input[name="advancedTwig"]')?.value ?? dialog.dataset.advancedTwig);
             previewBody.set('fileName', document.querySelector('[name="fileName"]').value);
             previewBody.set('body', typeof ace !== 'undefined' && document.getElementById('editor') ? ace.edit('editor').getValue() : document.querySelector('textarea[name=body]').value);
             previewBody.set(dialog.dataset.tokenName, dialog.dataset.token);

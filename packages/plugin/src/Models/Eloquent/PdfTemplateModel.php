@@ -48,6 +48,7 @@ class PdfTemplateModel extends BaseModel
         'description',
         'fileName',
         'body',
+        'advancedTwigFingerprint',
         'sortOrder',
     ];
 

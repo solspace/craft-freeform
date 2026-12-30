@@ -14,6 +14,7 @@ import type React from "react";
 import { useSelector } from "react-redux";
 
 import { ConfiguredHeadlessAccess } from "./configured-headless-access";
+import { RedirectSecurityField } from "./redirect-security-field";
 
 type Props = {
   definition: FormSettingNamespace;
@@ -58,6 +59,17 @@ export const FieldComponent: React.FC<Props> = ({ definition, property }) => {
   const errors: string[] | undefined =
     formErrors?.[namespace]?.[property.handle];
 
+  if (property.flags?.includes("admin-sensitive")) {
+    return (
+      <RedirectSecurityField
+        property={property}
+        value={value}
+        updateValue={generateUpdateHandler(property)}
+        errors={errors}
+      />
+    );
+  }
+
   if (namespace === "general" && property.handle === "allowHeadlessAccess") {
     const { canManageHeadlessAccess, configuredHeadlessForms } =
       config.metadata.freeform;
@@ -79,10 +91,31 @@ export const FieldComponent: React.FC<Props> = ({ definition, property }) => {
     }
   }
 
+  const isReturnUrl =
+    namespace === "behavior" && property.handle === "returnUrl";
+  const readOnlyReturnUrl =
+    isReturnUrl &&
+    context.allowAdvancedReturnUrlTwig &&
+    typeof value === "string" &&
+    /\{[{%#]/.test(value) &&
+    !value.includes("{#freeform:basic#}") &&
+    !config.metadata.freeform.canEditAdvancedRedirectTwig;
+
   return (
     <FormComponent
-      value={value}
-      property={property}
+      value={
+        isReturnUrl && typeof value === "string"
+          ? value.replaceAll("{#freeform:basic#}", "")
+          : value
+      }
+      property={
+        readOnlyReturnUrl
+          ? {
+              ...property,
+              flags: [...(property.flags ?? []), "as-readonly-in-instance"],
+            }
+          : property
+      }
       updateValue={generateUpdateHandler(property)}
       errors={errors}
       context={context}

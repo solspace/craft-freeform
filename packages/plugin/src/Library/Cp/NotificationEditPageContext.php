@@ -25,7 +25,7 @@ final class NotificationEditPageContext
     {
         $presetAssets = $record->getPresetAssets();
 
-        // Show Preset Assets field by default, but when we are using a file-based template, we do extra checks
+        // Keep a saved Twig asset expression intact when the form posts asset selections.
         $showPresetAssets = self::showPresetAssets($record->isFileBasedTemplate(), $presetAssets);
 
         [$resolved, $pdfTemplates] = PdfTemplateRepository::gate()->attempt(
@@ -77,7 +77,8 @@ final class NotificationEditPageContext
         }
 
         $types = self::sharedStorageTypes($settings);
-        if (!$settings->allowFileTemplateEdit || !$settings->getAbsoluteEmailTemplateDirectory()) {
+        if (!$settings->allowFileTemplateEdit || !$settings->getAbsoluteEmailTemplateDirectory()
+            || (!PermissionHelper::isAdmin() && !$settings->allowDelegatedAdvancedTwigEditing)) {
             $types = array_values(array_diff($types, [Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES]));
         }
 
@@ -85,13 +86,12 @@ final class NotificationEditPageContext
     }
 
     /**
-     * File-based templates hide the Preset Assets field when its value is a Twig expression instead of a list of
-     * numeric asset ids (a hidden field holds the value instead).
+     * Hide the asset picker for saved Twig expressions. File metadata can also contain a list of expressions.
      */
     public static function showPresetAssets(bool $isFileBased, mixed $presetAssets): bool
     {
         if (!$isFileBased) {
-            return true;
+            return !\is_string($presetAssets);
         }
 
         if (!\is_array($presetAssets)) {

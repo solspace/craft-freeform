@@ -5,10 +5,12 @@ namespace Solspace\Freeform\Bundles\Backup;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\DTO\Form;
 use Solspace\Freeform\Bundles\Backup\DTO\FreeformDataset;
+use Solspace\Freeform\Bundles\Backup\DTO\ImportStrategy;
 use Solspace\Freeform\Bundles\Backup\DTO\Layout;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\Form\FormLayoutRecord;
@@ -36,6 +38,11 @@ final class BackupImportPermissions
             $existing = FormRecord::findOne(['uid' => $form->uid]);
             if ($existing) {
                 PermissionHelper::requireFormManagePermission((int) $existing->id);
+                if (ImportStrategy::TYPE_SKIP !== $dataset->getStrategy()?->forms
+                    && ($existing->allowAdvancedReturnUrlTwig || $existing->allowAdvancedSaveRedirectTwig || $existing->returnUrlAllowedOrigins)
+                    && !NotificationTemplateTwig::canEditAdvancedSource()) {
+                    throw new AccessDeniedHttpException('Replacing a form with approved redirect settings requires advanced Twig editing access.');
+                }
             } else {
                 PermissionHelper::requirePermission(Freeform::PERMISSION_FORMS_CREATE);
             }
@@ -89,7 +96,8 @@ final class BackupImportPermissions
         }
 
         foreach ($templates?->getNotification() ?? [] as $template) {
-            if ($template->isFile && !PermissionHelper::isAdmin() && !Freeform::getInstance()->getSettings()->allowFileTemplateEdit) {
+            if ($template->isFile && !PermissionHelper::isAdmin()
+                && (!Freeform::getInstance()->getSettings()->allowFileTemplateEdit || !Freeform::getInstance()->getSettings()->allowDelegatedAdvancedTwigEditing)) {
                 throw new AccessDeniedHttpException('You do not have permission to import file-based notification templates.');
             }
         }

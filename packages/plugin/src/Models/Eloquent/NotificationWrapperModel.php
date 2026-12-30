@@ -47,6 +47,7 @@ class NotificationWrapperModel extends BaseModel
         'handle',
         'description',
         'content',
+        'allowAdvancedTwig',
     ];
 
     #[\Override]
@@ -54,6 +55,7 @@ class NotificationWrapperModel extends BaseModel
     {
         return [
             'id' => 'integer',
+            'allowAdvancedTwig' => 'boolean',
         ];
     }
 }

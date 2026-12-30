@@ -4,6 +4,8 @@ namespace Solspace\Freeform\Bundles\Form\SaveForm;
 
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Records\SavedFormRecord;
 
 use function CraftCms\Cms\renderString;
@@ -37,6 +39,21 @@ class SaveFormsHelper
 
         $template = $form->getCurrentPage()->getButtons()->getSaveRedirectUrl();
         if ('' === trim($template)) {
+            return null;
+        }
+
+        $values = ['token' => $token, 'key' => $key, 'form.handle' => $form->getHandle()];
+        if (BasicTwig::isBasic($template)) {
+            return FormTemplateTwig::render(SaveRedirectTwig::render($template, $values), [
+                'form' => $form,
+                'token' => rawurlencode($token),
+                'key' => rawurlencode($key),
+            ]);
+        }
+        if (!SaveRedirectTwig::requiresAdvancedTwig($template)) {
+            return SaveRedirectTwig::render($template, $values);
+        }
+        if (!$form->allowsAdvancedSaveRedirectTwig()) {
             return null;
         }
 

@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Library\Templates;
 
+use Solspace\Freeform\Attributes\Property\Implementations\Options\Option;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Form\Form;
@@ -25,6 +26,12 @@ final class FormTemplateTwig
     public static function prepareContext(array $variables): array
     {
         return array_map([self::class, 'project'], $variables);
+    }
+
+    public static function validate(string $source): void
+    {
+        $template = self::environment(false)->createTemplate($source, '__string_template__freeform_text');
+        $template->unwrap()->checkSecurity();
     }
 
     private static function environment(bool $escapeHtml): Environment
@@ -78,6 +85,7 @@ final class FormTemplateTwig
                 'sourceUrl' => $value->sourceUrl,
             ],
             $value instanceof FieldInterface => new TemplateFieldValue($value, self::project($value->getValue())),
+            $value instanceof Option => ['value' => $value->getValue(), 'label' => $value->getLabel(), 'color' => $value->getColor()],
             $value instanceof TemplateFieldValue, $value instanceof TemplateFormValue => $value,
             $value instanceof \DateTimeInterface => \DateTimeImmutable::createFromInterface($value),
             $value instanceof Markup => new Markup((string) $value, 'UTF-8'),

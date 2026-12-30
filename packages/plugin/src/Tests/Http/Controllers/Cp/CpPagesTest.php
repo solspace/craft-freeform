@@ -185,9 +185,10 @@ class CpPagesTest extends TestCase
         );
     }
 
-    public function testPresetAssetsFieldIsHiddenForFileTemplatesWithTwigValues(): void
+    public function testPresetAssetsFieldIsHiddenForTemplatesWithTwigValues(): void
     {
-        self::assertTrue(NotificationEditPageContext::showPresetAssets(false, '{{ twig }}'));
+        self::assertFalse(NotificationEditPageContext::showPresetAssets(false, '{{ twig }}'));
+        self::assertTrue(NotificationEditPageContext::showPresetAssets(false, ['1', 2]));
         self::assertFalse(NotificationEditPageContext::showPresetAssets(true, '{{ twig }}'));
         self::assertFalse(NotificationEditPageContext::showPresetAssets(true, null));
         self::assertTrue(NotificationEditPageContext::showPresetAssets(true, []));

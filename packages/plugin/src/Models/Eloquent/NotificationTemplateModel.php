@@ -86,6 +86,7 @@ class NotificationTemplateModel extends BaseModel
         'autoText',
         'includeAttachments',
         'presetAssets',
+        'allowAdvancedTwig',
         'sortOrder',
     ];
 
@@ -99,6 +100,7 @@ class NotificationTemplateModel extends BaseModel
             'sortOrder' => 'integer',
             'autoText' => 'boolean',
             'includeAttachments' => 'boolean',
+            'allowAdvancedTwig' => 'boolean',
         ];
     }
 }

@@ -256,7 +256,10 @@ class PaymentController
         $behavior = $form->getSettings()->getBehavior();
 
         return match ($behavior->successBehavior) {
-            BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL => $this->renderTwig($behavior->returnUrl, $form) ?: $this->appendStatus($fallbackUrl, 'paid'),
+            BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL => Freeform::getInstance()->forms->renderReturnUrlTwig(
+                $form,
+                renderAdvanced: $this->isolatedTwig->render(...),
+            ) ?: $this->appendStatus($fallbackUrl, 'paid'),
             BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_ENTRY => $this->resolveEntryUrl($behavior) ?: $this->appendStatus($fallbackUrl, 'paid'),
             default => $this->appendStatus($fallbackUrl, 'paid'),
         };

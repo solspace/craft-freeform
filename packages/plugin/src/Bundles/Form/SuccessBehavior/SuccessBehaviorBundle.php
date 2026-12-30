@@ -8,6 +8,7 @@ use Solspace\Freeform\Events\Forms\SubmitResponseEvent;
 use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 
 class SuccessBehaviorBundle extends FeatureBundle
 {
@@ -32,7 +33,7 @@ class SuccessBehaviorBundle extends FeatureBundle
             case BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL:
                 $returnUrl = $this->plugin()->forms->getReturnUrl($form);
 
-                $event->setResponse(redirect($returnUrl));
+                $event->setResponse(redirect($returnUrl ?? $this->reloadUrl()));
 
                 break;
 
@@ -55,8 +56,7 @@ class SuccessBehaviorBundle extends FeatureBundle
             case BehaviorSettings::SUCCESS_BEHAVIOR_LOAD_SUCCESS_TEMPLATE:
             case BehaviorSettings::SUCCESS_BEHAVIOR_RELOAD:
             default:
-                $url = request()->getRequestUri();
-                $event->setResponse(redirect($url));
+                $event->setResponse(redirect($this->reloadUrl()));
 
                 break;
         }
@@ -83,5 +83,14 @@ class SuccessBehaviorBundle extends FeatureBundle
         }
 
         $event->setReturnUrl($entry->getUrl());
+    }
+
+    private function reloadUrl(): string
+    {
+        $uri = request()->getRequestUri();
+
+        return str_starts_with($uri, '/') && !str_starts_with($uri, '//')
+            ? (ReturnUrlPolicy::validateDestination($uri) ?? '/')
+            : '/';
     }
 }

@@ -62,17 +62,27 @@
                 required: true
             })|raw }}
 
-            {{ envFields.autosuggestField({
-                label: "File Name"|t('freeform'),
-                instructions: "The generated file name. Supports Twig variables."|t('freeform'),
-                id: 'fileName',
-                name: 'fileName',
-                suggestEnvVars: true,
-                placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
-                value: template.getAttribute('fileName'),
-                errors: template.getErrors('fileName'),
-                required: true
-            }) }}
+            {% if advancedTwigReadOnly %}
+                {{ forms.textFieldHtml({
+                    label: "File Name"|t('freeform'),
+                    id: 'fileName',
+                    name: 'fileName',
+                    value: template.getAttribute('fileName'),
+                    readonly: true,
+                })|raw }}
+            {% else %}
+                {{ envFields.autosuggestField({
+                    label: "File Name"|t('freeform'),
+                    instructions: "The generated file name. Supports Twig variables."|t('freeform'),
+                    id: 'fileName',
+                    name: 'fileName',
+                    suggestEnvVars: true,
+                    placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
+                    value: template.getAttribute('fileName'),
+                    errors: template.getErrors('fileName'),
+                    required: true
+                }) }}
+            {% endif %}
         </div>
 
         {{ forms.textareaFieldHtml({
@@ -84,6 +94,18 @@
             errors: template.getErrors('description'),
             required: false
         })|raw }}
+
+        {% include 'freeform/_components/admin-security-switch' with {
+            label: 'Allow advanced Twig'|t('freeform'),
+            instructions: 'Enables Craft Twig for the PDF body and filename. Save changes before previewing an advanced template.'|t('freeform'),
+            id: 'advancedTwig',
+            name: 'advancedTwig',
+            enabled: template.isAdvancedTwigApproved(),
+            canChange: canChangeAdvancedTwig,
+        } only %}
+        {% if advancedTwigReadOnly %}
+            <p class="light">{{ 'An administrator can edit the advanced Twig in this template’s body and filename.'|t('freeform') }}</p>
+        {% endif %}
 
         <hr>
 
@@ -97,9 +119,12 @@
             value: template.getAttribute('body'),
             errors: template.getErrors("body"),
             required: false,
+            readonly: advancedTwigReadOnly,
         })|raw }}
 
-        <div id="editor" data-freeform-template-editor data-input="body" data-ace-mode="html" data-ace-theme="textmate" data-ace-block-padding="10" data-ace-wrap data-label="{{ "PDF Body (HTML)"|t('freeform') }}" hidden></div>
+        {% if not advancedTwigReadOnly %}
+            <div id="editor" data-freeform-template-editor data-input="body" data-ace-mode="html" data-ace-theme="textmate" data-ace-block-padding="10" data-ace-wrap data-label="{{ "PDF Body (HTML)"|t('freeform') }}" hidden></div>
+        {% endif %}
 
     </div>
 

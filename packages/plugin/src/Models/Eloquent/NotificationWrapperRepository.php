@@ -31,6 +31,7 @@ class NotificationWrapperRepository
         'handle',
         'description',
         'content',
+        'allowAdvancedTwig',
         'dateCreated',
         'dateUpdated',
         'uid',

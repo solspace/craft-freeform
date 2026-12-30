@@ -44,12 +44,14 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\PreviewState;
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
 use Solspace\Freeform\Models\Eloquent\FormRepository;
 use Solspace\Freeform\Records\Form\FormSiteRecord;
 use Solspace\Freeform\Records\FormRecord;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
-use Twig\Error\LoaderError;
-use Twig\Error\SyntaxError;
+use Twig\Error\Error as TwigError;
 use Twig\Markup;
 
 use function CraftCms\Cms\craftAuth;
@@ -157,6 +159,10 @@ class FormsService extends BaseService implements FormHandlerInterface
                 'forms.name',
                 'forms.handle',
                 'forms.metadata',
+                'forms.returnUrlAllowedOrigins',
+                'forms.legacyReturnUrlSource',
+                'forms.allowAdvancedReturnUrlTwig',
+                'forms.allowAdvancedSaveRedirectTwig',
                 'forms.spamBlockCount',
                 'forms.createdByUserId',
                 'forms.dateCreated',
@@ -630,35 +636,54 @@ class FormsService extends BaseService implements FormHandlerInterface
         $submission = $form->getSubmission();
 
         try {
-            $postedReturnUrl = request()->post(Form::RETURN_URI_KEY);
-            if ($postedReturnUrl) {
-                $returnUrl = SecurityHelper::validateData($postedReturnUrl);
-                if (false === $returnUrl) {
-                    $returnUrl = $form->getReturnUrl();
-                }
-            } else {
-                $returnUrl = $form->getReturnUrl();
-            }
+            $request = request();
+            $postedReturnUrl = $request->post(Form::RETURN_URI_KEY);
+            $override = \is_string($postedReturnUrl) && '' !== $postedReturnUrl
+                ? SecurityHelper::validateData($postedReturnUrl)
+                : false;
+            $configured = $form->getReturnUrl();
+            $source = false === $override ? $configured : $override;
+            $variables = ['form' => $form, 'submission' => $submission];
 
-            $returnUrl = renderString($returnUrl, [
-                'form' => $form,
-                'submission' => $submission,
-            ]);
+            try {
+                $returnUrl = $source === $configured
+                    ? $this->renderReturnUrlTwig($form)
+                    : ReturnUrlPolicy::validateDestination(FormTemplateTwig::render($source, $variables));
+            } catch (TwigError) {
+                $returnUrl = null;
+            }
 
             $event = app(FreeformDispatcher::class)->dispatch(
                 new ReturnUrlEvent($form, $submission, $returnUrl)
             );
             $returnUrl = $event->getReturnUrl();
 
-            if (!$returnUrl) {
-                $returnUrl = $request->getUrl();
+            if (null === $returnUrl && '' === trim($source)) {
+                $returnUrl = $request->url();
             }
 
-            return $returnUrl;
-        } catch (LoaderError|SyntaxError|\Throwable) {
+            return ReturnUrlPolicy::validateDestination($returnUrl);
+        } catch (\Throwable) {
         }
 
         return null;
+    }
+
+    public function renderReturnUrlTwig(Form $form, array $variables = [], ?callable $renderAdvanced = null): ?string
+    {
+        $source = $form->getReturnUrl();
+        $behavior = $form->getSettings()->getBehavior();
+        $variables += ['form' => $form, 'submission' => $form->getSubmission()];
+
+        try {
+            $rendered = $behavior->allowAdvancedReturnUrlTwig && !BasicTwig::isBasic($source)
+                ? ($renderAdvanced ?? renderString(...))($source, $variables)
+                : FormTemplateTwig::render($source, $variables);
+        } catch (TwigError) {
+            return null;
+        }
+
+        return ReturnUrlPolicy::validateRendered($rendered, $source, $behavior->returnUrlAllowedOrigins, $form->getLegacyReturnUrlSource());
     }
 
     /**
@@ -678,6 +703,10 @@ class FormsService extends BaseService implements FormHandlerInterface
                 'forms.name',
                 'forms.handle',
                 'forms.metadata',
+                'forms.returnUrlAllowedOrigins',
+                'forms.legacyReturnUrlSource',
+                'forms.allowAdvancedReturnUrlTwig',
+                'forms.allowAdvancedSaveRedirectTwig',
                 'forms.spamBlockCount',
                 'forms.createdByUserId',
                 'forms.dateCreated',

@@ -299,4 +299,16 @@ class Slice3RepositoriesDatabaseTest extends TestCase
         self::assertFalse($repository->deleteById($created['id']));
         self::assertNull($repository->findRowById($created['id']));
     }
+
+    public function testNotificationTemplateImportKeepsTheExplicitUid(): void
+    {
+        $repository = new NotificationTemplateRepository();
+        $uid = '97d89178-a34e-489e-aeb9-ec6778a7446d';
+        $created = $repository->createRow([
+            'name' => 'Imported', 'handle' => 'imported', 'subject' => 'Hi', 'fromName' => 'F', 'fromEmail' => 'f@example.test',
+            'bodyHtml' => '<p>Hi</p>', 'uid' => 'forced',
+        ], importUid: $uid);
+
+        self::assertSame($uid, $created['uid']);
+    }
 }

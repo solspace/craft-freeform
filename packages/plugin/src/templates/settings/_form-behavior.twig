@@ -18,7 +18,6 @@
     {{ parent() }}{{ redirectInput('freeform/settings/form-behavior') }}
     {{ csrfInput() }}
 
-
     <craft-field-group>
     {{ booleanMenu.field({
         includeEnvVars: true,
@@ -97,6 +96,16 @@
         <h2 class="cp-h2">{{ heading.label('Save & Continue Later'|t('freeform'), 'floppy-disk') }}</h2>
 
         <craft-field-group>
+        {% include 'freeform/_components/admin-security-switch' with {
+            label: 'Allow advanced Twig in Save & Continue redirects'|t('freeform'),
+            instructions: 'Lets administrators enable Craft functions and queries in Save & Continue redirects on individual forms. Standard resume placeholders work without this setting.'|t('freeform'),
+            id: 'allowAdvancedSaveRedirectTwig',
+            name: 'settings[allowAdvancedSaveRedirectTwig]',
+            enabled: settings.getAdvancedSaveRedirectTwigEnabled(),
+            errors: settings.errors().get('allowAdvancedSaveRedirectTwig'),
+            canChange: currentUser.admin and not readOnly,
+        } only %}
+
         {{ forms.selectField({
             label: "Keep Saved Progress For"|t('freeform'),
             instructions: "How long to keep saved progress after it was last updated."|t('freeform'),

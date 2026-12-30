@@ -17,6 +17,7 @@ use CraftCms\Cms\Plugin\PluginSettings;
 use CraftCms\Cms\Support\Env;
 use CraftCms\Cms\Support\Facades\Path;
 use CraftCms\Cms\Support\File;
+use Illuminate\Support\Facades\Schema;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Activity\ActivityPolicy;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
@@ -34,6 +35,7 @@ use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Integrations\ExternalIntegrations;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
 use Solspace\Freeform\Library\Templates\SampleTemplateUpgrade;
+use Solspace\Freeform\Records\FormRecord;
 use Solspace\Freeform\Services\Pro\DigestService;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
@@ -88,6 +90,8 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
     public string $externalIntegrationIcon = '';
     public ?string $formTemplateDirectory = null;
     public bool $allowFileTemplateEdit = true;
+    public bool $allowDelegatedAdvancedTwigEditing = false;
+    public ?bool $allowAdvancedSaveRedirectTwig = null;
     public ?string $emailTemplateDirectory = null;
     public string $emailTemplateStorageType = self::EMAIL_TEMPLATE_STORAGE_TYPE_BOTH;
     public string $emailTemplateMethod = self::EMAIL_TEMPLATE_METHOD_FORM;
@@ -295,6 +299,8 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
             'externalIntegrationIcon' => ['nullable', 'string', 'regex:/^[a-z0-9-]{1,100}$/D'],
             'controlPanelIcon' => ['nullable', 'string', 'regex:/^[a-z0-9-]{1,100}$/D'],
             'headlessEnabled' => ['boolean'],
+            'allowDelegatedAdvancedTwigEditing' => ['boolean'],
+            'allowAdvancedSaveRedirectTwig' => ['nullable', 'boolean'],
             'requireMcpDestructiveConfirmation' => ['boolean'],
             'allowMcpSubmissionValues' => ['boolean'],
             'allowEmailResponses' => ['boolean'],
@@ -422,6 +428,13 @@ class Settings extends PluginSettings implements CustomNormalizerInterface
         }
 
         return false;
+    }
+
+    public function getAdvancedSaveRedirectTwigEnabled(): bool
+    {
+        return $this->allowAdvancedSaveRedirectTwig
+            ?? (Schema::hasColumn(FormRecord::TABLE_STD, 'allowAdvancedSaveRedirectTwig')
+                && FormRecord::query()->where('allowAdvancedSaveRedirectTwig', true)->exists());
     }
 
     public function getQueueControlValue(): string

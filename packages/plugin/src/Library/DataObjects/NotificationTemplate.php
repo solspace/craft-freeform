@@ -53,6 +53,7 @@ class NotificationTemplate implements IdentificatorInterface
     public string $body;
     public string $textBody;
     public bool $autoText;
+    private bool $restrictedSharedTwig = false;
 
     public function __set(string $name, $value): void
     {
@@ -68,6 +69,7 @@ class NotificationTemplate implements IdentificatorInterface
         $template->id = $record->id ?? $record->filepath ?? '';
         $template->uid = (string) ($record->uid ?? $record->filepath ?? '');
         $template->formId = $record->formId ?? null;
+        $template->restrictedSharedTwig = $record->id && !$record->isFileBasedTemplate() && !$record->allowAdvancedTwig;
         $template->wrapperId = $record->wrapperId ?? null;
         $template->pdfTemplateIds = $record->getPdfTemplateIdList();
         $template->handle = $record->getHandle();
@@ -171,6 +173,12 @@ class NotificationTemplate implements IdentificatorInterface
     public function isFile(): bool
     {
         return !is_numeric($this->id);
+    }
+
+    #[Ignore]
+    public function usesRestrictedTwig(): bool
+    {
+        return null !== $this->formId || $this->restrictedSharedTwig;
     }
 
     #[Ignore]

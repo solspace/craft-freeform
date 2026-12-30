@@ -247,6 +247,7 @@ class Craft6TemplateErrorsTest extends TestCase
         $twig->addFilter(new TwigFilter('hash', static fn ($value) => $value));
         $html = $twig->render('wrapper-edit.twig', [
             'wrapper' => $wrapper,
+            'twigSource' => ['content' => '{{ emailBody }}'],
             'title' => 'New Wrapper',
             'craft' => ['freeform' => ['name' => 'Freeform']],
         ]);
@@ -354,6 +355,7 @@ class Craft6TemplateErrorsTest extends TestCase
             new ArrayLoader([
                 'freeform/_layouts/settings' => '{% block content %}{% endblock %}',
                 'freeform/_components/cp-forms' => $macros,
+                'freeform/_components/admin-security-switch' => preg_replace('/{% css %}.*?{% endcss %}/s', '', file_get_contents(\dirname(__DIR__, 3).'/templates/_components/admin-security-switch.twig')),
                 'freeform/_components/env-fields' => $macros,
                 'freeform/_components/icon-paths.json' => file_get_contents(\dirname(__DIR__, 3).'/templates/_components/icon-paths.json'),
                 'freeform/_components/measurement' => '{% macro input(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}{% macro field(config) %}<script data-field="{{ config.name }}" type="application/json">{{ (config.errors ?? [])|fieldErrors|json_encode|raw }}</script>{% endmacro %}',

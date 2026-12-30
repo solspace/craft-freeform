@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Form\Settings\Implementations;
 use Solspace\Freeform\Attributes\Form\SettingNamespace;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
 use Solspace\Freeform\Attributes\Property\Edition;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Date\DateTimeTransformer;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Limitation;
@@ -16,6 +17,7 @@ use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Bundles\Form\Limiting\DuplicateCheckScope;
 use Solspace\Freeform\Bundles\Form\Limiting\FormLimiting;
+use Solspace\Freeform\Bundles\Form\SaveForm\SaveRedirectTwig;
 use Solspace\Freeform\Bundles\Form\SuccessBehavior\SuccessBehaviorOptionsGenerator;
 use Solspace\Freeform\Form\Settings\Implementations\Options\FormLimitingOptions;
 use Solspace\Freeform\Form\Settings\Implementations\Options\ProcessingDisplayOptions;
@@ -23,6 +25,7 @@ use Solspace\Freeform\Form\Settings\Implementations\Options\SubmissionLimitPerio
 use Solspace\Freeform\Form\Settings\Implementations\Options\SuccessTemplateOptions;
 use Solspace\Freeform\Form\Settings\Implementations\ValueGenerators\SuccessTemplateGenerator;
 use Solspace\Freeform\Form\Settings\SettingsNamespace;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\BannerColorHelper;
 
 #[SettingNamespace(
@@ -110,10 +113,45 @@ class BehaviorSettings extends SettingsNamespace
     #[DefaultValue('settings.successAndErrors.returnUrl')]
     #[Input\Text(
         label: 'Return URL',
-        instructions: 'Set a URL for the form to be redirected to after successful submit.',
+        instructions: 'Redirect after a successful submission. Supports variables such as `form.handle`, `submission.id`, and `submission.token`.',
         order: 3,
     )]
     public string $returnUrl = '';
+
+    #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
+    #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL.'"')]
+    #[Flag('admin-sensitive')]
+    #[Input\TextArea(
+        label: 'Allowed Return URL Origins',
+        instructions: 'When Twig chooses the website address, list one HTTP or HTTPS origin per line. Leave blank for a relative path or an address written in the Return URL.',
+        order: 4,
+        placeholder: 'https://events.example.com',
+    )]
+    public string $returnUrlAllowedOrigins = '';
+
+    #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
+    #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL.'"')]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in the Return URL',
+        instructions: 'Lets this Return URL use Craft functions and queries. Standard Freeform variables work with either setting.',
+        order: 5,
+    )]
+    public bool $allowAdvancedReturnUrlTwig = false;
+
+    #[Edition(Freeform::EDITION_PRO)]
+    #[Section(
+        handle: 'save-and-continue',
+        label: 'Save & Continue',
+        icon: __DIR__.'/Icons/'.self::SECTION_PROCESSING.'.svg',
+        order: 4,
+    )]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: SaveRedirectTwig::LABEL,
+        instructions: 'Allow Craft functions and queries in Save & Continue redirects for this form. The site-wide switch in Form Behavior must also be enabled.',
+    )]
+    public bool $allowAdvancedSaveRedirectTwig = false;
 
     #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
     #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_ENTRY.'"')]
@@ -133,7 +171,7 @@ class BehaviorSettings extends SettingsNamespace
     #[DefaultValue('settings.successAndErrors.successMessage')]
     #[Input\TextArea(
         instructions: 'Enter text to be shown at the top of the form if the submit is successful (AJAX), or load in your template with `{{ form.settings.successMessage }}`.',
-        order: 6,
+        order: 8,
         placeholder: 'e.g. Form has been submitted successfully!',
     )]
     public string $successMessage = self::DEFAULT_SUCCESS_MESSAGE;
@@ -143,7 +181,7 @@ class BehaviorSettings extends SettingsNamespace
     #[DefaultValue('settings.successAndErrors.errorMessage')]
     #[Input\TextArea(
         instructions: 'Enter the text to be shown at the top of the form if there are any errors in the form after submit (AJAX), or load in your template with `{{ form.settings.errorMessage }}`.',
-        order: 8,
+        order: 10,
         placeholder: 'e.g. Sorry, there was an error submitting the form. Please try again.',
     )]
     public string $errorMessage = self::DEFAULT_ERROR_MESSAGE;
@@ -152,7 +190,7 @@ class BehaviorSettings extends SettingsNamespace
     #[Input\Boolean(
         label: 'Show Error Summary',
         instructions: 'List the fields that need attention and their validation messages above the form.',
-        order: 10,
+        order: 12,
     )]
     public bool $showErrorSummary = false;
 
@@ -162,7 +200,7 @@ class BehaviorSettings extends SettingsNamespace
     #[Input\Boolean(
         label: 'Custom Success and Error Colors',
         instructions: 'Use custom banner colors instead of the colors from your form template.',
-        order: 4,
+        order: 6,
     )]
     public bool $customMessageColors = false;
 
@@ -173,7 +211,7 @@ class BehaviorSettings extends SettingsNamespace
     #[Input\ButtonGroup(
         label: 'Banner Style',
         instructions: 'Soft uses a tinted background. Bold uses a solid color. Applies to both banners.',
-        order: 5,
+        order: 7,
         options: ['soft' => 'Soft', 'bold' => 'Bold'],
     )]
     public string $bannerStyle = 'soft';
@@ -185,7 +223,7 @@ class BehaviorSettings extends SettingsNamespace
     #[Input\ColorPicker(
         label: 'Success Color',
         instructions: 'Choose the color of the success banner.',
-        order: 7,
+        order: 9,
     )]
     public string $successColor = '#16a34a';
 
@@ -196,7 +234,7 @@ class BehaviorSettings extends SettingsNamespace
     #[Input\ColorPicker(
         label: 'Error Color',
         instructions: 'Choose the color of the error banner, invalid field borders, and validation messages.',
-        order: 9,
+        order: 11,
     )]
     public string $errorColor = '#dc2626';
 

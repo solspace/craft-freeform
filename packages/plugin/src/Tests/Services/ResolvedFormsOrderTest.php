@@ -21,6 +21,8 @@ class ResolvedFormsOrderTest extends TestCase
         DB::statement('CREATE TABLE freeform_forms (
             id INTEGER PRIMARY KEY, uid TEXT, type TEXT, name TEXT, handle TEXT,
             "order" INTEGER, metadata TEXT, spamBlockCount INTEGER,
+            returnUrlAllowedOrigins TEXT, legacyReturnUrlSource TEXT,
+            allowAdvancedReturnUrlTwig INTEGER, allowAdvancedSaveRedirectTwig INTEGER,
             createdByUserId INTEGER, dateCreated TEXT, updatedByUserId INTEGER,
             dateUpdated TEXT, dateArchived TEXT
         )');

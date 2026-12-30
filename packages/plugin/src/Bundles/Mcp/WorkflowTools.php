@@ -462,7 +462,7 @@ final class WorkflowTools
 
     private static function validRedirect(string $url): bool
     {
-        if (preg_match('/[\s\\\]/u', $url)) {
+        if (preg_match('/\s/u', $url) || str_contains($url, '\\') || preg_match('/\{[{%#]/', $url)) {
             return false;
         }
         if (str_starts_with($url, '/')) {

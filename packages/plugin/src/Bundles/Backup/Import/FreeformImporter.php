@@ -7,6 +7,7 @@ use CraftCms\Cms\Support\Facades\Plugins;
 use CraftCms\Cms\Support\Facades\ProjectConfig;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\Support\File;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Backup\Collections\Templates\FileTemplateCollection;
 use Solspace\Freeform\Bundles\Backup\DTO\FormSubmissions;
@@ -29,6 +30,7 @@ use Solspace\Freeform\Library\Rules\Types\PageRule;
 use Solspace\Freeform\Library\Rules\Types\SubmitFormRule;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
 use Solspace\Freeform\Library\ServerSentEvents\SSE;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Records\FavoriteFieldRecord;
@@ -627,26 +629,36 @@ class FreeformImporter
             $this->sse->message('info', 'Importing notification: '.$notification->name);
 
             $record = $notificationsByIdentificator[$notification->uid] ?? null;
-            if ($record) {
-                if (ImportStrategy::TYPE_SKIP === $strategy) {
-                    $this->notificationTransferIdMap[$notification->id ?? $notification->uid] = $record->id ?? $record->filepath;
-                    $this->sse->message('progress', 1);
-
-                    continue;
+            if ($record?->isFileBasedTemplate() || (!$record && $notification->isFile)) {
+                if (!NotificationTemplateTwig::canEditAdvancedSource()) {
+                    $this->sse->message('info', 'Skipped file notification source requiring advanced Twig access: '.$notification->name);
+                } elseif (!$record || ImportStrategy::TYPE_SKIP !== $strategy) {
+                    $record ??= $this->notificationsService->createOfType($notification->name, Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES);
+                    $record = $this->notificationTemplateToRecord($notification, $record);
+                    if (!$this->notificationsService->save($record)) {
+                        $record = null;
+                    }
                 }
             } else {
-                $record = $this->notificationsService->createOfType(
-                    $notification->name,
-                    $notification->isFile
-                        ? Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES
-                        : Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE,
-                );
+                $record = DB::transaction(function () use ($notification, $record, $strategy): ?NotificationTemplateRecord {
+                    $record = $record ? NotificationTemplateRecord::query()->lockForUpdate()->find($record->id) : null;
+                    if ($record && (ImportStrategy::TYPE_SKIP === $strategy || $record->allowAdvancedTwig)) {
+                        return $record;
+                    }
+
+                    $record = $this->notificationTemplateToRecord($notification, $record ?? NotificationTemplateRecord::create());
+                    if (!NotificationTemplateTwig::validate($record, NotificationTemplateTwig::EMAIL_FIELDS, false)) {
+                        $this->sse->message('info', 'Skipped notification source requiring advanced Twig: '.$notification->name);
+
+                        return $record->id ? $record : null;
+                    }
+
+                    return $this->notificationsService->save($record) || $record->id ? $record : null;
+                });
             }
-
-            $record = $this->notificationTemplateToRecord($notification, $record);
-
-            $this->notificationsService->save($record);
-            $this->notificationTransferIdMap[$notification->id ?? $notification->uid] = $record->id ?? $record->filepath;
+            if ($record) {
+                $this->notificationTransferIdMap[$notification->id ?? $notification->uid] = $record->id ?? $record->filepath;
+            }
 
             $this->sse->message('progress', 1);
         }
@@ -665,33 +677,40 @@ class FreeformImporter
 
         $this->sse->message('reset', $collection->count());
 
-        /** @var PdfTemplateRecord[] $existingTemplates */
-        $existingTemplates = PdfTemplateRecord::find()->indexBy('uid')->all();
-
         foreach ($collection as $template) {
             $this->sse->message('info', 'Importing pdf template: '.$template->name);
 
-            $record = $existingTemplates[$template->uid] ?? null;
-            if ($record) {
-                if (ImportStrategy::TYPE_SKIP === $strategy) {
-                    $this->pdfTemplateTransferIdMap[$template->id] = $record->id;
-                    $this->sse->message('progress', 1);
-
-                    continue;
+            [$id, $message] = DB::transaction(static function () use ($template, $strategy): array {
+                $record = PdfTemplateRecord::query()->where('uid', $template->uid)->lockForUpdate()->first();
+                if ($record && ImportStrategy::TYPE_SKIP === $strategy) {
+                    return [$record->id, null];
                 }
-            } else {
-                $record = new PdfTemplateRecord(['uid' => $template->uid]);
+                if ($record?->hasAdvancedTwigApproval()) {
+                    return [$record->id, 'Keeping the existing advanced PDF template: '.$record->name];
+                }
+
+                $record ??= new PdfTemplateRecord(['uid' => $template->uid]);
+                $record->name = $template->name;
+                $record->fileName = $template->fileName;
+                $record->description = $template->description;
+                $record->body = $template->body;
+
+                if (!$record->validateRestrictedTwig()) {
+                    return [$record->id, 'Skipped PDF source requiring advanced Twig: '.$template->name];
+                }
+                if (!$record->save()) {
+                    return [$record->id, 'Unable to import PDF template: '.$template->name];
+                }
+
+                return [$record->id, null];
+            });
+
+            if (null !== $id) {
+                $this->pdfTemplateTransferIdMap[$template->uid] = $id;
             }
-
-            $record->name = $template->name;
-            $record->fileName = $template->fileName;
-            $record->description = $template->description;
-            $record->body = $template->body;
-
-            $record->save();
-
-            $this->pdfTemplateTransferIdMap[$template->uid] = $record->id;
-
+            if (null !== $message) {
+                $this->sse->message('info', $message);
+            }
             $this->sse->message('progress', 1);
         }
     }
@@ -709,33 +728,31 @@ class FreeformImporter
 
         $this->sse->message('reset', $collection->count());
 
-        /** @var NotificationWrapperRecord[] $existingTemplates */
-        $existingTemplates = NotificationWrapperRecord::find()->indexBy('uid')->all();
-
         foreach ($collection as $template) {
             $this->sse->message('info', 'Importing wrapper template: '.$template->name);
 
-            $record = $existingTemplates[$template->uid] ?? null;
-            if ($record) {
-                if (ImportStrategy::TYPE_SKIP === $strategy) {
-                    $this->wrapperTemplateTransferIdMap[$template->uid] = $record->id;
-                    $this->sse->message('progress', 1);
-
-                    continue;
+            $id = DB::transaction(function () use ($template, $strategy): ?int {
+                $record = NotificationWrapperRecord::query()->where('uid', $template->uid)->lockForUpdate()->first();
+                if ($record && (ImportStrategy::TYPE_SKIP === $strategy || $record->allowAdvancedTwig)) {
+                    return $record->id;
                 }
-            } else {
-                $record = new NotificationWrapperRecord(['uid' => $template->uid]);
+
+                $record ??= new NotificationWrapperRecord(['uid' => $template->uid]);
+                $record->name = $template->name;
+                $record->handle = $template->handle;
+                $record->content = $template->content;
+                $record->description = $template->description;
+                if (!NotificationTemplateTwig::validate($record, NotificationTemplateTwig::WRAPPER_FIELDS, false)) {
+                    $this->sse->message('info', 'Skipped wrapper source requiring advanced Twig: '.$template->name);
+                } else {
+                    $record->save();
+                }
+
+                return $record->id;
+            });
+            if (null !== $id) {
+                $this->wrapperTemplateTransferIdMap[$template->uid] = $id;
             }
-
-            $record->name = $template->name;
-            $record->handle = $template->handle;
-            $record->content = $template->content;
-            $record->description = $template->description;
-
-            $record->save();
-
-            $this->wrapperTemplateTransferIdMap[$template->uid] = $record->id;
-
             $this->sse->message('progress', 1);
         }
     }
@@ -1108,7 +1125,7 @@ class FreeformImporter
         $record->autoText = $template->autoText;
 
         $record->includeAttachments = $template->includeAttachments;
-        $record->presetAssets = implode(', ', $template->presetAssets ?? []);
+        $record->presetAssets = json_encode($template->presetAssets ?? [], \JSON_THROW_ON_ERROR);
 
         $record->wrapperId = $this->wrapperTemplateTransferIdMap[$template->wrapperId] ?? null;
 

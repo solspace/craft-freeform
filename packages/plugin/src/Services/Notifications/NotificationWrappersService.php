@@ -80,6 +80,7 @@ class NotificationWrappersService extends BaseService
                 'handle' => $record->handle,
                 'description' => $record->description,
                 'content' => $record->content,
+                'allowAdvancedTwig' => (bool) $record->allowAdvancedTwig,
             ];
             $row = $record->id
                 ? $repository->updateRow((int) $record->id, $attributes)

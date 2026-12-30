@@ -222,15 +222,16 @@
         <div id="files-directory" class="field {{ settings.emailTemplateStorageType not in ["files", "files_database"] ? "hidden" }}">
 
             <craft-field-group>
-            {{ forms.lightswitchField({
+            {% include 'freeform/_components/admin-security-switch' with {
                 label: "Edit File Templates in the Control Panel"|t('freeform'),
                 instructions: "Allows users to create and edit file-based email templates from the Notifications area and form builder."|t('freeform'),
+                id: 'allowFileTemplateEdit',
                 name: "settings[allowFileTemplateEdit]",
-                on: settings.allowFileTemplateEdit,
+                enabled: settings.allowFileTemplateEdit,
                 errors: settings.errors().get("allowFileTemplateEdit"),
-                disabled: readOnly,
+                canChange: currentUser.admin and not readOnly,
                 tip: "Managing template files from inside the Control Panel may not be suitable for workflows that rely on external file management or version control."|t('freeform'),
-            }) }}
+            } only %}
 
             {% set suggestionsData = [] %}
             {% for directory in craft.freeform.getAllSiteTemplatesDirectories() %}
@@ -318,7 +319,7 @@
     {% if
         not readOnly
         and settings.allowFileTemplateEdit
-        and currentUser.can('freeform-notificationsManage')
+        and currentUser.admin
         and databaseEmailTemplates|length
         and settings.emailTemplateStorageType in ['files', 'files_database']
         and settings.emailTemplateMethod != 'form'
@@ -334,7 +335,7 @@
                 data-error="{{ 'Could not convert notification templates.'|t('freeform') }}">
                 <div class="ff-template-conversion-options" role="group" aria-labelledby="template-conversion-options-label" aria-describedby="template-conversion-help">
                     <strong id="template-conversion-options-label">{{ 'Convert Database Email Templates to File-based Templates'|t('freeform') }}</strong>
-                    <p id="template-conversion-help">{{ 'This utility allows you to create file-based copies of your existing database email templates. Existing forms that use the selected database templates will automatically be updated to use the new file-based versions instead. File-based templates can still be managed from inside the Control Panel if enabled.'|t('freeform') }}</p>
+                    <p id="template-conversion-help">{{ 'Select database templates that already use full Craft Twig. Freeform will create file-based copies and update the forms that use them.'|t('freeform') }}</p>
                     <div class="ff-template-conversion-list">
                         {% for template in databaseEmailTemplates|sort((a, b) => a.name <=> b.name) %}
                             <craft-checkbox label="{{ template.name }}" data-convert-template="{{ template.id }}" checked></craft-checkbox>

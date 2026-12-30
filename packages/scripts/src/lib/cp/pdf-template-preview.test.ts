@@ -37,7 +37,7 @@ function fixture() {
   document.body.innerHTML = `
     <form id="save"><button type="button" id="pdf-preview-open">Preview PDF</button>
       <div id="editor"></div><craft-combobox id="fileName"><input name="fileName" value="unsaved-{{ submission.id }}.pdf"></craft-combobox>
-      <dialog id="pdf-preview-dialog" data-token-name="${craftRequestFixture.csrfTokenName}" data-token="${craftRequestFixture.csrfTokenValue}" data-submissions-url="/admin/freeform/notifications/pdf-templates/preview-submissions" data-preview-url="/admin/freeform/notifications/pdf-templates/preview">
+      <dialog id="pdf-preview-dialog" data-template-id="5" data-advanced-twig="0" data-token-name="${craftRequestFixture.csrfTokenName}" data-token="${craftRequestFixture.csrfTokenValue}" data-submissions-url="/admin/freeform/notifications/pdf-templates/preview-submissions" data-preview-url="/admin/freeform/notifications/pdf-templates/preview">
         <button type="button" id="pdf-preview-close">Close</button>
         <select id="pdf-preview-form"><option value=""></option><option value="12">One</option><option value="34">Two</option></select>
         <input id="pdf-preview-search" disabled>
@@ -112,6 +112,8 @@ describe("PDF template preview", () => {
     expectCpPost(f.request, 2, "freeform/notifications/pdf-templates/preview", {
       formId: "12",
       submissionId: "101",
+      templateId: "5",
+      advancedTwig: "0",
       fileName: "unsaved-{{ submission.id }}.pdf",
       body: "<h1>Changed again without saving</h1>",
     });
@@ -124,6 +126,27 @@ describe("PDF template preview", () => {
     );
     expect(f.element("filename").textContent).toBe("unsaved-101.pdf");
     expect(document.getElementById("save")!.contains(f.dialog)).toBe(false);
+  });
+
+  it("uses the current advanced Twig switch when asking to preview an approved PDF", async () => {
+    const f = fixture();
+    const toggle = document.createElement("input");
+    toggle.type = "hidden";
+    toggle.name = "advancedTwig";
+    toggle.value = "1";
+    document.getElementById("save")!.append(toggle);
+    await f.ready();
+    f.request.mockResolvedValueOnce(pdf);
+    f.generate();
+    await settle();
+    expectCpPost(f.request, 2, "freeform/notifications/pdf-templates/preview", {
+      formId: "12",
+      submissionId: "101",
+      templateId: "5",
+      advancedTwig: "1",
+      fileName: "unsaved-{{ submission.id }}.pdf",
+      body: "<h1>Unsaved body</h1>",
+    });
   });
 
   it("ignores a delayed submission list after switching to another form", async () => {

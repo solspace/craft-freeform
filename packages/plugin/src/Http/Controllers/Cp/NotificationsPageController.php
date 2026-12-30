@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
@@ -23,6 +24,7 @@ use Solspace\Freeform\Library\Resources\NotificationEditorLegacyAsset;
 use Solspace\Freeform\Library\Resources\NotificationIndexLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsCardsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\Notifications\NotificationWrapperRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
@@ -280,11 +282,9 @@ final class NotificationsPageController
         }
 
         $record = NotificationTemplateRecord::create();
-        $record->setAttributes($notification->getAttributes(), false);
-        $record->id = null;
-        $record->dateCreated = null;
-        $record->dateUpdated = null;
-        $record->uid = null;
+        $record->setAttributes($notification->getAttributes($record->safeAttributes()));
+        $record->allowAdvancedTwig = false;
+        $record->sortOrder = $notification->sortOrder;
 
         while (true) {
             $handle = $record->handle;
@@ -299,9 +299,7 @@ final class NotificationsPageController
             }
         }
 
-        $record->save();
-
-        return $this->jsonPayload(['success' => true]);
+        return $this->jsonPayload(['success' => $record->save(), 'errors' => $record->getErrors()]);
     }
 
     public function filesDuplicate(Request $request): JsonResponse
@@ -323,10 +321,21 @@ final class NotificationsPageController
 
         $post = $this->body($request);
         $id = $post['id'] ?? null;
-        $record = NotificationWrapperRecord::findOne(['id' => $id]) ?? new NotificationWrapperRecord();
-        $record->setAttributes($post);
+        $advancedTwig = NotificationTemplateTwig::requestedChange($post);
+        [$record, $saved] = DB::transaction(static function () use ($id, $post, $advancedTwig): array {
+            $record = $id ? NotificationWrapperRecord::query()->lockForUpdate()->find($id) : new NotificationWrapperRecord();
+            if (!$record) {
+                throw new NotFoundHttpException('Notification wrapper not found');
+            }
 
-        if (Freeform::getInstance()->notificationWrappers->save($record)) {
+            $record->setAttributes(array_diff_key($post, ['content' => true]));
+            $saved = NotificationTemplateTwig::prepare($record, NotificationTemplateTwig::WRAPPER_FIELDS, $post, $advancedTwig)
+                && Freeform::getInstance()->notificationWrappers->save($record);
+
+            return [$record, $saved];
+        });
+
+        if ($saved) {
             if ($request->ajax()) {
                 return $this->jsonPayload(['success' => true]);
             }
@@ -339,7 +348,7 @@ final class NotificationsPageController
         }
 
         if ($request->ajax()) {
-            return $this->jsonPayload(['success' => false]);
+            return $this->jsonPayload(['success' => false, 'errors' => $record->getErrors()]);
         }
 
         Flash::error(Freeform::t('Notification Template Wrapper not saved.'));
@@ -368,11 +377,8 @@ final class NotificationsPageController
         }
 
         $clone = new NotificationWrapperRecord();
-        $clone->setAttributes($record->getAttributes(), false);
-        $clone->id = null;
-        $clone->dateCreated = null;
-        $clone->dateUpdated = null;
-        $clone->uid = null;
+        $clone->setAttributes($record->getAttributes($clone->safeAttributes()));
+        $clone->allowAdvancedTwig = false;
 
         while (true) {
             $handle = $clone->handle;
@@ -387,9 +393,7 @@ final class NotificationsPageController
             }
         }
 
-        $clone->save();
-
-        return $this->jsonPayload(['success' => true]);
+        return $this->jsonPayload(['success' => $clone->save(), 'errors' => $clone->getErrors()]);
     }
 
     private function saveTemplate(
@@ -401,35 +405,10 @@ final class NotificationsPageController
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
 
         $post = $this->body($request);
-        $notificationId = $post['notificationId'] ?? null;
-        $notification = $notificationId ? $service->getById($notificationId) : NotificationTemplateRecord::create();
-        if (!$notification || null !== $notification->formId) {
-            throw new NotFoundHttpException(Freeform::t('Notification with ID {id} not found', ['id' => $notificationId]));
-        }
-
-        $notification->wrapperId = ($post['wrapperId'] ?? null) ?: null;
-        $notification->pdfTemplateIds = $post['pdfTemplateIds'] ?? null;
-        $notification->name = $post['name'] ?? null;
-        $notification->handle = $post['handle'] ?? null;
-        $notification->description = $post['description'] ?? null;
-        $notification->fromEmail = $post['fromEmail'] ?? null;
-        $notification->fromName = $post['fromName'] ?? null;
-        $notification->cc = $post['cc'] ?? null;
-        $notification->bcc = $post['bcc'] ?? null;
-        $notification->subject = $post['subject'] ?? null;
-        $notification->replyToName = $post['replyToName'] ?? null;
-        $notification->replyToEmail = $post['replyToEmail'] ?? null;
-        $notification->bodyHtml = $post['bodyHtml'] ?? null;
-        $notification->bodyText = $post['bodyText'] ?? null;
-        $notification->autoText = (bool) ($post['autoText'] ?? false);
-        $notification->includeAttachments = (bool) ($post['includeAttachments'] ?? false);
-        $notification->presetAssets = $post['presetAssets'] ?? null;
-
-        if ($service instanceof NotificationFilesService && !$notificationId) {
-            $notification->validate(['name', 'subject', 'fromName', 'fromEmail', 'bodyHtml', 'bodyText']);
-            $saved = $notification->errors()->isEmpty() && $service->save($notification, replaceExisting: false);
+        if (self::TYPE_DATABASE === $type) {
+            [$notification, $saved] = DB::transaction(fn (): array => $this->persistTemplate($post, $service, $type));
         } else {
-            $saved = $service->save($notification);
+            [$notification, $saved] = $this->persistTemplate($post, $service, $type);
         }
 
         if ($saved) {
@@ -448,7 +427,7 @@ final class NotificationsPageController
         }
 
         if ($request->ajax()) {
-            return $this->jsonPayload(['success' => false]);
+            return $this->jsonPayload(['success' => false, 'errors' => $notification->getErrors()]);
         }
 
         Flash::error(Freeform::t('Notification not saved.'));
@@ -459,6 +438,50 @@ final class NotificationsPageController
             $type,
             $createTypes,
         );
+    }
+
+    /** @return array{NotificationTemplateRecord, bool} */
+    private function persistTemplate(array $post, NotificationsServiceInterface $service, string $type): array
+    {
+        $notificationId = $post['notificationId'] ?? null;
+        $notification = $notificationId ? $service->getById($notificationId) : NotificationTemplateRecord::create();
+        if ($notificationId && self::TYPE_DATABASE === $type && $notification) {
+            $notification = NotificationTemplateRecord::query()->lockForUpdate()->find($notification->id);
+        }
+        if (!$notification || null !== $notification->formId) {
+            throw new NotFoundHttpException(Freeform::t('Notification with ID {id} not found', ['id' => $notificationId]));
+        }
+
+        $notification->wrapperId = ($post['wrapperId'] ?? null) ?: null;
+        $notification->pdfTemplateIds = $post['pdfTemplateIds'] ?? null;
+        $notification->name = $post['name'] ?? null;
+        $notification->handle = $post['handle'] ?? null;
+        $notification->description = $post['description'] ?? null;
+        $notification->autoText = (bool) ($post['autoText'] ?? false);
+        $notification->includeAttachments = (bool) ($post['includeAttachments'] ?? false);
+
+        if (self::TYPE_DATABASE === $type) {
+            $advancedTwig = NotificationTemplateTwig::requestedChange($post);
+            if (\is_array($post['presetAssets'] ?? null)) {
+                $post['presetAssets'] = json_encode($post['presetAssets'], \JSON_THROW_ON_ERROR);
+            }
+            if (!NotificationTemplateTwig::prepare($notification, NotificationTemplateTwig::EMAIL_FIELDS, $post, $advancedTwig)) {
+                return [$notification, false];
+            }
+        } else {
+            foreach (NotificationTemplateTwig::EMAIL_FIELDS as $field) {
+                $notification->setAttribute($field, $post[$field] ?? null);
+            }
+        }
+
+        if ($service instanceof NotificationFilesService && !$notificationId) {
+            $notification->validate(['name', 'subject', 'fromName', 'fromEmail', 'bodyHtml', 'bodyText']);
+            $saved = $notification->errors()->isEmpty() && $service->save($notification, replaceExisting: false);
+        } else {
+            $saved = $service->save($notification);
+        }
+
+        return [$notification, $saved];
     }
 
     private function deleteTemplate(Request $request, NotificationsServiceInterface $service): JsonResponse
@@ -476,7 +499,9 @@ final class NotificationsPageController
     {
         return $this->renderCpScreen(
             'freeform/notifications/edit',
-            NotificationEditPageContext::variables($record, $title, $type) + ['createTypes' => $createTypes],
+            NotificationEditPageContext::variables($record, $title, $type)
+            + NotificationTemplateTwig::editorContext($record, NotificationTemplateTwig::EMAIL_FIELDS, self::TYPE_FILES === $type)
+            + ['createTypes' => $createTypes],
             static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class, SettingsCardsLegacyAsset::class),
         );
     }
@@ -486,7 +511,7 @@ final class NotificationsPageController
         return $this->renderCpScreen('freeform/notifications/wrappers/edit', [
             'wrapper' => $record,
             'title' => $title,
-        ], static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class));
+        ] + NotificationTemplateTwig::editorContext($record, NotificationTemplateTwig::WRAPPER_FIELDS), static fn () => SoftAssetRegistrar::register(Craft6CpLegacyAsset::class, NotificationEditorLegacyAsset::class));
     }
 
     private function registerIndexAssets(): void

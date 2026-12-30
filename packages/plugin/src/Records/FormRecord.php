@@ -15,6 +15,7 @@ namespace Solspace\Freeform\Records;
 
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Persistence\Record;
+use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 
 /**
  * Class Freeform_FormRecord.
@@ -57,10 +58,24 @@ class FormRecord extends Record
         $retained = $this->getIsNewRecord() ? [] : JsonHelper::decode($this->metadata)->{self::RETAINED_FIELD_IDS} ?? [];
         $settings = (array) JsonHelper::decode($metadata);
         unset($settings[self::RETAINED_FIELD_IDS]);
+        $behavior = $settings['behavior'] ?? null;
+        if (\is_array($behavior) || \is_object($behavior)) {
+            $behavior = (array) $behavior;
+            unset($behavior['allowAdvancedReturnUrlTwig'], $behavior['allowAdvancedSaveRedirectTwig'], $behavior['returnUrlAllowedOrigins'], $behavior['legacyReturnUrlSource']);
+            $settings['behavior'] = (object) $behavior;
+        }
+        if ($this->getAttribute(ReturnUrlPolicy::LEGACY_SOURCE) && ($behavior['returnUrl'] ?? '') !== $this->getStoredReturnUrl()) {
+            $this->setAttribute(ReturnUrlPolicy::LEGACY_SOURCE, null);
+        }
         if ($retained) {
             $settings[self::RETAINED_FIELD_IDS] = $retained;
         }
         $this->metadata = $settings;
+    }
+
+    public function getStoredReturnUrl(): string
+    {
+        return (string) (JsonHelper::decode($this->metadata)->behavior->returnUrl ?? '');
     }
 
     public function rules(): array

@@ -90,6 +90,16 @@
         }) }}
     {% endif %}
 
+    {% include 'freeform/_components/admin-security-switch' with {
+        label: 'Allow editors to edit advanced Twig'|t('freeform'),
+        instructions: 'Allow editors with template permissions to edit advanced Twig in notifications, wrappers, and PDFs. Template modes are controlled by administrators.'|t('freeform'),
+        id: 'allowDelegatedAdvancedTwigEditing',
+        name: 'settings[allowDelegatedAdvancedTwigEditing]',
+        enabled: settings.allowDelegatedAdvancedTwigEditing,
+        errors: settings.errors().get('allowDelegatedAdvancedTwigEditing'),
+        canChange: currentUser.admin and not readOnly,
+    } only %}
+
     {% if craft.freeformServices.settings.showMcpSettings() %}
         <section>
         <h2 class="cp-h2">{{ heading.label('MCP'|t('freeform'), 'robot') }}</h2>

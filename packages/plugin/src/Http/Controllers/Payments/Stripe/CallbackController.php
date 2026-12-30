@@ -2,9 +2,11 @@
 
 namespace Solspace\Freeform\Http\Controllers\Payments\Stripe;
 
+use CraftCms\Cms\Support\Url;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Payments\Concerns\ResolvesPaymentIntegration;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCallbackService;
@@ -71,25 +73,19 @@ final class CallbackController
             $savedForm,
         );
 
-        $defaultUrl = $form->getSettings()->getBehavior()->returnUrl;
-        $successUrl = $field->getRedirectSuccess() ?: $defaultUrl;
-        $failedUrl = $field->getRedirectFailed() ?: $defaultUrl;
+        $success = PaymentIntent::STATUS_SUCCEEDED === $paymentIntent->status;
+        $url = $success ? $field->getRedirectSuccess() : $field->getRedirectFailed();
+        if (!$url) {
+            $destination = Freeform::getInstance()->forms->renderReturnUrlTwig($form, ['paymentIntent' => $paymentIntent], $this->isolatedTwig->render(...));
 
-        if (PaymentIntent::STATUS_SUCCEEDED === $paymentIntent->status) {
-            return redirect()->away(
-                $this->isolatedTwig->render($successUrl, [
-                    'form' => $form,
-                    'submission' => $form->getSubmission(),
-                    'paymentIntent' => $paymentIntent,
-                ])
-            );
+            return redirect()->away($destination ?: Url::siteUrl());
         }
 
-        return redirect()->away(
-            $this->isolatedTwig->render($failedUrl, [
-                'form' => $form,
-                'paymentIntent' => $paymentIntent,
-            ])
-        );
+        $variables = ['form' => $form, 'paymentIntent' => $paymentIntent];
+        if ($success) {
+            $variables['submission'] = $form->getSubmission();
+        }
+
+        return redirect()->away($this->isolatedTwig->render($url, $variables));
     }
 }

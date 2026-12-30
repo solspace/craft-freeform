@@ -111,7 +111,7 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
                         $repository = new NotificationTemplateRepository();
                         $attributes = self::eloquentAttributes($record);
                         $row = $isNew
-                            ? $repository->createRow($attributes)
+                            ? $repository->createRow($attributes, importUid: $record->uid)
                             : $repository->updateRow((int) $record->id, $attributes);
                         if (null === $row) {
                             throw new \RuntimeException('Notification template Eloquent write returned null.');
@@ -187,7 +187,7 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
         return [
             'formId' => $record->formId,
             'wrapperId' => $record->wrapperId,
-            'pdfTemplateIds' => $record->pdfTemplateIds,
+            'pdfTemplateIds' => \is_array($record->pdfTemplateIds) ? json_encode($record->pdfTemplateIds, \JSON_THROW_ON_ERROR) : $record->pdfTemplateIds,
             'name' => $record->name,
             'handle' => $record->handle,
             'subject' => $record->subject,
@@ -202,7 +202,8 @@ class NotificationDatabaseService extends BaseService implements NotificationsSe
             'bodyText' => $record->bodyText,
             'autoText' => $record->autoText,
             'includeAttachments' => $record->includeAttachments,
-            'presetAssets' => $record->presetAssets,
+            'presetAssets' => \is_array($record->presetAssets) ? json_encode($record->presetAssets, \JSON_THROW_ON_ERROR) : $record->presetAssets,
+            'allowAdvancedTwig' => (bool) $record->allowAdvancedTwig,
             'sortOrder' => $record->sortOrder,
         ];
     }

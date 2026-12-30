@@ -51,13 +51,14 @@ class NotificationTemplateRepository
         'autoText',
         'includeAttachments',
         'presetAssets',
+        'allowAdvancedTwig',
         'sortOrder',
         'dateCreated',
         'dateUpdated',
     ];
 
     private const INT_COLUMNS = ['id', 'formId', 'wrapperId', 'sortOrder'];
-    private const BOOL_COLUMNS = ['autoText', 'includeAttachments'];
+    private const BOOL_COLUMNS = ['autoText', 'includeAttachments', 'allowAdvancedTwig'];
 
     public static function isSupported(): bool
     {
@@ -120,16 +121,20 @@ class NotificationTemplateRepository
     /**
      * Writer: inserts one template from {@see NotificationTemplateModel} `$fillable` attributes.
      * {@see NotificationDatabaseService} validates on the AR record
-     * first (`&nbsp;` clean-up + before/after events), then calls this when the flag is on. `uid` / dates come
-     * from the model.
+     * first (`&nbsp;` clean-up + before/after events), then calls this when the flag is on. The model
+     * generates the UID for new templates unless the backup importer supplied one.
      *
      * @param array<string, mixed> $attributes
      *
      * @return array<string, mixed>
      */
-    public function createRow(array $attributes): array
+    public function createRow(array $attributes, ?string $importUid = null): array
     {
-        $model = NotificationTemplateModel::create($attributes);
+        $model = new NotificationTemplateModel($attributes);
+        if (null !== $importUid && '' !== $importUid) {
+            $model->uid = $importUid;
+        }
+        $model->save();
 
         return self::toRow($model->fresh()->getAttributes());
     }

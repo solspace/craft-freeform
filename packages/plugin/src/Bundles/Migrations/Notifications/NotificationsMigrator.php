@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Bundles\Migrations\Notifications;
 
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\Form\FormNotificationRecord;
 use Solspace\Freeform\Records\Form\FormPageRecord;
@@ -40,6 +41,11 @@ class NotificationsMigrator
             return false;
         }
         foreach ($dbNotifications as $notification) {
+            if (!self::canConvert($notification)) {
+                return false;
+            }
+        }
+        foreach ($dbNotifications as $notification) {
             $attributes = $notification->getAttributes();
             unset($attributes['id']);
 
@@ -71,6 +77,20 @@ class NotificationsMigrator
                 NotificationTemplateRecord::deleteAll(['id' => $idsToDelete]);
             }
         });
+
+        return true;
+    }
+
+    public static function canConvert(NotificationTemplateRecord $notification): bool
+    {
+        if (!$notification->allowAdvancedTwig) {
+            return false;
+        }
+        foreach (NotificationTemplateTwig::EMAIL_FIELDS as $field) {
+            if (NotificationTemplateTwig::isBasic($notification->getAttribute($field))) {
+                return false;
+            }
+        }
 
         return true;
     }

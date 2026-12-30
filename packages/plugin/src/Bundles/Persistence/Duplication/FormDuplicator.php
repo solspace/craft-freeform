@@ -140,6 +140,10 @@ class FormDuplicator
 
         $clone = new FormRecord();
         $clone->setAttributes($formRecord->getAttributes(), false);
+        $clone->returnUrlAllowedOrigins = null;
+        $clone->legacyReturnUrlSource = null;
+        $clone->allowAdvancedReturnUrlTwig = false;
+        $clone->allowAdvancedSaveRedirectTwig = false;
         $clone->uid = StringHelper::UUID();
         $clone->id = null;
         [$clone->name, $clone->handle] = $testCopy

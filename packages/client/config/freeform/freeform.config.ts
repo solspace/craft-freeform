@@ -47,6 +47,9 @@ type Config = {
       canDelete: boolean;
       canOrganizeForms: boolean;
       canManageHtmlEmbeds: boolean;
+      canManageRedirectTwig?: boolean;
+      canEditAdvancedRedirectTwig?: boolean;
+      advancedSaveRedirectTwigEnabled?: boolean;
       canManageHeadlessAccess: boolean;
       configuredHeadlessForms: Record<
         string,

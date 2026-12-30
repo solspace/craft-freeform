@@ -8,6 +8,7 @@ use Solspace\Freeform\Bundles\Migrations\Notifications\NotificationsMigrator;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Services\SettingsService;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -31,7 +32,7 @@ final class NotificationsMigrationController
         $this->requireFreeformPermission(Freeform::PERMISSION_SETTINGS_ACCESS);
 
         $this->requireFreeformPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE);
-        if (!$settings->getSettingsModel()->allowFileTemplateEdit) {
+        if (!$settings->getSettingsModel()->allowFileTemplateEdit || !PermissionHelper::isAdmin()) {
             throw new AccessDeniedHttpException(Freeform::t('Creating file based notification templates is prohibited'));
         }
 

@@ -26,6 +26,7 @@ use Solspace\Freeform\Library\Resources\Craft6CpLegacyAsset;
 use Solspace\Freeform\Library\Resources\NotificationIndexLegacyAsset;
 use Solspace\Freeform\Library\Resources\PdfTemplateEditorLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Eloquent\PdfTemplateRepository;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\PdfTemplateRecord;
@@ -139,13 +140,17 @@ final class PdfTemplatesPageController
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_MANAGE);
 
         $post = $this->body($request);
-        $record = $this->newOrExisting($post['id'] ?? null);
-        $record->setAttributes($post);
-        $this->persistPdfTemplate($record);
+        $advancedTwig = $this->requestedAdvancedTwig($post);
+        $record = DB::transaction(function () use ($post, $advancedTwig): PdfTemplateRecord {
+            $record = $this->newOrExisting($post['id'] ?? null);
+            $this->saveTemplate($record, $post, $advancedTwig);
+
+            return $record;
+        });
 
         if ($record->errors()->isNotEmpty()) {
             if ($request->ajax()) {
-                return $this->jsonPayload(['success' => false]);
+                return $this->jsonPayload(['success' => false, 'errors' => $record->getErrors()]);
             }
 
             Flash::error(Freeform::t('PDF template not saved.'));
@@ -169,11 +174,18 @@ final class PdfTemplatesPageController
         $this->requireFreeformPermission(Freeform::PERMISSION_PDF_TEMPLATES_MANAGE);
 
         $id = $this->body($request)['id'] ?? null;
-        if (is_numeric($id) && PdfTemplateRepository::isAvailable()) {
-            (new PdfTemplateRepository())->deleteById((int) $id);
-        } else {
-            PdfTemplateRecord::findOne($id)?->delete();
-        }
+        DB::transaction(static function () use ($id): void {
+            $record = is_numeric($id) ? PdfTemplateRecord::query()->lockForUpdate()->find((int) $id) : null;
+            if ($record?->hasAdvancedTwigApproval() && !PermissionHelper::isAdmin()) {
+                throw new AccessDeniedHttpException(Freeform::t('Only administrators can delete advanced PDF templates.'));
+            }
+
+            if ($record && PdfTemplateRepository::isAvailable()) {
+                (new PdfTemplateRepository())->deleteById((int) $record->id);
+            } else {
+                $record?->delete();
+            }
+        });
 
         return $this->jsonPayload(['success' => true]);
     }
@@ -195,6 +207,7 @@ final class PdfTemplatesPageController
         $record = new PdfTemplateRecord();
         $record->setAttributes($source->getAttributes(['name', 'description', 'fileName', 'body']));
         $record->name = mb_substr(Freeform::t('Copy of {name}', ['name' => $source->name]), 0, 255);
+        $record->setAdvancedTwigApproval(false);
         $record->sortOrder = PdfTemplateRepository::isAvailable()
             ? (new PdfTemplateRepository())->maxSortOrder() + 1
             : (int) DB::table(SoftSchema::softName(PdfTemplateRecord::TABLE))->max('sortOrder') + 1;
@@ -202,6 +215,7 @@ final class PdfTemplatesPageController
             return $this->jsonPayload([
                 'success' => false,
                 'message' => Freeform::t('Unable to duplicate this PDF template.'),
+                'errors' => $record->getErrors(),
             ], 422);
         }
 
@@ -258,6 +272,15 @@ final class PdfTemplatesPageController
         $originalLanguage = app()->getLocale();
 
         try {
+            $approvedTemplate = null;
+            if (filter_var($post['advancedTwig'] ?? false, \FILTER_VALIDATE_BOOL)) {
+                $id = filter_var($post['templateId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $approvedTemplate = $id ? PdfTemplateRecord::findOne($id) : null;
+                if (!$approvedTemplate?->isAdvancedTwigApproved() || !$approvedTemplate->matchesTwigSource($fileName, $body)) {
+                    return $this->jsonPayload(['message' => Freeform::t('Save this version with advanced Twig enabled before previewing it.')], 422);
+                }
+            }
+
             $site = Sites::getSiteById($submission->siteId);
             if ($site) {
                 Sites::setCurrentSite($site);
@@ -280,7 +303,9 @@ final class PdfTemplatesPageController
             $template = NotificationTemplate::fromRecord($record);
             $mailer = Freeform::getInstance()->mailer;
             $variables = $mailer->compileTwigVariables($form, $template, $submission);
-            $pdf = $mailer->renderPdf($body, $fileName, $variables);
+            $pdf = $approvedTemplate
+                ? $mailer->renderSavedPdf($approvedTemplate, $variables)
+                : $mailer->renderPdf($body, $fileName, $variables);
 
             return $this->jsonPayload(['fileName' => $pdf['fileName'], 'pdf' => base64_encode($pdf['content'])]);
         } catch (\Throwable $exception) {
@@ -315,6 +340,8 @@ final class PdfTemplatesPageController
 
         return $this->renderCpScreen('freeform/pdf-templates/edit', [
             'template' => $record,
+            'canChangeAdvancedTwig' => PermissionHelper::isAdmin(),
+            'advancedTwigReadOnly' => $record->hasAdvancedTwigApproval() && !NotificationTemplateTwig::canEditAdvancedSource(),
             'continueEditingUrl' => 'freeform/notifications/pdf-templates/{id}',
             'title' => $record->name ?: 'New PDF Template',
             'readOnly' => false,
@@ -338,6 +365,7 @@ final class PdfTemplatesPageController
             'description' => $record->description,
             'fileName' => $record->fileName,
             'body' => $record->body,
+            'advancedTwigFingerprint' => $record->getAttribute('advancedTwigFingerprint'),
             'sortOrder' => (int) ($record->sortOrder ?? 0),
         ];
         $row = $record->id
@@ -353,17 +381,67 @@ final class PdfTemplatesPageController
 
     private function newOrExisting(mixed $id): PdfTemplateRecord
     {
-        if (null !== $id && is_numeric($id) && '' !== $id) {
-            $record = PdfTemplateRecord::findOne((int) $id);
-            if (null !== $record) {
-                return $record;
+        if (null !== $id && '' !== $id) {
+            $id = filter_var($id, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!$id) {
+                throw new BadRequestHttpException(Freeform::t('Invalid PDF template ID.'));
             }
+
+            return PdfTemplateRecord::query()->lockForUpdate()->find($id)
+                ?? throw new NotFoundHttpException(Freeform::t('PDF Template not found'));
         }
 
         $record = new PdfTemplateRecord();
         $record->name = 'New PDF Template';
+        $record->body = '';
 
         return $record;
+    }
+
+    private function requestedAdvancedTwig(array $post): ?bool
+    {
+        if (!\array_key_exists('advancedTwig', $post)) {
+            return null;
+        }
+        if (!PermissionHelper::isAdmin()) {
+            throw new AccessDeniedHttpException(Freeform::t('Only administrators can change advanced Twig.'));
+        }
+
+        return match ($post['advancedTwig']) {
+            true, 1, '1' => true,
+            false, 0, '0', '' => false,
+            default => throw new BadRequestHttpException(Freeform::t('Choose whether to allow advanced Twig.')),
+        };
+    }
+
+    private function saveTemplate(PdfTemplateRecord $record, array $post, ?bool $advancedTwig): void
+    {
+        $fileName = $post['fileName'] ?? (string) $record->fileName;
+        $body = $post['body'] ?? $record->getBody();
+        if (!\is_string($fileName) || !\is_string($body)) {
+            throw new BadRequestHttpException(Freeform::t('Enter the PDF source as text.'));
+        }
+
+        $changed = !$record->matchesTwigSource($fileName, $body);
+        if ($record->hasAdvancedTwigApproval() && $changed && !NotificationTemplateTwig::canEditAdvancedSource()) {
+            throw new AccessDeniedHttpException(Freeform::t('Ask an administrator for access to edit advanced PDF template source.'));
+        }
+
+        $advancedTwig ??= $record->isAdvancedTwigApproved();
+        unset($post['fileName'], $post['body']);
+        $record->setAttributes($post);
+        if ($changed) {
+            $record->fileName = $fileName;
+            $record->body = $body;
+        }
+        $record->setAdvancedTwigApproval($advancedTwig);
+
+        if (!$advancedTwig && !$record->validateRestrictedTwig()) {
+            return;
+        }
+        if (!$this->persistPdfTemplate($record) && $record->errors()->isEmpty()) {
+            $record->addError('name', Freeform::t('PDF template not saved.'));
+        }
     }
 
     private function requirePreviewPermissions(int $formId): void

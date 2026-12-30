@@ -35,6 +35,7 @@ class PdfTemplateRepository
         'description',
         'fileName',
         'body',
+        'advancedTwigFingerprint',
         'sortOrder',
         'dateCreated',
         'dateUpdated',

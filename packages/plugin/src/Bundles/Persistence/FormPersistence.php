@@ -92,6 +92,7 @@ class FormPersistence extends FeatureBundle
 
         $metadata = $this->getValidatedMetadata($payload, $event);
         $this->protectHeadlessAccess($record, $metadata['general'] ??= new \stdClass(), $event);
+        RedirectSettingsPersistence::prepare($record, $metadata['behavior'] ??= new \stdClass(), $event);
         $limitErrors = array_merge(
             FormSchedule::validateSettings($metadata['behavior'] ?? new \stdClass()),
             SubmissionLimit::validateSettings($metadata['behavior'] ?? new \stdClass(), $metadata['general']->storeData ?? true),
@@ -156,6 +157,10 @@ class FormPersistence extends FeatureBundle
             'name' => $record->name,
             'handle' => $record->handle,
             'metadata' => $this->encodeMetadata($record->metadata),
+            'returnUrlAllowedOrigins' => $record->returnUrlAllowedOrigins,
+            'legacyReturnUrlSource' => $record->legacyReturnUrlSource,
+            'allowAdvancedReturnUrlTwig' => (bool) $record->allowAdvancedReturnUrlTwig,
+            'allowAdvancedSaveRedirectTwig' => (bool) $record->allowAdvancedSaveRedirectTwig,
             'spamBlockCount' => (int) ($record->spamBlockCount ?? 0),
             'createdByUserId' => $record->createdByUserId,
             'updatedByUserId' => $record->updatedByUserId,

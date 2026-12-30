@@ -127,7 +127,7 @@ class PageButtons
     #[Translatable]
     #[Input\Text(
         label: 'Redirect URL',
-        instructions: 'Specify the redirect URL when saving a form. You can use `token` and `key` variables to pass the submission token and key to the URL.',
+        instructions: 'Set the destination after saving a form. Use `{token}`, `{key}`, or `{form.handle}` for standard placeholders. Advanced Twig requires a site and form setting.',
         placeholder: 'https://example.com',
     )]
     private string $saveRedirectUrl = '';

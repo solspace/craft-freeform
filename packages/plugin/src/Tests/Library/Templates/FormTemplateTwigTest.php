@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Tests\Library\Templates;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Attributes\Property\Implementations\Options\Option;
 use Solspace\Freeform\Attributes\Property\Implementations\Options\OptionCollection;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\CheckboxesField;
@@ -74,6 +75,15 @@ class FormTemplateTwigTest extends TestCase
 
         self::assertSame('<Example>', FormTemplateTwig::render($source, $variables));
         self::assertSame('&lt;Example&gt;', FormTemplateTwig::render($source, $variables, true));
+    }
+
+    public function testProjectsOptionDataForRestrictedTemplates(): void
+    {
+        self::assertSame('spring: Spring &amp; Summer (green)', FormTemplateTwig::render(
+            '{{ option.value }}: {{ option.label }} ({{ option.color }})',
+            ['option' => new Option('spring', 'Spring & Summer', color: 'green')],
+            true,
+        ));
     }
 
     #[TestWith(["{{ constant('PHP_VERSION') }}"])]

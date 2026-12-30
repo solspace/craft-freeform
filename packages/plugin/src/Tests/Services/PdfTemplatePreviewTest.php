@@ -5,11 +5,13 @@ namespace Solspace\Freeform\Tests\Services;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Solspace\Freeform\Records\PdfTemplateRecord;
 use Solspace\Freeform\Services\MailerService;
 use Twig\Environment;
 use Twig\Error\SyntaxError;
 use Twig\Lexer;
 use Twig\Loader\ArrayLoader;
+use Twig\Sandbox\SecurityError;
 use Twig\Source;
 use Twig\TokenStream;
 
@@ -50,6 +52,27 @@ class PdfTemplatePreviewTest extends TestCase
 
         $this->expectException(SyntaxError::class);
         $mailer->renderPdf("<h1>Draft</h1>\n{% if %}", 'draft.pdf', []);
+    }
+
+    public function testApprovedPdfCanUseAnExistingTwigMacro(): void
+    {
+        $this->useTwig();
+        $mailer = (new \ReflectionClass(MailerService::class))->newInstanceWithoutConstructor();
+        $body = '{% macro heading() %}<h1>Receipt summary</h1>{% endmacro %}{{ _self.heading() }}';
+        $template = new PdfTemplateRecord();
+        $template->fileName = 'receipt';
+        $template->body = $body;
+        self::assertFalse($template->validateRestrictedTwig());
+        self::assertNotEmpty($template->getErrors('body'));
+        $template->setAdvancedTwigApproval(true);
+        $pdf = $mailer->renderSavedPdf($template, []);
+
+        self::assertStringContainsString('Receipt summary', $this->pdfStreams($pdf['content']));
+
+        $template->fileName = 'new-receipt';
+        self::assertFalse($template->isAdvancedTwigApproved());
+        $this->expectException(SecurityError::class);
+        $mailer->renderSavedPdf($template, []);
     }
 
     public function testFilenameHighlightingScriptDoesNotBreakTheSurroundingTwigTemplate(): void

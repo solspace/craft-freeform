@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Library\Cp;
 
+use Solspace\Freeform\Bundles\Migrations\Notifications\NotificationsMigrator;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
 use Solspace\Freeform\Library\Helpers\DefaultViewHelper;
@@ -179,8 +180,8 @@ final class SettingsPageContext
             'builderOptionIcons' => $builderOptionIcons,
             'successTemplateSamples' => MessageTemplateSamples::options('success'),
             'emailTemplateSamples' => MessageTemplateSamples::options('email'),
-            'databaseEmailTemplates' => 'template-manager' === $section && !$readOnly && PermissionHelper::checkPermission(Freeform::PERMISSION_NOTIFICATIONS_MANAGE)
-                ? app(NotificationDatabaseService::class)->getAll(false) : [],
+            'databaseEmailTemplates' => 'template-manager' === $section && !$readOnly && PermissionHelper::isAdmin()
+                ? array_filter(app(NotificationDatabaseService::class)->getAll(false), NotificationsMigrator::canConvert(...)) : [],
             'aiIntegrations' => 'form-builder' === $section && $freeform->isPro() ? $freeform->integrations->getEnabledAiIntegrationOptions() : [],
             'readOnly' => $readOnly,
             'externalIntegrations' => $isContentIntegrations ? (new ExternalIntegrations())->getCatalog() : [],

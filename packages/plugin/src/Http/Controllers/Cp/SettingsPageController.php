@@ -210,6 +210,7 @@ final class SettingsPageController
         }
 
         if (!PermissionHelper::isAdmin() && array_intersect(array_keys($postData), [
+            'allowFileTemplateEdit',
             'allowedUploadVolumes',
             'classicUploadMaxFiles',
             'classicUploadMaxMiB',
@@ -218,7 +219,7 @@ final class SettingsPageController
         }
 
         $this->validateEditionSettings($postData);
-        foreach (['headlessEnabled', 'requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues'] as $setting) {
+        foreach (['headlessEnabled', 'requireMcpDestructiveConfirmation', 'allowMcpSubmissionValues', 'allowDelegatedAdvancedTwigEditing', 'allowAdvancedSaveRedirectTwig'] as $setting) {
             if (!\array_key_exists($setting, $postData)) {
                 continue;
             }
@@ -408,6 +409,7 @@ final class SettingsPageController
             'emailResponseGreeting',
             'emailResponseSignature',
             'emailReplyRetentionDays',
+            'allowAdvancedSaveRedirectTwig',
         ];
 
         if (!Freeform::getInstance()->isPro() && array_intersect($proOnly, array_keys($settings))) {

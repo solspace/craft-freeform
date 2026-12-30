@@ -2,7 +2,9 @@
 
 ![Freeform icon](packages/plugin/src/icon.svg)
 
-Freeform is a form builder for Craft CMS. Create forms in the control panel, manage submissions and email notifications, and render forms with Twig or a headless frontend.
+Build multi-page forms in Craft CMS with drag-and-drop, manage submissions, and send email notifications. Render forms with Twig or a headless frontend.
+
+[![Freeform's form builder showing the field palette and a consultation form layout](.github/assets/freeform-builder.webp)](https://docs.solspace.com/craft/freeform/v5/)
 
 - Build contact forms and multi-page workflows with a drag-and-drop builder and conditional rules.
 - Configure email notifications and spam protection, then view, edit, or export submissions.
@@ -12,7 +14,7 @@ Features vary by edition. [Compare Express, Lite, and Pro](https://docs.solspace
 
 ## Getting started
 
-- **Freeform 5.19.1 and later in the 5.x series** require Craft CMS 5.12 or later within Craft 5, and PHP 8.2 or later.
+- **Freeform 5.19.0 and later** requires Craft CMS 5.12 or later within Craft 5, and PHP 8.2 or later.
 - **Freeform 5.18.x** is the last series to support Craft 4 (4.17 and later).
 
 For full requirements and setup instructions, see [Installing and updating](https://docs.solspace.com/craft/freeform/v5/setup/installing-updating/).

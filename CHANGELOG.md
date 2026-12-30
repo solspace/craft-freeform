@@ -1,5 +1,11 @@
 # Solspace Freeform Changelog
 
+## 5.19.15 - 2026-12-30
+
+### Fixed
+- Fixed Twig Scan startup failures and false warnings for notification variables such as `general.time12` in the scan and editor. The scan now flags malformed recipients for review and continues.
+- Corrected MySQL, MariaDB, and Percona version reporting in Security Checkup and Diagnostics. Percona now shows its full build number, and Freeform uses Oracle's MySQL advisories only for MySQL installations.
+
 ## 5.19.14 - 2026-12-29
 
 > [!IMPORTANT]

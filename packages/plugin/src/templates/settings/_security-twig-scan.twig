@@ -168,13 +168,15 @@
                     {% set groupCounts = groupCounts|merge({(key): count}) %}
                     {% set findingCount = findingCount + count %}
                 {% endfor %}
-                <div role="status">
-                    <p class="ff-twig-scan-meta">
+                {% set scanIsClear = twigScan.scanned > 0 and findingCount == 0 %}
+                <div role="status" class="ff-twig-scan-meta{% if scanIsClear %} ff-status-surface{% endif %}"{% if scanIsClear %} data-status="success"{% endif %}>
+                    {% if scanIsClear %}{{ statusIcon.icon('success') }}{% endif %}
+                    <span>
                         <strong>{{ '{checked, plural, one{# item checked} other{# items checked}} and {findings, plural, one{# finding} other{# findings}}.'|t('freeform', {checked: twigScan.scanned, findings: findingCount}) }}</strong>
                         {% if twigScan.scannedAt ?? false %}
                             <time datetime="{{ twigScan.scannedAt|date('c') }}">{{ 'Last scanned {time}'|t('freeform', {time: twigScan.scannedAt|datetime('short')}) }}</time>
                         {% endif %}
-                    </p>
+                    </span>
                 </div>
                 {% for key, type in resultTypes %}
                     {% if groupCounts[key] %}

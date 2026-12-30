@@ -348,11 +348,13 @@
     .ff-twig-scan-description { margin: 0; color: var(--light-text-color); }
     .ff-twig-scan-feedback { display: block; margin-block: 16px; }
     .ff-twig-scan-feedback p { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
-    .ff-twig-scan-meta {
+    .ff-twig-scan-meta { font-size: 13px; }
+    .ff-twig-scan-meta:not([data-status="success"]) {
         padding-block: 8px 16px;
         color: var(--light-text-color);
-        font-size: 13px;
     }
+    .ff-twig-scan-meta[data-status="success"] { margin-block-start: 16px; }
+    .ff-twig-scan-meta[data-status="success"] time { display: block; color: var(--light-text-color); }
     .ff-twig-scan-feedback progress {
         display: block;
         appearance: none;

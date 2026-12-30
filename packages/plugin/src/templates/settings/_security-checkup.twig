@@ -263,7 +263,7 @@
             const minimumScanAnimation = new Promise((resolve) => setTimeout(resolve, 3000));
 
             try {
-                const response = await fetch(form.action, {
+                const response = await fetch(form.getAttribute('action'), {
                     method: 'POST',
                     headers: {Accept: 'application/json'},
                     body: new FormData(form),

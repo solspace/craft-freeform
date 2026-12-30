@@ -1,9 +1,9 @@
 # Solspace Freeform Changelog
 
-## 5.19.14 - Unreleased
+## 5.19.14 - 2026-12-29
 
 > [!IMPORTANT]
-> AI tools can make it easier for attackers to find and exploit weaknesses in software. We're taking a more proactive approach to Freeform's security by reviewing features more closely, addressing potential security issues early, and improving the defaults for new setups.
+> We're taking a more proactive approach to Freeform's security by reviewing features more closely, addressing potential security issues early, and improving the defaults for new setups. This work matters more as AI tools make it easier for attackers to find and exploit weaknesses in software.
 >
 > This release keeps compatibility settings for existing forms, templates, and integrations so they can keep working after the update. You can review which settings your site still needs and tighten them on your own schedule. See the [5.19.14 release notes](https://docs.solspace.com/craft/freeform/v5/setup/release-notes/#v5-19-14) for compatibility details.
 >

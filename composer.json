@@ -1,7 +1,7 @@
 {
   "name": "solspace/craft-freeform",
   "description": "Client-friendly form builder with email notifications and submissions.",
-  "version": "5.19.13",
+  "version": "5.19.14",
   "type": "craft-plugin",
   "authors": [
     {
@@ -11,7 +11,7 @@
   ],
   "require": {
     "php": "^8.2",
-    "craftcms/cms": "^5.12.6",
+    "craftcms/cms": "^5.12",
     "commerceguys/addressing": "^2.1.1",
     "guzzlehttp/guzzle": "^7.17.4",
     "guzzlehttp/psr7": "^2.13.4",

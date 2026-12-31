@@ -330,7 +330,9 @@ export const ListItem = styled.li`
   }
 
   &[data-type='toggles'] {
-    margin-block-end: var(--c-spacing-lg);
+    &:not([data-collapsed]):has(~ :not([data-collapsed])) {
+      margin-block-end: var(--c-spacing-lg);
+    }
 
     ${TitleBlock} > ${Label} { font-weight: 600; }
   }

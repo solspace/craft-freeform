@@ -45,30 +45,21 @@
     gap: var(--c-spacing-md);
 }
 
-craft-field-group > :is(.ff-admin-control-group, .ff-admin-control--switch),
-#freeform-client-app .ff-admin-control--switch {
+craft-field-group > .ff-admin-control-group {
     margin-block: calc(-1 * (var(--c-spacing-md) + var(--c-spacing-sm)));
 }
 
-craft-field-group > .ff-admin-control--switch:has(craft-switch[checked]:not([disabled])),
-#freeform-client-app .ff-admin-control--switch:has(craft-switch[checked]:not([disabled])) {
+craft-field-group > .ff-admin-control--switch,
+#freeform-client-app .ff-admin-control--switch {
     margin-block: calc(-1 * var(--c-spacing-md));
 }
 
 .ff-notification-editor--template > :is(.ff-admin-control--switch, .ff-shared-twig-mode) {
-    margin-block: calc(-1 * (var(--c-spacing-lg) + var(--c-spacing-sm)));
-}
-
-.ff-notification-editor--template > :is(.ff-admin-control--switch, .ff-shared-twig-mode):has(craft-switch[checked]:not([disabled])) {
     margin-block: calc(-1 * var(--c-spacing-lg));
 }
 
 #content-main .ff-export-editor > hr:has(+ .ff-admin-control--switch) {
     margin-block-end: 0;
-}
-
-.ff-export-editor > .ff-admin-control--switch:not(:has(craft-switch[checked]:not([disabled]))) {
-    margin-block: calc(-1 * var(--c-spacing-sm));
 }
 
 .ff-admin-control--switch {

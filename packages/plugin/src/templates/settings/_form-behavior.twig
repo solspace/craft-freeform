@@ -22,7 +22,7 @@
     {{ booleanMenu.field({
         includeEnvVars: true,
         label: "Allow URL Prefilling"|t('freeform'),
-        instructions: "Allow form fields to be prefilled using matching URL parameters, such as `?topic=support`."|t('freeform'),
+        instructions: "Allow form fields to be prefilled using matching URL parameters, such as `?topic=support`."|t('freeform')|md(inlineOnly=true, encode=true),
         name: "settings[fillWithGet]",
         value: settings.fillWithGet,
         errors: settings.errors().get("fillWithGet"),

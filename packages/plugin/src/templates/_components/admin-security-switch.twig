@@ -1,7 +1,7 @@
 {% import 'freeform/_components/cp-forms' as forms %}
 
 {% set errors = errors ?? [] %}
-{% set descriptions = id ~ '-instructions' ~ ((tip ?? false) ? ' ' ~ id ~ '-tip') ~ (errors ? ' ' ~ id ~ '-errors') %}
+{% set descriptions = id ~ '-instructions' ~ ((tip ?? false) ? ' ' ~ id ~ '-tip') ~ ((warning ?? false) ? ' ' ~ id ~ '-warning') ~ (errors ? ' ' ~ id ~ '-errors') %}
 <div class="ff-admin-control ff-admin-control--switch" id="{{ id }}-field">
     {{ forms.lightswitch({
         id: id,
@@ -23,6 +23,9 @@
         <p class="ff-admin-control-instructions" id="{{ id }}-instructions">{{ instructions }}</p>
         {% if tip ?? false %}
             <p class="ff-admin-control-tip" id="{{ id }}-tip">{{ tip }}</p>
+        {% endif %}
+        {% if warning ?? false %}
+            <craft-callout class="ff-admin-control-tip" id="{{ id }}-warning" variant="warning" appearance="plain" inline>{{ warning }}</craft-callout>
         {% endif %}
         {% if errors %}
             <ul class="ff-admin-control-errors" id="{{ id }}-errors" role="alert">

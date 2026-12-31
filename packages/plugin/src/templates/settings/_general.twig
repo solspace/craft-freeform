@@ -72,11 +72,11 @@
         errors: settings.errors().get("defaultView"),
     }, defaultViewInput) }}
 
-    {% if currentUser.admin %}
-        {{ forms.lightswitchField({
+    <div class="ff-admin-control-group">
+        {% include 'freeform/_components/admin-security-switch' with {
             label: 'Enable Headless API'|t('freeform'),
             instructions: 'Let trusted editors enable public headless access for individual forms.'|t('freeform'),
-            tip: headlessConfigOverride is not null
+            tip: currentUser.admin and headlessConfigOverride is not null
                 ? 'This switch is read-only because headless.enabled is set in config/freeform.php.'|t('freeform')
                 : null,
             warning: warnOnHeadlessEnable
@@ -84,46 +84,46 @@
                 : null,
             id: 'headlessEnabled',
             name: 'settings[headlessEnabled]',
-            on: headlessConfigOverride ?? settings.headlessEnabled,
-            disabled: readOnly or headlessConfigOverride is not null,
+            enabled: headlessConfigOverride ?? settings.headlessEnabled,
+            canChange: currentUser.admin and not readOnly and headlessConfigOverride is null,
             errors: settings.errors().get('headlessEnabled'),
-        }) }}
-    {% endif %}
+        } only %}
 
-    {% include 'freeform/_components/admin-security-switch' with {
-        label: 'Allow editors to edit advanced Twig'|t('freeform'),
-        instructions: 'Allow editors with template permissions to edit advanced Twig in notifications, wrappers, and PDFs. Template modes are controlled by administrators.'|t('freeform'),
-        id: 'allowDelegatedAdvancedTwigEditing',
-        name: 'settings[allowDelegatedAdvancedTwigEditing]',
-        enabled: settings.allowDelegatedAdvancedTwigEditing,
-        errors: settings.errors().get('allowDelegatedAdvancedTwigEditing'),
-        canChange: currentUser.admin and not readOnly,
-    } only %}
+        {% include 'freeform/_components/admin-security-switch' with {
+            label: 'Allow editors to edit advanced Twig'|t('freeform'),
+            instructions: 'Allow editors with template permissions to edit advanced Twig in notifications, wrappers, and PDFs. Template modes are controlled by administrators.'|t('freeform'),
+            id: 'allowDelegatedAdvancedTwigEditing',
+            name: 'settings[allowDelegatedAdvancedTwigEditing]',
+            enabled: settings.allowDelegatedAdvancedTwigEditing,
+            errors: settings.errors().get('allowDelegatedAdvancedTwigEditing'),
+            canChange: currentUser.admin and not readOnly,
+        } only %}
+    </div>
 
     {% if craft.freeformServices.settings.showMcpSettings() %}
         <section>
         <h2 class="cp-h2">{{ heading.label('MCP'|t('freeform'), 'robot') }}</h2>
-        <craft-field-group>
+        <div class="ff-admin-control-group">
         {% set mcpConfig = app('config').get('craft.freeform', {}) %}
-        {{ forms.lightswitchField({
+        {% include 'freeform/_components/admin-security-switch' with {
             label: 'Require confirmation for destructive MCP actions'|t('freeform'),
             instructions: 'Require approval in Craft before an MCP client can remove a field or its choices, switch a choice source, or change a field type.'|t('freeform'),
             id: 'requireMcpDestructiveConfirmation',
             name: 'settings[requireMcpDestructiveConfirmation]',
-            on: mcpConfig.requireMcpDestructiveConfirmation ?? settings.requireMcpDestructiveConfirmation,
-            disabled: readOnly or mcpConfig.requireMcpDestructiveConfirmation is defined,
+            enabled: mcpConfig.requireMcpDestructiveConfirmation ?? settings.requireMcpDestructiveConfirmation,
+            canChange: currentUser.admin and not readOnly and mcpConfig.requireMcpDestructiveConfirmation is not defined,
             errors: settings.errors().get('requireMcpDestructiveConfirmation'),
-        }) }}
-        {{ forms.lightswitchField({
+        } only %}
+        {% include 'freeform/_components/admin-security-switch' with {
             label: 'Allow MCP clients to read submission answers'|t('freeform'),
             instructions: 'Allow clients with submission read permissions to retrieve selected answers. Answers may contain personal information.'|t('freeform'),
             id: 'allowMcpSubmissionValues',
             name: 'settings[allowMcpSubmissionValues]',
-            on: mcpConfig.allowMcpSubmissionValues ?? settings.allowMcpSubmissionValues,
-            disabled: readOnly or mcpConfig.allowMcpSubmissionValues is defined,
+            enabled: mcpConfig.allowMcpSubmissionValues ?? settings.allowMcpSubmissionValues,
+            canChange: currentUser.admin and not readOnly and mcpConfig.allowMcpSubmissionValues is not defined,
             errors: settings.errors().get('allowMcpSubmissionValues'),
-        }) }}
-        </craft-field-group>
+        } only %}
+        </div>
 
         </section>
     {% endif %}

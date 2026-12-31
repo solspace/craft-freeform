@@ -159,10 +159,10 @@ final class SettingsPageContext
 
         $headlessConfigOverride = null;
         $warnOnHeadlessEnable = false;
-        if ('general' === $section && PermissionHelper::isAdmin()) {
+        if ('general' === $section) {
             $headless = app(HeadlessAccessService::class);
             $headlessConfigOverride = $headless->getConfiguredEnabled();
-            if (!$readOnly && null === $headlessConfigOverride && !$headless->isEnabled()) {
+            if (PermissionHelper::isAdmin() && !$readOnly && null === $headlessConfigOverride && !$headless->isEnabled()) {
                 $warnOnHeadlessEnable = $headless->hasFormsWithPublicAccess($freeform->forms->getAllForms());
             }
         }

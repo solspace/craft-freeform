@@ -2,32 +2,60 @@
     --ff-admin-ink: var(--c-color-warning-on-quiet);
     box-sizing: border-box;
     min-inline-size: 0;
+}
+
+.ff-admin-control--origins {
     padding: var(--c-spacing-lg);
     border: 1px solid transparent;
-    border-radius: var(--c-radius-md);
+}
+
+.ff-admin-control-group {
+    display: grid;
+    gap: var(--c-spacing-md);
+}
+
+craft-field-group > .ff-admin-control-group {
+    margin-block: calc(-1 * (var(--c-spacing-md) + var(--c-spacing-sm)));
 }
 
 .ff-admin-control--switch {
+    position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    align-items: center;
-    gap: var(--c-spacing-sm) var(--c-spacing-xl);
+    align-items: start;
+    gap: var(--c-spacing-sm) var(--c-spacing-lg);
+    padding-block: calc(var(--c-spacing-md) + var(--c-spacing-sm));
 }
 
-.ff-admin-control--switch:has(craft-switch[checked]) {
+.ff-admin-control--switch:has(craft-switch[checked]:not([disabled])) {
     --ff-admin-ink: var(--c-color-warning-on-normal);
+}
+
+.ff-admin-control--switch:has(craft-switch[checked]:not([disabled]))::before {
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: calc(-1 * var(--c-spacing-lg));
+    content: "";
+    pointer-events: none;
+    border: 1px solid var(--c-color-warning-border-quiet);
+    border-radius: var(--c-radius-md);
     background: var(--c-color-warning-fill-normal);
-    border-color: var(--c-color-warning-border-quiet);
 }
 
-.ff-admin-control--switch > craft-switch:has(craft-switch-button) {
-    margin: 1px;
+.ff-admin-control--switch:has(craft-switch[disabled]) {
+    --ff-admin-ink: var(--c-text-quiet);
+    cursor: not-allowed;
 }
 
-.ff-admin-control craft-switch-button[checked] {
+.ff-admin-control craft-switch-button[checked]:not([disabled]) {
     --c-color-accent-fill-loud: var(--c-color-warning-border-normal);
 }
 
+.ff-admin-control craft-switch-button[checked][disabled] {
+    --c-color-accent-fill-loud: var(--c-color-neutral-border-loud);
+}
 .ff-admin-control-copy {
     min-inline-size: 0;
 }
@@ -45,12 +73,12 @@
 
 .ff-admin-control-heading {
     gap: var(--c-spacing-sm) var(--c-spacing-md);
-    min-block-size: var(--c-size-control-sm);
 }
 
 .ff-admin-control-label {
     flex-wrap: nowrap;
     min-inline-size: 0;
+    min-block-size: var(--c-size-control-sm);
     gap: var(--c-spacing-md);
     color: var(--ff-admin-ink);
     font-weight: 600;
@@ -89,6 +117,11 @@
     margin: 0;
     color: var(--c-text-quiet);
     overflow-wrap: anywhere;
+}
+
+.ff-admin-control--switch:has(craft-switch[checked]:not([disabled])) .ff-admin-control-instructions {
+    color: light-dark(var(--c-color-warning-on-normal), white);
+    opacity: .65;
 }
 
 .ff-admin-control-tip,

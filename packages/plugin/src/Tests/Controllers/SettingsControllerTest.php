@@ -22,6 +22,7 @@ class SettingsControllerTest extends TestCase
     use UsesCraft6Container;
 
     #[TestWith(['/admin/freeform/settings/general', 'general'])]
+    #[TestWith(['/admin/freeform/settings/form-behavior', 'form-behavior'])]
     #[TestWith(['/admin/freeform/settings/submission-replies', 'submission-replies'])]
     #[TestWith(['/admin/freeform/native/settings/general', 'general'])]
     #[TestWith(['/admin/freeform/settings/save-settings', null])]
@@ -42,6 +43,9 @@ class SettingsControllerTest extends TestCase
     #[TestWith(['requireMcpDestructiveConfirmation', ''])]
     #[TestWith(['allowMcpSubmissionValues', '1'])]
     #[TestWith(['headlessEnabled', '1'])]
+    #[TestWith(['fillWithGet', '0'])]
+    #[TestWith(['fillWithGet', '1'])]
+    #[TestWith(['fillWithGet', '$FREEFORM_PREFILL'])]
     #[TestWith(['defaults', ['twigAccess' => 'craft']])]
     #[TestWith(['defaults', ['twigAccess' => 'disabled']])]
     #[TestWith(['defaults', ['twigInHtml' => '0']])]

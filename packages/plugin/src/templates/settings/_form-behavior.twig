@@ -18,15 +18,26 @@
     {{ parent() }}{{ redirectInput('freeform/settings/form-behavior') }}
     {{ csrfInput() }}
 
+    {% set prefillBadge %}
+        <span class="ff-admin-control-meta">
+            <craft-icon class="ff-admin-shield" name="shield-halved" aria-hidden="true"></craft-icon>
+            <craft-icon class="ff-admin-alert" name="triangle-exclamation" aria-hidden="true"></craft-icon>
+            <span class="ff-admin-control-badge">{{ 'Admin only'|t('freeform') }}</span>
+        </span>
+    {% endset %}
+
     <craft-field-group>
     {{ booleanMenu.field({
+        id: 'fillWithGet',
         includeEnvVars: true,
+        fieldClass: 'ff-admin-control ff-admin-control--boolean',
+        headingSuffix: prefillBadge,
         label: "Allow URL Prefilling"|t('freeform'),
         instructions: "Allow form fields to be prefilled using matching URL parameters, such as `?topic=support`."|t('freeform')|md(inlineOnly=true, encode=true),
         name: "settings[fillWithGet]",
         value: settings.fillWithGet,
         errors: settings.errors().get("fillWithGet"),
-        disabled: readOnly,
+        disabled: readOnly or not currentUser.admin,
     }) }}
 
     {{ booleanMenu.field({

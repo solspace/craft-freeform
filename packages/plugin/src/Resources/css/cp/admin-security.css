@@ -9,7 +9,7 @@
     border: 1px solid transparent;
 }
 
-.ff-admin-control--choices {
+:is(.ff-admin-control--choices, .ff-admin-control--boolean) {
     --c-field-label-color: var(--ff-admin-ink);
 }
 
@@ -31,6 +31,18 @@
     --choice-selected-text: var(--c-text-quiet);
     --choice-selected-background: var(--c-color-neutral-fill-quiet);
     --choice-selected-border: var(--c-color-neutral-border-quiet);
+}
+
+.ff-admin-control--boolean:not([disabled]) .freeform-boolean-menu craft-indicator[fill="success"] {
+    --c-status-enabled-fill: var(--c-color-warning-border-normal);
+    --c-status-enabled-border: var(--c-color-warning-border-normal);
+}
+
+.ff-admin-control--boolean:not([disabled]) :is(
+    .freeform-boolean-menu:has([data-boolean-menu][data-boolean="true"]) input[role="combobox"],
+    craft-option:has(> craft-indicator[fill="success"])
+) {
+    color: var(--ff-admin-ink);
 }
 
 .ff-admin-control-meta {
@@ -88,7 +100,7 @@ craft-field-group > .ff-admin-control--switch,
     background: var(--c-color-warning-fill-normal);
 }
 
-.ff-admin-control--choices[disabled],
+:is(.ff-admin-control--choices, .ff-admin-control--boolean)[disabled],
 .ff-admin-control--switch:has(craft-switch[disabled]) {
     --ff-admin-ink: var(--c-text-quiet);
     cursor: not-allowed;
@@ -140,8 +152,8 @@ craft-field-group > .ff-admin-control--switch,
     font-size: 1rem;
 }
 
-.ff-admin-control:not(:has(craft-switch[checked], #html-twig-craft:checked)) .ff-admin-alert,
-.ff-admin-control:has(craft-switch[checked], #html-twig-craft:checked) .ff-admin-shield {
+.ff-admin-control:not(:has(craft-switch[checked], #html-twig-craft:checked, [data-boolean-menu][data-boolean="true"])) .ff-admin-alert,
+.ff-admin-control:has(craft-switch[checked], #html-twig-craft:checked, [data-boolean-menu][data-boolean="true"]) .ff-admin-shield {
     display: none;
 }
 

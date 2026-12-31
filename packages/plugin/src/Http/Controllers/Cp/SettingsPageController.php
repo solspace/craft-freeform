@@ -213,6 +213,7 @@ final class SettingsPageController
             'allowedUploadVolumes',
             'classicUploadMaxFiles',
             'classicUploadMaxMiB',
+            'fillWithGet',
         ])) {
             throw new AccessDeniedHttpException();
         }

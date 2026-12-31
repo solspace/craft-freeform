@@ -28,6 +28,7 @@ use Solspace\Freeform\Jobs\ManagedPingerDeleteJob;
 use Solspace\Freeform\Jobs\ManagedPingerDeregisterJob;
 use Solspace\Freeform\Jobs\ManagedPingerRegisterJob;
 use Solspace\Freeform\Library\Codepack\MessageTemplateSamples;
+use Solspace\Freeform\Library\Configuration\TwigAccessUpgrade;
 use Solspace\Freeform\Library\Cp\NativeClientScreen;
 use Solspace\Freeform\Library\Cp\SettingsPageContext;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
@@ -214,6 +215,25 @@ final class SettingsPageController
             'classicUploadMaxMiB',
         ])) {
             throw new AccessDeniedHttpException();
+        }
+
+        if (\array_key_exists('defaults', $postData)) {
+            if (!\is_array($postData['defaults'])) {
+                throw new BadRequestHttpException(Freeform::t('Invalid setting value.'));
+            }
+
+            $defaults = TwigAccessUpgrade::defaults($postData['defaults']);
+            if (\array_key_exists('twigAccess', $defaults)) {
+                if (!PermissionHelper::isAdmin()) {
+                    throw new AccessDeniedHttpException();
+                }
+
+                if (!\in_array($defaults['twigAccess'], TwigAccessUpgrade::MODES, true)) {
+                    throw new BadRequestHttpException(Freeform::t('Invalid setting value.'));
+                }
+            }
+
+            $postData['defaults'] = $defaults;
         }
 
         $this->validateEditionSettings($postData);

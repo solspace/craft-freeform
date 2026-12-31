@@ -42,7 +42,12 @@ class SettingsControllerTest extends TestCase
     #[TestWith(['requireMcpDestructiveConfirmation', ''])]
     #[TestWith(['allowMcpSubmissionValues', '1'])]
     #[TestWith(['headlessEnabled', '1'])]
-    public function testSettingsAccessAloneCannotChangeAdminSettings(string $setting, string $value): void
+    #[TestWith(['defaults', ['twigAccess' => 'craft']])]
+    #[TestWith(['defaults', ['twigAccess' => 'disabled']])]
+    #[TestWith(['defaults', ['twigInHtml' => '0']])]
+    #[TestWith(['defaults', ['twigIsolation' => '0']])]
+    #[TestWith(['defaults', ['allowAdvancedHtmlBlockTwig' => '1']])]
+    public function testSettingsAccessAloneCannotChangeAdminSettings(string $setting, array|string $value): void
     {
         $request = Request::create(
             '/admin/freeform/settings/save-settings',

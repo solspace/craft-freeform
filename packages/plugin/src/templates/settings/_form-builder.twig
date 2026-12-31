@@ -53,6 +53,13 @@
         </div>
     </div>
 
+    {% set adminSettingBadge %}
+        <span class="ff-admin-control-meta">
+            <craft-icon name="shield-halved" aria-hidden="true"></craft-icon>
+            <span class="ff-admin-control-badge">{{ 'Admin only'|t('freeform') }}</span>
+        </span>
+    {% endset %}
+    {% set canManageTwigAccess = currentUser.admin and not readOnly %}
     {% set twigModes = {
         form: {label: 'Form variables only', description: 'Twig can access Freeform’s form and field variables.', path: 'M5 3h14v18H5ZM8 7h8M8 11h8M8 15h5'},
         craft: {label: 'Craft variables', description: 'Twig can also access Craft’s template variables and functions.', path: sharedIcons.code},
@@ -64,10 +71,10 @@
                 {% set icon %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ option.path }}"/></svg>{% endset %}
                 {{ cards.compactChoice({
                     id: 'html-twig-' ~ value,
-                    name: 'settings[defaults][twigAccess]',
+                    name: canManageTwigAccess ? 'settings[defaults][twigAccess]' : null,
                     value: value,
                     selected: settings.defaults.twigAccess == value,
-                    disabled: readOnly,
+                    disabled: not canManageTwigAccess,
                     label: option.label|t('freeform'),
                     description: option.description|t('freeform'),
                     recommended: value == 'form',
@@ -80,6 +87,9 @@
         id: 'html-block-twig-access',
         name: 'settings[defaults][twigAccess]',
         fieldset: true,
+        fieldClass: 'ff-admin-control ff-admin-control--choices',
+        headingSuffix: adminSettingBadge,
+        disabled: not canManageTwigAccess,
         label: "HTML Block Twig Access"|t('freeform'),
         instructions: "Choose whether HTML blocks can use Twig and which variables are available. Twig must also be enabled on each HTML block."|t('freeform'),
         errors: settings.errors().get("defaults.twigAccess"),
@@ -134,6 +144,8 @@
         label: "Allowed Upload Volumes"|t('freeform'),
         instructions: "Choose the volumes available as upload destinations in the form builder."|t('freeform'),
         id: 'allowedUploadVolumes',
+        fieldClass: 'ff-admin-control ff-admin-control--choices',
+        headingSuffix: adminSettingBadge,
         name: currentUser.admin ? 'settings[allowedUploadVolumes]' : null,
         values: settings.allowedUploadVolumes == 'none' ? [] : settings.allowedUploadVolumes,
         options: uploadVolumeOptions,
@@ -143,7 +155,7 @@
     }) }}
 
     <craft-callout variant="info" appearance="plain" inline>
-        {{ "Applies to File Upload fields and File Upload columns in Table fields. Users also need permission to view the selected volume. Select All to allow current and future volumes, or clear every option to allow none. Existing forms keep their saved destinations; saving a form requires an allowed destination."|t('freeform') }}
+        {{ "Editors can choose only volumes they can view for file uploads, including Table columns. All includes future volumes. Clear every option to allow none. Existing forms keep their destinations. Saving requires an allowed volume."|t('freeform') }}
     </craft-callout>
     </craft-field-group>
 

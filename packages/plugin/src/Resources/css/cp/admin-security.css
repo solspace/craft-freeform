@@ -29,7 +29,7 @@
 }
 
 #spam-protection-behavior-field {
-    --c-field-label-color: var(--c-color-warning-on-quiet);
+    --c-field-label-color: var(--ff-admin-ink);
 }
 
 .ff-admin-control--choices[disabled] .ff-choice-card {
@@ -160,8 +160,14 @@ craft-field-group > .ff-admin-control--switch,
     font-size: 1rem;
 }
 
-.ff-admin-control:not(:has(craft-switch[checked], #html-twig-craft:checked, [data-boolean-menu][data-boolean="true"])) .ff-admin-alert,
-.ff-admin-control:has(craft-switch[checked], #html-twig-craft:checked, [data-boolean-menu][data-boolean="true"]) .ff-admin-shield {
+.ff-admin-control:not(:has(
+    craft-switch[checked], #html-twig-craft:checked, [data-boolean-menu][data-boolean="true"],
+    .ff-choice-card[data-tone="warning"] > input:checked
+)) .ff-admin-alert,
+.ff-admin-control:has(
+    craft-switch[checked], #html-twig-craft:checked, [data-boolean-menu][data-boolean="true"],
+    .ff-choice-card[data-tone="warning"] > input:checked
+) .ff-admin-shield {
     display: none;
 }
 

@@ -48,6 +48,8 @@
         {{ forms.field({
             id: "spam-protection-behavior",
             fieldset: true,
+            fieldClass: 'ff-admin-control',
+            headingSuffix: heading.securityIndicator(),
             label: "Spam Protection Behavior"|t('freeform'),
             instructions: "Select the behavior you'd like Freeform to take when it detects a submission as being spam."|t('freeform'),
             errors: settings.errors().get('spamProtectionBehavior'),
@@ -57,7 +59,7 @@
             id: 'bypassSpamCheckOnLoggedInUsers',
             includeEnvVars: true,
             fieldClass: 'ff-admin-control ff-admin-control--boolean',
-            headingSuffix: heading.adminOnly(),
+            headingSuffix: heading.securityIndicator(showAdminBadge=true),
             label: "Skip Spam Checks for Logged-in Users"|t('freeform'),
             instructions: "Skip spam checks when the visitor is logged in to Craft."|t('freeform'),
             name: "settings[bypassSpamCheckOnLoggedInUsers]",

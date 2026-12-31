@@ -23,7 +23,7 @@
         id: 'fillWithGet',
         includeEnvVars: true,
         fieldClass: 'ff-admin-control ff-admin-control--boolean',
-        headingSuffix: heading.adminOnly(),
+        headingSuffix: heading.securityIndicator(showAdminBadge=true),
         label: "Allow URL Prefilling"|t('freeform'),
         instructions: "Allow form fields to be prefilled using matching URL parameters, such as `?topic=support`."|t('freeform')|md(inlineOnly=true, encode=true),
         name: "settings[fillWithGet]",

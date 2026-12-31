@@ -7,10 +7,10 @@
     </span>
 {%- endmacro %}
 
-{% macro adminOnly() -%}
+{% macro securityIndicator(showAdminBadge = false) -%}
     <span class="ff-admin-control-meta">
         <craft-icon class="ff-admin-shield" name="shield-halved" aria-hidden="true"></craft-icon>
         <craft-icon class="ff-admin-alert" name="triangle-exclamation" aria-hidden="true"></craft-icon>
-        <span class="ff-admin-control-badge">{{ 'Admin only'|t('freeform') }}</span>
+        {% if showAdminBadge %}<span class="ff-admin-control-badge">{{ 'Admin only'|t('freeform') }}</span>{% endif %}
     </span>
 {%- endmacro %}

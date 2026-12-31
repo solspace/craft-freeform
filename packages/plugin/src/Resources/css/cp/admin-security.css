@@ -25,8 +25,7 @@
 }
 
 .ff-admin-control craft-switch-button[checked] {
-    --c-color-accent-fill-loud: var(--c-color-warning-fill-loud);
-    --c-switch-thumb-fill: var(--c-color-warning-on-loud);
+    --c-color-accent-fill-loud: var(--c-color-warning-border-normal);
 }
 
 .ff-admin-control-copy {

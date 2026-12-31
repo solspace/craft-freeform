@@ -190,8 +190,8 @@ const TemplatePage = defineComponent({
           if (element.querySelector("[data-freeform-template-editor]")) {
             disposers.push(guardTemplateNavigation(dirty, signal));
           } else {
-            disposers.push(router.on("before", () =>
-              !dirty() || window.confirm(cp.t("You have unsaved changes. Leave this page?")),
+            disposers.push(router.on("before", ({ detail: { visit } }) =>
+              visit.prefetch || !dirty() || window.confirm(cp.t("You have unsaved changes. Leave this page?")),
             ));
           }
         }

@@ -14,7 +14,7 @@
     gap: var(--c-spacing-md);
 }
 
-craft-field-group > .ff-admin-control-group {
+craft-field-group > :is(.ff-admin-control-group, .ff-admin-control--switch) {
     margin-block: calc(-1 * (var(--c-spacing-md) + var(--c-spacing-sm)));
 }
 

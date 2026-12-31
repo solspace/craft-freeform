@@ -44,6 +44,16 @@ class HtmlBlockTwigAccessTest extends TestCase
         self::assertSame($enabled, (new DefaultsProvider($service))->isLocked('twigEnabled'));
     }
 
+    #[TestWith([true, false, 'form'])]
+    #[TestWith([true, true, 'craft'])]
+    #[TestWith([false, true, 'disabled'])]
+    public function testUsesTheRenamedV5Setting(bool $enabled, bool $advanced, string $expected): void
+    {
+        $defaults = new Defaults(['twigInHtml' => $enabled, 'allowAdvancedHtmlBlockTwig' => $advanced]);
+        self::assertSame($expected, $defaults->twigAccess);
+        self::assertArrayNotHasKey('allowAdvancedHtmlBlockTwig', $defaults->jsonSerialize());
+    }
+
     public function testNewChoiceWinsAndMalformedAccessCannotEnableCraftVariables(): void
     {
         $defaults = new Defaults(['twigAccess' => 'disabled', 'twigInHtml' => true, 'twigIsolation' => false]);
@@ -54,8 +64,9 @@ class HtmlBlockTwigAccessTest extends TestCase
 
     #[TestWith(['disabled', '{{ craftValue|default("isolated") }}'])]
     #[TestWith(['form', 'isolated'])]
-    #[TestWith(['craft', 'Craft context'])]
-    public function testHtmlRenderingUsesTheSelectedContext(string $mode, string $expected): void
+    #[TestWith(['craft', 'Craft context', true])]
+    #[TestWith(['craft', 'isolated', false])]
+    public function testHtmlRenderingUsesTheSelectedContext(string $mode, string $expected, bool $approved = false): void
     {
         $settings = new Settings(['defaults' => ['twigAccess' => $mode]]);
         $service = $this->createMock(SettingsService::class);
@@ -64,6 +75,7 @@ class HtmlBlockTwigAccessTest extends TestCase
         $plugin->method('__get')->willReturnMap([['settings', $service]]);
         app()->instance(Freeform::class, $plugin);
         $form = $this->createMock(Form::class);
+        $form->method('allowsLegacyTwig')->willReturn($approved);
         $form->method('getLayout')->willReturn(new FormLayout());
         $field = $this->getMockBuilder(HtmlField::class)->disableOriginalConstructor()->onlyMethods(['getContent', 'isTwig', 'getForm'])->getMock();
         $field->method('isTwig')->willReturn(true);
@@ -72,7 +84,7 @@ class HtmlBlockTwigAccessTest extends TestCase
         $request = (object) ['isCpRequest' => false];
         $view = $this->createMock(TemplateManager::class);
         app()->instance(TemplateManager::class, $view);
-        $view->expects('craft' === $mode ? self::once() : self::never())->method('renderTwigString')->willReturn('Craft context');
+        $view->expects('craft' === $mode && $approved ? self::once() : self::never())->method('renderTwigString')->willReturn('Craft context');
         $before = \Craft::$app;
         \Craft::$app = (object) ['request' => $request, 'view' => $view];
 

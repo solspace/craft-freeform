@@ -36,6 +36,24 @@ class RecipientTransformerTest extends TestCase
         $this->assertTrue($second->isTemplate());
     }
 
+    public function testMalformedSavedRecipientsRemainEditableWithoutAddingAnAddress(): void
+    {
+        $transformer = new RecipientTransformer();
+        $recipients = $transformer->transform([
+            ['name' => 'Repair this recipient'],
+            ['email' => ['invalid'], 'name' => false],
+            'invalid row',
+        ]);
+
+        self::assertSame([
+            ['email' => '', 'name' => 'Repair this recipient'],
+            ['email' => '', 'name' => ''],
+            ['email' => '', 'name' => ''],
+        ], $transformer->reverseTransform($recipients));
+        self::assertSame([], $recipients->emailsToArray());
+        self::assertCount(0, $transformer->transform('invalid collection'));
+    }
+
     public function testReverseTransform(): void
     {
         $input = new RecipientCollection();

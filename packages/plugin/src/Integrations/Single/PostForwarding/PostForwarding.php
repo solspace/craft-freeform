@@ -34,6 +34,7 @@ class PostForwarding extends BaseIntegration implements SingletonIntegrationInte
     public const ADVANCED_DESTINATIONS = 'allowAdvancedPostForwardingDestinations';
 
     #[VisibilityFilter('enabled')]
+    #[Flag('twig-diagnostics:forwarding')]
     #[Flag(self::FLAG_ENV_SUGGEST)]
     #[Text(
         label: 'URL',

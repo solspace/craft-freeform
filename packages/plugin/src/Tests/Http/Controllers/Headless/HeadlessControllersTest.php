@@ -122,8 +122,8 @@ class HeadlessControllersTest extends TestCase
     public function testStripeCheckpointPayloadRequiresBothStrings(): void
     {
         $this->assertSame(
-            ['integration' => 'hash', 'paymentIntentId' => 'pi_1'],
-            StripePaymentController::extractCheckpointPayload(['integration' => 'hash', 'paymentIntentId' => 'pi_1', 'x' => 1]),
+            ['integration' => 'hash', 'paymentIntentId' => 'pi_1', 'paymentIntentClientSecret' => 'checkout-secret'],
+            StripePaymentController::extractCheckpointPayload(['integration' => 'hash', 'paymentIntentId' => 'pi_1', 'paymentIntentClientSecret' => 'checkout-secret', 'x' => 1]),
         );
         $this->assertNull(StripePaymentController::extractCheckpointPayload(['integration' => 'hash']));
         $this->assertNull(StripePaymentController::extractCheckpointPayload(['integration' => ['h'], 'paymentIntentId' => 'pi_1']));

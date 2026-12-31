@@ -2,11 +2,14 @@
 
 namespace Solspace\Freeform\Library\Attributes;
 
+use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Helpers\ReflectionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Symfony\Component\Serializer\Attribute\Ignore;
+use Twig\Error\Error as TwigError;
 
 class Attributes implements \Stringable, CustomNormalizerInterface, \Countable, \JsonSerializable, \IteratorAggregate
 {
@@ -289,19 +292,39 @@ class Attributes implements \Stringable, CustomNormalizerInterface, \Countable, 
     public function toHtmlTagArray(?array $properties = null): array
     {
         $twig = empty($properties) ? null : new IsolatedTwig();
+        $field = $properties['field'] ?? null;
+        $render = static function (mixed $source) use ($twig, $properties, $field): mixed {
+            if (!$twig || !\is_string($source) || !FormTwigScope::hasTwig($source)) {
+                return $source;
+            }
+
+            if (!$field instanceof FieldInterface) {
+                return $twig->render($source, $properties);
+            }
+
+            try {
+                return FormTwigScope::FieldAttributes->render($field->getForm(), $source, $properties + ['form' => $field->getForm()], $twig);
+            } catch (TwigError) {
+                return null;
+            }
+        };
         $array = [];
         foreach ($this->attributes as $key => $value) {
             if (empty($key) || \in_array($key, self::EXCLUDED_ATTRIBUTES, true)) {
                 continue;
             }
 
-            $key = self::normalizeHtmlAttributeName($twig?->render($key, $properties) ?? (string) $key);
+            $rendered = $render((string) $key);
+            $key = null !== $rendered ? self::normalizeHtmlAttributeName($rendered) : null;
             if (null === $key) {
                 continue;
             }
 
             if ($twig && !empty($value) && !\in_array($key, self::EXCLUDED_TWIG_ATTRIBUTES, true)) {
-                $value = $twig->render($value, $properties);
+                $value = $render($value);
+                if (null === $value) {
+                    continue;
+                }
             }
 
             $array[$key] = $value ?? true;

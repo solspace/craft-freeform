@@ -1,5 +1,6 @@
 import { Dropdown } from "@components/elements/custom-dropdown/dropdown";
 import { HelpText } from "@components/elements/help-text";
+import { TwigWarning } from "@components/form-controls/twig-warning";
 import {
   type FieldMapping,
   TargetFieldType,
@@ -148,7 +149,10 @@ export const FieldMappingController: React.FC<Props> = ({
                   type="text"
                   className="text fullwidth code"
                   placeholder="e.g. {{ yourField }} {{ otherField }}"
-                  value={map?.value || ""}
+                  value={(map?.value || "").replaceAll(
+                    "{#freeform:basic#}",
+                    "",
+                  )}
                   onChange={(event) => {
                     update(
                       source.id,
@@ -156,6 +160,13 @@ export const FieldMappingController: React.FC<Props> = ({
                       event.target.value,
                     );
                   }}
+                />
+              )}
+              {map.type === TargetFieldType.Custom && (
+                <TwigWarning
+                  source={map.value}
+                  context="sandbox"
+                  field="mapping"
                 />
               )}
             </div>

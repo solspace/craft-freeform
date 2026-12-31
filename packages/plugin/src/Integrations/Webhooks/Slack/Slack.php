@@ -42,6 +42,7 @@ class Slack extends WebhookIntegration
 
     #[VisibilityFilter('Boolean(enabled)')]
     #[Required]
+    #[Flag('twig-diagnostics:sandbox')]
     #[TextArea(
         label: 'Message',
         instructions: 'The message to send to Slack. You can use Twig syntax to render dynamic content.',

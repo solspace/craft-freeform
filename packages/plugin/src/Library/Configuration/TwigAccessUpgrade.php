@@ -10,12 +10,15 @@ class TwigAccessUpgrade
 
     public static function defaults(array $defaults): array
     {
-        if (!isset($defaults['twigAccess']) && (\array_key_exists('twigInHtml', $defaults) || \array_key_exists('twigIsolation', $defaults))) {
+        if (!isset($defaults['twigAccess']) && (\array_key_exists('twigInHtml', $defaults)
+            || \array_key_exists('twigIsolation', $defaults) || \array_key_exists('allowAdvancedHtmlBlockTwig', $defaults))) {
             $enabled = BooleanHelper::normalize($defaults['twigInHtml'] ?? true);
-            $isolated = BooleanHelper::normalize($defaults['twigIsolation'] ?? true);
-            $defaults['twigAccess'] = !$enabled ? 'disabled' : ($isolated ? 'form' : 'craft');
+            $advanced = \array_key_exists('allowAdvancedHtmlBlockTwig', $defaults)
+                ? BooleanHelper::normalize($defaults['allowAdvancedHtmlBlockTwig'])
+                : !BooleanHelper::normalize($defaults['twigIsolation'] ?? true);
+            $defaults['twigAccess'] = !$enabled ? 'disabled' : ($advanced ? 'craft' : 'form');
         }
-        unset($defaults['twigInHtml'], $defaults['twigIsolation']);
+        unset($defaults['twigInHtml'], $defaults['twigIsolation'], $defaults['allowAdvancedHtmlBlockTwig']);
 
         return $defaults;
     }

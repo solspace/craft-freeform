@@ -47,7 +47,8 @@
     {{ redirectInput('freeform/notifications/pdf-templates') }}
     {{ csrfInput() }}
 
-    <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor>
+    <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor
+        {% if not (allowAdvancedTwig ?? false) %}data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="sandbox" data-freeform-twig-fields="fileName body"{% endif %}>
 
         <div class="ff-notification-field-pairs">
             {{ forms.textFieldHtml({

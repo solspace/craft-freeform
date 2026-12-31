@@ -15,6 +15,7 @@ namespace Solspace\Freeform\Fields\Implementations;
 
 use Solspace\Freeform\Attributes\Field\Type;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Limitation;
 use Solspace\Freeform\Attributes\Property\Lock;
@@ -25,6 +26,10 @@ use Solspace\Freeform\Fields\Interfaces\NoEmailPresenceInterface;
 use Solspace\Freeform\Fields\Interfaces\NoStorageInterface;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
+use Twig\Error\Error as TwigError;
 use Twig\Markup;
 
 use function CraftCms\Cms\renderString;
@@ -50,6 +55,7 @@ class HtmlField extends AbstractField implements InputOnlyInterface, NoStorageIn
     protected bool $twig = false;
 
     #[Translatable]
+    #[Flag('twig-diagnostics:isolated')]
     #[Input\CodeEditor(
         label: 'HTML',
         instructions: 'The HTML content to be rendered',
@@ -93,11 +99,20 @@ class HtmlField extends AbstractField implements InputOnlyInterface, NoStorageIn
                     'allFields' => $this->getForm()->getLayout()->getFields(),
                 ];
 
-                if ('form' === $settings->twigAccess) {
-                    return (new IsolatedTwig())->render($content, $variables);
+                if ($this->getForm()->allowsLegacyTwig(FormTwigScope::HtmlBlocks) && !BasicTwig::isBasic($content)) {
+                    return 'form' === $settings->twigAccess
+                        ? (new IsolatedTwig())->render($content, $variables)
+                        : renderString($content, $variables);
                 }
 
-                return renderString($content, $variables);
+                $variables['allFields'] = iterator_to_array($variables['allFields']);
+                $variables['fields'] = iterator_to_array($variables['fields']);
+
+                try {
+                    return FormTemplateTwig::render($content, $variables, escapeHtml: true);
+                } catch (TwigError) {
+                    return '';
+                }
             }
         }
 

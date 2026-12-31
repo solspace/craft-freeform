@@ -18,6 +18,7 @@ export type StripeElement = {
   empty: boolean;
   elements: StripeElements;
   stripe: Stripe;
+  refreshPayment?: () => Promise<void>;
   paymentIntent: {
     id: string;
     secret: string;

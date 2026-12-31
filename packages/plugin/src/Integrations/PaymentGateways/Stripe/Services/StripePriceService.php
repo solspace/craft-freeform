@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services;
 
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\DynamicAmountService;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
@@ -101,13 +102,7 @@ class StripePriceService
             $productName = StripeField::DEFAULT_PRODUCT_NAME;
         }
 
-        $productName = $this->isolatedTwig->render(
-            $productName,
-            [
-                'form' => $form,
-                'integration' => $integration,
-            ],
-        );
+        $productName = PaymentFieldTwig::render($form, $field, $this->isolatedTwig, $productName, ['integration' => $integration], fallback: StripeField::DEFAULT_PRODUCT_NAME);
 
         $product = $stripe
             ->products

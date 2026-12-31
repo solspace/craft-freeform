@@ -66,9 +66,7 @@ export const FieldComponent: React.FC<Props> = ({ definition, property }) => {
 
   if (property.flags?.includes("admin-sensitive")) {
     return (
-      <ReviewField
-        active={handle === "returnUrlAllowedOrigins" && focus === handle}
-      >
+      <ReviewField active={focus === handle}>
         <RedirectSecurityField
           property={property}
           value={value}

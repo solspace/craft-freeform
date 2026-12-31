@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   updateAmount: vi.fn(),
   mount: vi.fn(),
+  destroy: vi.fn(),
   on: vi.fn(),
   elements: vi.fn(),
   amountFields: ["amount"] as string[],
@@ -16,7 +17,7 @@ vi.mock("./elements.config", () => ({
     integration: "integration",
     amountFields: mocks.amountFields,
     storageOptInField: mocks.storageOptInField,
-    fieldMapping: [] as never[],
+    fieldMapping: [] as Config["fieldMapping"],
     loadStripe: async () => ({ elements: mocks.elements }),
   }),
 }));
@@ -31,14 +32,18 @@ vi.mock("./elements.appearance", () => ({
 vi.mock("./elements.selectors", () => ({ isHidden: () => false }));
 
 import { initStripe } from "./elements.init";
-import type { StripeFunctionConstructorProps } from "./elements.types";
+import type { Config, StripeFunctionConstructorProps } from "./elements.types";
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.amountFields = ["amount"];
   mocks.storageOptInField = null;
   mocks.elements.mockReturnValue({
-    create: () => ({ mount: mocks.mount, on: mocks.on }),
+    create: () => ({
+      mount: mocks.mount,
+      on: mocks.on,
+      destroy: mocks.destroy,
+    }),
   });
 });
 
@@ -69,7 +74,52 @@ describe("Stripe dynamic payment initialization", () => {
         amount: ["Stripe payments require stored submissions."],
       }),
     );
-    await vi.waitFor(() => expect(form.freeform.enableForm).toHaveBeenCalled());
+    expect(form.freeform.disableSubmit).toHaveBeenCalledWith(
+      "stripe.amount.intent",
+    );
+    expect(form.freeform.enableSubmit).not.toHaveBeenCalledWith(
+      "stripe.amount.intent",
+    );
+    expect(container.querySelector("button")?.textContent).toBe(
+      "Retry payment update",
+    );
+  });
+
+  it("replaces an expired checkout without clearing other form values", async () => {
+    const { form, container, props, field } = fixture(
+      '<input name="amount" value="10"><input name="name" value="Example Buyer">',
+    );
+    mocks.create
+      .mockResolvedValueOnce({ data: { id: "pi_old", secret: "old-secret" } })
+      .mockResolvedValueOnce({ data: { id: "pi_new", secret: "new-secret" } });
+    mocks.updateAmount.mockRejectedValue({
+      response: { data: { restart: true } },
+    });
+    await initStripe(props)(container);
+    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledOnce());
+
+    const amount = form.querySelector<HTMLInputElement>('[name="amount"]')!;
+    amount.value = "25";
+    amount.dispatchEvent(new Event("change"));
+
+    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(2));
+    expect(mocks.updateAmount).toHaveBeenCalledWith(
+      "integration",
+      form,
+      "pi_old",
+      "old-secret",
+      "default",
+    );
+    expect(mocks.destroy).toHaveBeenCalledOnce();
+    expect(new FormData(form).get("amount")).toBe("25");
+    expect(new FormData(form).get("name")).toBe("Example Buyer");
+    expect(new FormData(form).get("intent")).toBe("pi_new");
+    expect(props.elementMap.get(field)?.paymentIntent.secret).toBe(
+      "new-secret",
+    );
+    expect(form.freeform.enableSubmit).toHaveBeenCalledWith(
+      "stripe.amount.intent",
+    );
   });
 
   it.each([
@@ -177,7 +227,7 @@ describe("Stripe dynamic payment initialization", () => {
 });
 
 function fixture(inputs: string) {
-  document.body.innerHTML = `<form>${inputs}<div data-payment><div data-freeform-stripe-card></div><input data-freeform-stripe-intent></div></form>`;
+  document.body.innerHTML = `<form>${inputs}<div data-payment><div data-freeform-stripe-card></div><input type="hidden" name="intent" data-freeform-stripe-intent></div></form>`;
   const form = document.querySelector<HTMLFormElement>("form")!;
   const container = form.querySelector<HTMLDivElement>("[data-payment]")!;
   const field = form.querySelector<HTMLDivElement>(

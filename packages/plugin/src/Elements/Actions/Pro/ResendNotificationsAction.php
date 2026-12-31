@@ -21,13 +21,18 @@ class ResendNotificationsAction extends ElementAction
     public function performAction(ElementQueryInterface $query): bool
     {
         TemplateMode::with(TemplateMode::Site, static function () use ($query): void {
-            $mailer = Freeform::getInstance()->mailer;
+            $plugin = Freeform::getInstance();
+            $mailer = $plugin->mailer;
             $dispatcher = app(FreeformDispatcher::class);
 
             /** @var Submission $submission */
             foreach ($query->skipContent(false)->all() as $submission) {
                 $siteId = $submission->siteId ?: $query->siteId ?: Sites::getCurrentSite()->id;
+                $plugin->get('activity')->record('email-resend-requested', $submission->formId, $submission->id, ['siteId' => $siteId]);
                 $form = $submission->getForm();
+                if (!$form) {
+                    continue;
+                }
                 $form->valuesFromSubmission($submission);
 
                 $dispatcher->dispatch(

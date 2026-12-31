@@ -5,6 +5,7 @@ import { ReviewField } from "@components/form-controls/review-field";
 import { OptionSampleArea } from "@editor/builder/sample-data/sample-data.styles";
 import { SampleDataDefault } from "@editor/builder/sample-data/sample-data-default";
 import { SampleDataOptions } from "@editor/builder/sample-data/sample-data-options";
+import { RedirectSecurityField } from "@editor/builder/tabs/form-settings/redirect-security-field";
 import { useAppDispatch } from "@editor/store";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
 import { type Field, fieldActions } from "@editor/store/slices/layout/fields";
@@ -66,6 +67,19 @@ export const FieldComponent: React.FC<Props> = ({
   const focusReview =
     reviewParams.get("ffField") === field.uid &&
     reviewParams.get("ffFocus") === property.handle;
+
+  if (property.flags?.includes("admin-sensitive")) {
+    return (
+      <ReviewField active={focusReview}>
+        <RedirectSecurityField
+          property={property}
+          value={value}
+          updateValue={generateUpdateHandler(property)}
+          errors={field.errors?.[property.handle]}
+        />
+      </ReviewField>
+    );
+  }
 
   if (property.handle === "sampleData" && !control) return null;
 

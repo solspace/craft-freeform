@@ -7,13 +7,13 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
 use Solspace\Freeform\Integrations\PaymentGateways\Events\AfterUpdateMetadataEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Events\BeforeUpdateMetadataEvent;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
-use Solspace\Freeform\Library\Helpers\EncryptionHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Models\Eloquent\PaymentRepository;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
@@ -27,6 +27,7 @@ class StripeCallbackService
         private SubmissionsService $submissionsService,
         private IntegrationLoggerProvider $loggerProvider,
         private IsolatedTwig $isolatedTwig,
+        private StripeCheckoutService $checkout,
     ) {}
 
     public function handleSavedForm(
@@ -76,6 +77,20 @@ class StripeCallbackService
         // Controllers may have loaded the saved form before another request consumed it.
         if ($payment) {
             $savedForm = null;
+            if (PaymentIntent::STATUS_SUCCEEDED === $payment->status) {
+                return true;
+            }
+
+            if (PaymentIntent::STATUS_SUCCEEDED === $paymentIntent->status
+                && ((int) $payment->amount !== $paymentIntent->amount_received || $payment->currency !== $paymentIntent->currency)
+            ) {
+                $logger->warning('Stripe payment requires review. The amount or currency differs from the recorded payment.', [
+                    'paymentIntent' => $paymentIntent->id,
+                    'submissionId' => $payment->submissionId,
+                ]);
+
+                return false;
+            }
         }
 
         if (!$payment && $savedForm) {
@@ -99,13 +114,14 @@ class StripeCallbackService
                 return false;
             }
 
-            $payload = json_decode(
-                EncryptionHelper::decryptByKey(
-                    $paymentIntent->client_secret,
-                    $savedForm->payload
-                ),
-                true
-            );
+            if (!$this->checkout->load($form, $integration, $field, $paymentIntent, $savedForm)) {
+                $logger->warning('Stripe payment requires review. Freeform could not verify the checkout terms.', [
+                    'form' => $form->getHandle(),
+                    'paymentIntent' => $paymentIntent->id,
+                ]);
+
+                return false;
+            }
 
             if (1 !== SavedFormRecord::deleteAll(['id' => $savedForm->id])) {
                 return false;
@@ -115,7 +131,6 @@ class StripeCallbackService
                 $form->disableFunctionality(['notifications', 'api']);
             }
 
-            $form->quickLoad($payload);
             $form->setFinished(true);
             $this->submissionsService->handleSubmission($form);
 
@@ -219,16 +234,13 @@ class StripeCallbackService
         $logger->debug('Payment record saved', ['id' => $payment->id]);
 
         if ($savedForm) {
-            $description = $this->isolatedTwig
-                ->render(
-                    $field->getDescription(),
-                    [
-                        'form' => $field->getForm(),
-                        'submission' => $form->getSubmission(),
-                        'field' => $field,
-                    ]
-                )
-            ;
+            $description = PaymentFieldTwig::render(
+                $form,
+                $field,
+                $this->isolatedTwig,
+                $field->getDescription(),
+                ['submission' => $form->getSubmission(), 'field' => $field],
+            );
 
             $paymentMetadata = $paymentIntent->metadata->toArray();
             $event = app(FreeformDispatcher::class)->dispatch(
@@ -290,8 +302,9 @@ class StripeCallbackService
             return true;
         }
 
-        return null !== ($paymentIntent->last_payment_error ?? null)
-            && \in_array($paymentIntent->status, [PaymentIntent::STATUS_REQUIRES_PAYMENT_METHOD, PaymentIntent::STATUS_CANCELED], true);
+        return PaymentIntent::STATUS_CANCELED === $paymentIntent->status
+            && null !== ($paymentIntent->last_payment_error ?? null)
+            && !isset($paymentIntent->metadata->freeform_replacement);
     }
 
     private function generateLink(PaymentIntent $paymentIntent, Stripe $integration): string

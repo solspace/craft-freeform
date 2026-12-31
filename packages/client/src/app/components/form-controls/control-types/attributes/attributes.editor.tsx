@@ -2,6 +2,7 @@ import { AddButtonArea } from "@components/elements/add-button-area/add-button-a
 import { HelpText } from "@components/elements/help-text";
 import type { UpdateValue } from "@components/form-controls";
 import CrossIcon from "@components/form-controls/icons/cross";
+import { TwigWarning } from "@components/form-controls/twig-warning";
 import type {
   AttributeProperty,
   AttributeTab,
@@ -39,12 +40,14 @@ type Props = {
   property: AttributeProperty;
   attributes: EditableAttributeCollection;
   updateValue: UpdateValue<EditableAttributeCollection>;
+  checkFieldTwig?: boolean;
 };
 
 export const AttributesEditor: React.FC<Props> = ({
   property,
   attributes,
   updateValue,
+  checkFieldTwig = false,
 }) => {
   const tabs = property.tabs || [];
   const [tab, setTab] = useState<AttributeTab>(tabs.at(0));
@@ -205,6 +208,15 @@ export const AttributesEditor: React.FC<Props> = ({
               ))}
             </tbody>
           </TabularOptions>
+          {checkFieldTwig &&
+            currentAttributes.map(([tag, value], index) => (
+              <TwigWarning
+                key={index}
+                source={`${tag} ${value}`}
+                context="sandbox"
+                field="attributes"
+              />
+            ))}
         </AttributeContainer>
         {currentAttributes.length > 0 && (
           <AddButtonArea

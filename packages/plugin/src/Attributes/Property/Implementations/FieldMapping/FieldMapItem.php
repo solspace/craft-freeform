@@ -5,7 +5,7 @@ namespace Solspace\Freeform\Attributes\Property\Implementations\FieldMapping;
 use Solspace\Freeform\Fields\FieldInterface;
 use Solspace\Freeform\Fields\Implementations\Pro\LocationField;
 use Solspace\Freeform\Form\Form;
-use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Symfony\Component\Serializer\Attribute\Ignore;
 
 class FieldMapItem
@@ -96,33 +96,13 @@ class FieldMapItem
             return $this->getValue();
         }
 
-        static $twig;
-        static $variableCache = [];
-
-        if (null === $twig) {
-            $twig = new IsolatedTwig();
-        }
-
-        $variableCacheKey = $form->getHandle().$form->getSubmission()?->getId();
-        if (!\array_key_exists($variableCacheKey, $variableCache)) {
-            $variableList = array_merge(
-                [
-                    'form' => $form,
-                    'submission' => $form->getSubmission(),
-                ],
-                $context
-            );
-
-            $fields = $form->getLayout()->getFields();
-            foreach ($fields as $field) {
-                if (!\array_key_exists($field->getHandle(), $variableList)) {
-                    $variableList[$field->getHandle()] = $field->getValue();
-                }
+        $variables = $context + ['form' => $form, 'submission' => $form->getSubmission()];
+        foreach ($form->getLayout()->getFields() as $field) {
+            if (!\array_key_exists($field->getHandle(), $variables)) {
+                $variables[$field->getHandle()] = $field->getValue();
             }
-
-            $variableCache[$variableCacheKey] = $variableList;
         }
 
-        return $twig->render($this->getValue(), $variableCache[$variableCacheKey]);
+        return FormTwigScope::IntegrationMappings->render($form, $this->getValue(), $variables);
     }
 }

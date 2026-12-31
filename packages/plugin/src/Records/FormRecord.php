@@ -16,6 +16,7 @@ namespace Solspace\Freeform\Records;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Persistence\Record;
 use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 
 /**
  * Class Freeform_FormRecord.
@@ -56,11 +57,19 @@ class FormRecord extends Record
         return $form;
     }
 
-    public function replaceSettingsMetadata(array|string $metadata): void
+    public function replaceSettingsMetadata(array|string $metadata, ?int $twigScopes = null): void
     {
         $retained = $this->getIsNewRecord() ? [] : JsonHelper::decode($this->metadata)->{self::RETAINED_FIELD_IDS} ?? [];
         $settings = (array) JsonHelper::decode($metadata);
-        unset($settings[self::RETAINED_FIELD_IDS]);
+        unset($settings[self::RETAINED_FIELD_IDS], $settings[FormTwigScope::METADATA]);
+        $settings[FormTwigScope::METADATA] = $twigScopes ?? FormTwigScope::fromMetadata($this->metadata);
+        if (isset($settings['general'])) {
+            $general = (array) $settings['general'];
+            foreach (FormTwigScope::cases() as $scope) {
+                unset($general[$scope->setting()]);
+            }
+            $settings['general'] = (object) $general;
+        }
         $behavior = $settings['behavior'] ?? null;
         if (\is_array($behavior) || \is_object($behavior)) {
             $behavior = (array) $behavior;

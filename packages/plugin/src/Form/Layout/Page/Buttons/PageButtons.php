@@ -6,6 +6,7 @@ use CraftCms\Cms\Support\Facades\Assets;
 use CraftCms\Cms\Support\Html;
 use CraftCms\Cms\Support\Template;
 use Solspace\Freeform\Attributes\Property\Edition;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\PageButtonAttributesTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\Field\FieldTransformer;
 use Solspace\Freeform\Attributes\Property\Implementations\NotificationTemplates\NotificationTemplateTransformer;
@@ -125,6 +126,7 @@ class PageButtons
     #[Limitation('layout.buttons')]
     #[VisibilityFilter('Boolean(buttons.save)')]
     #[Translatable]
+    #[Flag('twig-diagnostics:resume')]
     #[Input\Text(
         label: 'Redirect URL',
         instructions: 'Set the destination after saving a form. Use `{token}`, `{key}`, or `{form.handle}` for standard placeholders. Advanced Twig requires a site and form setting.',

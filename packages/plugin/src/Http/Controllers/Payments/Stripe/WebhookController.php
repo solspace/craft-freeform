@@ -9,7 +9,9 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Payments\Concerns\ResolvesPaymentIntegration;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Controllers\StripeWebhookController;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCallbackService;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCheckoutContext;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Records\SavedFormRecord;
 use Stripe\Event;
@@ -79,7 +81,21 @@ final class WebhookController
             return $this->emptyJson(200);
         }
 
-        [, $integration] = $this->resolvePaymentContext($request, 'FF-STRIPE-INTEGRATION', $hash, false);
+        try {
+            [, $integration] = $this->resolvePaymentContext(
+                $request,
+                'FF-STRIPE-INTEGRATION',
+                $hash,
+                false,
+                fieldGuard: static fn ($field): bool => $field instanceof StripeField,
+            );
+            if (!$integration instanceof Stripe) {
+                return $this->emptyJson(200);
+            }
+        } catch (NotFoundHttpException) {
+            return $this->emptyJson(200);
+        }
+
         $secret = $integration->getWebhookSecret();
 
         try {
@@ -125,7 +141,12 @@ final class WebhookController
                 'FF-STRIPE-INTEGRATION',
                 $hash,
                 false,
+                fieldGuard: static fn ($field): bool => $field instanceof StripeField,
+                site: StripeCheckoutContext::paymentSite($paymentIntent),
             );
+            if (!$integration instanceof Stripe || $field->getIntegration()?->getId() !== $integration->getId()) {
+                return $this->emptyJson(200);
+            }
         } catch (NotFoundHttpException $exception) {
             $this->logger->error('Stripe Webhook not related to Freeform', ['error' => $exception->getMessage()]);
 

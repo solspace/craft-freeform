@@ -1,4 +1,5 @@
 import { useCellNavigation } from "@components/form-controls/hooks/use-cell-navigation";
+import { TwigWarning } from "@components/form-controls/twig-warning";
 import CrossIcon from "@ff-client/assets/icons/delete";
 import type { Recipient } from "@ff-client/types/notifications";
 import classes from "@ff-client/utils/classes";
@@ -82,7 +83,7 @@ const RecipientsController: React.FC<Props> = React.memo(
                 ref={(element) => setCellRef(element, index, 0)}
                 onFocus={() => setActiveCell(index, 0)}
                 placeholder="john.doe@example.com"
-                value={recipient.email}
+                value={recipient.email.replaceAll("{#freeform:basic#}", "")}
                 onKeyDown={keyPressHandler({
                   onEnter: ({ shiftKey }) => {
                     const next = shiftKey ? index + 1 : value.length;
@@ -122,6 +123,14 @@ const RecipientsController: React.FC<Props> = React.memo(
         {!inlineAdd && value.length > 0 && (
           <AddRecipientButton label="Add a recipient" onClick={addCell} />
         )}
+        {value.map((recipient, index) => (
+          <TwigWarning
+            key={index}
+            source={recipient.email}
+            context="sandbox"
+            field="recipients"
+          />
+        ))}
       </RecipientList>
     );
   },

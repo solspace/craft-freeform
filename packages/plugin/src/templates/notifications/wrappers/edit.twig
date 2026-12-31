@@ -25,7 +25,8 @@
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
     {% if not wrapper.getAttribute('handle') %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
-    <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor>
+    <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor
+        {% if not allowAdvancedTwig %}data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="notification" data-freeform-twig-fields="content"{% endif %}>
 
         {{ redirectInput('freeform/notifications/wrappers') }}
         {% if wrapper.getAttribute('id') %}<input type="hidden" name="id" value="{{ wrapper.getAttribute('id') }}">{% endif %}

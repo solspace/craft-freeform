@@ -26,6 +26,7 @@ trait ResolvesPaymentIntegration
         bool $handleFormRequest = true,
         ?callable $fieldGuard = null,
         ?callable $integrationFilter = null,
+        ?string $site = null,
     ): array {
         $logger = Freeform::getInstance()->logger->getLogger('payments');
 
@@ -48,7 +49,7 @@ trait ResolvesPaymentIntegration
         $integrationId = $ids[1] ?? 0;
         $fieldId = $ids[2] ?? 0;
 
-        $form = Freeform::getInstance()->forms->getFormById($formId);
+        $form = Freeform::getInstance()->forms->getFormById($formId, $site);
         if (!$form) {
             $logger->warning('Could not find Form from the request', ['formId' => $formId]);
 

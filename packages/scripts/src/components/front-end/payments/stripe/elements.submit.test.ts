@@ -21,10 +21,11 @@ afterEach(() => document.body.replaceChildren());
 
 describe("Stripe confirmation after Freeform validation", () => {
   it("does not confirm payment when quick-save rejects storage validation", async () => {
-    const { callback, quickSave, confirmPayment, submit } = fixture(undefined);
+    const { callback, quickSave, confirmPayment, submit, refreshPayment } =
+      fixture(undefined);
     expect(await callback()).toBe(false);
     expect(submit).toHaveBeenCalledOnce();
-    expect(quickSave).toHaveBeenCalledWith("secret", "pi_test");
+    expect(quickSave).toHaveBeenCalledWith("secret", "pi_test", refreshPayment);
     expect(confirmPayment).not.toHaveBeenCalled();
   });
 
@@ -48,6 +49,7 @@ function fixture(token: string | undefined) {
   const quickSave = vi.fn().mockResolvedValue(token);
   const submit = vi.fn().mockResolvedValue({});
   const confirmPayment = vi.fn().mockResolvedValue({});
+  const refreshPayment = vi.fn().mockResolvedValue(undefined);
   const freeform = { quickSave };
   let callback: () => Promise<boolean>;
   const event = {
@@ -65,11 +67,18 @@ function fixture(token: string | undefined) {
           empty: false,
           stripe: { confirmPayment },
           elements: { submit },
+          refreshPayment,
           paymentIntent: { id: "pi_test", secret: "secret" },
         },
       ],
     ]),
   } as unknown as StripeFunctionConstructorProps;
   submitStripe(props)(event);
-  return { callback: callback!, quickSave, confirmPayment, submit };
+  return {
+    callback: callback!,
+    quickSave,
+    confirmPayment,
+    submit,
+    refreshPayment,
+  };
 }

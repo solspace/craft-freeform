@@ -49,6 +49,7 @@ function showNotice(
   root: Element,
   text: string,
   tone: "muted" | "success" | "error" = "success",
+  retry?: () => void,
 ) {
   const container =
     root.closest('[data-field-type="paypal"]') || root.parentElement;
@@ -59,6 +60,7 @@ function showNotice(
   if (!notice) {
     notice = document.createElement("div");
     notice.setAttribute("data-ff-paypal-notice", "true");
+    notice.setAttribute("role", "status");
     notice.style.marginTop = "8px";
     notice.style.fontSize = "0.95em";
     container.appendChild(notice);
@@ -66,6 +68,14 @@ function showNotice(
   const colors = { muted: "#555", success: "#0a7", error: "#b00020" };
   notice.style.color = colors[tone];
   notice.textContent = text;
+  if (retry) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.style.marginInlineStart = "8px";
+    button.textContent = "Retry PayPal confirmation";
+    button.addEventListener("click", retry, { once: true });
+    notice.append(button);
+  }
 }
 
 function getFreeformRuntime(form: HTMLFormElement): FreeformRuntimeApi | null {
@@ -88,8 +98,7 @@ type Values = Record<string, FormDataEntryValue>;
 
 type CreateOrderResult = {
   id: string;
-  status?: string;
-  approve?: string;
+  checkoutToken?: string;
 };
 async function createOrder(
   endpoint: string,
@@ -115,11 +124,10 @@ async function createOrder(
 
     const data = (await res.json()) as {
       id?: string;
-      status?: string;
-      approve?: string;
+      checkoutToken?: string;
     };
     return data?.id
-      ? { id: String(data.id), status: data.status, approve: data.approve }
+      ? { id: String(data.id), checkoutToken: data.checkoutToken }
       : null;
   } catch (error) {
     logError("Network error during order creation:", error);
@@ -128,15 +136,17 @@ async function createOrder(
 }
 
 type CaptureOrderResult = {
-  status: string;
-  id: string;
+  status?: string;
+  id?: string;
+  restart?: boolean;
+  errors?: string[];
 };
 async function captureOrder(
   endpoint: string,
   integration: string,
   orderId: string,
-  body: unknown,
-): Promise<CaptureOrderResult | null> {
+  body: { values: Values; checkoutToken?: string },
+): Promise<CaptureOrderResult> {
   try {
     const res = await fetch(`${endpoint}/${orderId}/capture`, {
       method: "POST",
@@ -148,19 +158,11 @@ async function captureOrder(
       body: JSON.stringify(body),
     });
 
-    if (!res.ok) {
-      const errorText = await res.text();
-      logError("Order capture failed", res.status, res.statusText, errorText);
-      return null;
-    }
-
-    const data = (await res.json()) as { status?: string; id?: string };
-    return data?.status && data?.id
-      ? { status: String(data.status), id: String(data.id) }
-      : null;
+    const data = (await res.json()) as CaptureOrderResult;
+    return res.ok ? data : { restart: data.restart, errors: data.errors };
   } catch (error) {
     logError("Network error during order capture:", error);
-    return null;
+    return {};
   }
 }
 
@@ -221,13 +223,72 @@ async function initializePayPalButtons(root: HTMLElement) {
     return;
   }
 
-  const hiddenInput = form.querySelector<HTMLInputElement>(
+  const hiddenInput = root.parentElement?.querySelector<HTMLInputElement>(
     SELECTORS.orderInput,
   );
   if (!hiddenInput) {
     logError("Could not find hidden order input");
     return;
   }
+
+  const getValues = (): Values => Object.fromEntries(new FormData(form));
+  let pendingOrder: CreateOrderResult | null = null;
+  let confirming = false;
+  let paid = false;
+  const confirm = async (orderId: string, values: Values): Promise<void> => {
+    if (confirming || paid) return;
+    confirming = true;
+    root.hidden = true;
+    showNotice(root, "Processing your payment…", "muted");
+
+    const checkoutToken =
+      pendingOrder?.id === orderId ? pendingOrder.checkoutToken : undefined;
+    const result = await captureOrder(
+      ENDPOINTS.orders,
+      config.integration,
+      orderId,
+      {
+        values,
+        checkoutToken,
+      },
+    );
+    confirming = false;
+    if (result.status === "COMPLETED" && result.id === orderId) {
+      paid = true;
+      hiddenInput.value = orderId;
+      const runtime = getFreeformRuntime(form);
+      showNotice(
+        root,
+        runtime
+          ? "Payment complete. Your form is being submitted automatically."
+          : "Payment completed with PayPal. Click Submit to finish.",
+      );
+      runtime?.triggerSubmit();
+      return;
+    }
+
+    if (result.restart) {
+      pendingOrder = null;
+      hiddenInput.value = "";
+      root.hidden = false;
+      showNotice(
+        root,
+        "Select PayPal to restart checkout. Your form values are still here.",
+        "error",
+      );
+      return;
+    }
+
+    showNotice(
+      root,
+      result.errors?.[0] ??
+        "PayPal did not confirm the payment. Retry the confirmation before paying again.",
+      "error",
+      () => {
+        void confirm(orderId, values);
+      },
+    );
+  };
 
   // Initialize PayPal buttons
   try {
@@ -250,80 +311,24 @@ async function initializePayPalButtons(root: HTMLElement) {
 
           try {
             // Serialize current form values so server can compute dynamic amount before order create
-            const formData = new FormData(form);
-            const values: Values = {};
-            formData.forEach((value, key) => {
-              values[key] = value;
-            });
-
             const order = await createOrder(
               ENDPOINTS.orders,
               config.integration,
-              values,
+              getValues(),
             );
             if (!order?.id) {
               logError("Failed to create order or no order ID returned", order);
               throw new Error("Failed to create PayPal order");
             }
-            // Order created
-            hiddenInput.value = order.id;
+            pendingOrder = order;
             return order.id;
           } catch (error) {
             logError("Error in createOrder:", error);
             throw error;
           }
         },
-        onApprove: async (data: { orderID: string }) => {
-          // Order approved: capture, then submit the form via Freeform (no extra click).
-          hiddenInput.value = String(data.orderID || "");
-          showNotice(root, "Processing your payment…", "muted");
-          try {
-            const formData = new FormData(form);
-            const values: Values = {};
-            formData.forEach((value, key) => {
-              values[key] = value;
-            });
-            const captureResult = await captureOrder(
-              ENDPOINTS.orders,
-              config.integration,
-              String(data.orderID || ""),
-              {
-                values,
-              },
-            );
-            if (captureResult && captureResult.status === "COMPLETED") {
-              const runtime = getFreeformRuntime(form);
-              if (runtime) {
-                showNotice(
-                  root,
-                  "Payment complete. Your form is being submitted automatically.",
-                  "success",
-                );
-                runtime.triggerSubmit();
-              } else {
-                showNotice(
-                  root,
-                  "Payment completed with PayPal. Click Submit to finish.",
-                  "success",
-                );
-              }
-            } else {
-              logError("Payment capture failed", captureResult);
-              showNotice(
-                root,
-                "PayPal capture failed. Please try again.",
-                "error",
-              );
-            }
-          } catch (error) {
-            logError("Error during payment capture:", error);
-            showNotice(
-              root,
-              "PayPal capture error. Please try again.",
-              "error",
-            );
-          }
-        },
+        onApprove: (data: { orderID: string }) =>
+          confirm(data.orderID, getValues()),
         onError: (err: unknown) => {
           logError("Payment error:", err);
         },

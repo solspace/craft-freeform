@@ -7,6 +7,9 @@ use Illuminate\Http\Response;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Payments\Concerns\ResolvesPaymentIntegration;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalCheckoutException;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalOrderService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPriceService;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
@@ -21,6 +24,8 @@ class OrdersController
 {
     use ResolvesPaymentIntegration;
     use RespondsWithSerializedJson;
+
+    private const SESSION_TOKENS = 'freeform.paypal.checkoutTokens';
 
     /** @deprecated test/compat surface for legacy Yii `$controller->request` stubs */
     public mixed $request = null;
@@ -75,47 +80,69 @@ class OrdersController
 
         try {
             $order = $this->orderService->createOrder($form, $integration, $field, $description, $hash, $amount, $currency);
-        } catch (\Throwable $e) {
-            return $this->asSerializedJson(['errors' => ['Order creation failed: '.$e->getMessage()]], 500);
+        } catch (\Throwable) {
+            return $this->asSerializedJson(['errors' => ['Unable to create a PayPal order. Please try again.']], 503);
         }
 
-        return $this->asSerializedJson([
-            'id' => $order['id'] ?? null,
-            'status' => $order['status'] ?? null,
-            'approve' => $order['approve'] ?? null,
-        ], 201);
+        if ($request->hasSession()) {
+            $tokens = $request->session()->get(self::SESSION_TOKENS, []);
+            $tokens[$order['id']] = $order['checkoutToken'];
+            $request->session()->put(self::SESSION_TOKENS, \array_slice($tokens, -12, preserve_keys: true));
+        }
+
+        $response = $this->asSerializedJson($order, 201);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
     }
 
     public function capture(Request $request, string $orderId): Response
     {
+        if (!PayPalOrderService::isValidOrderId($orderId)) {
+            return $this->asSerializedJson(['errors' => ['Invalid PayPal order ID.']], 400);
+        }
+
         try {
             [$form, $integration, $field] = $this->getRequestItems();
         } catch (NotFoundHttpException $exception) {
             return $this->asSerializedJson(['errors' => [$exception->getMessage()]], 404);
-        } catch (\Throwable $exception) {
-            return $this->asSerializedJson(['errors' => [$exception->getMessage()]], 500);
         }
 
-        $raw = $this->paymentJson($request);
-        $values = \is_array($raw) ? ($raw['values'] ?? null) : null;
+        $this->applyPostedFieldValues($form, $request);
+        $this->applyLegacyPostedValues($form);
+        $token = $request->input('checkoutToken');
+        if (null === $token && $request->hasSession()) {
+            $token = $request->session()->get(self::SESSION_TOKENS, [])[$orderId] ?? null;
+        }
 
         try {
-            $result = $this->orderService->captureOrder($form, $integration, $field, $orderId, $values);
+            $this->storageService->assertCanStore($form, $integration, 'PayPal');
+            $result = $this->orderService->captureOrder($form, $integration, $field, $orderId, \is_string($token) ? $token : null);
 
             return $this->asSerializedJson($result);
-        } catch (\Throwable $e) {
-            return $this->asSerializedJson(['errors' => ['Order capture failed: '.$e->getMessage()]], 500);
+        } catch (PayPalCheckoutException $exception) {
+            return $this->asSerializedJson(['errors' => [$exception->getMessage()], 'restart' => $exception->restart], 409);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->asSerializedJson(['errors' => [$exception->getMessage()]], 400);
+        } catch (\Throwable) {
+            return $this->asSerializedJson(['errors' => ['Unable to confirm your PayPal payment. Retry the confirmation before paying again.']], 503);
         }
     }
 
     protected function getRequestItems(?string $hash = null): array
     {
-        return $this->resolvePaymentContext(
+        $context = $this->resolvePaymentContext(
             $this->softRequest(),
             'FF-PAYPAL-INTEGRATION',
             $hash,
             handleFormRequest: false,
+            fieldGuard: static fn ($field): bool => $field instanceof PayPalField,
         );
+        if (!$context[1] instanceof PayPal || $context[2]->getIntegration()?->getId() !== $context[1]->getId()) {
+            throw new NotFoundHttpException('PayPal integration not found');
+        }
+
+        return $context;
     }
 
     protected function asSerializedJson(mixed $content, ?int $status = null, ?array $context = null): Response
@@ -150,18 +177,5 @@ class OrdersController
                 $formField->setValue($values[$handle]);
             }
         }
-    }
-
-    private function paymentJson(Request $request): ?array
-    {
-        if (\is_object($this->request) && method_exists($this->request, 'getRawBody')) {
-            $decoded = json_decode((string) $this->request->getRawBody(), true);
-
-            return \is_array($decoded) ? $decoded : null;
-        }
-
-        $decoded = json_decode($request->getContent() ?: '', true);
-
-        return \is_array($decoded) ? $decoded : null;
     }
 }

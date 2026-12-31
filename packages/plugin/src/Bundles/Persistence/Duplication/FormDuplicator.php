@@ -19,6 +19,7 @@ use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\DeliveryIntegrations;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Notifications\Types\Conditional\Conditional;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
 use Solspace\Freeform\Notifications\Types\EmailField\EmailField;
@@ -158,7 +159,7 @@ class FormDuplicator
         }
 
         $metadata = JsonHelper::decode($clone->metadata);
-        unset($metadata->{FormRecord::RETAINED_FIELD_IDS});
+        unset($metadata->{FormRecord::RETAINED_FIELD_IDS}, $metadata->{FormTwigScope::METADATA});
         $metadata->general->name = $clone->name;
         $metadata->general->handle = $clone->handle;
         // A clone receives a new public URL, which must be enabled separately.
@@ -241,9 +242,12 @@ class FormDuplicator
             $clone->formId = $form->id;
             $clone->rowId = $this->rows[$field->rowId]->id;
 
-            if (is_a($clone->type, NestedLayoutInterface::class, true)) {
-                $metadata = JsonHelper::decode($clone->metadata);
-                $metadata->layout = $this->layoutsUids[$metadata->layout]->uid;
+            $metadata = JsonHelper::decode($clone->metadata);
+            if ($metadata instanceof \stdClass) {
+                unset($metadata->allowAdvancedPaymentTwig, $metadata->allowAdvancedUploadLocationTwig);
+                if (is_a($clone->type, NestedLayoutInterface::class, true)) {
+                    $metadata->layout = $this->layoutsUids[$metadata->layout]->uid;
+                }
                 $clone->metadata = json_encode($metadata);
             }
 

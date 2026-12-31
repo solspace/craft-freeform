@@ -42,7 +42,10 @@ use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Activity\ActivityContext;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Services\ActivityService;
+use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
+use Stripe\Invoice;
 use Stripe\PaymentIntent;
+use Stripe\Service\InvoiceService;
 use Stripe\Service\PaymentIntentService;
 use Stripe\StripeClient;
 
@@ -53,6 +56,8 @@ use Stripe\StripeClient;
 #[CoversClass(OrdersController::class)]
 class PaymentStorageTest extends TestCase
 {
+    use UsesCraft6Container;
+
     private Form $form;
     private GeneralSettings $general;
     private CheckboxField $consent;
@@ -69,9 +74,10 @@ class PaymentStorageTest extends TestCase
         $settings->method('getGeneral')->willReturn($this->general);
         $layout = new FormLayout();
         $this->form = $this->getMockBuilder(Form::class)->disableOriginalConstructor()
-            ->onlyMethods(['getId', 'getHandle', 'getSettings', 'getLayout', 'get'])->getMock()
+            ->onlyMethods(['getId', 'getSiteId', 'getHandle', 'getSettings', 'getLayout', 'get'])->getMock()
         ;
         $this->form->method('getId')->willReturn(11);
+        $this->form->method('getSiteId')->willReturn(1);
         $this->form->method('getHandle')->willReturn('checkout');
         $this->form->method('getSettings')->willReturn($settings);
         $this->form->method('getLayout')->willReturn($layout);
@@ -246,8 +252,8 @@ class PaymentStorageTest extends TestCase
         self::assertSame($response, $controller->actionCreate());
     }
 
-    #[DataProvider('allowedStorage')]
-    public function testAllowedStorageCanUpdateAStripePayment(bool $configureCheckbox): void
+    #[DataProvider('stripeAmountUpdates')]
+    public function testStripeAmountUpdateRequiresAnEditableCheckout(bool $configureCheckbox, string $secret, string $scope, string $status, int $responseCode): void
     {
         $this->general->optInCheckbox = $configureCheckbox ? 'consent' : null;
         $this->consent->setValue($configureCheckbox ? 'yes' : '');
@@ -260,19 +266,106 @@ class PaymentStorageTest extends TestCase
         $integration = $this->createMock(Stripe::class);
         $stripe = $this->createMock(StripeClient::class);
         $intents = $this->createMock(PaymentIntentService::class);
-        $intent = PaymentIntent::constructFrom(['id' => 'pi_existing', 'invoice' => null]);
+        $field->method('getId')->willReturn(33);
+        $field->method('getCurrency')->willReturn('USD');
+        $integration->method('getId')->willReturn(22);
+        $intent = PaymentIntent::constructFrom([
+            'id' => 'pi_existing',
+            'invoice' => null,
+            'client_secret' => 'test-secret',
+            'amount' => 2000,
+            'currency' => 'usd',
+            'status' => $status,
+            'metadata' => ['freeform_checkout' => $scope],
+        ]);
         $intents->expects($this->once())->method('retrieve')->with('pi_existing', ['expand' => ['invoice.subscription']])->willReturn($intent);
-        $intents->expects($this->once())->method('update')->with('pi_existing', ['amount' => 2500])->willReturn($intent);
+        $intents->expects(200 === $responseCode ? $this->once() : $this->never())->method('update')
+            ->with('pi_existing', ['amount' => 2500])->willReturn($intent)
+        ;
         $stripe->method('__get')->with('paymentIntents')->willReturn($intents);
         $integration->expects($this->once())->method('getStripeClient')->willReturn($stripe);
-        $controller->method('getRequestItems')->willReturn([$this->form, $integration, $field]);
+        $controller->method('getRequestItems')->willReturn([$this->form, $integration, $field, 'form-checkout-hash']);
         $prices = $this->createMock(StripePriceService::class);
         $prices->expects($this->once())->method('getAmount')->with($this->form, $field)->willReturn(2500);
         $this->inject($controller, 'amountService', $prices);
         $this->inject($controller, 'storageService', $this->storage);
         $response = $this->createStub(Response::class);
-        $controller->expects($this->once())->method('asSerializedJson')->with(['amount' => 2500])->willReturn($response);
-        self::assertSame($response, $controller->actionUpdateAmount('pi_existing'));
+        $request = Request::create('/', 'POST', ['paymentIntentClientSecret' => $secret]);
+        $controller->expects($this->once())->method('asSerializedJson')
+            ->with(200 === $responseCode ? ['amount' => 2500] : $this->arrayHasKey('errors'), 200 === $responseCode ? null : $responseCode)
+            ->willReturn($response)
+        ;
+        self::assertSame($response, $controller->updateAmount($request, 'pi_existing'));
+    }
+
+    public static function stripeAmountUpdates(): iterable
+    {
+        yield 'no opt in configured' => [false, 'test-secret', '11:1:22:33', 'requires_payment_method', 200];
+
+        yield 'configured opt in checked' => [true, 'test-secret', '11:1:22:33', 'requires_confirmation', 200];
+
+        yield 'missing checkout secret' => [true, '', '11:1:22:33', 'requires_payment_method', 404];
+
+        yield 'different site' => [true, 'test-secret', '11:2:22:33', 'requires_payment_method', 404];
+
+        yield 'settled payment' => [true, 'test-secret', '11:1:22:33', 'succeeded', 409];
+    }
+
+    public function testStripeRecoversAReplacementForAnUnpaidSubscription(): void
+    {
+        $this->general->optInCheckbox = null;
+        $controller = $this->getMockBuilder(PaymentIntentsController::class)->disableOriginalConstructor()
+            ->onlyMethods(['getRequestItems', 'asSerializedJson'])->getMock()
+        ;
+        $field = $this->createStub(StripeField::class);
+        $field->method('getId')->willReturn(33);
+        $integration = $this->createStub(Stripe::class);
+        $integration->method('getId')->willReturn(22);
+        $stripe = $this->createMock(StripeClient::class);
+        $integration->method('getStripeClient')->willReturn($stripe);
+        $controller->method('getRequestItems')->willReturn([$this->form, $integration, $field, 'form-checkout-hash']);
+        $prices = $this->createStub(StripePriceService::class);
+        $prices->method('getAmount')->willReturn(2500);
+        $this->inject($controller, 'amountService', $prices);
+        $this->inject($controller, 'storageService', $this->storage);
+
+        $original = PaymentIntent::constructFrom([
+            'id' => 'pi_original',
+            'status' => 'requires_payment_method',
+            'client_secret' => 'original-secret',
+            'customer' => 'cus_checkout',
+            'metadata' => ['freeform_checkout' => '11:1:22:33', 'freeform_replacement' => 'pi_replacement'],
+            'invoice' => [
+                'id' => 'in_original',
+                'billing_reason' => 'subscription_create',
+                'status' => 'open',
+                'subscription' => ['latest_invoice' => 'in_original', 'status' => 'incomplete'],
+            ],
+        ]);
+        $replacement = PaymentIntent::constructFrom([
+            'id' => 'pi_replacement',
+            'amount' => 2500,
+            'client_secret' => 'replacement-secret',
+            'customer' => 'cus_checkout',
+            'metadata' => ['freeform_checkout' => '11:1:22:33'],
+        ]);
+        $intents = $this->createMock(PaymentIntentService::class);
+        $intents->expects($this->exactly(2))->method('retrieve')->willReturnMap([
+            ['pi_original', ['expand' => ['invoice.subscription']], null, $original],
+            ['pi_replacement', null, null, $replacement],
+        ]);
+        $intents->expects($this->never())->method('update');
+        $invoices = $this->createMock(InvoiceService::class);
+        $invoices->expects($this->once())->method('voidInvoice')->with('in_original')->willReturn(Invoice::constructFrom(['status' => 'void']));
+        $stripe->method('__get')->willReturnMap([['paymentIntents', $intents], ['invoices', $invoices]]);
+
+        $response = $this->createStub(Response::class);
+        $controller->expects($this->once())->method('asSerializedJson')
+            ->with(['id' => 'pi_replacement', 'client_secret' => 'replacement-secret', 'amount' => 2500, 'recovered' => true], 201)
+            ->willReturn($response)
+        ;
+        $request = Request::create('/', 'POST', ['paymentIntentClientSecret' => 'original-secret']);
+        self::assertSame($response, $controller->updateAmount($request, 'pi_original'));
     }
 
     public function testLoggingFailuresCannotBypassTheStorageCheck(): void

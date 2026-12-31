@@ -5,12 +5,15 @@ namespace Solspace\Freeform\Http\Controllers\Api;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Bundles\Persistence\ContentTables\FormContentTable;
 use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\AfterSavePersistFormEvent;
 use Solspace\Freeform\Events\Forms\CreatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use Solspace\Freeform\Events\Forms\UpdatePersistFormEvent;
 use Solspace\Freeform\Events\Forms\UpsertPersistFormEvent;
+use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
@@ -117,18 +120,43 @@ final class FormsSaveController
      */
     private function persist(\stdClass $data, ?int $id): PersistFormEvent
     {
+        $connection = DB::connection();
+        $deferContentTable = ContentManager::hasImplicitSchemaCommits($connection);
         $event = null === $id
             ? new CreatePersistFormEvent($data)
             : new UpdatePersistFormEvent($data, $id);
+
+        $level = $connection->transactionLevel();
+        $connection->beginTransaction();
+
+        try {
+            $this->dispatcher->dispatch($event);
+            if (!$event->hasErrors()) {
+                $event = $event->toPhase(UpsertPersistFormEvent::class);
+                $event->deferContentTable = $deferContentTable;
+                $this->dispatcher->dispatch($event);
+            }
+            if ($event->hasErrors()) {
+                $connection->rollBack($level);
+                $this->forms->clearFormCache();
+
+                return $event;
+            }
+
+            $connection->commit();
+        } catch (\Throwable $exception) {
+            $connection->rollBack($level);
+            $this->forms->clearFormCache();
+
+            throw $exception;
+        }
+
+        // MySQL and MariaDB commit on DDL. Apply schema changes only after validation passes.
+        if ($deferContentTable) {
+            app(FormContentTable::class)->createContentTable($event);
+        }
+        $event = $event->toPhase(AfterSavePersistFormEvent::class);
         $this->dispatcher->dispatch($event);
-        if (!$event->hasErrors()) {
-            $event = $event->toPhase(UpsertPersistFormEvent::class);
-            $this->dispatcher->dispatch($event);
-        }
-        if (!$event->hasErrors()) {
-            $event = $event->toPhase(AfterSavePersistFormEvent::class);
-            $this->dispatcher->dispatch($event);
-        }
 
         return $event;
     }

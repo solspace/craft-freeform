@@ -146,7 +146,8 @@ trait HandlesSubmissionEditUploads
                             $uploadedFile,
                             $form,
                             (int) $metadata['assetSourceId'],
-                            $metadata['uploadLocation'] ?? null
+                            $metadata['uploadLocation'] ?? null,
+                            $tableField->allowsAdvancedUploadLocationTwig(),
                         );
 
                         if ($response->getAssetIds()) {

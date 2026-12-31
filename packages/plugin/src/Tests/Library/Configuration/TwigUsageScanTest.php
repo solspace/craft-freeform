@@ -33,6 +33,14 @@ final class TwigUsageScanTest extends TestCase
         self::assertStringNotContainsString($source, $finding['message']);
     }
 
+    public function testAnUnfinishedReturnUrlExpressionReportsSyntaxBeforeOriginReview(): void
+    {
+        $finding = TwigUsageScan::inspect('/checkout/{{ form.handle', 'returnUrl', 'return');
+
+        self::assertSame('review', $finding['issue']);
+        self::assertSame('Twig expected a closing }} for this expression.', $finding['message']);
+    }
+
     public function testExplainsAnUnclosedExpressionWithoutDisclosingItsSource(): void
     {
         $source = "Welcome\n{{ 'private sample value' 'another value' }}";
@@ -51,6 +59,22 @@ final class TwigUsageScanTest extends TestCase
         self::assertSame('advanced', TwigUsageScan::inspect('$QA_EMAIL_SUBJECT', 'subject', 'notification')['issue']);
         self::assertSame('advanced', TwigUsageScan::inspect('$QA_EXPORT_FILENAME', 'fileName', 'export')['issue']);
         self::assertNull(TwigUsageScan::inspect('$QA_SENDER', 'fromEmail', 'notification', senderDefault: '$QA_SENDER'));
+    }
+
+    public function testMalformedRecipientSettingsRemainVisibleToTheScanner(): void
+    {
+        $sources = new \ReflectionMethod(TwigUsageScan::class, 'recipientSources');
+        self::assertSame([['Recipients' => false], []], $sources->invoke(null, null));
+        self::assertSame(
+            [
+                ['Recipients 1' => false, 'Recipients 2' => '', 'Recipients 3' => '{{ field.value }}'],
+                ['Recipient mapping 1' => false, 'Recipient mapping 2' => false],
+            ],
+            $sources->invoke(null, [
+                'recipients' => [['name' => 'Missing address'], ['email' => ''], ['email' => '{{ field.value }}']],
+                'recipientMapping' => [null, ['recipients' => 'invalid']],
+            ]),
+        );
     }
 
     public function testAnIsolatedTemplateDependencyRequiresManualReview(): void

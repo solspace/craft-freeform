@@ -44,6 +44,7 @@ const Attributes: React.FC<ControlType<AttributeProperty>> = ({
   value: attributes,
   property,
   updateValue,
+  context,
 }) => {
   const { size } = useRenderContext();
   const [editableAttributes, setEditableAttributes] = useState(
@@ -87,6 +88,7 @@ const Attributes: React.FC<ControlType<AttributeProperty>> = ({
         property={property}
         attributes={editableAttributes}
         updateValue={setEditableAttributes}
+        checkFieldTwig={!!(context as { uid?: string } | undefined)?.uid}
       />
     </PreviewableComponent>
   );

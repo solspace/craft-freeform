@@ -8,7 +8,7 @@ type ClientSecretResponse = {
 type UpdateAmountResponse = {
   id?: string;
   client_secret?: string;
-  amount: number;
+  recovered?: boolean;
 };
 
 const getFormData = (form: HTMLFormElement): FormData => {
@@ -36,9 +36,12 @@ const paymentIntents = {
     integration: string,
     form: HTMLFormElement,
     id: string,
+    secret: string,
     site: string,
   ): Promise<UpdateAmountResponse> => {
     const formData = getFormData(form);
+
+    formData.set("paymentIntentClientSecret", secret);
 
     const { data } = await ajax.post<UpdateAmountResponse>(
       `/freeform/payments/stripe/payment-intents/${id}/amount`,
@@ -57,14 +60,20 @@ type UpdateProps = {
   integration: string;
   form: HTMLFormElement;
   paymentIntentId: string;
-  key: string;
-  value: string;
+  secret: string;
   site: string;
 };
 
 const customers = {
-  update: async ({ integration, form, paymentIntentId, site }: UpdateProps) => {
+  update: async ({
+    integration,
+    form,
+    paymentIntentId,
+    secret,
+    site,
+  }: UpdateProps) => {
     const formData = getFormData(form);
+    formData.set("paymentIntentClientSecret", secret);
 
     const { status } = await ajax.post(
       `/freeform/payments/stripe/payment-intents/${paymentIntentId}/customers`,

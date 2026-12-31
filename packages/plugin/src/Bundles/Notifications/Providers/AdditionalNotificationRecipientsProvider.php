@@ -11,6 +11,7 @@ use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
 use Solspace\Freeform\Library\Helpers\StringHelper;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
 use Solspace\Freeform\Notifications\Types\Admin\Admin;
@@ -181,7 +182,7 @@ class AdditionalNotificationRecipientsProvider
 
     private function getVariables(Form $form): array
     {
-        $variables = ['form' => $form, 'allFields' => $form->getLayout()->getFields()];
+        $variables = ['form' => $form, 'allFields' => iterator_to_array($form->getLayout()->getFields())];
         foreach ($form->getLayout()->getFields() as $field) {
             $variables[$field->getHandle()] = $field;
         }
@@ -197,7 +198,7 @@ class AdditionalNotificationRecipientsProvider
             $email = $recipient->getEmail();
             if ($recipient->isTemplate() && $variables) {
                 try {
-                    $email = $this->twig->render($email, $variables);
+                    $email = FormTwigScope::ManualRecipients->render($variables['form'], $email, $variables, $this->twig);
                 } catch (Error) {
                     // An invalid configured template should not prevent manual sending.
                     continue;

@@ -6,9 +6,11 @@ use CraftCms\Cms\Element\Events\ElementLifecycleSaved;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as SoftEvent;
@@ -16,6 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
@@ -33,6 +36,7 @@ use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\EventListeners\FinalizePayment;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Fields\PayPalField;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\PayPal;
+use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalCheckoutException;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalOrderService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPaymentService;
 use Solspace\Freeform\Integrations\PaymentGateways\PayPal\Services\PayPalPriceService;
@@ -45,6 +49,7 @@ use Solspace\Freeform\Services\SubmissionsService;
 use Solspace\Freeform\Tests\Helpers\TestMutex;
 use Solspace\Freeform\Tests\Helpers\UsesCraft6Container;
 
+#[CoversClass(PayPalOrderService::class)]
 #[CoversClass(PayPalPaymentService::class)]
 #[CoversClass(FinalizePayment::class)]
 #[CoversClass(OrdersController::class)]
@@ -274,6 +279,44 @@ class PayPalPaymentTest extends TestCase
         }
     }
 
+    public function testCaptureRecoversACompletedOrderAfterTheResponseIsLost(): void
+    {
+        $history = [];
+        $service = $this->orderService($history);
+        $this->http->append(new Response(201, [], '{"id":"ORDER123","status":"CREATED"}'));
+        $checkout = $service->createOrder($this->form, $this->integration, $this->field, '', HashHelper::hash([11, 22, 33]), 50000, 'USD');
+        $this->queueApprovedOrder();
+        $this->http->append(new Response(503, [], '{}'));
+        $this->queueOrder();
+        $this->queueOrder();
+
+        $completed = ['status' => 'COMPLETED', 'id' => 'ORDER123'];
+        self::assertSame($completed, $service->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $checkout['checkoutToken']));
+        self::assertSame($completed, $service->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $checkout['checkoutToken']));
+        self::assertSame(['POST', 'GET', 'POST', 'GET', 'GET'], array_map(static fn ($entry) => $entry['request']->getMethod(), $history));
+        self::assertNotEmpty($history[2]['request']->getHeaderLine('PayPal-Request-Id'));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAnUnpaidOrderRequiresCurrentCheckoutTerms(bool $validToken): void
+    {
+        $history = [];
+        $service = $this->orderService($history);
+        $this->http->append(new Response(201, [], '{"id":"ORDER123","status":"CREATED"}'));
+        $checkout = $service->createOrder($this->form, $this->integration, $this->field, '', HashHelper::hash([11, 22, 33]), 50000, 'USD');
+        $this->queueApprovedOrder($validToken ? '499.00' : '500.00');
+
+        try {
+            $service->captureOrder($this->form, $this->integration, $this->field, 'ORDER123', $validToken ? $checkout['checkoutToken'] : null);
+            self::fail('A stale checkout must restart.');
+        } catch (PayPalCheckoutException $exception) {
+            self::assertTrue($exception->restart);
+        }
+
+        self::assertSame(['POST', 'GET'], array_map(static fn ($entry) => $entry['request']->getMethod(), $history));
+    }
+
     public function testAnOrderCannotBeUsedForAnotherSubmission(): void
     {
         $this->queueOrder();
@@ -470,6 +513,28 @@ class PayPalPaymentTest extends TestCase
     private function finish(SubmitEvent $event): void
     {
         app(FreeformDispatcher::class)->dispatch(new AfterSubmitAttemptEvent($event->getForm()));
+    }
+
+    private function orderService(array &$history): PayPalOrderService
+    {
+        app()->instance('encrypter', new Encrypter(str_repeat('x', 32), 'AES-256-CBC'));
+        $handler = HandlerStack::create($this->http);
+        $handler->push(Middleware::history($history));
+        $provider = $this->createStub(IntegrationClientProvider::class);
+        $provider->method('getAuthorizedClient')->willReturn(new Client(['handler' => $handler]));
+        $logger = $this->createStub(IntegrationLoggerProvider::class);
+        $logger->method('getLogger')->willReturn(new NullLogger());
+
+        return new PayPalOrderService($provider, $logger);
+    }
+
+    private function queueApprovedOrder(string $amount = '500.00'): void
+    {
+        $this->queueOrder([
+            'status' => 'APPROVED',
+            'purchase_units.0.amount.value' => $amount,
+            'purchase_units.0.payments.captures' => [],
+        ]);
     }
 
     private function queueOrder(array $changes = []): void

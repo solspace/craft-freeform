@@ -4,6 +4,7 @@ namespace Solspace\Freeform\Form\Settings\Implementations;
 
 use Solspace\Freeform\Attributes\Form\SettingNamespace;
 use Solspace\Freeform\Attributes\Property\DefaultValue;
+use Solspace\Freeform\Attributes\Property\Flag;
 use Solspace\Freeform\Attributes\Property\Implementations\Attributes\FormAttributesTransformer;
 use Solspace\Freeform\Attributes\Property\Input;
 use Solspace\Freeform\Attributes\Property\Limitation;
@@ -263,6 +264,41 @@ class GeneralSettings extends SettingsNamespace
         implements: [BooleanInterface::class],
     )]
     public ?string $optInCheckbox = null;
+    #[Section(self::SECTION_GENERAL)]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in HTML blocks',
+        instructions: 'Allows trusted HTML blocks to use the Twig access configured in the Form Builder settings.',
+        order: 30,
+    )]
+    public bool $allowLegacyHtmlBlockTwig = false;
+
+    #[Section(self::SECTION_GENERAL)]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in manual notification recipients',
+        instructions: 'Allows trusted recipient expressions to use the legacy Twig renderer.',
+        order: 31,
+    )]
+    public bool $allowLegacyManualRecipientTwig = false;
+
+    #[Section(self::SECTION_GENERAL)]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in field attributes',
+        instructions: 'Allows trusted field attributes and placeholders to use the legacy Twig renderer.',
+        order: 32,
+    )]
+    public bool $allowLegacyFieldAttributeTwig = false;
+
+    #[Section(self::SECTION_GENERAL)]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Twig in integration mappings',
+        instructions: 'Allows trusted custom integration mappings to use the legacy Twig renderer.',
+        order: 33,
+    )]
+    public bool $allowLegacyIntegrationMappingTwig = false;
 
     public function __construct()
     {

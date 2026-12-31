@@ -110,6 +110,7 @@ class BehaviorSettings extends SettingsNamespace
 
     #[Section(self::SECTION_SUCCESS_AND_ERRORS)]
     #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL.'"')]
+    #[Flag('twig-diagnostics:return')]
     #[DefaultValue('settings.successAndErrors.returnUrl')]
     #[Input\Text(
         label: 'Return URL',

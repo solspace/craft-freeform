@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Integrations\PaymentGateways;
 
 use Illuminate\Database\Connection;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -11,12 +12,17 @@ use Psr\Log\LoggerInterface;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Elements\Submission;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCallbackService;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCheckoutService;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripePriceService;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Stripe;
 use Solspace\Freeform\Library\Exceptions\FreeformException;
 use Solspace\Freeform\Library\Helpers\EncryptionHelper;
+use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Library\Helpers\IsolatedTwig;
+use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Models\Eloquent\PaymentModel;
 use Solspace\Freeform\Records\Pro\Payments\PaymentRecord;
 use Solspace\Freeform\Records\SavedFormRecord;
@@ -37,6 +43,8 @@ class StripeCallbackServiceTest extends TestCase
     private Connection $db;
     private TestMutex $mutex;
     private StripeCallbackService $service;
+    private StripeCheckoutService $checkpoint;
+    private StripePriceService $prices;
     private Stripe $integration;
     private StripeField $field;
     private PaymentIntent $intent;
@@ -52,7 +60,8 @@ class StripeCallbackServiceTest extends TestCase
         $this->previousApp = \Craft::$app;
 
         $this->db = DB::connection();
-        DB::statement('CREATE TABLE freeform_saved_forms (id INTEGER PRIMARY KEY, formId INTEGER, token TEXT, payload TEXT)');
+        app()->instance('encrypter', new Encrypter(str_repeat('x', 32), 'AES-256-CBC'));
+        DB::statement('CREATE TABLE freeform_saved_forms (id INTEGER PRIMARY KEY, formId INTEGER, token TEXT, payload TEXT, sessionId TEXT, dateCreated TEXT, dateUpdated TEXT, uid TEXT)');
         DB::statement('CREATE TABLE freeform_payments (
             id INTEGER PRIMARY KEY, integrationId INTEGER, fieldId INTEGER, submissionId INTEGER,
             resourceId TEXT, type TEXT, currency TEXT, amount INTEGER,
@@ -60,7 +69,7 @@ class StripeCallbackServiceTest extends TestCase
             UNIQUE(integrationId, resourceId)
         )');
         DB::table('freeform_saved_forms')->insert([
-            'id' => 1, 'formId' => 7, 'token' => 'pi_test', 'payload' => EncryptionHelper::encryptByKey('secret', '{"fields":{"name":"Test"}}'),
+            'id' => 1, 'formId' => 7, 'token' => 'pi_test', 'payload' => EncryptionHelper::encryptByKey('secret', '{"formId":7,"properties":{},"attributes":{}}'),
         ]);
 
         $this->mutex = $this->createMock(TestMutex::class);
@@ -81,7 +90,8 @@ class StripeCallbackServiceTest extends TestCase
 
         $this->intent = PaymentIntent::constructFrom([
             'id' => 'pi_test', 'client_secret' => 'secret', 'status' => 'succeeded',
-            'amount' => 2500, 'currency' => 'usd', 'invoice' => null, 'metadata' => [],
+            'amount' => 2500, 'amount_received' => 2500, 'currency' => 'usd', 'invoice' => null,
+            'metadata' => ['hash' => HashHelper::hash([7, 2, 3]), 'freeform_checkout' => '7:1:2:3'],
             'last_payment_error' => null, 'payment_method' => null,
         ]);
         $this->intents = $this->createMock(PaymentIntentService::class);
@@ -93,6 +103,9 @@ class StripeCallbackServiceTest extends TestCase
         $this->integration->method('getStripeClient')->willReturn($client);
         $this->field = $this->createMock(StripeField::class);
         $this->field->method('getId')->willReturn(3);
+        $this->field->method('allowsAdvancedPaymentTwig')->willReturn(true);
+        $this->field->method('getIntegration')->willReturn($this->integration);
+        $this->field->method('getCurrency')->willReturn('USD');
         $logger = $this->createStub(IntegrationLoggerProvider::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $logger->method('getLogger')->willReturn($this->logger);
@@ -101,7 +114,10 @@ class StripeCallbackServiceTest extends TestCase
             $form->getSubmission()->id = ++$this->submissionCount;
         });
         $this->twig = $this->createMock(IsolatedTwig::class);
-        $this->service = new StripeCallbackService($this->submissions, $logger, $this->twig);
+        $this->prices = $this->createStub(StripePriceService::class);
+        $this->prices->method('getAmount')->willReturn(2500);
+        $this->checkpoint = new StripeCheckoutService($this->prices, $this->createStub(PaymentStorageService::class));
+        $this->service = new StripeCallbackService($this->submissions, $logger, $this->twig, $this->checkpoint);
     }
 
     protected function tearDown(): void
@@ -169,7 +185,7 @@ class StripeCallbackServiceTest extends TestCase
     {
         DB::table('freeform_payments')->insert([
             'integrationId' => 2, 'fieldId' => 3, 'resourceId' => 'pi_test',
-            'submissionId' => 42, 'status' => 'processing',
+            'submissionId' => 42, 'status' => 'processing', 'amount' => 2500, 'currency' => 'usd',
         ]);
         $this->submissions->expects(self::never())->method('handleSubmission');
         $this->twig->expects(self::never())->method('render');
@@ -230,6 +246,9 @@ class StripeCallbackServiceTest extends TestCase
     public function testAnIntentWithoutAConfirmedOutcomeKeepsTheSavedForm(string $status): void
     {
         $this->intent->status = $status;
+        if ('requires_payment_method' === $status) {
+            $this->intent->last_payment_error = StripeObject::constructFrom(['code' => 'card_declined']);
+        }
         $this->submissions->expects(self::never())->method('handleSubmission');
         $this->intents->expects(self::never())->method('retrieve');
 
@@ -237,9 +256,9 @@ class StripeCallbackServiceTest extends TestCase
         self::assertNotNull(SavedFormRecord::findOne(1));
     }
 
-    public function testAConfirmedFailureStillCreatesASubmission(): void
+    public function testACanceledPaymentWithAnErrorCanCreateAFailedSubmission(): void
     {
-        $this->intent->status = 'requires_payment_method';
+        $this->intent->status = 'canceled';
         $this->intent->last_payment_error = StripeObject::constructFrom(['code' => 'card_declined', 'payment_method' => null]);
         $this->intents->expects(self::once())->method('retrieve')->willReturn($this->intent);
         $this->twig->expects(self::once())->method('render')->willThrowException(new StripeMetadataTestException());
@@ -253,6 +272,55 @@ class StripeCallbackServiceTest extends TestCase
         }
     }
 
+    public function testCheckoutIsStagedBeforeConfirmationAndRejectsAnUnexpectedSettlement(): void
+    {
+        $form = $this->form();
+        $this->intent->status = 'requires_payment_method';
+        $this->intent->amount_received = 0;
+        $this->intents->method('retrieve')->willReturn($this->intent);
+        $record = $this->checkpoint->save($form, $this->field, 'pi_test', 'secret');
+        self::assertNotNull($record);
+        self::assertStringStartsWith('stripe-checkpoint-v2:', $record->payload);
+
+        $this->intent->status = 'succeeded';
+        $this->intent->amount_received = 2400;
+        $this->submissions->expects(self::never())->method('handleSubmission');
+        self::assertFalse($this->handle($form, $record));
+        self::assertNotNull(SavedFormRecord::findOne(1));
+
+        $this->intent->amount_received = 2500;
+        self::assertTrue($this->checkpoint->load($form, $this->integration, $this->field, $this->intent, $record));
+    }
+
+    public function testAnExistingV5CheckoutUsesItsOriginalTerms(): void
+    {
+        $form = $this->form();
+        $prefix = 'stripe-checkpoint-v1:';
+        $stored = json_encode([
+            'scope' => '7:1:2:3',
+            'intent' => 'pi_test',
+            'terms' => ['price' => 2700, 'collect' => 2700, 'currency' => 'usd', 'interval' => null, 'intervalCount' => null, 'invoice' => null],
+            'form' => ['formId' => 7, 'attributes' => [], 'properties' => []],
+        ], \JSON_THROW_ON_ERROR);
+        $record = SavedFormRecord::findOne(1);
+        $record->payload = $prefix.base64_encode(SecurityHelper::encryptByKey($stored, SecurityHelper::getSecurityKey(), $prefix));
+        $this->intent->amount = 2700;
+        $this->intent->amount_received = 2700;
+
+        self::assertTrue($this->checkpoint->load($form, $this->integration, $this->field, $this->intent, $record));
+    }
+
+    public function testAnAmountChangeRequiresRefreshingBeforeConfirmation(): void
+    {
+        $this->intent->status = 'requires_payment_method';
+        $this->intent->amount = 2400;
+        $this->intents->method('retrieve')->willReturn($this->intent);
+        SavedFormRecord::deleteAll(['id' => 1]);
+
+        self::assertNull($this->checkpoint->save($this->form(), $this->field, 'pi_test', 'secret'));
+        self::assertSame(0, (int) SavedFormRecord::find()->count());
+    }
+
     private function handle(Form $form, ?SavedFormRecord $savedForm): bool
     {
         return $this->service->handleSavedForm($form, $this->integration, $this->field, $this->intent, $savedForm);
@@ -261,10 +329,11 @@ class StripeCallbackServiceTest extends TestCase
     private function form(): Form
     {
         $form = $this->getMockBuilder(Form::class)->disableOriginalConstructor()
-            ->onlyMethods(['getId', 'getHandle', 'quickLoad', 'setFinished'])->getMock()
+            ->onlyMethods(['getId', 'getSiteId', 'getHandle', 'quickLoad', 'setFinished', 'getProperties', 'getAttributes'])->getMock()
         ;
         $form->method('getId')->willReturn(7);
         $form->method('getHandle')->willReturn('payment');
+        $form->method('getSiteId')->willReturn(1);
         $form->setSubmission($this->createStub(Submission::class));
 
         return $form;

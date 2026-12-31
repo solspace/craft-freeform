@@ -192,7 +192,7 @@ class FreeformImporter
             }
 
             $serialized = $this->serializer->serialize($form->settings, 'json');
-            $formRecord->replaceSettingsMetadata($serialized);
+            $formRecord->replaceSettingsMetadata($serialized, 0);
 
             $formRecord->save();
 
@@ -264,7 +264,7 @@ class FreeformImporter
                 );
 
                 $form->settings->getGeneral()->sites = array_filter($updatedSiteIds);
-                $formRecord->replaceSettingsMetadata($this->serializer->serialize($form->settings, 'json'));
+                $formRecord->replaceSettingsMetadata($this->serializer->serialize($form->settings, 'json'), 0);
                 $formRecord->save();
 
                 foreach ($formSites as $formSite) {
@@ -603,6 +603,7 @@ class FreeformImporter
                     $fieldRecords = array_merge($fieldRecords, $fieldRecordList);
                 }
 
+                unset($metadata['allowAdvancedPaymentTwig'], $metadata['allowAdvancedUploadLocationTwig']);
                 $fieldRecord->metadata = json_encode($metadata);
 
                 $fieldRecord->save();

@@ -13,6 +13,7 @@ use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Http\Controllers\Payments\Concerns\ResolvesPaymentIntegration;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
 use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentStorageService;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Controllers\MolliePaymentController;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
@@ -234,23 +235,14 @@ class PaymentController
 
     private function resolveDescription(MollieField $field, Form $form): string
     {
-        $description = $field->getDescription();
-
-        try {
-            return $this->isolatedTwig->render($description, [
-                'form' => $form,
-                'field' => $field,
-            ]);
-        } catch (\Throwable) {
-            return $description;
-        }
+        return PaymentFieldTwig::render($form, $field, $this->isolatedTwig, $field->getDescription(), ['field' => $field]);
     }
 
     private function resolveSuccessDestination(MollieField $field, Form $form, string $fallbackUrl): string
     {
         $fieldRedirect = trim((string) $field->getRedirectUrl());
         if ('' !== $fieldRedirect) {
-            return $this->renderTwig($fieldRedirect, $form) ?: $this->appendStatus($fallbackUrl, 'paid');
+            return PaymentFieldTwig::render($form, $field, $this->isolatedTwig, $fieldRedirect, ['submission' => $form->getSubmission()], fallback: '') ?: $this->appendStatus($fallbackUrl, 'paid');
         }
 
         $behavior = $form->getSettings()->getBehavior();
@@ -363,22 +355,6 @@ class PaymentController
             return $payment['status'] ?? null;
         } catch (\Throwable) {
             return null;
-        }
-    }
-
-    private function renderTwig(string $template, Form $form): string
-    {
-        if ('' === trim($template)) {
-            return '';
-        }
-
-        try {
-            return $this->isolatedTwig->render($template, [
-                'form' => $form,
-                'submission' => $form->getSubmission(),
-            ]);
-        } catch (\Throwable) {
-            return $template;
         }
     }
 

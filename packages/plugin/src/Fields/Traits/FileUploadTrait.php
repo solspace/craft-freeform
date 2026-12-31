@@ -42,6 +42,7 @@ trait FileUploadTrait
     #[Translatable]
     #[Limitation('props.file', 'uploadLocation')]
     #[DefaultValue('props.file.uploadLocation')]
+    #[Flag('twig-diagnostics:upload')]
     #[Input\Text(
         label: 'Upload Location',
         instructions: 'The subfolder path that files should be uploaded to. May contain `{{ form.handle }}` or `{{ form.id }}` variables as well.',

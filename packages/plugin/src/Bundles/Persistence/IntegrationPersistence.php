@@ -18,6 +18,7 @@ use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Eloquent\FormIntegrationRepository;
 use Solspace\Freeform\Models\Eloquent\IntegrationRepository;
@@ -99,6 +100,19 @@ class IntegrationPersistence extends FeatureBundle
             }
 
             $event->addIntegrationRecord($record);
+
+            $scope = FormTwigScope::IntegrationMappings;
+            $mappingErrors = FormTwigEditing::prepareMappings(
+                (array) $metadata + (array) JsonHelper::decode($integrationMetadata, true),
+                $values,
+                $event->getForm()->allowsLegacyTwig($scope),
+                NotificationTemplateTwig::canEditAdvancedSource(),
+            );
+            if ($mappingErrors) {
+                $errors[$id] = $mappingErrors;
+
+                continue;
+            }
 
             if (Slack::class === $integrationClass) {
                 unset($metadata[Slack::ADVANCED_TWIG], $values[Slack::ADVANCED_TWIG]);

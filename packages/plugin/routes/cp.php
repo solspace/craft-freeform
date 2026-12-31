@@ -86,6 +86,7 @@ use Solspace\Freeform\Http\Controllers\Api\Templates\NotificationSuggestionsCont
 use Solspace\Freeform\Http\Controllers\Api\Templates\NotificationTemplateToolsController;
 use Solspace\Freeform\Http\Controllers\Api\Templates\PdfTemplatesController;
 use Solspace\Freeform\Http\Controllers\Api\Templates\WrappersController;
+use Solspace\Freeform\Http\Controllers\Api\TwigDiagnosticsController;
 use Solspace\Freeform\Http\Controllers\Backup\ExportController;
 use Solspace\Freeform\Http\Controllers\Backup\ImportController;
 use Solspace\Freeform\Http\Controllers\Backup\ImportExportNavigationController;
@@ -124,6 +125,11 @@ use Solspace\Freeform\Http\Controllers\Surveys\SurveySettingsController;
 use Solspace\Freeform\Library\Cp\SettingsPageContext;
 
 Route::prefix('freeform/api/native')->middleware('can:accessPlugin-freeform')->group(static function () {
+    Route::post('twig/inspect', TwigDiagnosticsController::class)
+        ->middleware('throttle:120,1')
+        ->name('freeform.api.native.twig.inspect')
+    ;
+
     Route::get('forms', FormsIndexController::class)
         ->name('freeform.api.native.forms')
     ;

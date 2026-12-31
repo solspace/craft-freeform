@@ -1,4 +1,8 @@
 import { Control } from "@components/form-controls/control";
+import {
+  TwigWarning,
+  twigDiagnosticContext,
+} from "@components/form-controls/twig-warning";
 import type { ControlType } from "@components/form-controls/types";
 import type { StringProperty } from "@ff-client/types/properties";
 import classes from "@ff-client/utils/classes";
@@ -56,6 +60,13 @@ const StringInput: React.FC<ControlType<StringProperty>> = ({
           value={value ?? ""}
           placeholder={property.placeholder}
           onChange={(event) => updateValue(event.target.value)}
+        />
+      )}
+      {property.flags?.some((flag) => flag.startsWith("twig-diagnostics:")) && (
+        <TwigWarning
+          source={value}
+          context={twigDiagnosticContext(property.flags, context)}
+          field={property.handle}
         />
       )}
     </Control>

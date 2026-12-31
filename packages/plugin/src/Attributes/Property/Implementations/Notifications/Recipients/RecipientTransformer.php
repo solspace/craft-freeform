@@ -13,12 +13,16 @@ class RecipientTransformer implements TransformerInterface
     {
         $collection = new RecipientCollection();
 
-        if (null === $value) {
+        if (!\is_array($value)) {
             return $collection;
         }
 
         foreach ($value as $recipient) {
-            $collection->add(new Recipient($recipient['email'], $recipient['name'], isTemplate: true));
+            $email = \is_string($recipient['email'] ?? null) ? $recipient['email'] : '';
+            $name = \is_string($recipient['name'] ?? null) ? $recipient['name'] : '';
+
+            // Preserve the row for repair. An empty address is ignored by delivery.
+            $collection->add(new Recipient($email, $name, isTemplate: true));
         }
 
         return $collection;

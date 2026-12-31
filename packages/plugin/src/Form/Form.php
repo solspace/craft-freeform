@@ -82,6 +82,7 @@ use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FormTypes\FormTypeInterface;
 use Solspace\Freeform\Library\Helpers\AttributeHelper;
 use Solspace\Freeform\Library\Serialization\Normalizers\CustomNormalizerInterface;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Twig\Markup;
@@ -329,6 +330,7 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     private ?string $siteUid = null;
     private ?string $siteName = null;
     private ?string $siteHandle = null;
+    private int $legacyTwigScopes;
     private ?string $legacyReturnUrlSource = null;
     private ?int $advancedPostForwardingIntegrationId;
     private ?string $advancedPostForwardingUrlHash;
@@ -359,6 +361,10 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         $this->siteUid = $config['siteUid'] ?? null;
         $this->siteName = $config['siteName'] ?? null;
         $this->siteHandle = $config['siteHandle'] ?? null;
+        $this->legacyTwigScopes = FormTwigScope::fromMetadata($config['metadata'] ?? null);
+        foreach (FormTwigScope::cases() as $scope) {
+            $settings->getGeneral()->{$scope->setting()} = $this->allowsLegacyTwig($scope);
+        }
         $this->legacyReturnUrlSource = $config['legacyReturnUrlSource'] ?? null;
         $advancedIntegration = $config['advancedPostForwardingIntegrationId'] ?? null;
         $this->advancedPostForwardingIntegrationId = null !== $advancedIntegration ? (int) $advancedIntegration : null;
@@ -395,6 +401,11 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         $event = $this->dispatcher()->dispatch(new GetCustomPropertyEvent($this, $name));
 
         return $event->getIsSet();
+    }
+
+    public function allowsLegacyTwig(FormTwigScope $scope): bool
+    {
+        return $scope->enabled($this->legacyTwigScopes ?? 0);
     }
 
     public function get(mixed $fieldIdentificator): ?FieldInterface

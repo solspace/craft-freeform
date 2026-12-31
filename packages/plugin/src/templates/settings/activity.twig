@@ -68,6 +68,7 @@
             spam: ['When a submission or attempt is flagged as spam, including supported background checks.', 'Form/submission IDs and the checks that flagged the attempt.', 'Raw rejection messages, scores, blocked values, and IP addresses.'],
             'email-error': ['Failures preparing or sending form notifications, or sending digest and export emails.', 'Related IDs, email type, failure reason, processing time, and sanitized diagnostics.', 'Email bodies and attachments.'],
             'email-sent': ['When the mail transport accepts an email. This does not confirm inbox delivery.', 'Form/submission and notification IDs, email type, site ID, and processing time.', 'Recipient addresses, email bodies, and delivery/open tracking.'],
+            'email-resend-requested': ['When someone uses Quick Resend on a submission.', 'Form, submission, and site IDs.', 'Recipient addresses, email bodies, and attachments.'],
             'integration-error': ['When an integration or webhook reports a failure.', 'Related record and processing IDs, failure reason, HTTP status, attempt, timing, and sanitized diagnostics.', 'Request/response bodies and external record contents.'],
             'integration-recovered': ['When a fresh check confirms an integration connection recovered.', 'Integration ID and the time the issue was first identified, when available.', 'Provider response bodies and credentials.'],
             'ai-model-replaced': ['When a retiring or retired model is replaced in integration settings.', 'Integration ID and the previous and replacement model IDs.', 'Provider response bodies and credentials.'],
@@ -85,7 +86,7 @@
         {% set formatter = app('CraftCms\\Cms\\Translation\\I18N').getFormatter() %}
         {% set exampleMinutes = {
             error:12, warning:780, submission:2, validation:180, spam:45,
-            'email-error':1440, 'email-sent':0, 'email-skipped':2,
+            'email-error':1440, 'email-sent':0, 'email-skipped':2, 'email-resend-requested':2,
             'integration-started':180, 'integration-finished':180, 'integration-skipped':180,
             'integration-action':180, 'integration-error':1020, 'integration-recovered':0,
             'ai-model-replaced':0, 'integration-response':180, 'form-change':8

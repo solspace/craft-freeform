@@ -14,6 +14,7 @@ use Solspace\Freeform\Fields\Implementations\TextareaField;
 use Solspace\Freeform\Fields\Implementations\TextField;
 use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Fields\MollieField;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
@@ -23,6 +24,7 @@ use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Cp\NotificationEditPageContext;
 use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\DataObjects\NotificationTemplate;
+use Solspace\Freeform\Library\FileUploads\UploadLocationTwig;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\SitesHelper;
@@ -30,6 +32,7 @@ use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Library\Templates\FormTemplateTwig;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Records\Form\FormFieldRecord;
@@ -170,6 +173,16 @@ final class TwigUsageScan
             }
         }
         if ('return' === $context) {
+            if (FormTwigScope::hasTwig($source)) {
+                try {
+                    $environment ??= new Environment(new ArrayLoader());
+                    $environment->parse($environment->tokenize(new Source($source, 'Freeform Return URL')));
+                } catch (TwigError $exception) {
+                    if (!str_starts_with($exception->getRawMessage(), 'Unknown ')) {
+                        return ['line' => max(1, $exception->getTemplateLine()), 'message' => self::syntaxMessage($exception->getRawMessage()), 'issue' => 'review'];
+                    }
+                }
+            }
             $url = ReturnUrlPolicy::analyze($source);
             if ($url['invalid'] || $url['dynamic']) {
                 $message = $url['invalid']
@@ -227,6 +240,9 @@ final class TwigUsageScan
         $globals = ['craft', 'currentUser', 'currentSite', 'siteName', 'siteUrl', 'view', 'now'];
         if ('notification' !== $context) {
             $globals[] = 'general';
+        }
+        if ('upload' === $context) {
+            $globals = array_diff($globals, ['currentUser']);
         }
         $assigned = [];
         foreach (self::nodes($tree) as $node) {
@@ -467,17 +483,17 @@ final class TwigUsageScan
             if (!$form = $forms->get($record->formId)) {
                 continue;
             }
-            $metadata = JsonHelper::decode($record->metadata, true) ?? [];
+            $metadata = JsonHelper::decode($record->metadata ?? '[]', true);
             $path = 'freeform/forms/'.$form->id.'/notifications/'.$record->uid;
-            $recipients = $this->recipients('Recipients', $metadata['recipients'] ?? []);
-            $mappings = [];
-            foreach ((array) ($metadata['recipientMapping'] ?? []) as $key => $mapping) {
-                $mappings += $this->recipients('Recipient mapping '.((int) $key + 1), $mapping['recipients'] ?? false);
+            $name = $form->name;
+            if (\is_array($metadata) && \is_string($metadata['name'] ?? null) && '' !== trim($metadata['name'])) {
+                $name .= ' · '.$metadata['name'];
             }
+            [$recipients, $mappings] = self::recipientSources($metadata);
             $anchors = array_fill_keys(array_keys($recipients), self::fieldLink($path, 'recipients', line: false))
                 + array_fill_keys(array_keys($mappings), self::fieldLink($path, 'recipientMapping', line: false));
 
-            yield ['Form recipients', $form->name, $path, $recipients + $mappings, 'notification', $anchors];
+            yield ['Form recipients', $name, $path, $recipients + $mappings, 'notification', $anchors, FormTwigScope::ManualRecipients->enabled(FormTwigScope::fromMetadata($form->metadata))];
         }
 
         if (Freeform::getInstance()->isPro()) {
@@ -514,15 +530,38 @@ final class TwigUsageScan
         return $editable;
     }
 
-    private function recipients(string $label, mixed $values): array
+    /** @return array{array, array} */
+    private static function recipientSources(mixed $metadata): array
+    {
+        if (!\is_array($metadata)) {
+            return [['Recipients' => false], []];
+        }
+
+        $recipients = self::recipients('Recipients', \array_key_exists('recipients', $metadata) ? $metadata['recipients'] : []);
+        $mappings = \array_key_exists('recipientMapping', $metadata) ? $metadata['recipientMapping'] : [];
+        if (!\is_array($mappings)) {
+            return [$recipients, ['Recipient mapping' => false]];
+        }
+
+        $sources = [];
+        foreach (array_values($mappings) as $index => $mapping) {
+            $values = \is_array($mapping) ? (\array_key_exists('recipients', $mapping) ? $mapping['recipients'] : []) : $mapping;
+            $sources += self::recipients('Recipient mapping '.($index + 1), $values);
+        }
+
+        return [$recipients, $sources];
+    }
+
+    private static function recipients(string $label, mixed $values): array
     {
         if (!\is_array($values)) {
             return [$label => false];
         }
+
         $sources = [];
         foreach (array_values($values) as $index => $value) {
             $email = \is_array($value) ? ($value['email'] ?? null) : $value;
-            $sources[$label.' '.($index + 1)] = \is_string($email) && '' !== trim($email) ? $email : false;
+            $sources[$label.' '.($index + 1)] = \is_string($email) ? trim($email) : false;
         }
 
         return $sources;
@@ -538,6 +577,11 @@ final class TwigUsageScan
             $variants = [0 => $base] + ($translations[$form->id][$field->uid] ?? []);
             $name = $form->name.' · '.(($base['label'] ?? '') ?: ($base['handle'] ?? 'Field'));
             $path = 'freeform/forms/'.$form->id;
+            $formScopes = FormTwigScope::fromMetadata($form->metadata);
+            $legacyHtml = FormTwigScope::HtmlBlocks->enabled($formScopes);
+            $legacyAttributes = FormTwigScope::FieldAttributes->enabled($formScopes);
+            $advancedUpload = !empty($base[UploadLocationTwig::SETTING]);
+            $advancedPayment = !empty($base[PaymentFieldTwig::SETTING]);
             foreach ($variants as $site => $variant) {
                 $properties = (array) $variant;
                 $suffix = $site ? ' (site '.$site.')' : '';
@@ -559,14 +603,14 @@ final class TwigUsageScan
 
                     $label = $key.$suffix;
 
-                    yield [$html ? 'HTML Blocks' : 'Form fields', $name, $path, [$label => $properties[$key] ?? null], $html ? 'isolated' : 'sandbox', $anchor($label, $key), $html && 'craft' === $htmlTwigAccess ? 'craft-html' : null];
+                    yield [$html ? 'HTML Blocks' : 'Form fields', $name, $path, [$label => $properties[$key] ?? null], $html && $legacyHtml ? 'isolated' : ('defaultUploadLocation' === $key ? 'upload' : 'sandbox'), $anchor($label, $key), $html ? $legacyHtml : ('defaultUploadLocation' === $key ? $advancedUpload : $advancedPayment)];
                 }
                 if (\in_array($field->type, [TextField::class, TextareaField::class, EmailField::class], true)
                     && \is_string($placeholder = $properties['placeholder'] ?? null)
                     && preg_match('/\{[{%#]/', $placeholder)) {
                     $label = 'Placeholder'.$suffix;
 
-                    yield ['Form fields', $name, $path, [$label => $placeholder], 'isolated', $anchor($label, 'placeholder')];
+                    yield ['Form fields', $name, $path, [$label => $placeholder], $legacyAttributes ? 'isolated' : 'sandbox', $anchor($label, 'placeholder'), $legacyAttributes];
                 }
                 foreach ((array) ($properties['tableLayout'] ?? []) as $key => $column) {
                     $column = (array) $column;
@@ -575,14 +619,14 @@ final class TwigUsageScan
 
                         $label = 'Upload location '.$key.$suffix;
 
-                        yield ['Form fields', $name, $path, [$label => $config['uploadLocation'] ?? null], 'sandbox', $anchor($label, 'tableLayout')];
+                        yield ['Form fields', $name, $path, [$label => $config['uploadLocation'] ?? null], 'upload', $anchor($label, 'tableLayout'), $advancedUpload];
                     }
                 }
                 $attributes = $this->attributeExpressions((array) ($properties['attributes'] ?? []));
                 foreach ($attributes as $index => $source) {
                     $label = 'Custom attributes '.($index + 1).$suffix;
 
-                    yield ['Form fields', $name, $path, [$label => $source], 'isolated', $anchor($label, 'attributes')];
+                    yield ['Form fields', $name, $path, [$label => $source], $legacyAttributes ? 'isolated' : 'sandbox', $anchor($label, 'attributes'), $legacyAttributes];
                 }
             }
         }
@@ -661,7 +705,9 @@ final class TwigUsageScan
             }
         }
 
-        return ['Integration mappings', $name, $path, $sources, 'sandbox', $anchors];
+        $advanced = $form && FormTwigScope::IntegrationMappings->enabled(FormTwigScope::fromMetadata($form->metadata));
+
+        return ['Integration mappings', $name, $path, $sources, 'sandbox', $anchors, $advanced];
     }
 
     private function fields(object $record, array $fields): array

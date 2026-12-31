@@ -6,16 +6,23 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Bundles\Mcp\SecurityPolicy;
+use Solspace\Freeform\Fields\Implementations\FileUploadField;
+use Solspace\Freeform\Fields\Implementations\Pro\TableField;
 use Solspace\Freeform\Form\Settings\Implementations\BehaviorSettings;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentFieldTwig;
+use Solspace\Freeform\Integrations\PaymentGateways\Common\PaymentTwigFieldInterface;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingUrlPolicy;
 use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Cp\NotificationEditPageContext;
 use Solspace\Freeform\Library\Database\SoftSchema;
+use Solspace\Freeform\Library\FileUploads\UploadLocationTwig;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Settings;
+use Solspace\Freeform\Records\Form\FormFieldRecord;
 use Solspace\Freeform\Records\Form\FormIntegrationRecord;
 use Solspace\Freeform\Records\Form\FormPageRecord;
 use Solspace\Freeform\Records\FormRecord;
@@ -32,6 +39,12 @@ final class SecurityCheckup
         'global' => ['Global settings', 'gear'],
         'headless' => ['Public Headless Access', 'code', 'Per-form access to the public manifest and submission API.'],
         'embeds' => ['HTML Embeds', 'code', 'Forms that can be embedded on another site.'],
+        'html-block-twig' => ['HTML Block Twig', 'code', 'Per-form access to the legacy Twig renderer for HTML blocks.'],
+        'manual-recipient-twig' => ['Manual Recipient Twig', 'envelope', 'Per-form access to the legacy Twig renderer for configured recipient expressions.'],
+        'field-attribute-twig' => ['Field Attribute Twig', 'code', 'Per-form access to the legacy Twig renderer for attributes and placeholders.'],
+        'integration-mapping-twig' => ['Integration Mapping Twig', 'bolt', 'Per-form access to the legacy Twig renderer for custom integration mappings.'],
+        'upload-location-twig' => ['Upload Location Twig', 'folder', 'Per-field access to Craft Twig in saved upload paths.'],
+        'payment-field-twig' => ['Payment Field Twig', 'credit-card', 'Per-field access to legacy Twig in payment descriptions and redirects.'],
         'return-urls' => ['Return URLs', 'arrow-up-right-from-square', 'Twig settings for the destinations visitors reach after submitting.'],
         'legacy-destinations' => ['Legacy Return URL Destinations', 'arrow-up-right-from-square', 'Saved redirect sources retained for administrative review.'],
         'save-and-continue' => ['Save & Continue redirects', 'floppy-disk', 'Advanced Twig in redirects after saving a draft.'],
@@ -54,6 +67,7 @@ final class SecurityCheckup
         return collect([
             ...$this->globalRows($settings, $plugin->isPro()),
             ...$this->formRows($plugin, $settings),
+            ...$this->fieldRows($plugin),
             ...$this->templateRows($settings, $plugin->isPro()),
             ...($plugin->isPro() ? $this->slackRows() : []),
             ...($plugin->isPro() ? $this->postForwardingRows($plugin) : []),
@@ -112,6 +126,19 @@ final class SecurityCheckup
 
             yield [$form->name, (bool) ($general->allowHtmlEmbeds ?? false) && !$archived, $path.'/embed', true, 'embeds', null, null, null, $archived, $form->handle];
 
+            $scopes = FormTwigScope::fromMetadata($form->metadata);
+            $scopeCategories = [
+                FormTwigScope::HtmlBlocks->value => 'html-block-twig',
+                FormTwigScope::ManualRecipients->value => 'manual-recipient-twig',
+                FormTwigScope::FieldAttributes->value => 'field-attribute-twig',
+                FormTwigScope::IntegrationMappings->value => 'integration-mapping-twig',
+            ];
+            foreach (FormTwigScope::cases() as $scope) {
+                $enabled = $scope->enabled($scopes);
+
+                yield [$form->name, $enabled && !$archived, $path.'/general?ffFocus='.$scope->setting(), true, $scopeCategories[$scope->value], null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle];
+            }
+
             if ($form->allowAdvancedReturnUrlTwig || $form->returnUrlAllowedOrigins || $form->legacyReturnUrlSource
                 || BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL === ($behavior->successBehavior ?? null)) {
                 yield [$form->name, (bool) $form->allowAdvancedReturnUrlTwig, $path.'/success-and-errors', true, 'return-urls', null, null, null, $archived, $form->handle];
@@ -124,6 +151,37 @@ final class SecurityCheckup
 
                 yield [$form->name, $approved && $saveTwigEnabled, $approved && !$saveTwigEnabled ? 'freeform/settings/form-behavior' : $path.'/save-and-continue', true, 'save-and-continue', null, null, $approved && !$saveTwigEnabled ? 'Inactive' : null, $archived, $form->handle];
             }
+        }
+    }
+
+    private function fieldRows(Freeform $plugin): iterable
+    {
+        $forms = $plugin->forms->getFormQuery()->get()->keyBy('id');
+        foreach (DB::table(SoftSchema::softName(FormFieldRecord::TABLE))->lazyById() as $field) {
+            $form = $forms->get($field->formId);
+            if (!$form) {
+                continue;
+            }
+            [$setting, $category] = match (true) {
+                is_a($field->type, PaymentTwigFieldInterface::class, true) => [PaymentFieldTwig::SETTING, 'payment-field-twig'],
+                is_a($field->type, FileUploadField::class, true), is_a($field->type, TableField::class, true) => [UploadLocationTwig::SETTING, 'upload-location-twig'],
+                default => [null, null],
+            };
+            if (!$setting) {
+                continue;
+            }
+            $metadata = (array) JsonHelper::decode($field->metadata, true);
+            if (is_a($field->type, TableField::class, true) && !array_any(
+                (array) ($metadata['tableLayout'] ?? []),
+                static fn ($column): bool => TableField::COLUMN_TYPE_FILE === (((array) $column)['type'] ?? null),
+            )) {
+                continue;
+            }
+            $archived = (bool) $form->dateArchived;
+            $enabled = !empty($metadata[$setting]);
+            $path = 'freeform/forms/'.$form->id.'?'.http_build_query(['ffField' => $field->uid, 'ffFocus' => $setting]);
+
+            yield [$form->name.' · '.($metadata['label'] ?? $metadata['handle'] ?? 'Field'), $enabled && !$archived, $path, true, $category, null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle];
         }
     }
 

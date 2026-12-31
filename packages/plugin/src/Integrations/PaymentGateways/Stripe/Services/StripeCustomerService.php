@@ -11,45 +11,17 @@ class StripeCustomerService
         Stripe $integration,
         ?string $id,
         array $properties = [],
+        ?string $checkoutKey = null,
     ): Customer {
-        $stripe = $integration->getStripeClient();
-        $email = $properties['email'] ?? null;
-
-        if (!empty($email) && !$id) {
-            $existingCustomer = $stripe
-                ->customers
-                ->search([
-                    'query' => "email: '{$email}'",
-                    'limit' => 1,
-                ])
-                ->first()
-            ;
-
-            if ($existingCustomer) {
-                $stripe
-                    ->customers
-                    ->update(
-                        $existingCustomer->id,
-                        $properties,
-                    )
-                ;
-
-                return $existingCustomer;
-            }
-        }
+        $customers = $integration->getStripeClient()->customers;
 
         if ($id) {
-            $stripe
-                ->customers
-                ->update(
-                    $id,
-                    $properties,
-                )
-            ;
-
-            return $stripe->customers->retrieve($id);
+            return $customers->update($id, $properties);
         }
 
-        return $stripe->customers->create($properties);
+        // The supplied email is contact information. New checkouts get their own customer.
+        $options = null === $checkoutKey ? null : ['idempotency_key' => 'freeform-customer-'.$checkoutKey];
+
+        return $customers->create($properties, $options);
     }
 }

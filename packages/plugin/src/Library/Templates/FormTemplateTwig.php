@@ -16,11 +16,11 @@ final class FormTemplateTwig
 {
     private const TESTS = ['defined', 'divisible by', 'empty', 'even', 'iterable', 'mapping', 'none', 'null', 'odd', 'same as', 'sequence', 'true'];
 
-    public static function render(string $source, array $variables, bool $escapeHtml = false): string
+    public static function render(string $source, array $variables, bool $escapeHtml = false, bool $strictVariables = false): string
     {
         $name = $escapeHtml ? '__string_template__freeform_html' : '__string_template__freeform_text';
 
-        return self::environment($escapeHtml)->createTemplate($source, $name)->render(self::prepareContext($variables));
+        return self::environment($escapeHtml, $strictVariables)->createTemplate($source, $name)->render(self::prepareContext($variables));
     }
 
     public static function prepareContext(array $variables): array
@@ -34,12 +34,13 @@ final class FormTemplateTwig
         $template->unwrap()->checkSecurity();
     }
 
-    private static function environment(bool $escapeHtml): Environment
+    private static function environment(bool $escapeHtml, bool $strictVariables = false): Environment
     {
         static $environments = [];
 
-        if (!isset($environments[$escapeHtml])) {
-            $environment = new Environment(new ArrayLoader(), ['autoescape' => $escapeHtml ? 'html' : false]);
+        $key = ((int) $escapeHtml << 1) | (int) $strictVariables;
+        if (!isset($environments[$key])) {
+            $environment = new Environment(new ArrayLoader(), ['autoescape' => $escapeHtml ? 'html' : false, 'strict_variables' => $strictVariables]);
             $policy = new SecurityPolicy(
                 ['apply', 'for', 'if', 'set', 'with'],
                 ['abs', 'capitalize', 'date', 'default', 'e', 'escape', 'first', 'join', 'keys', 'last', 'length', 'lower', 'nl2br', 'number_format', 'replace', 'round', 'slice', 'striptags', 'title', 'trim', 'upper', 'url_encode'],
@@ -61,10 +62,10 @@ final class FormTemplateTwig
 
             $environment->addExtension(new SandboxExtension($policy, true));
             $environment->addNodeVisitor(new FormTemplateNodeVisitor(self::TESTS));
-            $environments[$escapeHtml] = $environment;
+            $environments[$key] = $environment;
         }
 
-        return $environments[$escapeHtml];
+        return $environments[$key];
     }
 
     private static function project(mixed $value): mixed

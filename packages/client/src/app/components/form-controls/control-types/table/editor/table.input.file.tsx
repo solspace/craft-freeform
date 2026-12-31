@@ -2,6 +2,7 @@ import { Checkbox } from "@components/elements/checkbox/checkbox";
 import { Dropdown } from "@components/elements/custom-dropdown/dropdown";
 import { NumberInput } from "@components/elements/number-input/number-input";
 import { Control } from "@components/form-controls/control";
+import { TwigWarning } from "@components/form-controls/twig-warning";
 import { FlexColumn, FlexRow } from "@components/layout/blocks/flex";
 import { spacings } from "@ff-client/styles/variables";
 import type { Option, OptionCollection } from "@ff-client/types/properties";
@@ -158,10 +159,18 @@ export const TableFileEditor: React.FC<TableEditorProps> = ({
           <input
             type="text"
             className="text fullwidth"
-            value={metadata.uploadLocation || ""}
+            value={(metadata.uploadLocation || "").replaceAll(
+              "{#freeform:basic#}",
+              "",
+            )}
             onChange={(event) =>
               updateMetadata({ uploadLocation: event.target.value || null })
             }
+          />
+          <TwigWarning
+            source={metadata.uploadLocation}
+            context="upload"
+            field="uploadLocation"
           />
         </Control>
       </FlexRow>

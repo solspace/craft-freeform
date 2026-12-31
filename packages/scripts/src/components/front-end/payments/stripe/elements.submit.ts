@@ -45,6 +45,7 @@ export const submitStripe =
         empty,
         stripe,
         elements,
+        refreshPayment,
         paymentIntent: { id, secret },
       } = element;
 
@@ -60,7 +61,11 @@ export const submitStripe =
 
         // Validate Freeform fields and clear previous messages before displaying
         // Stripe errors, while keeping elements.submit() in the user gesture.
-        const token = await event.freeform.quickSave(secret, id);
+        const token = await event.freeform.quickSave(
+          secret,
+          id,
+          refreshPayment,
+        );
 
         if (token === false) {
           return true;
@@ -96,6 +101,18 @@ export const submitStripe =
         });
 
         if (error) {
+          if (
+            error.payment_intent?.status === "canceled" &&
+            element.refreshPayment
+          ) {
+            await element.refreshPayment();
+            if (elementMap.get(field)?.paymentIntent.id !== id) {
+              event.freeform._renderFormErrors([
+                "Please re-enter your payment details. Your form values have been kept.",
+              ]);
+              return false;
+            }
+          }
           event.freeform._renderFormErrors([
             error.message || "An error occurred while confirming the payment.",
           ]);

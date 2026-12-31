@@ -53,6 +53,7 @@ use Solspace\Freeform\Library\Mailing\CraftMessageAdapter;
 use Solspace\Freeform\Library\Mailing\MailHandlerInterface;
 use Solspace\Freeform\Library\Mailing\RetryableNotificationPreparationException;
 use Solspace\Freeform\Library\Templates\FormTemplateTwig;
+use Solspace\Freeform\Library\Templates\FormTwigScope;
 use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Notifications\NotificationInterface;
@@ -395,7 +396,7 @@ class MailerService extends BaseService implements MailHandlerInterface
         }
 
         return $recipients->emailsToArray(
-            static fn (string $recipient): string => FormTemplateTwig::render($recipient, $variables),
+            static fn (string $recipient): string => FormTwigScope::ManualRecipients->render($form, $recipient, $variables),
         );
     }
 

@@ -5,16 +5,18 @@ namespace Solspace\Freeform\Http\Controllers\Headless;
 use Illuminate\Http\Request;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCheckoutContext;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCheckoutService;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\HashHelper;
 use Solspace\Freeform\Services\FormsService;
 use Solspace\Freeform\Services\Headless\HeadlessAccessService;
-use Solspace\Freeform\Services\Headless\HeadlessDraftService;
 use Solspace\Freeform\Services\Headless\HeadlessResponseHelper;
 use Solspace\Freeform\Services\Headless\HeadlessSubmitService;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * `POST|OPTIONS freeform/api/native/forms/{handle}/payments/stripe/checkpoint` — port of Yii
@@ -33,7 +35,7 @@ final class StripePaymentController extends HeadlessController
         FormsService $forms,
         FreeformDispatcher $dispatcher,
         private readonly HeadlessSubmitService $submissions,
-        private readonly HeadlessDraftService $drafts,
+        private readonly StripeCheckoutService $checkout,
     ) {
         parent::__construct($access, $responses, $forms, $dispatcher);
     }
@@ -43,7 +45,11 @@ final class StripePaymentController extends HeadlessController
         return $this->handle($request, $handle, null, function () use ($request, $handle) {
             $this->access->requireEnabled();
 
-            $form = $this->requireForm($handle);
+            $site = StripeCheckoutContext::requestedSite($request);
+            $form = $site ? $this->forms->getFormByHandle($handle, $site) : $this->requireForm($handle);
+            if (!$form) {
+                throw new NotFoundHttpException('Form not found.');
+            }
             $this->access->requireSubmitAccess($form);
 
             $checkpoint = self::extractCheckpointPayload($this->body($request));
@@ -67,22 +73,17 @@ final class StripePaymentController extends HeadlessController
                 return $this->json($validation, 422, noStore: true);
             }
 
-            $paymentIntent = $field->getIntegration()
-                ->getStripeClient()
-                ->paymentIntents
-                ->retrieve($checkpoint['paymentIntentId'])
-            ;
-            if (($paymentIntent->metadata->hash ?? null) !== $integrationHash || !$paymentIntent->client_secret) {
-                throw new AccessDeniedHttpException('Stripe payment could not be verified.');
-            }
-
-            $saved = $this->drafts->savePaymentCheckpoint($form, $paymentIntent->id, $paymentIntent->client_secret);
+            $saved = $this->checkout->save($form, $field, $checkpoint['paymentIntentId'], $checkpoint['paymentIntentClientSecret']);
             if (!$saved) {
-                throw new BadRequestHttpException('Unable to save the payment checkpoint.');
+                return $this->json([
+                    'success' => false,
+                    'message' => 'The payment details need to be refreshed. Your form values have been kept.',
+                    'paymentUpdateRequired' => true,
+                ], 409, noStore: true);
             }
 
             return $this->json(
-                $this->responses->success(['paymentIntentId' => $paymentIntent->id]),
+                $this->responses->success(['paymentIntentId' => $saved->token]),
                 noStore: true,
             );
         });
@@ -93,18 +94,20 @@ final class StripePaymentController extends HeadlessController
      *
      * @param array<int|string, mixed> $payload
      *
-     * @return null|array{integration: string, paymentIntentId: string}
+     * @return null|array{integration: string, paymentIntentId: string, paymentIntentClientSecret: string}
      */
     public static function extractCheckpointPayload(array $payload): ?array
     {
         $integration = $payload['integration'] ?? null;
         $paymentIntentId = $payload['paymentIntentId'] ?? null;
 
-        if (!\is_string($integration) || !\is_string($paymentIntentId)) {
+        $paymentIntentClientSecret = $payload['paymentIntentClientSecret'] ?? null;
+        if (!\is_string($integration) || !\is_string($paymentIntentId) || !StripeCheckoutContext::isIntentId($paymentIntentId)
+            || !\is_string($paymentIntentClientSecret) || '' === $paymentIntentClientSecret) {
             return null;
         }
 
-        return ['integration' => $integration, 'paymentIntentId' => $paymentIntentId];
+        return compact('integration', 'paymentIntentId', 'paymentIntentClientSecret');
     }
 
     /**

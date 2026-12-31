@@ -41,7 +41,8 @@ class ActivityService extends BaseService
         }
 
         try {
-            if ($this->unavailable || $this->written >= self::MAX_EVENTS_PER_REQUEST || !isset(ActivityPolicy::EVENTS[$event])) {
+            $resend = 'email-resend-requested' === $event;
+            if ($this->unavailable || (!$resend && $this->written >= self::MAX_EVENTS_PER_REQUEST) || !isset(ActivityPolicy::EVENTS[$event])) {
                 return;
             }
 
@@ -76,9 +77,14 @@ class ActivityService extends BaseService
                 // not become phantom successes when the deferred request buffer is flushed.
                 $this->write([$row]);
             } else {
+                if (\count($this->pending) >= self::MAX_EVENTS_PER_REQUEST) {
+                    $this->flush();
+                }
                 $this->pending[] = $row;
             }
-            ++$this->written;
+            if (!$resend) {
+                ++$this->written;
+            }
         } catch (\Throwable) {
             // No recursive logging, payload fallback, retries, or repeated writes to a missing table.
             $this->unavailable = true;

@@ -17,6 +17,8 @@ use Solspace\Freeform\Fields\Implementations\Pro\RepeaterField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Api\NativeApiRoutes;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
+use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Services\StripeCheckoutService;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\CryptoHelper;
 use Solspace\Freeform\Library\Helpers\CsrfHelper;
@@ -284,6 +286,10 @@ final class SubmitController
             throw new HttpException(417, 'Form is invalid');
         }
 
+        if (str_starts_with($token, 'pi_')) {
+            return $this->saveStripeCheckout($request, $form, $token, $secret);
+        }
+
         $bag = new SessionBag($form->getId(), $form->getProperties()->toArray(), $form->getAttributes()->toArray());
         $payload = base64_encode(SecurityHelper::encryptByKey(json_encode($bag), $secret));
 
@@ -325,6 +331,38 @@ final class SubmitController
         return self::normalizeOrigins(Cms::config()->allowedGraphqlOrigins);
     }
 
+    private function saveStripeCheckout(Request $request, Form $form, string $token, string $secret): JsonResponse
+    {
+        if ($form->hasErrors() || self::collectFieldErrors($form->getLayout()->getFields()) || $form->getActions()) {
+            return $this->toAjaxResponse($form);
+        }
+
+        foreach ($form->getLayout()->getFields(StripeField::class) as $field) {
+            if ($request->input($field->getHandle()) !== $token) {
+                continue;
+            }
+
+            try {
+                $record = app(StripeCheckoutService::class)->save($form, $field, $token, $secret);
+            } catch (HttpException $exception) {
+                $form->addError(Freeform::t($exception->getMessage()));
+
+                return $this->toAjaxResponse($form);
+            }
+            if (!$record) {
+                $form->addError(Freeform::t('The payment details need to be refreshed. Your form values have been kept.'));
+
+                return $this->toAjaxResponse($form, ['paymentUpdateRequired' => true]);
+            }
+
+            return $this->toAjaxResponse($form, ['storageToken' => $record->token]);
+        }
+
+        $form->addError(Freeform::t('Payment checkout not found.'));
+
+        return $this->toAjaxResponse($form);
+    }
+
     /**
      * Shared CORS + AJAX-404 wrapper for the POST endpoints.
      *
@@ -353,7 +391,7 @@ final class SubmitController
         return self::applyCors($response, $cors, $origin, false);
     }
 
-    private function toAjaxResponse(Form $form): JsonResponse
+    private function toAjaxResponse(Form $form, array $extra = []): JsonResponse
     {
         $submission = $form->getSubmission();
         $returnUrl = $this->forms->getReturnUrl($form);
@@ -394,7 +432,7 @@ final class SubmitController
             'duplicate' => $form->isDuplicate(),
         ];
 
-        $event = $this->dispatcher->dispatch(new PrepareAjaxResponsePayloadEvent($form, $payload));
+        $event = $this->dispatcher->dispatch(new PrepareAjaxResponsePayloadEvent($form, $payload + $extra));
 
         return $this->json($event->getPayload());
     }

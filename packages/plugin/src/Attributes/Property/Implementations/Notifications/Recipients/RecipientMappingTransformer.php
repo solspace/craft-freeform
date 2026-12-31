@@ -22,10 +22,10 @@ class RecipientMappingTransformer implements TransformerInterface
         if (\is_array($value)) {
             foreach ($value as $mapping) {
                 $template = $this->templateTransformer->transform($mapping['template'] ?? null, $form);
-                $recipientCollection = $this->recipientTransformer->transform($mapping['recipients'], $form);
+                $recipientCollection = $this->recipientTransformer->transform($mapping['recipients'] ?? null, $form);
 
                 $mapping = new RecipientMapping(
-                    $mapping['value'] ?? '',
+                    \is_scalar($mapping['value'] ?? null) ? (string) $mapping['value'] : '',
                     $template,
                     $recipientCollection
                 );

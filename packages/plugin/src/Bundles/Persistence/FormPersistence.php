@@ -100,7 +100,8 @@ class FormPersistence extends FeatureBundle
         if ($limitErrors) {
             $event->addErrorsToResponse('form', ['behavior' => $limitErrors]);
         }
-        $record->replaceSettingsMetadata($metadata);
+        $scopes = FormTwigEditing::prepare($record, $event);
+        $record->replaceSettingsMetadata($metadata, $scopes);
         $record->type = $metadata['general']->type ?? Regular::class;
 
         $user = craftAuth()->user();

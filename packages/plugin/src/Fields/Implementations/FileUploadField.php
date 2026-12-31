@@ -37,6 +37,7 @@ use Solspace\Freeform\Fields\Interfaces\NoEmailPresenceInterface;
 use Solspace\Freeform\Fields\Interfaces\SkipGibberishCheckInterface;
 use Solspace\Freeform\Fields\Traits\EncryptionTrait;
 use Solspace\Freeform\Fields\Traits\FileUploadTrait;
+use Solspace\Freeform\Fields\Traits\UploadLocationTwigTrait;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Helpers\FileUploadPreviewHelper;
 use Solspace\Freeform\Services\FilesService;
@@ -54,7 +55,9 @@ use function CraftCms\Cms\template;
 class FileUploadField extends AbstractField implements MultiValueInterface, FileUploadInterface, EncryptionInterface, NoEmailPresenceInterface, SkipGibberishCheckInterface
 {
     use EncryptionTrait;
+
     use FileUploadTrait;
+    use UploadLocationTwigTrait;
 
     public const DEFAULT_MAX_FILESIZE_KB = 2048;
     public const DEFAULT_FILE_COUNT = 1;

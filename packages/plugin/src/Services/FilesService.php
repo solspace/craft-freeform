@@ -53,13 +53,13 @@ use Solspace\Freeform\Library\Exceptions\FieldExceptions\FileUploadException;
 use Solspace\Freeform\Library\FileUploads\FileUploadHandlerInterface;
 use Solspace\Freeform\Library\FileUploads\FileUploadResponse;
 use Solspace\Freeform\Library\FileUploads\ImageUploadProcessor;
+use Solspace\Freeform\Library\FileUploads\UploadLocationTwig;
 use Solspace\Freeform\Library\Security\RemoteFileDownloader;
 use Solspace\Freeform\Models\Eloquent\UnfinalizedFileRepository;
 use Solspace\Freeform\Records\SoftUnfinalizedFileRecord;
 use Solspace\Freeform\Records\UnfinalizedFileRecord;
 
 use function CraftCms\Cms\craftAuth;
-use function CraftCms\Cms\renderString;
 
 class FilesService extends BaseService implements FileUploadHandlerInterface
 {
@@ -246,10 +246,11 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         UploadedFile $uploadedFile,
         Form $form,
         int $assetSourceId,
-        ?string $uploadLocation
+        ?string $uploadLocation,
+        bool $advancedTwig = false,
     ): FileUploadResponse {
         try {
-            $folder = $this->getFolderBySourceAndPath($assetSourceId, $uploadLocation, $form);
+            $folder = $this->getFolderBySourceAndPath($assetSourceId, $uploadLocation, $form, $advancedTwig);
             if (!$folder) {
                 return new FileUploadResponse(null, []);
             }
@@ -430,10 +431,11 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             $field->getAssetSourceId(),
             $field->getDefaultUploadLocation(),
             $form,
+            $field instanceof FileUploadField && $field->allowsAdvancedUploadLocationTwig(),
         );
     }
 
-    public function getFolderBySourceAndPath(?int $assetSourceId, ?string $uploadLocation, Form $form): ?VolumeFolder
+    public function getFolderBySourceAndPath(?int $assetSourceId, ?string $uploadLocation, Form $form, bool $advancedTwig = false): ?VolumeFolder
     {
         if (!$assetSourceId) {
             return null;
@@ -443,7 +445,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
             return Folders::getRootFolderByVolumeId($assetSourceId);
         }
 
-        return $this->getFolder($assetSourceId, $uploadLocation, $form);
+        return $this->getFolder($assetSourceId, $uploadLocation, $form, $advancedTwig);
     }
 
     /**
@@ -920,7 +922,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
     }
 
-    private function getFolder($volumeId, string $subpath, Form $form): ?VolumeFolder
+    private function getFolder($volumeId, string $subpath, Form $form, bool $advancedTwig): ?VolumeFolder
     {
         $rootFolder = Folders::getRootFolderByVolumeId((int) $volumeId);
         if (null === $volumeId || null === $rootFolder) {
@@ -933,7 +935,7 @@ class FilesService extends BaseService implements FileUploadHandlerInterface
         }
 
         try {
-            $renderedSubpath = renderString($subpath, ['form' => $form]);
+            $renderedSubpath = UploadLocationTwig::render($subpath, $form, $advancedTwig);
         } catch (\Throwable $e) {
             throw new InvalidSubpathException($subpath, '', 0, $e);
         }

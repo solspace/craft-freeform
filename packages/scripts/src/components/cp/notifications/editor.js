@@ -32,8 +32,71 @@ function focusScanField(container, editor, editorInput) {
   }
 }
 
+function bindTwigWarnings(container) {
+  const url = container?.dataset.freeformTwigInspect;
+  const context = container?.dataset.freeformTwigContext;
+  if (!url || !context) return;
+
+  const fields = container.dataset.freeformTwigFields?.split(" ") ?? [];
+  for (const field of fields) {
+    const input = container.querySelector(
+      `input[name="${CSS.escape(field)}"], textarea[name="${CSS.escape(field)}"]`,
+    );
+    const wrapper = input?.closest("craft-field");
+    if (!wrapper || input.readOnly) continue;
+
+    const warning = document.createElement("div");
+    warning.setAttribute("aria-live", "polite");
+    wrapper.after(warning);
+    let timer;
+    let request;
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      request?.abort();
+      warning.replaceChildren();
+      const source = input.value;
+      if (!/\{[{%#]/.test(source)) return;
+      const csrf =
+        window.Craft?.csrfTokenValue ??
+        container.querySelector('input[name="_token"]')?.value;
+      if (!csrf) return;
+
+      const abort = new AbortController();
+      request = abort;
+      timer = window.setTimeout(async () => {
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrf,
+            },
+            body: JSON.stringify({ source, context, field }),
+            signal: abort.signal,
+          });
+          if (!response.ok) return;
+          const data = await response.json();
+          if (!data.warning || abort.signal.aborted || !warning.isConnected)
+            return;
+
+          const callout = document.createElement("craft-callout");
+          callout.setAttribute("variant", "warning");
+          callout.setAttribute("appearance", "plain");
+          callout.setAttribute("inline", "");
+          callout.textContent = data.warning.message;
+          warning.append(callout);
+        } catch {
+          // Advisory checks never interrupt editing.
+        }
+      }, 450);
+    });
+  }
+}
+
 whenCpReady(() => {
   const container = document.querySelector(scanEditor);
+  bindTwigWarnings(container);
   const editorElement = document.querySelector(selector);
   const id = editorElement?.dataset.input;
   const textarea = id && document.querySelector(`textarea#${CSS.escape(id)}`);

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
+use Solspace\Freeform\Bundles\Persistence\FormTwigEditing;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
@@ -156,6 +157,16 @@ final class IntegrationsSaveController
 
     private function save(IntegrationModel $model, array $payload, Type $type, ?int $id): Response
     {
+        $mappingErrors = FormTwigEditing::prepareMappings(
+            (array) $model->metadata,
+            $payload['metadata'],
+            advanced: true,
+            canEdit: NotificationTemplateTwig::canEditAdvancedSource(),
+        );
+        if ($mappingErrors) {
+            return $this->serializedJson(['errors' => $mappingErrors], 400);
+        }
+
         $change = null;
         if (Slack::class === $model->class) {
             $posted = $payload['metadata'][Slack::ADVANCED_TWIG] ?? $model->allowAdvancedSlackTwig;

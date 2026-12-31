@@ -15,6 +15,7 @@ use Solspace\Freeform\Attributes\Property\Validators\Required;
 use Solspace\Freeform\Attributes\Property\ValueTransformer;
 use Solspace\Freeform\Attributes\Property\VisibilityFilter;
 use Solspace\Freeform\Form\Form;
+use Solspace\Freeform\Library\Helpers\SectionHelper;
 use Solspace\Freeform\Library\Integrations\Types\Elements\ElementIntegration;
 
 #[Edition(Edition::PRO)]
@@ -93,7 +94,7 @@ class Entry extends ElementIntegration
             $entry = new CraftEntry([
                 'sectionId' => $sectionId,
                 'typeId' => $entryTypeId,
-                'siteId' => $this->getSectionSiteId(\Craft::$app->getEntries()->getSectionById($sectionId)),
+                'siteId' => $this->getSectionSiteId(SectionHelper::getSectionById($sectionId)),
             ]);
         }
 
@@ -131,7 +132,7 @@ class Entry extends ElementIntegration
     {
         $sectionSiteIds = $section->getSiteIds();
 
-        $currentSiteId = \Craft::$app->getSites()->getCurrentSite()->getId();
+        $currentSiteId = \Craft::$app->getSites()->getCurrentSite()->id;
 
         if (\in_array($currentSiteId, $sectionSiteIds)) {
             return $currentSiteId;

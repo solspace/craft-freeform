@@ -15,6 +15,7 @@ use Solspace\Freeform\Http\Controllers\Cp\ExportPagesController;
 use Solspace\Freeform\Library\Configuration\ExportFormatting;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Solspace\Freeform\Services\FormsService;
@@ -26,9 +27,21 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[CoversClass(ExportProfilesService::class)]
 #[CoversClass(ExportNotificationRecord::class)]
+#[CoversClass(NotificationTemplateTwig::class)]
 class ExportProfileFormatsTest extends TestCase
 {
     use UsesCraft6Container;
+
+    public function testRestrictedExportTwigErrorsNameTheFunctionWithoutInternalTemplateNames(): void
+    {
+        $notification = new ExportNotificationRecord();
+        $notification->setAttribute('fileName', '{{ form.handle }} {{ max(1, 2) }}');
+        $notification->setAttribute('message', "Hello\n\n{{ max(1, 2) }}");
+
+        self::assertFalse(NotificationTemplateTwig::validate($notification, ExportNotificationRecord::TWIG_FIELDS, false));
+        self::assertSame(['Function "max" is not allowed.'], $notification->getErrors('fileName'));
+        self::assertSame(['Function "max" is not allowed. Line 3.'], $notification->getErrors('message'));
+    }
 
     public function testExistingProfilesAllowAllRegisteredFormatsIncludingExtensions(): void
     {

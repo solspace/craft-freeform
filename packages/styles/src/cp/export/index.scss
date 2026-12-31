@@ -204,8 +204,9 @@
   [data-export-file-types] craft-button[active] .ff-export-file-icon {
     color: color-mix(in oklab, var(--ff-export-file-icon-color, currentColor), currentColor 65%);
   }
-  > hr { margin-block: var(--c-spacing-md); }
 }
+
+#content-main .ff-export-editor > hr { margin-block: var(--c-spacing-md); }
 
 .ff-export-message-field {
   --ff-export-message-body-height: 18.5rem;

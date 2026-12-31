@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final class TwigDiagnosticsController
 {
-    private const CONTEXTS = ['sandbox', 'isolated', 'notification', 'upload', 'return', 'resume', 'forwarding'];
+    private const CONTEXTS = ['sandbox', 'isolated', 'notification', 'export', 'upload', 'return', 'resume', 'forwarding'];
 
     public function __invoke(Request $request): JsonResponse
     {

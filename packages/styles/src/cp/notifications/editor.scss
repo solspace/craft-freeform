@@ -41,6 +41,28 @@
 
 .content-footer:has(#pdf-preview-open) > .flex > .flex-1 { display: none; }
 
+.ff-twig-editor-warning { margin-block-start: var(--c-spacing-xs); }
+.ff-twig-editor-warning:empty { display: none; }
+
+craft-field[data-freeform-twig-warning] input.form-control {
+  --c-input-fill: var(--c-color-warning-fill-normal);
+  background-color: var(--c-input-fill);
+  border-color: var(--c-color-warning-border-normal);
+}
+
+#editor .ff-twig-editor-warning-line {
+  position: absolute;
+  background: var(--c-color-warning-fill-normal);
+}
+
+craft-markdown-field .overtype-preview [data-freeform-twig-warning-line] {
+  background: var(--c-color-warning-fill-normal);
+}
+
+craft-markdown-field ::highlight(freeform-markdown-twig-warning) {
+  background: var(--c-color-warning-fill-normal);
+}
+
 #editor[data-freeform-template-editor] {
   box-sizing: border-box;
   inline-size: 100%;

@@ -140,7 +140,11 @@ final class NotificationTemplateTwig
             try {
                 FormTemplateTwig::validate($source);
             } catch (TwigError $exception) {
-                $record->addError($field, $exception->getMessage());
+                $message = $exception->getRawMessage();
+                $line = $exception->getTemplateLine();
+                $record->addError($field, $line > 0 && str_contains($source, "\n")
+                    ? Freeform::t('{message} Line {line}.', ['message' => $message, 'line' => $line])
+                    : $message);
             }
         }
 

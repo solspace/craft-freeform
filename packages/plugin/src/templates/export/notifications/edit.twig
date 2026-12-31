@@ -36,7 +36,10 @@
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
 
     {% if craft.freeform.pro %}
-        <div class="ff-export-editor" data-freeform-twig-scan-editor>
+        <div class="ff-export-editor" data-freeform-twig-scan-editor
+             data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="export"
+             data-freeform-twig-fields="fileName subject message" data-freeform-twig-switch="allowAdvancedTwig"
+             data-freeform-twig-line-label="{{ 'Line {line}: {message}'|t('freeform', {line: '{line}', message: '{message}'}) }}">
 
         {{ redirectInput('freeform/export/notifications') }}
         {% if notification.getAttribute('id') %}<input type="hidden" name="notificationId" value="{{ notification.getAttribute('id') }}">{% endif %}
@@ -228,7 +231,7 @@
                 trigger:'{{', boundary:'anywhere', label:'Message Variables'|t('app'), options:variableOptions,
             }]|json_encode }}"></craft-text-expander>
         {% endset %}
-        <fieldset class="ff-export-message-field" data-message-editor="markdown" {{ not markdownSelected ? 'hidden disabled' }}>
+        <fieldset class="ff-export-message-field" data-message-editor="markdown" data-twig-source="message" {{ not markdownSelected ? 'hidden disabled' }}>
             {{ forms.fieldHtml(markdownInput, {
                 id: 'export-email-markdown',
                 label: 'Email Message'|t('freeform'),
@@ -238,7 +241,7 @@
             })|raw }}
         </fieldset>
 
-        <fieldset class="ff-export-message-field" data-message-editor="html" {{ markdownSelected ? 'hidden disabled' }}>
+        <fieldset class="ff-export-message-field" data-message-editor="html" data-twig-source="message" {{ markdownSelected ? 'hidden disabled' }}>
         {{ forms.textareaFieldHtml({
             label: "Email Message"|t('freeform'),
             instructions: "The HTML body of the email notification."|t('freeform'),

@@ -155,13 +155,18 @@ craft-field-group > .ff-admin-control--switch:has(craft-switch[checked]:not([dis
 }
 
 .ff-admin-control-badge {
+    --badge-fill: light-dark(
+        color-mix(in oklab, var(--c-color-neutral-fill-quiet), var(--c-surface-raised) 45%),
+        color-mix(in oklab, var(--c-color-neutral-fill-quiet), var(--c-text-default) 8%)
+    );
+
     display: inline-flex;
     align-items: center;
-    padding: 2px var(--c-spacing-sm);
-    border: 1px solid var(--c-color-neutral-border-quiet);
-    border-radius: var(--c-radius-sm);
-    background: var(--c-color-neutral-fill-quiet);
-    color: var(--c-text-quiet);
+    padding: 1px var(--c-spacing-sm);
+    border: 1px solid color-mix(in oklab, var(--c-color-neutral-border-quiet), var(--badge-fill) 70%);
+    border-radius: var(--c-radius-md);
+    background: var(--badge-fill);
+    color: color-mix(in oklab, var(--c-text-quiet), var(--c-text-default) 40%);
     font-size: .75rem;
     font-weight: 600;
     line-height: 1.25;

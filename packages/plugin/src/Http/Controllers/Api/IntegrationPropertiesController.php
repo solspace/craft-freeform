@@ -10,10 +10,12 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -52,6 +54,10 @@ final class IntegrationPropertiesController
         }
 
         $properties = $this->propertyProvider->getEditableProperties($model);
+        if ($model instanceof Slack) {
+            $message = $properties->get('message');
+            $message->value = BasicTwig::editorSource($message->value);
+        }
         $properties->removeFlagged(IntegrationInterface::FLAG_INSTANCE_ONLY, IntegrationInterface::FLAG_INTERNAL);
         if (!PermissionHelper::checkPermission(Freeform::PERMISSION_INTEGRATIONS_MANAGE)) {
             $properties->removeFlagged(IntegrationInterface::FLAG_ENCRYPTED);

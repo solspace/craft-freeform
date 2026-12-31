@@ -20,6 +20,8 @@ use Solspace\Freeform\Attributes\Property\Property;
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationNotFoundException;
 use Solspace\Freeform\Library\Helpers\SecurityHelper;
 use Solspace\Freeform\Library\Helpers\StringHelper;
@@ -40,6 +42,8 @@ class IntegrationModel
     public bool $enabled = false;
     public bool $legacy = false;
     public bool $connectionEstablished = false;
+    public bool $allowAdvancedSlackTwig = false;
+    public bool $allowAdvancedForwardingDestinations = false;
     public ?string $name = null;
     public ?string $handle = null;
     public ?string $type = null;
@@ -140,7 +144,16 @@ class IntegrationModel
             }
         }
 
-        $propertyProvider->setObjectProperties($object, $this->metadata, [$this, 'propertyUpdateCallback']);
+        $metadata = $this->metadata;
+        if ($object instanceof Slack) {
+            unset($metadata[Slack::ADVANCED_TWIG]);
+            $object->setAdvancedTwigEnabled($this->allowAdvancedSlackTwig);
+        }
+        if ($object instanceof PostForwarding) {
+            unset($metadata[PostForwarding::ADVANCED_DESTINATIONS]);
+            $object->setAdvancedDestinationsAllowed($this->allowAdvancedForwardingDestinations);
+        }
+        $propertyProvider->setObjectProperties($object, $metadata, [$this, 'propertyUpdateCallback']);
 
         return $object;
     }

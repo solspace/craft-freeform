@@ -56,6 +56,8 @@ class FormRepository
         'legacyReturnUrlSource',
         'allowAdvancedReturnUrlTwig',
         'allowAdvancedSaveRedirectTwig',
+        'advancedPostForwardingIntegrationId',
+        'advancedPostForwardingUrlHash',
         'spamBlockCount',
         'createdByUserId',
         'dateCreated',

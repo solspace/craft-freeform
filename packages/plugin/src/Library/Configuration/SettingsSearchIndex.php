@@ -7,7 +7,7 @@ use Solspace\Freeform\Freeform;
 
 class SettingsSearchIndex
 {
-    private const PAGE_ONLY = ['setup', 'limited-users', 'statuses', 'content-integrations', 'demo-templates', 'ai', 'form-monitor', 'diagnostics'];
+    private const PAGE_ONLY = ['setup', 'limited-users', 'statuses', 'content-integrations', 'demo-templates', 'ai', 'form-monitor', 'security-checkup', 'diagnostics'];
 
     private const LABELS = [
         'setup' => ['Plugin Name', 'Formatting Templates', 'Default Formatting Template', 'Email Notifications', 'AJAX'],

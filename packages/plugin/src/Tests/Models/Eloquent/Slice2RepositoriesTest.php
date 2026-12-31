@@ -53,21 +53,22 @@ class Slice2RepositoriesTest extends TestCase
         self::assertArrayNotHasKey('dropped', $row);
     }
 
-    public function testIntegrationRowMatchesTheTenColumnLegacySelect(): void
+    public function testIntegrationRowIncludesSlackTwigApproval(): void
     {
         $row = IntegrationRepository::toRow([
-            'id' => '9', 'enabled' => 1, 'legacy' => 0, 'connectionEstablished' => null, 'metadata' => '{}',
+            'id' => '9', 'enabled' => 1, 'legacy' => 0, 'connectionEstablished' => null, 'allowAdvancedSlackTwig' => 1, 'metadata' => '{}',
             'dateCreated' => '2026-01-01 00:00:00',
         ]);
 
         self::assertSame(
-            ['id', 'uid', 'enabled', 'legacy', 'connectionEstablished', 'name', 'handle', 'type', 'class', 'metadata'],
+            ['id', 'uid', 'enabled', 'legacy', 'connectionEstablished', 'allowAdvancedSlackTwig', 'name', 'handle', 'type', 'class', 'metadata'],
             array_keys($row),
         );
         self::assertSame(9, $row['id']);
         self::assertTrue($row['enabled']);
         self::assertFalse($row['legacy']);
         self::assertNull($row['connectionEstablished']);
+        self::assertTrue($row['allowAdvancedSlackTwig']);
         self::assertSame('{}', $row['metadata']);
     }
 

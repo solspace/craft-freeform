@@ -36,7 +36,7 @@
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
 
     {% if craft.freeform.pro %}
-        <div class="ff-export-editor">
+        <div class="ff-export-editor" data-freeform-twig-scan-editor>
 
         {{ redirectInput('freeform/export/notifications') }}
         {% if notification.getAttribute('id') %}<input type="hidden" name="notificationId" value="{{ notification.getAttribute('id') }}">{% endif %}
@@ -147,12 +147,21 @@
 
         <hr>
 
+        {% include 'freeform/_components/admin-security-switch' with {
+            label: 'Allow advanced Craft Twig'|t('freeform'),
+            instructions: 'Allow Craft functions and queries in this export notification’s subject, message, and file name.'|t('freeform'),
+            id: 'allowAdvancedTwig', name: 'allowAdvancedTwig', enabled: allowAdvancedTwig,
+            errors: notification.getErrors('allowAdvancedTwig'), canChange: canChangeAdvancedTwig,
+        } only %}
+
         {{ forms.textFieldHtml({
             label: "File Name"|t('freeform'),
             instructions: "The file name to be generated for the export. You can use the `form`, `profile` and `date` objects as a Twig template here to name your file. (e.g. `{{ form.handle }}-{{ date.toDateString }}` which would generate a filename of `some-form-handle-2025-01-01.csv`). The extension will be added automatically."|t('freeform'),
             name: 'fileName',
+            id: 'export-file-name',
             placeholder: '{{ form.handle }}-{{ date.toDateString }}',
-            value: notification.getAttribute('fileName') ?? '{{ form.handle }}-{{ date.toDateString }}',
+            value: twigSource.fileName ?? '{{ form.handle }}-{{ date.toDateString }}',
+            readonly: twigReadOnly.fileName,
             errors: notification.getErrors('fileName'),
         })|raw }}
 
@@ -162,7 +171,9 @@
             label: "Email Subject"|t('freeform'),
             instructions: "The subject line for the email notification."|t('freeform'),
             name: 'subject',
-            value: notification.getAttribute('subject'),
+            id: 'export-email-subject',
+            value: twigSource.subject,
+            readonly: twigReadOnly.subject,
             errors: notification.getErrors('subject'),
         })|raw }}
 
@@ -187,7 +198,10 @@
             errors: notification.getErrors('messageFormat'),
         })|raw }}
 
-        {{ hiddenInput('message', notification.getAttribute('message') ?? '', {id: 'export-message-value'}) }}
+        {{ hiddenInput('message', twigSource.message ?? '', {id: 'export-message-value'}) }}
+        {% if twigReadOnly.message %}
+            {{ forms.textareaFieldHtml({label: 'Email Message'|t('freeform'), readonly: true, value: twigSource.message, rows: 12})|raw }}
+        {% else %}
         {% set markdownInput %}
             {% set messageVariables = {
                 'form.name': 'Form Name'|t('freeform'),
@@ -209,7 +223,7 @@
                 link-types="{{ markdownLinkTypes|json_encode }}"
                 show-link-label-field
                 sanitize-html
-            >{{ notification.getAttribute('message') }}</craft-markdown-field>
+            >{{ twigSource.message }}</craft-markdown-field>
             <craft-text-expander slot="input" for="export-email-markdown" triggers="{{ [{
                 trigger:'{{', boundary:'anywhere', label:'Message Variables'|t('app'), options:variableOptions,
             }]|json_encode }}"></craft-text-expander>
@@ -230,12 +244,13 @@
             instructions: "The HTML body of the email notification."|t('freeform'),
             id: "export-email-message",
             class: "code",
-            value: notification.getAttribute('message'),
+            value: twigSource.message,
             errors: notification.getErrors("message"),
             rows: 12,
         })|raw }}
         <div id="editor" class="ff-export-message-editor" data-freeform-template-editor data-input="export-email-message" data-ace-mode="twig" data-ace-theme="textmate" data-ace-block-padding="10" data-label="{{ 'Email Message'|t('freeform') }}" hidden></div>
         </fieldset>
+        {% endif %}
 
         </div>
     {% else %}

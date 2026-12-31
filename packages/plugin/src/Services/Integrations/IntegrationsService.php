@@ -36,6 +36,9 @@ use Solspace\Freeform\Integrations\AI\AiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\AiModelNotices;
 use Solspace\Freeform\Integrations\AI\ReferenceAiIntegrationInterface;
 use Solspace\Freeform\Integrations\AI\SolspaceAI\BaseSolspaceAIIntegration;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingUrlPolicy;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Cache\Memo;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
@@ -391,7 +394,7 @@ class IntegrationsService extends BaseService
         $record->save();
     }
 
-    public function save(IntegrationModel $model, IntegrationInterface $integration, bool $triggerEvents = false): bool
+    public function save(IntegrationModel $model, IntegrationInterface $integration, bool $triggerEvents = false, ?bool $allowAdvancedSlackTwig = null): bool
     {
         try {
             $integration->onBeforeSave();
@@ -440,6 +443,7 @@ class IntegrationsService extends BaseService
             }
         }
 
+        $previousClass = $record->class;
         $record->enabled = $model->enabled;
         $record->legacy = $model->legacy;
         $record->connectionEstablished = $model->connectionEstablished;
@@ -448,12 +452,18 @@ class IntegrationsService extends BaseService
         $record->type = $model->type;
         $record->class = $model->class;
         $record->metadata = $model->metadata;
+        $approval = $integration instanceof Slack
+            ? $allowAdvancedSlackTwig
+            : (Slack::class === $previousClass ? false : null);
+        if (null !== $approval) {
+            $record->allowAdvancedSlackTwig = $approval;
+        }
 
         $record->validate();
         $model->addErrors($record->getErrors());
 
         if ($beforeSaveEvent->isValid && $model->errors()->isEmpty()) {
-            $previousModel = DB::transaction(static function () use ($record, $model, $integration, $isNew): ?string {
+            $previousModel = DB::transaction(static function () use ($record, $model, $integration, $isNew, $approval): ?string {
                 $previousModel = null;
                 if (!$isNew && $model->enabled && $integration instanceof AiIntegrationInterface) {
                     $metadata = DB::table('freeform_integrations')
@@ -478,6 +488,9 @@ class IntegrationsService extends BaseService
                             ? $record->metadata
                             : json_encode($record->metadata),
                     ];
+                    if (null !== $approval) {
+                        $attributes[Slack::ADVANCED_TWIG] = $approval;
+                    }
                     $row = $isNew
                         ? $repository->createRow($attributes, $record->uid ? (string) $record->uid : null)
                         : $repository->updateRow((int) $record->id, $attributes);
@@ -589,6 +602,12 @@ class IntegrationsService extends BaseService
             }
 
             $handle = $property->handle;
+            if (($integration instanceof Slack && Slack::ADVANCED_TWIG === $handle)
+                || ($integration instanceof PostForwarding && PostForwarding::ADVANCED_DESTINATIONS === $handle)) {
+                unset($model->metadata[$handle]);
+
+                continue;
+            }
             $instanceProperty = $reflection->getProperty($handle);
 
             $value = $instanceProperty->getValue($integration);
@@ -693,7 +712,7 @@ class IntegrationsService extends BaseService
             /** @var FormIntegrationRecord[] $formIntegrationRecords */
             $formIntegrationRecords = $query->all();
 
-            $integrations = $this->applyFormOverrides($integrations, $formIntegrationRecords);
+            $integrations = $this->applyFormOverrides($integrations, $formIntegrationRecords, $form);
 
             $integrationObjects = array_map(
                 static fn (IntegrationModel $record) => $record->getIntegrationObject(),
@@ -736,7 +755,7 @@ class IntegrationsService extends BaseService
      *
      * @throws \Exception
      */
-    public function applyFormOverrides(array $integrations, array $formIntegrationRecords): array
+    public function applyFormOverrides(array $integrations, array $formIntegrationRecords, ?Form $form = null): array
     {
         foreach ($integrations as $key => $integration) {
             $integration = clone $integration;
@@ -766,6 +785,15 @@ class IntegrationsService extends BaseService
                 $integration->metadata,
                 $metadata,
             );
+            if ($form?->getId() && PostForwarding::class === $integration->class) {
+                $integration->allowAdvancedForwardingDestinations = PostForwardingUrlPolicy::isApproved(
+                    $form->getId(),
+                    $integration->id,
+                    $form->getAdvancedPostForwardingIntegrationId(),
+                    $form->getAdvancedPostForwardingUrlHash(),
+                    $integration->metadata['url'] ?? '',
+                );
+            }
         }
 
         return $integrations;
@@ -883,6 +911,7 @@ class IntegrationsService extends BaseService
                 'integration.enabled',
                 'integration.legacy',
                 'integration.connectionEstablished',
+                'integration.allowAdvancedSlackTwig',
                 'integration.name',
                 'integration.handle',
                 'integration.type',

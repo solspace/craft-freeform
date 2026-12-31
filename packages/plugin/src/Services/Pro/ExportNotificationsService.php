@@ -2,13 +2,21 @@
 
 namespace Solspace\Freeform\Services\Pro;
 
+use Carbon\CarbonImmutable;
+use CraftCms\Cms\Cms;
+use CraftCms\Cms\Support\Env;
 use Solspace\Freeform\Events\Export\Notifications\AfterDeleteEvent;
 use Solspace\Freeform\Events\Export\Notifications\AfterSaveEvent;
 use Solspace\Freeform\Events\Export\Notifications\BeforeDeleteEvent;
 use Solspace\Freeform\Events\Export\Notifications\BeforeSaveEvent;
+use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
+use Solspace\Freeform\Library\Templates\BasicTwig;
+use Solspace\Freeform\Library\Templates\FormTemplateTwig;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Eloquent\EloquentReadGate;
 use Solspace\Freeform\Models\Eloquent\ExportNotificationRepository;
+use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 
 /** Plain service. */
@@ -116,6 +124,7 @@ class ExportNotificationsService
     public function save(ExportNotificationRecord $record): bool
     {
         $record->validate();
+        NotificationTemplateTwig::validate($record, ExportNotificationRecord::TWIG_FIELDS, (bool) $record->allowAdvancedTwig);
 
         $beforeSaveEvent = new BeforeSaveEvent($record);
         app(FreeformDispatcher::class)->dispatch($beforeSaveEvent);
@@ -137,6 +146,7 @@ class ExportNotificationsService
                     'subject' => $record->subject,
                     'message' => $record->message,
                     'messageFormat' => $record->getMessageFormat(),
+                    'allowAdvancedTwig' => (bool) $record->allowAdvancedTwig,
                 ];
                 $row = $record->id
                     ? $repository->updateRow((int) $record->id, $attributes)
@@ -154,6 +164,34 @@ class ExportNotificationsService
         }
 
         return false;
+    }
+
+    /** @return \Closure(?string, bool=): string */
+    public function getTemplateRenderer(ExportNotificationRecord $record, ExportProfileModel $profile, Form $form): \Closure
+    {
+        $date = CarbonImmutable::now(Cms::timezone());
+        $variables = ['form' => $form, 'profile' => $profile, 'date' => $date];
+        $restricted = [
+            'form' => $form,
+            'profile' => array_intersect_key(get_object_vars($profile), array_flip(['id', 'name', 'formId', 'limit', 'dateRange'])),
+            'date' => $date,
+        ];
+
+        return static function (?string $source, bool $escapeHtml = false) use ($record, $variables, $restricted): string {
+            $source ??= '';
+            if ($record->allowAdvancedTwig && !BasicTwig::isBasic($source)) {
+                if (preg_match('/^\$\w+$/D', $source)) {
+                    return Env::parse($source) ?? '';
+                }
+
+                return \CraftCms\Cms\renderString($source, $variables, escapeHtml: $escapeHtml);
+            }
+
+            // Support both the existing filename default and Craft's date filter in the editor.
+            $source = preg_replace('/\{\{\s*date\.toDateString\s*\}\}/', '{{ date|date("Y-m-d") }}', $source);
+
+            return FormTemplateTwig::render($source, $restricted, $escapeHtml);
+        };
     }
 
     public function deleteById(int $id): bool

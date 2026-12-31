@@ -52,6 +52,7 @@ class IntegrationModel extends BaseModel
         'enabled' => true,
         'legacy' => false,
         'connectionEstablished' => false,
+        'allowAdvancedSlackTwig' => false,
     ];
 
     #[\Override]
@@ -63,6 +64,7 @@ class IntegrationModel extends BaseModel
         'enabled',
         'legacy',
         'connectionEstablished',
+        'allowAdvancedSlackTwig',
         'name',
         'handle',
         'type',
@@ -78,6 +80,7 @@ class IntegrationModel extends BaseModel
             'enabled' => 'boolean',
             'legacy' => 'boolean',
             'connectionEstablished' => 'boolean',
+            'allowAdvancedSlackTwig' => 'boolean',
         ];
     }
 }

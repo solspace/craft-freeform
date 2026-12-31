@@ -1,0 +1,41 @@
+{% set versionStates = {
+    current: ['No updates reported', 'circle-check', 'success'],
+    update: ['Update available ({version})', 'circle-arrow-up', 'warning'],
+    critical: ['Critical update available ({version})', 'circle-exclamation', 'danger'],
+    active: ['Active support', 'circle-check', 'success'],
+    supported: ['Upstream support active', 'circle-check', 'success'],
+    security: ['Security fixes only', 'shield-halved', 'warning'],
+    unsupported: ['Upstream support ended', 'circle-exclamation', 'danger'],
+    checking: ['Checking status…', 'clock', 'neutral'],
+    unknownSupport: ['Support status unavailable', 'circle-question', 'neutral'],
+    unknownUpdates: ['Update status unavailable', 'circle-question', 'neutral'],
+} %}
+<dl class="ff-checkup-versions" data-version-cards>
+    {% for name, item in versions %}
+        {% set badge = versionStates[item.status] %}
+        {% set attention = (item.criticalPatch ?? null) or (item.compatibility ?? null) == 'incompatible' %}
+        <div class="ff-checkup-card ff-checkup-version is-{{ attention ? 'danger' : badge[2] }}">
+            <dt>{{ name }}</dt>
+            <dd>{{ item.version ?: 'Unavailable'|t('freeform') }}</dd>
+            <dd class="ff-checkup-version-status">
+                <span class="ff-checkup-badge is-{{ badge[2] }}"{% if item.status == 'checking' %} data-version-status-pending{% endif %}>
+                    <craft-icon name="{{ badge[1] }}" aria-hidden="true"></craft-icon>
+                    {{ badge[0]|t('freeform', {version: item.available ?? ''}) }}
+                </span>
+                {% if item.criticalPatch ?? null %}
+                    <a class="ff-checkup-badge is-danger" href="{{ item.criticalPatch.advisory }}">
+                        <craft-icon name="circle-exclamation" aria-hidden="true"></craft-icon>
+                        {{ ((item.criticalPatch.version ?? null) ? 'Critical patch available ({version})' : 'Critical advisory')|t('freeform', {version: item.criticalPatch.version ?? ''}) }}
+                    </a>
+                {% elseif item.advisoriesUnavailable ?? false %}
+                    <span class="ff-checkup-badge">{{ 'Advisory check unavailable'|t('freeform') }}</span>
+                {% endif %}
+                {% if (item.compatibility ?? null) == 'incompatible' %}
+                    <span class="ff-checkup-badge is-danger">{{ 'Outside version requirements'|t('freeform') }}</span>
+                {% elseif (item.compatibility ?? null) == 'unverified' %}
+                    <span class="ff-checkup-badge">{{ 'Compatibility unverified'|t('freeform') }}</span>
+                {% endif %}
+            </dd>
+        </div>
+    {% endfor %}
+</dl>

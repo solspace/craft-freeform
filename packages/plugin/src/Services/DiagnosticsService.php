@@ -14,6 +14,7 @@ use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\PaymentGateways\Stripe\Fields\StripeField;
 use Solspace\Freeform\Library\Database\DatabaseIntegrity;
+use Solspace\Freeform\Library\Database\DatabaseVersion;
 use Solspace\Freeform\Library\Database\ForeignKeyRepair;
 use Solspace\Freeform\Library\Database\SoftSchema;
 use Solspace\Freeform\Library\DataObjects\Diagnostics\DiagnosticItem;
@@ -60,15 +61,13 @@ class DiagnosticsService extends BaseService
         $hasUpdate = version_compare($this->getLatestFreeformVersion(), Freeform::getInstance()->version, '>');
 
         $driver = $system->databaseDriver;
-        $version = (string) (DB::selectOne('select version() as v')?->v ?? '');
+        ['engine' => $engine, 'version' => $version] = DatabaseVersion::read(DB::connection());
 
         $isCompatible = match ($driver) {
             'mysql' => version_compare($version, '5.5', '>='),
             'pgsql' => version_compare($version, '9.5', '>='),
             default => true,
         };
-
-        $isMariaDb = 'mysql' === $driver && stripos($version, 'mariadb') !== false;
 
         return [
             new DiagnosticItem(
@@ -135,7 +134,7 @@ class DiagnosticsService extends BaseService
                     'driver' => $driver,
                     'version' => $version,
                     'compatible' => $isCompatible,
-                    'label' => $isMariaDb ? 'MariaDB' : ($driver === 'pgsql' ? 'PostgreSQL' : 'MySQL'),
+                    'label' => $engine,
                 ],
                 [
                     new WarningValidator(

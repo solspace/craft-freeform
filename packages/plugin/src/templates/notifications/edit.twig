@@ -66,7 +66,7 @@
     <input type="hidden" data-freeform-post-target="{{ mainFormAttributes.action }}">
     {% if not notification.handle %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
-    <div class="ff-notification-editor ff-notification-editor--template">
+    <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor>
 
         {{ redirectInput('freeform/notifications/shared') }}
         {% if notification.filepath or notification.id %}{{ hiddenInput('notificationId', notification.filepath ?? notification.id) }}{% endif %}

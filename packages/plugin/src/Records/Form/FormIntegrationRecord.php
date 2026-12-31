@@ -17,6 +17,7 @@ use GuzzleHttp\Exception\GuzzleException;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationClientProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Integrations\Single\FormMonitor\FormMonitor;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingUrlPolicy;
 use Solspace\Freeform\Library\Exceptions\Integrations\IntegrationException;
 use Solspace\Freeform\Library\Persistence\Record;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -47,6 +48,12 @@ class FormIntegrationRecord extends Record
     {
         if (!parent::beforeValidate()) {
             return false;
+        }
+
+        if (!PostForwardingUrlPolicy::allowsFormSave($this)) {
+            $this->addError('url', Freeform::t(PostForwardingUrlPolicy::EDIT_DENIED));
+
+            return true;
         }
 
         if (!$this->enabled || !$this->integrationId) {

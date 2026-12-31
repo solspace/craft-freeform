@@ -19,6 +19,6 @@ final class Craft6CpLegacyAsset extends AbstractFreeformLegacyAsset
 
     protected function stylesheets(): array
     {
-        return ['css/cp/craft6.css'];
+        return ['css/cp/craft6.css', 'css/cp/admin-security.css'];
     }
 }

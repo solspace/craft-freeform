@@ -3,43 +3,6 @@ import config from "@config/freeform/freeform.config";
 import type { Property } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import { createElement } from "react";
-import styled from "styled-components";
-
-const SecurityField = styled.div`
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 54rem;
-  padding: var(--c-spacing-sm);
-  border: 1px solid var(--c-color-warning-border-quiet);
-  border-radius: var(--c-radius-md, 8px);
-
-  &[data-enabled='true'] {
-    background: color-mix(in srgb, var(--c-color-warning-fill-quiet) 32%, transparent);
-    border-color: var(--c-color-warning-border-normal);
-  }
-`;
-
-const AdminBadge = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 20px;
-  padding-inline: 6px;
-  border: 1px solid var(--c-color-warning-border-normal);
-  border-radius: 4px;
-  background: var(--c-color-warning-fill-quiet);
-  color: var(--c-color-warning-on-quiet);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-
-  craft-icon {
-    display: block;
-    width: 12px;
-    height: 12px;
-  }
-`;
 
 type Props = {
   property: Property;
@@ -56,64 +19,84 @@ export const RedirectSecurityField = ({
 }: Props) => {
   const { canManageRedirectTwig, advancedSaveRedirectTwigEnabled } =
     config.metadata.freeform;
-  const isOrigins = property.handle === "returnUrlAllowedOrigins";
+  const id = property.handle;
+  const isOrigins = id === "returnUrlAllowedOrigins";
   const isEnabled = !isOrigins && value === true;
   const canEdit =
     canManageRedirectTwig &&
-    (property.handle !== "allowAdvancedSaveRedirectTwig" ||
+    (id !== "allowAdvancedSaveRedirectTwig" ||
       advancedSaveRedirectTwigEnabled ||
       isEnabled);
   const label = translate(property.label);
-  const badge = (
-    <AdminBadge slot="heading-suffix">
-      {createElement("craft-icon", { name: "shield", "aria-hidden": "true" })}
-      {translate("Admin only")}
-    </AdminBadge>
-  );
+  const instructionsId = `${id}-instructions`;
+  const errorsId = `${id}-errors`;
+  const description = errors?.length
+    ? `${instructionsId} ${errorsId}`
+    : instructionsId;
 
   return (
-    <SecurityField data-enabled={isEnabled}>
-      {createElement(
-        "craft-field",
-        { label, for: property.handle, id: `${property.handle}-field` },
-        badge,
-        <div slot="help-text">{translate(property.instructions)}</div>,
-        <div slot="input">
-          {isOrigins ? (
-            createElement(
-              "craft-textarea",
-              { readonly: !canEdit || undefined },
-              <textarea
-                id={property.handle}
-                aria-label={label}
-                aria-invalid={!!errors?.length}
-                slot="input"
-                value={typeof value === "string" ? value : ""}
-                rows={3}
-                placeholder="https://events.example.com"
-                readOnly={!canEdit}
-                onChange={(event) => updateValue(event.currentTarget.value)}
-              />,
-            )
-          ) : (
-            <LightSwitch
-              id={property.handle}
-              label={label}
-              enabled={isEnabled}
+    <div
+      className={`ff-admin-control ff-admin-control--${isOrigins ? "origins" : "switch"}`}
+      id={`${id}-field`}
+    >
+      {!isOrigins && (
+        <LightSwitch
+          id={id}
+          label={label}
+          describedBy={description}
+          enabled={isEnabled}
+          readOnly={!canEdit}
+          errors={errors}
+          onClick={updateValue}
+        />
+      )}
+      <div className="ff-admin-control-heading">
+        <label className="ff-admin-control-label" htmlFor={id}>
+          <span>{label}</span>
+          {createElement("craft-icon", {
+            class: "ff-admin-shield",
+            name: "shield-halved",
+            "aria-hidden": "true",
+          })}
+          {!isOrigins &&
+            createElement("craft-icon", {
+              class: "ff-admin-alert",
+              name: "triangle-exclamation",
+              "aria-hidden": "true",
+            })}
+        </label>
+        <span className="ff-admin-control-badge">
+          {translate("Admin only")}
+        </span>
+      </div>
+      <div className="ff-admin-control-copy">
+        <p className="ff-admin-control-instructions" id={instructionsId}>
+          {translate(property.instructions)}
+        </p>
+        {isOrigins &&
+          createElement(
+            "craft-textarea",
+            { readonly: !canEdit || undefined },
+            <textarea
+              id={id}
+              aria-describedby={description}
+              aria-invalid={!!errors?.length}
+              slot="input"
+              value={typeof value === "string" ? value : ""}
+              rows={3}
+              placeholder="https://events.example.com"
               readOnly={!canEdit}
-              errors={errors}
-              onClick={updateValue}
-            />
+              onChange={(event) => updateValue(event.currentTarget.value)}
+            />,
           )}
-        </div>,
-        errors?.length ? (
-          <ul slot="feedback" className="errors" role="alert">
+        {errors?.length ? (
+          <ul id={errorsId} className="ff-admin-control-errors" role="alert">
             {errors.map((error) => (
               <li key={error}>{error}</li>
             ))}
           </ul>
-        ) : null,
-      )}
-    </SecurityField>
+        ) : null}
+      </div>
+    </div>
   );
 };

@@ -13,6 +13,8 @@
 
 namespace Solspace\Freeform\Records;
 
+use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingUrlPolicy;
 use Solspace\Freeform\Library\Persistence\Record;
 
 /**
@@ -21,6 +23,7 @@ use Solspace\Freeform\Library\Persistence\Record;
  * @property int    $id
  * @property bool   $enabled
  * @property bool   $legacy
+ * @property bool   $allowAdvancedSlackTwig
  * @property bool   $connectionEstablished
  * @property string $name
  * @property string $handle
@@ -35,6 +38,18 @@ class IntegrationRecord extends Record
     public static function tableName(): string
     {
         return self::TABLE;
+    }
+
+    public function beforeValidate(): bool
+    {
+        if (!parent::beforeValidate()) {
+            return false;
+        }
+        if (!PostForwardingUrlPolicy::allowsDefaultSave($this)) {
+            $this->addError('metadata.url', Freeform::t(PostForwardingUrlPolicy::EDIT_DENIED));
+        }
+
+        return true;
     }
 
     public function rules(): array

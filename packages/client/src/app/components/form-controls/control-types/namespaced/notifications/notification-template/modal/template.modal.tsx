@@ -1,3 +1,4 @@
+import { ReviewField } from "@components/form-controls/review-field";
 import { LoadingText } from "@components/loaders/loading-text/loading-text";
 import { ModalFooter, ModalHeader } from "@components/modals/modal.styles";
 import type { ModalContainerProps } from "@components/modals/modal.types";
@@ -60,10 +61,15 @@ export const EditNotificationModal: React.FC<
   );
   const mutation = useNotificationTemplateMutation(formId, currentSite?.handle);
 
-  const [{ activeTab, visitedTabs }, setTabs] = useState(() => ({
-    activeTab: firstTab,
-    visitedTabs: new Set<NotificationTabs>([firstTab]),
-  }));
+  const [{ activeTab, visitedTabs }, setTabs] = useState(() => {
+    const tab =
+      configuration.find(({ rows }) =>
+        rows.some((row) =>
+          row.some((field) => field.handle === data?.focusField),
+        ),
+      )?.name ?? firstTab;
+    return { activeTab: tab, visitedTabs: new Set<NotificationTabs>([tab]) };
+  });
   const tabId = useId();
   const defaults = useMemo<PushState | undefined>(() => {
     if (!template) return undefined;
@@ -220,30 +226,34 @@ export const EditNotificationModal: React.FC<
                     }
 
                     return (
-                      <field.type
+                      <ReviewField
                         key={field.handle}
-                        {...field}
-                        context={context}
-                        inView={tab.name === activeTab}
-                        value={state?.[field.handle] || ""}
-                        errors={errors?.[field.handle]}
-                        onChange={(value: GenericValue) => {
-                          if ("onChange" in field && field.onChange) {
-                            value = field.onChange(value);
-                          }
+                        active={field.handle === data?.focusField}
+                      >
+                        <field.type
+                          {...field}
+                          context={context}
+                          inView={tab.name === activeTab}
+                          value={state?.[field.handle] || ""}
+                          errors={errors?.[field.handle]}
+                          onChange={(value: GenericValue) => {
+                            if ("onChange" in field && field.onChange) {
+                              value = field.onChange(value);
+                            }
 
-                          setDraft((previous) => {
-                            const next = {
-                              ...defaults,
-                              ...previous,
-                              [field.handle]: value,
-                            };
-                            return "updateState" in field && field.updateState
-                              ? field.updateState(value, next)
-                              : next;
-                          });
-                        }}
-                      />
+                            setDraft((previous) => {
+                              const next = {
+                                ...defaults,
+                                ...previous,
+                                [field.handle]: value,
+                              };
+                              return "updateState" in field && field.updateState
+                                ? field.updateState(value, next)
+                                : next;
+                            });
+                          }}
+                        />
+                      </ReviewField>
                     );
                   })}
                 </Row>

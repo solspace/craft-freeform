@@ -1,6 +1,7 @@
 import { FormComponent } from "@components/form-controls";
 import ClockFormatControl from "@components/form-controls/control-types/clock-format/clock-format";
 import DateOrderControl from "@components/form-controls/control-types/date-order/date-order";
+import { ReviewField } from "@components/form-controls/review-field";
 import { OptionSampleArea } from "@editor/builder/sample-data/sample-data.styles";
 import { SampleDataDefault } from "@editor/builder/sample-data/sample-data-default";
 import { SampleDataOptions } from "@editor/builder/sample-data/sample-data-options";
@@ -61,6 +62,10 @@ export const FieldComponent: React.FC<Props> = ({
 
   const value = field.properties?.[property.handle];
   const translationEnabledValue = getTranslation(property.handle, value);
+  const reviewParams = new URLSearchParams(window.location.search);
+  const focusReview =
+    reviewParams.get("ffField") === field.uid &&
+    reviewParams.get("ffFocus") === property.handle;
 
   if (property.handle === "sampleData" && !control) return null;
 
@@ -102,7 +107,7 @@ export const FieldComponent: React.FC<Props> = ({
                   ? LocationRequiredComponents
                   : undefined)
       }
-      autoFocus={autoFocus}
+      autoFocus={autoFocus && !focusReview}
       value={canUseTranslationValue(property) ? translationEnabledValue : value}
       property={property}
       updateValue={generateUpdateHandler(property)}
@@ -131,5 +136,5 @@ export const FieldComponent: React.FC<Props> = ({
       </OptionSampleArea>
     );
   }
-  return component;
+  return <ReviewField active={focusReview}>{component}</ReviewField>;
 };

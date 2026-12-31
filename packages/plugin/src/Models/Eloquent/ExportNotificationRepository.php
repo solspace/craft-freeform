@@ -43,6 +43,7 @@ class ExportNotificationRepository
         'subject',
         'message',
         'messageFormat',
+        'allowAdvancedTwig',
         'dateCreated',
         'dateUpdated',
         'uid',
@@ -50,7 +51,7 @@ class ExportNotificationRepository
 
     private const INT_COLUMNS = ['id', 'profileId'];
 
-    private const BOOL_COLUMNS = ['enabled'];
+    private const BOOL_COLUMNS = ['enabled', 'allowAdvancedTwig'];
 
     public static function isSupported(): bool
     {

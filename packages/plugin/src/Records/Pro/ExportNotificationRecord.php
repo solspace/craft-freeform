@@ -27,6 +27,7 @@ class ExportNotificationRecord extends Record
     public const TABLE = '{{%freeform_export_notifications}}';
     public const FORMAT_HTML = 'html';
     public const FORMAT_MARKDOWN = 'markdown';
+    public const TWIG_FIELDS = ['subject', 'message', 'fileName'];
 
     public static function tableName(): string
     {

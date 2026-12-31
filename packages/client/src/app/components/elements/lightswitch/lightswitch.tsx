@@ -7,6 +7,7 @@ import { LightSwitchHandle, LightSwitchWrapper } from "./lightswitch.styles";
 type Props = {
   id?: string;
   label?: string;
+  describedBy?: string;
   enabled?: boolean;
   readOnly?: boolean;
   errors?: string[];
@@ -22,6 +23,7 @@ type CraftSwitchElement = HTMLElement & {
 const NativeLightSwitch: FC<Props> = ({
   id,
   label,
+  describedBy,
   enabled = false,
   readOnly,
   errors,
@@ -77,6 +79,7 @@ const NativeLightSwitch: FC<Props> = ({
       id,
       role: "switch",
       "aria-label": label,
+      "aria-describedby": describedBy,
       "aria-checked": String(enabled),
       "data-tag-name": "craft-switch-button",
     }),
@@ -86,6 +89,7 @@ const NativeLightSwitch: FC<Props> = ({
 export const LightSwitch: FC<Props> = ({
   id,
   label,
+  describedBy,
   enabled,
   readOnly,
   errors,
@@ -98,6 +102,7 @@ export const LightSwitch: FC<Props> = ({
       <NativeLightSwitch
         id={id}
         label={label}
+        describedBy={describedBy}
         enabled={enabled}
         readOnly={readOnly}
         errors={errors}

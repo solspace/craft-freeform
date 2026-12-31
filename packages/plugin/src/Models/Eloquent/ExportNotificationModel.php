@@ -62,6 +62,7 @@ class ExportNotificationModel extends BaseModel
         'subject',
         'message',
         'messageFormat',
+        'allowAdvancedTwig',
     ];
 
     #[\Override]
@@ -71,6 +72,7 @@ class ExportNotificationModel extends BaseModel
             'id' => 'integer',
             'profileId' => 'integer',
             'enabled' => 'boolean',
+            'allowAdvancedTwig' => 'boolean',
         ];
     }
 }

@@ -85,6 +85,16 @@ final class NotificationEditPageContext
         return $types;
     }
 
+    public static function sharedFilePath(string $name, array $editableTypes, bool $unique): string
+    {
+        if ($unique && \in_array(Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES, $editableTypes, true)
+            && !str_contains($name, '/') && !str_contains($name, '\\')) {
+            return 'freeform/notifications/shared/files/'.rawurlencode($name);
+        }
+
+        return 'freeform/notifications/shared';
+    }
+
     /**
      * Hide the asset picker for saved Twig expressions. File metadata can also contain a list of expressions.
      */

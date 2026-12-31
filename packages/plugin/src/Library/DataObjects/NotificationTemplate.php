@@ -96,6 +96,26 @@ class NotificationTemplate implements IdentificatorInterface
         return self::fromContent(file_get_contents($filePath), pathinfo($filePath, \PATHINFO_FILENAME), $failOnError);
     }
 
+    /** @return array{string, string, bool} */
+    public static function fileBodySources(string $content): array
+    {
+        $body = $text = $content;
+
+        $textPattern = "/({#\\s*text\\s*#}\n?)([\\s\\S]*)({#\\s*\\/text\\s*#}\n?)/";
+        if (preg_match($textPattern, $body, $textMatches)) {
+            $text = $textMatches[2];
+            $body = preg_replace($textPattern, '', $content);
+            $autoText = false;
+        } else {
+            $autoText = true;
+        }
+
+        $body = preg_replace("/{#.*#}\n?/", '', $body);
+        $text = preg_replace("/{#.*#}\n?/", '', $text);
+
+        return [$body, $text, $autoText];
+    }
+
     public static function fromContent(string $content, string $handle, bool $failOnError = true): self
     {
         $template = new self();
@@ -120,22 +140,7 @@ class NotificationTemplate implements IdentificatorInterface
         $template->replyToEmail = $template->getMetadata('replyToEmail');
         $template->subject = $template->getMetadata('subject', $failOnError) ?? '';
 
-        $body = $text = $template->templateData;
-
-        $textPattern = "/({#\\s*text\\s*#}\n?)([\\s\\S]*)({#\\s*\\/text\\s*#}\n?)/";
-        if (preg_match($textPattern, $body, $textMatches)) {
-            $text = $textMatches[2];
-            $body = preg_replace($textPattern, '', $template->templateData);
-            $template->autoText = false;
-        } else {
-            $template->autoText = true;
-        }
-
-        $body = preg_replace("/{#.*#}\n?/", '', $body);
-        $text = preg_replace("/{#.*#}\n?/", '', $text);
-
-        $template->body = $body;
-        $template->textBody = $text;
+        [$template->body, $template->textBody, $template->autoText] = self::fileBodySources($content);
 
         $includeAttachments = $template->getMetadata('includeAttachments');
         $template->includeAttachments = $includeAttachments && 'true' === strtolower($includeAttachments);

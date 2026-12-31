@@ -107,7 +107,7 @@ class FormModelTest extends TestCase
     {
         $known = array_merge(
             (new FormModel())->getFillable(),
-            ['id', 'uid', 'dateCreated', 'dateUpdated'],
+            ['id', 'uid', 'advancedPostForwardingIntegrationId', 'advancedPostForwardingUrlHash', 'dateCreated', 'dateUpdated'],
         );
 
         self::assertSame([], array_diff(FormRepository::ROW_COLUMNS, $known));

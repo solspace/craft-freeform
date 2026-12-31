@@ -144,6 +144,8 @@ class FormDuplicator
         $clone->legacyReturnUrlSource = null;
         $clone->allowAdvancedReturnUrlTwig = false;
         $clone->allowAdvancedSaveRedirectTwig = false;
+        $clone->setAttribute(FormRecord::ADVANCED_POST_FORWARDING, null);
+        $clone->setAttribute(FormRecord::POST_FORWARDING_APPROVAL_HASH, null);
         $clone->uid = StringHelper::UUID();
         $clone->id = null;
         [$clone->name, $clone->handle] = $testCopy

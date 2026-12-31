@@ -34,6 +34,9 @@ use Solspace\Freeform\Library\Security\ReturnUrlPolicy;
 class FormRecord extends Record
 {
     public const TABLE = '{{%freeform_forms}}';
+    public const ADVANCED_POST_FORWARDING = 'advancedPostForwardingIntegrationId';
+    public const POST_FORWARDING_APPROVAL_HASH = 'advancedPostForwardingUrlHash';
+
     public const TABLE_STD = 'freeform_forms';
     public const RETAINED_FIELD_IDS = 'retainedFieldIds';
 

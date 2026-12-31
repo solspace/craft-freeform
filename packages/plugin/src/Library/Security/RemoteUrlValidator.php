@@ -129,6 +129,22 @@ final class RemoteUrlValidator
         return !str_contains($address, ':') || IpUtils::checkIp($address, '2000::/3');
     }
 
+    public static function getPinnedCurlOptions(array $target): array
+    {
+        $options = [
+            \CURLOPT_PROTOCOLS => \CURLPROTO_HTTP | \CURLPROTO_HTTPS,
+            \CURLOPT_PROXY => '',
+        ];
+
+        if (!$target['isIpAddress']) {
+            $address = $target['addresses'][0];
+            $address = str_contains($address, ':') ? "[{$address}]" : $address;
+            $options[\CURLOPT_RESOLVE] = ["{$target['host']}:{$target['port']}:{$address}"];
+        }
+
+        return $options;
+    }
+
     private static function resolveHost(string $host): array
     {
         $addresses = [];

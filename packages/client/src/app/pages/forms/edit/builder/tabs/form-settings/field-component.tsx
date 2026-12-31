@@ -1,4 +1,5 @@
 import { FormComponent } from "@components/form-controls";
+import { ReviewField } from "@components/form-controls/review-field";
 import config from "@config/freeform/freeform.config";
 import { useAppDispatch } from "@editor/store";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
@@ -59,14 +60,22 @@ export const FieldComponent: React.FC<Props> = ({ definition, property }) => {
   const errors: string[] | undefined =
     formErrors?.[namespace]?.[property.handle];
 
+  const handle = property.handle;
+  const isReturnUrl = namespace === "behavior" && handle === "returnUrl";
+  const focus = new URLSearchParams(window.location.search).get("ffFocus");
+
   if (property.flags?.includes("admin-sensitive")) {
     return (
-      <RedirectSecurityField
-        property={property}
-        value={value}
-        updateValue={generateUpdateHandler(property)}
-        errors={errors}
-      />
+      <ReviewField
+        active={handle === "returnUrlAllowedOrigins" && focus === handle}
+      >
+        <RedirectSecurityField
+          property={property}
+          value={value}
+          updateValue={generateUpdateHandler(property)}
+          errors={errors}
+        />
+      </ReviewField>
     );
   }
 
@@ -91,8 +100,6 @@ export const FieldComponent: React.FC<Props> = ({ definition, property }) => {
     }
   }
 
-  const isReturnUrl =
-    namespace === "behavior" && property.handle === "returnUrl";
   const readOnlyReturnUrl =
     isReturnUrl &&
     context.allowAdvancedReturnUrlTwig &&
@@ -102,23 +109,25 @@ export const FieldComponent: React.FC<Props> = ({ definition, property }) => {
     !config.metadata.freeform.canEditAdvancedRedirectTwig;
 
   return (
-    <FormComponent
-      value={
-        isReturnUrl && typeof value === "string"
-          ? value.replaceAll("{#freeform:basic#}", "")
-          : value
-      }
-      property={
-        readOnlyReturnUrl
-          ? {
-              ...property,
-              flags: [...(property.flags ?? []), "as-readonly-in-instance"],
-            }
-          : property
-      }
-      updateValue={generateUpdateHandler(property)}
-      errors={errors}
-      context={context}
-    />
+    <ReviewField active={isReturnUrl && focus === handle}>
+      <FormComponent
+        value={
+          isReturnUrl && typeof value === "string"
+            ? value.replaceAll("{#freeform:basic#}", "")
+            : value
+        }
+        property={
+          readOnlyReturnUrl
+            ? {
+                ...property,
+                flags: [...(property.flags ?? []), "as-readonly-in-instance"],
+              }
+            : property
+        }
+        updateValue={generateUpdateHandler(property)}
+        errors={errors}
+        context={context}
+      />
+    </ReviewField>
   );
 };

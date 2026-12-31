@@ -20,10 +20,9 @@ use Solspace\Freeform\Notifications\Components\Recipients\RecipientCollection;
 use Solspace\Freeform\Records\NotificationLogRecord;
 use Solspace\Freeform\Records\NotificationTemplateRecord;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
+use Twig\Error\Error as TwigError;
 use Twig\Error\LoaderError;
 use Twig\Error\SyntaxError;
-
-use function CraftCms\Cms\renderString;
 
 class ExportNotifications extends FeatureBundle
 {
@@ -162,12 +161,23 @@ class ExportNotifications extends FeatureBundle
 
         $profile = $notification->getProfile();
         $form = $profile->getForm();
+        if (!$form) {
+            return;
+        }
 
-        $variables = [
-            'form' => $form,
-            'profile' => $profile,
-            'date' => new Carbon(),
-        ];
+        $render = $freeform->exportNotifications->getTemplateRenderer($notification, $profile, $form);
+        $markdown = ExportNotificationRecord::FORMAT_MARKDOWN === $notification->getMessageFormat();
+
+        try {
+            $subject = $render($notification->subject);
+            $html = $render($notification->message, true);
+            $text = $render($notification->message);
+            $fileName = $render($notification->fileName);
+        } catch (TwigError) {
+            $logger->warning('Review the Twig in this export notification before sending it.', ['notificationId' => $notification->id]);
+
+            return;
+        }
 
         $record = NotificationTemplateRecord::create();
         $record->id = 0;
@@ -176,14 +186,9 @@ class ExportNotifications extends FeatureBundle
         $record->handle = 'export-notification';
         $record->fromName = ProjectConfig::get('email.fromName');
         $record->fromEmail = ProjectConfig::get('email.fromEmail');
-        $record->subject = $mailer->renderString($notification->subject, $variables);
-
-        $source = (string) $notification->message;
-        $markdown = ExportNotificationRecord::FORMAT_MARKDOWN === $notification->getMessageFormat();
-        $body = $markdown ? '' : $mailer->renderString($source, $variables);
-
-        $record->bodyHtml = $body;
-        $record->bodyText = $body;
+        $record->subject = '';
+        $record->bodyHtml = '';
+        $record->bodyText = '';
 
         $template = NotificationTemplate::fromRecord($record);
         $recipients = RecipientCollection::fromArray(json_decode($notification->recipients), isTemplate: true);
@@ -205,19 +210,15 @@ class ExportNotifications extends FeatureBundle
 
         $logger->debug("ExportNotifications {$logMethod} - {$notification->name} - Found recipients", $recipientLogContext);
 
-        $message = $mailer->compileMessage($template, $variables, $logger);
-        if ($markdown) {
-            // Render Twig before parsing Markdown, as Craft does for System Messages.
-            $message
-                ->setTextBody(renderString($source, $variables))
-                ->setHtmlBody(Markdown::parse(renderString($source, $variables, escapeHtml: true), 'gfm-comment'))
-            ;
-        }
-        $message->setTo($processedRecipients);
+        $message = $mailer->compileMessage($template, ['form' => $form, 'profile' => $profile, 'date' => new Carbon()], $logger);
+        $message
+            ->setSubject(htmlspecialchars_decode($subject, \ENT_QUOTES))
+            ->setTextBody($text)
+            ->setHtmlBody($markdown ? Markdown::parse($html, 'gfm-comment') : $html)
+            ->setTo($processedRecipients)
+        ;
 
         $exporter = $exportService->createProfileExporter($notification->fileType, $profile);
-
-        $fileName = $mailer->renderString($notification->fileName ?? '', $variables);
 
         $exportFile = tmpfile();
         if (false === $exportFile) {

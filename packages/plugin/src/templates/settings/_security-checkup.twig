@@ -1,0 +1,346 @@
+{% extends "freeform/_layouts/settings" %}
+{% import 'freeform/_components/cp-forms' as forms %}
+
+{% set title = 'Security Checkup'|t('freeform') %}
+{% set fullPageForm = false %}
+{% set isScan = scan ?? false %}
+
+{% macro status(row) %}
+    <span class="ff-checkup-badge{{ row[1] == row[3] ? ' is-warning' }}">
+        <craft-icon name="{{ row[1] == row[3] ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
+        {{ (row[7] ?? (row[1] ? 'Enabled' : 'Disabled'))|t('freeform') }}
+    </span>
+{% endmacro %}
+
+{% block actionButton %}{% endblock %}
+
+{% block content %}
+    <nav class="ff-checkup-nav" aria-label="{{ 'Security Checkup'|t('freeform') }}">
+        <a href="{{ cpUrl('freeform/settings/security-checkup') }}"{% if not isScan %} aria-current="page"{% endif %}>{{ 'Overview'|t('freeform') }}</a>
+        <a href="{{ cpUrl('freeform/settings/security-checkup/twig-scan') }}"{% if isScan %} aria-current="page"{% endif %}>{{ 'Twig Scan'|t('freeform') }}</a>
+    </nav>
+
+    {% if isScan %}
+        <section class="ff-checkup-scan ff-checkup-card" aria-labelledby="ff-checkup-scan-heading">
+            <div class="ff-checkup-scan-header">
+                <div>
+                    <h2 id="ff-checkup-scan-heading"><craft-icon name="code" aria-hidden="true"></craft-icon>{{ 'Twig usage scan'|t('freeform') }}</h2>
+                    <p>{{ 'Review saved Twig in forms, notification templates, integrations, and scheduled exports.'|t('freeform') }}</p>
+                </div>
+                <form method="post" action="{{ cpUrl('freeform/settings/security-checkup/twig-scan') }}" data-twig-scan-form>
+                    {{ csrfInput() }}
+                    <craft-button type="submit" variant="primary" icon="arrows-rotate">{{ (report is null ? 'Scan Twig usage' : 'Scan again')|t('freeform') }}</craft-button>
+                </form>
+            </div>
+            <p role="status" data-twig-scan-running hidden>{{ 'Scanning saved source…'|t('freeform') }}</p>
+            <p class="ff-checkup-scan-note">{{ 'The scan reads saved source. Confirm behavior in a preview or test submission before changing a setting.'|t('freeform') }}</p>
+            {% if report is not null %}
+                {% include 'freeform/settings/_security-twig-scan-results' with {report: report} only %}
+            {% endif %}
+        </section>
+    {% else %}
+        <section class="ff-checkup-section" aria-labelledby="ff-checkup-versions-heading">
+            <h2 id="ff-checkup-versions-heading">{{ 'Installed versions'|t('freeform') }}</h2>
+            <div aria-live="polite"{% if not checkedVersions %} data-version-check-url="{{ cpUrl('freeform/settings/security-checkup/versions') }}"{% endif %}>
+                {% include 'freeform/settings/_security-checkup-versions' with {versions: versions} only %}
+                {% if not checkedVersions %}
+                    <p data-version-check-fallback hidden>{{ 'Version status could not be loaded.'|t('freeform') }} <a href="{{ cpUrl('freeform/settings/security-checkup', {q: search, category: category, status: status, checkVersions: '1'}) }}">{{ 'Retry version checks'|t('freeform') }}</a></p>
+                    <noscript><a href="{{ cpUrl('freeform/settings/security-checkup', {q: search, category: category, status: status, checkVersions: '1'}) }}">{{ 'Check versions'|t('freeform') }}</a></noscript>
+                {% endif %}
+            </div>
+        </section>
+
+        <form method="get" action="{{ cpUrl('freeform/settings/security-checkup') }}" class="ff-checkup-filters" role="search" aria-label="{{ 'Search security settings'|t('freeform') }}">
+            {{ forms.textField({
+                id: 'checkup-search', name: 'q', label: 'Search settings'|t('freeform'),
+                placeholder: 'Search by setting, form, or template'|t('freeform'), type: 'search', value: search, maxlength: 100,
+            }) }}
+            {% set categoryOptions = {'': 'All setting types'|t('freeform')} %}
+            {% for key, item in categories %}
+                {% set categoryOptions = categoryOptions|merge({(key): item[0]|t('freeform')}) %}
+            {% endfor %}
+            {{ forms.selectField({id: 'checkup-category', name: 'category', label: 'Setting type'|t('freeform'), value: category, options: categoryOptions}) }}
+            {{ forms.selectField({id: 'checkup-status', name: 'status', label: 'Status'|t('freeform'), value: status, options: {
+                '': 'Any status ({count})'|t('freeform', {count: counts.all}),
+                enabled: 'Enabled ({count})'|t('freeform', {count: counts.enabled}),
+                disabled: 'Disabled ({count})'|t('freeform', {count: counts.disabled}),
+            }}) }}
+            <craft-button type="submit" variant="outline">{{ 'Filter'|t('freeform') }}</craft-button>
+            {% if search or status or category %}
+                <craft-button href="{{ cpUrl('freeform/settings/security-checkup') }}" variant="ghost">{{ 'Clear filters'|t('freeform') }}</craft-button>
+            {% endif %}
+        </form>
+
+        {% if groups.global is defined %}
+            <section class="ff-checkup-section" aria-labelledby="ff-checkup-global-heading">
+                <h2 id="ff-checkup-global-heading">{{ 'Global settings'|t('freeform') }}</h2>
+                <ul class="ff-checkup-card ff-checkup-list" role="list">
+                    {% for row in groups.global %}
+                        <li class="ff-checkup-global-row">
+                            <span class="ff-checkup-category-icon"><craft-icon name="{{ row[5] }}" aria-hidden="true"></craft-icon></span>
+                            <div class="ff-checkup-copy">
+                                <a href="{{ cpUrl(row[2]) }}">{{ row[0]|t('freeform') }}</a>
+                                <span>{{ row[6]|t('freeform') }}</span>
+                            </div>
+                            {{ _self.status(row) }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
+
+        {% set itemGroups = groups|filter((rows, key) => key != 'global') %}
+        {% if itemGroups %}
+            <section class="ff-checkup-section" aria-labelledby="ff-checkup-items-heading">
+                <h2 id="ff-checkup-items-heading">{{ 'Forms and templates'|t('freeform') }}</h2>
+                <div class="ff-checkup-groups">
+                    {% for key, rows in itemGroups %}
+                        {% set group = categories[key] %}
+                        {% set enabled = rows|filter(row => row[1])|length %}
+                        <details class="ff-checkup-card ff-checkup-disclosure"{% if search or category %} open{% endif %}>
+                            <summary>
+                                <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
+                                <span class="ff-checkup-category-icon"><craft-icon name="{{ group[1] }}" aria-hidden="true"></craft-icon></span>
+                                <span class="ff-checkup-copy"><strong>{{ group[0]|t('freeform') }}</strong><span>{{ group[2]|t('freeform') }}</span></span>
+                                <span class="ff-checkup-badge{{ enabled ? ' is-warning' }}">
+                                    <craft-icon name="{{ enabled ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
+                                    {{ '{enabled} of {total} enabled'|t('freeform', {enabled: enabled, total: rows|length}) }}
+                                </span>
+                            </summary>
+                            <ul class="ff-checkup-list" role="list">
+                                {% for row in rows %}
+                                    <li>
+                                        <span class="ff-checkup-row-title">
+                                            <a href="{{ cpUrl(row[2]) }}">{{ row[0] }}</a>
+                                            {% if row[8] ?? false %}
+                                                <span class="ff-checkup-badge">{{ 'Archived'|t('freeform') }}</span>
+                                            {% endif %}
+                                        </span>
+                                        {{ _self.status(row) }}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                    {% endfor %}
+                </div>
+            </section>
+        {% elseif not groups %}
+            <p>{{ 'No settings match these filters.'|t('freeform') }}</p>
+        {% endif %}
+    {% endif %}
+{% endblock %}
+
+{% css %}
+    .ff-checkup-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--c-spacing-lg);
+        border-block-end: 1px solid var(--c-color-neutral-border-quiet);
+        margin-block-end: var(--c-spacing-xl);
+    }
+
+    .ff-checkup-nav a {
+        display: flex;
+        align-items: center;
+        min-block-size: var(--c-size-control-md);
+        padding-inline: var(--c-spacing-md);
+        border-block-end: 2px solid transparent;
+        color: var(--c-text-quiet);
+    }
+
+    .ff-checkup-nav a[aria-current="page"] {
+        border-block-end-color: var(--c-color-accent-border-loud);
+        color: var(--c-text-default);
+        font-weight: 600;
+    }
+
+    .ff-checkup-section + .ff-checkup-section,
+    .ff-checkup-filters {
+        margin-block-start: var(--c-spacing-xl);
+    }
+
+    .ff-checkup-section h2 {
+        margin-block-end: var(--c-spacing-md);
+    }
+
+    .ff-checkup-versions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        gap: var(--c-spacing-md);
+        margin: 0;
+    }
+
+    .ff-checkup-card {
+        min-inline-size: 0;
+        border: 1px solid var(--c-color-neutral-border-quiet);
+        border-radius: var(--c-radius-md);
+        background: var(--c-surface-default);
+    }
+
+    .ff-checkup-versions .ff-checkup-card {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-content: start;
+        align-items: baseline;
+        gap: var(--c-spacing-sm) var(--c-spacing-md);
+        padding: var(--c-spacing-lg);
+    }
+
+    .ff-checkup-versions dt { font-weight: 600; }
+    .ff-checkup-versions dd { margin: 0; color: var(--c-text-quiet); }
+    .ff-checkup-version-status {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--c-spacing-xs);
+    }
+    .ff-checkup-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--c-spacing-sm); min-inline-size: 0; overflow-wrap: anywhere; }
+    .ff-checkup-version .ff-checkup-badge { margin-inline-start: 0; white-space: normal; }
+    .ff-checkup-version .ff-checkup-badge.is-success {
+        border-color: var(--c-color-success-border-quiet);
+        background: var(--c-color-success-fill-quiet);
+        color: var(--c-color-success-on-quiet);
+    }
+    .ff-checkup-version .ff-checkup-badge.is-warning {
+        border-color: var(--c-color-warning-border-quiet);
+        background: var(--c-color-warning-fill-quiet);
+        color: var(--c-color-warning-on-quiet);
+    }
+    .ff-checkup-version .ff-checkup-badge.is-danger {
+        border-color: var(--c-color-danger-border-quiet);
+        background: var(--c-color-danger-fill-quiet);
+        color: var(--c-color-danger-on-quiet);
+    }
+    .ff-checkup-version.is-warning {
+        border-color: var(--c-color-warning-border-quiet);
+        background: color-mix(in srgb, var(--c-color-warning-fill-quiet) 25%, var(--c-surface-default));
+    }
+    .ff-checkup-version.is-danger {
+        border-color: var(--c-color-danger-border-quiet);
+        background: color-mix(in srgb, var(--c-color-danger-fill-quiet) 25%, var(--c-surface-default));
+    }
+
+    .ff-checkup-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: var(--c-spacing-md);
+        padding-block: var(--c-spacing-lg);
+        border-block: 1px solid var(--c-color-neutral-border-quiet);
+        margin-block-end: var(--c-spacing-xl);
+    }
+
+    .ff-checkup-filters craft-field { margin: 0; min-inline-size: 0; }
+    .ff-checkup-filters craft-field:first-child { flex: 0 1 23rem; }
+
+    .ff-checkup-groups,
+    .ff-checkup-scan-results { display: grid; gap: var(--c-spacing-lg); }
+
+    .ff-checkup-list { list-style: none; margin: 0; padding: 0; }
+    .ff-checkup-list > li,
+    .ff-checkup-disclosure > summary {
+        display: flex;
+        align-items: center;
+        gap: var(--c-spacing-lg);
+        padding: var(--c-spacing-lg);
+    }
+
+    .ff-checkup-list > li + li,
+    .ff-checkup-disclosure > .ff-checkup-list { border-block-start: 1px solid var(--c-color-neutral-border-quiet); }
+    .ff-checkup-disclosure li > a { overflow-wrap: anywhere; }
+    .ff-checkup-disclosure > summary { cursor: pointer; list-style: none; }
+    .ff-checkup-disclosure > summary::-webkit-details-marker { display: none; }
+    .ff-checkup-disclosure > summary:hover,
+    .ff-checkup-disclosure[open] > summary { background: var(--c-color-neutral-fill-quiet); }
+    .ff-checkup-disclosure > summary:focus-visible { outline: 2px solid var(--c-color-focus-outline); outline-offset: 2px; }
+    .ff-checkup-chevron { flex: none; font-size: .875rem; color: var(--c-text-quiet); }
+    .ff-checkup-disclosure > summary:dir(rtl) .ff-checkup-chevron { transform: rotate(180deg); }
+    .ff-checkup-disclosure[open] > summary .ff-checkup-chevron { transform: rotate(90deg); }
+    .ff-checkup-disclosure .ff-checkup-list { padding-inline-start: var(--c-spacing-xl); }
+
+    .ff-checkup-category-icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        inline-size: var(--c-size-control-md);
+        block-size: var(--c-size-control-md);
+        border: 1px solid var(--c-color-neutral-border-quiet);
+        border-radius: var(--c-radius-md);
+        background: var(--c-color-neutral-fill-quiet);
+        color: var(--c-text-quiet);
+    }
+
+    .ff-checkup-category-icon craft-icon { font-size: 1.125rem; }
+    .ff-checkup-category-icon craft-icon,
+    .ff-checkup-chevron,
+    .ff-checkup-badge craft-icon,
+    .ff-checkup-scan h2 craft-icon {
+        display: inline-grid;
+        place-items: center;
+    }
+    .ff-checkup-copy { display: grid; gap: var(--c-spacing-xs); min-inline-size: 0; overflow-wrap: anywhere; }
+    .ff-checkup-copy > span, .ff-checkup-scan p { color: var(--c-text-quiet); }
+
+    .ff-checkup-badge {
+        display: inline-flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: var(--c-spacing-sm);
+        margin-inline-start: auto;
+        padding: 2px var(--c-spacing-sm);
+        border: 1px solid var(--c-color-neutral-border-quiet);
+        border-radius: var(--c-radius-sm);
+        background: var(--c-color-neutral-fill-quiet);
+        color: var(--c-text-quiet);
+        font-size: .75rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .ff-checkup-badge.is-warning {
+        border-color: var(--c-color-warning-border-quiet);
+        background: var(--c-color-warning-fill-quiet);
+        color: var(--c-color-warning-on-quiet);
+    }
+
+    .ff-checkup-badge craft-icon { flex: none; font-size: .875rem; }
+
+    .ff-checkup-scan { padding: var(--c-spacing-xl); }
+    .ff-checkup-scan-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--c-spacing-lg); }
+    .ff-checkup-scan h2 { display: flex; align-items: center; gap: var(--c-spacing-md); margin: 0; }
+    .ff-checkup-scan h2 craft-icon { flex: none; font-size: 1em; color: var(--c-text-quiet); }
+    .ff-checkup-scan p { margin-block: var(--c-spacing-sm) 0; }
+    .ff-checkup-scan .ff-checkup-scan-note { margin-block-start: var(--c-spacing-lg); }
+    .ff-checkup-scan-results { margin-block-start: var(--c-spacing-xl); }
+    .ff-checkup-scan-results h3 { margin: 0 0 var(--c-spacing-sm); }
+    .ff-checkup-scan-results section > p { margin: 0 0 var(--c-spacing-md); }
+    .ff-checkup-scan-results time { color: var(--c-text-quiet); font-size: .875rem; }
+
+    .ff-checkup-scan-items > .ff-checkup-scan-item {
+        display: grid;
+        gap: var(--c-spacing-md);
+    }
+    .ff-checkup-scan-item-title { justify-self: start; font-weight: 600; }
+    .ff-checkup-scan-details {
+        display: grid;
+        gap: var(--c-spacing-lg);
+        list-style: none;
+        margin: 0;
+        padding-inline-start: var(--c-spacing-lg);
+        border-inline-start: 1px solid var(--c-color-neutral-border-quiet);
+    }
+    .ff-checkup-scan-detail-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--c-spacing-xs) var(--c-spacing-md);
+    }
+    .ff-checkup-scan-detail-heading > span { color: var(--c-text-quiet); }
+    .ff-checkup-scan .ff-checkup-scan-detail > p { margin-block-start: var(--c-spacing-xs); }
+
+    @media (max-width: 640px) {
+        .ff-checkup-list > li, .ff-checkup-disclosure > summary { flex-wrap: wrap; gap: var(--c-spacing-md); }
+        .ff-checkup-global-row > .ff-checkup-copy, .ff-checkup-disclosure > summary .ff-checkup-copy { flex: 1 1 12rem; }
+    }
+{% endcss %}

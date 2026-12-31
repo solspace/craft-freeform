@@ -31,6 +31,11 @@ export const PageComponent: React.FC<Props> = ({ property, page }) => {
   const translatedValue =
     typeof value === "string" ? getTranslation(handle, value) : value;
   const isSaveRedirect = handle === "saveRedirectUrl";
+  const reviewParams = new URLSearchParams(window.location.search);
+  const focusReview =
+    isSaveRedirect &&
+    reviewParams.get("ffPage") === page.uid &&
+    reviewParams.get("ffFocus") === handle;
   const displayedValue =
     isSaveRedirect && typeof translatedValue === "string"
       ? translatedValue.replaceAll("{#freeform:basic#}", "")
@@ -49,6 +54,7 @@ export const PageComponent: React.FC<Props> = ({ property, page }) => {
 
   return (
     <FormComponent
+      autoFocus={focusReview}
       value={displayedValue}
       property={
         readOnly

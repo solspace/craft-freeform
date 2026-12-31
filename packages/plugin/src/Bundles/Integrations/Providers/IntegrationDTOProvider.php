@@ -3,8 +3,10 @@
 namespace Solspace\Freeform\Bundles\Integrations\Providers;
 
 use Solspace\Freeform\Bundles\Attributes\Property\PropertyProvider;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\DataObjects\Integrations\Integration;
 use Solspace\Freeform\Library\Integrations\IntegrationInterface;
+use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Models\IntegrationModel;
 
 class IntegrationDTOProvider
@@ -53,6 +55,10 @@ class IntegrationDTOProvider
         $dto->shortName = $type->shortName;
         $dto->icon = $icon;
         $dto->properties = $this->propertyProvider->getEditableProperties($integration);
+        if ($integration instanceof Slack) {
+            $message = $dto->properties->get('message');
+            $message->value = BasicTwig::editorSource($message->value);
+        }
         $dto->properties->removeFlagged(
             IntegrationInterface::FLAG_INTERNAL,
             IntegrationInterface::FLAG_GLOBAL_PROPERTY,

@@ -330,6 +330,8 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     private ?string $siteName = null;
     private ?string $siteHandle = null;
     private ?string $legacyReturnUrlSource = null;
+    private ?int $advancedPostForwardingIntegrationId;
+    private ?string $advancedPostForwardingUrlHash;
 
     public function __construct(
         array $config,
@@ -358,6 +360,9 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
         $this->siteName = $config['siteName'] ?? null;
         $this->siteHandle = $config['siteHandle'] ?? null;
         $this->legacyReturnUrlSource = $config['legacyReturnUrlSource'] ?? null;
+        $advancedIntegration = $config['advancedPostForwardingIntegrationId'] ?? null;
+        $this->advancedPostForwardingIntegrationId = null !== $advancedIntegration ? (int) $advancedIntegration : null;
+        $this->advancedPostForwardingUrlHash = $config['advancedPostForwardingUrlHash'] ?? null;
         $behavior = $settings->getBehavior();
         $behavior->returnUrlAllowedOrigins = (string) ($config['returnUrlAllowedOrigins'] ?? '');
         $behavior->allowAdvancedReturnUrlTwig = (bool) ($config['allowAdvancedReturnUrlTwig'] ?? false);
@@ -522,6 +527,18 @@ abstract class Form implements \Stringable, FormTypeInterface, \IteratorAggregat
     public function getReturnUrl(): string
     {
         return $this->getSettings()->getBehavior()->returnUrl;
+    }
+
+    #[Ignore]
+    public function getAdvancedPostForwardingIntegrationId(): ?int
+    {
+        return $this->advancedPostForwardingIntegrationId;
+    }
+
+    #[Ignore]
+    public function getAdvancedPostForwardingUrlHash(): ?string
+    {
+        return $this->advancedPostForwardingUrlHash;
     }
 
     #[Ignore]

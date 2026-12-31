@@ -1,45 +1,33 @@
 {% import 'freeform/_components/cp-forms' as forms %}
 
-{% set badge %}<span class="ff-admin-security-badge"><craft-icon name="shield" aria-hidden="true"></craft-icon>{{ 'Admin only'|t('freeform') }}</span>{% endset %}
-
-{{ forms.lightswitchField({
-    label: label,
-    headingSuffix: badge,
-    instructions: instructions,
-    id: id,
-    name: canChange ? name : null,
-    on: enabled,
-    disabled: not canChange,
-    errors: errors ?? [],
-    tip: tip ?? null,
-    fieldClass: 'ff-admin-security-switch',
-}) }}
-
-{% css %}
-.ff-admin-security-switch {
-    padding: var(--c-spacing-sm, 12px);
-    border: 1px solid var(--c-color-warning-border-quiet);
-    border-radius: var(--c-radius-md, 8px);
-}
-.ff-admin-security-switch:has(craft-switch[checked]) {
-    background: color-mix(in srgb, var(--c-color-warning-fill-quiet) 32%, transparent);
-    border-color: var(--c-color-warning-border-normal);
-}
-.ff-admin-security-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 20px;
-    padding-inline: 6px;
-    border: 1px solid var(--c-color-warning-border-normal);
-    border-radius: 4px;
-    background: var(--c-color-warning-fill-quiet);
-    color: var(--c-color-warning-on-quiet);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-}
-.ff-admin-security-badge craft-icon { display: block; width: 12px; height: 12px; }
-.ff-notification-editor:has(#template-storage-files:checked) .ff-shared-twig-mode { display: none; }
-{% endcss %}
+{% set errors = errors ?? [] %}
+{% set descriptions = id ~ '-instructions' ~ ((tip ?? false) ? ' ' ~ id ~ '-tip') ~ (errors ? ' ' ~ id ~ '-errors') %}
+<div class="ff-admin-control ff-admin-control--switch" id="{{ id }}-field">
+    {{ forms.lightswitch({
+        id: id,
+        labelledBy: id ~ '-label',
+        describedBy: descriptions,
+        name: canChange ? name : null,
+        on: enabled,
+        disabled: not canChange,
+    }) }}
+    <div class="ff-admin-control-heading">
+        <label class="ff-admin-control-label" id="{{ id }}-label" for="{{ id }}">
+            <span>{{ label }}</span>
+            <craft-icon class="ff-admin-shield" name="shield-halved" aria-hidden="true"></craft-icon>
+            <craft-icon class="ff-admin-alert" name="triangle-exclamation" aria-hidden="true"></craft-icon>
+        </label>
+        <span class="ff-admin-control-badge">{{ 'Admin only'|t('freeform') }}</span>
+    </div>
+    <div class="ff-admin-control-copy">
+        <p class="ff-admin-control-instructions" id="{{ id }}-instructions">{{ instructions }}</p>
+        {% if tip ?? false %}
+            <p class="ff-admin-control-tip" id="{{ id }}-tip">{{ tip }}</p>
+        {% endif %}
+        {% if errors %}
+            <ul class="ff-admin-control-errors" id="{{ id }}-errors" role="alert">
+                {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+</div>

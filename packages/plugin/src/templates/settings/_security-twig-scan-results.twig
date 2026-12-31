@@ -1,0 +1,79 @@
+{% set modes = {
+    attention: ['Needs attention', 'These sources use Twig features unavailable to their current settings.'],
+    review: ['Review manually', 'Review syntax, destinations, template dependencies, or source the scan could not inspect.'],
+    opportunity: ['Opportunities to restrict Twig', 'The scan found no need for advanced Twig in these sources. Test each item with advanced Twig off before relying on restricted mode.'],
+    file: ['File template compatibility', 'These Shared Templates use full Craft Twig. Review these findings if you move a template to restricted Twig.'],
+} %}
+<div class="ff-checkup-scan-results" aria-label="{{ 'Twig Scan results'|t('freeform') }}">
+    {% if report.issueCount %}
+        <craft-callout variant="warning">
+            {{ '{count, plural, one{# source needs review} other{# sources need review}} out of {checked} checked.'|t('freeform', {count: report.issueCount, checked: report.checked}) }}
+        </craft-callout>
+    {% else %}
+        <craft-callout variant="success">
+            {{ 'No Twig findings requiring attention in {count} checked sources.'|t('freeform', {count: report.checked}) }}
+        </craft-callout>
+    {% endif %}
+    <time datetime="{{ report.scannedAt|date('c') }}">{{ 'Last scanned {date}'|t('freeform', {date: report.scannedAt|date('Y-m-d H:i T')}) }}</time>
+    {% if report.incomplete %}
+        <p>{{ 'Some sources could not be checked. Open their editors to review them.'|t('freeform') }}</p>
+    {% endif %}
+    {% for mode, info in modes %}
+        {% set categories = report.groups[mode] ?? [] %}
+        {% if categories|length %}
+            <section aria-labelledby="ff-scan-group-{{ mode }}">
+                <h3 id="ff-scan-group-{{ mode }}">{{ info[0]|t('freeform') }}</h3>
+                <p>{{ info[1]|t('freeform') }}</p>
+                <div class="ff-checkup-groups">
+                    {% for type, items in categories %}
+                        {% set count = items|reduce((total, details) => total + details|length, 0) %}
+                        <details class="ff-checkup-card ff-checkup-disclosure"{% if categories|length == 1 or mode == 'attention' %} open{% endif %}>
+                            <summary>
+                                <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
+                                <span class="ff-checkup-copy"><strong>{{ type|t('freeform') }}</strong></span>
+                                <span class="ff-checkup-badge{{ mode == 'attention' ? ' is-warning' }}">
+                                    <craft-icon name="{{ mode == 'opportunity' ? 'shield-halved' : (mode == 'attention' ? 'triangle-exclamation' : 'magnifying-glass') }}" aria-hidden="true"></craft-icon>
+                                    {{ (mode == 'opportunity' ? '{count, plural, one{# item} other{# items}}' : '{count, plural, one{# finding} other{# findings}}')|t('freeform', {count: count}) }}
+                                </span>
+                            </summary>
+                            <ul class="ff-checkup-list ff-checkup-scan-items" role="list">
+                                {% for findings in items %}
+                                    {% set item = findings|first %}
+                                    <li class="ff-checkup-scan-item">
+                                        <a class="ff-checkup-scan-item-title" href="{{ cpUrl(item.path) }}">{{ item.name }}</a>
+                                        {% if mode == 'opportunity' %}
+                                            {% if item.checkedLabels %}
+                                                <p>{{ 'Checked fields: {fields}'|t('freeform', {fields: item.checkedLabels|map(label => label|t('freeform'))|unique|join(', ')}) }}</p>
+                                            {% else %}
+                                                <p>{{ 'No Twig source was configured.'|t('freeform') }}</p>
+                                            {% endif %}
+                                        {% else %}
+                                            <ul class="ff-checkup-scan-details" role="list">
+                                                {% for finding in findings %}
+                                                    <li class="ff-checkup-scan-detail">
+                                                        <div class="ff-checkup-scan-detail-heading">
+                                                            <strong>{{ finding.label|t('freeform') }}</strong>
+                                                            {% if finding.line %}
+                                                                <span>{{ 'Line {line}'|t('freeform', {line: finding.line}) }}</span>
+                                                            {% endif %}
+                                                            {% if finding.fieldLink %}
+                                                                <a href="{{ cpUrl(finding.fieldLink.path, finding.fieldLink.params) }}">
+                                                                    {{ 'Open field'|t('freeform') }}<span class="visually-hidden">{{ ' for {field}'|t('freeform', {field: finding.label|t('freeform')}) }}</span>
+                                                                </a>
+                                                            {% endif %}
+                                                        </div>
+                                                        <p>{{ finding.message|t('freeform') }}</p>
+                                                    </li>
+                                                {% endfor %}
+                                            </ul>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+    {% endfor %}
+</div>

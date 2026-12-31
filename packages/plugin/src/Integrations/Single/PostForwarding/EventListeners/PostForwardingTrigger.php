@@ -5,6 +5,7 @@ namespace Solspace\Freeform\Integrations\Single\PostForwarding\EventListeners;
 use CraftCms\Cms\Asset\Elements\Asset;
 use CraftCms\Cms\Cms;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\RequestOptions;
 use Solspace\Freeform\Bundles\Integrations\Providers\FormIntegrationsProvider;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationLoggerProvider;
@@ -22,6 +23,7 @@ use Solspace\Freeform\Integrations\Captchas\ReCaptcha\ReCaptcha;
 use Solspace\Freeform\Integrations\Captchas\Turnstile\Turnstile;
 use Solspace\Freeform\Integrations\PaymentGateways\Mollie\Services\MollieSubmissionPayments;
 use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwardingDestination;
 use Solspace\Freeform\Library\Bundles\FeatureBundle;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\GuzzleHelper;
@@ -43,6 +45,7 @@ class PostForwardingTrigger extends FeatureBundle
         private IsolatedTwig $isolatedTwig,
         private IntegrationLoggerProvider $loggerProvider,
         ?FreeformDispatcher $dispatcher = null,
+        private PostForwardingDestination $destination = new PostForwardingDestination(),
     ) {
         $dispatcher ??= app(FreeformDispatcher::class);
         $dispatcher->listen(AfterSubmitEvent::class, [$this, 'sendPostPayloadAfterSubmit']);
@@ -117,13 +120,33 @@ class PostForwardingTrigger extends FeatureBundle
 
         $logger = $this->loggerProvider->getLogger($integration);
 
-        $url = $integration->getUrl();
-        $url = $this->isolatedTwig->render($url, ['form' => $form, 'submission' => $submission]);
+        $source = $integration->getUrl();
+        $url = $this->isolatedTwig->render($source, ['form' => $form, 'submission' => $submission]);
         $triggerPhrase = $integration->getErrorTrigger();
         $triggerPhrase = $this->isolatedTwig->render($triggerPhrase, ['form' => $form, 'submission' => $submission]);
 
         if (!$url) {
             $logger->debug('POST forwarding URL is not set', ['form' => $form->getHandle(), 'submission' => $submission?->id]);
+
+            return;
+        }
+
+        $origin = null;
+
+        try {
+            $destination = new Uri($url);
+            if (!\in_array($destination->getScheme(), ['http', 'https'], true) || '' === $destination->getHost()) {
+                throw new \InvalidArgumentException('The Post Forwarding URL must use HTTP or HTTPS.');
+            }
+            if (!$integration->allowsAdvancedDestinations()) {
+                $origin = $this->destination->getFixedOrigin($source);
+                $this->destination->requireSameOrigin($origin, $destination);
+            }
+        } catch (\InvalidArgumentException $exception) {
+            Freeform::getInstance()->logger->getLogger(FreeformLogger::PAYLOAD_FORWARDING)->error($exception->getMessage(), [
+                'form' => $form->getHandle(),
+                'submission' => $submission?->id,
+            ]);
 
             return;
         }
@@ -195,7 +218,7 @@ class PostForwardingTrigger extends FeatureBundle
         $client = GuzzleHelper::client();
         $payloadEvent = new PostForwardingEvent(
             $client,
-            new Request('POST', $url),
+            new Request('POST', $destination),
             $url,
             [],
             $payload
@@ -243,6 +266,11 @@ class PostForwardingTrigger extends FeatureBundle
         );
 
         try {
+            if ($origin) {
+                $options = array_replace($options, $this->destination->getRequestOptions($origin, $request));
+            } elseif (!\in_array($request->getUri()->getScheme(), ['http', 'https'], true) || '' === $request->getUri()->getHost()) {
+                throw new \InvalidArgumentException('The Post Forwarding request must use HTTP or HTTPS.');
+            }
             $response = $client->send($request, $options);
             $status = $response->getStatusCode();
 

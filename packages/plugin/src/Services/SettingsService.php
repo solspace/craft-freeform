@@ -326,6 +326,7 @@ class SettingsService extends BaseService
             'demo-templates' => ['title' => Freeform::t('Demo Templates')],
             'ai' => $solspaceAiNavItem,
             'hdalerts' => ['heading' => Freeform::t('System Health')],
+            'security-checkup' => PermissionHelper::isAdmin() ? ['title' => Freeform::t('Security Checkup')] : null,
             'notices-and-alerts' => ['title' => Freeform::t('Alerts & Digests')],
             'activity' => ['title' => Freeform::t('Logging')],
             'diagnostics' => ['title' => Freeform::t('Diagnostics')],
@@ -358,6 +359,7 @@ class SettingsService extends BaseService
             'surveys' => ['chart', 'Set default chart types and reporting preferences for surveys and polls.'],
             'notices-and-alerts' => ['bell', 'Set up error alerts and scheduled digest emails.'],
             'form-monitor' => ['pulse', 'Set up Form Monitor to check that your forms can be submitted.'],
+            'security-checkup' => ['shield', 'Review security settings and scan saved Twig.'],
             'diagnostics' => ['pulse', 'Check Freeform’s configuration, database, and system health.'],
             'activity' => ['list', 'Configure which events Freeform records and how long it keeps them.'],
         ];

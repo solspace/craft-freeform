@@ -31,15 +31,24 @@ class PostForwarding extends BaseIntegration implements SingletonIntegrationInte
      * @deprecated 6.0.0 Listen for {@see PostForwardingEvent} via {@see FreeformDispatcher}
      */
     public const EVENT_POST_FORWARDING = 'post-forwarding';
+    public const ADVANCED_DESTINATIONS = 'allowAdvancedPostForwardingDestinations';
 
     #[VisibilityFilter('enabled')]
     #[Flag(self::FLAG_ENV_SUGGEST)]
     #[Text(
         label: 'URL',
-        instructions: 'Enter the URL where the POST request should be sent. You can use Twig variables for `form` and `submission` to process the URL.',
+        instructions: 'Enter the URL that receives the submission. Twig variables can be used in the path or query string. Administrators can approve advanced destinations for individual forms.',
         placeholder: 'https://example.com',
     )]
     protected string $url = '';
+
+    #[Flag(self::FLAG_INSTANCE_ONLY)]
+    #[Flag(Flag::ADMIN_SENSITIVE)]
+    #[Input\Boolean(
+        label: 'Allow advanced forwarding destinations',
+        instructions: 'Allows private destinations and URLs whose host is set by Twig for this form. Use this only for a trusted forwarding destination.',
+    )]
+    protected bool $allowAdvancedPostForwardingDestinations = false;
 
     #[VisibilityFilter('enabled')]
     #[TextArea(
@@ -58,6 +67,16 @@ class PostForwarding extends BaseIntegration implements SingletonIntegrationInte
     public function getUrl(): string
     {
         return $this->getProcessedValue($this->url);
+    }
+
+    public function setAdvancedDestinationsAllowed(bool $approved): void
+    {
+        $this->allowAdvancedPostForwardingDestinations = $approved;
+    }
+
+    public function allowsAdvancedDestinations(): bool
+    {
+        return $this->allowAdvancedPostForwardingDestinations;
     }
 
     public function getErrorTrigger(): string

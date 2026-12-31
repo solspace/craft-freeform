@@ -23,6 +23,7 @@ class ResolvedFormsOrderTest extends TestCase
             "order" INTEGER, metadata TEXT, spamBlockCount INTEGER,
             returnUrlAllowedOrigins TEXT, legacyReturnUrlSource TEXT,
             allowAdvancedReturnUrlTwig INTEGER, allowAdvancedSaveRedirectTwig INTEGER,
+            advancedPostForwardingIntegrationId INTEGER, advancedPostForwardingUrlHash TEXT,
             createdByUserId INTEGER, dateCreated TEXT, updatedByUserId INTEGER,
             dateUpdated TEXT, dateArchived TEXT
         )');

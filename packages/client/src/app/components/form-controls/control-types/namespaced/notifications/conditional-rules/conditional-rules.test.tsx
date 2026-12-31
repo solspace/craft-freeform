@@ -1,12 +1,13 @@
 import { PropertyType } from "@ff-client/types/properties";
-import { Combinator } from "@ff-client/types/rules";
+import { Combinator, type Condition } from "@ff-client/types/rules";
 import { act, type PropsWithChildren } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import ConditionalNotificationRules from "./conditional-rules";
 
 const fixture = vi.hoisted(() => {
-  const rule = { uid: "rule", send: 0, combinator: "and", conditions: [] };
+  const conditions: Condition[] = [];
+  const rule = { uid: "rule", send: 0, combinator: "and", conditions };
   return {
     rule,
     dispatch: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock("@components/form-controls/control", () => ({
   Control: ({ children }: PropsWithChildren) => children,
 }));
 vi.mock("@editor/builder/tabs/rules/conditions/table/condition-table", () => ({
-  ConditionTable: () => null,
+  ConditionTable: (): null => null,
 }));
 vi.mock("@editor/store", () => ({
   useAppDispatch: () => fixture.dispatch,

@@ -39,6 +39,8 @@ class FormRepositoryDatabaseTest extends TestCase
             $table->string('handle');
             $table->integer('spamBlockCount')->default(0);
             $table->longText('metadata')->nullable();
+            $table->integer('advancedPostForwardingIntegrationId')->nullable();
+            $table->string('advancedPostForwardingUrlHash', 64)->nullable();
             $table->integer('order')->nullable();
             $table->integer('createdByUserId')->nullable();
             $table->integer('updatedByUserId')->nullable();

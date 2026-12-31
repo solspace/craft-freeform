@@ -19,7 +19,7 @@ use Solspace\Freeform\Services\Integrations\IntegrationsService;
 /**
  * Repository over {@see IntegrationModel}.
  *
- * `allRows()` returns the same plain rows `IntegrationsService::getQuery()` produced (the ten selected columns,
+ * `allRows()` returns the same plain rows `IntegrationsService::getQuery()` produced (with
  * `metadata` still a JSON string) so `IntegrationsService::createIntegrationModel()` is untouched.
  *
  * Writers ({@see createRow} / {@see updateRow} / {@see findRowById}) feed
@@ -41,6 +41,7 @@ class IntegrationRepository
         'enabled',
         'legacy',
         'connectionEstablished',
+        'allowAdvancedSlackTwig',
         'name',
         'handle',
         'type',
@@ -49,7 +50,7 @@ class IntegrationRepository
     ];
 
     private const INT_COLUMNS = ['id'];
-    private const BOOL_COLUMNS = ['enabled', 'legacy', 'connectionEstablished'];
+    private const BOOL_COLUMNS = ['enabled', 'legacy', 'connectionEstablished', 'allowAdvancedSlackTwig'];
 
     public static function isSupported(): bool
     {

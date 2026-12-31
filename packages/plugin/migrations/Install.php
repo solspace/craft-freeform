@@ -87,6 +87,8 @@ class Install extends StreamlinedInstallMigration
                 ->addField('legacyReturnUrlSource', $this->char(64))
                 ->addField('allowAdvancedReturnUrlTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('allowAdvancedSaveRedirectTwig', $this->boolean()->notNull()->defaultValue(false))
+                ->addField('advancedPostForwardingIntegrationId', $this->integer())
+                ->addField('advancedPostForwardingUrlHash', $this->string(64))
                 ->addField('order', $this->integer())
                 ->addIndex(['order'])
                 ->addField('createdByUserId', $this->integer())
@@ -219,6 +221,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('enabled', $this->boolean()->defaultValue(true))
                 ->addField('legacy', $this->boolean()->defaultValue(false))
                 ->addField('connectionEstablished', $this->boolean()->defaultValue(false))
+                ->addField('allowAdvancedSlackTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addField('name', $this->string(255)->notNull())
                 ->addField('handle', $this->string(255)->notNull()->unique())
                 ->addField('type', $this->string(50)->notNull())
@@ -356,6 +359,7 @@ class Install extends StreamlinedInstallMigration
                 ->addField('subject', $this->string(255))
                 ->addField('message', $this->text())
                 ->addField('messageFormat', $this->string(8)->notNull()->defaultValue('html'))
+                ->addField('allowAdvancedTwig', $this->boolean()->notNull()->defaultValue(false))
                 ->addForeignKey('profileId', 'freeform_export_profiles', 'id', ForeignKey::CASCADE),
 
             (new Table('freeform_export_settings'))

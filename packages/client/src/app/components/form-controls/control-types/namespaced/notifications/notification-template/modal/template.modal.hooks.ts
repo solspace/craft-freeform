@@ -5,6 +5,7 @@ import { EditNotificationModal } from "./template.modal";
 export type NotificationEditModalOptions = {
   id?: string | number;
   type?: string;
+  focusField?: string;
   onSuccess?: (id: string | number) => void;
 };
 

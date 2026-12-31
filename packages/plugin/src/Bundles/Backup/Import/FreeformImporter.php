@@ -20,6 +20,7 @@ use Solspace\Freeform\Fields\Interfaces\NestedLayoutInterface;
 use Solspace\Freeform\Form\Managers\ContentManager;
 use Solspace\Freeform\Form\Types\Regular;
 use Solspace\Freeform\Freeform;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Helpers\JsonHelper;
 use Solspace\Freeform\Library\Helpers\PermissionHelper;
 use Solspace\Freeform\Library\Rules\Types\ButtonRule;
@@ -30,6 +31,7 @@ use Solspace\Freeform\Library\Rules\Types\PageRule;
 use Solspace\Freeform\Library\Rules\Types\SubmitFormRule;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
 use Solspace\Freeform\Library\ServerSentEvents\SSE;
+use Solspace\Freeform\Library\Templates\BasicTwig;
 use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Settings;
 use Solspace\Freeform\Notifications\Types\Dynamic\Dynamic;
@@ -378,10 +380,21 @@ class FreeformImporter
                     $formIntegration->uid = $integration->uid;
                 }
 
+                $metadata = (array) $integration->metadata;
+                if (Slack::class === $integrationRecord->class) {
+                    unset($metadata[Slack::ADVANCED_TWIG]);
+                    $message = $metadata['message'] ?? null;
+                    $sameAssignment = (int) $formIntegration->formId === (int) $formRecord->id
+                        && (int) $formIntegration->integrationId === (int) $integrationRecord->id;
+                    $saved = $sameAssignment ? (JsonHelper::decode($formIntegration->metadata, true)['message'] ?? null) : null;
+                    if (\is_string($message) && '' !== $message && $message !== $saved) {
+                        $metadata['message'] = BasicTwig::mark($message);
+                    }
+                }
                 $formIntegration->formId = $formRecord->id;
                 $formIntegration->integrationId = $integrationRecord->id;
                 $formIntegration->enabled = $integration->enabled;
-                $formIntegration->metadata = json_encode($integration->metadata);
+                $formIntegration->metadata = json_encode((object) $metadata);
                 $formIntegration->save();
 
                 $this->formIntegrationRecords[$formIntegration->uid] = $formIntegration;
@@ -814,6 +827,17 @@ class FreeformImporter
                 $metadata[$property->handle] = $value;
             }
 
+            if (Slack::class === $integration->class || Slack::class === $record->class) {
+                unset($metadata[Slack::ADVANCED_TWIG]);
+                $message = $metadata['message'] ?? null;
+                $saved = JsonHelper::decode($record->metadata, true)['message'] ?? null;
+                if ($integration->class !== $record->class || $message !== $saved) {
+                    $record->allowAdvancedSlackTwig = false;
+                    if (Slack::class === $integration->class && \is_string($message) && '' !== $message) {
+                        $metadata['message'] = BasicTwig::mark($message);
+                    }
+                }
+            }
             $record->uid = $integration->uid;
             $record->name = $integration->name;
             $record->handle = $integration->handle;

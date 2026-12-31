@@ -311,7 +311,10 @@ export const IntegrationsEditor: FC = () => {
           }}
           value={values.name}
           errors={errors?.handle}
-          autoFocus={data.supported}
+          autoFocus={
+            data.supported &&
+            !new URLSearchParams(window.location.search).has("ffFocus")
+          }
         />
 
         <hr />

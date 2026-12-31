@@ -1,4 +1,7 @@
 import { FormComponent } from "@components/form-controls";
+import { ReviewField } from "@components/form-controls/review-field";
+import config from "@config/freeform/freeform.config";
+import { RedirectSecurityField } from "@editor/builder/tabs/form-settings/redirect-security-field";
 import { useAppDispatch } from "@editor/store";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
 import {
@@ -34,13 +37,42 @@ export const FieldComponent: React.FC<Props> = ({ integration, property }) => {
     return null;
   }
 
+  const focus = new URLSearchParams(window.location.search).get("ffFocus");
+  const handle = property.handle;
+  const approvalHandle = "allowAdvancedPostForwardingDestinations";
+  const hasApproval = integration.values[approvalHandle] === true;
+  const errors = integration.errors?.[handle];
+  const updateValue = generateUpdateHandler(property);
+
+  if (handle === approvalHandle) {
+    if (!integration.enabled && !hasApproval) return null;
+
+    return (
+      <ReviewField active={focus === handle}>
+        <RedirectSecurityField
+          property={property}
+          value={value}
+          updateValue={updateValue}
+          errors={errors}
+        />
+      </ReviewField>
+    );
+  }
+
+  const lockUrl =
+    handle === "url" &&
+    hasApproval &&
+    !config.metadata.freeform.canManageRedirectTwig;
+
   return (
-    <FormComponent
-      value={value}
-      property={property}
-      updateValue={generateUpdateHandler(property)}
-      errors={integration?.errors?.[property.handle]}
-      context={integration}
-    />
+    <ReviewField active={focus === property.handle}>
+      <FormComponent
+        value={value}
+        property={lockUrl ? { ...property, disabled: true } : property}
+        updateValue={updateValue}
+        errors={errors}
+        context={integration}
+      />
+    </ReviewField>
   );
 };

@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
@@ -27,6 +28,7 @@ use Solspace\Freeform\Library\Resources\ExportProfileLegacyAsset;
 use Solspace\Freeform\Library\Resources\NotificationEditorLegacyAsset;
 use Solspace\Freeform\Library\Resources\SettingsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\Pro\ExportProfileModel;
 use Solspace\Freeform\Records\Pro\ExportNotificationRecord;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -269,13 +271,22 @@ final class ExportPagesController
         $post['enabled'] = (bool) ($post['enabled'] ?? false);
 
         $id = $post['notificationId'] ?? null;
-        $record = null === $id || '' === $id ? new ExportNotificationRecord() : $this->requireReadableNotification((int) $id);
-        $record->setAttributes($post);
-        if ($record->profileId) {
-            $this->requireReadableProfile((int) $record->profileId);
-        }
+        $advanced = NotificationTemplateTwig::requestedChange($post);
+        [$record, $saved] = DB::transaction(function () use ($post, $id, $advanced): array {
+            $record = null === $id || '' === $id
+                ? new ExportNotificationRecord()
+                : $this->requireReadableNotification((int) $id, forUpdate: true);
+            $record->setAttributes(array_diff_key($post, array_flip(ExportNotificationRecord::TWIG_FIELDS)));
+            if ($record->profileId) {
+                $this->requireReadableProfile((int) $record->profileId);
+            }
+            $saved = NotificationTemplateTwig::prepare($record, ExportNotificationRecord::TWIG_FIELDS, $post, $advanced)
+                && Freeform::getInstance()->exportNotifications->save($record);
 
-        if (Freeform::getInstance()->exportNotifications->save($record)) {
+            return [$record, $saved];
+        });
+
+        if ($saved) {
             if ($request->ajax()) {
                 return $this->jsonPayload(['success' => true]);
             }
@@ -331,9 +342,11 @@ final class ExportPagesController
         return $profile;
     }
 
-    private function requireReadableNotification(int $id): ExportNotificationRecord
+    private function requireReadableNotification(int $id, bool $forUpdate = false): ExportNotificationRecord
     {
-        $notification = Freeform::getInstance()->exportNotifications->getById($id);
+        $notification = $forUpdate
+            ? ExportNotificationRecord::query()->lockForUpdate()->find($id)
+            : Freeform::getInstance()->exportNotifications->getById($id);
         if (!$notification) {
             throw new NotFoundHttpException(Freeform::t('Notification with ID {id} not found', ['id' => $id]));
         }
@@ -398,6 +411,6 @@ final class ExportPagesController
             'markdownLinkTypes' => [(new UrlLinkType())->pickerConfig()],
             'title' => $title,
             'continueEditingUrl' => 'freeform/export/notifications/{id}',
-        ]);
+        ] + NotificationTemplateTwig::editorContext($record, ExportNotificationRecord::TWIG_FIELDS));
     }
 }

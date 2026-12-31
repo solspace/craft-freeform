@@ -3,17 +3,24 @@
 namespace Solspace\Freeform\Http\Controllers\Api;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Solspace\Freeform\Attributes\Integration\Type;
 use Solspace\Freeform\Bundles\Integrations\Providers\IntegrationTypeProvider;
 use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Http\Controllers\Concerns\AuthorizesFreeformRequests;
 use Solspace\Freeform\Http\Controllers\Concerns\ReadsRequestBody;
 use Solspace\Freeform\Http\Controllers\Concerns\RespondsWithSerializedJson;
 use Solspace\Freeform\Integrations\AI\AiModelCatalog;
+use Solspace\Freeform\Integrations\Single\PostForwarding\PostForwarding;
+use Solspace\Freeform\Integrations\Webhooks\Slack\Slack;
 use Solspace\Freeform\Library\Exceptions\Api\ApiException;
 use Solspace\Freeform\Library\Exceptions\Api\FlatErrorCollection;
+use Solspace\Freeform\Library\Helpers\PermissionHelper;
+use Solspace\Freeform\Library\Templates\NotificationTemplateTwig;
 use Solspace\Freeform\Models\IntegrationModel;
 use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -70,30 +77,26 @@ final class IntegrationsSaveController
             $model->class = $payload['class'];
         }
 
-        $model->metadata = array_merge($model->metadata ?? [], $payload['metadata']);
-        $model->setAttributes($payload['values']);
+        $restrictedTypes = [Slack::class, PostForwarding::class];
+        if (array_intersect($restrictedTypes, [$model->class, $payload['class'], $payload['values']['class'] ?? null])) {
+            if ($model->class !== $payload['class'] || $model->class !== ($payload['values']['class'] ?? $model->class)) {
+                throw new BadRequestHttpException('This integration cannot be converted to or from another integration type.');
+            }
 
-        $this->integrations->parsePostedModelData($model, array_keys($payload['metadata']));
-        $integration = $model->getIntegrationObject();
+            return DB::transaction(function () use ($model, $id, $payload, $type): Response {
+                if ($id) {
+                    $saved = DB::table('freeform_integrations')->where('id', $id)->lockForUpdate()->first();
+                    if (!$saved || $model->class !== $saved->class) {
+                        throw new NotFoundHttpException('Integration not found');
+                    }
+                    $model = new IntegrationModel((array) $saved);
+                }
 
-        try {
-            $integration->onBeforeSave();
-        } catch (\Exception $exception) {
-            $model->addError('integration', $exception->getMessage());
+                return $this->save($model, $payload, $type, $id);
+            });
         }
 
-        if (!$this->integrations->save($model, $integration, true)) {
-            return $this->apiErrorResponse(new ApiException(400, FlatErrorCollection::fromModel($model)));
-        }
-
-        if ($id) {
-            return $this->emptyJson(200);
-        }
-
-        return $this->serializedJson(
-            ['id' => $model->id, 'type' => $type->type, 'integration' => $type->shortName],
-            201,
-        );
+        return $this->save($model, $payload, $type, $id);
     }
 
     public function destroy(int $id): Response
@@ -149,5 +152,63 @@ final class IntegrationsSaveController
             'values' => $values,
             'metadata' => \is_array($metadata) ? $metadata : [],
         ];
+    }
+
+    private function save(IntegrationModel $model, array $payload, Type $type, ?int $id): Response
+    {
+        $change = null;
+        if (Slack::class === $model->class) {
+            $posted = $payload['metadata'][Slack::ADVANCED_TWIG] ?? $model->allowAdvancedSlackTwig;
+            if ($posted !== $model->allowAdvancedSlackTwig || PermissionHelper::isAdmin()) {
+                $change = NotificationTemplateTwig::requestedChange(
+                    \array_key_exists(Slack::ADVANCED_TWIG, $payload['metadata'])
+                        ? [NotificationTemplateTwig::ATTRIBUTE => $payload['metadata'][Slack::ADVANCED_TWIG]]
+                        : [],
+                );
+            }
+            unset($payload['metadata'][Slack::ADVANCED_TWIG]);
+            $saved = $model->metadata['message'] ?? null;
+            $approved = $change ?? $model->allowAdvancedSlackTwig;
+            $source = $payload['metadata']['message'] ?? $saved;
+            if (\array_key_exists('message', $payload['metadata']) || ($approved && !$model->allowAdvancedSlackTwig && null !== $saved)) {
+                try {
+                    $payload['metadata']['message'] = Slack::prepareMessage(
+                        $source,
+                        $approved && !$model->allowAdvancedSlackTwig ? null : $saved,
+                        $approved,
+                        NotificationTemplateTwig::canEditAdvancedSource(),
+                    );
+                } catch (\DomainException $exception) {
+                    $model->addError('metadata.message', $exception->getMessage());
+
+                    return $this->apiErrorResponse(new ApiException(400, FlatErrorCollection::fromModel($model)));
+                }
+            }
+            $model->allowAdvancedSlackTwig = $approved;
+        }
+        $model->metadata = array_merge($model->metadata ?? [], $payload['metadata']);
+        $model->setAttributes($payload['values']);
+
+        $this->integrations->parsePostedModelData($model, array_keys($payload['metadata']));
+        $integration = $model->getIntegrationObject();
+
+        try {
+            $integration->onBeforeSave();
+        } catch (\Exception $exception) {
+            $model->addError('integration', $exception->getMessage());
+        }
+
+        if (!$this->integrations->save($model, $integration, true, $change)) {
+            return $this->apiErrorResponse(new ApiException(400, FlatErrorCollection::fromModel($model)));
+        }
+
+        if ($id) {
+            return $this->emptyJson(200);
+        }
+
+        return $this->serializedJson(
+            ['id' => $model->id, 'type' => $type->type, 'integration' => $type->shortName],
+            201,
+        );
     }
 }

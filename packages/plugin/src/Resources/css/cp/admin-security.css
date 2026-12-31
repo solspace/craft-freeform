@@ -1,0 +1,106 @@
+.ff-admin-control {
+    --ff-admin-ink: var(--c-color-warning-on-quiet);
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: var(--c-spacing-lg);
+    border: 1px solid transparent;
+    border-radius: var(--c-radius-md);
+}
+
+.ff-admin-control--switch {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: var(--c-spacing-sm) var(--c-spacing-xl);
+}
+
+.ff-admin-control--switch:has(craft-switch[checked]) {
+    background: color-mix(in oklab, var(--c-color-warning-fill-quiet) 68%, var(--c-surface-default));
+    border-color: var(--c-color-warning-border-normal);
+}
+
+.ff-admin-control--switch > craft-switch:has(craft-switch-button) {
+    margin: 1px;
+}
+
+.ff-admin-control craft-switch-button[checked] {
+    --c-color-accent-fill-loud: color-mix(in oklab, var(--c-color-warning-fill-loud) 42%, var(--ff-admin-ink));
+    --c-switch-thumb-fill: var(--c-surface-raised);
+}
+
+.ff-admin-control-copy {
+    min-inline-size: 0;
+}
+
+.ff-admin-control--switch > .ff-admin-control-copy {
+    grid-column: 2;
+}
+
+.ff-admin-control-heading,
+.ff-admin-control-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.ff-admin-control-heading {
+    gap: var(--c-spacing-sm) var(--c-spacing-md);
+    min-block-size: var(--c-size-control-sm);
+}
+
+.ff-admin-control-label {
+    flex-wrap: nowrap;
+    min-inline-size: 0;
+    gap: var(--c-spacing-md);
+    color: var(--ff-admin-ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.ff-admin-control-label craft-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    font-size: 1rem;
+}
+
+.ff-admin-control:not(:has(craft-switch[checked])) .ff-admin-alert,
+.ff-admin-control:has(craft-switch[checked]) .ff-admin-shield {
+    display: none;
+}
+
+.ff-admin-control-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px var(--c-spacing-sm);
+    border: 1px solid var(--c-color-neutral-border-quiet);
+    border-radius: var(--c-radius-sm);
+    background: var(--c-color-neutral-fill-quiet);
+    color: var(--c-text-quiet);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.ff-admin-control-instructions {
+    margin: 0;
+    color: var(--c-text-quiet);
+    overflow-wrap: anywhere;
+}
+
+.ff-admin-control-tip,
+.ff-admin-control-errors,
+.ff-admin-control--origins craft-textarea {
+    margin-block-start: var(--c-spacing-md);
+}
+
+.ff-admin-control-errors {
+    color: var(--c-color-danger-on-quiet);
+}
+
+.ff-notification-editor:has(#template-storage-files:checked) .ff-shared-twig-mode {
+    display: none;
+}

@@ -77,6 +77,7 @@ class Slice2RepositoriesDatabaseTest extends TestCase
             $table->boolean('enabled')->nullable()->default(true);
             $table->boolean('legacy')->nullable()->default(false);
             $table->boolean('connectionEstablished')->nullable()->default(false);
+            $table->boolean('allowAdvancedSlackTwig')->default(false);
             $table->string('name');
             $table->string('handle');
             $table->string('type');

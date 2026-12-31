@@ -105,6 +105,7 @@ use Solspace\Freeform\Http\Controllers\Cp\NotificationsSenderController;
 use Solspace\Freeform\Http\Controllers\Cp\OverviewController;
 use Solspace\Freeform\Http\Controllers\Cp\PdfTemplatesPageController;
 use Solspace\Freeform\Http\Controllers\Cp\QuickExportPageController;
+use Solspace\Freeform\Http\Controllers\Cp\SecurityCheckupPageController;
 use Solspace\Freeform\Http\Controllers\Cp\SettingsPageController;
 use Solspace\Freeform\Http\Controllers\Cp\StatusesPageController;
 use Solspace\Freeform\Http\Controllers\Cp\SubmissionRepliesController;
@@ -949,6 +950,15 @@ $registerCpPages = static function (string $namePrefix): void {
     Route::post('settings/demo-templates/check-destination', [CodepackPageController::class, 'checkDestination'])->name($namePrefix.'settings.demo-templates.check-destination');
 
     Route::get('settings/diagnostics', [DiagnosticsPageController::class, 'index'])->name($namePrefix.'settings.diagnostics');
+    Route::get('settings/security-checkup', [SecurityCheckupPageController::class, 'index'])
+        ->middleware('cache.headers:private;no_store')->name($namePrefix.'settings.security-checkup')
+    ;
+    Route::get('settings/security-checkup/versions', [SecurityCheckupPageController::class, 'versions'])
+        ->middleware('cache.headers:private;no_store')->name($namePrefix.'settings.security-checkup.versions')
+    ;
+    Route::match(['get', 'post'], 'settings/security-checkup/twig-scan', [SecurityCheckupPageController::class, 'scan'])
+        ->middleware('cache.headers:private;no_store')->name($namePrefix.'settings.security-checkup.twig-scan')
+    ;
     Route::get('settings/craft-preflight', [DiagnosticsPageController::class, 'craftPreflight'])->name($namePrefix.'settings.craft-preflight');
     Route::post('settings/diagnostics/check-database-integrity', [DiagnosticsPageController::class, 'checkDatabaseIntegrity'])->name($namePrefix.'settings.diagnostics.check-database');
     Route::post('settings/diagnostics/scan-orphaned-submissions', [DiagnosticsPageController::class, 'scanOrphanedSubmissions'])->name($namePrefix.'settings.diagnostics.scan-orphans');

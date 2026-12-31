@@ -1,5 +1,7 @@
 import { FormComponent } from "@components/form-controls";
 import { DisclosureControl } from "@components/form-controls/control-types/disclosure/disclosure";
+import { ReviewField } from "@components/form-controls/review-field";
+import { RedirectSecurityField } from "@editor/builder/tabs/form-settings/redirect-security-field";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
 import { useResolvedBoolean } from "@ff-client/queries/autosuggest";
 import type { ErrorCollection } from "@ff-client/types/api";
@@ -11,7 +13,6 @@ import {
 } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
-
 import type { Integration } from "../integration.types";
 import { CaptchaButtons } from "./editor.captcha-buttons";
 import { CaptchaChoices } from "./editor.captcha-choices";
@@ -140,49 +141,65 @@ export const EditorInput: React.FC<EditorInputProps> = ({
 
   if (toggle && toggleEnabled === false) return null;
 
+  const focus = new URLSearchParams(window.location.search).get("ffFocus");
+  if (property.flags?.includes("admin-sensitive")) {
+    return (
+      <ReviewField active={focus === handle}>
+        <RedirectSecurityField
+          property={property}
+          value={value}
+          updateValue={generateUpdateHandler(property)}
+          errors={errors?.metadata?.[handle]}
+        />
+      </ReviewField>
+    );
+  }
+
   return (
-    <FormComponent
-      autoFocus={autoFocus}
-      value={value}
-      property={updatedProperty}
-      updateValue={generateUpdateHandler(updatedProperty)}
-      errors={errors?.metadata?.[handle]}
-      context={context}
-      control={
-        updatedProperty.type === PropertyType.Textarea &&
-        starterList(integration.type.class, handle)
-          ? StarterListTextarea
-          : integration.type.class ===
-                "Solspace\\Freeform\\Integrations\\Other\\Google\\GoogleSheets\\Versions\\GoogleSheetsV4" &&
-              handle === "insertOption" &&
-              updatedProperty.type === PropertyType.ButtonGroup
-            ? GoogleSheetsChoices
-            : hasDisclosure && handle === "showAdvanced"
-              ? DisclosureControl
-              : isRecaptcha && handle === "scoreThreshold"
-                ? RecaptchaScore
-                : isRecaptcha &&
-                    updatedProperty.type === PropertyType.ButtonGroup &&
-                    ["verificationMode", "version"].includes(handle)
-                  ? RecaptchaChoices
-                  : provider &&
+    <ReviewField active={focus === handle}>
+      <FormComponent
+        autoFocus={autoFocus && !focus}
+        value={value}
+        property={updatedProperty}
+        updateValue={generateUpdateHandler(updatedProperty)}
+        errors={errors?.metadata?.[handle]}
+        context={context}
+        control={
+          updatedProperty.type === PropertyType.Textarea &&
+          starterList(integration.type.class, handle)
+            ? StarterListTextarea
+            : integration.type.class ===
+                  "Solspace\\Freeform\\Integrations\\Other\\Google\\GoogleSheets\\Versions\\GoogleSheetsV4" &&
+                handle === "insertOption" &&
+                updatedProperty.type === PropertyType.ButtonGroup
+              ? GoogleSheetsChoices
+              : hasDisclosure && handle === "showAdvanced"
+                ? DisclosureControl
+                : isRecaptcha && handle === "scoreThreshold"
+                  ? RecaptchaScore
+                  : isRecaptcha &&
                       updatedProperty.type === PropertyType.ButtonGroup &&
-                      [
-                        "theme",
-                        "size",
-                        "failureBehavior",
-                        "frontendMode",
-                        "scriptDomain",
-                      ].includes(handle)
-                    ? CaptchaButtons
-                    : (provider === "hcaptcha" && handle === "version") ||
-                        (provider === "friendly-captcha" &&
-                          handle === "startMode")
-                      ? CaptchaChoices
-                      : undefined
-      }
-    >
-      {children}
-    </FormComponent>
+                      ["verificationMode", "version"].includes(handle)
+                    ? RecaptchaChoices
+                    : provider &&
+                        updatedProperty.type === PropertyType.ButtonGroup &&
+                        [
+                          "theme",
+                          "size",
+                          "failureBehavior",
+                          "frontendMode",
+                          "scriptDomain",
+                        ].includes(handle)
+                      ? CaptchaButtons
+                      : (provider === "hcaptcha" && handle === "version") ||
+                          (provider === "friendly-captcha" &&
+                            handle === "startMode")
+                        ? CaptchaChoices
+                        : undefined
+        }
+      >
+        {children}
+      </FormComponent>
+    </ReviewField>
   );
 };

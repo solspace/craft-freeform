@@ -38,10 +38,13 @@
     --c-status-enabled-border: var(--c-color-warning-border-normal);
 }
 
-.ff-admin-control--boolean:not([disabled]) :is(
-    .freeform-boolean-menu:has([data-boolean-menu][data-boolean="true"]) input[role="combobox"],
-    craft-option:has(> craft-indicator[fill="success"])
-) {
+.ff-admin-control--boolean:not([disabled]) .freeform-boolean-menu:has([data-boolean-menu][data-boolean="true"]) input[role="combobox"] {
+    --c-input-fill: color-mix(in oklab, var(--c-surface-default), var(--c-color-warning-fill-normal) 65%);
+    --c-input-border-color: color-mix(in oklab, var(--c-form-control-border-color), var(--c-color-warning-border-normal) 45%);
+    color: var(--ff-admin-ink);
+}
+
+.ff-admin-control--boolean:not([disabled]) craft-option:has(> craft-indicator[fill="success"]) {
     color: var(--ff-admin-ink);
 }
 

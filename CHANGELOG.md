@@ -1,5 +1,10 @@
 # Solspace Freeform Changelog
 
+## 5.18.14 - 2026-12-31
+
+### Fixed
+- Fixed an error that prevented forms using the Entry integration from submitting on Craft 4. [#2766](https://github.com/solspace/craft-freeform/issues/2766)
+
 ## 5.18.13 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]

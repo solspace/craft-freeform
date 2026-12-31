@@ -187,7 +187,10 @@ const TemplatePage = defineComponent({
             event.preventDefault();
             event.returnValue = "";
           }, { signal });
-          if (element.querySelector("[data-freeform-template-editor]")) {
+          if (
+            regions.bodyClasses.includes("freeform-settings") ||
+            element.querySelector("[data-freeform-template-editor]")
+          ) {
             disposers.push(guardTemplateNavigation(dirty, signal));
           } else {
             disposers.push(router.on("before", ({ detail: { visit } }) =>

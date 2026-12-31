@@ -21,7 +21,7 @@
     font-size: 1rem;
 }
 
-.ff-admin-control--choices:not([disabled]) .ff-choice-card {
+.ff-admin-control--choices:not([disabled]) .ff-choice-card:has(#html-twig-craft) {
     --choice-selected-text: var(--c-color-warning-on-normal);
     --choice-selected-background: var(--c-color-warning-fill-normal);
     --choice-selected-border: var(--c-color-warning-border-normal);

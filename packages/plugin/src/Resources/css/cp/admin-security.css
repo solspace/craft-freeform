@@ -15,8 +15,9 @@
 }
 
 .ff-admin-control--switch:has(craft-switch[checked]) {
-    background: color-mix(in oklab, var(--c-color-warning-fill-quiet) 68%, var(--c-surface-default));
-    border-color: var(--c-color-warning-border-normal);
+    --ff-admin-ink: var(--c-color-warning-on-normal);
+    background: var(--c-color-warning-fill-normal);
+    border-color: var(--c-color-warning-border-quiet);
 }
 
 .ff-admin-control--switch > craft-switch:has(craft-switch-button) {
@@ -24,8 +25,8 @@
 }
 
 .ff-admin-control craft-switch-button[checked] {
-    --c-color-accent-fill-loud: color-mix(in oklab, var(--c-color-warning-fill-loud) 42%, var(--ff-admin-ink));
-    --c-switch-thumb-fill: var(--c-surface-raised);
+    --c-color-accent-fill-loud: var(--c-color-warning-fill-loud);
+    --c-switch-thumb-fill: var(--c-color-warning-on-loud);
 }
 
 .ff-admin-control-copy {

@@ -41,7 +41,6 @@ final class OverviewController
 
         return new CpScreenResponse()
             ->title($title)
-            ->selectedSubnavItem('export')
             ->crumbs([
                 new ActionItem()->label($freeform->name)->href(Url::cpUrl('freeform')),
                 new ActionItem()->label($title),

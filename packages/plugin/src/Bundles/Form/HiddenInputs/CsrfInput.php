@@ -133,6 +133,14 @@ class CsrfInput extends FeatureBundle
             return;
         }
 
-        ResponseHeaders::noCache();
+        $headers = ResponseHeaders::getFacadeRoot();
+        if (method_exists($headers, 'cacheControl')) {
+            $headers->cacheControl()->preventCaching();
+
+            return;
+        }
+
+        // Older Craft 6 betas only expose the original cache header API.
+        $headers->noCache();
     }
 }

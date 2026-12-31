@@ -30,8 +30,9 @@ final class FormTemplateTwig
 
     public static function validate(string $source): void
     {
-        $template = self::environment(false)->createTemplate($source, '__string_template__freeform_text');
-        $template->unwrap()->checkSecurity();
+        $environment = self::environment(false);
+        $template = $environment->createTemplate($source, '__string_template__freeform_text');
+        $template->unwrap($environment)->checkSecurity();
     }
 
     private static function environment(bool $escapeHtml, bool $strictVariables = false): Environment

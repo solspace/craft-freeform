@@ -112,7 +112,6 @@ final class SettingsPageController
 
         return new CpScreenResponse()
             ->title($title)
-            ->selectedSubnavItem('settings')
             ->crumbs([
                 new ActionItem()->label($freeform->name)->href(Url::cpUrl('freeform')),
                 new ActionItem()->label($title)->items($crumbItems),
@@ -158,7 +157,6 @@ final class SettingsPageController
 
             return new CpScreenResponse()
                 ->title($title)
-                ->selectedSubnavItem('settings')
                 ->crumbs([
                     new ActionItem()->label(Freeform::getInstance()->name)->href(Url::cpUrl('freeform')),
                     new ActionItem()->label(Freeform::t('Settings'))->href(Url::cpUrl('freeform/settings')),

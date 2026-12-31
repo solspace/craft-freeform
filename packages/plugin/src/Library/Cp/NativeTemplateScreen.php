@@ -36,7 +36,6 @@ final class NativeTemplateScreen
         return new CpScreenResponse()
             ->title($regions['title'])
             ->docTitle($regions['docTitle'])
-            ->selectedSubnavItem($regions['selectedSubnavItem'])
             ->crumbs($regions['crumbs'])
             ->submitButtonLabel($regions['submitButtonLabel'])
             ->inertiaPage('freeform::Template', [

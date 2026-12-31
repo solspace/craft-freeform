@@ -62,7 +62,6 @@ final class NativeClientScreen
                 'settings' => 'Settings',
                 default => 'Import / Export',
             }))
-            ->selectedSubnavItem($subnavItem)
             ->inertiaPage(self::PAGE, [
                 'config' => app(FreeformConfig::class)->jsonSerialize(),
                 'clientUrl' => $clientUrl,

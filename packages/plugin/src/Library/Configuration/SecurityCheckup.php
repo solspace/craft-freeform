@@ -79,9 +79,9 @@ final class SecurityCheckup
         yield ['Allow delegated advanced Twig editing', $settings->allowDelegatedAdvancedTwigEditing, 'freeform/settings/template-manager', true, 'global', 'users', 'Lets permitted editors edit advanced Twig in approved templates and form settings.'];
 
         yield ['HTML Block Twig Access', 'craft' === $settings->defaults->twigAccess, 'freeform/settings/form-builder', true, 'global', 'code', 'Controls which variables and functions are available to HTML blocks that use Twig.', match ($settings->defaults->twigAccess) {
-            'craft' => 'Craft variables',
-            'form' => 'Form variables only',
-            default => 'Disabled',
+            'craft' => 'Advanced Twig',
+            'form' => 'Restricted Twig',
+            default => 'No Twig',
         }];
         if ($pro) {
             yield ['Allow advanced Twig in Save & Continue redirects', $settings->getAdvancedSaveRedirectTwigEnabled(), 'freeform/settings/form-behavior', true, 'global', 'floppy-disk', 'Makes advanced Twig available for individual forms that use Save & Continue redirects.'];

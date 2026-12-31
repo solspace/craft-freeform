@@ -13,6 +13,14 @@
     --c-field-label-color: var(--ff-admin-ink);
 }
 
+.ff-admin-control--choices .choice-icon craft-icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    font-size: 1rem;
+}
+
 .ff-admin-control--choices:not([disabled]) .ff-choice-card {
     --choice-selected-text: var(--c-color-warning-on-normal);
     --choice-selected-background: var(--c-color-warning-fill-normal);
@@ -141,8 +149,8 @@ craft-field-group > .ff-admin-control--switch:has(craft-switch[checked]:not([dis
     font-size: 1rem;
 }
 
-.ff-admin-control:not(:has(craft-switch[checked])) .ff-admin-alert,
-.ff-admin-control:has(craft-switch[checked]) .ff-admin-shield {
+.ff-admin-control:not(:has(craft-switch[checked], #html-twig-craft:checked)) .ff-admin-alert,
+.ff-admin-control:has(craft-switch[checked], #html-twig-craft:checked) .ff-admin-shield {
     display: none;
 }
 

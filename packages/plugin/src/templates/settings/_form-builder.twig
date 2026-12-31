@@ -55,20 +55,27 @@
 
     {% set adminSettingBadge %}
         <span class="ff-admin-control-meta">
-            <craft-icon name="shield-halved" aria-hidden="true"></craft-icon>
+            <craft-icon class="ff-admin-shield" name="shield-halved" aria-hidden="true"></craft-icon>
+            <craft-icon class="ff-admin-alert" name="triangle-exclamation" aria-hidden="true"></craft-icon>
             <span class="ff-admin-control-badge">{{ 'Admin only'|t('freeform') }}</span>
         </span>
     {% endset %}
     {% set canManageTwigAccess = currentUser.admin and not readOnly %}
     {% set twigModes = {
-        form: {label: 'Form variables only', description: 'Twig can access Freeform’s form and field variables.', path: 'M5 3h14v18H5ZM8 7h8M8 11h8M8 15h5'},
-        craft: {label: 'Craft variables', description: 'Twig can also access Craft’s template variables and functions.', path: sharedIcons.code},
-        disabled: {label: 'Disabled', description: 'HTML blocks cannot execute Twig.', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM6 6l12 12'},
+        form: {label: 'Restricted Twig', description: 'Twig can access Freeform’s form and field variables.', icon: 'shield-halved'},
+        craft: {label: 'Advanced Twig', description: 'Twig can also access Craft’s template variables and functions.', icon: 'triangle-exclamation'},
+        disabled: {label: 'No Twig', description: 'HTML blocks cannot execute Twig.', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM6 6l12 12'},
     } %}
     {% set twigAccessInput %}
         <div class="ff-choice-cards" data-columns="3">
             {% for value, option in twigModes %}
-                {% set icon %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ option.path }}"/></svg>{% endset %}
+                {% set icon %}
+                    {% if option.icon is defined %}
+                        <craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>
+                    {% else %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ option.path }}"/></svg>
+                    {% endif %}
+                {% endset %}
                 {{ cards.compactChoice({
                     id: 'html-twig-' ~ value,
                     name: canManageTwigAccess ? 'settings[defaults][twigAccess]' : null,

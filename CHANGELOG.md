@@ -256,6 +256,11 @@
 ### Changed
 - **New system requirements:** Freeform 5.19 requires **Craft CMS 5.12.x** and **PHP 8.2 or later**. Support for Craft 4, earlier Craft 5 versions, and PHP versions below 8.2 has ended for this release series.
 
+## 5.18.14 - 2026-12-31
+
+### Fixed
+- Fixed an error that prevented forms using the Entry integration from submitting on Craft 4. [#2766](https://github.com/solspace/craft-freeform/issues/2766)
+
 ## 5.18.13 - 2026-12-24 [CRITICAL]
 
 > [!WARNING]

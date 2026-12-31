@@ -1,0 +1,96 @@
+{% macro status(row) %}
+    {% set warning = row[1] is same as(row[3]) %}
+    <span class="ff-checkup-badge{{ warning ? ' is-warning' }}">
+        <craft-icon name="{{ warning ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
+        {{ (row[7] ?? (row[1] ? 'Enabled' : 'Disabled'))|t('freeform') }}
+    </span>
+{% endmacro %}
+
+{% macro itemStatus(row) %}
+    {% set label = row[7] ?? (row[1] ? 'Enabled' : 'Disabled') %}
+    <span class="ff-checkup-badge{{ row[1] is same as(row[3]) ? ' is-warning' : (label == 'Inactive' ? '' : ' is-info') }}">
+        {% if label != 'Inactive' %}
+            <craft-icon name="{{ row[1] is same as(row[3]) ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
+        {% endif %}
+        {{ label|t('freeform') }}
+    </span>
+{% endmacro %}
+
+{% set matched = counts[status] ?? counts.all %}
+<div data-checkup-results data-counts="{{ counts|map(count => count|number_format)|json_encode }}"
+     data-announcement="{{ '{count, plural, one{# setting found.} other{# settings found.}}'|t('freeform', {count: matched}) }}">
+    {% if groups.global is defined %}
+        <section class="ff-checkup-section" aria-labelledby="ff-checkup-global-heading">
+            <h2 id="ff-checkup-global-heading">{{ 'Global settings'|t('freeform') }}</h2>
+            <ul class="ff-checkup-card ff-checkup-list" role="list">
+                {% for row in groups.global %}
+                    <li class="ff-checkup-global-row">
+                        <span class="ff-checkup-category-icon"><craft-icon name="{{ row[5] }}" aria-hidden="true"></craft-icon></span>
+                        <div class="ff-checkup-copy">
+                            <a href="{{ cpUrl(row[2], {setting: row.settingId}) }}">{{ row[0]|t('freeform') }}</a>
+                            <span>{{ row[6]|t('freeform') }}</span>
+                        </div>
+                        {{ _self.status(row) }}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    {% set itemGroups = groups|filter((rows, key) => key != 'global') %}
+    {% if itemGroups %}
+        <section class="ff-checkup-section" aria-labelledby="ff-checkup-items-heading">
+            <h2 id="ff-checkup-items-heading">{{ 'Forms, templates, and integrations'|t('freeform') }}</h2>
+            <div class="ff-checkup-groups">
+                {% for key, rows in itemGroups %}
+                    {% set group = categories[key] %}
+                    {% set enabled = rows|filter(row => row[1])|length %}
+                    <details class="ff-checkup-card ff-checkup-disclosure ff-checkup-overview-group"{% if search or category %} open{% endif %}>
+                        <summary>
+                            <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
+                            <span class="ff-checkup-category-icon"><craft-icon name="{{ group[1] }}" aria-hidden="true"></craft-icon></span>
+                            <span class="ff-checkup-copy"><strong>{{ group[0]|t('freeform') }}</strong><span>{{ group[2]|t('freeform') }}</span></span>
+                            <span class="ff-checkup-badge{{ enabled ? ' is-warning' : ' is-info' }}">
+                                <craft-icon name="{{ enabled ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
+                                {% if status == 'disabled' %}
+                                    {{ '{count} disabled'|t('freeform', {count: rows|length|number_format}) }}
+                                {% elseif status == 'enabled' %}
+                                    {{ '{count} enabled'|t('freeform', {count: enabled|number_format}) }}
+                                {% else %}
+                                    {{ '{enabled} of {total} enabled'|t('freeform', {enabled: enabled|number_format, total: rows|length|number_format}) }}
+                                {% endif %}
+                            </span>
+                        </summary>
+                        <ul class="ff-checkup-list" role="list">
+                            {% for row in rows %}
+                                <li>
+                                    <span class="ff-checkup-row-title">
+                                        <a class="ff-checkup-item-link" href="{{ cpUrl(row[2]) }}">
+                                            {% if row.formColor is defined %}
+                                                {% if row.fieldName is defined %}<span>{{ row.fieldName }}</span>{% endif %}
+                                                <span class="{{ row.fieldName is defined ? 'ff-checkup-form-chip' : 'ff-checkup-form-name' }}">
+                                                    {% include 'freeform/_components/form-color-dot' with {color: row.formColor} only %}
+                                                    <span>{{ row.formName ?? row[0] }}</span>
+                                                </span>
+                                            {% else %}
+                                                {{ row[0] }}
+                                            {% endif %}
+                                        </a>
+                                        {% if row[8] ?? false %}
+                                            <span class="ff-checkup-badge">{{ 'Archived'|t('freeform') }}</span>
+                                        {% endif %}
+                                    </span>
+                                    {% if status not in ['enabled', 'disabled'] or (row[7] ?? null) %}
+                                        {{ _self.itemStatus(row) }}
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endfor %}
+            </div>
+        </section>
+    {% elseif not groups %}
+        <p>{{ 'No settings match these filters.'|t('freeform') }}</p>
+    {% endif %}
+</div>

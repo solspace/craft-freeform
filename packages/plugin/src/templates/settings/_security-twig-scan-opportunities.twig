@@ -1,0 +1,93 @@
+{% macro countBadge(count) %}
+    <span class="ff-checkup-badge is-info">
+        <craft-icon name="shield-halved" aria-hidden="true"></craft-icon>
+        {{ '{count, plural, one{# item} other{# items}}'|t('freeform', {count: count}) }}
+    </span>
+{% endmacro %}
+
+{% macro fieldList(labels, sentence) %}
+    {% set fields = labels|map(label => label|t('freeform'))|unique %}
+    {% set visible = fields|slice(0, 10)|join(', ') %}
+    {% if fields|length > 10 %}
+        {% set visible = '{fields}, and {count} more.'|t('freeform', {fields: visible, count: fields|length - 10}) %}
+    {% endif %}
+    {{ sentence|t('freeform', {fields: visible}) }}
+{% endmacro %}
+
+{% set templateGroups = {
+    'Shared templates': 'Test a notification that uses this template with advanced Twig off.',
+    'Notification wrappers': 'Test a notification that uses this wrapper with advanced Twig off.',
+    'PDF templates': 'Preview or test the PDF with advanced Twig off.',
+} %}
+<details class="ff-checkup-card ff-checkup-disclosure ff-checkup-opportunities" open>
+    <summary>
+        <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
+        <span class="ff-checkup-copy">
+            <strong>{{ 'Opportunities to restrict Twig'|t('freeform') }}</strong>
+            <span>{{ 'The scan found no need for advanced Twig in these sources. Test each item with advanced Twig off before relying on restricted mode.'|t('freeform') }}</span>
+        </span>
+        {{ _self.countBadge(categories|reduce((total, items) => total + items|length, 0)) }}
+    </summary>
+    <div class="ff-checkup-opportunity-categories">
+        {% for type, items in categories %}
+            {% set isTemplate = type in templateGroups|keys %}
+            <details class="ff-checkup-opportunity-category">
+                <summary>
+                    <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
+                    <strong>{{ type|t('freeform') }}</strong>
+                    {{ _self.countBadge(items|length) }}
+                </summary>
+                <div class="ff-checkup-opportunity-table">
+                    <table class="cp-table cp-table--flush" aria-label="{{ type|t('freeform') }}">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ (isTemplate ? 'Template Name' : 'Name')|t('freeform') }}</th>
+                                <th scope="col">{{ 'Checked'|t('freeform') }}</th>
+                                <th scope="col">{{ 'Suggested action'|t('freeform') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for findings in items %}
+                                {% set item = findings|first %}
+                                {% set focus = null %}
+                                {% if item.path starts with 'freeform/notifications/shared/database/' or item.path starts with 'freeform/notifications/wrappers/' %}
+                                    {% set focus = 'allowAdvancedTwig' %}
+                                {% elseif item.path starts with 'freeform/notifications/pdf-templates/' %}
+                                    {% set focus = 'advancedTwig' %}
+                                {% elseif type == 'Return URLs' %}
+                                    {% set focus = 'allowAdvancedReturnUrlTwig' %}
+                                {% elseif type == 'Save & Continue' %}
+                                    {% set focus = 'allowAdvancedSaveRedirectTwig' %}
+                                {% endif %}
+                                <tr>
+                                    <th scope="row">
+                                        <a href="{{ cpUrl(item.path) }}">
+                                            {% include 'freeform/settings/_security-twig-scan-name' with {item} only %}
+                                        </a>
+                                    </th>
+                                    <td>
+                                        {% if item.checkedLabels %}
+                                            <strong>{{ (item.twigLabels ? 'No advanced Twig detected' : 'No Twig found in scanned settings.')|t('freeform') }}</strong>
+                                            {% if item.twigLabels %}<div>{{ _self.fieldList(item.twigLabels, 'Twig in {fields} is compatible with restricted mode') }}</div>{% endif %}
+                                            {% if item.twigLabels|unique|length != item.checkedLabels|unique|length %}
+                                                <div>{{ _self.fieldList(item.checkedLabels, 'Checked {fields}') }}</div>
+                                            {% endif %}
+                                        {% else %}
+                                            {{ 'No saved content to scan.'|t('freeform') }}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div>{{ (templateGroups[type] ?? 'Test the form with advanced Twig off.')|t('freeform') }}</div>
+                                        <a href="{{ cpUrl(item.path, focus ? {ffFocus: focus} : {}) }}">
+                                            {{ (focus ? 'Review Twig setting' : 'Open editor')|t('freeform') }}
+                                        </a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        {% endfor %}
+    </div>
+</details>

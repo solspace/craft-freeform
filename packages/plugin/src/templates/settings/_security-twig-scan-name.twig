@@ -1,0 +1,8 @@
+{% if item.formColor is not null %}
+    <span class="ff-checkup-form-name">
+        {% include 'freeform/_components/form-color-dot' with {color: item.formColor} only %}
+        <span>{{ item.name }}</span>
+    </span>
+{% else %}
+    {{ item.name }}
+{% endif %}

@@ -1,4 +1,5 @@
 import { whenCpFragmentAdded } from "@lib/cp/fragment-ready";
+import "@lib/cp/security-checkup-filters";
 
 const selector =
   ":is([data-version-check-url], [data-diagnostic-version-url]):not([data-version-check-started])";

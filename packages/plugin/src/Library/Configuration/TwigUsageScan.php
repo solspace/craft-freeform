@@ -57,6 +57,7 @@ use Twig\Node\ImportNode;
 use Twig\Node\IncludeNode;
 use Twig\Node\Node;
 use Twig\Sandbox\SecurityError;
+use Twig\Sandbox\SecurityNotAllowedFunctionError;
 use Twig\Sandbox\SecurityNotAllowedTagError;
 use Twig\Source;
 
@@ -98,15 +99,23 @@ final class TwigUsageScan
         $environment = new Environment(new ArrayLoader());
         $settings = Freeform::getInstance()->settings->getSettingsModel();
         $senderDefaults = ['fromEmail' => $settings->defaultFromEmail, 'fromName' => $settings->defaultFromName];
+        $forms = Freeform::getInstance()->forms->getFormQuery()->get()->keyBy('id');
+        $formColors = $forms->map(static function ($form): string {
+            $color = JsonHelper::decode($form->metadata)->general->color ?? null;
+
+            return \is_string($color) ? $color : '';
+        });
 
         $item = 0;
-        foreach ($this->targets() as $target) {
+        foreach ($this->targets($forms) as $target) {
             [$category, $name, $path, $sources, $context] = $target;
+            $formColor = preg_match('~^freeform/forms/(\d+)(?:/|$)~', $path, $formPath) ? $formColors->get((int) $formPath[1]) : null;
             $anchors = $target[5] ?? [];
             $mode = $target[6] ?? null;
             ++$item;
             $compatible = true;
             $checkedLabels = [];
+            $twigLabels = [];
             foreach ($sources as $field => $source) {
                 if (null === $source || '' === $source) {
                     continue;
@@ -120,6 +129,9 @@ final class TwigUsageScan
                     $incomplete = true;
                 } else {
                     $issue = self::inspect($source, $field, $context, $environment, $senderDefaults[$field] ?? null);
+                    if (true === $mode && FormTwigScope::hasTwig(BasicTwig::editorSource($source))) {
+                        $twigLabels[] = $label;
+                    }
                 }
                 if (null !== $issue) {
                     $compatible = false;
@@ -138,12 +150,12 @@ final class TwigUsageScan
                     if ($fieldLink && !empty($fieldLink['line']) && $issue['line']) {
                         $fieldLink['params']['ffLine'] = $issue['line'];
                     }
-                    $findings[] = $issue + compact('kind', 'category', 'name', 'path', 'label', 'fieldLink', 'item');
+                    $findings[] = $issue + compact('kind', 'category', 'name', 'path', 'label', 'fieldLink', 'item', 'formColor');
                 }
             }
             if (true === $mode && $compatible) {
                 $kind = 'opportunity';
-                $findings[] = compact('kind', 'category', 'name', 'path', 'item', 'checkedLabels');
+                $findings[] = compact('kind', 'category', 'name', 'path', 'item', 'checkedLabels', 'twigLabels', 'formColor');
             }
         }
 
@@ -230,6 +242,7 @@ final class TwigUsageScan
                 'line' => max(1, $exception->getTemplateLine()),
                 'message' => match (true) {
                     $templateTag => 'This tag loads another template. It requires advanced Twig in this context.',
+                    $exception instanceof SecurityNotAllowedFunctionError => Freeform::t('The {function} function is unavailable in restricted Twig.', ['function' => $exception->getFunctionName()]),
                     $advanced => 'This expression is unavailable in restricted Twig.',
                     default => self::syntaxMessage($rawMessage),
                 },
@@ -329,14 +342,13 @@ final class TwigUsageScan
         return ['path' => $path, 'params' => ['ffFocus' => $field] + $params, 'line' => $line];
     }
 
-    private function targets(): iterable
+    private function targets(Collection $forms): iterable
     {
         $plugin = Freeform::getInstance();
         $settings = $plugin->settings->getSettingsModel();
         $editableTypes = NotificationEditPageContext::editableStorageTypes($settings);
         $canEditDatabase = \in_array(Settings::EMAIL_TEMPLATE_STORAGE_TYPE_DATABASE, $editableTypes, true);
         $notificationAnchors = array_map(static fn (array $field): ?string => $field[1], self::NOTIFICATION_FIELDS);
-        $forms = $plugin->forms->getFormQuery()->get()->keyBy('id');
         $translationSites = $this->editableTranslationSites($forms);
         foreach (NotificationTemplateRecord::find()->orderBy('id')->each() as $record) {
             $form = $record->formId ? $forms->get($record->formId) : null;

@@ -1,7 +1,6 @@
 {% set modes = {
     attention: ['Needs attention', 'These sources use Twig features unavailable to their current settings.'],
     review: ['Review manually', 'Review syntax, destinations, template dependencies, or source the scan could not inspect.'],
-    opportunity: ['Opportunities to restrict Twig', 'The scan found no need for advanced Twig in these sources. Test each item with advanced Twig off before relying on restricted mode.'],
     file: ['File template compatibility', 'These Shared Templates use full Craft Twig. Review these findings if you move a template to restricted Twig.'],
 } %}
 <div class="ff-checkup-scan-results" aria-label="{{ 'Twig Scan results'|t('freeform') }}">
@@ -18,9 +17,12 @@
     {% if report.incomplete %}
         <p>{{ 'Some sources could not be checked. Open their editors to review them.'|t('freeform') }}</p>
     {% endif %}
-    {% for mode, info in modes %}
+    {% for mode in ['attention', 'review', 'opportunity', 'file'] %}
         {% set categories = report.groups[mode] ?? [] %}
-        {% if categories|length %}
+        {% if mode == 'opportunity' and categories|length %}
+            {% include 'freeform/settings/_security-twig-scan-opportunities' with {categories} only %}
+        {% elseif categories|length %}
+            {% set info = modes[mode] %}
             <section aria-labelledby="ff-scan-group-{{ mode }}">
                 <h3 id="ff-scan-group-{{ mode }}">{{ info[0]|t('freeform') }}</h3>
                 <p>{{ info[1]|t('freeform') }}</p>
@@ -32,41 +34,35 @@
                                 <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
                                 <span class="ff-checkup-copy"><strong>{{ type|t('freeform') }}</strong></span>
                                 <span class="ff-checkup-badge{{ mode == 'attention' ? ' is-warning' }}">
-                                    <craft-icon name="{{ mode == 'opportunity' ? 'shield-halved' : (mode == 'attention' ? 'triangle-exclamation' : 'magnifying-glass') }}" aria-hidden="true"></craft-icon>
-                                    {{ (mode == 'opportunity' ? '{count, plural, one{# item} other{# items}}' : '{count, plural, one{# finding} other{# findings}}')|t('freeform', {count: count}) }}
+                                    <craft-icon name="{{ mode == 'attention' ? 'triangle-exclamation' : 'magnifying-glass' }}" aria-hidden="true"></craft-icon>
+                                    {{ '{count, plural, one{# finding} other{# findings}}'|t('freeform', {count: count}) }}
                                 </span>
                             </summary>
                             <ul class="ff-checkup-list ff-checkup-scan-items" role="list">
                                 {% for findings in items %}
                                     {% set item = findings|first %}
                                     <li class="ff-checkup-scan-item">
-                                        <a class="ff-checkup-scan-item-title" href="{{ cpUrl(item.path) }}">{{ item.name }}</a>
-                                        {% if mode == 'opportunity' %}
-                                            {% if item.checkedLabels %}
-                                                <p>{{ 'Checked fields: {fields}'|t('freeform', {fields: item.checkedLabels|map(label => label|t('freeform'))|unique|join(', ')}) }}</p>
-                                            {% else %}
-                                                <p>{{ 'No Twig source was configured.'|t('freeform') }}</p>
-                                            {% endif %}
-                                        {% else %}
-                                            <ul class="ff-checkup-scan-details" role="list">
-                                                {% for finding in findings %}
-                                                    <li class="ff-checkup-scan-detail">
-                                                        <div class="ff-checkup-scan-detail-heading">
-                                                            <strong>{{ finding.label|t('freeform') }}</strong>
-                                                            {% if finding.line %}
-                                                                <span>{{ 'Line {line}'|t('freeform', {line: finding.line}) }}</span>
-                                                            {% endif %}
-                                                            {% if finding.fieldLink %}
-                                                                <a href="{{ cpUrl(finding.fieldLink.path, finding.fieldLink.params) }}">
-                                                                    {{ 'Open field'|t('freeform') }}<span class="visually-hidden">{{ ' for {field}'|t('freeform', {field: finding.label|t('freeform')}) }}</span>
-                                                                </a>
-                                                            {% endif %}
-                                                        </div>
-                                                        <p>{{ finding.message|t('freeform') }}</p>
-                                                    </li>
-                                                {% endfor %}
-                                            </ul>
-                                        {% endif %}
+                                        <a class="ff-checkup-scan-item-title" href="{{ cpUrl(item.path) }}">
+                                            {% include 'freeform/settings/_security-twig-scan-name' with {item} only %}
+                                        </a>
+                                        <ul class="ff-checkup-scan-details" role="list">
+                                            {% for finding in findings %}
+                                                <li class="ff-checkup-scan-detail">
+                                                    <div class="ff-checkup-scan-detail-heading">
+                                                        <strong>{{ finding.label|t('freeform') }}</strong>
+                                                        {% if finding.line %}
+                                                            <span>{{ 'Line {line}'|t('freeform', {line: finding.line}) }}</span>
+                                                        {% endif %}
+                                                        {% if finding.fieldLink %}
+                                                            <a href="{{ cpUrl(finding.fieldLink.path, finding.fieldLink.params) }}">
+                                                                {{ 'Open field'|t('freeform') }}<span class="visually-hidden">{{ ' for {field}'|t('freeform', {field: finding.label|t('freeform')}) }}</span>
+                                                            </a>
+                                                        {% endif %}
+                                                    </div>
+                                                    <p>{{ finding.message|t('freeform') }}</p>
+                                                </li>
+                                            {% endfor %}
+                                        </ul>
                                     </li>
                                 {% endfor %}
                             </ul>

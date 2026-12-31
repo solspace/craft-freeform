@@ -4,20 +4,18 @@
 {% set fullPageForm = false %}
 {% set isScan = scan ?? false %}
 
-{% macro status(row) %}
-    {% set warning = row[1] is same as(row[3]) %}
-    <span class="ff-checkup-badge{{ warning ? ' is-warning' }}">
-        <craft-icon name="{{ warning ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
-        {{ (row[7] ?? (row[1] ? 'Enabled' : 'Disabled'))|t('freeform') }}
-    </span>
-{% endmacro %}
-
 {% block actionButton %}{% endblock %}
 
 {% block content %}
     <nav class="ff-checkup-nav" aria-label="{{ 'Security Checkup'|t('freeform') }}">
-        <a href="{{ cpUrl('freeform/settings/security-checkup') }}"{% if not isScan %} aria-current="page"{% endif %}>{{ 'Overview'|t('freeform') }}</a>
-        <a href="{{ cpUrl('freeform/settings/security-checkup/twig-scan') }}"{% if isScan %} aria-current="page"{% endif %}>{{ 'Twig Scan'|t('freeform') }}</a>
+        <craft-nav-list appearance="tabs">
+            <craft-nav-item appearance="tabs" href="{{ cpUrl('freeform/settings/security-checkup') }}"{% if not isScan %} current{% endif %}>
+                {{ 'Overview'|t('freeform') }}
+            </craft-nav-item>
+            <craft-nav-item appearance="tabs" href="{{ cpUrl('freeform/settings/security-checkup/twig-scan') }}"{% if isScan %} current{% endif %}>
+                {{ 'Twig Scan'|t('freeform') }}
+            </craft-nav-item>
+        </craft-nav-list>
     </nav>
 
     {% if isScan %}
@@ -34,9 +32,10 @@
             </div>
         </section>
 
-        <form method="get" action="{{ cpUrl('freeform/settings/security-checkup') }}" class="ff-checkup-filters" role="search" aria-label="{{ 'Search security settings'|t('freeform') }}">
+        <form method="get" action="{{ cpUrl('freeform/settings/security-checkup') }}" class="ff-checkup-filters" data-checkup-filters
+              data-checkup-values="{{ {q: search, category, status}|json_encode }}" role="search" aria-label="{{ 'Search security settings'|t('freeform') }}">
             {% set searchLabel = 'Search settings'|t('freeform') %}
-            <craft-input-search name="q" label="{{ searchLabel }}" label-sr-only
+            <craft-input-search data-checkup-search name="q" label="{{ searchLabel }}" label-sr-only
                                 value="{{ search }}" maxlength="100" placeholder="{{ 'Search by setting, form, or template'|t('freeform') }}"></craft-input-search>
 
             {% set categoryLabel = 'Setting type'|t('freeform') %}
@@ -64,117 +63,29 @@
                         <span class="ff-checkup-filter-option{{ value ? ' is-' ~ value }}">
                             <craft-icon name="{{ option[1] }}" aria-hidden="true"></craft-icon>
                             <span>{{ option[0]|t('freeform') }}</span>
-                            <span class="ff-checkup-filter-count">{{ option[2]|number_format }}</span>
+                            <span class="ff-checkup-filter-count" data-checkup-count="{{ value ?: 'all' }}">{{ option[2]|number_format }}</span>
                         </span>
                     </craft-option>
                 {% endfor %}
             </craft-select-rich>
 
-            <craft-button type="submit" variant="outline" icon="filter">{{ 'Filter'|t('freeform') }}</craft-button>
-            {% if search or status or category %}
-                <craft-button href="{{ cpUrl('freeform/settings/security-checkup') }}" variant="ghost">{{ 'Clear filters'|t('freeform') }}</craft-button>
-            {% endif %}
+            <craft-button href="{{ cpUrl('freeform/settings/security-checkup') }}" variant="ghost" data-checkup-clear{% if not (search or status or category) %} hidden{% endif %}>
+                {{ 'Clear filters'|t('freeform') }}
+            </craft-button>
         </form>
+        <p class="visually-hidden" role="status" data-checkup-announcement></p>
+        <div role="alert" data-checkup-filter-error hidden>
+            {{ 'Could not update the results.'|t('freeform') }}
+            <craft-button type="button" variant="ghost" data-checkup-retry>{{ 'Try again'|t('freeform') }}</craft-button>
+        </div>
 
-        {% if groups.global is defined %}
-            <section class="ff-checkup-section" aria-labelledby="ff-checkup-global-heading">
-                <h2 id="ff-checkup-global-heading">{{ 'Global settings'|t('freeform') }}</h2>
-                <ul class="ff-checkup-card ff-checkup-list" role="list">
-                    {% for row in groups.global %}
-                        <li class="ff-checkup-global-row">
-                            <span class="ff-checkup-category-icon"><craft-icon name="{{ row[5] }}" aria-hidden="true"></craft-icon></span>
-                            <div class="ff-checkup-copy">
-                                <a href="{{ cpUrl(row[2], {setting: row.settingId}) }}">{{ row[0]|t('freeform') }}</a>
-                                <span>{{ row[6]|t('freeform') }}</span>
-                            </div>
-                            {{ _self.status(row) }}
-                        </li>
-                    {% endfor %}
-                </ul>
-            </section>
-        {% endif %}
-
-        {% set itemGroups = groups|filter((rows, key) => key != 'global') %}
-        {% if itemGroups %}
-            <section class="ff-checkup-section" aria-labelledby="ff-checkup-items-heading">
-                <h2 id="ff-checkup-items-heading">{{ 'Forms, templates, and integrations'|t('freeform') }}</h2>
-                <div class="ff-checkup-groups">
-                    {% for key, rows in itemGroups %}
-                        {% set group = categories[key] %}
-                        {% set enabled = rows|filter(row => row[1])|length %}
-                        <details class="ff-checkup-card ff-checkup-disclosure"{% if search or category %} open{% endif %}>
-                            <summary>
-                                <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
-                                <span class="ff-checkup-category-icon"><craft-icon name="{{ group[1] }}" aria-hidden="true"></craft-icon></span>
-                                <span class="ff-checkup-copy"><strong>{{ group[0]|t('freeform') }}</strong><span>{{ group[2]|t('freeform') }}</span></span>
-                                <span class="ff-checkup-badge{{ enabled ? ' is-warning' }}">
-                                    <craft-icon name="{{ enabled ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
-                                    {% if status == 'disabled' %}
-                                        {{ '{count} disabled'|t('freeform', {count: rows|length|number_format}) }}
-                                    {% elseif status == 'enabled' %}
-                                        {{ '{count} enabled'|t('freeform', {count: enabled|number_format}) }}
-                                    {% else %}
-                                        {{ '{enabled} of {total} enabled'|t('freeform', {enabled: enabled|number_format, total: rows|length|number_format}) }}
-                                    {% endif %}
-                                </span>
-                            </summary>
-                            <ul class="ff-checkup-list" role="list">
-                                {% for row in rows %}
-                                    <li>
-                                        <span class="ff-checkup-row-title">
-                                            <a class="ff-checkup-item-link" href="{{ cpUrl(row[2]) }}">
-                                                {% if row.formColor is defined %}
-                                                    {% if row.fieldName is defined %}<span>{{ row.fieldName }}</span>{% endif %}
-                                                    <span class="ff-checkup-form-chip">
-                                                        {% include 'freeform/_components/form-color-dot' with {color: row.formColor} only %}
-                                                        <span>{{ row.formName ?? row[0] }}</span>
-                                                    </span>
-                                                {% else %}
-                                                    {{ row[0] }}
-                                                {% endif %}
-                                            </a>
-                                            {% if row[8] ?? false %}
-                                                <span class="ff-checkup-badge">{{ 'Archived'|t('freeform') }}</span>
-                                            {% endif %}
-                                        </span>
-                                        {% if status not in ['enabled', 'disabled'] or (row[7] ?? null) %}
-                                            {{ _self.status(row) }}
-                                        {% endif %}
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        </details>
-                    {% endfor %}
-                </div>
-            </section>
-        {% elseif not groups %}
-            <p>{{ 'No settings match these filters.'|t('freeform') }}</p>
-        {% endif %}
+        {% include 'freeform/settings/_security-checkup-results' with {groups, categories, status, search, category, counts} only %}
     {% endif %}
 {% endblock %}
 
 {% css %}
     .ff-checkup-nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--c-spacing-lg);
-        border-block-end: 1px solid var(--c-color-neutral-border-quiet);
         margin-block-end: var(--c-spacing-xl);
-    }
-
-    .ff-checkup-nav a {
-        display: flex;
-        align-items: center;
-        min-block-size: var(--c-size-control-md);
-        padding-inline: var(--c-spacing-md);
-        border-block-end: 2px solid transparent;
-        color: var(--c-text-quiet);
-    }
-
-    .ff-checkup-nav a[aria-current="page"] {
-        border-block-end-color: var(--c-color-accent-border-loud);
-        color: var(--c-text-default);
-        font-weight: 600;
     }
 
     .ff-checkup-section + .ff-checkup-section,
@@ -226,17 +137,23 @@
         gap: var(--c-spacing-sm);
         min-inline-size: 0;
     }
+    .ff-checkup-form-name,
     .ff-checkup-form-chip {
         display: inline-flex;
         align-items: center;
         gap: var(--c-spacing-sm);
         max-inline-size: 100%;
-        padding: 1px var(--c-spacing-md);
+        min-inline-size: 0;
+    }
+    .ff-checkup-form-chip {
+        padding: 1px var(--c-spacing-sm);
         border: 1px solid var(--c-color-neutral-border-quiet);
         border-radius: var(--c-radius-sm);
         background: var(--c-color-neutral-fill-quiet);
+        color: var(--c-text-quiet);
+        font-size: .875em;
     }
-    .ff-checkup-form-chip .ff-merge-chip-dot {
+    :is(.ff-checkup-form-name, .ff-checkup-form-chip) .ff-merge-chip-dot {
         flex: 0 0 .5rem;
         block-size: .5rem;
         border-radius: 50%;
@@ -276,6 +193,10 @@
         border-block: 1px solid var(--c-color-neutral-border-quiet);
         margin-block-end: var(--c-spacing-xl);
     }
+
+    [data-checkup-clear][hidden],
+    [data-checkup-filter-error][hidden] { display: none; }
+    [data-checkup-filter-error] { margin-block-end: var(--c-spacing-md); }
 
     .ff-checkup-filters craft-input-search { flex: 0 1 23rem; min-inline-size: 0; }
     .ff-checkup-filters craft-select-rich {
@@ -330,6 +251,9 @@
     .ff-checkup-disclosure > summary:dir(rtl) .ff-checkup-chevron { transform: rotate(180deg); }
     .ff-checkup-disclosure[open] > summary .ff-checkup-chevron { transform: rotate(90deg); }
     .ff-checkup-disclosure .ff-checkup-list { padding-inline-start: var(--c-spacing-xl); }
+    .ff-checkup-overview-group > summary { padding-block: var(--c-spacing-md); }
+    .ff-checkup-overview-group > .ff-checkup-list { padding-inline-start: 0; }
+    .ff-checkup-overview-group > .ff-checkup-list > li { padding-block: var(--c-spacing-md); }
 
     .ff-checkup-category-icon {
         display: grid;
@@ -376,6 +300,12 @@
         color: var(--c-color-warning-on-quiet);
     }
 
+    .ff-checkup-badge.is-info {
+        border-color: var(--c-color-info-border-quiet);
+        background: var(--c-color-info-fill-quiet);
+        color: var(--c-color-info-on-quiet);
+    }
+
     .ff-checkup-badge craft-icon { flex: none; font-size: .875rem; }
 
     .ff-checkup-scan { padding: var(--c-spacing-xl); }
@@ -389,6 +319,40 @@
     .ff-checkup-scan-results h3 { margin: 0 0 var(--c-spacing-sm); }
     .ff-checkup-scan-results section > p { margin: 0 0 var(--c-spacing-md); }
     .ff-checkup-scan-results time { color: var(--c-text-quiet); font-size: .875rem; }
+    .ff-checkup-opportunities { border-color: var(--c-color-info-border-quiet); }
+    .ff-checkup-opportunities[open] > summary,
+    .ff-checkup-opportunities > summary:hover {
+        background: var(--c-color-info-fill-quiet);
+        color: var(--c-color-info-on-quiet);
+    }
+    .ff-checkup-opportunity-categories {
+        padding-inline: var(--c-spacing-lg);
+        border-block-start: 1px solid var(--c-color-info-border-quiet);
+    }
+    .ff-checkup-opportunity-category + .ff-checkup-opportunity-category { border-block-start: 1px solid var(--c-color-neutral-border-quiet); }
+    .ff-checkup-opportunity-category > summary {
+        display: flex;
+        align-items: center;
+        gap: var(--c-spacing-md);
+        padding: var(--c-spacing-md) var(--c-spacing-sm);
+        list-style: none;
+        cursor: pointer;
+    }
+    .ff-checkup-opportunity-category > summary::-webkit-details-marker { display: none; }
+    .ff-checkup-opportunity-category > summary:focus-visible { outline: 2px solid var(--c-color-focus-outline); }
+    .ff-checkup-opportunity-category[open] > summary .ff-checkup-chevron { transform: rotate(90deg); }
+    .ff-checkup-opportunity-table { overflow-x: auto; padding-block-end: var(--c-spacing-md); }
+    .ff-checkup-opportunity-table table { inline-size: 100%; min-inline-size: 34rem; table-layout: fixed; }
+    .ff-checkup-opportunity-table .cp-table :is(th, td) {
+        vertical-align: top;
+        overflow-wrap: anywhere;
+        white-space: normal;
+        text-overflow: clip;
+    }
+    .ff-checkup-opportunity-table thead th:first-child { inline-size: 29%; }
+    .ff-checkup-opportunity-table thead th:last-child { inline-size: 30%; }
+    .ff-checkup-opportunity-table tbody th { font-weight: 400; }
+    .ff-checkup-opportunity-table td div { color: var(--c-text-quiet); }
 
     .ff-checkup-scan-items > .ff-checkup-scan-item {
         display: grid;

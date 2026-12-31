@@ -23,8 +23,6 @@ final class SecurityCheckupPageController
     {
         $this->requireAdmin();
 
-        $checkedVersions = '1' === $request->query('checkVersions');
-        $versions = $versionStatus->cards($checkedVersions);
         $rows = $checkup->rows();
         $categories = SecurityCheckup::CATEGORIES;
         $status = $request->query('status', '');
@@ -50,9 +48,16 @@ final class SecurityCheckupPageController
             default => true,
         })->groupBy(4)->map(static fn ($items): array => $items->values()->all())->all();
 
+        $filters = compact('groups', 'categories', 'status', 'search', 'category', 'counts');
+        if ('1' === $request->header('X-Freeform-Security-Checkup-Results')) {
+            return $this->renderCpTemplate('freeform/settings/_security-checkup-results', $filters);
+        }
+
+        $checkedVersions = '1' === $request->query('checkVersions');
+
         return $this->renderCpScreen(
             'freeform/settings/_security-checkup',
-            compact('versions', 'checkedVersions', 'groups', 'categories', 'status', 'search', 'category', 'counts'),
+            $filters + ['versions' => $versionStatus->cards($checkedVersions), 'checkedVersions' => $checkedVersions],
             static fn () => SoftAssetRegistrar::register(SecurityCheckupLegacyAsset::class),
         );
     }

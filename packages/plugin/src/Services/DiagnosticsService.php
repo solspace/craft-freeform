@@ -70,7 +70,7 @@ class DiagnosticsService extends BaseService
         };
 
         return [
-            new DiagnosticItem(
+            'freeform' => new DiagnosticItem(
                 '<span class="diag-check diag-{{ value.hasUpdate ? \'info\' : \'enabled\' }}"></span><span class="item-inline">Freeform <b>{{ value.edition|title }} {{ value.version }}</b></span>',
                 [
                     'edition' => Freeform::getInstance()->edition,
@@ -92,7 +92,7 @@ class DiagnosticsService extends BaseService
                     ),
                 ]
             ),
-            new DiagnosticItem(
+            'craft' => new DiagnosticItem(
                 '<span class="diag-check diag-{{ (value.version <= "'.$maxCraftVersion.'" and value.version >= "'.$minCraftVersion.'") ? "enabled" : (value.version >= "'.$maxCraftVersion.'" ? "info" : "warning") }}"></span><span class="item-inline">Craft <b>{{ value.edition|title }} {{ value.version }}</b></span>',
                 [
                     'version' => $system->craftVersion,
@@ -111,7 +111,7 @@ class DiagnosticsService extends BaseService
                     ),
                 ]
             ),
-            new DiagnosticItem(
+            'php' => new DiagnosticItem(
                 '<span class="diag-check diag-{{ (value < "'.$maxPhpVersion.'" and value > "'.$minPhpVersion.'") ? "enabled" : (value > "'.$minPhpVersion.'" ? "info" : "warning") }}"></span><span class="item-inline">PHP <b>{{ value }}</b></span>',
                 $system->phpVersion,
                 [
@@ -128,7 +128,7 @@ class DiagnosticsService extends BaseService
                 ]
             ),
 
-            new DiagnosticItem(
+            'database' => new DiagnosticItem(
                 '<span class="diag-check diag-{{ value.compatible ? "enabled" : "warning" }}"></span><span class="item-inline">'.Freeform::t('Database Driver').': <b>{{ value.label }} {{ value.version }}</b></span>',
                 [
                     'driver' => $driver,
@@ -863,7 +863,7 @@ class DiagnosticsService extends BaseService
                     .'<ul>{% for issue in value.issues %}<li><code>{{ issue.relationship }}</code>: {{ issue.message|t("freeform", issue.params) }}</li>{% endfor %}</ul>'
                     .'<p>{{ "Ask your developer to run <code>{command}</code> to inspect the relationships without making changes. Follow the guide before using <code>{apply}</code> to restore missing keys."|t("freeform", {command: "php craft freeform/database/repair-foreign-keys --dry-run=1", apply: "--apply=1"})|raw }}</p>'
                     .'{% endif %}'
-                    .' {{ "This check examines database structure only; use the submission scan below or the console utility to check orphaned rows."|t("freeform") }}{% endverbatim %}'
+                    .' {{ "This check examines database structure only. Use the submission scan below or the console utility to check orphaned rows."|t("freeform") }}{% endverbatim %}'
                 ),
             ]
         );
@@ -889,7 +889,7 @@ class DiagnosticsService extends BaseService
                 'Database Structure Needs Attention',
                 '{% verbatim %}{% if not value.available %}{{ "The database structure check could not be completed. Check the Craft logs or ask your developer to investigate."|t("freeform") }}{% else %}'
                 .'{{ "{count} database structure issues require attention."|t("freeform", {count: value.issues|length}) }}<ul>{% for issue in value.issues %}<li><code>{{ issue.relationshipTemplate is defined ? issue.relationshipTemplate|t("freeform", issue.relationshipParams) : issue.relationship }}</code>: {{ (issue.messageTemplate ?? issue.message)|t("freeform", issue.messageParams ?? {}) }}</li>{% endfor %}</ul>'
-                .'{{ "These checks do not change the database. The foreign-key utility restores foreign keys only; other schema issues require developer review."|t("freeform") }}{% endif %}'
+                .'{{ "These checks do not change the database. The foreign-key utility restores foreign keys only. Other schema issues require developer review."|t("freeform") }}{% endif %}'
                 .'<p><a href="https://docs.solspace.com/craft/freeform/v5/configuration/console-commands/#check-database-integrity" target="_blank" rel="noopener">{{ "Read the database integrity and repair guide"|t("freeform") }}</a></p>{% endverbatim %}'
             )]
         );

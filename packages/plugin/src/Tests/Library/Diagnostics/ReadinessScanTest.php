@@ -958,6 +958,44 @@ class ReadinessScanTest extends TestCase
         $this->assertSame([], $last['results']);
     }
 
+    public function testLaravelDatabaseQueueReadsReservationAndFailedJobMetadata(): void
+    {
+        config([
+            'queue.default' => 'testing',
+            'queue.connections.testing' => ['driver' => 'database', 'connection' => 'testing', 'table' => 'jobs', 'retry_after' => 90],
+            'queue.failed' => ['driver' => 'database-uuids', 'database' => 'testing', 'table' => 'failed_jobs'],
+        ]);
+        $this->pdo()->exec('CREATE TABLE craft_jobs (id INTEGER PRIMARY KEY, available_at INTEGER, reserved_at INTEGER)');
+        $this->pdo()->exec('CREATE TABLE craft_failed_jobs (id INTEGER PRIMARY KEY, connection TEXT)');
+        $this->pdo()->exec('INSERT INTO craft_jobs VALUES (1, 9999, NULL), (2, 6300, NULL), (3, 10050, NULL), (4, 9950, 9950), (5, 9890, 9890)');
+        $this->pdo()->exec("INSERT INTO craft_failed_jobs VALUES (1, 'testing'), (2, 'other')");
+
+        $scan = new QueueHealthScan(now: 10000);
+        [$pendingTask, $failedTask] = $scan->getTasks();
+        $pending = $scan->scanTask($pendingTask);
+        $failed = $scan->scanTask($failedTask);
+
+        $this->assertSame(5, $pending['scanned']);
+        $this->assertSame([2, 5], array_column(array_column($pending['results'], 'context'), 'job'));
+        $this->assertSame(1, $failed['scanned']);
+        $this->assertSame([1], array_column(array_column($failed['results'], 'context'), 'job'));
+        $this->assertStringContainsString('failed', $failed['results'][0]['message']);
+        $this->assertTrue($pending['complete']);
+        $this->assertTrue($failed['complete']);
+    }
+
+    public function testLaravelQueueDoesNotMistakeTheOldCraftTableForAnActiveDriver(): void
+    {
+        config(['queue.default' => 'redis', 'queue.connections.redis.driver' => 'redis']);
+        $this->pdo()->exec('CREATE TABLE craft_queue (id INTEGER PRIMARY KEY)');
+        $scan = new QueueHealthScan();
+        [$task] = $scan->getTasks();
+        $result = $scan->scanTask($task);
+
+        $this->assertSame(0, $result['scanned']);
+        $this->assertTrue($result['results'][0]['skipped']);
+    }
+
     private function pdo(): \PDO
     {
         return DB::connection()->getPdo();

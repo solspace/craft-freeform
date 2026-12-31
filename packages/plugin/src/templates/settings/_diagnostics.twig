@@ -1,5 +1,6 @@
 {% extends "freeform/_layouts/settings" %}
 {% import "freeform/_components/settings-heading" as heading %}
+{% import "freeform/_components/scan-feedback" as scanFeedback %}
 
 {% set fullPageForm = false %}
 {% set crumbs = [
@@ -17,16 +18,6 @@
 
 {% macro status(status, label) %}
     <craft-indicator variant="{{ {pass: 'success', disabled: 'empty', warning: 'warning', error: 'danger'}[status] }}" role="img" aria-label="{{ label }}" title="{{ label }}"></craft-indicator>
-{% endmacro %}
-
-{% macro scanFeedback(id, label) %}
-    <div class="ff-diag-scan-feedback ff-status-surface hidden" id="{{ id }}-feedback">
-        <progress class="ff-diag-scan-progress ff-scan-track" id="{{ id }}-progress" max="1" aria-label="{{ label|e('html_attr') }}" aria-describedby="{{ id }}-status"></progress>
-        <p class="ff-diag-scan-message">
-            <span id="{{ id }}-icon" aria-hidden="true">{% import 'freeform/_components/status-icon' as statusIcons %}{% for level in ['error', 'warning', 'notice', 'success'] %}<span data-status-icon="{{ level }}" hidden>{{ statusIcons.icon(level) }}</span>{% endfor %}</span>
-            <span id="{{ id }}-status" role="status" aria-live="polite" aria-atomic="true"></span>
-        </p>
-    </div>
 {% endmacro %}
 
 {% macro renderItems(items, sectionKey) %}
@@ -48,6 +39,9 @@
                                 {{ item.markup }}
                             {% endif %}
                         </div>
+                        {% if sectionKey == 'server' and key in ['freeform', 'craft', 'php', 'database'] and currentUser.admin %}
+                            <div class="ff-diag-version-badges" data-diagnostic-version="{{ key }}" hidden></div>
+                        {% endif %}
                         {% if item.allValidators %}
                             <ul class="ff-diag-notes">
                                 {% for validator in item.allValidators %}
@@ -76,7 +70,7 @@
     <div id="freeform-diagnostics" class="ff-status-theme" data-copy-success="{{ 'Diagnostic report copied.'|t('freeform')|e('html_attr') }}" data-copy-fallback="{{ 'Copy the selected report using your keyboard.'|t('freeform')|e('html_attr') }}">
         <div id="freeform-diagnostics-overview" role="tabpanel" aria-labelledby="tab-freeform-diagnostics-overview">
             {% include 'freeform/settings/_diagnostics-banner' with {counts:bannerCounts} only %}
-            <div class="ff-diag-grid">
+            <div class="ff-diag-grid"{% if currentUser.admin %} data-diagnostic-version-url="{{ cpUrl('freeform/settings/security-checkup/versions') }}"{% endif %}>
                 {% set configurationSections = [] %}
                 {% for heading, items in configurations %}
                     {% set configurationSections = configurationSections|merge([
@@ -103,6 +97,9 @@
                                 <section class="ff-diag-section">
                                     <h2>{{ heading.label(section.title, section.icon) }}</h2>
                                     {{ _self.renderItems(section.items, section.key) }}
+                                    {% if section.key == 'server' and currentUser.admin %}
+                                        <p class="light" data-version-check-fallback hidden>{{ 'Version status could not be loaded.'|t('freeform') }}</p>
+                                    {% endif %}
                                 </section>
                             {% endif %}
                         {% endfor %}
@@ -117,7 +114,7 @@
                     id: 'freeform-upload-scan', icon: 'file-arrow-up', action: 'scan-uploaded-files',
                     title: 'Uploaded File Integrity'|t('freeform'),
                     summary: 'Check saved uploads for missing assets and files.'|t('freeform'),
-                    description: 'Check saved uploads, including table field uploads, for missing assets and stored files. Encrypted values are decrypted in memory when possible. Values that cannot be decrypted are informational; unavailable storage is reported as unchecked. No files or submissions are changed.'|t('freeform'),
+                    description: 'Check saved uploads, including table field uploads, for missing assets and stored files. Encrypted values are decrypted in memory when possible. Values that cannot be decrypted are informational. Unavailable storage is reported as unchecked. No files or submissions are changed.'|t('freeform'),
                     starting: 'Scanning uploaded files…'|t('freeform'),
                     success: 'No missing files found. Checked {scanned} uploaded file references.'|t('freeform'),
                     successSingular: 'No missing files found. Checked {scanned} uploaded file reference.'|t('freeform')
@@ -126,7 +123,7 @@
                     id: 'freeform-notification-scan', icon: 'envelope', action: 'scan-notifications',
                     title: 'Notification Readiness'|t('freeform'),
                     summary: 'Check enabled notifications for configuration issues.'|t('freeform'),
-                    description: 'Check enabled notifications on active forms for missing templates, recipient fields, rules, and invalid email settings. This checks saved configuration only; it does not render Twig or test email delivery.'|t('freeform'),
+                    description: 'Check enabled notifications on active forms for missing templates, recipient fields, rules, and invalid email settings. This checks saved configuration only. It does not render Twig or test email delivery.'|t('freeform'),
                     starting: 'Checking notifications…'|t('freeform'),
                     success: 'No notification configuration issues found. Checked {scanned} enabled notifications.'|t('freeform'),
                     successSingular: 'No notification configuration issues found. Checked {scanned} enabled notification.'|t('freeform')
@@ -166,7 +163,7 @@
                 {
                     id: 'freeform-related-scan', icon: 'link', title: 'Related Data Integrity'|t('freeform'),
                     summary: 'Find missing parent records and duplicate data.'|t('freeform'),
-                    description: 'Orphan checks run in batches; duplicate checks may take longer on large tables. No data is changed.'|t('freeform'),
+                    description: 'Orphan checks run in batches. Duplicate checks may take longer on large tables. No data is changed.'|t('freeform'),
                     databaseGuide: true
                 }
             ]|merge(readinessScans) %}
@@ -189,7 +186,7 @@
                                 <p>{{ 'For a full database check and repair instructions, see the {link}.'|t('freeform', {link: databaseGuideLink})|raw }}</p>
                             {% endif %}
                         </div>
-                        {{ _self.scanFeedback(scan.id, scan.title) }}
+                        {{ scanFeedback.render(scan.id, scan.title) }}
                         {% if scan.id != 'freeform-orphan-scan' %}
                             <div class="ff-diag-health-findings" id="{{ scan.id }}-results"></div>
                         {% endif %}
@@ -253,7 +250,7 @@
             };
             
                 const ffPostCp = async (path, data = {}) => {
-                    const body = new FormData();
+                    const body = new URLSearchParams();
                     for (const [k, v] of Object.entries(data)) {
                         if (v !== undefined && v !== null) body.set(k, v);
                     }
@@ -264,6 +261,7 @@
                     });
                     const payload = await res.json();
                     if (!res.ok) throw Object.assign(new Error(payload.error || 'Request failed'), { response: { data: payload } });
+                    if (data.scanId && payload.scanId !== data.scanId) throw new Error('Scan could not be resumed');
                     return { data: payload };
                 };
 
@@ -334,7 +332,7 @@
                 const updateFeedback = createFeedback('freeform-orphan-scan');
                 const messages = {{ {
                     starting: "Scanning submissions…"|t('freeform'),
-                    progress: "Scanned {scanned} submissions; found {affected} orphaned submissions so far."|t('freeform'),
+                    progress: "Scanned {scanned} submissions. Found {affected} orphaned submissions so far."|t('freeform'),
                     success: "No orphaned submissions found. Checked {scanned} submissions."|t('freeform'),
                     complete: "Needs attention: {affected} orphaned submissions found among {scanned} checked."|t('freeform'),
                     failed: "The scan could not be completed. Partial results: {affected} orphaned submissions found among {scanned} checked. Try again or run the console utility."|t('freeform')
@@ -384,9 +382,9 @@
                 const results = document.getElementById('freeform-related-scan-results');
                 const messages = {{ {
                     starting: "Scanning related data…"|t('freeform'),
-                    progress: "Completed {completed} of {total} checks; examined {scanned} related records."|t('freeform'),
+                    progress: "Completed {completed} of {total} checks. Examined {scanned} related records."|t('freeform'),
                     success: "No issues found. Checked {scanned} related records across {total} checks."|t('freeform'),
-                    complete: "Needs attention: {orphans} orphaned related rows; {duplicates} rows in duplicate groups; {skipped} checks could not be completed."|t('freeform'),
+                    complete: "Needs attention: {orphans} orphaned related rows. {duplicates} rows in duplicate groups. {skipped} checks could not be completed."|t('freeform'),
                     failed: "The scan could not be completed. Results below are partial. Try again or ask your developer to investigate."|t('freeform'),
                     orphans: "{count} orphaned rows"|t('freeform'),
                     duplicates: "{count} rows in duplicate groups"|t('freeform'),
@@ -404,7 +402,8 @@
                         while (true) {
                             const response = await ffPostCp('freeform/settings/diagnostics/scan-related-data', { scanId });
                             const batch = response.data;
-                            if (!Array.isArray(batch.results) || !Number.isInteger(batch.completedChecks) || !Number.isInteger(batch.totalChecks) || !Number.isInteger(batch.scanned)) throw new Error('Scan failed');
+                            if (!/^[a-f0-9]{32}$/.test(batch.scanId) || typeof batch.complete !== 'boolean' || !Array.isArray(batch.results)
+                                || !Number.isInteger(batch.completedChecks) || !Number.isInteger(batch.totalChecks) || !Number.isInteger(batch.scanned)) throw new Error('Scan failed');
                             scanId = batch.scanId;
                             results.replaceChildren();
                             const findings = [];
@@ -448,11 +447,12 @@
                 const results = document.getElementById(scan.id + '-results');
                 const updateFeedback = createFeedback(scan.id);
                 const messages = {{ {
-                    progress: 'Completed {completed} of {total} checks; examined {scanned} items.'|t('freeform'),
-                    complete: 'Needs attention: {issues} issues found; {skipped} items could not be checked.'|t('freeform'),
-                    completeIssue: 'Needs attention: {issues} issue found; {skipped} items could not be checked.'|t('freeform'),
-                    completeItem: 'Needs attention: {issues} issues found; {skipped} item could not be checked.'|t('freeform'),
-                    completeSingular: 'Needs attention: {issues} issue found; {skipped} item could not be checked.'|t('freeform'),
+                    progress: 'Completed {completed} of {total} checks. Examined {scanned} items.'|t('freeform'),
+                    progressSingular: 'Completed {completed} of {total} checks. Examined {scanned} item.'|t('freeform'),
+                    complete: 'Needs attention: {issues} issues found. {skipped} items could not be checked.'|t('freeform'),
+                    completeIssue: 'Needs attention: {issues} issue found. {skipped} items could not be checked.'|t('freeform'),
+                    completeItem: 'Needs attention: {issues} issues found. {skipped} item could not be checked.'|t('freeform'),
+                    completeSingular: 'Needs attention: {issues} issue found. {skipped} item could not be checked.'|t('freeform'),
                     information: 'Information: {info} encrypted upload values could not be checked.'|t('freeform'),
                     informationSingular: 'Information: {info} encrypted upload value could not be checked.'|t('freeform'),
                     failed: 'The scan could not be completed. Results below are partial. Try again or ask your developer to investigate.'|t('freeform'),
@@ -526,7 +526,7 @@
                                     : (information || format(batch.scanned === 1 ? scan.successSingular : scan.success, { scanned: batch.scanned }));
                                 updateFeedback(needsAttention ? 'warning' : (info > 0 ? 'info' : 'success'), message, 1);
                             } else {
-                                updateFeedback('running', format(messages.progress, { completed: batch.completedChecks, total: batch.totalChecks, scanned: batch.scanned }), batch.totalChecks > 0 ? batch.completedChecks / batch.totalChecks : null);
+                                updateFeedback('running', format(batch.scanned === 1 ? messages.progressSingular : messages.progress, { completed: batch.completedChecks, total: batch.totalChecks, scanned: batch.scanned }), batch.totalChecks > 0 ? batch.completedChecks / batch.totalChecks : null);
                             }
                             if (batch.complete) break;
                         }
@@ -541,3 +541,49 @@
         })();
     {% endjs %}
 {% endblock %}
+
+{% css %}
+    .ff-diag-row:has([data-diagnostic-version]) .diag-check {
+        display: none;
+    }
+
+    .ff-diag-version-badges:not([hidden]) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--c-spacing-xs);
+        margin-block-start: var(--c-spacing-xs);
+    }
+
+    .ff-diag-version-badges .ff-checkup-badge {
+        --version-badge-border: var(--c-color-neutral-border-quiet);
+        --version-badge-fill: var(--c-color-neutral-fill-quiet);
+        --version-badge-text: var(--c-text-quiet);
+        display: inline-flex;
+        align-items: center;
+        gap: var(--c-spacing-xs);
+        padding: 1px var(--c-spacing-sm);
+        border: 1px solid var(--version-badge-border);
+        border-radius: var(--c-radius-sm);
+        background: var(--version-badge-fill);
+        color: var(--version-badge-text);
+        font-size: .75rem;
+    }
+
+    .ff-diag-version-badges .ff-checkup-badge.is-warning {
+        --version-badge-border: var(--c-color-warning-border-quiet);
+        --version-badge-fill: var(--c-color-warning-fill-quiet);
+        --version-badge-text: var(--c-color-warning-on-quiet);
+    }
+
+    .ff-diag-version-badges .ff-checkup-badge.is-danger {
+        --version-badge-border: var(--c-color-danger-border-quiet);
+        --version-badge-fill: var(--c-color-danger-fill-quiet);
+        --version-badge-text: var(--c-color-danger-on-quiet);
+    }
+
+    .ff-diag-version-badges craft-icon {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+    }
+{% endcss %}

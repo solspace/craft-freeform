@@ -14,7 +14,8 @@
     {% for name, item in versions %}
         {% set badge = versionStates[item.status] %}
         {% set attention = (item.criticalPatch ?? null) or (item.compatibility ?? null) == 'incompatible' %}
-        <div class="ff-checkup-card ff-checkup-version is-{{ attention ? 'danger' : badge[2] }}">
+        {% set versionKey = {'Freeform': 'freeform', 'Craft CMS': 'craft', 'PHP': 'php'}[name] ?? 'database' %}
+        <div class="ff-checkup-card ff-checkup-version is-{{ attention ? 'danger' : badge[2] }}" data-checkup-version="{{ versionKey }}">
             <dt>{{ name }}</dt>
             <dd>{{ item.version ?: 'Unavailable'|t('freeform') }}</dd>
             <dd class="ff-checkup-version-status">

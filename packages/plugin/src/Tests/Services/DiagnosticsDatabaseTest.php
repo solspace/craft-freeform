@@ -75,7 +75,7 @@ class DiagnosticsDatabaseTest extends TestCase
         $item = $this->fixture(true, [
             '{count} expected database relationships require attention. Missing or incorrect foreign keys can prevent related submission data from being deleted.' => '{count} relations nécessitent une intervention.',
             'The key is missing. Run the console utility to check for orphaned rows before restoring it.' => 'La clé est manquante.',
-            'This check examines database structure only; use the submission scan below or the console utility to check orphaned rows.' => 'Cette vérification examine uniquement la structure.',
+            'This check examines database structure only. Use the submission scan below or the console utility to check orphaned rows.' => 'Cette vérification examine uniquement la structure.',
         ])->getDatabaseChecks()[0];
 
         $message = (string) $item->getWarnings()[0]->getMessage();

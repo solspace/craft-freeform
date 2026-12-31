@@ -1,0 +1,14 @@
+{% macro render(id, label) %}
+    {% import 'freeform/_components/status-icon' as statusIcons %}
+    <div class="ff-diag-scan-feedback ff-status-surface hidden" id="{{ id }}-feedback">
+        <progress class="ff-diag-scan-progress ff-scan-track" id="{{ id }}-progress" max="1" aria-label="{{ label }}" aria-describedby="{{ id }}-status"></progress>
+        <p class="ff-diag-scan-message">
+            <span id="{{ id }}-icon" aria-hidden="true">
+                {% for level in ['error', 'warning', 'notice', 'success'] %}
+                    <span data-status-icon="{{ level }}" hidden>{{ statusIcons.icon(level) }}</span>
+                {% endfor %}
+            </span>
+            <span id="{{ id }}-status" role="status" aria-live="polite" aria-atomic="true"></span>
+        </p>
+    </div>
+{% endmacro %}

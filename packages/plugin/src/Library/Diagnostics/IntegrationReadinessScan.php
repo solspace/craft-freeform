@@ -220,7 +220,7 @@ class IntegrationReadinessScan
                     }
                     if (!\is_array($mapping) || !isset($mapping['type'], $mapping['value']) || !\is_string($mapping['value']) || !\in_array($mapping['type'], ['relation', 'custom', 'preset'], true)) {
                         // Describe the saved structure without exposing Twig or literal mapping values.
-                        $results[] = $this->issue($context, 'The “{target}” mapping in “{setting}” contains an incomplete entry (entry type: {entryType}; mode: {mode}; value type: {valueType}).', $params + [
+                        $results[] = $this->issue($context, 'The “{target}” mapping in “{setting}” contains an incomplete entry (entry type: {entryType}, mode: {mode}, value type: {valueType}).', $params + [
                             'target' => (string) $target,
                             'entryType' => get_debug_type($mapping),
                             'mode' => \is_array($mapping) && \array_key_exists('type', $mapping) ? (\is_string($mapping['type']) ? $mapping['type'] : get_debug_type($mapping['type'])) : 'missing',

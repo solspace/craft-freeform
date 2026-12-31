@@ -1,0 +1,25 @@
+{% import 'freeform/_components/scan-feedback' as scanFeedback %}
+
+<section class="ff-checkup-scan ff-checkup-card ff-status-theme" data-twig-scan-panel
+         data-scan-running-message="{{ 'Scanning saved Twig sources…'|t('freeform') }}" aria-labelledby="ff-checkup-scan-heading">
+    <div class="ff-checkup-scan-header">
+        <div>
+            <h2 id="ff-checkup-scan-heading"><craft-icon name="code" aria-hidden="true"></craft-icon>{{ 'Twig usage scan'|t('freeform') }}</h2>
+            <p>{{ 'Review saved Twig in forms, notification templates, integrations, and scheduled exports.'|t('freeform') }}</p>
+        </div>
+        <form method="post" action="{{ cpUrl('freeform/settings/security-checkup/twig-scan') }}" data-twig-scan-form>
+            {{ csrfInput() }}
+            <craft-button type="submit" variant="primary" icon="arrows-rotate">{{ (report is null ? 'Scan Twig usage' : 'Scan again')|t('freeform') }}</craft-button>
+        </form>
+    </div>
+    <p class="ff-checkup-scan-note">{{ 'The scan reads saved source. Confirm behavior in a preview or test submission before changing a setting.'|t('freeform') }}</p>
+    {{ scanFeedback.render('twig-scan', 'Twig usage scan'|t('freeform')) }}
+    <craft-callout variant="danger" role="alert" data-twig-scan-error hidden>
+        {{ 'The Twig scan could not finish. Try running it again.'|t('freeform') }}
+    </craft-callout>
+    {% if report is not null %}
+        <div data-twig-scan-results>
+            {% include 'freeform/settings/_security-twig-scan-results' with {report: report} only %}
+        </div>
+    {% endif %}
+</section>

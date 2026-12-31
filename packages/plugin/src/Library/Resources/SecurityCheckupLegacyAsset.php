@@ -11,6 +11,6 @@ final class SecurityCheckupLegacyAsset extends AbstractFreeformLegacyAsset
 
     protected function stylesheets(): array
     {
-        return [];
+        return ['css/shared/scan-feedback.css'];
     }
 }

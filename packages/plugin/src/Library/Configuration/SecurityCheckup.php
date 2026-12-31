@@ -76,7 +76,7 @@ final class SecurityCheckup
 
     private function globalRows(Settings $settings, bool $pro): iterable
     {
-        yield ['Allow delegated advanced Twig editing', $settings->allowDelegatedAdvancedTwigEditing, 'freeform/settings/general', true, 'global', 'users', 'Lets permitted editors edit advanced Twig in approved templates and form settings.', 'settingId' => 'allowDelegatedAdvancedTwigEditing-field'];
+        yield ['Allow editors to edit advanced Twig', $settings->allowDelegatedAdvancedTwigEditing, 'freeform/settings/general', true, 'global', 'users', 'Lets permitted editors edit advanced Twig in approved templates and form settings.', 'settingId' => 'allowDelegatedAdvancedTwigEditing-field'];
 
         yield ['HTML Block Twig Access', 'craft' === $settings->defaults->twigAccess, 'freeform/settings/form-builder', true, 'global', 'code', 'Controls which variables and functions are available to HTML blocks that use Twig.', match ($settings->defaults->twigAccess) {
             'craft' => 'Advanced Twig',
@@ -91,6 +91,20 @@ final class SecurityCheckup
         }
 
         yield ['Enable Headless API', $this->headless->isEnabled(), 'freeform/settings/general', true, 'global', 'code', 'Lets forms with the appropriate access settings accept submissions through the public API.', 'settingId' => 'headlessEnabled-field'];
+
+        $volumes = $settings->allowedUploadVolumes;
+        $volumesAllowed = '*' === $volumes || (\is_array($volumes) && $volumes !== []);
+
+        yield [
+            'Allowed Upload Volumes', $volumesAllowed, 'freeform/settings/form-builder', '*' === $volumes ? true : null, 'global', 'folder',
+            'Controls which volumes editors can choose for uploads. Craft volume permissions still apply.',
+            match (true) {
+                '*' === $volumes => 'All volumes',
+                $volumesAllowed => 'Selected volumes',
+                default => 'No volumes allowed',
+            },
+            'settingId' => 'allowedUploadVolumes-field',
+        ];
 
         yield ['Confirm destructive MCP actions', SecurityPolicy::requiresDestructiveConfirmation(), 'freeform/settings/general', false, 'global', 'shield', 'Requires approval in Craft before tools can make destructive changes.', 'settingId' => 'requireMcpDestructiveConfirmation-field'];
 
@@ -116,15 +130,16 @@ final class SecurityCheckup
             $path = 'freeform/forms/'.$form->id.'/settings';
             $metadata = JsonHelper::decode($form->metadata);
             $general = $metadata->general ?? null;
+            $color = \is_string($general->color ?? null) ? $general->color : '';
             $behavior = $metadata->behavior ?? null;
             $archived = (bool) $form->dateArchived;
             $access = $public[$form->handle] ?? null;
             $requested = $access ? ($access['exposeManifest'] || $access['allowSubmit']) : (bool) ($general->allowHeadlessAccess ?? false);
             $effective = $requested && $headlessEnabled && !$archived;
 
-            yield [$form->name, $effective, $requested && !$headlessEnabled ? 'freeform/settings/general' : $path.'/general', true, 'headless', null, null, $requested && !$effective ? 'Inactive' : null, $archived, $form->handle];
+            yield [$form->name, $effective, $requested && !$headlessEnabled ? 'freeform/settings/general' : $path.'/general', true, 'headless', null, null, $requested && !$effective ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
 
-            yield [$form->name, (bool) ($general->allowHtmlEmbeds ?? false) && !$archived, $path.'/embed', true, 'embeds', null, null, null, $archived, $form->handle];
+            yield [$form->name, (bool) ($general->allowHtmlEmbeds ?? false) && !$archived, $path.'/embed', true, 'embeds', null, null, null, $archived, $form->handle, 'formColor' => $color];
 
             $scopes = FormTwigScope::fromMetadata($form->metadata);
             $scopeCategories = [
@@ -136,20 +151,20 @@ final class SecurityCheckup
             foreach (FormTwigScope::cases() as $scope) {
                 $enabled = $scope->enabled($scopes);
 
-                yield [$form->name, $enabled && !$archived, $path.'/general?ffFocus='.$scope->setting(), true, $scopeCategories[$scope->value], null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle];
+                yield [$form->name, $enabled && !$archived, $path.'/general?ffFocus='.$scope->setting(), true, $scopeCategories[$scope->value], null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
             }
 
             if ($form->allowAdvancedReturnUrlTwig || $form->returnUrlAllowedOrigins || $form->legacyReturnUrlSource
                 || BehaviorSettings::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL === ($behavior->successBehavior ?? null)) {
-                yield [$form->name, (bool) $form->allowAdvancedReturnUrlTwig, $path.'/success-and-errors', true, 'return-urls', null, null, null, $archived, $form->handle];
+                yield [$form->name, (bool) $form->allowAdvancedReturnUrlTwig, $path.'/success-and-errors', true, 'return-urls', null, null, null, $archived, $form->handle, 'formColor' => $color];
             }
             if ($form->legacyReturnUrlSource) {
-                yield [$form->name, true, $path.'/success-and-errors', true, 'legacy-destinations', null, null, 'Review destination', $archived, $form->handle];
+                yield [$form->name, true, $path.'/success-and-errors', true, 'legacy-destinations', null, null, 'Review destination', $archived, $form->handle, 'formColor' => $color];
             }
             if ($pro && ($form->allowAdvancedSaveRedirectTwig || isset($saveForms[$form->id]))) {
                 $approved = (bool) $form->allowAdvancedSaveRedirectTwig;
 
-                yield [$form->name, $approved && $saveTwigEnabled, $approved && !$saveTwigEnabled ? 'freeform/settings/form-behavior' : $path.'/save-and-continue', true, 'save-and-continue', null, null, $approved && !$saveTwigEnabled ? 'Inactive' : null, $archived, $form->handle];
+                yield [$form->name, $approved && $saveTwigEnabled, $approved && !$saveTwigEnabled ? 'freeform/settings/form-behavior' : $path.'/save-and-continue', true, 'save-and-continue', null, null, $approved && !$saveTwigEnabled ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
             }
         }
     }
@@ -180,8 +195,10 @@ final class SecurityCheckup
             $archived = (bool) $form->dateArchived;
             $enabled = !empty($metadata[$setting]);
             $path = 'freeform/forms/'.$form->id.'?'.http_build_query(['ffField' => $field->uid, 'ffFocus' => $setting]);
+            $color = JsonHelper::decode($form->metadata)->general->color ?? '';
+            $fieldName = $metadata['label'] ?? $metadata['handle'] ?? 'Field';
 
-            yield [$form->name.' · '.($metadata['label'] ?? $metadata['handle'] ?? 'Field'), $enabled && !$archived, $path, true, $category, null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle];
+            yield [$form->name.' · '.$fieldName, $enabled && !$archived, $path, true, $category, null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle, 'formName' => $form->name, 'fieldName' => $fieldName, 'formColor' => \is_string($color) ? $color : ''];
         }
     }
 
@@ -209,8 +226,9 @@ final class SecurityCheckup
                     default => null,
                 };
                 $path = $integration->enabled ? 'freeform/forms/'.$formId.'/integrations/'.$id : 'freeform/integrations/single/PostForwarding/'.$id;
+                $color = JsonHelper::decode($form->metadata)->general->color ?? '';
 
-                yield [$form->name, $approved && $enabled && !$archived, $path, true, 'post-forwarding', null, null, $status, $archived, $form->handle];
+                yield [$form->name, $approved && $enabled && !$archived, $path, true, 'post-forwarding', null, null, $status, $archived, $form->handle, 'formColor' => \is_string($color) ? $color : ''];
             }
         }
     }

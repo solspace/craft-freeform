@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Http\Controllers\Cp;
 
 use CraftCms\Cms\Http\Responses\CpScreenResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Solspace\Freeform\Freeform;
@@ -63,7 +64,7 @@ final class SecurityCheckupPageController
         return $this->renderCpTemplate('freeform/settings/_security-checkup-versions', ['versions' => $versionStatus->cards(true)]);
     }
 
-    public function scan(Request $request, TwigUsageScan $scanner): CpScreenResponse|Response
+    public function scan(Request $request, TwigUsageScan $scanner): CpScreenResponse|JsonResponse|Response
     {
         $this->requireAdmin();
         $report = $request->isMethod('POST') ? $scanner->run() : null;
@@ -71,6 +72,12 @@ final class SecurityCheckupPageController
             $findings = collect($report['findings']);
             $report['groups'] = $findings->groupBy(['kind', 'category', 'item']);
             $report['issueCount'] = $findings->where('kind', '!=', 'opportunity')->count();
+
+            if ($request->expectsJson()) {
+                $panel = $this->renderCpTemplate('freeform/settings/_security-twig-scan-panel', ['report' => $report]);
+
+                return response()->json(['html' => $panel->getContent()]);
+            }
         }
 
         return $this->renderCpScreen(

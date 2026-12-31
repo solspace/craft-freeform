@@ -11,7 +11,7 @@ final class DiagnosticsLegacyAsset extends AbstractFreeformLegacyAsset
 {
     protected function scripts(): array
     {
-        return ['js/scripts/cp/settings/diagnostics.js'];
+        return ['js/scripts/cp/settings/diagnostics.js', 'js/scripts/cp/settings/security-checkup.js'];
     }
 
     protected function stylesheets(): array

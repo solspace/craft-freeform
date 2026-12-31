@@ -18,6 +18,10 @@ craft-field-group > :is(.ff-admin-control-group, .ff-admin-control--switch) {
     margin-block: calc(-1 * (var(--c-spacing-md) + var(--c-spacing-sm)));
 }
 
+craft-field-group > .ff-admin-control--switch:has(craft-switch[checked]:not([disabled])) {
+    margin-block: calc(-1 * var(--c-spacing-md));
+}
+
 .ff-admin-control--switch {
     position: relative;
     isolation: isolate;

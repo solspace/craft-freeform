@@ -28,6 +28,10 @@
     --choice-selected-border: var(--c-color-warning-border-normal);
 }
 
+#spam-protection-behavior-field:has(#spam-protection-behavior-display_errors:checked:not(:disabled)) {
+    --c-field-label-color: var(--c-color-warning-on-quiet);
+}
+
 .ff-admin-control--choices[disabled] .ff-choice-card {
     --choice-selected-text: var(--c-text-quiet);
     --choice-selected-background: var(--c-color-neutral-fill-quiet);

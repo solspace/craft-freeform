@@ -28,7 +28,7 @@
     --choice-selected-border: var(--c-color-warning-border-normal);
 }
 
-#spam-protection-behavior-field:has(#spam-protection-behavior-display_errors:checked:not(:disabled)) {
+#spam-protection-behavior-field {
     --c-field-label-color: var(--c-color-warning-on-quiet);
 }
 

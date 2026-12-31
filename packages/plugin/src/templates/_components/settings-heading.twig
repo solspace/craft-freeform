@@ -6,3 +6,11 @@
         <span>{{ text }}</span>
     </span>
 {%- endmacro %}
+
+{% macro adminOnly() -%}
+    <span class="ff-admin-control-meta">
+        <craft-icon class="ff-admin-shield" name="shield-halved" aria-hidden="true"></craft-icon>
+        <craft-icon class="ff-admin-alert" name="triangle-exclamation" aria-hidden="true"></craft-icon>
+        <span class="ff-admin-control-badge">{{ 'Admin only'|t('freeform') }}</span>
+    </span>
+{%- endmacro %}

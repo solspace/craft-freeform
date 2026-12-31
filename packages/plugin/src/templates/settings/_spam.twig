@@ -23,14 +23,25 @@
 
         <craft-field-group>
         {% set spamBehaviors = {
-            simulate_success: {label:'Simulate Success', description:'Show the usual success response without revealing that spam was detected.', path:'M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6ZM8 12l3 3 5-6'},
-            display_errors: {label:'Display Errors', description:'Show spam errors to help troubleshoot protection settings. Use temporarily.', path:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM10 6v5M10 14h.01'},
+            simulate_success: {label:'Simulate Success', description:'Show the usual success response without revealing that spam was detected.', icon:'shield-halved'},
+            display_errors: {label:'Display Errors', description:'Show spam errors to help troubleshoot protection settings. Use temporarily.', icon:'triangle-exclamation'},
         } %}
         {% set spamBehaviorInput %}
             <div class="ff-choice-cards">
                 {% for value, option in spamBehaviors %}
-                    {% set icon %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ option.path }}"/></svg>{% endset %}
-                    {{ cards.compactChoice({id:'spam-protection-behavior-' ~ value, name:'settings[spamProtectionBehavior]', value:value, selected:settings.spamProtectionBehavior == value, recommended:value == 'simulate_success', disabled:readOnly, label:option.label|t('freeform'), description:option.description|t('freeform'), icon:icon}) }}
+                    {% set icon %}<craft-icon name="{{ option.icon }}" aria-hidden="true"></craft-icon>{% endset %}
+                    {{ cards.compactChoice({
+                        id: 'spam-protection-behavior-' ~ value,
+                        name: 'settings[spamProtectionBehavior]',
+                        value: value,
+                        selected: settings.spamProtectionBehavior == value,
+                        recommended: value == 'simulate_success',
+                        disabled: readOnly,
+                        label: option.label|t('freeform'),
+                        description: option.description|t('freeform'),
+                        icon: icon,
+                        tone: value == 'display_errors' ? 'warning' : 'slate',
+                    }) }}
                 {% endfor %}
             </div>
         {% endset %}
@@ -43,13 +54,16 @@
         }, spamBehaviorInput) }}
 
         {{ booleanMenu.field({
+            id: 'bypassSpamCheckOnLoggedInUsers',
             includeEnvVars: true,
+            fieldClass: 'ff-admin-control ff-admin-control--boolean',
+            headingSuffix: heading.adminOnly(),
             label: "Skip Spam Checks for Logged-in Users"|t('freeform'),
             instructions: "Skip spam checks when the visitor is logged in to Craft."|t('freeform'),
             name: "settings[bypassSpamCheckOnLoggedInUsers]",
             value: settings.bypassSpamCheckOnLoggedInUsers,
             errors: settings.errors().get("bypassSpamCheckOnLoggedInUsers"),
-            disabled: readOnly,
+            disabled: readOnly or not currentUser.admin,
         }) }}
         </craft-field-group>
 

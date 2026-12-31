@@ -23,6 +23,7 @@ class SettingsControllerTest extends TestCase
 
     #[TestWith(['/admin/freeform/settings/general', 'general'])]
     #[TestWith(['/admin/freeform/settings/form-behavior', 'form-behavior'])]
+    #[TestWith(['/admin/freeform/settings/spam', 'spam'])]
     #[TestWith(['/admin/freeform/settings/submission-replies', 'submission-replies'])]
     #[TestWith(['/admin/freeform/native/settings/general', 'general'])]
     #[TestWith(['/admin/freeform/settings/save-settings', null])]
@@ -46,6 +47,9 @@ class SettingsControllerTest extends TestCase
     #[TestWith(['fillWithGet', '0'])]
     #[TestWith(['fillWithGet', '1'])]
     #[TestWith(['fillWithGet', '$FREEFORM_PREFILL'])]
+    #[TestWith(['bypassSpamCheckOnLoggedInUsers', '0'])]
+    #[TestWith(['bypassSpamCheckOnLoggedInUsers', '1'])]
+    #[TestWith(['bypassSpamCheckOnLoggedInUsers', '$FREEFORM_SKIP_SPAM_CHECKS'])]
     #[TestWith(['defaults', ['twigAccess' => 'craft']])]
     #[TestWith(['defaults', ['twigAccess' => 'disabled']])]
     #[TestWith(['defaults', ['twigInHtml' => '0']])]

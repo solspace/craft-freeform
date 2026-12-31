@@ -214,6 +214,7 @@ final class SettingsPageController
             'classicUploadMaxFiles',
             'classicUploadMaxMiB',
             'fillWithGet',
+            'bypassSpamCheckOnLoggedInUsers',
         ])) {
             throw new AccessDeniedHttpException();
         }

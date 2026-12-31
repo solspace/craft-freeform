@@ -1,15 +1,14 @@
-import { whenCpReady } from "@lib/cp/ready";
+import { whenCpFragmentAdded } from "@lib/cp/fragment-ready";
 
 type BooleanCombobox = HTMLElement & {
   value?: string;
 };
 
+const pendingMenu = ".freeform-boolean-menu:not([data-boolean-menu-ready])";
+
 /** Retain the selected indicator and the legacy select's form/toggle behavior. */
 export function enhanceBooleanMenus(root: ParentNode = document): void {
-  for (const wrapper of root.querySelectorAll<HTMLElement>(
-    ".freeform-boolean-menu",
-  )) {
-    if (wrapper.dataset.booleanMenuReady) continue;
+  for (const wrapper of root.querySelectorAll<HTMLElement>(pendingMenu)) {
     const combobox = wrapper.querySelector<BooleanCombobox>("craft-combobox");
     const select = wrapper.querySelector<HTMLSelectElement>("select");
     const indicator = wrapper.querySelector<HTMLElement>(
@@ -44,4 +43,4 @@ export function enhanceBooleanMenus(root: ParentNode = document): void {
   }
 }
 
-whenCpReady(() => enhanceBooleanMenus(), ".freeform-boolean-menu");
+whenCpFragmentAdded(pendingMenu, () => enhanceBooleanMenus());

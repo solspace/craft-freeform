@@ -79,7 +79,7 @@
                         <li class="ff-checkup-global-row">
                             <span class="ff-checkup-category-icon"><craft-icon name="{{ row[5] }}" aria-hidden="true"></craft-icon></span>
                             <div class="ff-checkup-copy">
-                                <a href="{{ cpUrl(row[2]) }}">{{ row[0]|t('freeform') }}</a>
+                                <a href="{{ cpUrl(row[2], {setting: row.settingId}) }}">{{ row[0]|t('freeform') }}</a>
                                 <span>{{ row[6]|t('freeform') }}</span>
                             </div>
                             {{ _self.status(row) }}

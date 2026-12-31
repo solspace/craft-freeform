@@ -76,25 +76,25 @@ final class SecurityCheckup
 
     private function globalRows(Settings $settings, bool $pro): iterable
     {
-        yield ['Allow delegated advanced Twig editing', $settings->allowDelegatedAdvancedTwigEditing, 'freeform/settings/template-manager', true, 'global', 'users', 'Lets permitted editors edit advanced Twig in approved templates and form settings.'];
+        yield ['Allow delegated advanced Twig editing', $settings->allowDelegatedAdvancedTwigEditing, 'freeform/settings/general', true, 'global', 'users', 'Lets permitted editors edit advanced Twig in approved templates and form settings.', 'settingId' => 'allowDelegatedAdvancedTwigEditing-field'];
 
         yield ['HTML Block Twig Access', 'craft' === $settings->defaults->twigAccess, 'freeform/settings/form-builder', true, 'global', 'code', 'Controls which variables and functions are available to HTML blocks that use Twig.', match ($settings->defaults->twigAccess) {
             'craft' => 'Advanced Twig',
             'form' => 'Restricted Twig',
             default => 'No Twig',
-        }];
+        }, 'settingId' => 'html-block-twig-access-field'];
         if ($pro) {
-            yield ['Allow advanced Twig in Save & Continue redirects', $settings->getAdvancedSaveRedirectTwigEnabled(), 'freeform/settings/form-behavior', true, 'global', 'floppy-disk', 'Makes advanced Twig available for individual forms that use Save & Continue redirects.'];
+            yield ['Allow advanced Twig in Save & Continue redirects', $settings->getAdvancedSaveRedirectTwigEnabled(), 'freeform/settings/form-behavior', true, 'global', 'floppy-disk', 'Makes advanced Twig available for individual forms that use Save & Continue redirects.', 'settingId' => 'allowAdvancedSaveRedirectTwig-field'];
         }
         if (\in_array(Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES, NotificationEditPageContext::sharedStorageTypes($settings), true)) {
-            yield ['Control Panel Management for File-based Email Templates', $settings->allowFileTemplateEdit, 'freeform/settings/template-manager', true, 'global', 'file-code', 'Lets permitted users edit file-based Shared Templates from the control panel.'];
+            yield ['Control Panel Management for File-based Email Templates', $settings->allowFileTemplateEdit, 'freeform/settings/template-manager', true, 'global', 'file-code', 'Lets permitted users edit file-based Shared Templates from the control panel.', 'settingId' => 'allowFileTemplateEdit-field'];
         }
 
-        yield ['Enable Headless API', $this->headless->isEnabled(), 'freeform/settings/general', true, 'global', 'code', 'Lets forms with the appropriate access settings accept submissions through the public API.'];
+        yield ['Enable Headless API', $this->headless->isEnabled(), 'freeform/settings/general', true, 'global', 'code', 'Lets forms with the appropriate access settings accept submissions through the public API.', 'settingId' => 'headlessEnabled-field'];
 
-        yield ['Confirm destructive MCP actions', SecurityPolicy::requiresDestructiveConfirmation(), 'freeform/settings/general', false, 'global', 'shield', 'Requires approval in Craft before tools can make destructive changes.'];
+        yield ['Confirm destructive MCP actions', SecurityPolicy::requiresDestructiveConfirmation(), 'freeform/settings/general', false, 'global', 'shield', 'Requires approval in Craft before tools can make destructive changes.', 'settingId' => 'requireMcpDestructiveConfirmation-field'];
 
-        yield ['Allow MCP access to submission answers', SecurityPolicy::allowsSubmissionValues(), 'freeform/settings/general', true, 'global', 'file-lines', 'Lets authorized tools read answers from form submissions.'];
+        yield ['Allow MCP access to submission answers', SecurityPolicy::allowsSubmissionValues(), 'freeform/settings/general', true, 'global', 'file-lines', 'Lets authorized tools read answers from form submissions.', 'settingId' => 'allowMcpSubmissionValues-field'];
     }
 
     private function formRows(Freeform $plugin, Settings $settings): iterable

@@ -68,18 +68,26 @@
     {% js at head %}
         ;(() => {
             const setting = new URLSearchParams(window.location.search).get('setting');
+            if (!setting) return;
+
             const normalize = text => text.trim().replace(/\s+/g, ' ');
 
             function focusSetting() {
-                const candidates = document.querySelectorAll('#content :is(label, legend, h2, h3, h4, th, .choice-heading, .ff-settings-choice-title)');
-                const destination = [...candidates].find(element => normalize(element.textContent) === normalize(setting));
+                const content = document.getElementById('content');
+                if (!content) return false;
+
+                const target = document.getElementById(setting);
+                const destination = target && content.contains(target)
+                    ? target
+                    : [...content.querySelectorAll(':is(label, legend, h2, h3, h4, th, .choice-heading, .ff-settings-choice-title)')]
+                        .find(element => normalize(element.textContent) === normalize(setting));
                 if (!destination) return false;
 
                 for (let details = destination.closest('details'); details; details = details.parentElement.closest('details')) {
                     details.open = true;
                 }
 
-                const field = destination.closest('.field') ?? destination;
+                const field = destination === target ? destination : (destination.closest('.field') ?? destination);
                 if (!field.getClientRects().length) return false;
 
                 field.classList.add('ff-setting-search-target');
@@ -103,10 +111,23 @@
         })();
     {% endjs %}
     {% css %}
-    .ff-setting-search-target {
+    .ff-setting-search-target:not(.ff-admin-control--switch),
+    .ff-setting-search-target.ff-admin-control--switch::after {
         outline: 2px solid var(--c-color-focus-outline);
         outline-offset: .375rem;
-        border-radius: .25rem;
+        border-radius: var(--c-radius-md);
+    }
+
+    .ff-setting-search-target.ff-admin-control--switch {
+        outline: none;
+    }
+
+    .ff-setting-search-target.ff-admin-control--switch::after {
+        position: absolute;
+        inset-block: 0;
+        inset-inline: calc(-1 * var(--c-spacing-lg));
+        content: "";
+        pointer-events: none;
     }
     {% endcss %}
 {% endif %}

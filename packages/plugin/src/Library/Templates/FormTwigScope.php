@@ -18,6 +18,7 @@ enum FormTwigScope: int
 
     public function setting(): string
     {
+        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext -- PHPCompatibility 9 does not recognize enum instance methods.
         return match ($this) {
             self::HtmlBlocks => 'allowLegacyHtmlBlockTwig',
             self::ManualRecipients => 'allowLegacyManualRecipientTwig',
@@ -33,11 +34,13 @@ enum FormTwigScope: int
 
     public function enabled(int $scopes): bool
     {
+        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext -- PHPCompatibility 9 does not recognize enum instance methods.
         return (bool) ($scopes & $this->value);
     }
 
     public function render(Form $form, string $source, array $context, ?IsolatedTwig $legacy = null): string
     {
+        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext -- PHPCompatibility 9 does not recognize enum instance methods.
         return $form->allowsLegacyTwig($this) && !BasicTwig::isBasic($source)
             ? ($legacy ?? new IsolatedTwig())->render($source, $context)
             : FormTemplateTwig::render($source, $context);

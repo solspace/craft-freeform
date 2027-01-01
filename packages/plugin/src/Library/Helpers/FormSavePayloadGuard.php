@@ -45,6 +45,10 @@ final class FormSavePayloadGuard
             if (null !== $errors) {
                 return $errors;
             }
+
+            if ($isAdmin && property_exists($general, 'allowHtmlEmbeds') && !\is_bool($general->allowHtmlEmbeds)) {
+                return ['errors' => ['form' => ['general' => ['allowHtmlEmbeds' => ['Choose whether to allow HTML embeds.']]]]];
+            }
         }
 
         // Enabling the embed creates a public URL. Form editors can continue

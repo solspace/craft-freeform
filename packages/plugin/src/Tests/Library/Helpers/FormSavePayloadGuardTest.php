@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Tests\Library\Helpers;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Solspace\Freeform\Library\Exceptions\FormSaveRejectedException;
 use Solspace\Freeform\Library\Helpers\FormSavePayloadGuard;
@@ -32,6 +33,18 @@ class FormSavePayloadGuardTest extends TestCase
             ['errors' => ['form' => ['general' => ['previewJsUrls' => ['Enter absolute HTTPS asset URLs without credentials or fragments, one per line.']]]]],
             $errors,
         );
+    }
+
+    #[TestWith(['false'])]
+    #[TestWith(['true'])]
+    #[TestWith([null])]
+    public function testAdminEmbedSettingRequiresABoolean(mixed $value): void
+    {
+        $data = $this->payload(['allowHtmlEmbeds' => $value]);
+
+        $errors = FormSavePayloadGuard::guard($data, true, $this->existing());
+
+        self::assertSame(['Choose whether to allow HTML embeds.'], $errors['errors']['form']['general']['allowHtmlEmbeds']);
     }
 
     public function testNonStringPreviewUrlIsRejectedWithError(): void

@@ -1,29 +1,28 @@
 import { LightSwitch } from "@components/elements/lightswitch/lightswitch";
+import { ReviewField } from "@components/form-controls/review-field";
+import type { ControlType } from "@components/form-controls/types";
 import config from "@config/freeform/freeform.config";
 import type { Property } from "@ff-client/types/properties";
 import translate from "@ff-client/utils/translations";
 import { createElement } from "react";
-
-type Props = {
-  property: Property;
-  value: unknown;
-  updateValue: (value: string | boolean) => void;
-  errors?: string[];
-};
 
 export const RedirectSecurityField = ({
   property,
   value,
   updateValue,
   errors,
-}: Props) => {
-  const { canManageRedirectTwig, advancedSaveRedirectTwigEnabled } =
-    config.metadata.freeform;
+  autoFocus = false,
+}: ControlType<Property>) => {
+  const {
+    canManageRedirectTwig,
+    canManageHtmlEmbeds,
+    advancedSaveRedirectTwigEnabled,
+  } = config.metadata.freeform;
   const id = property.handle;
   const isOrigins = id === "returnUrlAllowedOrigins";
   const isEnabled = !isOrigins && value === true;
   const canEdit =
-    canManageRedirectTwig &&
+    (id === "allowHtmlEmbeds" ? canManageHtmlEmbeds : canManageRedirectTwig) &&
     (id !== "allowAdvancedSaveRedirectTwig" ||
       advancedSaveRedirectTwigEnabled ||
       isEnabled);
@@ -34,7 +33,7 @@ export const RedirectSecurityField = ({
     ? `${instructionsId} ${errorsId}`
     : instructionsId;
 
-  return (
+  const field = (
     <div
       className={`ff-admin-control ff-admin-control--${isOrigins ? "origins" : "switch"}`}
       id={`${id}-field`}
@@ -99,4 +98,6 @@ export const RedirectSecurityField = ({
       </div>
     </div>
   );
+
+  return <ReviewField active={autoFocus}>{field}</ReviewField>;
 };

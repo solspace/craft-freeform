@@ -6,7 +6,7 @@ import { OptionSampleArea } from "@editor/builder/sample-data/sample-data.styles
 import { SampleDataDefault } from "@editor/builder/sample-data/sample-data-default";
 import { SampleDataOptions } from "@editor/builder/sample-data/sample-data-options";
 import { RedirectSecurityField } from "@editor/builder/tabs/form-settings/redirect-security-field";
-import { useAppDispatch } from "@editor/store";
+import { useAppDispatch, useAppSelector } from "@editor/store";
 import { useValueUpdateGenerator } from "@editor/store/hooks/value-update-generator";
 import { type Field, fieldActions } from "@editor/store/slices/layout/fields";
 import { useTranslations } from "@editor/store/slices/translations/translations.hooks";
@@ -37,6 +37,10 @@ export const FieldComponent: React.FC<Props> = ({
   autoFocus,
 }) => {
   const dispatch = useAppDispatch();
+  const allowAdvancedFieldTwig = useAppSelector(
+    (state) =>
+      state.form?.settings?.general?.allowLegacyFieldAttributeTwig === true,
+  );
   const { getTranslation, updateTranslation, canUseTranslationValue } =
     useTranslations(field);
 
@@ -67,6 +71,10 @@ export const FieldComponent: React.FC<Props> = ({
   const focusReview =
     reviewParams.get("ffField") === field.uid &&
     reviewParams.get("ffFocus") === property.handle;
+  const checkPlaceholderTwig =
+    property.handle === "placeholder" &&
+    property.type === PropertyType.String &&
+    !allowAdvancedFieldTwig;
 
   if (property.flags?.includes("admin-sensitive")) {
     return (
@@ -123,7 +131,14 @@ export const FieldComponent: React.FC<Props> = ({
       }
       autoFocus={autoFocus && !focusReview}
       value={canUseTranslationValue(property) ? translationEnabledValue : value}
-      property={property}
+      property={
+        checkPlaceholderTwig
+          ? {
+              ...property,
+              flags: [...(property.flags ?? []), "twig-diagnostics:sandbox"],
+            }
+          : property
+      }
       updateValue={generateUpdateHandler(property)}
       errors={field.errors?.[property.handle]}
       context={field}

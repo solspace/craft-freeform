@@ -8,7 +8,6 @@ import { FieldList } from "@editor/builder/tabs/layout/field-list/field-list";
 import { Grid } from "@editor/builder/tabs/layout/layout.styles";
 import { TabsNavigation } from "@editor/builder/tabs/tabs.navigation";
 import {
-  FormName,
   HeaderRow,
   Heading,
   HistoryButton,
@@ -653,9 +652,7 @@ export function WizardBuilder({
                 data-builder-target="name"
                 title={draft.name || translate("Create a new Form")}
               >
-                <FormName>
-                  {draft.name || translate("Create a new Form")}
-                </FormName>
+                {draft.name || translate("Create a new Form")}
               </Heading>
               <TabsNavigation
                 previewActive={tabs.findIndex(

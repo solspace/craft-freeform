@@ -15,16 +15,23 @@ import {
   useListNavigation,
   useRole,
 } from "@floating-ui/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  createElement,
+  type MouseEventHandler,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { matchPath, NavLink, useLocation } from "react-router-dom";
 import { fitTabs } from "./tabs.overflow";
 import {
-  BuilderTabLabel,
-  MoreButton,
+  NavigationTabs,
   OverflowMenu,
   TabMeasurements,
   TabsRegion,
-  TabsWrapper,
 } from "./tabs.styles";
 
 export type BuilderTab = {
@@ -34,14 +41,55 @@ export type BuilderTab = {
   errors?: boolean;
 };
 
+function TabLabel({
+  label,
+  selected = false,
+  more = false,
+}: {
+  label: string;
+  selected?: boolean;
+  more?: boolean;
+}) {
+  // Craft exposes selected as a read-only property backed by this attribute.
+  const setTab = useCallback(
+    (tab: HTMLElement | null) => {
+      tab?.toggleAttribute("selected", selected);
+    },
+    [selected],
+  );
+
+  return createElement(
+    "craft-tab",
+    { ref: setTab },
+    label,
+    more && (
+      <Chevron
+        slot="suffix"
+        aria-hidden="true"
+        width="10"
+        height="6"
+        viewBox="4.5 7.5 15 9"
+        strokeWidth="2.25"
+      />
+    ),
+  );
+}
+
 export function TabsNavigation({
   tabs,
   previewActive,
+  overflowLink,
 }: {
   tabs: BuilderTab[];
   previewActive?: number;
+  overflowLink?: {
+    href: string;
+    label: string;
+    onClick: MouseEventHandler<HTMLElement>;
+  };
 }) {
   const tabCount = tabs.length;
+  const reserveMore = Boolean(overflowLink);
   const { pathname } = useLocation();
   const active =
     previewActive ??
@@ -77,6 +125,7 @@ export function TabsNavigation({
         available,
         moreWidth + gap,
         active,
+        reserveMore,
       );
       setVisible((previous) =>
         previous.join() === next.join() ? previous : next,
@@ -100,12 +149,13 @@ export function TabsNavigation({
       window.removeEventListener("resize", measure);
       document.fonts?.removeEventListener("loadingdone", measure);
     };
-  }, [active, tabCount]);
+  }, [active, tabCount, reserveMore]);
 
   const overflow = tabs.filter((_, index) => !visible.includes(index));
+  const hasMore = overflow.length > 0 || reserveMore;
   useEffect(() => {
-    if (!overflow.length) setOpen(false);
-  }, [overflow.length]);
+    if (!hasMore) setOpen(false);
+  }, [hasMore]);
 
   const { refs, floatingStyles, context } = useFloating({
     open,
@@ -131,7 +181,7 @@ export function TabsNavigation({
 
   return (
     <TabsRegion ref={region} data-wizard-tour="tabs">
-      <TabsWrapper className="main-tabs">
+      <NavigationTabs>
         {tabs.map((tab, index) =>
           visible.includes(index) ? (
             previewActive !== undefined ? (
@@ -143,12 +193,9 @@ export function TabsNavigation({
                   index === active && "active",
                   tab.errors && "errors",
                 )}
-                title={tab.label}
                 data-builder-tab={tab.to}
               >
-                <BuilderTabLabel data-label={tab.label}>
-                  <span>{tab.label}</span>
-                </BuilderTabLabel>
+                <TabLabel label={tab.label} selected={index === active} />
               </button>
             ) : (
               <NavLink
@@ -156,17 +203,16 @@ export function TabsNavigation({
                 to={tab.to}
                 end={tab.end}
                 className={classes(tab.errors && "errors")}
-                title={tab.label}
               >
-                <BuilderTabLabel data-label={tab.label}>
-                  <span>{tab.label}</span>
-                </BuilderTabLabel>
+                {({ isActive }) => (
+                  <TabLabel label={tab.label} selected={isActive} />
+                )}
               </NavLink>
             )
           ) : null,
         )}
-        {overflow.length > 0 && (
-          <MoreButton
+        {hasMore && (
+          <button
             ref={refs.setReference}
             type="button"
             className={classes(overflow.some((tab) => tab.errors) && "errors")}
@@ -174,35 +220,21 @@ export function TabsNavigation({
               "aria-controls": open ? menuId : undefined,
             })}
           >
-            <span>{translate("More")}</span>
-            <Chevron
-              width="10"
-              height="6"
-              viewBox="4.5 7.5 15 9"
-              strokeWidth="2.25"
-            />
-          </MoreButton>
+            <TabLabel label={translate("More")} more />
+          </button>
         )}
-      </TabsWrapper>
+      </NavigationTabs>
       <TabMeasurements ref={measurements} aria-hidden="true" inert>
         {tabs.map((tab) => (
-          <span key={tab.to} className={classes(tab.errors && "errors")}>
-            <BuilderTabLabel data-label={tab.label}>
-              <span>{tab.label}</span>
-            </BuilderTabLabel>
+          <span key={tab.to}>
+            <TabLabel label={tab.label} />
           </span>
         ))}
-        <span className={classes(tabs.some((tab) => tab.errors) && "errors")}>
-          <span>{translate("More")}</span>
-          <Chevron
-            width="10"
-            height="6"
-            viewBox="4.5 7.5 15 9"
-            strokeWidth="2.25"
-          />
+        <span>
+          <TabLabel label={translate("More")} more />
         </span>
       </TabMeasurements>
-      {open && overflow.length > 0 && (
+      {open && hasMore && (
         <FloatingPortal>
           <FloatingFocusManager
             context={context}
@@ -231,6 +263,24 @@ export function TabsNavigation({
                   {tab.errors && <span data-icon="alert" aria-hidden="true" />}
                 </NavLink>
               ))}
+              {overflowLink && (
+                <a
+                  ref={(node) => {
+                    listRef.current[overflow.length] = node;
+                  }}
+                  href={overflowLink.href}
+                  role="menuitem"
+                  tabIndex={focusIndex === overflow.length ? 0 : -1}
+                  {...getItemProps({
+                    onClick: (event) => {
+                      setOpen(false);
+                      overflowLink.onClick(event);
+                    },
+                  })}
+                >
+                  {overflowLink.label}
+                </a>
+              )}
             </OverflowMenu>
           </FloatingFocusManager>
         </FloatingPortal>

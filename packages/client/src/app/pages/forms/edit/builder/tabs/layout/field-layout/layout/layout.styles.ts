@@ -2,13 +2,15 @@ import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
 import { animated } from "@react-spring/web";
 import styled from "styled-components";
 
+export const fieldLayoutBleed = "18px";
+
 export const PageFieldLayoutWrapper = styled.div`
   position: relative;
 
   display: flex;
   flex-direction: column;
 
-  margin: 0 -18px;
+  margin-inline: calc(-1 * ${fieldLayoutBleed});
 `;
 
 export const DropZone = styled(animated.div)`

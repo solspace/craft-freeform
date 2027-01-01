@@ -6,12 +6,11 @@ import { searchSelectors } from "@editor/store/slices/search/search.selectors";
 import { useFetchForms } from "@ff-client/queries/field-forms";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
-import { useId, useState } from "react";
+import { createElement, useId, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { useSelectSearchedForms } from "../../hooks/use-select-searched-fields";
 
-import ChevronIcon from "./chevron";
 import { FormBlock } from "./form-block";
 import {
   FormFieldsChevron,
@@ -55,7 +54,10 @@ export const FormsFields: React.FC = () => {
         >
           {translate("Fields from other Forms")}
           <FormFieldsChevron aria-hidden="true">
-            <ChevronIcon />
+            {createElement("craft-icon", {
+              name: "chevron-right",
+              variant: "solid",
+            })}
           </FormFieldsChevron>
         </FormFieldsToggle>
       </FormFieldsTitle>

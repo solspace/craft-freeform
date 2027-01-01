@@ -1,3 +1,4 @@
+import { builderPanePadding } from "@editor/builder/builder.styles";
 import { scrollBar } from "@ff-client/styles/mixins";
 import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
 import type { FMTestStatus } from "@ff-client/types/form-monitor";
@@ -6,8 +7,7 @@ import styled from "styled-components";
 export const ResultsWrapper = styled.div`
   flex: 1;
   background: light-dark(${colors.white}, ${colors.surface});
-  padding: ${spacings.xl};
-  padding-block-start: var(--freeform-builder-padding-block, calc(var(--c-spacing-lg) + var(--c-spacing-md)));
+  ${builderPanePadding};
   overflow-y: auto;
   width: calc(100% - 300px);
   ${scrollBar};

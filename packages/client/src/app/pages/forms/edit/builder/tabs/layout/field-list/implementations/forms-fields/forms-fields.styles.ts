@@ -51,15 +51,15 @@ export const FormFieldsChevron = styled.span`
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 12px;
-  height: 12px;
-  opacity: 0.7;
+  width: 1rem;
+  height: 1rem;
+  font-size: 1rem;
+  color: var(--c-text-default);
   transition: transform 0.15s ease;
 
-  svg {
+  craft-icon {
     display: block;
-    fill: currentColor;
-    height: 12px;
+    font-size: inherit;
   }
 
   [aria-expanded="true"] > & {

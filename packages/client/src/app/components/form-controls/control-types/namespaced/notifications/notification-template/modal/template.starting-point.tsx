@@ -1,7 +1,7 @@
+import { Dropdown } from "@components/elements/custom-dropdown/dropdown";
 import { useModal } from "@components/modals/modal.context";
-import { dropdownControl } from "@ff-client/styles/craft6";
 import translate from "@ff-client/utils/translations";
-import { useId, useState } from "react";
+import { createElement, useState } from "react";
 import styled from "styled-components";
 import type { TinyMCE } from "tinymce";
 
@@ -17,6 +17,13 @@ const pickFields = (source: PushState): TemplateSampleFields =>
     fields.map((field) => [field, source[field] || ""]),
   ) as TemplateSampleFields;
 
+const sampleIcons: Record<string, string> = {
+  "team-notification": "users",
+  "visitor-confirmation": "envelope-circle-check",
+  "booking-request": "calendar-days",
+  "support-request": "life-ring",
+};
+
 type Props = {
   defaults: NotificationTemplateDefaults;
   value: PushState;
@@ -24,7 +31,6 @@ type Props = {
 };
 
 export function TemplateStartingPoint({ defaults, value, onChange }: Props) {
-  const id = useId();
   const { confirm } = useModal();
   const [selected, setSelected] = useState("");
   const [baseline, setBaseline] = useState(() => pickFields(defaults));
@@ -33,11 +39,16 @@ export function TemplateStartingPoint({ defaults, value, onChange }: Props) {
       id: "",
       name: translate("Default template"),
       fields: pickFields(defaults),
+      icon: "file-lines",
     },
-    ...(defaults.samples || []),
+    ...(defaults.samples ?? []).map((sample) => ({
+      ...sample,
+      icon: sampleIcons[sample.id] ?? "envelope",
+    })),
   ];
 
   const choose = (sampleId: string) => {
+    if (sampleId === selected) return;
     const option = options.find((option) => option.id === sampleId);
     if (!option) return;
     const apply = () => {
@@ -77,18 +88,21 @@ export function TemplateStartingPoint({ defaults, value, onChange }: Props) {
 
   return (
     <Picker>
-      <label htmlFor={id}>{translate("Start from")}</label>
-      <StyledSelect
-        id={id}
+      <span>{translate("Start from")}</span>
+      <TemplateDropdown
+        ariaLabel={translate("Start from")}
+        showSelectedIcon
         value={selected}
-        onChange={(event) => choose(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.name}
-          </option>
-        ))}
-      </StyledSelect>
+        onChange={choose}
+        options={options.map(({ id, name, icon }) => ({
+          value: id,
+          label: name,
+          icon: createElement("craft-icon", {
+            name: icon,
+            "aria-hidden": true,
+          }),
+        }))}
+      />
     </Picker>
   );
 }
@@ -100,13 +114,9 @@ const Picker = styled.div`
   gap: 5px;
   margin-bottom: 16px;
 
-  > label { font-weight: 700; }
+  > span { font-weight: 700; }
 `;
 
-const StyledSelect = styled.select`
-  ${dropdownControl};
+const TemplateDropdown = styled(Dropdown)`
   width: min(100%, 32rem);
-  max-width: 100%;
-  padding-inline: var(--c-input-spacing-inline);
-  padding-block: var(--c-input-spacing-block, 5px);
 `;

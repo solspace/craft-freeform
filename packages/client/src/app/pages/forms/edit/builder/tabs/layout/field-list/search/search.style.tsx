@@ -13,6 +13,8 @@ export const SearchBlock = styled.div`
 `;
 
 export const SearchBar = styled.input`
+  --c-input-fill: var(--freeform-builder-sidebar-input-fill);
+
   padding-inline: 30px 8px !important;
 
   border-radius: var(--c-form-control-radius);

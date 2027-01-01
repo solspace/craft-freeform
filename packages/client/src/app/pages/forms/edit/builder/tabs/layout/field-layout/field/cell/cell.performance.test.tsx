@@ -3,6 +3,7 @@ import context, {
   FocusType,
 } from "@editor/store/slices/context";
 import type { Field } from "@editor/store/slices/layout/fields";
+import { Fields } from "@ff-client/types/field.classes";
 import { configureStore } from "@reduxjs/toolkit";
 import DOMPurify from "dompurify";
 import { act } from "react";
@@ -123,6 +124,33 @@ it("only rerenders the old and new selected field in a 145-field layout", async 
   await act(async () => root!.render(view()));
   expect(fixture.preview).not.toHaveBeenCalled();
 }, 20000);
+
+it("keeps a Layout dropdown inside a native Craft select with the selected option", async () => {
+  fixture.fieldType = "dropdown";
+  fixture.markup =
+    '<select slot="input"><option selected>General</option></select>';
+  const store = configureStore({ reducer: { context } });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const field = {
+    uid: "dropdown",
+    typeClass: Fields.Dropdown,
+    properties: { label: "Enquiry topic" },
+  } as Field;
+  await act(async () =>
+    root!.render(
+      <Provider store={store}>
+        <FieldCell field={field} />
+      </Provider>,
+    ),
+  );
+
+  expect(
+    host.querySelector<HTMLSelectElement>('craft-select > select[slot="input"]')
+      ?.value,
+  ).toBe("General");
+});
 
 it("runs spinner animations only while a field preview is loading", async () => {
   const store = configureStore({ reducer: { context } });

@@ -15,11 +15,10 @@ export const FieldListWrapper = styled(animated.div)`
   overflow-x: hidden;
 
   height: 100%;
-  background: var(--c-surface-default);
   ${scrollBar};
 
   > ${FieldGroupWrapper}:has(+ :is(${FieldGroupWrapper}, ${FormFieldsWrapper})) {
-    margin-block-end: var(--c-spacing-md);
+    margin-block-end: calc(var(--c-spacing-md) + 5px);
   }
 
   &.fields-disabled {

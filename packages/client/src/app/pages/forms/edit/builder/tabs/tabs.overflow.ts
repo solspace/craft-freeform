@@ -4,9 +4,11 @@ export function fitTabs(
   available: number,
   moreWidth: number,
   active: number,
+  reserveMore = false,
 ): number[] {
   if (!widths.length) return [];
-  if (widths.reduce((sum, width) => sum + width, 0) <= available)
+  const minimumWidth = widths.reduce((sum, width) => sum + width, 0);
+  if (minimumWidth + (reserveMore ? moreWidth : 0) <= available)
     return widths.map((_, index) => index);
 
   const current = Math.max(0, Math.min(active, widths.length - 1));

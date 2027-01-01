@@ -8,15 +8,28 @@ import {
 import FormInstructions from "@components/form-controls/instructions";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
+import styled from "styled-components";
 
 import type { InputControl } from "../template.modal.types";
+
+const Toggle = styled(CheckboxWrapper)`
+  align-items: start;
+  column-gap: var(--ff-switch-label-gap);
+
+  label {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--c-size-switch-height, 1.5rem);
+    color: var(--c-text-default);
+  }
+`;
 
 export const BooleanInput: FC<InputControl> = (props) => {
   const { value, label, handle, instructions, onChange } = props;
 
   return (
     <ControlBlock {...props} label={undefined} instructions={undefined}>
-      <CheckboxWrapper>
+      <Toggle>
         <CheckboxItem>
           <LightSwitch
             label={translate(label)}
@@ -28,7 +41,7 @@ export const BooleanInput: FC<InputControl> = (props) => {
           <label htmlFor={handle}>{translate(label)}</label>
           <FormInstructions instructions={instructions} />
         </TextWrapper>
-      </CheckboxWrapper>
+      </Toggle>
     </ControlBlock>
   );
 };

@@ -8,7 +8,7 @@ export const EmbedContent = styled.div`
 `;
 
 export const EmbedSetting = styled.div`
-  margin-bottom: var(--c-spacing-lg);
+  margin-block-end: calc(var(--c-spacing-lg) + var(--c-spacing-md));
 `;
 
 export const Description = styled.p`
@@ -58,10 +58,16 @@ export const CodeBlock = styled.div`
 `;
 
 export const CopyFeedback = styled.div`
-  min-height: 1.5em;
-  margin-top: var(--c-spacing-xs);
   color: var(--c-text-quiet);
   font-size: var(--c-text-sm);
+
+  &:not(:empty) {
+    margin-block-start: var(--c-spacing-xs);
+  }
+
+  & + ${CodeLabel} {
+    margin-block-start: var(--c-spacing-lg);
+  }
 `;
 
 export const HelpSection = styled.section`

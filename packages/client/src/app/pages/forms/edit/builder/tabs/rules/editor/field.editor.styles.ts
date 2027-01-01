@@ -1,5 +1,5 @@
+import { builderPanePadding } from "@editor/builder/builder.styles";
 import { scrollBar } from "@ff-client/styles/mixins";
-import { spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const RulesEditorWrapper = styled.div`
@@ -9,8 +9,7 @@ export const RulesEditorWrapper = styled.div`
   min-width: 0;
 
   background: var(--freeform-builder-canvas, var(--c-surface-default));
-  padding: ${spacings.xl};
-  padding-block-start: var(--freeform-builder-padding-block, calc(var(--c-spacing-lg) + var(--c-spacing-md)));
+  ${builderPanePadding};
 
   overflow-x: hidden;
   overflow-y: auto;

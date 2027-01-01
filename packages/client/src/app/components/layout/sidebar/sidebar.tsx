@@ -50,7 +50,9 @@ type WrapperProps = {
 
 export const sidebarPadding = css`
   padding-block: var(--freeform-builder-padding-block, calc(var(--c-spacing-lg) + var(--c-spacing-md)));
-  padding-inline: var(--freeform-sidebar-padding-inline, calc(var(--c-spacing-md) + var(--c-spacing-sm)));
+  --sidebar-padding-inline: var(--freeform-sidebar-padding-inline, calc(var(--c-spacing-md) + var(--c-spacing-sm)));
+  padding-inline: var(--freeform-sidebar-padding-start, var(--sidebar-padding-inline))
+    var(--sidebar-padding-inline);
 `;
 
 export const Sidebar = styled.div<WrapperProps>`
@@ -69,6 +71,6 @@ export const Sidebar = styled.div<WrapperProps>`
 
   overflow-y: auto;
 
-  --background-color: var(--c-surface-default);
+  --background-color: var(--freeform-builder-sidebar-surface, var(--c-surface-default));
   --margins: -18px;
 `;

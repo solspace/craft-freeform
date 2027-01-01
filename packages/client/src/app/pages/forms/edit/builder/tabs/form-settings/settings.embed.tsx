@@ -73,17 +73,17 @@ export const FormEmbed: React.FC = () => {
             name={copyStatus[key] === "copied" ? "check" : "copy"}
             aria-hidden="true"
           />
-          {translate(copyStatus[key] === "copied" ? "Copied" : "Copy code")}
+          <span aria-live="polite">
+            {translate(copyStatus[key] === "copied" ? "Copied" : "Copy code")}
+          </span>
         </button>
       </CodeBlock>
       <CopyFeedback role="status" aria-live="polite">
-        {copyStatus[key] === "copied"
-          ? translate("Copied")
-          : copyStatus[key] === "failed"
-            ? translate(
-                "Could not copy automatically. Select and copy the code above.",
-              )
-            : null}
+        {copyStatus[key] === "failed"
+          ? translate(
+              "Could not copy automatically. Select and copy the code above.",
+            )
+          : null}
       </CopyFeedback>
     </>
   );

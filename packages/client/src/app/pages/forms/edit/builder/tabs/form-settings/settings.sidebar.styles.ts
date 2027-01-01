@@ -19,6 +19,15 @@ export const SectionLink = styled.button.attrs({ type: "button" })`
   border-radius: ${borderRadius.lg};
 
   ${sidebarItem};
+
+  &.twig-enabled:not(.active, .errors) {
+    color: var(--c-color-warning-on-normal);
+    background: var(--c-color-warning-fill-normal);
+
+    &:hover {
+      background: color-mix(in srgb, currentColor 9%, var(--c-color-warning-fill-normal));
+    }
+  }
 `;
 
 export const SectionIcon = styled.div`
@@ -34,7 +43,8 @@ export const SectionIcon = styled.div`
 export const SidebarSeperator = styled.div`
   border-bottom: 1px solid var(--c-color-neutral-border-quiet);
   margin-block: var(--c-spacing-lg);
-  margin-inline: calc(-1 * var(--freeform-sidebar-padding-inline));
+  margin-inline: calc(-1 * var(--freeform-sidebar-padding-start))
+    calc(-1 * var(--freeform-sidebar-padding-inline));
 `;
 
 export const SidebarMeta = styled.p`

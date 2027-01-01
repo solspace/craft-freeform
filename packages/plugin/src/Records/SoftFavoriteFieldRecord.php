@@ -3,6 +3,7 @@
 namespace Solspace\Freeform\Records;
 
 use CraftCms\Cms\Shared\Concerns\HasUid;
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Persistence\SoftRecord;
 use Solspace\Freeform\Models\Eloquent\FavoriteFieldRepository;
 
@@ -43,7 +44,7 @@ class SoftFavoriteFieldRecord extends SoftRecord
     public function rules(): array
     {
         return [
-            [['label'], 'unique'],
+            [['label'], 'unique', 'message' => Freeform::t('A favorite with this name already exists. Enter a different name.')],
         ];
     }
 

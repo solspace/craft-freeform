@@ -27,6 +27,7 @@ export const SampleTokenWrapper = styled.div<{ $multiline: boolean }>`
   .tagify {
     width: 100%;
     min-height: 34px;
+    background-color: var(--c-input-fill, var(--input-bg, #fbfcfe));
   }
   .tagify__input {
     display: block;

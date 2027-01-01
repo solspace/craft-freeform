@@ -1,28 +1,32 @@
-import { ApiErrorsBlock } from "@components/errors/api-errors";
-import { ControlWrapper } from "@components/form-controls/control.styles";
 import StringInput from "@components/form-controls/control-types/string/string";
-import { LoadingText } from "@components/loaders/loading-text/loading-text";
 import type { RootState } from "@editor/store";
 import type { Field } from "@editor/store/slices/layout/fields";
 import { useSiteContext } from "@ff-client/contexts/site/site.context";
 import type { FieldType } from "@ff-client/types/fields";
 import { PropertyType } from "@ff-client/types/properties";
-import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { ButtonContainer, FavoriteFormWrapper } from "./favorite.form.styles";
 import type { FavoriteMutationResult } from "./favorite.queries";
 
 type Props = {
+  id: string;
+  active: boolean;
   field: Field;
   type: FieldType;
   mutation: FavoriteMutationResult;
 };
 
-export const FavoriteForm: React.FC<Props> = ({ field, type, mutation }) => {
+export const FavoriteForm: React.FC<Props> = ({
+  id,
+  active,
+  field,
+  type,
+  mutation,
+}) => {
   const [label, setLabel] = useState("");
 
   const { current: currentSite } = useSiteContext();
@@ -35,55 +39,73 @@ export const FavoriteForm: React.FC<Props> = ({ field, type, mutation }) => {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: We only want to reset the label when the field changes, not when the type changes
   useEffect(() => {
-    setLabel(translatedLabel || type?.name);
-    mutation.reset();
+    setLabel(translatedLabel || type?.name || "");
   }, [field.uid, type?.name]);
+  const messages = mutation.error?.errors?.favorites?.name;
+  const errors = mutation.isError
+    ? Array.isArray(messages) && messages.length
+      ? (messages as string[])
+      : [translate("Could not save the favorite. Try again.")]
+    : undefined;
+  const canSave = !!label.trim() && !mutation.isPending && !mutation.isSuccess;
+  const save = (): void => {
+    if (canSave) mutation.mutate({ label, field, type });
+  };
 
   return (
-    <FavoriteFormWrapper>
-      <ControlWrapper>
+    <FavoriteFormWrapper
+      onKeyDown={(event) => {
+        if (
+          event.key === "Enter" &&
+          event.target instanceof HTMLInputElement &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          save();
+        }
+      }}
+    >
+      <div aria-live="polite">
         <StringInput
           property={{
             label: translate("Create a favorite"),
-            handle: field.properties?.handle,
-            flags: [],
+            handle: id,
+            flags: mutation.isPending ? ["readonly"] : [],
             placeholder: translatedLabel,
             type: PropertyType.String,
           }}
+          autoFocus={active && !mutation.isPending && !mutation.isSuccess}
           value={label}
-          updateValue={(value) => setLabel(value)}
-        />
-      </ControlWrapper>
-      <ButtonContainer>
-        <button
-          type="button"
-          disabled={mutation.isPending}
-          className={classes(
-            "btn fullwidth",
-            !mutation.isSuccess && "submit",
-            mutation.isPending && "disabled",
-          )}
-          onClick={() => {
-            mutation.mutate({ label, field, type });
+          errors={errors}
+          updateValue={(value) => {
+            if (mutation.isSuccess || mutation.isError) mutation.reset();
+            setLabel(value);
           }}
-        >
-          <LoadingText
-            spinner
-            loading={mutation.isPending}
-            loadingText="Saving"
-          >
-            {translate(mutation.isSuccess ? "Saved!" : "Favorite")}
-          </LoadingText>
-        </button>
-      </ButtonContainer>
-
-      {mutation.isError && (
-        <ApiErrorsBlock
-          category="favorites"
-          handle="name"
-          error={mutation.error}
         />
-      )}
+      </div>
+
+      <ButtonContainer>
+        {createElement(
+          "craft-button",
+          {
+            type: "button",
+            variant: mutation.isSuccess ? "fill" : "primary",
+            icon: mutation.isSuccess ? "check" : undefined,
+            "aria-live": "polite",
+            disabled: !canSave,
+            loading: mutation.isPending,
+            onClick: save,
+          },
+          translate(
+            mutation.isSuccess
+              ? "Saved!"
+              : mutation.isPending
+                ? "Saving"
+                : "Favorite",
+          ),
+        )}
+      </ButtonContainer>
     </FavoriteFormWrapper>
   );
 };

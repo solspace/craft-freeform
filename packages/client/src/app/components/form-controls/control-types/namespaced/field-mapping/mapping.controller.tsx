@@ -1,6 +1,7 @@
 import { Dropdown } from "@components/elements/custom-dropdown/dropdown";
 import { HelpText } from "@components/elements/help-text";
 import { TwigWarning } from "@components/form-controls/twig-warning";
+import { useAppSelector } from "@editor/store";
 import {
   type FieldMapping,
   TargetFieldType,
@@ -36,6 +37,10 @@ export const FieldMappingController: React.FC<Props> = ({
   query = "",
   updateValue,
 }) => {
+  const allowLegacyTwig = useAppSelector(
+    (state) =>
+      state.form?.settings?.general?.allowLegacyIntegrationMappingTwig === true,
+  );
   const update = useCallback(
     (
       sourceId: string | number,
@@ -162,7 +167,7 @@ export const FieldMappingController: React.FC<Props> = ({
                   }}
                 />
               )}
-              {map.type === TargetFieldType.Custom && (
+              {map.type === TargetFieldType.Custom && !allowLegacyTwig && (
                 <TwigWarning
                   source={map.value}
                   context="sandbox"

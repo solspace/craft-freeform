@@ -1,5 +1,4 @@
 import { primaryEditorButton } from "@ff-client/styles/craft6";
-import { errorAlert } from "@ff-client/styles/mixins";
 import { borderRadius, spacings } from "@ff-client/styles/variables";
 import styled, { css } from "styled-components";
 
@@ -16,8 +15,9 @@ export const TabWrapper = styled.nav`
 `;
 
 export const HeaderRow = styled.div`
+  --freeform-builder-header-text-lift: 3px;
   display: grid;
-  grid-template: "heading tabs actions" 50px / 300px minmax(0, 1fr) max-content;
+  grid-template: "heading tabs actions" 50px / var(--freeform-builder-heading-width, 300px) minmax(0, 1fr) max-content;
   align-items: center;
   box-sizing: border-box;
   padding-inline: var(--cp-container-padding);
@@ -30,21 +30,46 @@ export const HeaderRow = styled.div`
 export const Heading = styled.h1`
   grid-area: heading;
   position: relative;
+  inset-block-start: calc(-1 * var(--freeform-builder-header-text-lift));
   margin: 0;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-`;
-
-export const FormName = styled.span`
   font-size: 18px;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold, 700);
   line-height: 1.2;
   color: var(--c-text-default);
+
+  @container builder-header (width > 760px) {
+    /* Align the heading with the bottom-aligned Craft tabs. */
+    inset-block-start: calc(6.5px - var(--freeform-builder-header-text-lift));
+  }
+`;
+
+export const FormHeading = styled(Heading)`
+  display: flex;
+  align-items: center;
+  gap: var(--c-spacing-md);
+
+  > span:first-child {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+`;
+
+export const FormColorDot = styled.span`
+  flex: none;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: var(--c-radius-full);
+  background-color: var(--c-color-neutral-border-normal);
 `;
 
 export const TabsRegion = styled.div`
+  --c-tab-padding-inline: var(--c-spacing-md);
+  --c-tabs-tab-gap: var(--c-spacing-sm);
   grid-area: tabs;
   position: relative;
   min-width: 0;
@@ -84,6 +109,10 @@ export const TabsWrapper = styled.div.attrs({ className: "freeform-tabs" })`
     color: var(--c-text-default);
     text-decoration: none;
 
+    > span {
+      translate: 0 calc(-1 * var(--freeform-builder-header-text-lift));
+    }
+
     &::after {
       content: '';
       position: absolute;
@@ -112,44 +141,70 @@ export const TabsWrapper = styled.div.attrs({ className: "freeform-tabs" })`
   }
 `;
 
-export const BuilderTabLabel = styled.span`
-  display: grid;
+export const BuilderTabsWrapper = styled(TabsWrapper)``;
 
-  &::after {
-    content: attr(data-label);
-    grid-area: 1 / 1;
-    visibility: hidden;
-    font-weight: var(--c-tab-font-weight-active, 600);
-    user-select: none;
-  }
+const nativeTabDimensions = css`
+  display: flex;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: var(--c-tabs-font-size, var(--c-text-base));
+  white-space: nowrap;
 
-  > span {
-    grid-area: 1 / 1;
-    text-align: center;
-  }
+  > craft-tab {
+    align-items: center;
+    box-sizing: border-box;
+    padding-block: calc(var(--c-tab-padding-block, 0.5em) - var(--freeform-builder-header-text-lift))
+      calc(var(--c-tab-padding-block, 0.5em) + var(--freeform-builder-header-text-lift));
 
-  /* Reserve the bold label's width so changing tabs doesn't move its neighbors. */
-  > span[aria-hidden] {
-    visibility: hidden;
-    font-weight: var(--c-tab-font-weight-active, 600);
-    user-select: none;
+    &::before {
+      translate: 0 calc(-1 * var(--freeform-builder-header-text-lift));
+    }
   }
 `;
 
-export const BuilderTabsWrapper = styled(TabsWrapper)``;
+export const NavigationTabs = styled.div.attrs({ className: "main-tabs" })`
+  display: flex;
+  align-self: end;
+  gap: var(--c-tabs-tab-gap);
+  /* Keep Craft's native tab height and seat its indicator on the header rule. */
+  margin-block-end: 1px;
+  /* Align the first label and indicator with the layout divider. */
+  margin-inline-start: calc(-1 * var(--c-tab-padding-inline));
 
-export const MoreButton = styled.button`
-  flex: 0 0 auto;
-  border: 0;
-  background: transparent;
-  color: var(--c-text-default);
-  cursor: pointer;
-  svg { flex-shrink: 0; }
+  && > a, && > button {
+    ${nativeTabDimensions}
+    position: relative;
+    padding: 0;
+    border: 0;
+    border-radius: var(--c-radius-md);
+    background: transparent;
+    color: var(--c-text-default);
+    text-decoration: none;
+
+    &:focus-visible {
+      outline: var(--c-focus-outline-width) solid var(--c-color-focus-outline);
+      outline-offset: calc(-1 * var(--c-focus-outline-width));
+    }
+
+    &.errors {
+      color: var(--c-color-danger-on-quiet);
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset-inline: var(--c-tab-padding-inline);
+        inset-block-end: var(--c-tab-indicator-inset-block-end, -1px);
+        block-size: var(--c-tab-indicator-block-size, 2px);
+        background: var(--c-color-danger-border-normal);
+        pointer-events: none;
+      }
+    }
+  }
 `;
 
 export const TabMeasurements = styled.div`
   display: flex;
-  gap: var(--freeform-builder-tab-gap);
+  gap: var(--c-tabs-tab-gap);
   position: absolute;
   width: 0;
   height: 0;
@@ -158,8 +213,7 @@ export const TabMeasurements = styled.div`
   inset-inline-start: 0;
   visibility: hidden;
   pointer-events: none;
-  > span { ${tabDimensions}; flex: 0 0 auto; }
-  > .errors { ${errorAlert}; }
+  > span { ${nativeTabDimensions}; }
 `;
 
 export const OverflowMenu = styled.div`
@@ -191,38 +245,125 @@ export const OverflowMenu = styled.div`
 
 export const SaveButtonWrapper = styled.div`
   --freeform-builder-action-height: var(--c-size-control-md);
+  --freeform-builder-action-gap: var(--c-spacing-md, 8px);
   grid-area: actions;
   margin-inline-start: 12px;
   display: flex;
   align-items: center;
   justify-self: end;
-  gap: var(--c-spacing-md, 8px);
+  gap: var(--freeform-builder-action-gap);
+`;
+
+export const AnimatedEditHistory = styled.div`
+  display: grid;
+  grid-template-columns: 0fr;
+  flex: none;
+  /* The strip owns its trailing gap so that it can collapse with the controls. */
+  margin-inline-end: calc(-1 * var(--freeform-builder-action-gap));
+  transition: grid-template-columns 320ms cubic-bezier(.22, 1, .36, 1);
+
+  &[data-visible="true"] {
+    grid-template-columns: 1fr;
+  }
+
+  > div {
+    display: flex;
+    justify-content: flex-end;
+    min-inline-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
+
+  craft-button-group {
+    --c-button-radius: var(--c-radius-full);
+    flex: none;
+    margin-inline-end: var(--freeform-builder-action-gap);
+    opacity: 0;
+    transform: scale(.88);
+    transition: opacity 180ms ease, transform 380ms cubic-bezier(.22, 1.55, .45, 1);
+
+    &[data-color="violet"] > craft-button {
+      border-color: var(--c-color-border-quiet);
+      color: var(--c-color-on-quiet);
+    }
+
+    > craft-badge::part(badge) {
+      border-radius: 0;
+    }
+
+    &:not([data-color]) {
+      --history-muted-fill: var(--c-color-neutral-fill-quiet);
+      --history-muted-border: var(--c-color-neutral-border-quiet);
+      --history-muted-color: var(--c-color-neutral-on-normal);
+
+      > craft-badge {
+        --c-badge-icon-color: var(--history-muted-color);
+        opacity: .5;
+
+        &::part(badge) {
+          background-color: var(--history-muted-fill);
+          border-color: var(--history-muted-border);
+          color: var(--history-muted-color);
+        }
+      }
+    }
+
+    > craft-button, > craft-badge, > craft-badge::part(badge) {
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+    }
+  }
+
+  &[data-visible="true"] craft-button-group {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, & craft-button-group, & craft-button, & craft-badge, & craft-badge::part(badge) {
+      transition: none;
+    }
+  }
 `;
 
 export const SaveButton = styled.button`
   && {
     ${primaryEditorButton}
+    --freeform-save-padding: var(--c-form-control-spacing-inline, 8px);
     box-sizing: border-box;
+    flex: none;
+    inline-size: calc(var(--freeform-save-label-width) + 2 * var(--freeform-save-padding) + 2px);
     height: var(--freeform-builder-action-height, 36px);
     min-height: var(--freeform-builder-action-height, 36px);
     padding-block: 0;
-    padding-inline: var(--c-form-control-spacing-inline, 8px);
+    padding-inline: var(--freeform-save-padding);
     border-radius: var(--c-form-control-radius);
     font-size: var(--c-text-base);
     font-weight: 600;
     line-height: var(--c-leading-normal);
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
-    > [data-save-state] { grid-area: 1 / 1; }
-    > [data-save-state="busy"] {
+    &[data-save-status="idle"] {
+      --freeform-save-padding: calc(var(--c-form-control-spacing-inline, 8px) + 2px);
+    }
+
+    > .save-button-label {
+      flex: none;
       display: inline-flex;
       align-items: center;
       gap: var(--c-spacing-sm);
-      visibility: hidden;
+      white-space: nowrap;
     }
-    &[aria-busy="true"] > [data-save-state="idle"] { visibility: hidden; }
-    &[aria-busy="true"] > [data-save-state="busy"] { visibility: visible; }
+
+    craft-icon {
+      --c-icon-size: 1em;
+      color: inherit;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: inline-size 350ms cubic-bezier(.25, 1.4, .45, 1);
+    }
 
     .save-spinner { display: inline-flex; inline-size: 1em; block-size: 1em; }
     .save-spinner svg { inline-size: 100%; block-size: 100%; }
@@ -301,33 +442,16 @@ export const HistoryButton = styled.button`
 export const SubmissionsShortcut = styled.a`
   display: inline-flex;
   align-items: center;
-  justify-self: start;
-  width: max-content;
-  font-size: 13px;
+  font-size: var(--c-text-base);
   white-space: nowrap;
-  gap: 4px;
+  min-block-size: var(--freeform-builder-action-height);
+  padding-inline: var(--c-spacing-sm);
+  color: var(--c-text-quiet);
   text-decoration: none;
 
-  box-sizing: border-box;
-  height: var(--freeform-builder-action-height);
-  padding: 0 10px;
-
-  border: 1px solid var(--c-color-neutral-border-quiet);
-  border-radius: var(--c-form-control-radius);
-  background: var(--c-color-neutral-fill-quiet);
-  color: var(--link-color);
-
-  &::after {
-    content: '→' / '';
-    padding-inline-start: var(--c-spacing-xs);
-  }
-
-  &:dir(rtl)::after { content: '←' / ''; }
-
   &:hover {
-    text-decoration: none;
-    border-color: var(--c-color-neutral-border-normal);
-    background: var(--c-color-neutral-fill-normal);
+    color: var(--c-text-link);
+    text-decoration: underline;
   }
 
   @container builder-header (max-width: 1100px) {

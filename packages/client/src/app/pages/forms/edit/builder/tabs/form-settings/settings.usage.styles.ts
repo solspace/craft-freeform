@@ -6,10 +6,9 @@ export const UsageContent = styled.div`
   flex-direction: column;
   gap: 22px;
   max-width: 1440px;
-  margin: 0 auto;
   min-width: 0;
 
-  h2 { margin: 0; font-size: 16px; line-height: 24px; }
+  .section-heading h2 { margin: 0; font-size: 16px; line-height: 24px; }
   h3 { margin: 0 0 10px; font-size: 14px; }
   p { margin: 4px 0 0; }
   .muted { color: ${colors.gray500}; font-size: 13px; line-height: 20px; }
@@ -26,7 +25,6 @@ export const UsageHeader = styled.div`
   gap: 16px;
   flex-wrap: wrap;
 
-  h1 { padding: 0; }
   .copy-action { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; white-space: nowrap; }
   .btn svg[data-freeform-icon] { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; line-height: 1; }

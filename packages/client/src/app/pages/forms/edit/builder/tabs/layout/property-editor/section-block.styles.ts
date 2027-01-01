@@ -4,11 +4,12 @@ import { spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
 export const SectionWrapper = styled.div`
-  --ff-section-heading-inset: var(--freeform-sidebar-padding-inline);
+  --ff-section-heading-inset: var(--freeform-sidebar-padding-start);
   display: flex;
   flex-direction: column;
 
   padding: 0 var(--freeform-sidebar-padding-inline) var(--c-spacing-lg);
+  padding-inline-start: var(--ff-section-heading-inset);
 
   overflow-y: auto;
   overflow-x: hidden;
@@ -34,7 +35,8 @@ export const SectionBlockHeading = styled.div`
   display: flex;
   align-items: center;
   gap: calc(var(--c-spacing-sm) + var(--c-spacing-xs));
-  margin-inline: calc(-1 * var(--ff-section-heading-inset, ${spacings.lg}));
+  margin-inline: calc(-1 * var(--ff-section-heading-inset, ${spacings.lg}))
+    calc(-1 * var(--freeform-sidebar-padding-inline, ${spacings.lg}));
   color: var(--c-text-quiet);
   font-size: var(--c-text-sm);
   font-weight: 700;

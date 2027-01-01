@@ -159,6 +159,13 @@ export const AttributesEditor: React.FC<Props> = ({
                         );
                       }}
                     />
+                    {checkFieldTwig && (
+                      <TwigWarning
+                        source={tag}
+                        context="sandbox"
+                        field="attributes"
+                      />
+                    )}
                   </Cell>
                   <Cell>
                     <Input
@@ -188,6 +195,13 @@ export const AttributesEditor: React.FC<Props> = ({
                         );
                       }}
                     />
+                    {checkFieldTwig && (
+                      <TwigWarning
+                        source={value}
+                        context="sandbox"
+                        field="attributes"
+                      />
+                    )}
                   </Cell>
 
                   <Cell $tiny>
@@ -208,15 +222,6 @@ export const AttributesEditor: React.FC<Props> = ({
               ))}
             </tbody>
           </TabularOptions>
-          {checkFieldTwig &&
-            currentAttributes.map(([tag, value], index) => (
-              <TwigWarning
-                key={index}
-                source={`${tag} ${value}`}
-                context="sandbox"
-                field="attributes"
-              />
-            ))}
         </AttributeContainer>
         {currentAttributes.length > 0 && (
           <AddButtonArea

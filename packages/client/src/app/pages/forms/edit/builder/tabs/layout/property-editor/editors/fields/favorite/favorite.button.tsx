@@ -2,23 +2,13 @@ import type { Field } from "@editor/store/slices/layout/fields";
 import { useEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import { useClickOutside } from "@ff-client/hooks/use-click-outside";
 import { useFieldType } from "@ff-client/queries/field-types";
-import classes from "@ff-client/utils/classes";
 import translate from "@ff-client/utils/translations";
-import HeartFullIcon from "@ff-icons/heart-check";
-import HeartEmptyIcon from "@ff-icons/heart-empty";
-import { useSpring } from "@react-spring/web";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useId, useRef, useState } from "react";
 
 import { FavoriteForm } from "./favorite.form";
 import { useFavoritesMutation } from "./favorite.queries";
-import {
-  Button,
-  FavoriteButtonWrapper,
-  IconBox,
-  InfoBlock,
-  PopUpWrapper,
-} from "./favorite.styles";
+import { Button, FavoriteButtonWrapper, PopUpWrapper } from "./favorite.styles";
 
 type Props = {
   field: Field;
@@ -31,76 +21,74 @@ export const FavoriteButton: React.FC<Props> = ({ field }) => {
 
   const [active, setActive] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
-  const [hover, setHover] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popupId = useId();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: We only want to reset the state when the field changes, not when the mutation changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset the popup and mutation when the selected field changes.
   useEffect(() => {
     setActive(false);
-    setHover(false);
     mutation.reset();
   }, [field?.uid, mutation.reset]);
 
-  const style = useSpring({
-    to: {
-      opacity: active ? 1 : 0,
-      scale: active ? 1 : 1.1,
-      rotate: active ? 0 : -10,
-    },
-    config: {
-      tension: 700,
-    },
-  });
-
-  const iconStyle = useSpring({
-    to: {
-      scale: hover ? 1.2 : 1,
-    },
-    config: {
-      tension: 600,
-      mass: 3,
-    },
-  });
-
   const ref = useClickOutside<HTMLDivElement>({
-    callback: (): void => {
-      setActive(false);
-      setHover(false);
-    },
+    callback: () => setActive(false),
     isEnabled: active,
   });
 
   useEscapeStack(() => {
     setActive(false);
-    setHover(false);
+    trigger.current?.focus({ preventScroll: true });
   }, active);
 
-  if (!field?.uid || type.type === "group" || type.type === "repeater") {
+  if (
+    !field?.uid ||
+    !type ||
+    type.type === "group" ||
+    type.type === "repeater"
+  ) {
     return null;
   }
 
   return (
-    <FavoriteButtonWrapper className={classes(active && "active")} ref={ref}>
+    <FavoriteButtonWrapper ref={ref}>
       <Button
-        style={iconStyle}
+        ref={trigger}
         type="button"
         aria-label={translate("Create a favorite")}
         aria-expanded={active}
+        aria-haspopup="dialog"
+        aria-controls={hasOpened ? popupId : undefined}
+        data-saved={mutation.isSuccess}
         onClick={() => {
           setHasOpened(true);
-          setActive(!active);
+          setActive((open) => !open);
         }}
-        onMouseOver={() => setHover(true)}
-        onMouseOut={() => setHover(false)}
       >
-        {mutation.isSuccess && <HeartFullIcon />}
-        {!mutation.isSuccess && <HeartEmptyIcon />}
+        {createElement("craft-icon", {
+          name: "heart",
+          variant: "light",
+          "aria-hidden": "true",
+        })}
+        {createElement("craft-icon", {
+          name: "heart",
+          variant: "solid",
+          "aria-hidden": "true",
+        })}
       </Button>
       {hasOpened && (
-        <PopUpWrapper style={style} inert={!active}>
-          <IconBox />
-          <InfoBlock>
-            <FavoriteForm field={field} type={type} mutation={mutation} />
-          </InfoBlock>
+        <PopUpWrapper
+          id={popupId}
+          role="dialog"
+          aria-label={translate("Create a favorite")}
+          hidden={!active}
+        >
+          <FavoriteForm
+            id={`${popupId}-name`}
+            active={active}
+            field={field}
+            type={type}
+            mutation={mutation}
+          />
         </PopUpWrapper>
       )}
     </FavoriteButtonWrapper>

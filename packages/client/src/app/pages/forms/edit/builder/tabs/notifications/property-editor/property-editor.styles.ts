@@ -1,3 +1,4 @@
+import { builderPanePadding } from "@editor/builder/builder.styles";
 import { builderSettingsDropdowns } from "@ff-client/styles/builder-settings";
 import { sectionHeading } from "@ff-client/styles/craft6";
 import { scrollBar } from "@ff-client/styles/mixins";
@@ -14,8 +15,7 @@ export const PropertyEditorWrapper = styled.div`
   gap: ${spacings.xl};
 
   background: var(--freeform-builder-canvas, var(--c-surface-default));
-  padding: ${spacings.xl};
-  padding-block-start: var(--freeform-builder-padding-block, calc(var(--c-spacing-lg) + var(--c-spacing-md)));
+  ${builderPanePadding};
 
   overflow-y: auto;
 

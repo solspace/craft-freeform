@@ -7,6 +7,16 @@ import {
 } from "@ff-client/styles/variables";
 import styled from "styled-components";
 
+export const AttributesWithFeedback = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-spacing-sm);
+
+  > ul {
+    margin-block: 0;
+  }
+`;
+
 export const PreviewWrapper = styled.div`
   min-width: 0;
 `;

@@ -5,7 +5,8 @@ export const PageTabsWrapper = styled.div`
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: var(--freeform-builder-padding-block, calc(var(--c-spacing-lg) + var(--c-spacing-md))) var(--c-spacing-lg) var(--c-spacing-md);
+  padding-block: var(--freeform-builder-padding-block, calc(var(--c-spacing-lg) + var(--c-spacing-md))) var(--c-spacing-md);
+  padding-inline: var(--freeform-builder-pane-gutter) var(--cp-container-padding);
 `;
 
 export const PageTabsContainer = styled.div`

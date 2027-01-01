@@ -9,7 +9,16 @@ import { StripeCell } from "@ff-client/styles/field-cells/stripe";
 import { TableCell } from "@ff-client/styles/field-cells/table";
 import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
 import { animated } from "@react-spring/web";
+import { type ComponentProps, createElement } from "react";
 import styled from "styled-components";
+
+export const DropdownPreview = styled((props: ComponentProps<"div">) =>
+  createElement("craft-select", props),
+)`
+  display: block;
+  width: 100%;
+  pointer-events: none;
+`;
 
 export const Label = styled.label`
   display: flex;
@@ -126,7 +135,7 @@ export const FieldCellWrapper = styled.div`
   }
 
   &:hover {
-    background: var(--c-color-neutral-fill-quiet);
+    background: color-mix(in oklab, var(--c-color-accent-fill-quiet) 55%, var(--freeform-builder-canvas, var(--c-surface-default)));
 
     &:not(.active) {
       border: 1px solid var(--c-color-neutral-border-quiet);
@@ -247,7 +256,7 @@ export const FieldCellWrapper = styled.div`
 
   input:not([type='checkbox']):not([type='radio']),
   textarea,
-  select,
+  select:not([slot='input']),
   .file-upload-sample {
     ${textControl}
     pointer-events: none;
@@ -266,58 +275,23 @@ export const FieldCellWrapper = styled.div`
   }
 
   input:not([type='checkbox']):not([type='radio']),
-  select:not([multiple]) {
+  select:not([multiple], [slot='input']) {
     height: var(--c-size-control-md);
   }
 
-  &[data-field-type='dropdown'],
   &[data-field-type='multiple-select'] {
-    /* Give selects a subtle tint alongside the text previews. Craft also
-       paints these controls using the local UI control roles. */
     --ui-control-bg-color: ${colors.selectBackground};
-    --ui-control-hover-bg-color: ${colors.selectBackground};
-    --ui-control-active-bg-color: ${colors.selectBackground};
-
-    .select {
-      position: relative;
-      background: transparent;
-      border: 0;
-      box-shadow: none;
-
-      &:has(> select:not([multiple]))::after {
-        content: '';
-        position: absolute;
-        display: block;
-        inset-inline-end: var(--c-input-spacing-inline);
-        top: calc(50% - 5px);
-        margin-block-start: 0;
-        width: 7px;
-        height: 7px;
-        border: solid currentColor;
-        border-width: 0 2px 2px 0;
-        transform: rotate(45deg);
-        pointer-events: none;
-      }
-    }
-    select, .select > select {
-      border: 1px solid ${colors.inputBorder};
-      border-radius: 3px;
-    }
-    select, select:hover, select:focus {
-      background-color: light-dark(#fff, ${colors.selectBackground});
-      box-shadow: none;
-      color: light-dark(${colors.gray500}, ${colors.text});
-    }
-    select:not([multiple]) {
-      appearance: none;
-      padding-inline-end: 30px;
-    }
   }
 
   &[data-field-type='multiple-select'] select[multiple] {
     box-sizing: border-box;
     min-height: 114px;
     padding: 4px;
+    border: 1px solid ${colors.inputBorder};
+    border-radius: 3px;
+    background-color: light-dark(#fff, ${colors.selectBackground});
+    box-shadow: none;
+    color: light-dark(${colors.gray500}, ${colors.text});
     font: inherit;
     line-height: 20px;
 

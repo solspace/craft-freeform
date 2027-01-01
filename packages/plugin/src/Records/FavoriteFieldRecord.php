@@ -13,6 +13,7 @@
 
 namespace Solspace\Freeform\Records;
 
+use Solspace\Freeform\Freeform;
 use Solspace\Freeform\Library\Persistence\Record;
 use Solspace\Freeform\Models\Eloquent\EloquentFlags;
 use Solspace\Freeform\Models\Eloquent\FavoriteFieldRepository;
@@ -55,7 +56,7 @@ class FavoriteFieldRecord extends Record
     public function rules(): array
     {
         return [
-            [['label'], 'unique'],
+            [['label'], 'unique', 'message' => Freeform::t('A favorite with this name already exists. Enter a different name.')],
         ];
     }
 }

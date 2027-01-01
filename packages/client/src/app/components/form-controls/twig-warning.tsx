@@ -3,7 +3,14 @@ import translate from "@ff-client/utils/translations";
 import axios from "axios";
 import { createElement, useEffect, useState } from "react";
 
-type Warning = { line: number | null; message: string };
+export type TwigFinding = { line: number | null; message: string };
+type Source = { source: unknown; context?: string; field: string };
+const noWarnings: readonly TwigFinding[] = [];
+
+export const twigWarningLines = (
+  warnings: readonly TwigFinding[],
+): Set<number> =>
+  new Set(warnings.flatMap(({ line }) => (line && line > 0 ? [line] : [])));
 
 export const twigDiagnosticContext = (
   flags: string[] | undefined,
@@ -58,20 +65,16 @@ export const twigDiagnosticContext = (
   return mode;
 };
 
-export const TwigWarning = ({
+export const useTwigWarnings = ({
   source,
   context,
   field,
-}: {
-  source: unknown;
-  context?: string;
-  field: string;
-}) => {
+}: Source): readonly TwigFinding[] => {
   const [result, setResult] = useState<{
     source: string;
     context: string;
     field: string;
-    warning: Warning | null;
+    warnings: TwigFinding[];
   }>();
 
   useEffect(() => {
@@ -79,7 +82,12 @@ export const TwigWarning = ({
       typeof source !== "string" ||
       !context ||
       !source.trim() ||
-      (context !== "forwarding" && !/\{[{%#]/.test(source))
+      (context !== "forwarding" &&
+        !(context === "resume" && source.includes("{")) &&
+        !(
+          context === "form-notification" && /(?:^|[\s,;])\$\w+/.test(source)
+        ) &&
+        !/\{[{%#]/.test(source))
     ) {
       return;
     }
@@ -87,14 +95,16 @@ export const TwigWarning = ({
     const abort = new AbortController();
     const timer = window.setTimeout(() => {
       axios
-        .post<{ warning: Warning | null }>(
+        .post<{ warnings?: TwigFinding[]; warning: TwigFinding | null }>(
           "/api/native/twig/inspect",
           { source, context, field },
           { signal: abort.signal },
         )
         .then(({ data }) => {
           if (!abort.signal.aborted) {
-            setResult({ source, context, field, warning: data.warning });
+            const warnings =
+              data.warnings ?? (data.warning ? [data.warning] : []);
+            setResult({ source, context, field, warnings });
           }
         })
         .catch(() => {
@@ -108,25 +118,52 @@ export const TwigWarning = ({
     };
   }, [source, context, field]);
 
-  const warning =
-    result?.source === source &&
+  return result?.source === source &&
     result?.context === context &&
     result?.field === field
-      ? result?.warning
-      : null;
+    ? (result?.warnings ?? noWarnings)
+    : noWarnings;
+};
+
+export const TwigWarningNotice = ({
+  warnings,
+  multiline = false,
+}: {
+  warnings: readonly TwigFinding[];
+  multiline?: boolean;
+}) => {
+  const messages = new Set(
+    warnings.map(({ line, message }) =>
+      multiline && line
+        ? translate("Line {line}: {message}", { line: String(line), message })
+        : message,
+    ),
+  );
+
   return (
-    <div aria-live="polite">
-      {warning &&
+    <div className="ff-client-twig-warning" aria-live="polite">
+      {Array.from(messages, (message) =>
         createElement(
           "craft-callout",
-          { variant: "warning", appearance: "plain", inline: true },
-          warning.line && warning.line > 1
-            ? translate("Line {line}. {message}", {
-                line: String(warning.line),
-                message: warning.message,
-              })
-            : warning.message,
-        )}
+          {
+            key: message,
+            variant: "warning",
+            appearance: "plain",
+            icon: "triangle-exclamation",
+            inline: true,
+          },
+          ...message
+            .split(/`([^`]+)`/)
+            .map((part, index) =>
+              index % 2 === 0 ? part : createElement("code", null, part),
+            ),
+        ),
+      )}
     </div>
   );
+};
+
+export const TwigWarning = (source: Source) => {
+  const warnings = useTwigWarnings(source);
+  return <TwigWarningNotice warnings={warnings} />;
 };

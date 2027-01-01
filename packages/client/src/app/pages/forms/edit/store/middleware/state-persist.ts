@@ -112,6 +112,8 @@ export const statePersistMiddleware: Middleware =
     const dispatch = store.dispatch as AppDispatch;
     const getState = store.getState as () => RootState;
 
+    if (getState().context.state === State.Processing) return;
+
     dispatch(contextActions.setState(State.Processing));
 
     const data: SaveData = {

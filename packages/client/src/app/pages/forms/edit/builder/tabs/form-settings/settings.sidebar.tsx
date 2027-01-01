@@ -4,6 +4,7 @@ import { SettingsOwnership } from "@editor/builder/tabs/form-settings/settings.o
 import { formSelectors } from "@editor/store/slices/form/form.selectors";
 import { Icon } from "@ff-client/assets/icons/icon";
 import { useQueryFormSettings } from "@ff-client/queries/forms";
+import { PropertyType } from "@ff-client/types/properties";
 import classes from "@ff-client/utils/classes";
 import { hasErrors } from "@ff-client/utils/errors";
 import translate from "@ff-client/utils/translations";
@@ -16,7 +17,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useLastTab } from "../tabs.hooks";
 
 import NewsIcon from "./news.icon";
-import { TAB_EMBED, TAB_USAGE } from "./settings";
+import { TAB_ADVANCED_TWIG, TAB_EMBED, TAB_USAGE } from "./settings";
 import {
   SectionIcon,
   SectionLink,
@@ -30,6 +31,7 @@ export const SettingsSidebar: React.FC = () => {
   const { sectionHandle } = useParams();
 
   const formErrors = useSelector(formSelectors.errors);
+  const settings = useSelector(formSelectors.settings.all());
 
   const { data } = useQueryFormSettings();
   const sections = useMemo(
@@ -47,6 +49,17 @@ export const SettingsSidebar: React.FC = () => {
   }
 
   const sectionsWithErrors: string[] = [];
+  const advancedTwigEnabled = data.some((namespace) =>
+    namespace.properties.some(
+      (property) =>
+        property.section === TAB_ADVANCED_TWIG &&
+        property.type === PropertyType.Boolean &&
+        property.visible &&
+        (property.handle !== "allowAdvancedSaveRedirectTwig" ||
+          config.metadata.freeform.advancedSaveRedirectTwigEnabled) &&
+        settings[namespace.handle]?.[property.handle] === true,
+    ),
+  );
 
   data.forEach((namespace) => {
     namespace.properties.forEach((prop) => {
@@ -75,6 +88,9 @@ export const SettingsSidebar: React.FC = () => {
               className={classes(
                 sectionHandle === section.handle && "active",
                 sectionsWithErrors.includes(section.handle) && "errors",
+                section.handle === TAB_ADVANCED_TWIG &&
+                  advancedTwigEnabled &&
+                  "twig-enabled",
               )}
             >
               <SectionIcon dangerouslySetInnerHTML={section.iconMarkup} />

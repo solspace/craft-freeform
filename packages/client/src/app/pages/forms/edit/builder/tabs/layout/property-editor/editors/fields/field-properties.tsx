@@ -21,13 +21,18 @@ import { useMemo } from "react";
 import Skeleton from "react-loading-skeleton";
 import { useSelector } from "react-redux";
 
-import { CloseLink, Icon, Title } from "../../property-editor.styles";
 import { SectionBlock } from "../../section-block";
 import { SectionWrapper } from "../../section-block.styles";
 
 import { FavoriteButton } from "./favorite/favorite.button";
 import { FieldComponent } from "./field-component";
-import { FieldPropertiesWrapper } from "./field-properties.styles";
+import {
+  CloseFieldProperties,
+  FieldPropertiesActions,
+  FieldPropertiesHeader,
+  FieldPropertiesWrapper,
+  FieldTypeIcon,
+} from "./field-properties.styles";
 
 const sectionFilter = (handle: string) => (property: Property) =>
   property.section === handle;
@@ -95,39 +100,34 @@ export const FieldProperties: React.FC<{ uid: string }> = ({ uid }) => {
     return <FieldPropertiesWrapper />;
   }
 
-  if (!sections && isFetching) {
-    return (
-      <FieldPropertiesWrapper>
-        <Title>
-          <Icon
-            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(type.icon) }}
-          />
-          <span>{translate(type.name)}</span>
-        </Title>
-        <SectionWrapper>
-          <Skeleton />
-        </SectionWrapper>
-      </FieldPropertiesWrapper>
-    );
-  }
+  const loading = !sections && isFetching;
 
   return (
     <FieldPropertiesWrapper>
-      <CloseLink
-        aria-label={translate("Close field properties")}
-        onClick={() => dispatch(contextActions.unfocus())}
-      >
-        <CloseIcon />
-      </CloseLink>
-      {config.limitations.can("layout.favorite") && (
-        <FavoriteButton field={field} />
-      )}
-      <Title>
-        <Icon
-          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(type.icon) }}
-        />
-        <span>{translate(type.name)}</span>
-      </Title>
+      <FieldPropertiesHeader>
+        <h3 className="cp-h3">
+          <span>{translate(type.name)}</span>
+          <FieldTypeIcon
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(type.icon) }}
+          />
+        </h3>
+        <FieldPropertiesActions>
+          {!loading && (
+            <>
+              {config.limitations.can("layout.favorite") && (
+                <FavoriteButton field={field} />
+              )}
+              <CloseFieldProperties
+                aria-label={translate("Close field properties")}
+                onClick={() => dispatch(contextActions.unfocus())}
+              >
+                <CloseIcon />
+              </CloseFieldProperties>
+            </>
+          )}
+        </FieldPropertiesActions>
+      </FieldPropertiesHeader>
       <RenderContextProvider
         {...renderContext}
         collapsibleInstructions={
@@ -138,7 +138,9 @@ export const FieldProperties: React.FC<{ uid: string }> = ({ uid }) => {
             : renderContext.collapsibleInstructions
         }
       >
-        <SectionWrapper>{sectionBlocks}</SectionWrapper>
+        <SectionWrapper>
+          {loading ? <Skeleton /> : sectionBlocks}
+        </SectionWrapper>
       </RenderContextProvider>
     </FieldPropertiesWrapper>
   );

@@ -1,7 +1,9 @@
+import { useSuspendEscapeStack } from "@ff-client/contexts/escape/escape.context";
 import type { GenericValue } from "@ff-client/types/properties";
+import { notifications } from "@ff-client/utils/notifications";
 import translate from "@ff-client/utils/translations";
 import type { FC } from "react";
-import { createElement, useCallback } from "react";
+import { createElement, type MouseEvent, useCallback, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import styled from "styled-components";
 import { useEntryQuery } from "./craft-entry-picker.queries";
@@ -27,25 +29,48 @@ export const CraftEntryPicker: FC<Props> = ({
 }) => {
   const { data, isFetching } = useEntryQuery(value);
 
-  const openModal = useCallback((): void => {
-    Craft.createElementSelectorModal("craft\\elements\\Entry", {
-      multiSelect: limit !== 1 || multiSelect,
-      sources,
-      criteria,
-      storageKey: "freeform-entry-selection",
-      onSelect: (elements) => {
-        // Format selected entries
-        const selectedIds = elements
-          .map((element) => element.id)
-          .slice(0, limit);
+  const [selecting, setSelecting] = useState(false);
+  useSuspendEscapeStack(selecting);
 
-        const newIds = selectedIds.filter((id) => !value?.includes(id));
-        const combinedIds = [...(value || []), ...newIds];
+  const openModal = async (event: MouseEvent<HTMLElement>): Promise<void> => {
+    const triggerElement = event.currentTarget;
+    setSelecting(true);
+    let selector: Awaited<ReturnType<typeof Craft.createElementSelectorModal>>;
+    try {
+      selector = await Craft.createElementSelectorModal(
+        "CraftCms\\Cms\\Entry\\Elements\\Entry",
+        {
+          multiSelect: limit !== 1 || multiSelect,
+          sources,
+          criteria,
+          storageKey: "freeform-entry-selection",
+          triggerElement,
+          disabledElementIds: value?.map(Number),
+          onSelect: (elements) => {
+            const existing = value ?? [];
+            const available =
+              limit === undefined ? undefined : limit - existing.length;
+            const newIds = elements
+              .map((element) => element.id)
+              .filter(
+                (id) => !existing.some((entryId) => Number(entryId) === id),
+              )
+              .slice(0, available);
 
-        onUpdate(combinedIds);
-      },
-    });
-  }, [onUpdate, multiSelect, criteria, limit, sources, value]);
+            onUpdate([...existing, ...newIds]);
+          },
+          onClose: () => {
+            setSelecting(false);
+            selector?.destroy();
+          },
+        },
+      );
+    } catch (error) {
+      setSelecting(false);
+      console.error(error);
+      notifications.error(translate("Could not load entries."));
+    }
+  };
 
   const removeEntry = useCallback(
     (entryId: number): void => {
@@ -112,7 +137,12 @@ export const CraftEntryPicker: FC<Props> = ({
 
       {showAddButton && (
         <div className="flex">
-          <button type="button" className="btn add icon" onClick={openModal}>
+          <button
+            type="button"
+            className="btn add icon"
+            disabled={selecting}
+            onClick={openModal}
+          >
             {translate(actionLabel || "Add an entry")}
           </button>
         </div>

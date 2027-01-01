@@ -1,5 +1,4 @@
-<div class="select fullwidth">
-    <select>
+    <select slot="input">
         <% const renderOptions = function(options) {
             let openGroup = false;
             options.forEach(function(option) {
@@ -20,4 +19,3 @@
             if (openGroup) { %></optgroup><% }
         }; renderOptions(generatedOptions); %>
     </select>
-</div>

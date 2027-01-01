@@ -1,4 +1,8 @@
 import { ControlBlock } from "@components/form-controls/control.block";
+import {
+  TwigWarningNotice,
+  useTwigWarnings,
+} from "@components/form-controls/twig-warning";
 import { useAppStore } from "@editor/store";
 import type { Suggestion } from "@ff-client/types/notifications";
 import translate from "@ff-client/utils/translations";
@@ -24,6 +28,11 @@ export const TextTokens: FC<InputControl> = (props) => {
   const lastRangeRef = useRef<Range>(null);
 
   const { value, onChange } = props;
+  const warnings = useTwigWarnings({
+    source: value,
+    context: "form-notification",
+    field: props.handle,
+  });
 
   const sanitizeValue = useCallback(
     (value: string): string =>
@@ -238,6 +247,7 @@ export const TextTokens: FC<InputControl> = (props) => {
       <TextTokenWrapper>
         <TextTokenContainer
           className="freeform-token-input"
+          data-freeform-twig-warning={warnings.length ? "" : undefined}
           ref={wrapperRef}
           contentEditable
           onInput={handleInput}
@@ -262,6 +272,7 @@ export const TextTokens: FC<InputControl> = (props) => {
           {createElement("craft-icon", { name: "plus", "aria-hidden": true })}
         </AddButton>
       </TextTokenWrapper>
+      <TwigWarningNotice warnings={warnings} />
     </ControlBlock>
   );
 };

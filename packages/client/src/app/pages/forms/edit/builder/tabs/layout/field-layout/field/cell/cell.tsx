@@ -21,6 +21,7 @@ import { GroupFieldLayout } from "../../layout/group-field-layout/group-field-la
 
 import { useLoaderAnimation } from "./cell.animations";
 import {
+  DropdownPreview,
   FieldCellWrapper,
   HtmlPreviewElement,
   Icon,
@@ -98,9 +99,11 @@ export const FieldCell: React.FC<Props> = memo(({ field }) => {
     field.properties.instructions,
   );
   const PreviewElement =
-    field.typeClass === Fields.Html || field.typeClass === Fields.RichText
-      ? HtmlPreviewElement
-      : "div";
+    field.typeClass === Fields.Dropdown
+      ? DropdownPreview
+      : field.typeClass === Fields.Html || field.typeClass === Fields.RichText
+        ? HtmlPreviewElement
+        : "div";
 
   const sampleMarker = sample ? (
     <SampleValueMarker $select={type.type === "dropdown"}>

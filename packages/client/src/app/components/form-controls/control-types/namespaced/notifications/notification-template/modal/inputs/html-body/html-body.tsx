@@ -2,11 +2,16 @@ import { editorColorMap } from "@ff-client/utils/color-palette";
 import "@components/form-controls/control-types/wysiwyg/tinymce-chrome.css";
 
 import { ControlBlock } from "@components/form-controls/control.block";
+import {
+  TwigWarningNotice,
+  useTwigWarnings,
+} from "@components/form-controls/twig-warning";
 import config from "@config/freeform/freeform.config";
 import { useAppStore } from "@editor/store";
 import { useQueryClient } from "@tanstack/react-query";
 import { Editor } from "@tinymce/tinymce-react";
-import type { FC } from "react";
+import { type FC, useEffect, useState } from "react";
+import type { Editor as TinyMce } from "tinymce";
 
 import "tinymce/models/dom/model";
 import "tinymce/themes/silver";
@@ -28,12 +33,25 @@ import contentStyles from "@ff-shared-styles/tinymce-content.css?inline";
 
 import type { InputControl } from "../../template.modal.types";
 
-import { setupNotificationEditorAppearance } from "./editor-appearance";
+import {
+  highlightNotificationTwig,
+  setupNotificationEditorAppearance,
+} from "./editor-appearance";
 
 export const HtmlBodyInput: FC<InputControl> = (props) => {
   const { value, onChange } = props;
   const store = useAppStore();
   const queryClient = useQueryClient();
+  const [editor, setEditor] = useState<TinyMce>();
+  const warnings = useTwigWarnings({
+    source: value,
+    context: "form-notification",
+    field: "bodyHtml",
+  });
+
+  useEffect(() => {
+    if (editor) return highlightNotificationTwig(editor, warnings);
+  }, [editor, warnings]);
 
   const {
     templates: { toolbar },
@@ -44,7 +62,10 @@ export const HtmlBodyInput: FC<InputControl> = (props) => {
 
   return (
     <ControlBlock {...props}>
-      <div className="ff-tinymce-editor">
+      <div
+        className="ff-tinymce-editor"
+        data-freeform-twig-warning={warnings.length ? "" : undefined}
+      >
         <Editor
           init={{
             ...localization,
@@ -61,12 +82,14 @@ export const HtmlBodyInput: FC<InputControl> = (props) => {
             queryClient,
           }}
           value={value}
+          onInit={(_, editor) => setEditor(editor)}
           onEditorChange={onChange}
           plugins={plugins}
           toolbar={toolbar}
           licenseKey="gpl"
         />
       </div>
+      <TwigWarningNotice warnings={warnings} />
     </ControlBlock>
   );
 };

@@ -1,6 +1,7 @@
 import { CurrentValue } from "@components/elements/custom-dropdown/dropdown.styles";
 import { Instructions } from "@components/form-controls/control.styles";
 import { Sidebar } from "@components/layout/sidebar/sidebar";
+import { builderPanePadding } from "@editor/builder/builder.styles";
 import { editorButton } from "@ff-client/styles/craft6";
 import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
 import styled from "styled-components";
@@ -14,6 +15,8 @@ export const PreviewWrapper = styled.div`
 `;
 
 export const PreviewSidebar = styled(Sidebar)`
+  --c-input-fill: var(--freeform-builder-sidebar-input-fill, var(--c-surface-default));
+
   h2 { margin: 0 0 ${spacings.md}; }
   p { font-size: 13px; line-height: 1.5; }
 `;
@@ -96,8 +99,8 @@ export const FrameArea = styled.div`
   min-height: 0;
   justify-content: center;
   overflow: hidden;
-  padding: ${spacings.lg};
-  padding-block-start: var(--freeform-builder-padding-block, calc(var(--c-spacing-lg) + var(--c-spacing-md)));
+  ${builderPanePadding};
+  padding-block-end: var(--c-spacing-lg);
   background: var(--freeform-builder-canvas, var(--c-surface-default));
 `;
 

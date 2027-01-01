@@ -6,15 +6,16 @@ import {
   getCraftColorScheme,
   subscribeToCraftColorScheme,
 } from "@ff-client/utils/craft-color-scheme";
-import { Editor } from "@monaco-editor/react";
+import { Editor, type OnMount } from "@monaco-editor/react";
 import type React from "react";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 type Props = {
   value: string;
   language: string;
   updateValue: (value: string) => void;
   fullHeight?: boolean;
+  warnings?: readonly TwigFinding[];
 };
 
 export const CodeEditor: React.FC<Props> = ({
@@ -22,11 +23,35 @@ export const CodeEditor: React.FC<Props> = ({
   language,
   updateValue,
   fullHeight = false,
+  warnings,
 }) => {
   const scheme = useSyncExternalStore(
     subscribeToCraftColorScheme,
     getCraftColorScheme,
   );
+  const [codeEditor, setCodeEditor] = useState<Parameters<OnMount>[0]>();
+
+  useEffect(() => {
+    if (!codeEditor || !warnings?.length) return;
+    const lineCount = codeEditor.getModel()?.getLineCount() ?? 0;
+    const decorations = codeEditor.createDecorationsCollection(
+      Array.from(twigWarningLines(warnings))
+        .filter((line) => line <= lineCount)
+        .map((line) => ({
+          range: {
+            startLineNumber: line,
+            endLineNumber: line,
+            startColumn: 1,
+            endColumn: 1,
+          },
+          options: {
+            isWholeLine: true,
+            className: "ff-client-twig-warning-line",
+          },
+        })),
+    );
+    return () => decorations.clear();
+  }, [codeEditor, warnings]);
 
   return (
     <PreviewEditor>
@@ -37,7 +62,8 @@ export const CodeEditor: React.FC<Props> = ({
           defaultLanguage={language}
           theme={scheme === "dark" ? "vs-dark" : "vs"}
           onChange={updateValue}
-          onMount={() => {
+          onMount={(editor) => {
+            setCodeEditor(editor);
             document.body.classList.remove("underline-links");
           }}
           options={{
@@ -53,3 +79,8 @@ export const CodeEditor: React.FC<Props> = ({
     </PreviewEditor>
   );
 };
+
+import {
+  type TwigFinding,
+  twigWarningLines,
+} from "@components/form-controls/twig-warning";

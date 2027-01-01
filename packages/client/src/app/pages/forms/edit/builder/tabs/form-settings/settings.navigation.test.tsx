@@ -71,6 +71,17 @@ it("preserves an explicit settings section instead of redirecting to the last ta
   const router = await mount(["/forms/15/settings/storage"]);
   expect(router.state.location.pathname).toBe("/forms/15/settings/storage");
 });
+it("redirects old Save & Continue links to Advanced Twig and retains the focused setting", async () => {
+  const router = await mount([
+    "/forms/15/settings/save-and-continue?ffFocus=allowAdvancedSaveRedirectTwig",
+  ]);
+  expect(router.state.location.pathname).toBe(
+    "/forms/15/settings/advanced-twig",
+  );
+  expect(router.state.location.search).toBe(
+    "?ffFocus=allowAdvancedSaveRedirectTwig",
+  );
+});
 it("keeps forward history when returning to settings with browser Back", async () => {
   const router = await mount([
     "/forms/15/settings/general",

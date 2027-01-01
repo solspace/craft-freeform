@@ -20,12 +20,13 @@ import { FormSettingsWrapper } from "./settings.styles";
 
 export const TAB_EMBED = "embed";
 export const TAB_USAGE = "usage";
+export const TAB_ADVANCED_TWIG = "advanced-twig";
 
 export const FormSettings: React.FC = () => {
   const limitations = config.limitations;
   const { sectionHandle } = useParams();
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const { search, hash } = useLocation();
   const tourSearch =
     new URLSearchParams(search).get("wizardTour") === "1"
       ? "?wizardTour=1"
@@ -34,6 +35,13 @@ export const FormSettings: React.FC = () => {
   const currentPath = useResolvedPath("");
 
   const { data, isFetching } = useQueryFormSettings();
+
+  useEffect(() => {
+    if (sectionHandle === "save-and-continue") {
+      setLastTab(TAB_ADVANCED_TWIG);
+      navigate(`${TAB_ADVANCED_TWIG}${search}${hash}`, { replace: true });
+    }
+  }, [sectionHandle, setLastTab, navigate, search, hash]);
 
   useEffect(() => {
     if (lastTab && !sectionHandle) {

@@ -1,3 +1,5 @@
+import type { FormSettingNamespace } from "@ff-client/types/forms";
+import type { Property } from "@ff-client/types/properties";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -23,8 +25,29 @@ vi.mock("@ff-client/queries/forms", () => ({
   useQueryFormSettings: () => ({
     data: [
       {
-        sections: [{ handle: "general", label: "General" }],
-        properties: [] as unknown[],
+        handle: "general",
+        sections: [
+          { handle: "general", label: "General" },
+          { handle: "advanced-twig", label: "Advanced Twig" },
+        ],
+        properties: [
+          {
+            handle: "allowLegacyHtmlBlockTwig",
+            section: "advanced-twig",
+            visible: true,
+          },
+        ],
+      },
+      {
+        handle: "behavior",
+        sections: [],
+        properties: [
+          {
+            handle: "allowAdvancedSaveRedirectTwig",
+            section: "advanced-twig",
+            visible: true,
+          },
+        ],
       },
     ],
   }),
@@ -32,12 +55,40 @@ vi.mock("@ff-client/queries/forms", () => ({
 vi.mock("@components/breadcrumbs/breadcrumbs", () => ({
   Breadcrumb: (): null => null,
 }));
-vi.mock("./field-component", () => ({ FieldComponent: (): null => null }));
+vi.mock("./field-component", () => ({
+  FieldComponent: ({
+    definition,
+    property,
+  }: {
+    definition: FormSettingNamespace;
+    property: Property;
+  }) => <p>{`${definition.handle}.${property.handle}`}</p>,
+}));
 vi.mock("./settings.embed", () => ({ FormEmbed: (): null => null }));
 vi.mock("./settings", () => ({ TAB_EMBED: "embed", TAB_USAGE: "usage" }));
 vi.mock("./settings.usage", () => {
   fixture.usageLoaded = true;
   return { FormUsage: () => <p>Usage tab mounted</p> };
+});
+
+it("shows the Save & Continue setting in Advanced Twig under its behavior namespace", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    fixture.section = "advanced-twig";
+    await act(async () => root.render(<SettingsEditor />));
+    expect(
+      [...container.querySelectorAll("p")].map((node) => node.textContent),
+    ).toEqual([
+      "general.allowLegacyHtmlBlockTwig",
+      "behavior.allowAdvancedSaveRedirectTwig",
+    ]);
+  } finally {
+    fixture.section = "general";
+    await act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });
 
 it("does not import or mount Usage & Stats until its tab opens", async () => {

@@ -50,6 +50,7 @@ type Config = {
       canManageRedirectTwig?: boolean;
       canEditAdvancedRedirectTwig?: boolean;
       advancedSaveRedirectTwigEnabled?: boolean;
+      htmlBlockTwigAccess?: "disabled" | "form" | "craft";
       canManageHeadlessAccess: boolean;
       configuredHeadlessForms: Record<
         string,

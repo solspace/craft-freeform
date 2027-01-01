@@ -136,6 +136,37 @@ afterEach(async () => {
 });
 
 describe("responsive builder navigation", () => {
+  it("offers the submissions link in More even when all tabs fit", async () => {
+    const openSubmissions = vi.fn((event: MouseEvent) =>
+      event.preventDefault(),
+    );
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={["/forms/1"]}>
+          <TabsNavigation
+            tabs={tabs}
+            overflowLink={{
+              href: "/submissions?source=form:1",
+              label: "12 submissions",
+              onClick: (event) => openSubmissions(event.nativeEvent),
+            }}
+          />
+        </MemoryRouter>,
+      ),
+    );
+
+    expect(links()).toHaveLength(6);
+    more()!.focus();
+    await key(more()!, "ArrowDown");
+    expect(document.activeElement?.textContent).toBe("12 submissions");
+    expect(document.activeElement?.getAttribute("href")).toBe(
+      "/submissions?source=form:1",
+    );
+    await click(document.activeElement!);
+    expect(openSubmissions).toHaveBeenCalledOnce();
+    expect(document.querySelector("[role='menu']")).toBeNull();
+  });
+
   it("does not remeasure or replace observers on unrelated builder renders", async () => {
     await render();
     const measurements = vi.mocked(HTMLElement.prototype.getBoundingClientRect)
@@ -229,6 +260,11 @@ describe("responsive builder navigation", () => {
 });
 
 describe("tab fitting", () => {
+  it("reserves room for More when it contains a shortcut", () => {
+    expect(fitTabs([80, 80, 80], 250, 60, 0, true)).toEqual([0, 1]);
+    expect(fitTabs([80, 80, 80], 300, 60, 0, true)).toEqual([0, 1, 2]);
+  });
+
   it("uses actual widths, includes the active tab and preserves order", () => {
     expect(fitTabs([80, 180, 90, 160], 340, 80, 3)).toEqual([0, 3]);
     expect(fitTabs([80, 180, 90, 160], 510, 80, 3)).toEqual([0, 1, 2, 3]);

@@ -1,3 +1,5 @@
+import { PortalProvider } from "@editor/builder/contexts/portal.context";
+import { EscapeStackProvider } from "@ff-client/contexts/escape/escape.context";
 import type { ReactNode } from "react";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -41,6 +43,10 @@ const defaults = {
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
+const originalScroll = Object.getOwnPropertyDescriptor(
+  Element.prototype,
+  "scrollIntoView",
+);
 function TestEditor({ hidden = false }: { hidden?: boolean }) {
   const [value, setValue] = useState<PushState>(defaults);
   return (
@@ -65,16 +71,32 @@ function TestEditor({ hidden = false }: { hidden?: boolean }) {
     </div>
   );
 }
-const render = (node: ReactNode) => act(() => root.render(node));
-const choose = (id: string) =>
-  act(() => {
-    const select = host.querySelector("select")!;
-    select.value = id;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+const render = (node: ReactNode) =>
+  act(() =>
+    root.render(
+      <EscapeStackProvider>
+        <PortalProvider>{node}</PortalProvider>
+      </EscapeStackProvider>,
+    ),
+  );
+const trigger = () =>
+  host.querySelector<HTMLElement>(
+    '[role="combobox"][aria-label="Start from"]',
+  )!;
+const choose = (id: string) => {
+  act(() => trigger().click());
+  const option = document.querySelector<HTMLElement>(
+    `[role="option"] [data-value="${id}"]`,
+  )!;
+  act(() => option.click());
+};
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn(),
+  });
   vi.clearAllMocks();
   host = document.createElement("div");
   document.body.append(host);
@@ -84,6 +106,9 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
+  if (originalScroll)
+    Object.defineProperty(Element.prototype, "scrollIntoView", originalScroll);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 describe("notification template starting points", () => {
@@ -114,7 +139,7 @@ describe("notification template starting points", () => {
     act(() => host.querySelector("button")!.click());
     choose("team");
     expect(fixture.change).not.toHaveBeenCalled();
-    expect(host.querySelector("select")!.value).toBe("");
+    expect(trigger().textContent).toBe("Default template");
     expect(JSON.parse(host.querySelector("output")!.textContent!).body).toBe(
       "Unsaved edit",
     );
@@ -122,7 +147,7 @@ describe("notification template starting points", () => {
     expect(JSON.parse(host.querySelector("output")!.textContent!).body).toBe(
       "Sample body",
     );
-    expect(host.querySelector("select")!.value).toBe("team");
+    expect(trigger().textContent).toBe("Team Notification");
   });
 
   it("retains the selected sample when switching editor tabs", () => {
@@ -130,7 +155,7 @@ describe("notification template starting points", () => {
     choose("team");
     render(<TestEditor hidden />);
     render(<TestEditor />);
-    expect(host.querySelector("select")!.value).toBe("team");
+    expect(trigger().textContent).toBe("Team Notification");
     choose("");
     expect(fixture.confirm).not.toHaveBeenCalled();
   });

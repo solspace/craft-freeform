@@ -4,7 +4,6 @@ import type React from "react";
 import Skeleton from "react-loading-skeleton";
 
 import {
-  FormName,
   HeaderRow,
   Heading,
   SaveButtonWrapper,
@@ -19,9 +18,7 @@ export const LoaderTabs: React.FC = () => {
       <TabWrapper>
         <HeaderRow>
           <Heading>
-            <FormName>
-              <Skeleton width="50%" height={20} />
-            </FormName>
+            <Skeleton width="50%" height={20} />
           </Heading>
 
           <TabsRegion style={{ overflow: "hidden" }}>

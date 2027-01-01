@@ -1,11 +1,22 @@
 import { textControl } from "@ff-client/styles/craft6";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
+
+export const builderPanePadding = css`
+  padding-block: var(--freeform-builder-padding-block) var(--c-spacing-xl);
+  padding-inline: var(--freeform-builder-pane-gutter) var(--cp-container-padding);
+`;
 
 export const BuilderWrapper = styled.div`
   --freeform-builder-padding-block: calc(var(--c-spacing-lg) + var(--c-spacing-md));
-  --freeform-sidebar-width: calc(300px + var(--cp-container-padding));
-  --freeform-sidebar-padding-inline: calc(var(--c-spacing-md) + var(--c-spacing-sm));
-  --freeform-builder-canvas: color-mix(in srgb, var(--c-surface-default) 65%, var(--c-surface-sunken));
+  --freeform-builder-pane-gutter: calc(var(--c-spacing-lg) + var(--c-spacing-md));
+  /* Add the divider gutter outside the palette's usable width. */
+  --freeform-builder-heading-width: calc(300px - var(--c-spacing-md) - var(--c-spacing-sm) + var(--freeform-builder-pane-gutter));
+  --freeform-sidebar-width: calc(var(--freeform-builder-heading-width) + var(--cp-container-padding));
+  --freeform-sidebar-padding-start: var(--cp-container-padding);
+  --freeform-sidebar-padding-inline: var(--freeform-builder-pane-gutter);
+  --freeform-builder-sidebar-surface: var(--c-surface-details, var(--c-surface-sunken));
+  --freeform-builder-sidebar-input-fill: color-mix(in oklab, var(--c-surface-default) 70%, var(--freeform-builder-sidebar-surface));
+  --freeform-builder-canvas: var(--c-surface-default);
   position: relative;
 
   display: flex;

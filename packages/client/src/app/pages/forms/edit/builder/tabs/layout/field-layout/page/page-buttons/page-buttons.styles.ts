@@ -7,6 +7,7 @@ export const ButtonGroupWrapper = styled.div`
   justify-content: space-between;
 
   padding: ${spacings.sm} ${spacings.md};
+  padding-inline: calc(${spacings.md} + 1px);
 
   border: 1px solid transparent;
   border-radius: ${borderRadius.md};

@@ -1,3 +1,4 @@
+import { inlineSwitchLayout } from "@components/form-controls/control-types/bool/bool.styles";
 import { editorButton, sectionHeading } from "@ff-client/styles/craft6";
 import { shadows, spacings } from "@ff-client/styles/variables";
 import { animated } from "@react-spring/web";
@@ -8,6 +9,10 @@ type PropertyEditorProps = {
 };
 
 export const PropertyEditorWrapper = styled.div<PropertyEditorProps>`
+  --c-input-fill: var(--freeform-builder-sidebar-input-fill, var(--c-surface-default));
+
+  ${inlineSwitchLayout};
+
   position: absolute;
 
   left: 0;
@@ -37,8 +42,8 @@ export const AnimatedBlock = styled(animated.div)`
 
 export const CloseLink = styled.button.attrs({ type: "button" })`
   position: absolute;
-  right: var(--c-spacing-md);
-  top: var(--c-spacing-md);
+  inset-inline-end: var(--c-spacing-md);
+  inset-block-start: var(--c-spacing-md);
 
   z-index: 5;
 
@@ -61,7 +66,8 @@ export const Title = styled.h3`
   margin: 0;
   min-height: 48px;
   box-sizing: border-box;
-  padding: ${spacings.md} 88px ${spacings.md} ${spacings.lg};
+  padding-block: ${spacings.md};
+  padding-inline: var(--freeform-sidebar-padding-start) 88px;
   font-size: var(--c-text-base);
 
   ${sectionHeading}

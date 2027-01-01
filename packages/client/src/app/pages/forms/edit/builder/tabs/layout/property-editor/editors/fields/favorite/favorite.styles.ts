@@ -1,60 +1,29 @@
 import { editorButton } from "@ff-client/styles/craft6";
-import { borderRadius, colors, spacings } from "@ff-client/styles/variables";
-import { animated } from "@react-spring/web";
-import styled from "styled-components";
+import styled, { keyframes } from "styled-components";
 
-export const PopUpWrapper = styled(animated.div)`
+const openPopup = keyframes`
+  from { opacity: 0; translate: 0 -3px; }
+  to { opacity: 1; translate: 0 0; }
+`;
+
+export const PopUpWrapper = styled.div`
   position: absolute;
-  top: 24px;
-  right: -16px;
+  inset-block-start: calc(100% + var(--c-spacing-md));
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  inline-size: min(16rem, calc(100vw - 2 * var(--c-spacing-lg)));
+  padding: var(--c-spacing-lg);
+  background: var(--c-modal-fill, var(--c-surface-raised));
+  border: 1px solid var(--c-color-neutral-border-quiet);
+  border-radius: var(--c-radius-md);
+  box-shadow: var(--c-shadow-md);
 
-  transform-origin: 90% -20%;
+  @media (prefers-reduced-motion: no-preference) {
+    &:not([hidden]) { animation: ${openPopup} 150ms ease-out; }
+  }
 `;
 
-export const IconBox = styled.div`
-  position: absolute;
-  top: -30px;
-  right: 10px;
-  z-index: 2;
-
-  display: flex;
-  justify-content: center;
-  align-content: center;
-
-  width: 32px;
-  height: 32px;
-
-  padding: 5px;
-
-  background: var(--background-color);
-
-  border-style: solid;
-  border-width: 1px;
-  border-color: ${colors.barelyVisible};
-  border-bottom-color: transparent;
-  border-radius: ${borderRadius.md} ${borderRadius.md} 0 0;
-
-  transform-origin: center bottom;
-`;
-
-export const InfoBlock = styled.div`
-  position: relative;
-  z-index: 1;
-
-  width: 240px;
-  padding: ${spacings.lg};
-
-  background: var(--background-color);
-  border: 1px solid ${colors.barelyVisible};
-  border-radius: ${borderRadius.md};
-
-  box-shadow: var(--menu-shadow, var(--modal-shadow, 0 8px 24px rgb(0 0 0 / 16%)));
-`;
-
-export const Button = styled(animated.button)`
-  position: relative;
-  z-index: 5;
-
+export const Button = styled.button`
   ${editorButton}
   width: var(--c-size-control-md);
   height: var(--c-size-control-md);
@@ -62,27 +31,36 @@ export const Button = styled(animated.button)`
   background: transparent;
   border-color: transparent;
 
-  svg {
-    fill: ${colors.barelyVisible};
+  craft-icon {
+    --c-icon-size: 1rem;
+  }
+
+  craft-icon[variant='light']::part(svg) {
+    stroke: currentColor;
+    stroke-width: 8;
+    stroke-linejoin: round;
+  }
+
+  craft-icon[variant='solid'] {
+    display: none;
+  }
+
+  &:is(:hover, [aria-expanded='true'], [data-saved='true']) {
+    craft-icon[variant='light'] { display: none; }
+    craft-icon[variant='solid'] { display: inline-flex; }
+  }
+
+  &:is(:hover, :focus-visible, [aria-expanded='true'], [data-saved='true']) {
+    color: var(--c-color-danger-on-quiet);
+  }
+
+  &:is(:hover, [aria-expanded='true']) {
+    background: var(--c-color-danger-fill-quiet);
   }
 `;
 
 export const FavoriteButtonWrapper = styled.div`
-  position: absolute;
-  top: var(--c-spacing-md);
-  right: calc(var(--c-spacing-md) + var(--c-size-control-md) + 4px);
+  position: relative;
   z-index: 3;
-
-  background: none;
-  border: none;
-
   display: flex;
-  justify-content: center;
-  align-content: center;
-
-  &:not(.active) {
-    ${PopUpWrapper} {
-      pointer-events: none;
-    }
-  }
 `;

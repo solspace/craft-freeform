@@ -18,22 +18,27 @@ import { hasErrors } from "@ff-client/utils/errors";
 import translate from "@ff-client/utils/translations";
 import { generateUrl } from "@ff-client/utils/urls";
 import type React from "react";
-import { useEffect } from "react";
+import {
+  createElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useSelector } from "react-redux";
-import { HistoryArrow } from "./history-arrow";
 import { useConfirmLeaveBuilder } from "./modals/confirm-submissions.modal";
 import { type BuilderTab, TabsNavigation } from "./tabs.navigation";
 import {
-  FormName,
+  AnimatedEditHistory,
+  FormColorDot,
+  FormHeading,
   HeaderRow,
-  Heading,
-  HistoryButton,
-  HistoryControls,
   SaveButton,
   SaveButtonWrapper,
   SubmissionsShortcut,
   TabWrapper,
 } from "./tabs.styles";
+import { useSaveFeedback } from "./use-save-feedback";
 import { WizardTour } from "./wizard-tour";
 
 export const Tabs: React.FC = () => {
@@ -57,12 +62,51 @@ export const Tabs: React.FC = () => {
   });
 
   const formName = getTranslation("name", form.settings.general?.name);
+  const color = form.settings.general?.color;
+  const formColor =
+    typeof color === "string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color)
+      ? color
+      : undefined;
 
   const { data: formSettingsData } = useQueryFormSettings();
-  const saving = state === State.Processing;
+  const saveFeedback = useSaveFeedback(form.uid);
+  const saving = state === State.Processing || saveFeedback === "saving";
+  const saveButtonState = saving ? "saving" : saveFeedback;
+  const saveLabel =
+    saveButtonState === "saving"
+      ? translate("Saving")
+      : saveButtonState === "saved"
+        ? translate("Saved")
+        : translate("Save");
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const saveButtonLabel = useRef<HTMLSpanElement>(null);
+  const edited = undoCount > 0;
+  const showHistory = edited || redoCount > 0;
+  const historyDisabled = state === State.Processing || hasOpenModals;
 
-  const triggerSave = (): void => void dispatch(save());
+  const triggerSave = (): void => {
+    if (!saving) dispatch(save());
+  };
   useSaveShortcut(triggerSave);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Measure the new label before its save state is painted.
+  useLayoutEffect(() => {
+    const button = saveButton.current;
+    const label = saveButtonLabel.current;
+    if (!button || !label) return;
+
+    const measureLabel = () => {
+      button.style.setProperty(
+        "--freeform-save-label-width",
+        `${label.getBoundingClientRect().width}px`,
+      );
+    };
+
+    measureLabel();
+    const observer = new ResizeObserver(measureLabel);
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [saveButtonState]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -101,20 +145,37 @@ export const Tabs: React.FC = () => {
   const showSubmissionsShortcut =
     Boolean(form.id) && storeDataEnabled && canManageSubmissions;
   const submissionCount = (form.submissionCount ?? 0).toLocaleString();
+  const submissionsLabel = `${submissionCount} ${translate("submissions")}`;
+  const submissionsShortcut = useRef<HTMLAnchorElement>(null);
+  const [submissionsInMore, setSubmissionsInMore] = useState(false);
+
+  useLayoutEffect(() => {
+    const link = submissionsShortcut.current;
+    if (!showSubmissionsShortcut || !link) return;
+
+    const measure = (): void => {
+      setSubmissionsInMore(link.getClientRects().length === 0);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(link);
+    return () => observer.disconnect();
+  }, [showSubmissionsShortcut]);
+
   const params = new URLSearchParams(window.location.search);
   const siteHandle = params.get("site");
-  const submissionsUrl = `submissions?${siteHandle ? `site=${siteHandle}&` : ""}source=form:${form.id}`;
+  const submissionsUrl = generateUrl(
+    `submissions?${siteHandle ? `site=${siteHandle}&` : ""}source=form:${form.id}`,
+  );
 
-  const onSubmissionsClick = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-  ): void => {
+  const onSubmissionsClick = (event: React.MouseEvent): void => {
     event.preventDefault();
 
     if (!form?.id) {
       return;
     }
 
-    confirmLeaveBuilder(generateUrl(submissionsUrl));
+    confirmLeaveBuilder(submissionsUrl);
   };
 
   const tabs: BuilderTab[] = [
@@ -186,62 +247,115 @@ export const Tabs: React.FC = () => {
       />
 
       <HeaderRow>
-        <Heading title={formName || translate("Create a new Form")}>
-          <FormName>{formName || translate("Create a new Form")}</FormName>
-        </Heading>
+        <FormHeading title={formName || translate("Create a new Form")}>
+          <span>{formName || translate("Create a new Form")}</span>
+          <FormColorDot
+            aria-hidden="true"
+            style={{ backgroundColor: formColor }}
+          />
+        </FormHeading>
 
-        <TabsNavigation tabs={tabs} />
+        <TabsNavigation
+          tabs={tabs}
+          overflowLink={
+            showSubmissionsShortcut && submissionsInMore
+              ? {
+                  href: submissionsUrl,
+                  label: submissionsLabel,
+                  onClick: onSubmissionsClick,
+                }
+              : undefined
+          }
+        />
 
         <SaveButtonWrapper>
           {showSubmissionsShortcut && (
             <SubmissionsShortcut
-              href={generateUrl(submissionsUrl)}
+              ref={submissionsShortcut}
+              href={submissionsUrl}
               onClick={onSubmissionsClick}
               title={translate("View submissions")}
-              aria-label={`${submissionCount} ${translate("submissions")}`}
             >
-              {submissionCount} <span>{translate("submissions")}</span>
+              {submissionsLabel}
             </SubmissionsShortcut>
           )}
 
-          <HistoryControls>
-            <HistoryButton
-              type="button"
-              onClick={() => dispatch(historyActions.undo())}
-              disabled={
-                !undoCount || state === State.Processing || hasOpenModals
-              }
-              title={translate("Undo")}
-              aria-label={translate("Undo")}
-            >
-              <HistoryArrow direction="undo" />
-            </HistoryButton>
-            <HistoryButton
-              type="button"
-              onClick={() => dispatch(historyActions.redo())}
-              disabled={
-                !redoCount || state === State.Processing || hasOpenModals
-              }
-              title={translate("Redo")}
-              aria-label={translate("Redo")}
-            >
-              <HistoryArrow direction="redo" />
-            </HistoryButton>
-          </HistoryControls>
+          <AnimatedEditHistory data-visible={showHistory} inert={!showHistory}>
+            <div>
+              {createElement(
+                "craft-button-group",
+                {
+                  role: "group",
+                  "aria-label": translate("Edit history"),
+                  "data-color": edited ? "violet" : undefined,
+                },
+                createElement("craft-button", {
+                  type: "button",
+                  size: "small",
+                  variant: "fill",
+                  icon: "arrow-rotate-left",
+                  inherit: edited,
+                  disabled: !undoCount || historyDisabled,
+                  title: translate("Undo"),
+                  "aria-label": translate("Undo"),
+                  onClick: () => dispatch(historyActions.undo()),
+                }),
+                createElement(
+                  "craft-badge",
+                  {
+                    fill: edited ? "violet" : "gray",
+                    className: "relative text-sm font-normal inline-flex",
+                    "aria-hidden": true,
+                  },
+                  createElement("craft-icon", {
+                    name: "pen-circle",
+                    slot: "prefix",
+                  }),
+                  translate("Edited"),
+                ),
+                createElement("craft-button", {
+                  type: "button",
+                  size: "small",
+                  variant: "fill",
+                  icon: "arrow-rotate-right",
+                  inherit: edited,
+                  disabled: !redoCount || historyDisabled,
+                  title: translate("Redo"),
+                  "aria-label": translate("Redo"),
+                  onClick: () => dispatch(historyActions.redo()),
+                }),
+              )}
+            </div>
+          </AnimatedEditHistory>
+          <span role="status" className="sr-only">
+            {edited ? translate("Edited") : ""}
+          </span>
+          <span role="status" className="sr-only">
+            {saveButtonState === "saved" ? translate("Saved") : ""}
+          </span>
           <SaveButton
+            ref={saveButton}
             type="button"
             onClick={triggerSave}
             disabled={saving}
             aria-busy={saving}
-            aria-label={translate(saving ? "Saving" : "Save")}
+            aria-label={saveLabel}
+            data-save-status={saveButtonState}
             className="save-button"
           >
-            <span aria-hidden="true" data-save-state="idle">
-              {translate("Save")}
-            </span>
-            <span aria-hidden="true" data-save-state="busy">
-              <span className="save-spinner">{saving && <SpinnerIcon />}</span>
-              {translate("Saving")}
+            <span
+              ref={saveButtonLabel}
+              aria-hidden="true"
+              className="save-button-label"
+            >
+              {saving && (
+                <span className="save-spinner">
+                  <SpinnerIcon />
+                </span>
+              )}
+              {saveButtonState === "saved" &&
+                createElement("craft-icon", { name: "check" })}
+              {saveLabel}
             </span>
           </SaveButton>
         </SaveButtonWrapper>

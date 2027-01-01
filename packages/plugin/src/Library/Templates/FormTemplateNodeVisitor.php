@@ -17,16 +17,25 @@ final class FormTemplateNodeVisitor implements NodeVisitorInterface
 
     public function enterNode(Node $node, Environment $env): Node
     {
-        // Older Twig releases do not apply the sandbox policy to tests and operators.
-        if ($node instanceof HasEveryBinary || $node instanceof HasSomeBinary || $node instanceof RangeBinary) {
-            throw new SecurityError('This Twig operator is unavailable in form templates.', $node->getTemplateLine(), $node->getSourceContext());
-        }
-
-        if ($node instanceof TestExpression && !\in_array($node->getAttribute('name'), $this->allowedTests, true)) {
-            throw new SecurityError('This Twig test is unavailable in form templates.', $node->getTemplateLine(), $node->getSourceContext());
+        if ($error = $this->restriction($node)) {
+            throw $error;
         }
 
         return $node;
+    }
+
+    public function restriction(Node $node): ?SecurityError
+    {
+        // Older Twig releases do not apply the sandbox policy to tests and operators.
+        if ($node instanceof HasEveryBinary || $node instanceof HasSomeBinary || $node instanceof RangeBinary) {
+            return new SecurityError('This Twig operator is unavailable in form templates.', $node->getTemplateLine(), $node->getSourceContext());
+        }
+
+        if ($node instanceof TestExpression && !\in_array($node->getAttribute('name'), $this->allowedTests, true)) {
+            return new SecurityError('This Twig test is unavailable in form templates.', $node->getTemplateLine(), $node->getSourceContext());
+        }
+
+        return null;
     }
 
     public function leaveNode(Node $node, Environment $env): ?Node

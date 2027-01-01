@@ -57,8 +57,6 @@ use Twig\Node\ImportNode;
 use Twig\Node\IncludeNode;
 use Twig\Node\Node;
 use Twig\Sandbox\SecurityError;
-use Twig\Sandbox\SecurityNotAllowedFunctionError;
-use Twig\Sandbox\SecurityNotAllowedTagError;
 use Twig\Source;
 
 final class TwigUsageScan
@@ -191,7 +189,7 @@ final class TwigUsageScan
                     $environment->parse($environment->tokenize(new Source($source, 'Freeform Return URL')));
                 } catch (TwigError $exception) {
                     if (!str_starts_with($exception->getRawMessage(), 'Unknown ')) {
-                        return ['line' => max(1, $exception->getTemplateLine()), 'message' => self::syntaxMessage($exception->getRawMessage()), 'issue' => 'review'];
+                        return ['line' => max(1, $exception->getTemplateLine()), 'message' => FormTemplateTwig::syntaxMessage($exception->getRawMessage()), 'issue' => 'review'];
                     }
                 }
             }
@@ -234,22 +232,52 @@ final class TwigUsageScan
         } catch (TwigError $exception) {
             $rawMessage = $exception->getRawMessage();
             $advanced = $exception instanceof SecurityError || str_starts_with($rawMessage, 'Unknown ');
-            $templateTag = $exception instanceof SecurityNotAllowedTagError
-                && \in_array($exception->getTagName(), ['extends', 'include', 'embed', 'import', 'from', 'use'], true);
 
             // Twig's exception text can include saved values. Only use it to select a fixed explanation.
             return [
                 'line' => max(1, $exception->getTemplateLine()),
-                'message' => match (true) {
-                    $templateTag => 'This tag loads another template. It requires advanced Twig in this context.',
-                    $exception instanceof SecurityNotAllowedFunctionError => Freeform::t('The {function} function is unavailable in restricted Twig.', ['function' => $exception->getFunctionName()]),
-                    $advanced => 'This expression is unavailable in restricted Twig.',
-                    default => self::syntaxMessage($rawMessage),
-                },
+                'message' => FormTemplateTwig::restrictionMessage($exception) ?? FormTemplateTwig::syntaxMessage($rawMessage),
                 'issue' => $advanced ? 'advanced' : 'review',
             ];
         }
 
+        foreach (self::templateFindings($tree, $context) as $finding) {
+            return $finding;
+        }
+
+        return null;
+    }
+
+    /** @return list<array{line: ?int, message: string, issue: string}> */
+    public static function inspectEditor(string $source, string $field, string $context): array
+    {
+        $first = self::inspect($source, $field, $context);
+        if (!$first) {
+            return [];
+        }
+        if (!\in_array($context, ['sandbox', 'isolated', 'notification', 'export', 'upload'], true) || !FormTwigScope::hasTwig($source)) {
+            return [$first];
+        }
+
+        $environment = new Environment(new ArrayLoader());
+
+        try {
+            $tree = $environment->parse($environment->tokenize(new Source($source, 'Freeform Twig Editor')));
+        } catch (TwigError) {
+            return [$first];
+        }
+
+        $findings = [$first['line']."\0".$first['message'] => $first];
+        foreach (self::templateFindings($tree, $context, true) as $finding) {
+            $findings[$finding['line']."\0".$finding['message']] = $finding;
+        }
+        usort($findings, static fn (array $a, array $b): int => $a['line'] <=> $b['line']);
+
+        return $findings;
+    }
+
+    private static function templateFindings(Node $tree, string $context, bool $includeRestrictions = false): iterable
+    {
         $globals = ['craft', 'currentUser', 'currentSite', 'siteName', 'siteUrl', 'view', 'now'];
         if ('notification' !== $context) {
             $globals[] = 'general';
@@ -264,22 +292,26 @@ final class TwigUsageScan
             }
         }
         foreach (self::nodes($tree) as $node) {
+            $line = max(1, $node->getTemplateLine());
+            if ($includeRestrictions && 'isolated' !== $context && ($message = FormTemplateTwig::inspectNode($node))) {
+                yield ['line' => $line, 'message' => $message, 'issue' => 'advanced'];
+
+                continue;
+            }
             if ($node instanceof IncludeNode || $node instanceof ImportNode
                 || ($node instanceof FunctionExpression && 'include' === $node->getAttribute('name'))
                 || ($tree === $node && $tree->hasNode('parent'))) {
-                return [
-                    'line' => max(1, $node->getTemplateLine()),
+                yield [
+                    'line' => $line,
                     'message' => 'This source loads another template. Review the referenced template separately.',
                     'issue' => 'review',
                 ];
             }
             if ($node instanceof NameExpression && !isset($assigned[$node->getAttribute('name')])
                 && \in_array($node->getAttribute('name'), $globals, true)) {
-                return ['line' => max(1, $node->getTemplateLine()), 'message' => 'This variable requires advanced Twig in this context.', 'issue' => 'advanced'];
+                yield ['line' => $line, 'message' => 'This variable requires advanced Twig in this context.', 'issue' => 'advanced'];
             }
         }
-
-        return null;
     }
 
     private static function requiresEnvironmentReference(string $source, string $field, string $context, ?string $senderDefault): bool
@@ -294,19 +326,6 @@ final class TwigUsageScan
         $references = \in_array($field, ['cc', 'bcc'], true) ? StringHelper::extractSeparatedValues($source) : [$source];
 
         return array_any($references, static fn (string $reference): bool => 1 === preg_match('/\A\$\w+\z/', trim($reference)));
-    }
-
-    private static function syntaxMessage(string $message): string
-    {
-        return match (true) {
-            'Unclosed "variable".' === $message, str_contains($message, '("end of print statement" expected') => 'Twig expected a closing }} for this expression.',
-            'Unclosed "block".' === $message, str_contains($message, '("end of statement block" expected') => 'Twig expected a closing %} for this tag.',
-            'Unclosed comment.' === $message => 'Twig expected a closing #} for this comment.',
-            str_starts_with($message, 'Unexpected end of template.') => 'Twig reached the end of the template before this expression or block was complete.',
-            str_contains($message, 'Unexpected token "') => 'Twig found an unexpected token. Check the expression or tag on this line.',
-            str_starts_with($message, 'Unexpected character "') => 'Twig found an unexpected character. Check the expression on this line.',
-            default => 'Review the Twig syntax on this line.',
-        };
     }
 
     private static function fieldLabel(string $field, string $category, string $context): string
@@ -483,7 +502,7 @@ final class TwigUsageScan
                     }
                 }
 
-                yield ['Save & Continue', $form->name, 'freeform/forms/'.$form->id.'/settings/save-and-continue', $sources, 'resume', $anchors, $siteWideSaveTwig && (bool) $form->allowAdvancedSaveRedirectTwig];
+                yield ['Save & Continue', $form->name, 'freeform/forms/'.$form->id.'/settings/advanced-twig?ffFocus=allowAdvancedSaveRedirectTwig', $sources, 'resume', $anchors, $siteWideSaveTwig && (bool) $form->allowAdvancedSaveRedirectTwig];
             }
         }
 

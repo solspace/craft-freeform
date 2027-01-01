@@ -5,7 +5,7 @@ namespace Solspace\Freeform\Bundles\Form\SaveForm;
 final class SaveRedirectTwig
 {
     public const SETTING = 'allowAdvancedSaveRedirectTwig';
-    public const LABEL = 'Allow advanced Twig in Save & Continue redirects';
+    public const LABEL = 'Allow advanced Craft Twig in Save & Continue redirects';
 
     private const PLACEHOLDER = '/(?<!\{)(?:\{\{\s*(?:object\.)?(token|key|form\.handle)\s*\}\}|\{\s*(?:object\.)?(token|key|form\.handle)\s*\})(?!\})/';
 

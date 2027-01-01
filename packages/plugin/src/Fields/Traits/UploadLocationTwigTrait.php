@@ -9,7 +9,7 @@ trait UploadLocationTwigTrait
 {
     #[Flag('admin-sensitive')]
     #[Boolean(
-        label: 'Allow advanced Twig in upload locations',
+        label: 'Allow advanced Craft Twig in upload locations',
         instructions: 'Lets trusted upload paths use Craft variables and functions.',
     )]
     protected bool $allowAdvancedUploadLocationTwig = false;

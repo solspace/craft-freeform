@@ -207,6 +207,7 @@
 }
 
 #content-main .ff-export-editor > hr { margin-block: var(--c-spacing-md); }
+.ff-export-editor > .ff-export-formatting { margin-block: 0; }
 
 .ff-export-message-field {
   --ff-export-message-body-height: 18.5rem;

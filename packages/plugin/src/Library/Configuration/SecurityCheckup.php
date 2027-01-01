@@ -84,7 +84,7 @@ final class SecurityCheckup
             default => 'No Twig',
         }, 'settingId' => 'html-block-twig-access-field'];
         if ($pro) {
-            yield ['Allow advanced Twig in Save & Continue redirects', $settings->getAdvancedSaveRedirectTwigEnabled(), 'freeform/settings/form-behavior', true, 'global', 'floppy-disk', 'Makes advanced Twig available for individual forms that use Save & Continue redirects.', 'settingId' => 'allowAdvancedSaveRedirectTwig-field'];
+            yield ['Allow advanced Craft Twig in Save & Continue redirects', $settings->getAdvancedSaveRedirectTwigEnabled(), 'freeform/settings/form-behavior', true, 'global', 'floppy-disk', 'Makes advanced Twig available for individual forms that use Save & Continue redirects.', 'settingId' => 'allowAdvancedSaveRedirectTwig-field'];
         }
         if (\in_array(Settings::EMAIL_TEMPLATE_STORAGE_TYPE_FILES, NotificationEditPageContext::sharedStorageTypes($settings), true)) {
             yield ['Control Panel Management for File-based Email Templates', $settings->allowFileTemplateEdit, 'freeform/settings/template-manager', true, 'global', 'file-code', 'Lets permitted users edit file-based Shared Templates from the control panel.', 'settingId' => 'allowFileTemplateEdit-field'];
@@ -151,7 +151,7 @@ final class SecurityCheckup
             foreach (FormTwigScope::cases() as $scope) {
                 $enabled = $scope->enabled($scopes);
 
-                yield [$form->name, $enabled && !$archived, $path.'/general?ffFocus='.$scope->setting(), true, $scopeCategories[$scope->value], null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
+                yield [$form->name, $enabled && !$archived, $path.'/advanced-twig?ffFocus='.$scope->setting(), true, $scopeCategories[$scope->value], null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
             }
 
             if ($form->allowAdvancedReturnUrlTwig || $form->returnUrlAllowedOrigins || $form->legacyReturnUrlSource
@@ -164,7 +164,7 @@ final class SecurityCheckup
             if ($pro && ($form->allowAdvancedSaveRedirectTwig || isset($saveForms[$form->id]))) {
                 $approved = (bool) $form->allowAdvancedSaveRedirectTwig;
 
-                yield [$form->name, $approved && $saveTwigEnabled, $approved && !$saveTwigEnabled ? 'freeform/settings/form-behavior' : $path.'/save-and-continue', true, 'save-and-continue', null, null, $approved && !$saveTwigEnabled ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
+                yield [$form->name, $approved && $saveTwigEnabled, $approved && !$saveTwigEnabled ? 'freeform/settings/form-behavior' : $path.'/advanced-twig?ffFocus=allowAdvancedSaveRedirectTwig', true, 'save-and-continue', null, null, $approved && !$saveTwigEnabled ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
             }
         }
     }

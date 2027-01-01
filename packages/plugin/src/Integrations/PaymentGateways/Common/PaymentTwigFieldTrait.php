@@ -9,7 +9,7 @@ trait PaymentTwigFieldTrait
 {
     #[Flag('admin-sensitive')]
     #[Boolean(
-        label: 'Allow advanced Twig in payment settings',
+        label: 'Allow advanced Craft Twig in payment settings',
         instructions: 'Lets trusted payment descriptions and redirects use legacy Twig.',
     )]
     protected bool $allowAdvancedPaymentTwig = false;

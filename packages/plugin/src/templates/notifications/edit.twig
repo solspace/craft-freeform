@@ -1,4 +1,5 @@
 {% extends "freeform/_layouts/main" %}
+{% import "freeform/_components/cp-forms" as cpForms %}
 {% import "freeform/_components/env-fields" as envFields %}
 {% import "freeform/_components/settings-cards" as cards %}
 {% import _self as twigFields %}
@@ -67,7 +68,12 @@
     {% if not notification.handle %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
     <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor
-        {% if type == 'database' and not allowAdvancedTwig %}data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="notification" data-freeform-twig-fields="subject fromEmail fromName replyToEmail replyToName cc bcc bodyHtml bodyText"{% endif %}>
+        {% if type == 'database' or 'database' in createTypes %}
+            data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="notification"
+            data-freeform-twig-fields="subject fromEmail fromName replyToEmail replyToName cc bcc bodyHtml bodyText"
+            data-freeform-twig-switch="allowAdvancedTwig" data-freeform-twig-skip-when="template-storage-files"
+            data-freeform-twig-line-label="{{ 'Line {line}: {message}'|t('freeform', {line: '{line}', message: '{message}'}) }}"
+        {% endif %}>
 
         {{ redirectInput('freeform/notifications/shared') }}
         {% if notification.filepath or notification.id %}{{ hiddenInput('notificationId', notification.filepath ?? notification.id) }}{% endif %}
@@ -142,7 +148,7 @@
         {% if type == 'database' or 'database' in createTypes %}
             <div class="ff-shared-twig-mode">
                 {% include 'freeform/_components/admin-security-switch' with {
-                    label: 'Allow advanced Twig'|t('freeform'),
+                    label: 'Allow advanced Craft Twig'|t('freeform'),
                     instructions: 'Enable full Craft Twig for this database template.'|t('freeform'),
                     id: 'allowAdvancedTwig',
                     name: 'allowAdvancedTwig',
@@ -246,14 +252,14 @@
         {% endif %}
 
 
-        {{ forms.lightswitchFieldHtml({
+        {{ cpForms.lightswitchField({
             label: "Auto 'Text-Only' version"|t('freeform'),
             instructions: "When enabled, Freeform will automatically provide a Text-only version of the notification based on the HTML version."|t('freeform'),
             name: "autoText",
             on: notification.autoText,
             errors: notification.getErrors("autoText"),
             reverseToggle: 'text-body',
-        })|raw }}
+        }) }}
 
         <div id="text-body" class="{{ notification.autoText ? ' hidden' }}">
             {{ forms.textareaFieldHtml({
@@ -270,13 +276,13 @@
             })|raw }}
         </div>
 
-        {{ forms.lightswitchFieldHtml({
+        {{ cpForms.lightswitchField({
             label: "Include Attachments"|t('freeform'),
             instructions: "Include uploaded files as attachments in email notification."|t('freeform'),
             name: "includeAttachments",
             on: notification.includeAttachments,
             errors: notification.getErrors("includeAttachments"),
-        })|raw }}
+        }) }}
 
         {% if craft.freeform.pro %}
 

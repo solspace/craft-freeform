@@ -26,7 +26,9 @@
     {% if not wrapper.getAttribute('handle') %}<span data-freeform-generate-handle hidden></span>{% endif %}
 
     <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor
-        {% if not allowAdvancedTwig %}data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="notification" data-freeform-twig-fields="content"{% endif %}>
+         data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="notification"
+         data-freeform-twig-fields="content" data-freeform-twig-switch="allowAdvancedTwig"
+         data-freeform-twig-line-label="{{ 'Line {line}: {message}'|t('freeform', {line: '{line}', message: '{message}'}) }}">
 
         {{ redirectInput('freeform/notifications/wrappers') }}
         {% if wrapper.getAttribute('id') %}<input type="hidden" name="id" value="{{ wrapper.getAttribute('id') }}">{% endif %}
@@ -68,7 +70,7 @@
         <hr>
 
         {% include 'freeform/_components/admin-security-switch' with {
-            label: 'Allow advanced Twig'|t('freeform'),
+            label: 'Allow advanced Craft Twig'|t('freeform'),
             instructions: 'Enable full Craft Twig for this email wrapper.'|t('freeform'),
             id: 'allowAdvancedTwig',
             name: 'allowAdvancedTwig',

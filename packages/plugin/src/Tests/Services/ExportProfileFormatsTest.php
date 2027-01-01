@@ -39,8 +39,8 @@ class ExportProfileFormatsTest extends TestCase
         $notification->setAttribute('message', "Hello\n\n{{ max(1, 2) }}");
 
         self::assertFalse(NotificationTemplateTwig::validate($notification, ExportNotificationRecord::TWIG_FIELDS, false));
-        self::assertSame(['Function "max" is not allowed.'], $notification->getErrors('fileName'));
-        self::assertSame(['Function "max" is not allowed. Line 3.'], $notification->getErrors('message'));
+        self::assertSame(['The `max` function is unavailable in restricted Twig.'], $notification->getErrors('fileName'));
+        self::assertSame(['Line 3: The `max` function is unavailable in restricted Twig.'], $notification->getErrors('message'));
     }
 
     public function testExistingProfilesAllowAllRegisteredFormatsIncludingExtensions(): void

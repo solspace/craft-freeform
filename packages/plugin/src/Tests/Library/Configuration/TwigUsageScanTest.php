@@ -84,4 +84,17 @@ final class TwigUsageScanTest extends TestCase
         self::assertSame('review', $finding['issue']);
         self::assertSame(1, $finding['line']);
     }
+
+    public function testEditorReportsRepeatedRestrictionsOnEachAffectedLine(): void
+    {
+        $source = "Intro\n{{ max(1, 2) }}\n{{ form.name|upper }}\n{{ max(3, 4) }}\n{# {{ max(5, 6) }} #}\n{{ 'text'|raw }}";
+        $findings = TwigUsageScan::inspectEditor($source, 'body', 'sandbox');
+
+        self::assertSame([2, 4, 6], array_column($findings, 'line'));
+        self::assertSame([
+            'The `max` function is unavailable in restricted Twig.',
+            'The `max` function is unavailable in restricted Twig.',
+            'The `raw` filter is unavailable in restricted Twig.',
+        ], array_column($findings, 'message'));
+    }
 }

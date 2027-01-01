@@ -6,3 +6,6 @@
 {% else %}
     {{ item.name }}
 {% endif %}
+{% if item.archived ?? false %}
+    <span class="ff-checkup-badge">{{ 'Archived'|t('freeform') }}</span>
+{% endif %}

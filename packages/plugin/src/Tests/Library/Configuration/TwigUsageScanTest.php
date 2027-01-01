@@ -10,6 +10,40 @@ use Solspace\Freeform\Library\Configuration\TwigUsageScan;
 #[CoversClass(TwigUsageScan::class)]
 final class TwigUsageScanTest extends TestCase
 {
+    public function testAnApprovalIsOnlyRecommendedForRestrictionWhenEverySourceIsCompatible(): void
+    {
+        $scan = new \ReflectionMethod(TwigUsageScan::class, 'buildReport');
+        $target = static fn (string $name, string $source, string $key): array => [
+            'Field Attribute Twig', $name, 'freeform/forms/1', [$name => $source], 'sandbox', [], true,
+            'approval' => ['key' => $key, 'name' => 'Example form'],
+        ];
+        $report = $scan->invoke(new TwigUsageScan(), collect(), [
+            $target('Safe placeholder', '{{ form.name }}', 'attributes'),
+            $target('Advanced placeholder', '{{ max(1, 2) }}', 'attributes'),
+            $target('First mapping', '{{ form.name }}', 'mappings'),
+            $target('Second mapping', '{{ form.handle }}', 'mappings'),
+        ], []);
+
+        self::assertCount(1, $report['findings']);
+        self::assertSame('opportunity', $report['findings'][0]['kind']);
+        self::assertSame(['First mapping', 'Second mapping'], $report['findings'][0]['checkedLabels']);
+    }
+
+    public function testTheReportKeepsAllApplicableLinesForARestrictedSource(): void
+    {
+        $scan = new \ReflectionMethod(TwigUsageScan::class, 'buildReport');
+        $report = $scan->invoke(new TwigUsageScan(), collect(), [
+            ['Shared templates', 'Example email', 'freeform/notifications/shared/database/1', [
+                'bodyText' => "Hello\n{{ max(1, 2) }}\n{{ form.name }}\n{{ max(3, 4) }}",
+            ], 'notification', ['bodyText' => 'emailBodyText'], false],
+        ], []);
+
+        self::assertSame(1, $report['checked']);
+        self::assertSame([2, 4], array_column($report['findings'], 'line'));
+        self::assertSame(['attention', 'attention'], array_column($report['findings'], 'kind'));
+        self::assertSame(4, $report['findings'][1]['fieldLink']['params']['ffLine']);
+    }
+
     #[TestWith(['{{ general.systemEmail }}', 'fromEmail', 'notification'])]
     #[TestWith(['{{ general.time12 }}', 'bodyHtml', 'notification'])]
     #[TestWith(['{{ form.name|upper }}', 'subject', 'notification'])]

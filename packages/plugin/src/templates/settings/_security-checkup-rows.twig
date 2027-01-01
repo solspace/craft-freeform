@@ -1,0 +1,35 @@
+{% macro itemStatus(row) %}
+    {% set label = row[7] ?? (row[1] ? 'Enabled' : 'Disabled') %}
+    <span class="ff-checkup-badge{{ row[1] is same as(row[3]) ? ' is-warning' : (label == 'Inactive' ? '' : ' is-info') }}">
+        {% if label != 'Inactive' %}
+            <craft-icon name="{{ row[1] is same as(row[3]) ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
+        {% endif %}
+        {{ label|t('freeform') }}
+    </span>
+{% endmacro %}
+
+<ul class="ff-checkup-list" data-checkup-group-rows role="list">
+    {% for row in rows %}
+        <li>
+            <span class="ff-checkup-row-title">
+                <a class="ff-checkup-item-link" href="{{ cpUrl(row[2]) }}">
+                    {% if row.formColor is defined %}
+                        {% if row.fieldName is defined %}<span>{{ row.fieldName }}</span>{% endif %}
+                        <span class="{{ row.fieldName is defined ? 'ff-checkup-form-chip' : 'ff-checkup-form-name' }}">
+                            {% include 'freeform/_components/form-color-dot' with {color: row.formColor} only %}
+                            <span>{{ row.formName ?? row[0] }}</span>
+                        </span>
+                    {% else %}
+                        {{ row[0] }}
+                    {% endif %}
+                </a>
+                {% if row[8] ?? false %}
+                    <span class="ff-checkup-badge">{{ 'Archived'|t('freeform') }}</span>
+                {% endif %}
+            </span>
+            {% if status not in ['enabled', 'disabled'] or (row[7] ?? null) %}
+                {{ _self.itemStatus(row) }}
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>

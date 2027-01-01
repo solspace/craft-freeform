@@ -19,10 +19,15 @@
             <dt>{{ name }}</dt>
             <dd>{{ item.version ?: 'Unavailable'|t('freeform') }}</dd>
             <dd class="ff-checkup-version-status">
-                <span class="ff-checkup-badge is-{{ badge[2] }}"{% if item.status == 'checking' %} data-version-status-pending{% endif %}>
+                {% set updateLink = (canViewUpdates ?? false) and versionKey in ['craft', 'freeform'] and item.status in ['update', 'critical'] %}
+                {% if updateLink %}
+                    <a class="ff-checkup-badge is-{{ badge[2] }}" href="{{ cpUrl('utilities/updates') }}">
+                {% else %}
+                    <span class="ff-checkup-badge is-{{ badge[2] }}"{% if item.status == 'checking' %} data-version-status-pending{% endif %}>
+                {% endif %}
                     <craft-icon name="{{ badge[1] }}" aria-hidden="true"></craft-icon>
                     {{ badge[0]|t('freeform', {version: item.available ?? ''}) }}
-                </span>
+                {% if updateLink %}</a>{% else %}</span>{% endif %}
                 {% if item.criticalPatch ?? null %}
                     <a class="ff-checkup-badge is-danger" href="{{ item.criticalPatch.advisory }}">
                         <craft-icon name="circle-exclamation" aria-hidden="true"></craft-icon>

@@ -62,6 +62,58 @@ async function loadVersionCards() {
 
 whenCpFragmentAdded(selector, loadVersionCards);
 
+const scanResults = "[data-twig-scan-results]:not([data-scan-groups-ready])";
+const scanGroup = "details[data-checkup-scan-group]";
+
+function restoreScanGroups(results: Element, rescan = false) {
+  const key = results.closest<HTMLElement>("[data-scan-storage]")?.dataset
+    .scanStorage;
+  if (!key) return;
+  results.setAttribute("data-scan-groups-ready", "");
+  try {
+    const saved: Record<string, boolean> = JSON.parse(
+      sessionStorage.getItem(key) ?? "{}",
+    );
+    for (const group of results.querySelectorAll<HTMLDetailsElement>(
+      scanGroup,
+    )) {
+      const name = group.dataset.checkupScanGroup;
+      if (!name) continue;
+      if (rescan && group.hasAttribute("data-reset-on-scan"))
+        delete saved[name];
+      else if (typeof saved[name] === "boolean") group.open = saved[name];
+    }
+    if (rescan) sessionStorage.setItem(key, JSON.stringify(saved));
+  } catch {
+    // Disclosures still work when session storage is unavailable.
+  }
+}
+
+whenCpFragmentAdded(scanResults, () => {
+  for (const results of document.querySelectorAll(scanResults))
+    restoreScanGroups(results);
+});
+
+document.addEventListener(
+  "toggle",
+  (event) => {
+    const group = event.target;
+    if (!(group instanceof HTMLDetailsElement)) return;
+    const key = group.closest<HTMLElement>("[data-scan-storage]")?.dataset
+      .scanStorage;
+    const name = group.dataset.checkupScanGroup;
+    if (!key || !name) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? "{}");
+      saved[name] = group.open;
+      sessionStorage.setItem(key, JSON.stringify(saved));
+    } catch {
+      // Disclosures still work when session storage is unavailable.
+    }
+  },
+  true,
+);
+
 document.addEventListener("submit", runTwigScan, true);
 
 async function runTwigScan(event: SubmitEvent) {
@@ -120,12 +172,16 @@ async function runTwigScan(event: SubmitEvent) {
     const fragment = document.createElement("template");
     fragment.innerHTML = html;
     const completed = fragment.content.querySelector("[data-twig-scan-panel]");
-    if (!completed?.querySelector("[data-twig-scan-results]")) {
+    const completedResults = completed?.querySelector(
+      "[data-twig-scan-results]",
+    );
+    if (!completed || !completedResults) {
       throw new Error("Twig scan results are missing");
     }
 
     await minimumProgressTime;
     panel.replaceWith(completed);
+    restoreScanGroups(completedResults, true);
     focusButton(completed);
   } catch {
     await minimumProgressTime;

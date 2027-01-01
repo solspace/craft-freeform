@@ -6,22 +6,15 @@
     </span>
 {% endmacro %}
 
-{% macro itemStatus(row) %}
-    {% set label = row[7] ?? (row[1] ? 'Enabled' : 'Disabled') %}
-    <span class="ff-checkup-badge{{ row[1] is same as(row[3]) ? ' is-warning' : (label == 'Inactive' ? '' : ' is-info') }}">
-        {% if label != 'Inactive' %}
-            <craft-icon name="{{ row[1] is same as(row[3]) ? 'triangle-exclamation' : 'shield-halved' }}" aria-hidden="true"></craft-icon>
-        {% endif %}
-        {{ label|t('freeform') }}
-    </span>
-{% endmacro %}
-
 {% set matched = counts[status] ?? counts.all %}
 <div data-checkup-results data-counts="{{ counts|map(count => count|number_format)|json_encode }}"
+     data-overview-url="{{ cpUrl('freeform/settings/security-checkup', tabFilters) }}"
+     data-scan-url="{{ cpUrl('freeform/settings/security-checkup/twig-scan', tabFilters) }}"
      data-announcement="{{ '{count, plural, one{# setting found.} other{# settings found.}}'|t('freeform', {count: matched}) }}">
     {% if groups.global is defined %}
         <section class="ff-checkup-section" aria-labelledby="ff-checkup-global-heading">
             <h2 id="ff-checkup-global-heading">{{ 'Global settings'|t('freeform') }}</h2>
+            <p class="ff-checkup-section-description">{{ 'These settings apply across Freeform and can increase security risk. Enable them only when your site needs the extra access.'|t('freeform') }}</p>
             <ul class="ff-checkup-card ff-checkup-list" role="list">
                 {% for row in groups.global %}
                     <li class="ff-checkup-global-row">
@@ -29,6 +22,32 @@
                         <div class="ff-checkup-copy">
                             <a href="{{ cpUrl(row[2], {setting: row.settingId}) }}">{{ row[0]|t('freeform') }}</a>
                             <span>{{ row[6]|t('freeform') }}</span>
+                            {% set dependencyType = {'html-block-twig-access-field': 'html-block-twig', 'allowAdvancedSaveRedirectTwig-field': 'save-and-continue'}[row.settingId] ?? null %}
+                            {% set dependents = scanDependencies[dependencyType] ?? [] %}
+                            {% if dependents %}
+                                <details class="ff-checkup-dependencies" data-checkup-group="global:{{ dependencyType }}">
+                                    <summary>{{ '{count, plural, one{# form with saved advanced Twig} other{# forms with saved advanced Twig}}'|t('freeform', {count: dependents|length}) }}</summary>
+                                    <ul>
+                                        {% for form in dependents %}
+                                            <li>
+                                                <strong>{{ form.name }}</strong>
+                                                <ul>
+                                                    {% for field in form.fields %}
+                                                        <li><a href="{{ cpUrl(field.link.path, field.link.params) }}">{{ field.label|t('freeform') }}</a></li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                </details>
+                            {% elseif dependencyType and not report %}
+                                <a href="{{ cpUrl('freeform/settings/security-checkup/twig-scan', tabFilters) }}">{{ 'Go to Twig usage scan'|t('freeform') }}</a>
+                            {% endif %}
+                            {% if row.settingId == 'headlessEnabled-field' and related.headless %}
+                                <a href="{{ cpUrl('freeform/settings/security-checkup', siteParams|merge({category: 'headless'})) }}">{{ '{count, plural, one{# form configured for public access} other{# forms configured for public access}}'|t('freeform', {count: related.headless}) }}</a>
+                            {% elseif row.settingId == 'allowFileTemplateEdit-field' and related['file-templates'] %}
+                                <a href="{{ cpUrl('freeform/settings/security-checkup', siteParams|merge({category: 'file-templates'})) }}">{{ '{count, plural, one{# file-based template} other{# file-based templates}}'|t('freeform', {count: related['file-templates']}) }}</a>
+                            {% endif %}
                         </div>
                         {{ _self.status(row) }}
                     </li>
@@ -41,11 +60,12 @@
     {% if itemGroups %}
         <section class="ff-checkup-section" aria-labelledby="ff-checkup-items-heading">
             <h2 id="ff-checkup-items-heading">{{ 'Forms, templates, and integrations'|t('freeform') }}</h2>
+            <p class="ff-checkup-section-description">{{ 'Some forms, templates, and integrations rely on these settings. Enabling them can increase security risk, so leave them on only where needed. Expand a group and select an item to review its settings.'|t('freeform') }}</p>
             <div class="ff-checkup-groups">
                 {% for key, rows in itemGroups %}
                     {% set group = categories[key] %}
                     {% set enabled = rows|filter(row => row[1])|length %}
-                    <details class="ff-checkup-card ff-checkup-disclosure ff-checkup-overview-group"{% if search or category %} open{% endif %}>
+                    <details class="ff-checkup-card ff-checkup-disclosure ff-checkup-overview-group" data-checkup-group="overview:{{ key }}"{% if search or category %} open data-keep-open{% endif %}>
                         <summary>
                             <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
                             <span class="ff-checkup-category-icon"><craft-icon name="{{ group[1] }}" aria-hidden="true"></craft-icon></span>
@@ -61,36 +81,24 @@
                                 {% endif %}
                             </span>
                         </summary>
-                        <ul class="ff-checkup-list" role="list">
-                            {% for row in rows %}
-                                <li>
-                                    <span class="ff-checkup-row-title">
-                                        <a class="ff-checkup-item-link" href="{{ cpUrl(row[2]) }}">
-                                            {% if row.formColor is defined %}
-                                                {% if row.fieldName is defined %}<span>{{ row.fieldName }}</span>{% endif %}
-                                                <span class="{{ row.fieldName is defined ? 'ff-checkup-form-chip' : 'ff-checkup-form-name' }}">
-                                                    {% include 'freeform/_components/form-color-dot' with {color: row.formColor} only %}
-                                                    <span>{{ row.formName ?? row[0] }}</span>
-                                                </span>
-                                            {% else %}
-                                                {{ row[0] }}
-                                            {% endif %}
-                                        </a>
-                                        {% if row[8] ?? false %}
-                                            <span class="ff-checkup-badge">{{ 'Archived'|t('freeform') }}</span>
-                                        {% endif %}
-                                    </span>
-                                    {% if status not in ['enabled', 'disabled'] or (row[7] ?? null) %}
-                                        {{ _self.itemStatus(row) }}
-                                    {% endif %}
-                                </li>
-                            {% endfor %}
-                        </ul>
+                        {% if search or category %}
+                            {% include 'freeform/settings/_security-checkup-rows' with {rows, status} only %}
+                        {% else %}
+                            {% set groupFilters = tabFilters|merge({category: key}) %}
+                            <div class="ff-checkup-group-feedback" data-checkup-group-url="{{ cpUrl('freeform/settings/security-checkup', groupFilters|merge({group: key})) }}">
+                                <p role="status" data-checkup-group-loading hidden>{{ 'Loading…'|t('freeform') }}</p>
+                                <div role="alert" data-checkup-group-error hidden>
+                                    {{ 'Could not update the results.'|t('freeform') }}
+                                    <craft-button type="button" variant="ghost" data-checkup-group-retry>{{ 'Try again'|t('freeform') }}</craft-button>
+                                </div>
+                                <noscript><a href="{{ cpUrl('freeform/settings/security-checkup', groupFilters) }}">{{ 'View settings'|t('freeform') }}</a></noscript>
+                            </div>
+                        {% endif %}
                     </details>
                 {% endfor %}
             </div>
         </section>
     {% elseif not groups %}
-        <p>{{ 'No settings match these filters.'|t('freeform') }}</p>
+        <p>{{ (not search and not category and status == 'enabled' ? 'No advanced settings are enabled.' : 'No settings match these filters.')|t('freeform') }}</p>
     {% endif %}
 </div>

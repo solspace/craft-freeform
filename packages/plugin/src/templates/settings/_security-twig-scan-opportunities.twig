@@ -19,7 +19,7 @@
     'Notification wrappers': 'Test a notification that uses this wrapper with advanced Twig off.',
     'PDF templates': 'Preview or test the PDF with advanced Twig off.',
 } %}
-<details class="ff-checkup-card ff-checkup-disclosure ff-checkup-opportunities" open>
+<details class="ff-checkup-card ff-checkup-disclosure ff-checkup-opportunities" data-checkup-scan-group="opportunity" data-reset-on-scan open>
     <summary>
         <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
         <span class="ff-checkup-copy">
@@ -31,7 +31,7 @@
     <div class="ff-checkup-opportunity-categories">
         {% for type, items in categories %}
             {% set isTemplate = type in templateGroups|keys %}
-            <details class="ff-checkup-opportunity-category">
+            <details class="ff-checkup-opportunity-category" data-checkup-scan-group="opportunity:{{ type }}" data-reset-on-scan>
                 <summary>
                     <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
                     <strong>{{ type|t('freeform') }}</strong>
@@ -49,8 +49,8 @@
                         <tbody>
                             {% for findings in items %}
                                 {% set item = findings|first %}
-                                {% set focus = null %}
-                                {% if item.path starts with 'freeform/notifications/shared/database/' or item.path starts with 'freeform/notifications/wrappers/' %}
+                                {% set focus = item.params.ffFocus ?? null %}
+                                {% if not focus and (item.path starts with 'freeform/notifications/shared/database/' or item.path starts with 'freeform/notifications/wrappers/' or type == 'Scheduled exports') %}
                                     {% set focus = 'allowAdvancedTwig' %}
                                 {% elseif item.path starts with 'freeform/notifications/pdf-templates/' %}
                                     {% set focus = 'advancedTwig' %}
@@ -59,9 +59,10 @@
                                 {% elseif type == 'Save & Continue' %}
                                     {% set focus = 'allowAdvancedSaveRedirectTwig' %}
                                 {% endif %}
+                                {% set action = (item.params ?? {})|merge(focus ? {ffFocus: focus} : {}) %}
                                 <tr>
                                     <th scope="row">
-                                        <a href="{{ cpUrl(item.path) }}">
+                                        <a href="{{ cpUrl(item.path, item.params ?? {}) }}">
                                             {% include 'freeform/settings/_security-twig-scan-name' with {item} only %}
                                         </a>
                                     </th>
@@ -78,8 +79,8 @@
                                     </td>
                                     <td>
                                         <div>{{ (templateGroups[type] ?? 'Test the form with advanced Twig off.')|t('freeform') }}</div>
-                                        <a href="{{ cpUrl(item.path, focus ? {ffFocus: focus} : {}) }}">
-                                            {{ (focus ? 'Review Twig setting' : 'Open editor')|t('freeform') }}
+                                        <a href="{{ cpUrl(item.path, action) }}">
+                                            {{ (focus or action.setting is defined ? 'Review Twig setting' : 'Open editor')|t('freeform') }}
                                         </a>
                                     </td>
                                 </tr>

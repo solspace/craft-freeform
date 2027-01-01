@@ -62,6 +62,7 @@ use Twig\Source;
 final class TwigUsageScan
 {
     private const MAX_SOURCE_SIZE = 262144;
+    private const MAX_ITEM_DETAILS = 20;
     private const NOTIFICATION_FIELDS = [
         'subject' => ['Email Subject', 'subject'],
         'fromEmail' => ['From Email', 'fromEmail'],
@@ -88,78 +89,14 @@ final class TwigUsageScan
         'generatedBodyText' => 'body',
     ];
 
-    /** @return array{checked: int, findings: array, incomplete: bool, scannedAt: \DateTimeImmutable} */
+    /** @return array{checked: int, itemsChecked: int, findings: array, dependencies: array, incomplete: bool, scannedAt: \DateTimeImmutable} */
     public function run(): array
     {
-        $checked = 0;
-        $findings = [];
-        $incomplete = false;
-        $environment = new Environment(new ArrayLoader());
         $settings = Freeform::getInstance()->settings->getSettingsModel();
         $senderDefaults = ['fromEmail' => $settings->defaultFromEmail, 'fromName' => $settings->defaultFromName];
         $forms = Freeform::getInstance()->forms->getFormQuery()->get()->keyBy('id');
-        $formColors = $forms->map(static function ($form): string {
-            $color = JsonHelper::decode($form->metadata)->general->color ?? null;
 
-            return \is_string($color) ? $color : '';
-        });
-
-        $item = 0;
-        foreach ($this->targets($forms) as $target) {
-            [$category, $name, $path, $sources, $context] = $target;
-            $formColor = preg_match('~^freeform/forms/(\d+)(?:/|$)~', $path, $formPath) ? $formColors->get((int) $formPath[1]) : null;
-            $anchors = $target[5] ?? [];
-            $mode = $target[6] ?? null;
-            ++$item;
-            $compatible = true;
-            $checkedLabels = [];
-            $twigLabels = [];
-            foreach ($sources as $field => $source) {
-                if (null === $source || '' === $source) {
-                    continue;
-                }
-
-                ++$checked;
-                $label = self::fieldLabel($field, $category, $context);
-                $checkedLabels[] = $label;
-                if (!\is_string($source) || \strlen($source) > self::MAX_SOURCE_SIZE) {
-                    $issue = ['line' => null, 'message' => 'This source could not be inspected. Review it in its editor.', 'issue' => 'review'];
-                    $incomplete = true;
-                } else {
-                    $issue = self::inspect($source, $field, $context, $environment, $senderDefaults[$field] ?? null);
-                    if (true === $mode && FormTwigScope::hasTwig(BasicTwig::editorSource($source))) {
-                        $twigLabels[] = $label;
-                    }
-                }
-                if (null !== $issue) {
-                    $compatible = false;
-                    $usesAdvancedRuntime = \in_array($mode, [true, 'slack-approved'], true) && !BasicTwig::isBasic(\is_string($source) ? $source : '');
-                    $kind = match (true) {
-                        'review' === $issue['issue'] => 'review',
-                        'file' === $mode => 'file',
-                        $usesAdvancedRuntime || 'craft-html' === $mode => null,
-                        default => 'attention',
-                    };
-                    if (null === $kind) {
-                        continue;
-                    }
-                    $anchor = $anchors[$field] ?? null;
-                    $fieldLink = \is_array($anchor) ? $anchor : ($anchor ? self::fieldLink($path, $anchor) : null);
-                    if ($fieldLink && !empty($fieldLink['line']) && $issue['line']) {
-                        $fieldLink['params']['ffLine'] = $issue['line'];
-                    }
-                    $findings[] = $issue + compact('kind', 'category', 'name', 'path', 'label', 'fieldLink', 'item', 'formColor');
-                }
-            }
-            if (true === $mode && $compatible) {
-                $kind = 'opportunity';
-                $findings[] = compact('kind', 'category', 'name', 'path', 'item', 'checkedLabels', 'twigLabels', 'formColor');
-            }
-        }
-
-        $scannedAt = new \DateTimeImmutable();
-
-        return compact('checked', 'findings', 'incomplete', 'scannedAt');
+        return $this->buildReport($forms, $this->targets($forms), $senderDefaults, 'craft' === $settings->defaults->twigAccess);
     }
 
     /** @return ?array{line: ?int, message: string, issue: string} */
@@ -251,15 +188,18 @@ final class TwigUsageScan
     /** @return list<array{line: ?int, message: string, issue: string}> */
     public static function inspectEditor(string $source, string $field, string $context): array
     {
-        $first = self::inspect($source, $field, $context);
+        return self::inspectAll($source, $field, $context, new Environment(new ArrayLoader()));
+    }
+
+    private static function inspectAll(string $source, string $field, string $context, Environment $environment, ?string $senderDefault = null): array
+    {
+        $first = self::inspect($source, $field, $context, $environment, $senderDefault);
         if (!$first) {
             return [];
         }
         if (!\in_array($context, ['sandbox', 'isolated', 'notification', 'export', 'upload'], true) || !FormTwigScope::hasTwig($source)) {
             return [$first];
         }
-
-        $environment = new Environment(new ArrayLoader());
 
         try {
             $tree = $environment->parse($environment->tokenize(new Source($source, 'Freeform Twig Editor')));
@@ -274,6 +214,112 @@ final class TwigUsageScan
         usort($findings, static fn (array $a, array $b): int => $a['line'] <=> $b['line']);
 
         return $findings;
+    }
+
+    private function buildReport(Collection $forms, iterable $targets, array $senderDefaults, bool $globalHtmlTwig = false): array
+    {
+        $checked = 0;
+        $findings = [];
+        $incomplete = false;
+        $environment = new Environment(new ArrayLoader());
+        $approvals = [];
+        $dependencies = [];
+        $htmlBlockNeedsReview = false;
+        $item = 0;
+        foreach ($targets as $target) {
+            [$category, $name, $path, $sources, $context] = $target;
+            $form = preg_match('~^freeform/forms/(\d+)(?:[/?]|$)~', $path, $formPath) ? $forms->get((int) $formPath[1]) : null;
+            $color = $form ? (JsonHelper::decode($form->metadata)->general->color ?? '') : null;
+            $formColor = \is_string($color) ? $color : ($form ? '' : null);
+            $archived = (bool) ($form->dateArchived ?? false);
+            $anchors = $target[5] ?? [];
+            $mode = $target[6] ?? null;
+            $approval = $target['approval'] ?? [];
+            $dependency = $target['dependency'] ?? null;
+            ++$item;
+            $compatible = true;
+            $detailCounts = [];
+            $checkedLabels = [];
+            $twigLabels = [];
+            foreach ($sources as $field => $source) {
+                if (null === $source || '' === $source) {
+                    continue;
+                }
+
+                ++$checked;
+                $label = self::fieldLabel($field, $category, $context);
+                $checkedLabels[] = $label;
+                if (!\is_string($source) || \strlen($source) > self::MAX_SOURCE_SIZE) {
+                    $issues = [['line' => null, 'message' => 'This source could not be inspected. Review it in its editor.', 'issue' => 'review']];
+                    $incomplete = true;
+                } else {
+                    $issues = self::inspectAll($source, $field, $context, $environment, $senderDefaults[$field] ?? null);
+                    if (true === $mode && FormTwigScope::hasTwig(BasicTwig::editorSource($source))) {
+                        $twigLabels[] = $label;
+                    }
+                }
+                $linkedDependency = false;
+                foreach ($issues as $issue) {
+                    $compatible = false;
+                    $usesAdvancedRuntime = true === $mode && !BasicTwig::isBasic(\is_string($source) ? $source : '');
+                    $kind = match (true) {
+                        'review' === $issue['issue'] => 'review',
+                        'file' === $mode => 'file',
+                        $usesAdvancedRuntime || 'craft-html' === $mode => null,
+                        default => 'attention',
+                    };
+                    $anchor = $anchors[$field] ?? null;
+                    $fieldLink = \is_array($anchor) ? $anchor : ($anchor ? self::fieldLink($path, $anchor) : null);
+                    if ($fieldLink && !empty($fieldLink['line']) && $issue['line']) {
+                        $fieldLink['params']['ffLine'] = $issue['line'];
+                    }
+                    if (!$linkedDependency && $dependency && $form && 'advanced' === $issue['issue'] && $fieldLink) {
+                        $dependencies[$dependency][$form->id] ??= ['name' => $form->name, 'fields' => []];
+                        $dependencies[$dependency][$form->id]['fields'][] = ['label' => 'HTML Blocks' === $category ? $name : $label, 'link' => $fieldLink];
+                        $linkedDependency = true;
+                    }
+                    if (null !== $kind && ($detailCounts[$kind] ?? 0) < self::MAX_ITEM_DETAILS) {
+                        $settingLink = isset($approval['params']) ? ['path' => $approval['path'], 'params' => $approval['params']] : null;
+                        $findings[] = $issue + compact('kind', 'category', 'name', 'path', 'label', 'fieldLink', 'settingLink', 'item', 'formColor', 'archived');
+                        $detailCounts[$kind] = ($detailCounts[$kind] ?? 0) + 1;
+                    }
+                }
+            }
+            if ('HTML Blocks' === $category && !$compatible) {
+                $htmlBlockNeedsReview = true;
+            }
+            if (true === $mode) {
+                $key = $approval['key'] ?? $item;
+                $approvals[$key] ??= $approval + compact('category', 'name', 'path', 'item', 'formColor', 'archived') + [
+                    'compatible' => true, 'checkedLabels' => [], 'twigLabels' => [],
+                ];
+                $approvals[$key]['compatible'] = $approvals[$key]['compatible'] && $compatible;
+                $approvals[$key]['checkedLabels'] = [...$approvals[$key]['checkedLabels'], ...$checkedLabels];
+                $approvals[$key]['twigLabels'] = [...$approvals[$key]['twigLabels'], ...$twigLabels];
+            }
+        }
+        $itemsChecked = $item;
+        foreach ($approvals as $entry) {
+            if ($entry['compatible']) {
+                unset($entry['compatible'], $entry['key']);
+                $findings[] = ['kind' => 'opportunity'] + $entry;
+            }
+        }
+        if ($globalHtmlTwig && !$htmlBlockNeedsReview) {
+            $findings[] = [
+                'kind' => 'opportunity', 'category' => 'HTML Block Twig', 'name' => Freeform::t('HTML Block Twig Access'),
+                'path' => 'freeform/settings/form-builder', 'params' => ['setting' => 'html-block-twig-access-field'],
+                'item' => ++$itemsChecked, 'formColor' => null, 'checkedLabels' => [], 'twigLabels' => [],
+            ];
+        }
+        foreach ($dependencies as &$dependents) {
+            uasort($dependents, static fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
+        }
+        unset($dependents);
+
+        $scannedAt = new \DateTimeImmutable();
+
+        return compact('checked', 'itemsChecked', 'findings', 'dependencies', 'incomplete', 'scannedAt');
     }
 
     private static function templateFindings(Node $tree, string $context, bool $includeRestrictions = false): iterable
@@ -441,6 +487,14 @@ final class TwigUsageScan
 
                 yield ['Legacy Return URL Destinations', $form->name, $path, ['legacyReturnUrlSource' => $form->legacyReturnUrlSource], 'legacy-return', $origins];
             }
+            $scopes = FormTwigScope::fromMetadata($form->metadata);
+            foreach (FormTwigScope::cases() as $scope) {
+                if ($scope->enabled($scopes) && (FormTwigScope::HtmlBlocks !== $scope || 'disabled' !== $settings->defaults->twigAccess)) {
+                    $approval = self::formApproval($form, $scope);
+
+                    yield [$approval['category'], $form->name, $approval['path'], [], 'sandbox', [], true, 'approval' => $approval];
+                }
+            }
         }
 
         $pages = [];
@@ -502,7 +556,7 @@ final class TwigUsageScan
                     }
                 }
 
-                yield ['Save & Continue', $form->name, 'freeform/forms/'.$form->id.'/settings/advanced-twig?ffFocus=allowAdvancedSaveRedirectTwig', $sources, 'resume', $anchors, $siteWideSaveTwig && (bool) $form->allowAdvancedSaveRedirectTwig];
+                yield ['Save & Continue', $form->name, 'freeform/forms/'.$form->id.'/settings/advanced-twig?ffFocus=allowAdvancedSaveRedirectTwig', $sources, 'resume', $anchors, $siteWideSaveTwig && (bool) $form->allowAdvancedSaveRedirectTwig, 'dependency' => 'save-and-continue'];
             }
         }
 
@@ -524,7 +578,7 @@ final class TwigUsageScan
             $anchors = array_fill_keys(array_keys($recipients), self::fieldLink($path, 'recipients', line: false))
                 + array_fill_keys(array_keys($mappings), self::fieldLink($path, 'recipientMapping', line: false));
 
-            yield ['Form recipients', $name, $path, $recipients + $mappings, 'notification', $anchors, FormTwigScope::ManualRecipients->enabled(FormTwigScope::fromMetadata($form->metadata))];
+            yield ['Form recipients', $name, $path, $recipients + $mappings, 'notification', $anchors, FormTwigScope::ManualRecipients->enabled(FormTwigScope::fromMetadata($form->metadata)), 'approval' => self::formApproval($form, FormTwigScope::ManualRecipients)];
         }
 
         if (Freeform::getInstance()->isPro()) {
@@ -535,9 +589,25 @@ final class TwigUsageScan
                     'message' => ExportNotificationRecord::FORMAT_MARKDOWN === $record->getMessageFormat() ? 'export-email-markdown' : 'export-email-message',
                 ];
 
-                yield ['Scheduled exports', $record->name, 'freeform/export/notifications/'.$record->id, $this->fields($record, ExportNotificationRecord::TWIG_FIELDS), 'export', $anchors, (bool) $record->getAttribute(NotificationTemplateTwig::ATTRIBUTE)];
+                yield ['Scheduled exports', $record->name, 'freeform/export/notifications/'.$record->id, $this->fields($record, ExportNotificationRecord::TWIG_FIELDS), 'export', $anchors, (bool) $record->getAttribute(NotificationTemplateTwig::ATTRIBUTE), 'approval' => ['params' => ['ffFocus' => 'export-notification-advanced-twig']]];
             }
         }
+    }
+
+    private static function formApproval(object $form, FormTwigScope $scope): array
+    {
+        return [
+            'key' => $form->id.':'.$scope->value,
+            'name' => $form->name,
+            'category' => match ($scope) {
+                FormTwigScope::HtmlBlocks => 'HTML Block Twig',
+                FormTwigScope::ManualRecipients => 'Manual Recipient Twig',
+                FormTwigScope::FieldAttributes => 'Field Attribute Twig',
+                FormTwigScope::IntegrationMappings => 'Integration Mapping Twig',
+            },
+            'path' => 'freeform/forms/'.$form->id.'/settings/advanced-twig',
+            'params' => ['ffFocus' => $scope->setting()],
+        ];
     }
 
     /** @return array<int, array<int, string>> */
@@ -613,6 +683,14 @@ final class TwigUsageScan
             $legacyAttributes = FormTwigScope::FieldAttributes->enabled($formScopes);
             $advancedUpload = !empty($base[UploadLocationTwig::SETTING]);
             $advancedPayment = !empty($base[PaymentFieldTwig::SETTING]);
+            $fieldApproval = static fn (string $setting, string $category): array => [
+                'key' => $field->uid.':'.$setting,
+                'category' => $category,
+                'path' => $path,
+                'params' => ['ffField' => $field->uid, 'ffFocus' => $setting],
+            ];
+            $attributesApproval = self::formApproval($form, FormTwigScope::FieldAttributes);
+            $uploadApproval = $fieldApproval(UploadLocationTwig::SETTING, 'Upload Location Twig');
             foreach ($variants as $site => $variant) {
                 $properties = (array) $variant;
                 $suffix = $site ? ' (site '.$site.')' : '';
@@ -624,24 +702,29 @@ final class TwigUsageScan
                     ? [$label => self::fieldLink($path, $control, $params, false)]
                     : [];
                 $keys = match ($field->type) {
-                    HtmlField::class => !empty($base['twig']) && 'disabled' !== $htmlTwigAccess ? ['content'] : [],
+                    HtmlField::class => !empty($base['twig']) ? ['content'] : [],
                     StripeField::class => ['description', 'productName', 'redirectSuccess', 'redirectFailed'],
                     MollieField::class => ['description', 'redirectUrl'],
                     default => ['defaultUploadLocation'],
                 };
                 foreach ($keys as $key) {
                     $html = HtmlField::class === $field->type;
-
                     $label = $key.$suffix;
+                    $upload = 'defaultUploadLocation' === $key;
+                    $approval = match (true) {
+                        $html => self::formApproval($form, FormTwigScope::HtmlBlocks),
+                        $upload => $uploadApproval,
+                        default => $fieldApproval(PaymentFieldTwig::SETTING, 'Payment Field Twig'),
+                    };
 
-                    yield [$html ? 'HTML Blocks' : 'Form fields', $name, $path, [$label => $properties[$key] ?? null], $html && $legacyHtml ? 'isolated' : ('defaultUploadLocation' === $key ? 'upload' : 'sandbox'), $anchor($label, $key), $html ? $legacyHtml : ('defaultUploadLocation' === $key ? $advancedUpload : $advancedPayment)];
+                    yield [$html ? 'HTML Blocks' : ($upload ? 'Upload Location Twig' : 'Payment Field Twig'), $name, $path, [$label => $properties[$key] ?? null], $upload ? 'upload' : 'sandbox', $anchor($label, $key), $html ? $legacyHtml && 'disabled' !== $htmlTwigAccess : ($upload ? $advancedUpload : $advancedPayment), 'approval' => $approval, 'dependency' => $html ? 'html-block-twig' : null];
                 }
                 if (\in_array($field->type, [TextField::class, TextareaField::class, EmailField::class], true)
                     && \is_string($placeholder = $properties['placeholder'] ?? null)
                     && preg_match('/\{[{%#]/', $placeholder)) {
                     $label = 'Placeholder'.$suffix;
 
-                    yield ['Form fields', $name, $path, [$label => $placeholder], $legacyAttributes ? 'isolated' : 'sandbox', $anchor($label, 'placeholder'), $legacyAttributes];
+                    yield ['Field Attribute Twig', $name, $path, [$label => $placeholder], 'sandbox', $anchor($label, 'placeholder'), $legacyAttributes, 'approval' => $attributesApproval];
                 }
                 foreach ((array) ($properties['tableLayout'] ?? []) as $key => $column) {
                     $column = (array) $column;
@@ -650,14 +733,14 @@ final class TwigUsageScan
 
                         $label = 'Upload location '.$key.$suffix;
 
-                        yield ['Form fields', $name, $path, [$label => $config['uploadLocation'] ?? null], 'upload', $anchor($label, 'tableLayout'), $advancedUpload];
+                        yield ['Upload Location Twig', $name, $path, [$label => $config['uploadLocation'] ?? null], 'upload', $anchor($label, 'tableLayout'), $advancedUpload, 'approval' => $uploadApproval];
                     }
                 }
                 $attributes = $this->attributeExpressions((array) ($properties['attributes'] ?? []));
                 foreach ($attributes as $index => $source) {
                     $label = 'Custom attributes '.($index + 1).$suffix;
 
-                    yield ['Form fields', $name, $path, [$label => $source], $legacyAttributes ? 'isolated' : 'sandbox', $anchor($label, 'attributes'), $legacyAttributes];
+                    yield ['Field Attribute Twig', $name, $path, [$label => $source], 'sandbox', $anchor($label, 'attributes'), $legacyAttributes, 'approval' => $attributesApproval];
                 }
             }
         }
@@ -717,7 +800,7 @@ final class TwigUsageScan
             return ['Post Forwarding', $name, $path, ['url' => $source], $approved ? 'approved-forwarding' : 'forwarding', ['url' => $anchor('url')]];
         }
         if (Slack::class === $integration->class) {
-            $mode = $integration->allowAdvancedSlackTwig ? 'slack-approved' : null;
+            $mode = (bool) $integration->allowAdvancedSlackTwig;
 
             return ['Slack', $name, $path, ['message' => $metadata['message'] ?? null], 'notification', ['message' => $anchor('message')], $mode];
         }
@@ -738,7 +821,7 @@ final class TwigUsageScan
 
         $advanced = $form && FormTwigScope::IntegrationMappings->enabled(FormTwigScope::fromMetadata($form->metadata));
 
-        return ['Integration mappings', $name, $path, $sources, 'sandbox', $anchors, $advanced];
+        return ['Integration mappings', $name, $path, $sources, 'sandbox', $anchors, $advanced, 'approval' => $form ? self::formApproval($form, FormTwigScope::IntegrationMappings) : []];
     }
 
     private function fields(object $record, array $fields): array

@@ -9,34 +9,36 @@
 {% block content %}
     <nav class="ff-checkup-nav" aria-label="{{ 'Security Checkup'|t('freeform') }}">
         <craft-nav-list appearance="tabs">
-            <craft-nav-item appearance="tabs" href="{{ cpUrl('freeform/settings/security-checkup') }}"{% if not isScan %} current{% endif %}>
+            <craft-nav-item appearance="tabs" href="{{ cpUrl('freeform/settings/security-checkup', tabFilters) }}" data-checkup-overview-tab{% if not isScan %} current{% endif %}>
                 {{ 'Overview'|t('freeform') }}
             </craft-nav-item>
-            <craft-nav-item appearance="tabs" href="{{ cpUrl('freeform/settings/security-checkup/twig-scan') }}"{% if isScan %} current{% endif %}>
+            <craft-nav-item appearance="tabs" href="{{ cpUrl('freeform/settings/security-checkup/twig-scan', tabFilters) }}" data-checkup-scan-tab{% if isScan %} current{% endif %}>
                 {{ 'Twig Scan'|t('freeform') }}
             </craft-nav-item>
         </craft-nav-list>
     </nav>
 
     {% if isScan %}
-        {% include 'freeform/settings/_security-twig-scan-panel' with {report: report} only %}
+        {% include 'freeform/settings/_security-twig-scan-panel' with {report, tabFilters} only %}
     {% else %}
         <section class="ff-checkup-section" aria-labelledby="ff-checkup-versions-heading">
-            <h2 id="ff-checkup-versions-heading">{{ 'Installed versions'|t('freeform') }}</h2>
+            <h2 id="ff-checkup-versions-heading">{{ 'Version status'|t('freeform') }}</h2>
             <div aria-live="polite"{% if not checkedVersions %} data-version-check-url="{{ cpUrl('freeform/settings/security-checkup/versions') }}"{% endif %}>
-                {% include 'freeform/settings/_security-checkup-versions' with {versions: versions} only %}
+                {% include 'freeform/settings/_security-checkup-versions' with {versions, canViewUpdates} only %}
                 {% if not checkedVersions %}
                     <p data-version-check-fallback hidden>{{ 'Version status could not be loaded.'|t('freeform') }} <a href="{{ cpUrl('freeform/settings/security-checkup', {q: search, category: category, status: status, checkVersions: '1'}) }}">{{ 'Retry version checks'|t('freeform') }}</a></p>
                     <noscript><a href="{{ cpUrl('freeform/settings/security-checkup', {q: search, category: category, status: status, checkVersions: '1'}) }}">{{ 'Check versions'|t('freeform') }}</a></noscript>
                 {% endif %}
             </div>
         </section>
+        <hr class="ff-checkup-divider">
 
         <form method="get" action="{{ cpUrl('freeform/settings/security-checkup') }}" class="ff-checkup-filters" data-checkup-filters
               data-checkup-values="{{ {q: search, category, status}|json_encode }}" role="search" aria-label="{{ 'Search security settings'|t('freeform') }}">
+            {% for key, value in siteParams %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
             {% set searchLabel = 'Search settings'|t('freeform') %}
             <craft-input-search data-checkup-search name="q" label="{{ searchLabel }}" label-sr-only
-                                value="{{ search }}" maxlength="100" placeholder="{{ 'Search by setting, form, or template'|t('freeform') }}"></craft-input-search>
+                                value="{{ search }}" maxlength="120" placeholder="{{ 'Search by form, field, or template'|t('freeform') }}"></craft-input-search>
 
             {% set categoryLabel = 'Setting type'|t('freeform') %}
             {% set categoryOptions = {'': ['All setting types', 'layer-group']}|merge(categories) %}
@@ -53,7 +55,7 @@
 
             {% set statusLabel = 'Status'|t('freeform') %}
             {% set statusOptions = {
-                '': ['Any status', 'list', counts.all],
+                '': ['All settings', 'list', counts.all],
                 enabled: ['Enabled', 'triangle-exclamation', counts.enabled],
                 disabled: ['Disabled', 'shield-halved', counts.disabled],
             } %}
@@ -69,9 +71,10 @@
                 {% endfor %}
             </craft-select-rich>
 
-            <craft-button href="{{ cpUrl('freeform/settings/security-checkup') }}" variant="ghost" data-checkup-clear{% if not (search or status or category) %} hidden{% endif %}>
+            <craft-button href="{{ cpUrl('freeform/settings/security-checkup', siteParams) }}" variant="ghost" data-checkup-clear{% if not (search or status or category) %} hidden{% endif %}>
                 {{ 'Clear filters'|t('freeform') }}
             </craft-button>
+            <noscript><craft-button type="submit">{{ 'Search'|t('freeform') }}</craft-button></noscript>
         </form>
         <p class="visually-hidden" role="status" data-checkup-announcement></p>
         <div role="alert" data-checkup-filter-error hidden>
@@ -79,7 +82,7 @@
             <craft-button type="button" variant="ghost" data-checkup-retry>{{ 'Try again'|t('freeform') }}</craft-button>
         </div>
 
-        {% include 'freeform/settings/_security-checkup-results' with {groups, categories, status, search, category, counts} only %}
+        {% include 'freeform/settings/_security-checkup-results' with {groups, categories, status, search, category, counts, related, report, scanDependencies, siteParams, tabFilters} only %}
     {% endif %}
 {% endblock %}
 
@@ -88,14 +91,20 @@
         margin-block-end: var(--c-spacing-xl);
     }
 
-    .ff-checkup-section + .ff-checkup-section,
-    .ff-checkup-filters {
+    .ff-checkup-section + .ff-checkup-section {
         margin-block-start: var(--c-spacing-xl);
     }
 
     .ff-checkup-section h2 {
         margin-block-end: var(--c-spacing-md);
     }
+
+    .ff-checkup-divider { margin-block: var(--c-spacing-xl) 0; }
+    .ff-checkup-section-description { color: var(--c-text-quiet); margin-block: 0 var(--c-spacing-md); }
+    .ff-checkup-dependencies { margin-block-start: var(--c-spacing-sm); }
+    .ff-checkup-dependencies summary { cursor: pointer; }
+    .ff-checkup-dependencies ul { margin-block: var(--c-spacing-sm); padding-inline-start: var(--c-spacing-lg); }
+    .ff-checkup-group-feedback { padding-inline: var(--c-spacing-md); }
 
     .ff-checkup-versions {
         display: grid;
@@ -190,7 +199,7 @@
         align-items: end;
         gap: var(--c-spacing-md);
         padding-block: var(--c-spacing-lg);
-        border-block: 1px solid var(--c-color-neutral-border-quiet);
+        border-block-end: 1px solid var(--c-color-neutral-border-quiet);
         margin-block-end: var(--c-spacing-xl);
     }
 
@@ -229,6 +238,7 @@
 
     .ff-checkup-groups,
     .ff-checkup-scan-results { display: grid; gap: var(--c-spacing-lg); }
+    .ff-checkup-scan-categories { padding: var(--c-spacing-md); }
 
     .ff-checkup-list { list-style: none; margin: 0; padding: 0; }
     .ff-checkup-list > li,

@@ -108,3 +108,43 @@ it("keeps the previous results after an error and retries the current filters", 
   expect(results.textContent).toBe("Updated");
   expect(location.search).toBe("?q=Twig");
 });
+
+it("keeps filters in the scan link and loads the settings in an expanded group", async () => {
+  vi.useFakeTimers();
+  const { query, results } = mountFilters();
+  const scanTab = document.createElement("a");
+  scanTab.dataset.checkupScanTab = "";
+  document.body.prepend(scanTab);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      text: async () => `<div data-checkup-results data-counts="{}" data-scan-url="/twig-scan?q=Twig">
+        <details data-checkup-group="overview:twig"><summary>Twig</summary>
+          <div data-checkup-group-url="/security-checkup?group=twig">
+            <p data-checkup-group-loading hidden>Loading</p><p data-checkup-group-error hidden>Could not load</p>
+          </div>
+        </details></div>`,
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      text: async () =>
+        "<ul data-checkup-group-rows><li>Advanced Twig setting</li></ul>",
+    });
+  vi.stubGlobal("fetch", fetch);
+
+  query.value = "Twig";
+  query.dispatchEvent(new Event("input", { bubbles: true }));
+  await vi.advanceTimersByTimeAsync(250);
+  expect(scanTab.getAttribute("href")).toBe("/twig-scan?q=Twig");
+  expect(fetch).toHaveBeenCalledOnce();
+
+  const group = results.querySelector<HTMLDetailsElement>("details")!;
+  group.open = true;
+  group.dispatchEvent(new Event("toggle"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(group.querySelector("[data-checkup-group-rows]")?.textContent).toBe(
+    "Advanced Twig setting",
+  );
+});

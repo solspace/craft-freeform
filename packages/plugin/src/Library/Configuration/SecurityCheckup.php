@@ -151,7 +151,9 @@ final class SecurityCheckup
             foreach (FormTwigScope::cases() as $scope) {
                 $enabled = $scope->enabled($scopes);
 
-                yield [$form->name, $enabled && !$archived, $path.'/advanced-twig?ffFocus='.$scope->setting(), true, $scopeCategories[$scope->value], null, null, $enabled && $archived ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
+                $active = !$archived && (FormTwigScope::HtmlBlocks !== $scope || 'disabled' !== $settings->defaults->twigAccess);
+
+                yield [$form->name, $enabled && $active, $path.'/advanced-twig?ffFocus='.$scope->setting(), true, $scopeCategories[$scope->value], null, null, $enabled && !$active ? 'Inactive' : null, $archived, $form->handle, 'formColor' => $color];
             }
 
             if ($form->allowAdvancedReturnUrlTwig || $form->returnUrlAllowedOrigins || $form->legacyReturnUrlSource

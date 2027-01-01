@@ -1,13 +1,14 @@
 {% import 'freeform/_components/scan-feedback' as scanFeedback %}
 
 <section class="ff-checkup-scan ff-checkup-card ff-status-theme" data-twig-scan-panel
+         data-scan-storage="freeform.securityCheckup.scanGroups.{{ currentUser.id }}"
          data-scan-running-message="{{ 'Scanning saved Twig sources…'|t('freeform') }}" aria-labelledby="ff-checkup-scan-heading">
     <div class="ff-checkup-scan-header">
         <div>
             <h2 id="ff-checkup-scan-heading"><craft-icon name="code" aria-hidden="true"></craft-icon>{{ 'Twig usage scan'|t('freeform') }}</h2>
-            <p>{{ 'Review saved Twig in forms, notification templates, integrations, and scheduled exports.'|t('freeform') }}</p>
+            <p>{{ 'Scan saved templates and form settings for code that needs advanced Twig and opportunities to use restricted Twig.'|t('freeform') }}</p>
         </div>
-        <form method="post" action="{{ cpUrl('freeform/settings/security-checkup/twig-scan') }}" data-twig-scan-form>
+        <form method="post" action="{{ cpUrl('freeform/settings/security-checkup/twig-scan', tabFilters) }}" data-twig-scan-form>
             {{ csrfInput() }}
             <craft-button type="submit" variant="primary" icon="arrows-rotate">{{ (report is null ? 'Scan Twig usage' : 'Scan again')|t('freeform') }}</craft-button>
         </form>

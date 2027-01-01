@@ -1,19 +1,13 @@
 {% set modes = {
-    attention: ['Needs attention', 'These sources use Twig features unavailable to their current settings.'],
-    review: ['Review manually', 'Review syntax, destinations, template dependencies, or source the scan could not inspect.'],
-    file: ['File template compatibility', 'These Shared Templates use full Craft Twig. Review these findings if you move a template to restricted Twig.'],
+    attention: ['Needs attention', 'These items use Twig or environment variable references that Freeform’s restricted mode does not support.'],
+    review: ['Review manually', 'Check syntax, template dependencies, redirect and forwarding destinations, or source the scan could not read.'],
+    file: ['Restricted Twig compatibility for file templates', 'Freeform runs these file templates with full Craft Twig. The findings below apply only if you move a template to restricted Twig.'],
 } %}
 <div class="ff-checkup-scan-results" aria-label="{{ 'Twig Scan results'|t('freeform') }}">
-    {% if report.issueCount %}
-        <craft-callout variant="warning">
-            {{ '{count, plural, one{# source needs review} other{# sources need review}} out of {checked} checked.'|t('freeform', {count: report.issueCount, checked: report.checked}) }}
-        </craft-callout>
-    {% else %}
-        <craft-callout variant="success">
-            {{ 'No Twig findings requiring attention in {count} checked sources.'|t('freeform', {count: report.checked}) }}
-        </craft-callout>
-    {% endif %}
-    <time datetime="{{ report.scannedAt|date('c') }}">{{ 'Last scanned {date}'|t('freeform', {date: report.scannedAt|date('Y-m-d H:i T')}) }}</time>
+    <craft-callout variant="{{ report.issueCount ? 'warning' : (report.itemsChecked and not report.findingCount ? 'success' : 'info') }}">
+        <strong>{{ '{checked, plural, one{# item checked} other{# items checked}} and {findings, plural, one{# finding} other{# findings}}.'|t('freeform', {checked: report.itemsChecked, findings: report.findingCount}) }}</strong>
+        <div><time datetime="{{ report.scannedAt|date('c') }}">{{ 'Last scanned {date}'|t('freeform', {date: report.scannedAt|date('Y-m-d H:i T')}) }}</time></div>
+    </craft-callout>
     {% if report.incomplete %}
         <p>{{ 'Some sources could not be checked. Open their editors to review them.'|t('freeform') }}</p>
     {% endif %}
@@ -23,19 +17,25 @@
             {% include 'freeform/settings/_security-twig-scan-opportunities' with {categories} only %}
         {% elseif categories|length %}
             {% set info = modes[mode] %}
-            <section aria-labelledby="ff-scan-group-{{ mode }}">
-                <h3 id="ff-scan-group-{{ mode }}">{{ info[0]|t('freeform') }}</h3>
-                <p>{{ info[1]|t('freeform') }}</p>
-                <div class="ff-checkup-groups">
+            {% set count = categories|reduce((total, items) => total + items|length, 0) %}
+            <details class="ff-checkup-card ff-checkup-disclosure ff-checkup-scan-group" data-checkup-scan-group="{{ mode }}"{% if mode == 'attention' %} open data-reset-on-scan{% endif %}>
+                <summary>
+                    <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
+                    <span class="ff-checkup-copy"><strong>{{ info[0]|t('freeform') }}</strong><span>{{ info[1]|t('freeform') }}</span></span>
+                    <span class="ff-checkup-badge{{ mode == 'attention' ? ' is-warning' : ' is-info' }}">
+                        <craft-icon name="{{ mode == 'attention' ? 'triangle-exclamation' : 'magnifying-glass' }}" aria-hidden="true"></craft-icon>
+                        {{ '{count, plural, one{# item} other{# items}}'|t('freeform', {count: count}) }}
+                    </span>
+                </summary>
+                <div class="ff-checkup-groups ff-checkup-scan-categories">
                     {% for type, items in categories %}
-                        {% set count = items|reduce((total, details) => total + details|length, 0) %}
-                        <details class="ff-checkup-card ff-checkup-disclosure"{% if categories|length == 1 or mode == 'attention' %} open{% endif %}>
+                        <details class="ff-checkup-card ff-checkup-disclosure" data-checkup-scan-group="{{ mode }}:{{ type }}"{% if mode == 'attention' %} open data-reset-on-scan{% endif %}>
                             <summary>
                                 <craft-icon class="ff-checkup-chevron" name="chevron-right" aria-hidden="true"></craft-icon>
                                 <span class="ff-checkup-copy"><strong>{{ type|t('freeform') }}</strong></span>
                                 <span class="ff-checkup-badge{{ mode == 'attention' ? ' is-warning' }}">
                                     <craft-icon name="{{ mode == 'attention' ? 'triangle-exclamation' : 'magnifying-glass' }}" aria-hidden="true"></craft-icon>
-                                    {{ '{count, plural, one{# finding} other{# findings}}'|t('freeform', {count: count}) }}
+                                    {{ '{count, plural, one{# item} other{# items}}'|t('freeform', {count: items|length}) }}
                                 </span>
                             </summary>
                             <ul class="ff-checkup-list ff-checkup-scan-items" role="list">
@@ -63,13 +63,25 @@
                                                 </li>
                                             {% endfor %}
                                         </ul>
+                                        {% if mode == 'attention' %}
+                                            {% if type in ['Form-specific notifications', 'Form recipients'] %}
+                                                <p>{{ 'Form notifications use restricted Twig. Update the expressions in the notification editor.'|t('freeform') }}</p>
+                                            {% endif %}
+                                            {% if type == 'Save & Continue' %}
+                                                <p>{{ 'The site-wide switch in Form Behavior makes the per-form switch available under Settings → Advanced Twig.'|t('freeform') }}
+                                                    <a href="{{ cpUrl('freeform/settings/form-behavior', {setting: 'allowAdvancedSaveRedirectTwig-field'}) }}">{{ 'Review Twig setting'|t('freeform') }}</a>
+                                                </p>
+                                            {% elseif item.settingLink %}
+                                                <a href="{{ cpUrl(item.settingLink.path, item.settingLink.params) }}">{{ 'Review Twig setting'|t('freeform') }}</a>
+                                            {% endif %}
+                                        {% endif %}
                                     </li>
                                 {% endfor %}
                             </ul>
                         </details>
                     {% endfor %}
                 </div>
-            </section>
+            </details>
         {% endif %}
     {% endfor %}
 </div>

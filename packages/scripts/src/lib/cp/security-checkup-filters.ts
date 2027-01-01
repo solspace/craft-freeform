@@ -5,10 +5,47 @@ const resultsSelector = "[data-checkup-results]";
 const searchSelector = "[data-checkup-search]";
 const selectSelector = "craft-select-rich[name]";
 const freshFilterSelector = `${filterSelector}:not([data-checkup-ready])`;
+const groupPlaceholder = "[data-checkup-group-url]";
 const pending = new WeakMap<
   HTMLFormElement,
   { controller: AbortController; timer: number }
 >();
+
+async function loadGroup(placeholder: HTMLElement) {
+  const url = placeholder.dataset.checkupGroupUrl;
+  const loading = placeholder.querySelector<HTMLElement>(
+    "[data-checkup-group-loading]",
+  );
+  const error = placeholder.querySelector<HTMLElement>(
+    "[data-checkup-group-error]",
+  );
+  if (!url || !loading?.hidden || !error) return;
+
+  const restoreFocus = error.contains(document.activeElement);
+  const summary = placeholder.closest("details")?.querySelector("summary");
+  loading.hidden = false;
+  error.hidden = true;
+  try {
+    const response = await fetch(url, { headers: { Accept: "text/html" } });
+    if (!response.ok) throw new Error("Could not load Security Checkup group");
+    const rows = new DOMParser()
+      .parseFromString(await response.text(), "text/html")
+      .querySelector("[data-checkup-group-rows]");
+    if (!rows) throw new Error("Missing Security Checkup group");
+    if (!placeholder.isConnected) return;
+
+    placeholder.replaceWith(rows);
+    if (restoreFocus && document.activeElement === document.body)
+      summary?.focus();
+  } catch {
+    error.hidden = false;
+    if (restoreFocus && document.activeElement === document.body) {
+      error.querySelector<HTMLElement>("[data-checkup-group-retry]")?.focus();
+    }
+  } finally {
+    loading.hidden = true;
+  }
+}
 
 function updateResults(form: HTMLFormElement, delay = 0) {
   const region = form.parentElement;
@@ -37,7 +74,9 @@ function updateResults(form: HTMLFormElement, delay = 0) {
   if (error.contains(document.activeElement)) {
     form.querySelector<HTMLInputElement>(`${searchSelector} input`)?.focus();
   }
-  clear.hidden = !url.search;
+  clear.hidden = !["q", "category", "status"].some((name) =>
+    url.searchParams.get(name),
+  );
   error.hidden = true;
   results.setAttribute("aria-busy", "true");
 
@@ -65,7 +104,32 @@ function updateResults(form: HTMLFormElement, delay = 0) {
         const count = counts[badge.dataset.checkupCount ?? ""];
         if (count !== undefined) badge.textContent = count;
       }
+      const openGroups = new Set(
+        Array.from(
+          results.querySelectorAll<HTMLDetailsElement>(
+            "details[open][data-checkup-group]:not([data-keep-open])",
+          ),
+          (group) => group.dataset.checkupGroup,
+        ),
+      );
+      for (const group of updated.querySelectorAll<HTMLDetailsElement>(
+        "details[data-checkup-group]:not([data-keep-open])",
+      )) {
+        if (openGroups.has(group.dataset.checkupGroup)) group.open = true;
+      }
       results.replaceChildren(...updated.childNodes);
+      for (const group of results.querySelectorAll<HTMLElement>(
+        `details[open] ${groupPlaceholder}`,
+      )) {
+        void loadGroup(group);
+      }
+      for (const [attribute, href] of [
+        ["data-checkup-overview-tab", updated.dataset.overviewUrl],
+        ["data-checkup-scan-tab", updated.dataset.scanUrl],
+      ]) {
+        if (href)
+          region?.querySelector(`[${attribute}]`)?.setAttribute("href", href);
+      }
       const announcement = region?.querySelector("[data-checkup-announcement]");
       if (announcement)
         announcement.textContent = updated.dataset.announcement ?? "";
@@ -145,6 +209,22 @@ document.addEventListener("change", (event) => {
 });
 
 document.addEventListener(
+  "toggle",
+  (event) => {
+    const group = event.target;
+    if (
+      !(group instanceof HTMLDetailsElement) ||
+      !group.open ||
+      !group.closest(resultsSelector)
+    )
+      return;
+    const placeholder = group.querySelector<HTMLElement>(groupPlaceholder);
+    if (placeholder) void loadGroup(placeholder);
+  },
+  true,
+);
+
+document.addEventListener(
   "submit",
   (event) => {
     if (
@@ -162,6 +242,13 @@ document.addEventListener(
   "click",
   (event) => {
     if (!(event.target instanceof Element)) return;
+    const group = event.target
+      .closest("[data-checkup-group-retry]")
+      ?.closest<HTMLElement>(groupPlaceholder);
+    if (group) {
+      void loadGroup(group);
+      return;
+    }
     const clear = event.target.closest("[data-checkup-clear]");
     const form = clear?.closest<HTMLFormElement>(filterSelector);
     if (

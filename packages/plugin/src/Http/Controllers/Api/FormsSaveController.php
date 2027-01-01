@@ -2,6 +2,7 @@
 
 namespace Solspace\Freeform\Http\Controllers\Api;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -53,7 +54,7 @@ final class FormsSaveController
         private readonly FreeformDispatcher $dispatcher,
     ) {}
 
-    public function __invoke(Request $request, ?int $id = null): Response
+    public function __invoke(Request $request, ?int $id = null): JsonResponse|Response
     {
         self::requireManagePermission($id);
 

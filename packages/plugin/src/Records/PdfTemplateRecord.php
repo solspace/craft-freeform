@@ -95,7 +95,7 @@ class PdfTemplateRecord extends Record
             try {
                 FormTemplateTwig::validate((string) $this->getAttribute($field));
             } catch (TwigError $exception) {
-                $this->addError($field, $exception->getMessage());
+                $this->addError($field, FormTemplateTwig::validationMessage($exception, 'body' === $field));
             }
         }
 

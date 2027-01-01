@@ -14,22 +14,16 @@
 ] %}
     {% set previewMessages = previewMessages|merge({(message): message|t('freeform')}) %}
 {% endfor %}
-<dialog id="pdf-preview-dialog"
+<craft-dialog id="pdf-preview-dialog" label="{{ 'Preview PDF'|t('freeform') }}"
     data-translations="{{ previewMessages|json_encode }}"
     data-template-id="{{ template.getAttribute('id') }}"
     data-advanced-twig="{{ template.isAdvancedTwigApproved() ? '1' : '0' }}"
     data-token-name="{{ config('session.csrf_token_name', '_token') }}"
     data-token="{{ csrf_token() }}"
     data-submissions-url="{{ cpUrl('freeform/notifications/pdf-templates/preview-submissions') }}"
-    data-preview-url="{{ cpUrl('freeform/notifications/pdf-templates/preview') }}" aria-labelledby="pdf-preview-heading">
-    <div class="pdf-preview-header">
-        <div>
-            <h2 id="pdf-preview-heading">{{ 'Preview PDF'|t('freeform') }}</h2>
-            <p class="light">{{ 'Preview this template with an existing submission. Save changes before previewing advanced Twig.'|t('freeform') }}</p>
-        </div>
-        <craft-button type="button" variant="outline" id="pdf-preview-close">{{ 'Close'|t('freeform') }}</craft-button>
-    </div>
+    data-preview-url="{{ cpUrl('freeform/notifications/pdf-templates/preview') }}">
     <div class="pdf-preview-controls">
+        <p class="pdf-preview-intro">{{ 'Preview this template with an existing submission. Save changes before previewing advanced Twig.'|t('freeform') }}</p>
         <div class="pdf-preview-fields">
             <div class="field">
                 {% import 'freeform/_components/cp-forms' as formFields %}
@@ -39,10 +33,11 @@
                 }) }}
             </div>
             <div class="field">
-                <div class="heading"><label for="pdf-preview-search">{{ 'Search submissions'|t('freeform') }}</label></div>
-                <craft-input disabled>
-                    <input type="text" slot="input" class="form-control" id="pdf-preview-search" placeholder="{{ 'Search by keyword or submission ID'|t('freeform') }}" disabled>
-                </craft-input>
+                <craft-field label="{{ 'Search submissions'|t('freeform') }}">
+                    <craft-input slot="input" disabled>
+                        <input type="text" slot="input" class="form-control" id="pdf-preview-search" placeholder="{{ 'Search by keyword or submission ID'|t('freeform') }}" disabled>
+                    </craft-input>
+                </craft-field>
             </div>
         </div>
         <div class="field">
@@ -57,82 +52,64 @@
             </div>
             <p class="instructions">{{ 'Newest submissions are listed first. Previewing does not save the template or send an email.'|t('freeform') }}</p>
         </div>
-        <div class="pdf-preview-actions">
-            <craft-button type="button" variant="primary" id="pdf-preview-generate" disabled>{{ 'Generate Preview'|t('freeform') }}</craft-button>
-            <span id="pdf-preview-status" class="light" role="status" aria-live="polite"></span>
-        </div>
-        <p id="pdf-preview-error" class="error" role="alert" hidden></p>
+        <craft-callout id="pdf-preview-error" variant="danger" appearance="plain" icon="triangle-exclamation" inline role="alert" hidden></craft-callout>
     </div>
     <div id="pdf-preview-empty" class="pdf-preview-empty light">{{ 'Choose a form and an existing submission to generate a PDF preview.'|t('freeform') }}</div>
     <iframe id="pdf-preview-frame" title="{{ 'PDF preview'|t('freeform') }}" hidden></iframe>
-    <div id="pdf-preview-result" class="pdf-preview-result" hidden>
-        <span id="pdf-preview-filename"></span>
-        <a id="pdf-preview-download" class="btn">{{ 'Download PDF'|t('freeform') }}</a>
-    </div>
-</dialog>
+    <span slot="footer" id="pdf-preview-filename" hidden></span>
+    <span slot="footer" id="pdf-preview-status" class="light" role="status" aria-live="polite"></span>
+    <craft-button slot="footer" id="pdf-preview-download" variant="outline" icon="download" hidden>{{ 'Download PDF'|t('freeform') }}</craft-button>
+    <craft-button slot="footer" type="button" variant="primary" id="pdf-preview-generate" disabled>{{ 'Generate Preview'|t('freeform') }}</craft-button>
+</craft-dialog>
 
 {% css %}
     #pdf-preview-dialog {
-        width: min(1100px, calc(100vw - 48px));
-        max-width: none;
-        max-height: calc(100vh - 48px);
-        padding: 0;
-        border: 1px solid var(--hairline-color, #cdd8e4);
-        border-radius: 8px;
-        background: var(--pane-bg, #fff);
-        color: var(--text-color, #3f4d5a);
-        box-shadow: var(--ff-modal-elevation, 0 20px 70px #0005);
-        overflow: auto;
+        --pdf-preview-padding: var(--c-spacing-xl);
+        --c-dialog-inline-size: min(68rem, calc(100vw - 2 * var(--pdf-preview-padding)));
+        --c-dialog-max-inline-size: var(--c-dialog-inline-size);
+        --c-dialog-max-block-size: calc(100dvh - 2 * var(--pdf-preview-padding));
     }
-    #pdf-preview-dialog::backdrop { background: var(--ff-modal-backdrop, rgb(0 0 0 / .25)); }
+    #pdf-preview-dialog::part(body) { padding: 0; }
     #pdf-preview-dialog [hidden] { display: none !important; }
-    .pdf-preview-header, .pdf-preview-result {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 24px;
-        padding: 20px 24px;
-    }
-    .pdf-preview-header { border-bottom: 1px solid var(--hairline-color, #e3e5e8); }
-    .pdf-preview-header h2 { margin: 0 0 4px; }
-    .pdf-preview-header p { margin: 0; }
-    .pdf-preview-controls { padding: 20px 24px; }
-    .pdf-preview-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .pdf-preview-intro { margin: 0; color: var(--c-text-quiet); }
+    .pdf-preview-controls { display: grid; gap: var(--c-spacing-lg); padding: var(--pdf-preview-padding); }
+    .pdf-preview-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--c-spacing-lg); align-items: end; }
     .pdf-preview-controls .heading { margin-bottom: var(--c-spacing-xs); font-weight: 600; }
-    .pdf-preview-controls .instructions { margin-top: var(--c-spacing-xs); color: var(--c-text-quiet); }
-    .pdf-preview-fields .field { margin: 0; min-width: 0; }
+    .pdf-preview-controls .instructions { margin: var(--c-spacing-xs) 0 0; color: var(--c-text-quiet); }
+    .pdf-preview-controls .field { margin: 0; min-width: 0; }
     .pdf-preview-fields craft-select-rich, .pdf-preview-fields craft-input, .pdf-preview-submission-row craft-select { width: 100%; min-width: 0; }
-    .pdf-preview-submission-row, .pdf-preview-actions { display: flex; gap: 12px; align-items: center; }
+    .pdf-preview-submission-row { display: flex; flex-wrap: wrap; gap: var(--c-spacing-md); align-items: center; }
     .pdf-preview-submission-row craft-select { flex: 1; min-width: 0; }
-    #pdf-preview-dialog .btn { flex-shrink: 0; white-space: nowrap; }
-    #pdf-preview-error { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
-    .pdf-preview-empty { text-align: center; padding: 64px 24px; border-top: 1px solid var(--hairline-color, #e3e5e8); }
+    #pdf-preview-error { overflow-wrap: anywhere; }
+    .pdf-preview-empty { text-align: center; padding: var(--pdf-preview-padding); color: var(--c-text-quiet); border-top: 1px solid var(--hairline-color); }
     #pdf-preview-frame { display: block; width: 100%; height: 55vh; min-height: 300px; border: 0; }
-    .pdf-preview-result { border-top: 1px solid var(--hairline-color, #e3e5e8); }
-    #pdf-preview-filename { overflow-wrap: anywhere; min-width: 0; }
+    #pdf-preview-filename { min-width: 0; margin-inline-end: auto; overflow-wrap: anywhere; color: var(--c-text-quiet); }
     @media (max-width: 600px) {
-        .pdf-preview-fields { grid-template-columns: 1fr; gap: 16px; }
-        .pdf-preview-header, .pdf-preview-result { gap: 12px; padding: 16px; }
-        .pdf-preview-controls { padding: 16px; }
+        #pdf-preview-dialog { --pdf-preview-padding: var(--c-spacing-lg); }
+        .pdf-preview-fields { grid-template-columns: minmax(0, 1fr); }
     }
 {% endcss %}
 
 {% js %}
 (() => {
-    const dialog = document.getElementById('pdf-preview-dialog');
+    const dialog = document.querySelector('#pdf-preview-dialog:not([data-preview-mounted])');
+    const opener = document.getElementById('pdf-preview-open');
+    if (!dialog || !opener) return;
+
+    const element = suffix => dialog.querySelector('#pdf-preview-' + suffix);
     const messages = JSON.parse(dialog.dataset.translations || '{}');
     const translate = message => messages[message] ?? message;
-    const form = document.getElementById('pdf-preview-form');
-    const search = document.getElementById('pdf-preview-search');
-    const submission = document.getElementById('pdf-preview-submission');
-    const generate = document.getElementById('pdf-preview-generate');
-    const more = document.getElementById('pdf-preview-more');
-    const status = document.getElementById('pdf-preview-status');
-    const error = document.getElementById('pdf-preview-error');
-    const frame = document.getElementById('pdf-preview-frame');
-    const empty = document.getElementById('pdf-preview-empty');
-    const result = document.getElementById('pdf-preview-result');
-    const download = document.getElementById('pdf-preview-download');
+    const form = element('form');
+    const search = element('search');
+    const submission = element('submission');
+    const generate = element('generate');
+    const more = element('more');
+    const status = element('status');
+    const error = element('error');
+    const frame = element('frame');
+    const empty = element('empty');
+    const filename = element('filename');
+    const download = element('download');
     let listVersion = 0;
     let previewVersion = 0;
     let offset = 0;
@@ -143,7 +120,15 @@
     let searchTimer;
 
     // Keep picker controls outside the template's save form and dirty-state tracking.
+    dialog.setAttribute('data-preview-mounted', '');
     document.body.appendChild(dialog);
+    const lifecycle = new MutationObserver(() => {
+        if (opener.isConnected && dialog.isConnected) return;
+        lifecycle.disconnect();
+        dialog.open = false;
+        dialog.remove();
+    });
+    lifecycle.observe(document.body, {childList: true, subtree: true});
 
     function setDisabled(control, disabled) {
         control.disabled = disabled;
@@ -154,6 +139,7 @@
     function showError(message) {
         error.textContent = message;
         error.hidden = !message;
+        empty.hidden = !!message || !frame.hidden;
     }
 
     function resetPreview() {
@@ -161,7 +147,10 @@
         rendering = false;
         frame.hidden = true;
         frame.removeAttribute('src');
-        result.hidden = true;
+        filename.hidden = true;
+        download.hidden = true;
+        download.removeAttribute('href');
+        download.removeAttribute('download');
         empty.hidden = false;
         if (pdfUrl) URL.revokeObjectURL(pdfUrl);
         pdfUrl = null;
@@ -234,13 +223,16 @@
         }
     }
 
-    document.getElementById('pdf-preview-open').addEventListener('click', () => {
-        dialog.showModal();
-        form.focus();
+    opener.addEventListener('click', () => {
+        dialog.open = true;
         if (form.value && submission.disabled) loadSubmissions();
     });
-    document.getElementById('pdf-preview-close').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => {
+    dialog.returnFocus = () => opener.isConnected ? opener : null;
+    dialog.addEventListener('craft-after-show', event => {
+        if (event.target === dialog) form.focus();
+    });
+    dialog.addEventListener('craft-hide', event => {
+        if (event.target !== dialog) return;
         clearTimeout(searchTimer);
         ++listVersion;
         if (loading) setDisabled(submission, true);
@@ -306,10 +298,11 @@
             frame.src = pdfUrl;
             frame.hidden = false;
             empty.hidden = true;
-            result.hidden = false;
-            document.getElementById('pdf-preview-filename').textContent = response.data.fileName;
+            filename.textContent = response.data.fileName;
+            filename.hidden = false;
             download.href = pdfUrl;
             download.download = response.data.fileName;
+            download.hidden = false;
         } catch (exception) {
             if (version !== previewVersion || !dialog.open) return;
             showError(requestError(exception, translate('Unable to generate the PDF preview. Please try again.')));

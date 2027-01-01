@@ -1,5 +1,4 @@
 {% extends "freeform/notifications/_layout" %}
-{% import "freeform/_components/env-fields" as envFields %}
 {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
 
 {% set selectedSubnavItem = "notifications" %}
@@ -48,43 +47,21 @@
     {{ csrfInput() }}
 
     <div class="ff-notification-editor ff-notification-editor--template" data-freeform-twig-scan-editor
-        {% if not (allowAdvancedTwig ?? false) %}data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="sandbox" data-freeform-twig-fields="fileName body"{% endif %}>
+         data-freeform-twig-inspect="{{ cpUrl('freeform/api/native/twig/inspect') }}" data-freeform-twig-context="sandbox"
+         data-freeform-twig-fields="fileName body" data-freeform-twig-switch="advancedTwig"
+         data-freeform-twig-line-label="{{ 'Line {line}: {message}'|t('freeform', {line: '{line}', message: '{message}'}) }}">
 
-        <div class="ff-notification-field-pairs">
-            {{ forms.textFieldHtml({
-                first: true,
-                label: "Name"|t('freeform'),
-                instructions: "The template name shown in the control panel."|t('freeform'),
-                id: 'name',
-                name: 'name',
-                value: template.getAttribute('name'),
-                errors: template.getErrors('name'),
-                autofocus: true,
-                required: true
-            })|raw }}
-
-            {% if advancedTwigReadOnly %}
-                {{ forms.textFieldHtml({
-                    label: "File Name"|t('freeform'),
-                    id: 'fileName',
-                    name: 'fileName',
-                    value: template.getAttribute('fileName'),
-                    readonly: true,
-                })|raw }}
-            {% else %}
-                {{ envFields.autosuggestField({
-                    label: "File Name"|t('freeform'),
-                    instructions: "The generated file name. Supports Twig variables."|t('freeform'),
-                    id: 'fileName',
-                    name: 'fileName',
-                    suggestEnvVars: true,
-                    placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
-                    value: template.getAttribute('fileName'),
-                    errors: template.getErrors('fileName'),
-                    required: true
-                }) }}
-            {% endif %}
-        </div>
+        {{ forms.textFieldHtml({
+            first: true,
+            label: "Name"|t('freeform'),
+            instructions: "The template name shown in the control panel."|t('freeform'),
+            id: 'name',
+            name: 'name',
+            value: template.getAttribute('name'),
+            errors: template.getErrors('name'),
+            autofocus: true,
+            required: true
+        })|raw }}
 
         {{ forms.textareaFieldHtml({
             label: "Description"|t('freeform'),
@@ -96,8 +73,10 @@
             required: false
         })|raw }}
 
+        <hr>
+
         {% include 'freeform/_components/admin-security-switch' with {
-            label: 'Allow advanced Twig'|t('freeform'),
+            label: 'Allow advanced Craft Twig'|t('freeform'),
             instructions: 'Enables Craft Twig for the PDF body and filename. Save changes before previewing an advanced template.'|t('freeform'),
             id: 'advancedTwig',
             name: 'advancedTwig',
@@ -108,7 +87,17 @@
             <p class="light">{{ 'An administrator can edit the advanced Twig in this template’s body and filename.'|t('freeform') }}</p>
         {% endif %}
 
-        <hr>
+        {{ forms.textFieldHtml({
+            label: "File Name"|t('freeform'),
+            instructions: "The generated file name. Supports Twig variables."|t('freeform'),
+            id: 'fileName',
+            name: 'fileName',
+            placeholder: "e.g. tickets-{{ form.handle }}-event-{{ firstName }}-{{ lastName }}",
+            value: template.getAttribute('fileName'),
+            errors: template.getErrors('fileName'),
+            readonly: advancedTwigReadOnly,
+            required: true,
+        })|raw }}
 
         {{ forms.textareaFieldHtml({
             label: "PDF Body (HTML)"|t('freeform'),

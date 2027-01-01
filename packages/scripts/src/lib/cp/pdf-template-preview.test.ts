@@ -33,11 +33,11 @@ const settle = async () => {
   await Promise.resolve();
 };
 
-function fixture() {
-  document.body.innerHTML = `
+function fixture(replacePage = false) {
+  const page = `
     <form id="save"><button type="button" id="pdf-preview-open">Preview PDF</button>
       <div id="editor"></div><craft-combobox id="fileName"><input name="fileName" value="unsaved-{{ submission.id }}.pdf"></craft-combobox>
-      <dialog id="pdf-preview-dialog" data-template-id="5" data-advanced-twig="0" data-token-name="${craftRequestFixture.csrfTokenName}" data-token="${craftRequestFixture.csrfTokenValue}" data-submissions-url="/admin/freeform/notifications/pdf-templates/preview-submissions" data-preview-url="/admin/freeform/notifications/pdf-templates/preview">
+      <craft-dialog id="pdf-preview-dialog" data-template-id="5" data-advanced-twig="0" data-token-name="${craftRequestFixture.csrfTokenName}" data-token="${craftRequestFixture.csrfTokenValue}" data-submissions-url="/admin/freeform/notifications/pdf-templates/preview-submissions" data-preview-url="/admin/freeform/notifications/pdf-templates/preview">
         <button type="button" id="pdf-preview-close">Close</button>
         <select id="pdf-preview-form"><option value=""></option><option value="12">One</option><option value="34">Two</option></select>
         <input id="pdf-preview-search" disabled>
@@ -46,17 +46,34 @@ function fixture() {
         <button type="button" id="pdf-preview-more" hidden>Load more</button>
         <span id="pdf-preview-status"></span><p id="pdf-preview-error" hidden></p>
         <iframe id="pdf-preview-frame" hidden></iframe><div id="pdf-preview-empty"></div>
-        <div id="pdf-preview-result" hidden><span id="pdf-preview-filename"></span><a id="pdf-preview-download"></a></div>
-      </dialog>
+        <span slot="footer" id="pdf-preview-filename" hidden></span>
+        <a slot="footer" id="pdf-preview-download" hidden></a>
+      </craft-dialog>
     </form>`;
+  if (replacePage) {
+    document.getElementById("save")?.remove();
+    document.body.insertAdjacentHTML("afterbegin", page);
+  } else {
+    document.body.innerHTML = page;
+  }
+  const dialog = document.querySelector<
+    HTMLElement & { open: boolean; returnFocus?: () => HTMLElement | null }
+  >("#save craft-dialog")!;
   const element = <T extends HTMLElement>(id: string) =>
-    document.getElementById(`pdf-preview-${id}`) as T;
-  const dialog = element<HTMLDialogElement>("dialog");
-  dialog.showModal = () => dialog.setAttribute("open", "");
-  dialog.close = () => {
-    dialog.removeAttribute("open");
-    dialog.dispatchEvent(new Event("close"));
-  };
+    (id === "open"
+      ? document.getElementById("pdf-preview-open")
+      : dialog.querySelector(`#pdf-preview-${id}`)) as T;
+  Object.defineProperty(dialog, "open", {
+    get: () => dialog.hasAttribute("open"),
+    set: (open: boolean) => {
+      dialog.toggleAttribute("open", open);
+      dialog.dispatchEvent(new Event(open ? "craft-after-show" : "craft-hide"));
+      if (!open) dialog.returnFocus?.()?.focus();
+    },
+  });
+  element("close").addEventListener("click", () => {
+    dialog.open = false;
+  });
   const request = vi.fn().mockResolvedValue(list());
   let draft = "<h1>Unsaved body</h1>";
   const createObjectURL = vi.fn().mockReturnValue("blob:pdf-preview");
@@ -100,6 +117,18 @@ afterEach(() => {
 });
 
 describe("PDF template preview", () => {
+  it("closes the active preview after Craft replaces the template page", async () => {
+    const previous = fixture();
+    const current = fixture(true);
+    await settle();
+
+    expect(previous.dialog.isConnected).toBe(false);
+    expect(current.dialog.open).toBe(true);
+    current.element<HTMLButtonElement>("close").click();
+    expect(current.dialog.open).toBe(false);
+    expect(document.activeElement).toBe(current.element("open"));
+  });
+
   it("renders the latest unsaved body and filename without submitting or saving the editor", async () => {
     const f = fixture();
     const save = vi.fn();
@@ -124,7 +153,9 @@ describe("PDF template preview", () => {
     expect(f.element<HTMLAnchorElement>("download").download).toBe(
       "unsaved-101.pdf",
     );
+    expect(f.element("download").hidden).toBe(false);
     expect(f.element("filename").textContent).toBe("unsaved-101.pdf");
+    expect(f.element("filename").hidden).toBe(false);
     expect(document.getElementById("save")!.contains(f.dialog)).toBe(false);
   });
 
@@ -189,11 +220,13 @@ describe("PDF template preview", () => {
     const pending = deferred();
     f.request.mockReturnValueOnce(pending.promise);
     f.generate();
-    f.dialog.close();
+    f.dialog.open = false;
     pending.resolve(pdf);
     await settle();
     expect(f.createObjectURL).not.toHaveBeenCalled();
     expect(f.element("frame").hidden).toBe(true);
+    expect(f.element("download").hidden).toBe(true);
+    expect(f.element("download").hasAttribute("href")).toBe(false);
   });
 
   it("clears a previous PDF when choosing another submission and releases its URL", async () => {

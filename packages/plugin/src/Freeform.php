@@ -36,6 +36,7 @@ use CraftCms\Cms\Support\Url;
 use CraftCms\Cms\Twig\Twig;
 use CraftCms\Cms\Twig\Variables\CraftVariable as SoftCraftVariable;
 use Illuminate\Console\Command;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Database\Migrations\MigrationRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Events\RouteMatched;
@@ -125,6 +126,7 @@ use Solspace\Freeform\Library\Cp\NativeClientScreen;
 use Solspace\Freeform\Library\Events\FreeformDispatcher;
 use Solspace\Freeform\Library\Helpers\EditionHelper;
 use Solspace\Freeform\Library\Helpers\SearchHelper;
+use Solspace\Freeform\Library\Migrations\CraftFieldSettingsUpgrade;
 use Solspace\Freeform\Library\Resources\PaymentsLegacyAsset;
 use Solspace\Freeform\Library\Resources\SoftAssetRegistrar;
 use Solspace\Freeform\Library\Serialization\FreeformSerializer;
@@ -445,6 +447,7 @@ class Freeform extends Plugin
 
     public function boot(): void
     {
+        SoftEvent::listen(MigrationStarted::class, [CraftFieldSettingsUpgrade::class, 'normalize']);
         $this->bootFreeformApplication();
         SoftEvent::listen(RouteMatched::class, [NativeClientScreen::class, 'registerPage']);
 

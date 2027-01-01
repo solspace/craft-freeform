@@ -21,37 +21,22 @@
     {{ csrfInput() }}
 
     <craft-field-group>
-    <div class="field smart-switch first">
-        <div>
-            {{ forms.lightswitch({
-                name: "settings[defaults][includeSampleTemplates]",
-                on: settings.defaults.includeSampleTemplates,
-                disabled: readOnly,
-            }) }}
-        </div>
-        <div>
-            {{ forms.field({
-                label: "Include Sample Formatting Templates"|t('freeform'),
-                instructions: "Make Freeform’s sample formatting templates available in the form builder."|t('freeform'),
-            }) }}
-        </div>
-    </div>
+    {{ forms.lightswitchField({
+        first: true,
+        label: "Include Sample Formatting Templates"|t('freeform'),
+        instructions: "Make Freeform’s sample formatting templates available in the form builder."|t('freeform'),
+        name: "settings[defaults][includeSampleTemplates]",
+        on: settings.defaults.includeSampleTemplates,
+        disabled: readOnly,
+    }) }}
 
-    <div class="field smart-switch">
-        <div>
-            {{ forms.lightswitch({
-                name: "settings[defaults][previewHtml]",
-                on: settings.defaults.previewHtml,
-                disabled: readOnly,
-            }) }}
-        </div>
-        <div>
-            {{ forms.field({
-                label: "Render HTML in Builder Previews"|t('freeform'),
-                instructions: "Render HTML in field labels, option labels, and HTML blocks in builder previews. Disable this if markup disrupts the preview."|t('freeform'),
-            }) }}
-        </div>
-    </div>
+    {{ forms.lightswitchField({
+        label: "Render HTML in Builder Previews"|t('freeform'),
+        instructions: "Render HTML in field labels, option labels, and HTML blocks in builder previews. Disable this if markup disrupts the preview."|t('freeform'),
+        name: "settings[defaults][previewHtml]",
+        on: settings.defaults.previewHtml,
+        disabled: readOnly,
+    }) }}
 
     {% set adminSettingBadge %}
         <span class="ff-admin-control-meta">

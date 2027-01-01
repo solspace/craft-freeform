@@ -5,8 +5,9 @@
 }
 
 .ff-admin-control--origins {
-    padding: var(--c-spacing-lg);
-    border: 1px solid transparent;
+    display: grid;
+    inline-size: 100%;
+    row-gap: var(--c-spacing-xs);
 }
 
 :is(.ff-admin-control--choices, .ff-admin-control--boolean) {
@@ -69,9 +70,16 @@ craft-field-group > .ff-admin-control-group {
     margin-block: calc(-1 * (var(--c-spacing-md) + var(--c-spacing-sm)));
 }
 
-craft-field-group > .ff-admin-control--switch,
-#freeform-client-app .ff-admin-control--switch {
+craft-field-group > .ff-admin-control--switch {
     margin-block: calc(-1 * var(--c-spacing-md));
+}
+
+craft-field-group > .ff-admin-control--switch + .ff-admin-control--switch {
+    margin-block-start: calc(-1 * var(--c-spacing-sm));
+}
+
+#freeform-client-app .ff-admin-control--switch {
+    margin-block: calc(-1 * (var(--c-spacing-md) + var(--c-spacing-sm)));
 }
 
 .ff-notification-editor--template > :is(.ff-admin-control--switch, .ff-shared-twig-mode) {
@@ -86,9 +94,10 @@ craft-field-group > .ff-admin-control--switch,
     position: relative;
     isolation: isolate;
     display: grid;
+    inline-size: 100%;
     grid-template-columns: max-content minmax(0, 1fr);
     align-items: start;
-    gap: var(--c-spacing-sm) var(--c-spacing-lg);
+    gap: var(--c-spacing-sm) var(--ff-switch-label-gap);
     padding-block: calc(var(--c-spacing-md) + var(--c-spacing-sm));
 }
 
@@ -100,7 +109,7 @@ craft-field-group > .ff-admin-control--switch,
     position: absolute;
     z-index: -1;
     inset-block: 0;
-    inset-inline: calc(-1 * var(--c-spacing-lg));
+    inset-inline: calc(-1 * var(--c-spacing-md));
     content: "";
     pointer-events: none;
     border: 1px solid var(--c-color-warning-border-quiet);
@@ -108,9 +117,13 @@ craft-field-group > .ff-admin-control--switch,
     background: var(--c-color-warning-fill-normal);
 }
 
-:is(.ff-admin-control--choices, .ff-admin-control--boolean)[disabled],
-.ff-admin-control--switch:has(craft-switch[disabled]) {
+:is(.ff-admin-control--choices, .ff-admin-control--boolean)[disabled] {
     --ff-admin-ink: var(--c-text-quiet);
+    cursor: not-allowed;
+}
+
+.ff-admin-control--switch:has(craft-switch[disabled]) {
+    --ff-admin-ink: color-mix(in srgb, var(--c-color-warning-on-quiet) 60%, var(--c-text-quiet));
     cursor: not-allowed;
 }
 

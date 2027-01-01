@@ -41,8 +41,26 @@
 {% endmacro %}
 
 {% macro lightswitchField(config) %}
-    {% set forms = app('CraftCms\\Cms\\Cp\\FormFields') %}
-    {{ forms.lightswitchFieldHtml(config)|raw }}
+    {% set id = config.id ?? config.name|replace({'[': '-', ']': ''}) %}
+    {% set descriptionId = id ~ '-description' %}
+    <div id="{{ config.fieldId ?? id ~ '-field' }}" class="field ff-settings-switch {{ config.first ?? false ? 'first' }} {{ config.fieldClass ?? '' }}">
+        {{ _self.lightswitch(config|merge({
+            id: id,
+            label: null,
+            labelledBy: id ~ '-label',
+            describedBy: descriptionId,
+        })) }}
+        <div>
+            <label id="{{ id }}-label" for="{{ id }}">{{ config.label }}</label>
+            {{ _self.field({
+                fieldId: descriptionId,
+                instructions: config.instructions ?? null,
+                errors: config.errors ?? null,
+                tip: config.tip ?? null,
+                warning: config.warning ?? null,
+            }) }}
+        </div>
+    </div>
 {% endmacro %}
 
 {% macro radio(config) %}

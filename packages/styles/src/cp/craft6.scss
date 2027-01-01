@@ -9,6 +9,50 @@
 @include secondary-navigation.styles;
 @include action-footer.styles;
 
+:root {
+  --ff-switch-label-gap: calc(var(--c-spacing-lg) - var(--c-spacing-sm));
+}
+
+.ff-client-twig-warning:empty { display: none; }
+
+:is(
+  input:has(+ .ff-client-twig-warning:not(:empty)),
+  .freeform-env-control:has(+ .ff-client-twig-warning:not(:empty)) input.form-control,
+  input[data-freeform-twig-warning],
+  .freeform-token-input[data-freeform-twig-warning]
+):not([readonly]) {
+  --c-input-fill: var(--c-color-warning-fill-quiet);
+  background-color: var(--c-input-fill);
+  border-color: var(--c-color-warning-border-normal);
+}
+
+.ff-tinymce-editor[data-freeform-twig-warning] .tox.tox-tinymce {
+  border-color: var(--c-color-warning-border-normal);
+}
+
+.monaco-editor .ff-client-twig-warning-line { background-color: var(--c-color-warning-fill-quiet); }
+
+.ff-twig-textarea-position { position: relative; }
+.ff-twig-textarea-mirror {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+  color: transparent;
+  text-wrap: wrap;
+
+  > span { display: block; }
+}
+textarea.ff-twig-textarea-marked {
+  position: relative;
+  background-color: transparent !important;
+
+  &[slot] { z-index: 1; }
+}
+.ff-twig-textarea-line { background-color: var(--c-color-warning-fill-quiet); }
+
 .ff-settings-table,
 .freeform-profile-table:has(> .cp-table) {
   margin-inline: calc(-1 * var(--cp-container-padding));

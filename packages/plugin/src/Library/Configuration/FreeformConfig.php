@@ -89,6 +89,7 @@ class FreeformConfig implements \JsonSerializable
                     'canManageRedirectTwig' => PermissionHelper::isAdmin(),
                     'canEditAdvancedRedirectTwig' => PermissionHelper::isAdmin() || $settingsModel->allowDelegatedAdvancedTwigEditing,
                     'advancedSaveRedirectTwigEnabled' => $plugin->isPro() && $settingsModel->getAdvancedSaveRedirectTwigEnabled(),
+                    'htmlBlockTwigAccess' => $settingsModel->defaults->twigAccess,
                     'canManageHeadlessAccess' => $canManageHeadlessAccess,
                     'configuredHeadlessForms' => (object) ($canManageHeadlessAccess ? $headless->getConfiguredFormAccess() : []),
                     'canUseSetupGuide' => $settings->canUseSetupGuide(),

@@ -23,6 +23,25 @@
   padding-block-start: var(--c-spacing-lg);
 }
 
+.ff-settings-switch {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--ff-switch-label-gap);
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--c-size-control-sm);
+    font-weight: var(--c-field-label-font-weight, bold);
+    font-size: var(--c-field-label-font-size, var(--text-sm));
+  }
+
+  craft-field.field {
+    margin-block: var(--c-spacing-sm) 0;
+  }
+}
+
 // Keep the native panel gap when a page omits its repeated title.
 .freeform-settings-no-heading #content-main {
   .cp-container:has(> div > h1.cp-h1) { display: none; }
@@ -73,6 +92,10 @@
     max-width: none;
     border: 0;
     border-block-start: 1px solid var(--c-color-neutral-border-quiet);
+  }
+
+  hr.ff-status-editor-divider {
+    margin-block: calc(var(--c-spacing-lg) + var(--c-spacing-md));
   }
 
   // Section headings use Craft typography and the native field gap.
@@ -251,8 +274,6 @@
   .ff-service-setup {
     border-color: var(--c-color-neutral-border-quiet);
   }
-
-  .smart-switch craft-field.field { margin-block: 0; }
 
   .freeform-throttling-inputs {
     display: flex;

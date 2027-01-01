@@ -134,23 +134,19 @@ class BehaviorSettings extends SettingsNamespace
     #[VisibilityFilter('successBehavior === "'.self::SUCCESS_BEHAVIOR_REDIRECT_RETURN_URL.'"')]
     #[Flag('admin-sensitive')]
     #[Input\Boolean(
-        label: 'Allow advanced Twig in the Return URL',
+        label: 'Allow advanced Craft Twig in the Return URL',
         instructions: 'Lets this Return URL use Craft functions and queries. Standard Freeform variables work with either setting.',
         order: 5,
     )]
     public bool $allowAdvancedReturnUrlTwig = false;
 
     #[Edition(Freeform::EDITION_PRO)]
-    #[Section(
-        handle: 'save-and-continue',
-        label: 'Save & Continue',
-        icon: __DIR__.'/Icons/'.self::SECTION_PROCESSING.'.svg',
-        order: 4,
-    )]
+    #[Section(GeneralSettings::SECTION_ADVANCED_TWIG)]
     #[Flag('admin-sensitive')]
     #[Input\Boolean(
         label: SaveRedirectTwig::LABEL,
         instructions: 'Allow Craft functions and queries in Save & Continue redirects for this form. The site-wide switch in Form Behavior must also be enabled.',
+        order: 5,
     )]
     public bool $allowAdvancedSaveRedirectTwig = false;
 

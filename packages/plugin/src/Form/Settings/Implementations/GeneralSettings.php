@@ -33,6 +33,7 @@ use Solspace\Freeform\Library\Attributes\FormAttributesCollection;
 )]
 class GeneralSettings extends SettingsNamespace
 {
+    public const SECTION_ADVANCED_TWIG = 'advanced-twig';
     private const SECTION_GENERAL = 'general';
     private const SECTION_DATA_STORAGE = 'data-storage';
 
@@ -158,6 +159,7 @@ class GeneralSettings extends SettingsNamespace
 
     #[Section(self::SECTION_GENERAL)]
     #[VisibilityFilter('Boolean(context.config.metadata.freeform.canManageHtmlEmbeds)')]
+    #[Flag('admin-sensitive')]
     #[Input\Boolean(
         label: 'Allow HTML Embeds',
         instructions: 'Allow this form to be loaded from a public embed URL. Save the form to apply changes. Enable only for forms intended to be publicly accessible.',
@@ -220,10 +222,51 @@ class GeneralSettings extends SettingsNamespace
     public FormAttributesCollection $attributes;
 
     #[Section(
+        self::SECTION_ADVANCED_TWIG,
+        label: 'Advanced Twig',
+        icon: __DIR__.'/Icons/'.self::SECTION_ADVANCED_TWIG.'.svg',
+        order: 2,
+    )]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Craft Twig in HTML blocks',
+        instructions: 'Allows trusted HTML blocks to use the Twig access configured in the Form Builder settings.',
+        order: 1,
+    )]
+    public bool $allowLegacyHtmlBlockTwig = false;
+
+    #[Section(self::SECTION_ADVANCED_TWIG)]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Craft Twig in manual notification recipients',
+        instructions: 'Allows trusted recipient expressions to use the legacy Twig renderer.',
+        order: 2,
+    )]
+    public bool $allowLegacyManualRecipientTwig = false;
+
+    #[Section(self::SECTION_ADVANCED_TWIG)]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Craft Twig in field attributes',
+        instructions: 'Allows trusted field attributes and placeholders to use the legacy Twig renderer.',
+        order: 3,
+    )]
+    public bool $allowLegacyFieldAttributeTwig = false;
+
+    #[Section(self::SECTION_ADVANCED_TWIG)]
+    #[Flag('admin-sensitive')]
+    #[Input\Boolean(
+        label: 'Allow advanced Craft Twig in integration mappings',
+        instructions: 'Allows trusted custom integration mappings to use the legacy Twig renderer.',
+        order: 4,
+    )]
+    public bool $allowLegacyIntegrationMappingTwig = false;
+
+    #[Section(
         self::SECTION_DATA_STORAGE,
         label: 'Data Storage',
         icon: __DIR__.'/Icons/'.self::SECTION_DATA_STORAGE.'.svg',
-        order: 2,
+        order: 3,
     )]
     #[DefaultValue('settings.dataStorage.storeData')]
     #[Input\Boolean(
@@ -264,41 +307,6 @@ class GeneralSettings extends SettingsNamespace
         implements: [BooleanInterface::class],
     )]
     public ?string $optInCheckbox = null;
-    #[Section(self::SECTION_GENERAL)]
-    #[Flag('admin-sensitive')]
-    #[Input\Boolean(
-        label: 'Allow advanced Twig in HTML blocks',
-        instructions: 'Allows trusted HTML blocks to use the Twig access configured in the Form Builder settings.',
-        order: 30,
-    )]
-    public bool $allowLegacyHtmlBlockTwig = false;
-
-    #[Section(self::SECTION_GENERAL)]
-    #[Flag('admin-sensitive')]
-    #[Input\Boolean(
-        label: 'Allow advanced Twig in manual notification recipients',
-        instructions: 'Allows trusted recipient expressions to use the legacy Twig renderer.',
-        order: 31,
-    )]
-    public bool $allowLegacyManualRecipientTwig = false;
-
-    #[Section(self::SECTION_GENERAL)]
-    #[Flag('admin-sensitive')]
-    #[Input\Boolean(
-        label: 'Allow advanced Twig in field attributes',
-        instructions: 'Allows trusted field attributes and placeholders to use the legacy Twig renderer.',
-        order: 32,
-    )]
-    public bool $allowLegacyFieldAttributeTwig = false;
-
-    #[Section(self::SECTION_GENERAL)]
-    #[Flag('admin-sensitive')]
-    #[Input\Boolean(
-        label: 'Allow advanced Twig in integration mappings',
-        instructions: 'Allows trusted custom integration mappings to use the legacy Twig renderer.',
-        order: 33,
-    )]
-    public bool $allowLegacyIntegrationMappingTwig = false;
 
     public function __construct()
     {

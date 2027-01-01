@@ -81,14 +81,9 @@
 }
 
 .ff-settings-choice:has(.radio:checked) {
-  color: var(--choice-selected-text);
   border-color: var(--choice-selected-border);
   background: var(--choice-selected-background);
   box-shadow: none;
-}
-
-.ff-settings-choice:has(.radio:checked) :is(.instructions, .ff-settings-choice-footer) {
-  color: inherit;
 }
 
 .ff-settings-choice:has(.radio:not(:disabled, :checked)):hover {
@@ -454,8 +449,8 @@
 .ff-settings-helper.is-muted .ff-settings-helper-details { color: var(--card-muted); }
 
 .ff-settings-choice .radio:checked + label::before {
-  border-color: var(--choice-selected-text);
-  background: var(--choice-selected-text);
+  border-color: var(--choice-selected-indicator);
+  background: var(--choice-selected-indicator);
   box-shadow: 0 0 0 4px var(--choice-selected-background);
 }
 .ff-settings-choice .radio:checked + label::after {
